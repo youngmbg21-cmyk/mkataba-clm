@@ -38,12 +38,12 @@ async function nbLoad(force){
   if (_nb.docs && !force) return _nb.docs;
   if (!(typeof API_MODE === 'function' && API_MODE())){ _nb.docs = []; _nb.err = _nbT('nb_needs_server'); return _nb.docs; }
   try { const r = await api('notebook'); _nb.docs = Array.isArray(r && r.docs) ? r.docs : []; _nb.mayAdd = !!(r && r.mayAddCompany); _nb.err = ''; }
-  catch (e) { _nb.docs = _nb.docs || []; _nb.err = _nbT('nb_load_fail'); }
+  catch (e) { globalThis.hatiQuiet?.('views/notebook:nbLoad', e); _nb.docs = _nb.docs || []; _nb.err = _nbT('nb_load_fail'); }
   return _nb.docs;
 }
 async function nbFull(id){
   if (_nb.full.has(id)) return _nb.full.get(id);
-  try { const r = await api('notebook/' + encodeURIComponent(id)); if (r && r.doc){ _nb.full.set(id, r.doc); return r.doc; } } catch (_) {}
+  try { const r = await api('notebook/' + encodeURIComponent(id)); if (r && r.doc){ _nb.full.set(id, r.doc); return r.doc; } } catch (_) { globalThis.hatiQuiet?.('views/notebook:nbFull', _);}
   return null;
 }
 function nbPut(doc){
@@ -181,13 +181,13 @@ function renderNotebook(){
   /* ARRIVING ON THE PAGE READS THE LIST AGAIN: the copy loaded at the start (for the bell) may be older than a
      document added since; a redraw while on the page reads nothing */
   const arriving = !document.getElementById('nb-page');
-  if ((_nb.docs == null || arriving) && !_nb.busy){ _nb.busy = true; nbLoad(_nb.docs != null).then(() => { _nb.busy = false; nbAlertsRepaint(); if (typeof state !== 'undefined' && state.view === 'notebook') renderNotebook(); }); }
+  if ((_nb.docs == null || arriving) && !_nb.busy){ _nb.busy = true; nbLoad(_nb.docs != null).then(() => { _nb.busy = false; nbAlertsRepaint(); if (typeof state !== 'undefined' && state.view === 'notebook') renderNotebook(); }).catch(err => globalThis.hatiQuiet?.('views/notebook:renderNotebook (1)', err)); }
   const wide = typeof window.insFits === 'function' && insFits();
   const d = _nb.open ? nbDocOf(_nb.open) : null;
   if (_nb.open && !d && _nb.docs != null) _nb.open = null;
   const reading = !!(_nb.open && d);
   const full = reading ? _nb.full.get(d.id) : null;
-  if (reading && !full) nbFull(d.id).then(x => { if (x && _nb.open === d.id && state.view === 'notebook') renderNotebook(); });
+  if (reading && !full) nbFull(d.id).then(x => { if (x && _nb.open === d.id && state.view === 'notebook') renderNotebook(); }).catch(err => globalThis.hatiQuiet?.('views/notebook:renderNotebook (2)', err));
   const E = _nbE;
   const add = _nb.docs != null && !_nb.err ? `<button type="button" class="ui-btn ui-btn-primary" data-nb-add id="nb-add">${typeof icon === 'function' ? icon('plus', 'w-3.5 h-3.5') + ' ' : ''}${E(_nbT('nb_add'))}</button>` : '';
   const head = reading
@@ -214,7 +214,7 @@ function nbRowPress(id){
 function nbOpen(id, sec){
   _nb.pick = id; _nb.open = id; _nb.goSec = sec || null;
   if (typeof state !== 'undefined' && state.view === 'notebook') renderNotebook(); else if (typeof setView === 'function') setView('notebook');
-  nbFull(id).then(x => { if (!x) return; if (state.view === 'notebook') renderNotebook(); if (_nb.goSec) nbGoSec(_nb.goSec); });
+  nbFull(id).then(x => { if (!x) return; if (state.view === 'notebook') renderNotebook(); if (_nb.goSec) nbGoSec(_nb.goSec); }).catch(err => globalThis.hatiQuiet?.('views/notebook:nbOpen', err));
 }
 function nbGoSec(n){
   const el = document.querySelector(`#nb-read [data-nb-sec="${CSS.escape(String(n))}"]`); _nb.goSec = null;
@@ -256,7 +256,7 @@ async function nbMove(id, undo){
 }
 /* THE BELL KNOWS WHAT IS DUE A CHECK (owner, 24 Nov 2026): the documents this reader may mark, past twelve months */
 function nbDueDocs(){ return (_nb.docs || []).filter(d => d.status === 'due' && nbMayWrite(d)); }
-function nbAlertsRepaint(){ try { if (typeof updateSidebarCounts === 'function'){ if (typeof navCountsClear === 'function') navCountsClear(); updateSidebarCounts(); } } catch (_){} }
+function nbAlertsRepaint(){ try { if (typeof updateSidebarCounts === 'function'){ if (typeof navCountsClear === 'function') navCountsClear(); updateSidebarCounts(); } } catch (_){ globalThis.hatiQuiet?.('views/notebook:nbAlertsRepaint', _);} }
 /* loaded once at the start, so the bell and the Guide's count know before the page is opened; nothing due = nothing repainted (a repaint mid-press on another page moved its place) */
 function nbLoadForAlerts(){ return nbLoad().then(() => { if (nbDueDocs().length) nbAlertsRepaint(); }, () => {}); }
 /* ---- ADD, AND REPLACE: HaTi's one edit pop-up; the file read by the one reader ---- */
@@ -327,23 +327,23 @@ function nbWire(){
     if ((el = t.closest('[data-nb-f]'))){ const kind = el.getAttribute('data-nb-f');
       if (t.closest('.hbkn-x')){ _nb[NB_F[kind]] = ''; _nb.menu = null; } else _nb.menu = _nb.menu === kind ? null : kind;
       renderNotebook(); return; }
-    if ((el = t.closest('[data-nb-check]'))){ e.stopPropagation(); nbCheck(el.getAttribute('data-nb-check')); return; }
+    if ((el = t.closest('[data-nb-check]'))){ e.stopPropagation(); Promise.resolve(nbCheck(el.getAttribute('data-nb-check'))).catch(err => globalThis.hatiQuiet?.('views/notebook:nbWire (1)', err)); return; }
     if ((el = t.closest('[data-nb-row]'))) nbRowPress(el.getAttribute('data-nb-row')); });
   page.addEventListener('keydown', e => { const r = e.target && e.target.closest && e.target.closest('[data-nb-row]');
     if (r && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); nbRowPress(r.getAttribute('data-nb-row')); }
     if (e.key === 'Escape' && _nb.menu){ _nb.menu = null; renderNotebook(); } });
   page.addEventListener('input', e => { if (!e.target || e.target.id !== 'nb-q') return; _nb.q = e.target.value;
-    const at = e.target.selectionStart; renderNotebook(); const q = document.getElementById('nb-q'); if (q){ q.focus({ preventScroll: true }); try { q.setSelectionRange(at, at); } catch (_){} } });
+    const at = e.target.selectionStart; renderNotebook(); const q = document.getElementById('nb-q'); if (q){ q.focus({ preventScroll: true }); try { q.setSelectionRange(at, at); } catch (_){ globalThis.hatiQuiet?.('views/notebook:nbWire (2)', _);} } });
 }
 if (typeof document !== 'undefined' && !document._nbWired){ document._nbWired = true;
   document.addEventListener('click', e => { if (typeof state === 'undefined' || state.view !== 'notebook') return;
     const el = e.target && e.target.closest && e.target.closest('#ins-panel [data-nb-open], #ins-panel [data-nb-check], #ins-panel [data-nb-replace], #ins-panel [data-nb-move], #ins-panel [data-nb-delete], #ins-panel [data-nb-go-sec], #ins-panel [data-nb-pick]'); if (!el) return;
     e.preventDefault();
     if (el.hasAttribute('data-nb-open')) nbOpen(el.getAttribute('data-nb-open'));
-    else if (el.hasAttribute('data-nb-check')) nbCheck(el.getAttribute('data-nb-check'));
+    else if (el.hasAttribute('data-nb-check')) Promise.resolve(nbCheck(el.getAttribute('data-nb-check'))).catch(err => globalThis.hatiQuiet?.('views/notebook:load (1)', err));
     else if (el.hasAttribute('data-nb-replace')) nbAddOpen(el.getAttribute('data-nb-replace'));
-    else if (el.hasAttribute('data-nb-move')) nbMove(el.getAttribute('data-nb-move'));
-    else if (el.hasAttribute('data-nb-delete')) nbDelete(el.getAttribute('data-nb-delete'));
+    else if (el.hasAttribute('data-nb-move')) Promise.resolve(nbMove(el.getAttribute('data-nb-move'))).catch(err => globalThis.hatiQuiet?.('views/notebook:load (2)', err));
+    else if (el.hasAttribute('data-nb-delete')) Promise.resolve(nbDelete(el.getAttribute('data-nb-delete'))).catch(err => globalThis.hatiQuiet?.('views/notebook:load (3)', err));
     else if (el.hasAttribute('data-nb-pick')) nbRowPress(el.getAttribute('data-nb-pick'));
     else { const n = el.getAttribute('data-nb-go-sec'); const id = _nb.open || _nb.pick; if (_nb.open) nbGoSec(n); else if (id) nbOpen(id, n); } });
   /* a press outside an open filter menu closes it */

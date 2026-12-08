@@ -1,0 +1,23 @@
+# DEPENDENCY ALERTS (security round 2, E10, 7 Dec 2026).
+# Dependabot reads the committed package-lock.json and the workflow files once a
+# week and opens a pull request when a package or a GitHub action we use has a
+# newer version or a known security hole. A pull request is tested like any
+# other (tests.yml) and merged only on the owner's yes. Dependabot ALERTS and
+# security updates themselves are switched on in the repository's settings
+# (Settings → Code security → Dependabot alerts / security updates); this file
+# is the part that lives in the code.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      dev-tools:
+        dependency-type: "development"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

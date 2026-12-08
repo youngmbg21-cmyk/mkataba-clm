@@ -248,7 +248,7 @@ function brShowUpdate(u){
 /* ---------- the updates, in words ---------- */
 function brDay(iso){
   const d = new Date(iso); if (isNaN(d)) return '';
-  try { return d.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ return iso.slice(0, 10); }
+  try { return d.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ globalThis.hatiQuiet?.('views/brain:brDay', _); return iso.slice(0, 10); }
 }
 function brUpdName(u){ return u.commit ? u.commit : _brT('brn_upd_code'); }
 function brUpdTitle(u){ return u.diff && u.diff.first ? _brT('brn_upd_first') : (u.subject || _brT('brn_upd_code')); }
@@ -506,7 +506,7 @@ function brWireCanvas(cv){
   const tip = () => document.getElementById('br-tip');
   cv.addEventListener('pointerdown', e => {
     const b = _br, [mx, my] = brLocal(e); b.touches.set(e.pointerId, [mx, my]);
-    try { cv.setPointerCapture(e.pointerId); } catch (_){}
+    try { cv.setPointerCapture(e.pointerId); } catch (_){ globalThis.hatiQuiet?.('views/brain:brWireCanvas', _);}
     if (b.touches.size === 2){ b.drag = null; b.pinch = brPinchState(); if (tip()) tip().hidden = true; return; }
     if (b.touches.size > 2) return;
     b.hover = brHubAt(mx, my, e.pointerType === 'touch' ? 26 : 16);   // a finger has no hover, so find what it pressed on
@@ -773,7 +773,7 @@ function brPbOpen(n, from){
 }
 function brPbClose(back){
   const box = document.getElementById('br-pbpop'); if (!box || box.hidden) return false;
-  box.hidden = true; if (back && box._from && box._from.focus) try { box._from.focus(); } catch (_){}
+  box.hidden = true; if (back && box._from && box._from.focus) try { box._from.focus(); } catch (_){ globalThis.hatiQuiet?.('views/brain:brPbClose', _);}
   return true;
 }
 const BR_IC_PLAY = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.5 3v10l8-5z"/></svg>';
@@ -1247,7 +1247,7 @@ function renderBrainPage(){
   brPlayFlow(BRAIN_FLOWS[0]);
   b.last = performance.now(); b.raf = requestAnimationFrame(brFrame);
   if (typeof setActiveNav === 'function') setActiveNav('brain');
-  brLoadMap();
+  Promise.resolve(brLoadMap()).catch(err => globalThis.hatiQuiet?.('views/brain:renderBrainPage', err));
 }
 /* ONE DELEGATED LISTENER PER ROOT, read off the element at press time. */
 function brWirePage(root){

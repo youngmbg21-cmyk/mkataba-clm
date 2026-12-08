@@ -575,7 +575,7 @@ function tplFormSyncRecord(c, o) {
   if (!c || !c.templateForm) return 0;
   o = o || {};
   const a = tplFormFromRecord(c, { ours: String(o.ours || '').trim(), ourAddress: String(o.ourAddress || '').trim(), ourReg: String(o.ourReg || '').trim(), from: 'form', category: String(o.category || '') }), b = tplRecordFromForm(c);
-  if (a.length && typeof tplFormApply === 'function') try { tplFormApply(c); } catch (_) { /* a frozen form keeps its wording */ }
+  if (a.length && typeof tplFormApply === 'function') try { tplFormApply(c); } catch (_) { globalThis.hatiQuiet?.('templateform:tplFormSyncRecord', _); /* a frozen form keeps its wording */ }
   if ((a.length || b.length) && typeof persist === 'function') persist(c);
   return a.length + b.length;
 }
@@ -593,7 +593,7 @@ const TPLFORM_RICH_API = { TPLFORM_RICH, TPLFORM_RICH_MAX, TPLFORM_RICH_TAGS, TP
    { name, side } or null. */
 function whoIsUsSet(c, i){
   if (!c) return null;
-  let P = []; try { P = paperPartiesOf(c) || []; } catch (_){ P = []; }
+  let P = []; try { P = paperPartiesOf(c) || []; } catch (_){ globalThis.hatiQuiet?.('templateform:whoIsUsSet', _); P = []; }
   const us = P[Number(i)]; if (!us) return null;
   const them = P.filter((p, j) => j !== Number(i));
   c.party = us.name;

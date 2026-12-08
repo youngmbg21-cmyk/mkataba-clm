@@ -473,8 +473,8 @@ const CONTRACTS = [
     await page.click('#hb-focus [data-hb-drawn]');
     const grp = p => `#hb-focus .hb-dp [data-hb-rset^="${p}:"], #hb-focus .hb-dp [data-hb-rsel="${p}"]`;
     ok('15a "by month" draws month columns, each a door, with the recipe\'s groups and the trend switch under How this is drawn', await until(page, g =>
-      document.querySelectorAll('#hb-focus .hb-cols [data-hb-dig^="qm:"]').length >= 1 && ['split', 'pic', 'measure'].every(p => document.querySelector(eval(g)(p))) && !!document.querySelector('#hb-focus .hb-dp [data-hb-rtrend]')
-        && /month/i.test(((document.querySelector('#hb-focus .hb-dp [data-hb-rsel="split"]') || {}).selectedOptions || [{}])[0].textContent || (document.querySelector('#hb-focus .hb-dp [data-hb-rset^="split:"][aria-pressed="true"]') || {}).textContent || ''), grp.toString()) && !(await page.$('#hb-focus .hb-recipe')));
+      document.querySelectorAll('#hb-focus .hb-cols [data-hb-dig^="qm:"]').length >= 1 && ['split', 'pic', 'measure'].every(p => document.querySelector(g.split('$P').join(p))) && !!document.querySelector('#hb-focus .hb-dp [data-hb-rtrend]')
+        && /month/i.test(((document.querySelector('#hb-focus .hb-dp [data-hb-rsel="split"]') || {}).selectedOptions || [{}])[0].textContent || (document.querySelector('#hb-focus .hb-dp [data-hb-rset^="split:"][aria-pressed="true"]') || {}).textContent || ''), grp('$P')) && !(await page.$('#hb-focus .hb-recipe')));   /* the selector sent as words, $P its part: the page allows no eval on a poll (8 Dec 2026) */
     const menu = await page.evaluate(() => { const m = document.querySelector('#hb-focus .hb-dp'); if (!m) return null; const r = m.getBoundingClientRect(); const top = document.elementFromPoint(r.left + 30, r.top + 14);
       const sel = m.querySelector('[data-hb-rsel="pic"]'), btns = m.querySelectorAll('[data-hb-rset^="pic:"]');
       return { h: Math.round(r.height), onTop: !!(top && top.closest('.hb-dp')), dead: [...(sel ? sel.options : btns)].filter(o => o.disabled).length, opts: sel ? sel.options.length : btns.length }; });

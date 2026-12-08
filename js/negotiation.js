@@ -99,7 +99,7 @@ const negoIsFrontId = id => String(id || '') === negoFrontId();
 function negoFrontClause(c){
   negoInit(c);
   if (!window.clauseFrontClause) return null;
-  try{ return clauseFrontClause(c.negotiation.baselineBody || ''); }catch(_){ return null; }
+  try{ return clauseFrontClause(c.negotiation.baselineBody || ''); }catch(_){ globalThis.hatiQuiet?.('negotiation:negoFrontClause', _); return null; }
 }
 const negoClauseById = (c, id) => {
   if (negoIsFrontId(id)) return negoFrontClause(c);
@@ -151,7 +151,7 @@ function negoClauseNowById(c, clauseId){
       ? (window.clauseFrontClause ? clauseFrontClause(resolved) : null)
       : (clauseSegment(resolved).find(cl => cl.clauseId === clauseId) || null);
   }
-  catch (_){ now = null; }
+  catch (_){ globalThis.hatiQuiet?.('negotiation:negoClauseNowById', _); now = null; }
   return now || base;
 }
 /* WHAT A CHANGE WAS MEASURED AGAINST, and whether two were measured against the
@@ -956,7 +956,7 @@ function negoFreshenBaseline(c){
      to the other side was dead within seconds. See clauseCarryIds. */
   let body = negoStampContract(c);
   if (body && n.baselineBody && window.clauseCarryIds){
-    try { body = clauseCarryIds(n.baselineBody, body); } catch (_){ /* keep the fresh stamp */ }
+    try { body = clauseCarryIds(n.baselineBody, body); } catch (_){ globalThis.hatiQuiet?.('negotiation:negoFreshenBaseline', _); /* keep the fresh stamp */ }
   }
   if (!body || body === n.baselineBody) return false;
   const text = window.richToText ? richToText(body) : '';
@@ -1271,7 +1271,7 @@ const negoVerifyCached = c => (c && c._chainVerify) || null;
 async function negoRefreshVerification(c){
   const v = await verifyChangeChain(c);
   try { Object.defineProperty(c, '_chainVerify', { value: v, writable: true, enumerable: false, configurable: true }); }
-  catch (_) { c._chainVerify = v; }
+  catch (_) { globalThis.hatiQuiet?.('negotiation:negoRefreshVerification', _); c._chainVerify = v; }
   return v;
 }
 const negoInvalidateVerification = c => { if (c) c._chainVerify = null; };
@@ -1339,7 +1339,7 @@ function negoSummariseOps(changeType, ops, oldText, newText){
 function _negoFormattingMoved(c, draft, live){
   if (!draft.bodyHtml) return false;
   if (!(window.isRich && window.canonicalRich && isRich(c.format))) return false;
-  const canon = h => { try{ return canonicalRich(String(h || '')); }catch(_){ return String(h || ''); } };
+  const canon = h => { try{ return canonicalRich(String(h || '')); }catch(_){ globalThis.hatiQuiet?.('negotiation:canon', _); return String(h || ''); } };
   /* Measured against what the author was shown, for the reason
      negoClauseNowById gives: on a clause carrying an adopted change the
      baseline's markup is not the markup on screen, so comparing to it would
@@ -1379,7 +1379,7 @@ function negoRefusalClear(){ negoLastRefusal = null; negoLastRefusalRecord = nul
 function negoRefuse(key, vars){
   const said = i18t(key, vars);
   let rec = said;
-  try { if (typeof window !== 'undefined' && typeof window.i18tIn === 'function') rec = window.i18tIn('en', key, vars) || said; } catch (_){ rec = said; }
+  try { if (typeof window !== 'undefined' && typeof window.i18tIn === 'function') rec = window.i18tIn('en', key, vars) || said; } catch (_){ globalThis.hatiQuiet?.('negotiation:negoRefuse', _); rec = said; }
   negoLastRefusal = said; negoLastRefusalRecord = rec; negoLastRefusalKey = key; negoLastRefusalSpoken = false;
   return said;
 }
@@ -1669,7 +1669,7 @@ async function negoFileChange(c, draft, opts = {}){
      for the same reason. */
   if (side === 'owner' && window.deskBlockMessage){
     let why = null;
-    try{ why = deskBlockMessage(c); }catch(_){ why = null; }
+    try{ why = deskBlockMessage(c); }catch(_){ globalThis.hatiQuiet?.('negotiation:negoFileChange (1)', _); why = null; }
     if (why){
       /* ---- REMEMBERED AND QUIET, LIKE EVERY GUARD BESIDE IT (Deep Check R13-2, 30 Nov 2026) ---- it toasted even
          on a quiet filing and kept no reason, so one press of a batch door (Prepare redlines) raised a red box per
@@ -1786,7 +1786,7 @@ async function negoFileChange(c, draft, opts = {}){
   const slot = c.changes.filter(x => x.clauseId === draft.clauseId
     && x.status === 'pending' && x.authorSide === side && x.roundN === roundN);
   let fold = { live: slot[0] || null };
-  try{ if (window.deskFoldOf) fold = deskFoldOf(c, side, slot) || fold; }catch(_){ fold = { live: slot[0] || null }; }
+  try{ if (window.deskFoldOf) fold = deskFoldOf(c, side, slot) || fold; }catch(_){ globalThis.hatiQuiet?.('negotiation:negoFileChange (2)', _); fold = { live: slot[0] || null }; }
   if (fold.refuse){
     const lead = (window.deskLead && deskLead(c)) || { name: '' };
     const why = negoRefuse(fold.refuse, { who: lead.name });
@@ -1983,7 +1983,7 @@ async function negoFileChange(c, draft, opts = {}){
      A contributor's filing is a suggestion (stamped below): it stays in our draft and touches nothing else until the
      lead adopts it — their ask stays on the table for the lead to answer (setting it aside IS answering, and the
      server refuses that from a contributor), and our own sent ask stays as it stood. The adoption takes the table. */
-  const suggesting = !!(window.deskFilingIsSuggestion && (() => { try{ return deskFilingIsSuggestion(c, side); }catch(_){ return false; } })());
+  const suggesting = !!(window.deskFilingIsSuggestion && (() => { try{ return deskFilingIsSuggestion(c, side); }catch(_){ globalThis.hatiQuiet?.('negotiation:negoFileChange (3)', _); return false; } })());
   if (!suggesting) negoTakeTable(c, ch, side, at, opts);
   await negoIssue(c, ch);
   /* ---- THE SEAT DECIDES (4 Oct 2026) ----
@@ -2003,8 +2003,8 @@ async function negoFileChange(c, draft, opts = {}){
      the desk rule is off, no desk is open, nobody is signed in, or this person
      holds the lead's seat — which is every workspace until an admin switches
      the desk rule on. */
-  if (window.deskClaimOnFile){ try{ deskClaimOnFile(c, side); }catch(_){} }
-  try{ if (window.deskStampOnFile) deskStampOnFile(c, side, ch); }catch(_){}
+  if (window.deskClaimOnFile){ try{ deskClaimOnFile(c, side); }catch(_){ globalThis.hatiQuiet?.('negotiation:negoFileChange (4)', _);} }
+  try{ if (window.deskStampOnFile) deskStampOnFile(c, side, ch); }catch(_){ globalThis.hatiQuiet?.('negotiation:negoFileChange (5)', _);}
   c.changes.push(ch);
   /* ---- AND IF COPILOT PROPOSED THIS WORDING, THE RECORD SAYS SO (idea 22) ----
      SETTLED AT THE FUNNEL, NOT AT THE PRESS. Every door that files a change
@@ -2024,7 +2024,7 @@ async function negoFileChange(c, draft, opts = {}){
      read through window because this file is loaded on stages that do not carry
      js/aitrace.js — the ES-module rule. */
   try{ if (side === 'owner' && window.aiTraceSettle)
-    aiTraceSettle(c, { clauseId: ch.clauseId, bodyHtml: ch.bodyHtml, changeId: ch.id, by: author }); }catch(_){}
+    aiTraceSettle(c, { clauseId: ch.clauseId, bodyHtml: ch.bodyHtml, changeId: ch.id, by: author }); }catch(_){ globalThis.hatiQuiet?.('negotiation:negoFileChange (6)', _);}
   if (window.logAudit && !opts.quiet) logAudit(c, 'Negotiation',
     `#${ch.id} proposed by ${author} in round ${roundN} — “${ch.summary}”` +
     ` on ${ch.clauseLabel || ch.clauseId} · fingerprint ${ch.hash}` +
@@ -2063,7 +2063,7 @@ async function negoEditClause(c, clauseId, newBodyHtml, opts = {}){
      ROUND BASELINE, because that is what negoBuildBody replays from. */
   if (negoIsFrontId(clauseId) && window.clauseReplaceFront){
     let ok = null;
-    try{ ok = clauseReplaceFront(negoBaseBody(c), body); }catch(_){ ok = null; }
+    try{ ok = clauseReplaceFront(negoBaseBody(c), body); }catch(_){ globalThis.hatiQuiet?.('negotiation:negoEditClause', _); ok = null; }
     if (ok == null){
       const why = negoRefuse('ne_front_restructures');
       if (!opts.quiet && !opts.refusalQuiet) negoRefusalSpoke(why, 'err');
@@ -2133,7 +2133,7 @@ const NEGO_FILL_SKIP = 'del, s, h4.rl-clause-h, .rl-clause-top > h4, [data-pd-ma
 function negoFillSeq(roots){
   const out = [], seen = new Map(), occ = sig => { const n = seen.get(sig) || 0; seen.set(sig, n + 1); return n; };
   const R = (Array.isArray(roots) ? roots : [roots]).filter(Boolean);
-  const hits = t => { try { return (typeof window.upHits === 'function') ? window.upHits(t) : []; } catch (_){ return []; } };
+  const hits = t => { try { return (typeof window.upHits === 'function') ? window.upHits(t) : []; } catch (_){ globalThis.hatiQuiet?.('negotiation:hits', _); return []; } };
   for (const r of R){
     let w; try { w = document.createTreeWalker(r, 5, { acceptNode(n){
       if (n.nodeType === 1){
@@ -2141,7 +2141,7 @@ function negoFillSeq(roots){
         if (n.matches('.hati-field[data-field-key], [data-pd2-nb], [data-pd2-nb-ans]')) return 1;
         return 3; }
       const pa = n.parentElement; if (!pa || pa.closest('.hati-field[data-field-key], [data-pd2-nb], [data-pd2-nb-ans]')) return 2;
-      return 1; } }); } catch (_){ continue; }
+      return 1; } }); } catch (_){ globalThis.hatiQuiet?.('negotiation:negoFillSeq', _); continue; }
     for (let n = w.nextNode(); n; n = w.nextNode()){
       if (n.nodeType === 1){
         if (n.hasAttribute('data-pd2-nb') || n.hasAttribute('data-pd2-nb-ans')){
@@ -2212,7 +2212,7 @@ function negoFillsPaint(c, html){
     });
     if (!n) return html;
     const d = document.createElement('div'); d.appendChild(root); return d.innerHTML;
-  } catch (_){ return html; }
+  } catch (_){ globalThis.hatiQuiet?.('negotiation:negoFillsPaint', _); return html; }
 }
 /* THE WORDING THAT TRAVELS AND IS SEALED: the answers written into the stored markup (a placeholder becomes its answer, a
    company standard's gap its answered span) */
@@ -2230,7 +2230,7 @@ function negoFillsBody(c, body){
       if (!negoFillsInto(host, A, mk)) continue;
       const next = negoIsFrontId(id) ? (window.clauseReplaceFront ? clauseReplaceFront(out, host.innerHTML) : null) : clauseReplaceBody(out, id, host.innerHTML);
       if (next != null) out = next;
-    } catch (_){ /* a clause that cannot be read keeps its wording */ }
+    } catch (_){ globalThis.hatiQuiet?.('negotiation:negoFillsBody', _); /* a clause that cannot be read keeps its wording */ }
   }
   return out;
 }
@@ -2402,7 +2402,7 @@ function negoClauseNamed(c, headingText){
       return { where: 'document', id: (cl && cl.clauseId) || null,
         label: String((cl && cl.headingText) || '').trim(), side: null, status: null };
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('negotiation:negoClauseNamed', _);}
   return null;
 }
 /* ---- THE REFUSAL, BUILT ONCE SO NO DOOR CAN WORD IT DIFFERENTLY ----
@@ -3000,7 +3000,7 @@ function negoTextKeepsGaps(was, body, text){
       if (i > 0 && heads.has(t) && gapBefore.has(t) && out.length && out[out.length - 1].trim()) out.push('');
       out.push(l); });
     return out.join('\n');
-  } catch (_){ return text; }
+  } catch (_){ globalThis.hatiQuiet?.('negotiation:negoTextKeepsGaps', _); return text; }
 }
 /* Kept for callers that still speak text (the round model). */
 function negoCommitText(c, text){
@@ -3226,7 +3226,7 @@ function negoResolve(c, id, status, opts = {}){
       const counter = ch.counteredBy ? negoChangeById(c, ch.counteredBy) : null;
       if (window.toast) toast(i18t('ng_countered_go_counter', { clause: negoRefusalClause(counter, ch) }), 'warn');
       if (counter && typeof window.rlLinkFocus === 'function' && typeof setTimeout === 'function')
-        setTimeout(() => { try{ window.rlLinkFocus(c, counter.id); }catch(_){ } }, 0);
+        setTimeout(() => { try{ window.rlLinkFocus(c, counter.id); }catch(_){ globalThis.hatiQuiet?.('negotiation:negoResolve (1)', _); } }, 0);
     }
     return null;
   }
@@ -3393,7 +3393,7 @@ function negoResolve(c, id, status, opts = {}){
      that remove your concerns", then "Automatically"): a decision may have moved the words Jambo's readings were made
      of; js/triage.js asks, a little later and once for a run of decisions, whether they did, and reads again only
      then. Absent on a stage without it (their page, a test world), where nothing happens. */
-  try { if (typeof window !== 'undefined' && typeof window.triageWordingMoved === 'function') window.triageWordingMoved(c); } catch (_){}
+  try { if (typeof window !== 'undefined' && typeof window.triageWordingMoved === 'function') window.triageWordingMoved(c); } catch (_){ globalThis.hatiQuiet?.('negotiation:negoResolve (2)', _);}
 
   const verb = status === 'accepted' ? 'accepted' : status === 'rejected' ? 'rejected' : 'reopened';
   if (window.logAudit) logAudit(c, 'Negotiation',
@@ -3884,7 +3884,7 @@ function negoTagPeople(c, room, opts = {}){
     const fn = (typeof window !== 'undefined') && window.reviewCandidates;
     if (typeof fn !== 'function') return [];
     let list = [];
-    try { list = fn(c) || []; } catch (e){ return []; }
+    try { list = fn(c) || []; } catch (e){ globalThis.hatiQuiet?.('negotiation:negoTagPeople', e); return []; }
     for (const u of list) push(u && u.id, u && u.name, u && u.email);
     return out;
   }
@@ -4305,7 +4305,7 @@ function negoNotesReadAt(c, who){
 }
 function negoNoteUnread(c, m, who){
   if (!m || !m.at) return false;
-  try{ if (window.negoNoteAuthoredBy && negoNoteAuthoredBy(m, who)) return false; }catch(_){}
+  try{ if (window.negoNoteAuthoredBy && negoNoteAuthoredBy(m, who)) return false; }catch(_){ globalThis.hatiQuiet?.('negotiation:negoNoteUnread', _);}
   const seen = negoNotesReadAt(c, who);
   if (!seen) return true;
   return String(m.at) > seen;
@@ -4339,7 +4339,7 @@ function negoAnchorState(c, m){
   if (!a) return null;
   if (!c || !c.negotiation) return 'unknown';
   let cl = null;
-  try { cl = negoClauseNowById(c, a.clauseId); } catch (e){ cl = null; }
+  try { cl = negoClauseNowById(c, a.clauseId); } catch (e){ globalThis.hatiQuiet?.('negotiation:negoAnchorState', e); cl = null; }
   if (!cl) return 'gone';
   const text = _negoNorm(cl.text || (window.richToText ? richToText(cl.bodyHtml || cl.html || '') : ''));
   return text.includes(_negoNorm(a.quote)) ? 'live' : 'moved';
@@ -4788,7 +4788,7 @@ function negoBlockerClauses(list){
   const nums = names.map(n => (String(n).match(/^\s*(\d+(?:\.\d+)*)[.\s]/) || [])[1]);
   if (names.length > 1 && names.length <= NG_BLOCK_CLAUSES && nums.every(Boolean)){
     let list = nums.join(', ');
-    try { list = new Intl.ListFormat((typeof langLocale === 'function') ? langLocale() : undefined, { type: 'conjunction' }).format(nums); } catch (_){}
+    try { list = new Intl.ListFormat((typeof langLocale === 'function') ? langLocale() : undefined, { type: 'conjunction' }).format(nums); } catch (_){ globalThis.hatiQuiet?.('negotiation:negoBlockerClauses', _);}
     return i18tn('sgx_nb_clauses_n', nums.length, { list });
   }
   if (names.length <= NG_BLOCK_CLAUSES) return names.join(', ');
@@ -5484,7 +5484,7 @@ function negoHandOver(c, opts = {}){
      new one to every standing link (it holds back anything still unsent, so it
      can carry nothing new). Absent on a stage without js/core.js. */
   if (nextRound && window.refreshLiveShareQuietly){
-    try{ const p = refreshLiveShareQuietly(c); if (p && p.catch) p.catch(() => {}); }catch(_){}
+    try{ const p = refreshLiveShareQuietly(c); if (p && p.catch) p.catch((err) => { globalThis.hatiQuiet?.('negotiation:negoHandOver (1)', err);}); }catch(_){ globalThis.hatiQuiet?.('negotiation:negoHandOver (2)', _);}
   }
   return { turn: to, at: n.turnAt, moved: !alreadyTheirs, round: n.round, roundMoved: !!nextRound };
 }
@@ -5559,8 +5559,8 @@ function negoKeptIds(c){
    three sets buildSharePayload subtracts besides a solo send's own holds. */
 function negoWithheldNow(c){
   const out = new Set();
-  try{ if (window.reviewWithheldIds) for (const id of reviewWithheldIds(c)) out.add(id); }catch(_){}
-  try{ if (window.deskSuggestedIds) for (const id of deskSuggestedIds(c)) out.add(id); }catch(_){}
+  try{ if (window.reviewWithheldIds) for (const id of reviewWithheldIds(c)) out.add(id); }catch(_){ globalThis.hatiQuiet?.('negotiation:negoWithheldNow (1)', _);}
+  try{ if (window.deskSuggestedIds) for (const id of deskSuggestedIds(c)) out.add(id); }catch(_){ globalThis.hatiQuiet?.('negotiation:negoWithheldNow (2)', _);}
   return out;
 }
 /* ---- OUR DECISIONS THAT HAVE NOT GONE BACK (8 Oct 2026) ----
@@ -5674,7 +5674,7 @@ function negoFoldOwnFirstSend(c, opts = {}){
   if (((typeof window.cachedShares === 'function') ? window.cachedShares(c) : []).length) return 0;
   const list = c.changes.filter(Boolean);
   if (list.some(x => x.authorSide !== 'owner' || x.status !== 'pending' || x.withdrawn || x.review)) return 0;
-  let held = []; try { held = (typeof window.shareHeldBackIds === 'function') ? (window.shareHeldBackIds(c) || []) : []; } catch (_){ held = []; }
+  let held = []; try { held = (typeof window.shareHeldBackIds === 'function') ? (window.shareHeldBackIds(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('negotiation:negoFoldOwnFirstSend', _); held = []; }
   if (held.length) return 0;
   const ids = new Set(list.map(x => x.id));
   /* A SEND THAT DID NOT GO PUTS IT BACK (Deep Check R9-9): with `opts.hold` (an object) the fold is kept as it stood
@@ -5708,14 +5708,14 @@ function negoFoldWouldTake(c){
   /* never sent is the record's own word: a Draft (the first send moves it to Under Review, contractLeavesDrafting);
      anything else — received for review, imported, under way — stays tracked */
   if (c.status !== 'Draft') return 0;
-  try { if (negoWordingFrozen(c)) return 0; } catch (_){ return 0; }
+  try { if (negoWordingFrozen(c)) return 0; } catch (_){ globalThis.hatiQuiet?.('negotiation:negoFoldWouldTake (1)', _); return 0; }
   const n = c.negotiation || {};
   if (n.turnAt || (n.rounds && n.rounds.length) || (Number(n.round) || 1) > 1) return 0;
   if (typeof window.sharesKnown !== 'function' || !window.sharesKnown(c)) return 0;
   if (((typeof window.cachedShares === 'function') ? window.cachedShares(c) : []).length) return 0;
   const list = c.changes.filter(Boolean);
   if (list.some(x => x.authorSide !== 'owner' || x.status !== 'pending' || x.withdrawn || x.review)) return 0;
-  let held = []; try { held = (typeof window.shareHeldBackIds === 'function') ? (window.shareHeldBackIds(c) || []) : []; } catch (_){ held = []; }
+  let held = []; try { held = (typeof window.shareHeldBackIds === 'function') ? (window.shareHeldBackIds(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('negotiation:negoFoldWouldTake (2)', _); held = []; }
   return held.length ? 0 : list.length;
 }
 function negoAdvanceRound(c, opts = {}){
@@ -5789,7 +5789,7 @@ function negoAdvanceRound(c, opts = {}){
      and every surface — and every freeze path — reads the same run. A literal
      contract is untouched: it gets the gap notice and the button instead. */
   if (negoLiveNumbered(c) && !negoNumberingLocked(c)){
-    try{ negoRenumberApply(c, { by: opts.by, auto: true }); }catch(_){ /* the round is closed either way */ }
+    try{ negoRenumberApply(c, { by: opts.by, auto: true }); }catch(_){ globalThis.hatiQuiet?.('negotiation:negoAdvanceRound', _); /* the round is closed either way */ }
   }
   return c.negotiation.rounds[c.negotiation.rounds.length - 1];
 }

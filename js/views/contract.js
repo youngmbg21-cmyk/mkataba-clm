@@ -24,7 +24,7 @@ async function inflateBytes(bytes){
     return new Uint8Array(await new Response(stream).arrayBuffer());
   };
   for(const fmt of ['deflate','deflate-raw']){
-    try{ return await once(bytes,fmt); }catch(e){}
+    try{ return await once(bytes,fmt); }catch(e){ globalThis.hatiQuiet?.('views/contract:inflateBytes (1)', e);}
   }
   /* A FEW TRAILING BYTES MUST NOT COST THE WHOLE STREAM. DecompressionStream
      rejects a buffer with anything after the compressed data, and a PDF's
@@ -36,7 +36,7 @@ async function inflateBytes(bytes){
   for(let cut=1; cut<=4 && cut<bytes.length; cut++){
     const shorter=bytes.slice(0, bytes.length-cut);
     for(const fmt of ['deflate','deflate-raw']){
-      try{ return await once(shorter,fmt); }catch(e){}
+      try{ return await once(shorter,fmt); }catch(e){ globalThis.hatiQuiet?.('views/contract:inflateBytes (2)', e);}
     }
   }
   return null;
@@ -317,13 +317,13 @@ async function pdfPageFonts(objs, resDict){
     if(tu!=null){ const b=await pdfStreamBytes(objs.get(tu)); if(b) map=pdfParseCMap(pdfLatin(b)); }
     const twoByte=/\/Subtype\s*\/Type0/.test(o.dict);
     let widths=new Map(), missing=null;
-    try{ ({widths,missing}=await pdfFontWidths(objs,o)); }catch(e){}
+    try{ ({widths,missing}=await pdfFontWidths(objs,o)); }catch(e){ globalThis.hatiQuiet?.('views/contract:pdfPageFonts (1)', e);}
     // Weight and slant. A PDF states both, in three places of decreasing
     // reliability — the BaseFont name, the descriptor's /Flags, and /ItalicAngle
     // / /StemV. Recovering them is what lets an uploaded document keep its bold
     // defined terms and its italic parentheticals instead of arriving flat.
     let style={bold:false, italic:false};
-    try{ style=await pdfFontStyle(objs, o, twoByte); }catch(e){}
+    try{ style=await pdfFontStyle(objs, o, twoByte); }catch(e){ globalThis.hatiQuiet?.('views/contract:pdfPageFonts (2)', e);}
     // The font's OWN space advance is the only honest yardstick for "is this
     // gap a word break?" — a fixed number cannot be right across point sizes,
     // typefaces and tracking. Falls back to 0.25em when the font is silent.
@@ -932,7 +932,7 @@ async function pdfReadPages(buf){
       const txt=pdfLinesToText(lines).trim();
       if(txt) pages.push({ lines, text:txt });
     }
-  }catch(e){ pages=[]; }
+  }catch(e){ globalThis.hatiQuiet?.('views/contract:pdfReadPages', e); pages=[]; }
   return { bin, pages };
 }
 /* The one gate, on every path out of the reader — see looksLikeText. */
@@ -1097,7 +1097,7 @@ function docFileUrl(c){
   const hit=_docBlobUrls.get(key); if(hit) return hit;
   let url;
   try{ url=URL.createObjectURL(new Blob([dataUrlBytes(u.dataUrl)],{type:docSafeMime(u.mime)})); }
-  catch(e){ return ''; }
+  catch(e){ globalThis.hatiQuiet?.('views/contract:docFileUrl', e); return ''; }
   // a session only ever reads a handful of documents; drop the oldest but never
   // the one being rendered right now
   if(_docBlobUrls.size>16){
@@ -1151,7 +1151,7 @@ function detectWordBytes(bytes, fileName, mime){
 /* Convenience wrapper for the three upload entry points — decodes the data URL
    once and reports the Word kind (or null). */
 function detectWordFile(dataUrl, mime, fileName){
-  try{ return detectWordBytes(dataUrlBytes(dataUrl), fileName, mime); }catch(e){ return null; }
+  try{ return detectWordBytes(dataUrlBytes(dataUrl), fileName, mime); }catch(e){ globalThis.hatiQuiet?.('views/contract:detectWordFile', e); return null; }
 }
 
 async function extractDocText(dataUrl, mime, max){
@@ -1161,7 +1161,7 @@ async function extractDocText(dataUrl, mime, max){
     if(/text\//.test(mime)){ return new TextDecoder().decode(bytes).slice(0,cap); }
     if(/pdf/.test(mime)){ return (await extractPdfText(bytes.buffer)).slice(0,cap); }
     if(detectWordBytes(bytes,'',mime)==='docx'){ return (await docxExtract(bytes)).text.slice(0,cap); }
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('views/contract:extractDocText', e);}
   return '';
 }
 /* .docx extraction that keeps the tracked-changes counts, for the flows that
@@ -1357,7 +1357,7 @@ function docPlainToRich(text){
      negotiation's STORED baseline, and widening it would change what every
      existing contract's baseline segments into. */
   let host=null;
-  try{ host=(typeof htmlHost === 'function' ? htmlHost(lifted) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(lifted == null ? '' : lifted); return d; })()); }catch(_){ return lifted; }   /* inert (FE20-3) */
+  try{ host=(typeof htmlHost === 'function' ? htmlHost(lifted) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(lifted == null ? '' : lifted); return d; })()); }catch(_){ globalThis.hatiQuiet?.('views/contract:docPlainToRich', _); return lifted; }   /* inert (FE20-3) */
   const ruled=el=>{
     if(!el||el.tagName!=='P') return false;
     const t=String(el.textContent||'');
@@ -1404,9 +1404,9 @@ function docPlainToRich(text){
    the wording — MEASURED, the first line of clause 1 does not move down. */
 function docPaperFrontHtml(rich){
   if(!(window.clauseFrontSplit&&window.clauseFrontParts)) return null;
-  let split=null; try{ split=clauseFrontSplit(rich); }catch(_){ return null; }
+  let split=null; try{ split=clauseFrontSplit(rich); }catch(_){ globalThis.hatiQuiet?.('views/contract:docPaperFrontHtml (1)', _); return null; }
   if(!split||!String(split.front||'').trim()) return null;
-  let parts=null; try{ parts=clauseFrontParts(split.front); }catch(_){ return null; }
+  let parts=null; try{ parts=clauseFrontParts(split.front); }catch(_){ globalThis.hatiQuiet?.('views/contract:docPaperFrontHtml (2)', _); return null; }
   if(!parts||!parts.titleText) return null;
   return { rest: split.rest, head:
     `<header class="rl-paper-head">${
@@ -1603,8 +1603,8 @@ function openUploadModal(){
   drop.addEventListener('dragover',e=>{ e.preventDefault(); drop.style.background='var(--color-accent-100)'; });
   drop.addEventListener('dragleave',()=>{ drop.style.background='var(--color-bg)'; });
   drop.addEventListener('drop',e=>{ e.preventDefault(); drop.style.background='var(--color-bg)';
-    const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) runUploadPipeline(f); });
-  input.addEventListener('change',()=>{ const f=input.files&&input.files[0]; if(f) runUploadPipeline(f); });
+    const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) Promise.resolve(runUploadPipeline(f)).catch(err => globalThis.hatiQuiet?.('views/contract:openUploadModal (1)', err)); });
+  input.addEventListener('change',()=>{ const f=input.files&&input.files[0]; if(f) Promise.resolve(runUploadPipeline(f)).catch(err => globalThis.hatiQuiet?.('views/contract:openUploadModal (2)', err)); });
   document.getElementById('up-cancel').addEventListener('click',closeModal);
   document.getElementById('up-bulk').addEventListener('click',()=>{ closeModal(); setView('migration'); });
   /* THE FOOT IS WIRED ONCE, here, and never again when the card is redrawn: a second file read after "Another
@@ -1679,7 +1679,7 @@ const CT_TITLE_NOT=/[.,;:]$|\b(made|dated|between|entered|hereby|whereas)\b|^\s*
 function _ctDocTitle(html, text){
   const ok=t=>{ t=String(t||'').replace(/\s+/g,' ').trim();
     return (t.length>=6&&t.length<=120&&t.split(' ').length<=12&&CT_TITLE_WORD.test(t)&&!CT_TITLE_NOT.test(t))?t:''; };
-  try{ if(html&&typeof clauseFrontClause==='function'){ const f=clauseFrontClause(html); const t=ok(f&&f.titleText); if(t) return _ctTitleCase(t); } }catch(_){ /* the next reading */ }
+  try{ if(html&&typeof clauseFrontClause==='function'){ const f=clauseFrontClause(html); const t=ok(f&&f.titleText); if(t) return _ctTitleCase(t); } }catch(_){ globalThis.hatiQuiet?.('views/contract:_ctDocTitle', _); /* the next reading */ }
   const first=String(text||'').split(/\n+/).map(l=>l.trim()).filter(Boolean).slice(0,6).map(ok).find(Boolean);
   return first?_ctTitleCase(first):'';
 }
@@ -1899,7 +1899,7 @@ async function uploadReadFile(file, opts){
   if(!file) return { refused:i18t('ct_choose_file_upload') };
   if(file.size>uploadMax()) return { refused:uploadTooBigMsg(file) };
   step(1);   // Step 1 — Reading document
-  const dataUrl=await new Promise((res,rej)=>{ const rd=new FileReader(); rd.onload=()=>res(rd.result); rd.onerror=()=>rej(new Error('read failed')); rd.readAsDataURL(file); }).catch(()=>null);
+  const dataUrl=await new Promise((res,rej)=>{ const rd=new FileReader(); rd.onload=()=>res(rd.result); rd.onerror=()=>rej(new Error('read failed')); rd.readAsDataURL(file); }).catch((err)=> { globalThis.hatiQuiet?.('views/contract:uploadReadFile (1)', err); return null; });
   if(!dataUrl) return { refused:i18t('ct_up_read_fail') };
   const mime=file.type||'application/octet-stream';
   // Legacy .doc is still refused BEFORE anything is read — a silent empty
@@ -1927,7 +1927,7 @@ async function uploadReadFile(file, opts){
       const r=await readPdfStructured(dataUrlBytes(dataUrl).buffer);
       extractedText=String(r.text||'');
       wordHtml=r.html||''; wordReport=r.report||null;
-    }catch(e){ extractedText=await extractDocText(dataUrl, mime, Infinity); }
+    }catch(e){ globalThis.hatiQuiet?.('views/contract:uploadReadFile (2)', e); extractedText=await extractDocText(dataUrl, mime, Infinity); }
   } else {
     extractedText=await extractDocText(dataUrl, mime, Infinity);   // real text extraction
   }
@@ -1943,7 +1943,7 @@ async function uploadReadFile(file, opts){
   // than filed as an empty shell. Provenance is recorded either way.
   let ocr=null, textSource=word==='docx'?'docx-text':(extractedText.length>=OCR_TEXT_FLOOR?'pdf-text':'none');
   if(word!=='docx' && ocrNeeded(mime, extractedText)){
-    if(API_MODE()&&!state.aiCfg){ try{ state.aiCfg=await api('ai/config'); }catch(e){} }
+    if(API_MODE()&&!state.aiCfg){ try{ state.aiCfg=await api('ai/config'); }catch(e){ globalThis.hatiQuiet?.('views/contract:uploadReadFile (3)', e);} }
     step(1, i18t('ct_up_scan'));
     ocr=await ocrDocument(dataUrl, mime, {
       onProgress:(done,total,tier)=>step(1,
@@ -1956,7 +1956,7 @@ async function uploadReadFile(file, opts){
        rlPaperFootHtml family again, in its other direction: not a function
        nobody could reach, a function nobody reached for. One upload is one
        document, so the worker's work is finished here. */
-    try{ await ocrRelease(); }catch(e){}
+    try{ await ocrRelease(); }catch(e){ globalThis.hatiQuiet?.('views/contract:uploadReadFile (4)', e);}
   }
   const u=currentUser();
   const upload={ fileName:file.name, mime, size:file.size, fileHash, uploadedAt:nowISO(), uploadedBy:u?.name||'System',
@@ -2015,7 +2015,7 @@ async function runUploadPipeline(file, pre){
   /* A SIGNED COPY OF A FILE OUT FOR SIGNATURE? (26 Sep 2026) Asked of the
      words this upload has just read; js/views/handover.js decides and draws. */
   let hoMatch=null;
-  try{ hoMatch=window.outsideMatchUpload?await outsideMatchUpload(extractedText, textSource):null; }catch(_){ hoMatch=null; }
+  try{ hoMatch=window.outsideMatchUpload?await outsideMatchUpload(extractedText, textSource):null; }catch(_){ globalThis.hatiQuiet?.('views/contract:runUploadPipeline', _); hoMatch=null; }
   if(!document.getElementById('up-step-2')) return;
   s2.innerHTML=(window.outsideUploadOfferHtml?outsideUploadOfferHtml(hoMatch):'')+uploadConfirmHtml(_up, meta);
   if(window.wireOutsideUploadOffer) wireOutsideUploadOffer(s2, { file, name:file.name, size:file.size, mime,
@@ -2227,7 +2227,7 @@ async function uploadFromDrop(file, hooks){
     const rd=await uploadReadFile(file,{ step:h.step, meta:false });
     if(rd.refused) return rd;
     let ho=null;
-    try{ ho=window.outsideMatchUpload?await outsideMatchUpload(rd.extractedText, rd.textSource):null; }catch(_){ ho=null; }
+    try{ ho=window.outsideMatchUpload?await outsideMatchUpload(rd.extractedText, rd.textSource):null; }catch(_){ globalThis.hatiQuiet?.('views/contract:uploadFromDrop', _); ho=null; }
     if(ho && ho.best && typeof openUploadModal==='function'){
       await uploadReadMeta(rd, h.step);
       openUploadModal();
@@ -2307,7 +2307,7 @@ function triageAndPaint(c, opts){
      second reading while this one runs — the lane drafts' sweep, which may
      meet several at once — can wait for it. Every older caller ignores it, as
      it always ignored the undefined this returned. */
-  return Promise.resolve(onServer).catch(()=>{}).then(()=>{
+  return Promise.resolve(onServer).catch((err)=>{ globalThis.hatiQuiet?.('views/contract:triageAndPaint (1)', err);}).then(()=>{
     try{ return triageRun(c,{ fresh:!!(opts&&opts.fresh), agreed:!!(opts&&opts.agreed), again, onStep:x=>{
       /* EVERY SURFACE THE READING JUST MOVED, and the side column is the one
          that was missing (owner-reported 9 Sep 2026: the Contract brief card
@@ -2335,10 +2335,10 @@ function triageAndPaint(c, opts){
     }}).then(t=>{
       /* AN UPLOAD'S READING ENDS IN JAMBO'S FIRST WORDS (round 1 of Jambo's
          journey, owner, 22 Oct 2026): said in his panel beside its paper */
-      if(t && opts && opts.arrival && window.firstReadOwe) try{ firstReadOwe(getContract(c.id)||c); }catch(_){}
+      if(t && opts && opts.arrival && window.firstReadOwe) try{ firstReadOwe(getContract(c.id)||c); }catch(_){ globalThis.hatiQuiet?.('views/contract:triageAndPaint (2)', _);}
       return t;
-    }); }catch(e){ /* the card says what happened */ return null; }
-  }).catch(()=>null);
+    }); }catch(e){ globalThis.hatiQuiet?.('views/contract:triageAndPaint (3)', e); /* the card says what happened */ return null; }
+  }).catch((err)=> { globalThis.hatiQuiet?.('views/contract:triageAndPaint (4)', err); return null; });
 }
 /* EVERY SURFACE A READING MOVES, repainted where it is on screen. Lifted out
    of triageAndPaint's onStep (4 Oct 2026) so the strip's own "Read again"
@@ -2364,7 +2364,7 @@ function applyMetadata(c, m){
   /* THE ANSWER IS CHECKED BEFORE IT IS FILED (23 Sep 2026) — the server's own
      reading, asked again here because a heuristic pass and an older server
      both reach this door. */
-  try{ if(typeof window.metaUnleak==='function') m=window.metaUnleak(m).meta; }catch(_){}
+  try{ if(typeof window.metaUnleak==='function') m=window.metaUnleak(m).meta; }catch(_){ globalThis.hatiQuiet?.('views/contract:applyMetadata', _);}
   /* MERGED, NEVER REPLACED (27 Sep 2026) — see metaMergeReviewed
      (js/metadata.js). A term typed on the Overview that this review did not
      carry, or left empty, is kept. */
@@ -2419,7 +2419,7 @@ function docPaperHeadHtml(c, opts={}){
         between=i18t('ct_between_list',{list:names.join(', ')+i18t('ct_between_and')+last});
       }
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:docPaperHeadHtml', _);}
   return `<header class="rl-paper-head">
     ${market?`<div class="rl-paper-kick">${esc(market)}${opts.note?' · '+esc(opts.note):''}</div>`:''}
     <h3 class="rl-paper-title">${esc((c&&c.name)||'')}</h3>
@@ -2469,7 +2469,7 @@ function docBodyCarriesTop(html, c){
     if(!name) return false;
     return Array.from(doc.children).slice(0,DOC_TOP_BLOCKS)
       .some(el=>_docTopNorm(el.textContent)===name);
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:docBodyCarriesTop', _); return false; }
 }
 /* ---- THE TOP OF THE PAPER IS SAID ONCE (Young reported it 10 Sep 2026: "top
    of the contract is a mess ... does not resemble image 3 which is in the
@@ -2499,7 +2499,7 @@ function redlineDocBody(c){
   let signingCopy=false;
   try{ signingCopy = window.PORTAL_MODE===true
     ? !!(window.PORTAL_OPTS && (PORTAL_OPTS.purpose==='sign' || Array.isArray(PORTAL_OPTS.signingOrder)))
-    : (typeof docCopyOf==='function' && docCopyOf(c)==='sign'); }catch(_){ signingCopy=false; }
+    : (typeof docCopyOf==='function' && docCopyOf(c)==='sign'); }catch(_){ globalThis.hatiQuiet?.('views/contract:redlineDocBody', _); signingCopy=false; }
   return `
     ${docBodyCarriesTop(body,c)?'':docPaperHeadHtml(c,signingCopy?{}:{note:i18t('ct_working_text_short')})}
     <div style="color:var(--color-doc-text)" data-anchor="redline">${body}</div>
@@ -2656,7 +2656,7 @@ function renderDiscussSection(c){
 async function loadDiscussion(c){
   if(!API_MODE()||!window.discussPanelHtml) return;
   try{ const r=await api('contracts/'+c.id+'/messages'); c._messages=r.messages||[]; }
-  catch(e){ c._messages=c._messages||[]; }
+  catch(e){ globalThis.hatiQuiet?.('views/contract:loadDiscussion', e); c._messages=c._messages||[]; }
   renderDiscussSection(c);
 }
 
@@ -3003,7 +3003,7 @@ async function rereadUploadText(c, btn){
         const r=await readPdfStructured(dataUrlBytes(u.dataUrl).buffer);
         text=String(r.text||'');
         html=r.html||''; rep=r.report||null;
-      }catch(_){ text=await extractDocText(u.dataUrl, u.mime||'', Infinity); }
+      }catch(_){ globalThis.hatiQuiet?.('views/contract:rereadUploadText (1)', _); text=await extractDocText(u.dataUrl, u.mime||'', Infinity); }
     } else {
       text=await extractDocText(u.dataUrl, u.mime||'', Infinity);
     }
@@ -3047,7 +3047,7 @@ async function rereadUploadText(c, btn){
         try{
           const stamped=clauseStampIds(body);
           body=clauseCarryIds(String(c.redlineText), stamped.html || body);
-        }catch(_){ /* an unreadable previous body leaves the fresh one as it is */ }
+        }catch(_){ globalThis.hatiQuiet?.('views/contract:rereadUploadText (2)', _); /* an unreadable previous body leaves the fresh one as it is */ }
       }
       if(body && body.replace(/<[^>]*>/g,'').trim()){ c.redlineText=body; c.format='rich'; }
     }
@@ -3060,7 +3060,7 @@ async function rereadUploadText(c, btn){
     /* PRESSED ON HOME'S PAPER (11 Oct 2026: the room's Document tab is gone and
        the file strip lives on Home's Document face): Home's paper and its
        Clauses list are drawn again; renderWorkspace would put the room over Home. */
-    if(homePaperShows(c)){ try{ if(window.igPaperRefresh) igPaperRefresh(); docThreadPaint(c); }catch(_){ } }
+    if(homePaperShows(c)){ try{ if(window.igPaperRefresh) igPaperRefresh(); docThreadPaint(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:rereadUploadText (3)', _); } }
     else renderWorkspace();
   }catch(e){
     toast(i18t('ct_could_not_reread')+e.message,'err');
@@ -3191,7 +3191,7 @@ function templateClauseTitles(c){
   const TT=(typeof TEMPLATES!=='undefined')?TEMPLATES:null;
   if(!c||!TT||!TT[c.template]||isUpload(c)) return {};
   let html='';
-  try{ html=docBody({ ...c, redlineText:'', status:'Draft', execution:null, _preview:true }); }catch(_){ return {}; }
+  try{ html=docBody({ ...c, redlineText:'', status:'Draft', execution:null, _preview:true }); }catch(_){ globalThis.hatiQuiet?.('views/contract:templateClauseTitles', _); return {}; }
   const out={};
   const re=/data-anchor="([^"]+)"[^>]*>\s*<div[^>]*>\s*<h4[^>]*>([\s\S]*?)<\/h4>/g;
   let m;
@@ -3298,7 +3298,7 @@ function docWorkPreviewOf(c){
   try{
     if(!c||!c.templateForm||typeof tplFormPending!=='function'||!tplFormPending(c)||typeof templateFormDocHtml!=='function') return c;
     return Object.assign({}, c, { redlineText: templateFormDocHtml(c.templateForm) });
-  }catch(_){ return c; }
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:docWorkPreviewOf', _); return c; }
 }
 function docSheetHtml(c, o){
   o=o||{};
@@ -3446,7 +3446,7 @@ function signCopyFit(sheet){
   wrap.style.height=(sheet.offsetHeight*z)+'px';
   if(!wrap._scFit&&typeof ResizeObserver==='function'){
     let t=0;
-    wrap._scFit=new ResizeObserver(()=>{ if(t) clearTimeout(t); t=setTimeout(()=>{ if(!wrap.isConnected){ try{ wrap._scFit.disconnect(); }catch(_){} return; } signCopyFit(sheet); },80); });
+    wrap._scFit=new ResizeObserver(()=>{ if(t) clearTimeout(t); t=setTimeout(()=>{ if(!wrap.isConnected){ try{ wrap._scFit.disconnect(); }catch(_){ globalThis.hatiQuiet?.('views/contract:signCopyFit', _);} return; } signCopyFit(sheet); },80); });
     wrap._scFit.observe(col);
   }
 }
@@ -3463,30 +3463,30 @@ function docSheetSig(c){
   try{
     return JSON.stringify([c.fields||null,c.counterparty||'',c.value==null?'':c.value,c.party||'',c.effDate||'',
       c.expiry||'',c.template||'',c.name||'',c.valueType||'',c.currency||'']);
-  }catch(_){ return ''; }
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:docSheetSig', _); return ''; }
 }
 function docRepaintSheet(c){
   const host=document.getElementById('doc-sheet-host');
   /* NO ROOM SHEET, AND THE SIGNING COPY IS ON HOME'S PAPER (the one-page Home
      plan, stage 5): a signature, a seal or a mark changed what is drawn there,
      so Home's paper is drawn again — the same moment the room's sheet was */
-  if(!host&&c&&window.pdSignFor&&pdSignFor()===String(c.id)&&window.igPaperRefresh){ try{ igPaperRefresh(); }catch(_){} return; }
+  if(!host&&c&&window.pdSignFor&&pdSignFor()===String(c.id)&&window.igPaperRefresh){ try{ igPaperRefresh(); }catch(_){ globalThis.hatiQuiet?.('views/contract:docRepaintSheet (1)', _);} return; }
   if(!host||!c) return;
   const old=host.querySelector('.pg-sheet');
   if(old&&window.pagesUnwatch) pagesUnwatch(old);
   host.setAttribute('data-copy',docCopyOf(c));
   host.setAttribute('data-sheet-sig',docSheetSig(c));
   host.innerHTML=docSheetHtml(c);
-  try{ wireDocumentSync(c); }catch(_){}
+  try{ wireDocumentSync(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:docRepaintSheet (2)', _);}
   wireDocCanvas(c);
-  try{ wireDocCopilotSel(c); }catch(_){}
+  try{ wireDocCopilotSel(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:docRepaintSheet (3)', _);}
   /* THE PANEL'S OWN PRESS ON THE PAPER'S BLANKS IS RE-ARMED TOO (26 Sep 2026,
      the overnight clean-up): a company-standard draft's blanks answer a click
      through a listener armed on the canvas when the fill panel is drawn — and
      this swaps the canvas, so after a visit to the Signing tab a blank took no
      press at all (measured). paintContractForm is the one function that draws
      the panel and arms the paper; it also re-arms the field link. */
-  try{ paintContractForm(c); }catch(_){ try{ wireFieldLink(c); }catch(__){} }
+  try{ paintContractForm(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:docRepaintSheet (4)', _); try{ wireFieldLink(c); }catch(__){ globalThis.hatiQuiet?.('views/contract:docRepaintSheet (5)', __);} }
 }
 /* THE PAGES. Called from wireDocCanvas, AFTER anything that adds height to
    the paper (the places to sign) and BEFORE anything that measures it (Plain
@@ -3521,12 +3521,12 @@ function scEls(){
 }
 const SC_ZOOM_KEY='hati.v1.signZoom';
 function scZoomPref(){
-  let v=null; try{ v=(typeof lsGet==='function')?lsGet(SC_ZOOM_KEY):localStorage.getItem(SC_ZOOM_KEY); }catch(_){ v=null; }
+  let v=null; try{ v=(typeof lsGet==='function')?lsGet(SC_ZOOM_KEY):localStorage.getItem(SC_ZOOM_KEY); }catch(_){ globalThis.hatiQuiet?.('views/contract:scZoomPref', _); v=null; }
   const n=Number(v);
   return SC_ZOOMS.includes(n)?n:'fit';
 }
 function scZoomSet(v){
-  try{ if(typeof lsSet==='function') lsSet(SC_ZOOM_KEY,v); else localStorage.setItem(SC_ZOOM_KEY,String(v)); }catch(_){}
+  try{ if(typeof lsSet==='function') lsSet(SC_ZOOM_KEY,v); else localStorage.setItem(SC_ZOOM_KEY,String(v)); }catch(_){ globalThis.hatiQuiet?.('views/contract:scZoomSet', _);}
 }
 function scZoomFit(){
   const { sc:col, sheet:sh }=scEls();
@@ -3546,12 +3546,12 @@ function scApplyZoom(){
   if(out) out.textContent=Math.round(z*100)+'%';
   /* the zoom corner stands on the sheet's edge, so it is placed again when
      the sheet's size moves (paperZcFit) */
-  if(typeof window.paperZcFit==='function') try{ paperZcFit(); }catch(_){ }
+  if(typeof window.paperZcFit==='function') try{ paperZcFit(); }catch(_){ globalThis.hatiQuiet?.('views/contract:scApplyZoom (1)', _); }
   if(!wrap._scFitWatch&&typeof ResizeObserver==='function'){
     const col=col0;
     if(col){
       let t=0;
-      wrap._scFitWatch=new ResizeObserver(()=>{ if(t) clearTimeout(t); t=setTimeout(()=>{ if(!wrap.isConnected){ try{ wrap._scFitWatch.disconnect(); }catch(_){} return; } if(scZoomPref()==='fit') scApplyZoom(); },80); });
+      wrap._scFitWatch=new ResizeObserver(()=>{ if(t) clearTimeout(t); t=setTimeout(()=>{ if(!wrap.isConnected){ try{ wrap._scFitWatch.disconnect(); }catch(_){ globalThis.hatiQuiet?.('views/contract:scApplyZoom (2)', _);} return; } if(scZoomPref()==='fit') scApplyZoom(); },80); });
       wrap._scFitWatch.observe(col);
     }
   }
@@ -3742,7 +3742,7 @@ function docLibWording(id, fallback){
     const row=(lib||[]).find(x=>x&&x.id===id);
     const w=row&&String(row.preferred||'').trim();
     if(w) return w;
-  }catch(_){ }
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:docLibWording', _); }
   return fallback;
 }
 /* "3 years" where the two dates are exactly that apart, "5 days" otherwise —
@@ -3826,7 +3826,7 @@ function docBody(c, opts){
        every anchor a clause can carry, and nothing else (a finding on the
        recital or on the whole document is not a clause flag). */
     if(/^(c\d+|s-[a-z]+)$/.test(a||'')){ const r=(window.SEV_RANK&&SEV_RANK[x.sev])||{high:3,med:2,low:1}[x.sev]||0;
-      if(!flags[a]||r>flags[a].r) flags[a]={r,sev:x.sev}; } }); }catch(e){}
+      if(!flags[a]||r>flags[a].r) flags[a]={r,sev:x.sev}; } }); }catch(e){ globalThis.hatiQuiet?.('views/contract:docBody', e);}
   const FLAGPAL={ high:{tag:'High',bg:'var(--st-ruby-bg)',fg:'var(--st-ruby-fg)',box:'rgba(176,69,60,.05)',line:'rgba(176,69,60,.3)'},
     med:{tag:'Deviation',bg:'var(--st-amber-bg)',fg:'var(--st-amber-fg)',box:'rgba(184,134,43,.06)',line:'rgba(184,134,43,.4)'},
     low:{tag:'Check',bg:'var(--st-amber-bg)',fg:'var(--st-amber-fg)',box:'rgba(184,134,43,.06)',line:'rgba(184,134,43,.4)'} };
@@ -4207,7 +4207,7 @@ function signatureBlock(c){
   /* PARTLY SIGNED, AS DRAWN (the new look, round 5): the paper ends the way paper ends — a ruled line per side, the
      signature given written over its line with who and when under it, ours "Your signature goes here" */
   if(sofar.length&&typeof window.newLookOn==='function'&&newLookOn()){
-    let ours=''; try{ ours=(typeof contractParty==='function')?String(contractParty(c)||''):''; }catch(_){ ours=''; }
+    let ours=''; try{ ours=(typeof contractParty==='function')?String(contractParty(c)||''):''; }catch(_){ globalThis.hatiQuiet?.('views/contract:signatureBlock', _); ours=''; }
     const theirs=String(c.counterparty||'').trim();
     const col=(party,s)=>{ const img=s&&window.sigImageSrc?sigImageSrc(s.image):''; const cap=s&&window.signatureCapacity?(signatureCapacity(s)||''):'';
       return `<div class="sig2-col"><div class="sig2-line${s?'':' is-open'}">${s?(img?`<img src="${img}" alt="${esc(i18t('sgx_sig_of',{name:s.name||''}))}">`:`<i>${esc(s.name||'')}</i>`):''}</div>
@@ -4332,9 +4332,9 @@ function wsNextAction(c){
      the name and the alerts panel row ask, so the three cannot come to
      disagree, and it answers false on a stale signal with nothing to clear. */
   if(window.cpReadyToSign){
-    let ready=false; try{ ready=cpReadyToSign(c); }catch(_){ ready=false; }
+    let ready=false; try{ ready=cpReadyToSign(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:wsNextAction (1)', _); ready=false; }
     if(ready){
-      let sig=null; try{ sig=window.negoReadySignal?negoReadySignal(c,'counterparty'):null; }catch(_){ sig=null; }
+      let sig=null; try{ sig=window.negoReadySignal?negoReadySignal(c,'counterparty'):null; }catch(_){ globalThis.hatiQuiet?.('views/contract:wsNextAction (2)', _); sig=null; }
       const who=(sig&&sig.by)||c.counterparty||i18t('ct_the_counterparty_cap');
       if(theySign) return { get label(){ return hoHeadLabel(c); }, ic:'send', kind:'ho-hand',
         get guide(){ return i18t('ho_guide_ready',{ who }); } };
@@ -4464,7 +4464,7 @@ function wsNextAction(c){
      side", which is not what is owed. noButton for its siblings' reason: the
      Signing tab's own button carries the act. */
   if(!appr.ok && window.signApprovalRows){
-    let rows=[]; try{ rows=signApprovalRows(c).filter(r=>r.holds); }catch(_){ rows=[]; }
+    let rows=[]; try{ rows=signApprovalRows(c).filter(r=>r.holds); }catch(_){ globalThis.hatiQuiet?.('views/contract:wsNextAction (3)', _); rows=[]; }
     const ruleOpen=((appr.chain)||[]).some(s=>!s.sa&&s.status!=='approved');
     if(rows.length && !ruleOpen){
       const r=rows[0];
@@ -4520,13 +4520,13 @@ function signPaintHeadLabel(c){
 }
 /* The handover's own word, quoting the same one reading Sign quotes. */
 function hoHeadLabel(c){
-  let n=0; try{ n=window.signReadiness?signReadiness(c).n:0; }catch(_){ n=0; }
+  let n=0; try{ n=window.signReadiness?signReadiness(c).n:0; }catch(_){ globalThis.hatiQuiet?.('views/contract:hoHeadLabel', _); n=0; }
   return n?i18tn('ho_btn_to_settle',n,{n}):i18t('ho_hand_btn');
 }
 /* The head's word for the act, quoting the one reading: the count of what
    holds, or plainly "Sign". */
 function signHeadLabel(c){
-  let n=0; try{ n=window.signReadiness?signReadiness(c).n:0; }catch(_){ n=0; }
+  let n=0; try{ n=window.signReadiness?signReadiness(c).n:0; }catch(_){ globalThis.hatiQuiet?.('views/contract:signHeadLabel', _); n=0; }
   return n?i18t('ct_sign_n_to_settle',{n}):i18t('ct_sign');
 }
 
@@ -4649,7 +4649,7 @@ function wireActionBar(c){
     /* The readiness act, which the retired card used to carry. Same function
        the room's own button calls — one path, two doors. */
     if(kind==='issue-signing'){ issueSigningAct(c); return; }
-    if(kind==='share'){ openShareModal(c); return; }
+    if(kind==='share'){ Promise.resolve(openShareModal(c)).catch(err => globalThis.hatiQuiet?.('views/contract:wireActionBar (1)', err)); return; }
     if(kind==='terms'){ focusKeyTerms(c); return; }
     /* A FILE THEY SIGN: the handover and the filing are the Signing tab's own
        acts, pressed from here as its own button presses them — one act, two
@@ -4657,9 +4657,9 @@ function wireActionBar(c){
     if(kind==='ho-hand'||kind==='ho-file'){
       const go=()=>{
         if(kind==='ho-file'){ if(window.openOutsideFiling) openOutsideFiling(c); return; }
-        let holds=0; try{ holds=window.signReadiness?signReadiness(c).n:0; }catch(_){ holds=0; }
+        let holds=0; try{ holds=window.signReadiness?signReadiness(c).n:0; }catch(_){ globalThis.hatiQuiet?.('views/contract:go (1)', _); holds=0; }
         if(holds){ signLandOnList(c); return; }
-        if(window.openHandoverWindow) openHandoverWindow(c);
+        if(window.openHandoverWindow) Promise.resolve(openHandoverWindow(c)).catch(err => globalThis.hatiQuiet?.('views/contract:go (2)', err));
       };
       if(_wsTab==='sign'){ go(); return; }
       roomGoTab(c,'sign'); setTimeout(go,180); return;
@@ -4685,7 +4685,7 @@ function wireActionBar(c){
          WHATEVER DOOR MADE IT in js/core.js for why this is the right moment
          and why triageAndPaint refuses a second reading of its own accord. */
       if(c.status==='Draft'){ c.status='Under Review'; c.lastAction=todayStr(); logAudit(c,'Status changed','Draft → Under Review (sent for review)'); persist(c); updateStatusUI(c); renderWorkspace(); toast(i18t('ct_moved_to_review'));
-        try{ triageAndPaint(c); }catch(_){} }
+        try{ triageAndPaint(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireActionBar (2)', _);} }
       return;
     }
     /* The route lives on the Signing tab, so the button goes there and opens
@@ -4699,7 +4699,7 @@ function wireActionBar(c){
        the press lands on the readiness list rather than on a refusal: the
        list is where the verbs are (13 Sep 2026). */
     if(kind==='sign'||kind==='sign-scroll'){
-      let holds=0; try{ holds=window.signReadiness?signReadiness(c).n:0; }catch(_){ holds=0; }
+      let holds=0; try{ holds=window.signReadiness?signReadiness(c).n:0; }catch(_){ globalThis.hatiQuiet?.('views/contract:wireActionBar (3)', _); holds=0; }
       if(holds){ signLandOnList(c); return; }
     }
     /* SIGN WHERE THE SIGNING IS. This signed from wherever the reader happened
@@ -4709,7 +4709,7 @@ function wireActionBar(c){
        result is in front of the person who caused it. Already there? Sign at
        once; a tab switch to the tab you are on is a flicker for nothing. */
     if(kind==='sign'){
-      if(_wsTab==='sign'){ signDocument(c); return; }
+      if(_wsTab==='sign'){ Promise.resolve(signDocument(c)).catch(err => globalThis.hatiQuiet?.('views/contract:wireActionBar (4)', err)); return; }
       roomGoTab(c,'sign');
       setTimeout(()=>signDocument(c),180);
       return;
@@ -4776,7 +4776,7 @@ function focusKeyTerms(c, field){
     if(field&&!KT_FIELD_HOME[String(field)]&&state.view!=='workspace'&&window.pdKtFocus&&pdKtFocus(c.id,String(field||''))!==false) return;
     /* the form takes only a fact still OWED; one already on record is changed on its Key terms row (#762: "Fill it in"
        for a recorded fact opened a form with nothing to fill, and landed nowhere) */
-    let asks=false; try{ const d=detailsOf(c); asks=!!(d.live&&d.items.some(x=>x.kind==='kt'&&x.key===home.kt&&x.open)); }catch(_){ asks=false; }
+    let asks=false; try{ const d=detailsOf(c); asks=!!(d.live&&d.items.some(x=>x.kind==='kt'&&x.key===home.kt&&x.open)); }catch(_){ globalThis.hatiQuiet?.('views/contract:focusKeyTerms (1)', _); asks=false; }
     if(asks){ pdFillOpen(c.id,{ key:home.kt }); return; }
     /* THE DETAILS PAGE IS RETIRED (owner, 22 Oct 2026): every other box is Key terms in the middle, ready on it */
     if(state.view!=='workspace'&&window.pdKtFocus&&pdKtFocus(c.id,home.kt)!==false) return;
@@ -4784,8 +4784,8 @@ function focusKeyTerms(c, field){
   /* Posture BEFORE the tab change: both are plain in-memory reads that the
      next paint obeys, so the reader sees one render rather than a grid that
      flips into boxes under their eyes. */
-  try{ if(window.sectionSetOpen) sectionSetOpen(key, true); }catch(_){}
-  try{ ovSetEditing(key, true); }catch(_){}
+  try{ if(window.sectionSetOpen) sectionSetOpen(key, true); }catch(_){ globalThis.hatiQuiet?.('views/contract:focusKeyTerms (2)', _);}
+  try{ ovSetEditing(key, true); }catch(_){ globalThis.hatiQuiet?.('views/contract:focusKeyTerms (3)', _);}
   /* EVERY FIELD WAS FILLED IN ON DETAILS (owner, 12 Oct 2026); since stage 5
      the boxes Fill in does not ask are the Overview's Edit (the posture set
      above), in the room — opened first where the reader is elsewhere. */
@@ -4813,7 +4813,7 @@ function focusKeyTerms(c, field){
        paint puts the posture on screen; after that the loop only presses and
        focuses, which is what absorbs the blur repaint the row we came FROM
        schedules 120ms behind us. */
-    if(!tries){ try{ renderKeyTerms(c); }catch(_){} }
+    if(!tries){ try{ renderKeyTerms(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:land', _);} }
     /* AND THE ROW OPENS ON A PRESS. Measured: with the section open and its
        rows on, the box was still 0x0 with no offsetParent — because a Key
        terms row shows its READ-OUT at rest and its control only once the row
@@ -4875,7 +4875,7 @@ function ovOpenFiling(c){
      these rows): the one lander brings the filing rows into view and lights
      them; the section is drawn again first where the sheet was painted
      before the posture turned on */
-  setTimeout(()=>{ if(!document.getElementById('ov-record')){ try{ if(document.getElementById('kt-ov-terms')) renderKeyTerms(c); }catch(_){} } },60);
+  setTimeout(()=>{ if(!document.getElementById('ov-record')){ try{ if(document.getElementById('kt-ov-terms')) renderKeyTerms(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:ovOpenFiling', _);} } },60);
   if(typeof landOn==='function') landOn(()=>{ const el=document.getElementById('ov-record'); return el&&el.getBoundingClientRect().height>0?el:null; },{ block:'start', tries:KT_FOCUS_TRIES, wait:120, delay:60 });
 }
 /* ---- THE OVERVIEW'S SHEET, WHEREVER IT IS DRAWN (the overnight work order,
@@ -4898,7 +4898,7 @@ function ovSheetPaint(c,host){
      (Stream with Re-file, Category, the code-name line) */
   host.innerHTML='<div id="kt-triage-slot"></div><div class="ov-stack" id="kt-overview"><div id="kt-ov-terms"></div>'
     +'<div class="ov-det2"><div class="ov-det2-l"><div id="kt-people"></div><div id="kt-side"></div></div><div class="ov-det2-r"><div id="kt-filing"></div></div></div></div>';
-  try{ paintKtTriage(c); }catch(_){}
+  try{ paintKtTriage(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:ovSheetPaint', _);}
   renderKeyTermsSide(c); renderKeyTerms(c);
   ovPeopleRestPaint(c); ovFilingRestPaint(c);
   cnRowPaint(c);
@@ -4916,7 +4916,7 @@ function roomReadAgainSpend(c){
   if(!c) return;
   if(roomReadAgainDue(c)) triageAndPaint(c,{ again:true, fresh:true });
   else if(_wsReadAgain.has(String(c.id)) && c._light && !c._loaded && window.ensureFull)
-    ensureFull(c).then(()=>{ if(roomReadAgainDue(c)) triageAndPaint(c,{ again:true, fresh:true }); }).catch(()=>{});
+    ensureFull(c).then(()=>{ if(roomReadAgainDue(c)) triageAndPaint(c,{ again:true, fresh:true }); }).catch((err)=>{ globalThis.hatiQuiet?.('views/contract:roomReadAgainSpend', err);});
 }
 /* ---- PEOPLE ON THIS CONTRACT, AT REST (round 7 as drawn, pass 4: "Maria
    Lindgren · Owner", "Jonas Berg · Signed for us", "Erik Ström · Finance ·
@@ -4928,7 +4928,7 @@ function ovPeopleRestHtml(c){
   if(!c) return '';
   const rows=[], seen=new Set();
   const add=(name,role)=>{ const n=String(name||'').trim(); if(!n) return; const k=n.toLowerCase(); if(seen.has(k)) return; seen.add(k); rows.push({ name:n, role }); };
-  let owner=''; try{ owner=(typeof contractOwnerName==='function'&&contractOwnerName(c))||''; }catch(_){ owner=''; }
+  let owner=''; try{ owner=(typeof contractOwnerName==='function'&&contractOwnerName(c))||''; }catch(_){ globalThis.hatiQuiet?.('views/contract:ovPeopleRestHtml', _); owner=''; }
   add(owner,i18t('ov_people_owner'));
   const side=typeof participantSideOf==='function'?participantSideOf:(()=>'ours');
   const label=typeof participantRoleLabel==='function'?participantRoleLabel:(r=>r);
@@ -4955,7 +4955,7 @@ function ovFilingRestHtml(c){
   const admin=typeof isAdmin==='function'&&isAdmin();
   const door=P?(admin?`<button type="button" class="ui-btn ui-btn-sm" data-ov-fil-access="${esc(String(c.id))}">${esc(i18t('ov_fil_access'))}</button>`:'')
     :`<button type="button" class="ui-btn ui-btn-sm" data-ov-fil-refile="${esc(String(c.id))}"${may?'':` disabled title="${esc(i18t('ov_fil_refile_no'))}"`}>${esc(i18t('ov_fil_refile'))}</button>`;
-  const who=P&&P.names.length?(()=>{ try{ return new Intl.ListFormat((typeof langLocale==='function')?langLocale():undefined,{ style:'long', type:'conjunction' }).format(P.names); }catch(_){ return P.names.join(', '); } })():'';
+  const who=P&&P.names.length?(()=>{ try{ return new Intl.ListFormat((typeof langLocale==='function')?langLocale():undefined,{ style:'long', type:'conjunction' }).format(P.names); }catch(_){ globalThis.hatiQuiet?.('views/contract:ovFilingRestHtml', _); return P.names.join(', '); } })():'';
   const sub=P?(who?i18t('ov_fil_private_sub',{ s:P.stream, who }):i18t('ov_fil_private_sub_plain',{ s:P.stream })):'';
   const lock=(P&&typeof bsPrivatePillHtml==='function')?bsPrivatePillHtml(c,{ short:true }):'';
   const cat=String(((c.metadata||{}).category)||'').trim();
@@ -5038,12 +5038,12 @@ function cnEditOpen(c){
   const onChange=e=>{ const w=e.target&&e.target.getAttribute&&e.target.getAttribute('data-cn-who'); if(!w) return; if(e.target.checked) on.add(w); else on.delete(w); };
   const onClick=e=>{
     const pg=e.target.closest&&e.target.closest('[data-cn-page]'); if(pg){ e.preventDefault(); keep(); st.page=Math.max(1,Number(pg.getAttribute('data-cn-page'))||1); lgpRepaint(sheet()); return; }
-    if(e.target.closest&&e.target.closest('#cn-off')){ e.preventDefault(); send(''); }
+    if(e.target.closest&&e.target.closest('#cn-off')){ e.preventDefault(); Promise.resolve(send('')).catch(err => globalThis.hatiQuiet?.('views/contract:onClick', err)); }
   };
   const onSubmit=e=>{ if(!(e.target&&e.target.id==='cn-form')) return; e.preventDefault();
     const code=String((document.getElementById('cn-code')||{}).value||'').trim();
     if(!code){ say(i18t('cn_need_code')); return; }
-    send(code); };
+    Promise.resolve(send(code)).catch(err => globalThis.hatiQuiet?.('views/contract:onSubmit', err)); };
   /* the handlers live as long as this pop-up: added on open, taken off on close (modal-root outlives every dialog) */
   root.addEventListener('change',onChange); root.addEventListener('click',onClick); root.addEventListener('submit',onSubmit);
   lgpOpen(Object.assign(sheet(),{ onClose:()=>{ root.removeEventListener('change',onChange); root.removeEventListener('click',onClick); root.removeEventListener('submit',onSubmit); } }));
@@ -5167,8 +5167,8 @@ function roomArrivesOnHome(id){
 function roomArrivesInFill(c){
   if(!c) return false;
   if((typeof canEdit==='function')&&!canEdit()) return false;
-  let owed=false; try{ owed=!!(typeof detailsOf==='function'&&detailsOf(c).left); }catch(_){ owed=false; }
-  let held=''; try{ held=(typeof window.pd2FillHeldWhy==='function')?window.pd2FillHeldWhy(c):''; }catch(_){ held=''; }
+  let owed=false; try{ owed=!!(typeof detailsOf==='function'&&detailsOf(c).left); }catch(_){ globalThis.hatiQuiet?.('views/contract:roomArrivesInFill (1)', _); owed=false; }
+  let held=''; try{ held=(typeof window.pd2FillHeldWhy==='function')?window.pd2FillHeldWhy(c):''; }catch(_){ globalThis.hatiQuiet?.('views/contract:roomArrivesInFill (2)', _); held=''; }
   return owed&&!held;
 }
 function roomHomeLand(id, opts){
@@ -5182,7 +5182,7 @@ function roomHomeLand(id, opts){
      Workspace doors below keep their rule. */
   /* JAMBO READS ONCE (owner, 27 Nov 2026): a contract just made or uploaded is not read yet — it arrives on its Plan tab,
      and no reading line plays over an unread paper */
-  if(opts&&opts.arrived&&typeof window.pd2PlanFirst==='function'&&window.pd2PlanFirst(c)){ const ok=!!pdOpenOnHome(c.id,'plain'); if(ok&&typeof pdSetTab==='function'){ pdSetTab('plan'); if(typeof renderIntelDock==='function') try{ renderIntelDock(); }catch(_){} } return ok; }
+  if(opts&&opts.arrived&&typeof window.pd2PlanFirst==='function'&&window.pd2PlanFirst(c)){ const ok=!!pdOpenOnHome(c.id,'plain'); if(ok&&typeof pdSetTab==='function'){ pdSetTab('plan'); if(typeof renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('views/contract:roomHomeLand (1)', _);} } return ok; }
   /* A NEW DRAFT OPENS STRAIGHT IN FILL IN (owner's yes to the flow, 2 Dec 2026: "The draft opens straight in Fill-in,
      showing only the missing blanks", for a template's draft and one built from nothing alike; REVERSES 20 Oct 2026's
      "a contract just made lands on its Dossier, not on Fill in"): the paper with its spaces open, through the one Fill in
@@ -5191,7 +5191,7 @@ function roomHomeLand(id, opts){
     if(ok&&typeof window.pdFillGo==='function') setTimeout(()=>{ try{ window.pdFillGo(c.id); }catch(_){ } },0);
     return ok; }
   if(opts&&opts.arrived){ const ok=!!pdOpenOnHome(c.id,'plain'); /* the new look plays the read on arrival (owner, 12 Nov 2026: "Read plays by itself"), each note beside the paper as its clause is read */ if(ok&&typeof window.pd2WalkArrive==='function') window.pd2WalkArrive(c.id); return ok; }
-  let owed=false; try{ owed=!!detailsOf(c).left; }catch(_){ owed=false; }
+  let owed=false; try{ owed=!!detailsOf(c).left; }catch(_){ globalThis.hatiQuiet?.('views/contract:roomHomeLand (2)', _); owed=false; }
   const may=(typeof canEdit!=='function')||canEdit();
   /* 'plain', not 'copilot': a face an earlier press left open on this
      contract (Redlines, Before you sign) is put away, so the door lands on
@@ -5398,7 +5398,7 @@ function wsPaintTabCounts(c){
 function negoRoundNeedsHtml(c){
   if(!c||!window.negoNeedsYouIds) return '';
   let n=0;
-  try{ n=negoNeedsYouIds(c).length; }catch(_){ return ''; }
+  try{ n=negoNeedsYouIds(c).length; }catch(_){ globalThis.hatiQuiet?.('views/contract:negoRoundNeedsHtml', _); return ''; }
   if(!n) return '';
   /* Dead on sealed paper, with the reason — the same reading and the same
      sentence as the Document tab's door (negoMayStart). */
@@ -5469,7 +5469,7 @@ function wsTabRowEndHtml(c){
      paint of every Document tab. See negoNeedsYouIds for the same trap. */
   const started=!!(c.negotiation&&Array.isArray(c.changes)&&c.changes.length);
   let needs=0;
-  if(started&&window.negoNeedsYouIds){ try{ needs=negoNeedsYouIds(c).length; }catch(_){} }
+  if(started&&window.negoNeedsYouIds){ try{ needs=negoNeedsYouIds(c).length; }catch(_){ globalThis.hatiQuiet?.('views/contract:wsTabRowEndHtml', _);} }
   const label=!started ? i18t('ct_start_negotiating')
     : needs ? i18t('ct_open_negotiate_n',{n:needs})
     : i18t('ct_open_negotiate');
@@ -5634,7 +5634,7 @@ function wsPaintTabRowEnd(c){
   const end=document.getElementById('ws-tabrow-end');
   /* on Home the walk stands on the paper's line while the signing copy is up
      (stage 5): the line is drawn again, the paper only if its copy moved */
-  if(!end){ if(c&&state.view==='dashboard'&&window.igSignOn&&window.igPaintPaper&&igSignOn(c)) try{ igPaintPaper(); }catch(_){} return; }
+  if(!end){ if(c&&state.view==='dashboard'&&window.igSignOn&&window.igPaintPaper&&igSignOn(c)) try{ igPaintPaper(); }catch(_){ globalThis.hatiQuiet?.('views/contract:wsPaintTabRowEnd', _);} return; }
   end.innerHTML=wsTabRowEndHtml(c);
   const zc=document.getElementById('doc-zc-slot');
   if(zc){ zc.innerHTML=docZoomCornerHtml(c); if(zc.querySelector('[data-sc-zoom]')) scWireControls(zc); }
@@ -5699,10 +5699,10 @@ function applyWsTabs(c){
      the slot immediately so a reader who arrives while a colleague is already
      here is told at once rather than in twenty-five seconds. Both are guarded:
      a stage that loads the room without js/presence.js is byte-identical. */
-  if(c && c.id && window.presenceStart) try{ presenceStart(c.id, presencePaint); presencePaint(c.id); }catch(_){}
+  if(c && c.id && window.presenceStart) try{ presenceStart(c.id, presencePaint); presencePaint(c.id); }catch(_){ globalThis.hatiQuiet?.('views/contract:applyWsTabs (1)', _);}
   /* THE SHARED PAGE IS PAINTED ON ARRIVAL, never built with the room: what it
      says moves every time a change is filed or answered. */
-  if(_wsTab==='stands') try{ paintStandsPane(c); }catch(_){}
+  if(_wsTab==='stands') try{ paintStandsPane(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:applyWsTabs (2)', _);}
   /* ---- THE DOCUMENT AND SIGNING TABS SHOW TWO COPIES OF ONE CONTRACT (Young
      ruled 25 Sep 2026) ---- one sheet pane, two builders: arriving on the
      other tab swaps the working copy for the signing copy, or back. A signed
@@ -5718,7 +5718,7 @@ function applyWsTabs(c){
     const whole=!(c._light&&!c._loaded);
     if(host&&host.getAttribute('data-copy')!==docCopyOf(c)) docRepaintSheet(c);
     else if(host&&arrived&&whole&&host.hasAttribute('data-sheet-sig')&&host.getAttribute('data-sheet-sig')!==docSheetSig(c)){
-      try{ docRepaintSheet(c); }catch(e){ try{ console.warn('[hati] the paper could not be redrawn', e); }catch(_){} }
+      try{ docRepaintSheet(c); }catch(e){ try{ console.warn('[hati] the paper could not be redrawn', e); }catch(_){ globalThis.hatiQuiet?.('views/contract:applyWsTabs (3)', _);} }
     }
   }
   /* ARRIVING ON THE DOCUMENT TAB IS A LANDING: the drawer is decided afresh
@@ -5799,13 +5799,13 @@ function applyWsTabs(c){
      own flag, so the repaint underneath it cannot take it off. */
   /* THE DETAILS TAB (owner, 12 Oct 2026): the one card in its edit posture,
      then the paper's form, beside the sheet. */
-  if(_wsTab==='details'){ try{ detPaintBasics(c); }catch(_){} renderKeyTerms(c); try{ paintContractForm(c); }catch(_){} try{ detPaintPaperEmpties(); }catch(_){}
+  if(_wsTab==='details'){ try{ detPaintBasics(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:applyWsTabs (4)', _);} renderKeyTerms(c); try{ paintContractForm(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:applyWsTabs (5)', _);} try{ detPaintPaperEmpties(); }catch(_){ globalThis.hatiQuiet?.('views/contract:applyWsTabs (6)', _);}
     if(window.wireKtParties) wireKtParties(c);
     /* …and the full page, once, over a contract just made here — only while
        something is really left to answer, and only for someone who may. */
     if(_detOpenFull===String(c.id) && !(c._light&&!c._loaded)){
       _detOpenFull=null;
-      let left=0; try{ left=detailsOf(c).left; }catch(_){ left=0; }
+      let left=0; try{ left=detailsOf(c).left; }catch(_){ globalThis.hatiQuiet?.('views/contract:applyWsTabs (7)', _); left=0; }
       /* IN THE SAME BREATH, NOT ON A TIMER (owner, 13 Oct 2026: "it glitches
          and first pushes me to the contracts page"): a microtask runs once the
          render that queued it has finished but BEFORE the browser paints, so
@@ -5855,7 +5855,7 @@ function roomTabHome(c,k){
      when it is not (pdOpenOnHome, hbOpenView), and asking them would go round */
   if(typeof window.igWalk!=='function'||typeof window.igPaperHold!=='function') return false;
   if(k==='details'){
-    let d=null; try{ d=detailsOf(c); }catch(_){ d=null; }
+    let d=null; try{ d=detailsOf(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:roomTabHome', _); d=null; }
     if(!(d&&d.live&&d.all)||!window.pdFillOpen) return false;
     return !!pdFillOpen(c.id);
   }
@@ -5868,7 +5868,7 @@ function roomOpenAt(id,k){
   const c=(typeof getContract==='function')?getContract(id):null; if(!c) return false;
   if(roomTabHome(c,k)) return true;
   if(window.openWorkspace) openWorkspace(c.id);
-  if(k&&window.roomGoTab) try{ roomGoTab(getContract(c.id)||c,k); }catch(_){}
+  if(k&&window.roomGoTab) try{ roomGoTab(getContract(c.id)||c,k); }catch(_){ globalThis.hatiQuiet?.('views/contract:roomOpenAt', _);}
   return true;
 }
 function roomGoTab(c,k){
@@ -6000,7 +6000,7 @@ function ktReadValue(c,key){
   if(key==='notice'){ const e=_amFrom('notice'); if(e) return `<span style="font-family:var(--font-mono)">${i18tn('ct_notice_n_days',e.v,{n:e.v})}</span>${_amTag(e)}`; }
   if(key==='value') return `<span style="font-family:var(--font-mono)">${isMonetary(c)?(c.value?(window.fmtMoneyOf?fmtMoneyOf(c):fmtMoney(c.value)):dash):`<span class="kt-none">${i18t('ct_non_monetary')}</span>`}</span>`;
   if(key==='effDate') return day(c.fields&&c.fields.effDate);
-  if(key==='expiry'){ let e=null; try{ e=window.effectiveExpiryFrom?effectiveExpiryFrom(c):null; }catch(_){ e=null; }
+  if(key==='expiry'){ let e=null; try{ e=window.effectiveExpiryFrom?effectiveExpiryFrom(c):null; }catch(_){ globalThis.hatiQuiet?.('views/contract:ktReadValue', _); e=null; }
     if(e) return `${day(e.date)} <span class="kt-from" style="font-family:var(--font-body);font-size:var(--t-label);color:var(--accent-ink)">${esc(i18t('ct_as_amended_by',{ref:window.contractRef?contractRef(e.from):e.from.id}))}</span>`;
     return day(c.expiry); }
   /* Same reading as the row's own builder, and the same "0 is not a notice
@@ -6156,7 +6156,7 @@ function ktFactReads(c){
   const d=v=>v?esc((window.fmtDocDate&&fmtDocDate(v))||v):'';
   /* THE END DATE AS AMENDED (B13): a signed amendment that moved the term is
      the live date — drawn here, with the document it comes from. */
-  let exAm=null; try{ exAm=window.effectiveExpiryFrom?effectiveExpiryFrom(c):null; }catch(_){ exAm=null; }
+  let exAm=null; try{ exAm=window.effectiveExpiryFrom?effectiveExpiryFrom(c):null; }catch(_){ globalThis.hatiQuiet?.('views/contract:ktFactReads (1)', _); exAm=null; }
   return {
     noticeDays,
     monetary: isMonetary(c),
@@ -6166,7 +6166,7 @@ function ktFactReads(c){
     name: c.name?esc(c.name):'',
     /* The reading the standards check matches on, printed where a reader can
        see it — one reading, two consumers. */
-    contractType: (()=>{ try{ return esc((window.contractTypeRead?contractTypeRead(c):'')||''); }catch(_){ return ''; } })(),
+    contractType: (()=>{ try{ return esc((window.contractTypeRead?contractTypeRead(c):'')||''); }catch(_){ globalThis.hatiQuiet?.('views/contract:ktFactReads (2)', _); return ''; } })(),
     party: c.party?esc(c.party):'',
     counterparty: c.counterparty?esc(c.counterparty):'',
     cpEmail: ctTheirEmail(c)?esc(ctTheirEmail(c)):'',
@@ -6182,7 +6182,7 @@ function ktFactReads(c){
     /* THE STREAM'S NAME IS THE REGISTER'S OWN, so the cell here and the cell
        on the Contracts table cannot drift. Asked through window: this file is
        not the only stage it runs on. */
-    stream: (()=>{ try{ return (window.regStreamName?esc(regStreamName(c)||''):''); }catch(_){ return ''; } })()
+    stream: (()=>{ try{ return (window.regStreamName?esc(regStreamName(c)||''):''); }catch(_){ globalThis.hatiQuiet?.('views/contract:ktFactReads (3)', _); return ''; } })()
   };
 }
 /* ---- THE TERMS A PAPER PRINTS FREEZE AT THE FIRST SIGNATURE, WHERE THE PAPER
@@ -6202,7 +6202,7 @@ function paperTermsFrozen(c){
     || (c.execution && c.execution.html) || c.status==='Signed') return false;
   try{ return !!(window.negoAnySignature ? window.negoAnySignature(c)
     : ((Array.isArray(c.signatures) && c.signatures.length) || (c.signerPlan||[]).some(x=>x&&x.signed))); }
-  catch(_){ return false; }
+  catch(_){ globalThis.hatiQuiet?.('views/contract:paperTermsFrozen', _); return false; }
 }
 /* ---- AND THE VALUE FREEZES AT THE FIRST SIGNATURE ON EVERY PAPER (Deep Check R6-7, owner's ruling 29 Nov 2026) ----
    A value raised after the first signature was asked no approval rule (the rules are asked before signing starts):
@@ -6212,7 +6212,7 @@ function valueFrozenAtSigning(c){
   if(!c || c.status==='Signed' || (c.execution && c.execution.html)) return false;
   try{ return !!(window.negoAnySignature ? window.negoAnySignature(c)
     : ((Array.isArray(c.signatures) && c.signatures.length) || (c.signerPlan||[]).some(x=>x&&x.signed))); }
-  catch(_){ return false; }
+  catch(_){ globalThis.hatiQuiet?.('views/contract:valueFrozenAtSigning', _); return false; }
 }
 /* the one question every Key terms box asks: is this term fixed now? */
 function paperTermFrozen(c,k){
@@ -6481,7 +6481,7 @@ function obTileOpensReview(c){
   const onTab=(c&&Array.isArray(c.obligations))?c.obligations.length:0;
   if(onTab) return false;
   let held=[];
-  try{ held=(typeof window.triageHeldObligations==='function')?(triageHeldObligations(c)||[]):[]; }catch(_){ held=[]; }
+  try{ held=(typeof window.triageHeldObligations==='function')?(triageHeldObligations(c)||[]):[]; }catch(_){ globalThis.hatiQuiet?.('views/contract:obTileOpensReview', _); held=[]; }
   return held.length>0&&typeof window.runFindObligations==='function';
 }
 function ktTriageStripHtml(c){
@@ -6557,7 +6557,7 @@ function ktTriageStripHtml(c){
     (x.key==='risk'     && x.ok) ? 'risk' : '';
   /* THE FOURTH CARD OPENS THE DETAILS TAB (owner, 12 Oct 2026) while the
      contract still has anything to fill in — detailsOf, the tab's own count. */
-  const detOpen=(()=>{ try{ return detailsOf(c).left>0; }catch(_){ return false; } })();
+  const detOpen=(()=>{ try{ return detailsOf(c).left>0; }catch(_){ globalThis.hatiQuiet?.('views/contract:ktTriageStripHtml', _); return false; } })();
   const doorOf=x=>{ const d=doorFor(x); return d||((x.key==='fill'&&detOpen&&!x.working)?'details':''); };
   const tiles=triageTiles(c).map(x0=>{
     /* A RE-READ IN FLIGHT turns the tile, as an arrival reading does. */
@@ -6695,7 +6695,7 @@ function renderKeyTerms(c){
   /* THE THREE THINGS THIS PAINT WROTE A SLOT FOR, filled where it was written:
      the renewal question under the dates, the brief's button at the head of
      the sheet, and the timeline's labels, which only the page can measure. */
-  try{ if(window.renderRenewalSection) renderRenewalSection(c); }catch(_){}
+  try{ if(window.renderRenewalSection) renderRenewalSection(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:renderKeyTerms (1)', _);}
   paintOvBriefBtn(c);
   ovMapWire(host,c);
   /* A TERM LONG ENOUGH TO SCROLL IN ITS CELL (the terms card never grows) is
@@ -6723,7 +6723,7 @@ function renderKeyTerms(c){
   /* THE TERM'S TWO DATES share one cell and draw no calendar mark, so a
      press on either box opens the browser's own calendar. */
   host.querySelectorAll('.ov-term-edit input[type="date"]').forEach(d=>d.addEventListener('click',()=>{
-    try{ if(typeof d.showPicker==='function') d.showPicker(); }catch(_){} }));
+    try{ if(typeof d.showPicker==='function') d.showPicker(); }catch(_){ globalThis.hatiQuiet?.('views/contract:renderKeyTerms (2)', _);} }));
   host.querySelector('[data-ov-signers]')?.addEventListener('click',()=>{
     if(window.openSignerPlanEditor) openSignerPlanEditor(c,{ onDone:()=>renderKeyTerms(c) });
   });
@@ -6796,7 +6796,7 @@ async function ktTriageReread(c,key){
       _ktRereads.delete(k);
       ok=(await runFindObligations(live,{ fresh:true }))!==false;
     }
-  }catch(_){ ok=false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:ktTriageReread', _); ok=false; }
   finally{ _ktRereads.delete(k); }
   if(key!=='oblig'){
     if(ok) toast(i18t('tri_reread_done'),'ok');
@@ -6969,7 +6969,7 @@ const OV_ALSO_FIELDS = ['volumeRebate','rebateTiers','priceReview','rejectionWin
 const OV_ESS_FIELDS = ['contractType','governingLaw','disputes','effDate','expiry','term',
   'renewalType','renewalTermMonths','notice','value','paymentTerms','liabilityCapped','indemnityCapped',
   'terminateForConvenience','confidentiality','assignment','category'];
-function ovDay(iso){ try{ return (window.regDotDate?regDotDate(iso):String(iso||'')); }catch(_){ return String(iso||''); } }
+function ovDay(iso){ try{ return (window.regDotDate?regDotDate(iso):String(iso||'')); }catch(_){ globalThis.hatiQuiet?.('views/contract:ovDay', _); return String(iso||''); } }
 function ovIsoDay(v){ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(v||'')); return m?Date.UTC(+m[1],+m[2]-1,+m[3]):null; }
 const OV_DAY_MS=86400000;
 /* ---- THE DUTIES MAP (Young, 8 Oct 2026, the Overview redesign handoff:
@@ -7014,7 +7014,7 @@ function ovMapRenewal(c){
   const notice=(typeof renewalNoticeOf==='function')?renewalNoticeOf(c):(Number(m.noticePeriodDays)||0);   /* as amended, beside the amended end (R18-4) */
   const type=String(m.renewalType||'').trim();
   let by='', rw=null;
-  try{ rw=(typeof renewalWindow==='function')?renewalWindow(c):null; if(rw&&rw.decideBy) by=String(rw.decideBy).slice(0,10); }catch(_){}
+  try{ rw=(typeof renewalWindow==='function')?renewalWindow(c):null; if(rw&&rw.decideBy) by=String(rw.decideBy).slice(0,10); }catch(_){ globalThis.hatiQuiet?.('views/contract:ovMapRenewal (1)', _);}
   const e=ovIsoDay(end);
   if(!by&&e!=null&&notice>0) by=new Date(e-notice*OV_DAY_MS).toISOString().slice(0,10);
   const next=(e!=null)?new Date(e+OV_DAY_MS).toISOString().slice(0,10):'';
@@ -7024,7 +7024,7 @@ function ovMapRenewal(c){
   /* where the term starts, for the panel's timeline: the recorded date the
      agreement takes effect, else the day it was signed; never guessed */
   let start=String((c.fields&&c.fields.effDate)||m.effectiveDate||'').slice(0,10);
-  if(!start){ try{ start=String((window.contractSignedAt?contractSignedAt(c):'')||'').slice(0,10); }catch(_){ start=''; } }
+  if(!start){ try{ start=String((window.contractSignedAt?contractSignedAt(c):'')||'').slice(0,10); }catch(_){ globalThis.hatiQuiet?.('views/contract:ovMapRenewal (2)', _); start=''; } }
   if(ovIsoDay(start)==null) start='';
   return { start, end, next, notice, type, auto:type==='auto-renew', by, quote,
     /* the notice day's colour is the renewal's own reading: missed ruby,
@@ -7033,7 +7033,7 @@ function ovMapRenewal(c){
 }
 function ovMapData(c){
   if(!c||typeof contractParties!=='function') return null;
-  let P=[]; try{ P=contractParties(c)||[]; }catch(_){ P=[]; }
+  let P=[]; try{ P=contractParties(c)||[]; }catch(_){ globalThis.hatiQuiet?.('views/contract:ovMapData', _); P=[]; }
   if(P.length<2) return null;
   const todayIso=(typeof todayISO==='function')?todayISO():''; const today=ovIsoDay(todayIso);
   const us=P[0], them=P[1];
@@ -7088,7 +7088,7 @@ function ovMapData(c){
 function ovMapIni(name){ return (typeof deskInitials==='function')?deskInitials(name):String(name||'?').slice(0,2).toUpperCase(); }
 function ovMapShort(t,n){ t=String(t||''); return t.length>n?t.slice(0,n-1).trim()+' …':t; }
 function ovMapMoney(D,v){
-  try{ if(typeof fmtMoneyShortIn==='function') return fmtMoneyShortIn(v,D.cur); }catch(_){}
+  try{ if(typeof fmtMoneyShortIn==='function') return fmtMoneyShortIn(v,D.cur); }catch(_){ globalThis.hatiQuiet?.('views/contract:ovMapMoney', _);}
   return (D.cur?D.cur+' ':'')+Math.round(v).toLocaleString();
 }
 /* the arc's headline: the count, and what is still to be paid on it */
@@ -7258,14 +7258,14 @@ function ovMapWire(host,c){
     root.querySelectorAll('[data-ov-map-tab]').forEach(t=>t.setAttribute('aria-selected',String(t.getAttribute('data-ov-map-tab')===k)));
     if(duty){ const row=[...pane.querySelectorAll('[data-ov-duty]')].find(r=>r.getAttribute('data-ov-duty')===duty);
       if(row){ row.classList.add('is-lit'); pane.scrollTop=Math.max(0,row.offsetTop-pane.clientHeight/3); } }
-    if(k==='renewal'){ try{ if(window.renderRenewalSection) renderRenewalSection(c); }catch(_){} } };
-  root.querySelector('[data-ov-map-oblig]')?.addEventListener('click',()=>{ try{ roomGoTab(getContract(c.id)||c,'oblig'); }catch(_){} });
+    if(k==='renewal'){ try{ if(window.renderRenewalSection) renderRenewalSection(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:pick', _);} } };
+  root.querySelector('[data-ov-map-oblig]')?.addEventListener('click',()=>{ try{ roomGoTab(getContract(c.id)||c,'oblig'); }catch(_){ globalThis.hatiQuiet?.('views/contract:ovMapWire (1)', _);} });
   root.querySelectorAll('[data-ov-map-tab]').forEach(t=>t.addEventListener('click',()=>pick(t.getAttribute('data-ov-map-tab'))));
   if(svg){
     svg.addEventListener('click',e=>{ const n=e.target.closest('[data-ov-map]'); if(!n) return;
       const m=e.target.closest('.ov-map-mote'); pick(n.getAttribute('data-ov-map'),m?m.getAttribute('data-ov-duty'):null); });
     svg.addEventListener('keydown',e=>{ const n=e.target.closest('[data-ov-map]'); if(n&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); pick(n.getAttribute('data-ov-map')); } });
-    try{ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches&&svg.pauseAnimations) svg.pauseAnimations(); }catch(_){}
+    try{ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches&&svg.pauseAnimations) svg.pauseAnimations(); }catch(_){ globalThis.hatiQuiet?.('views/contract:ovMapWire (2)', _);}
   }
   pick(_ovMapSel.k);
 }
@@ -7278,7 +7278,7 @@ function ovMapWire(host,c){
    its own painter, because both painters of this pane change what it says. */
 function paintOvBriefBtn(c){
   const slot=document.getElementById('kt-ov-brief'); if(!slot||!c) return;
-  let v=null; try{ v=(typeof checkVerdict==='function')?checkVerdict(c,'brief'):null; }catch(_){}
+  let v=null; try{ v=(typeof checkVerdict==='function')?checkVerdict(c,'brief'):null; }catch(_){ globalThis.hatiQuiet?.('views/contract:paintOvBriefBtn (1)', _);}
   const may=(typeof canEdit==='function'?canEdit():true);
   /* THE ONE FILLED BUTTON ON THE SHEET (owner-asked 1 Oct 2026: "make the
      brief button more visible by making it a colored button"). Edit and Fill
@@ -7293,7 +7293,7 @@ function paintOvBriefBtn(c){
       +(cut&&may?`<button type="button" data-kt-brief="run" class="ui-btn ui-btn-sm" title="${esc(i18t('br_partial'))}">${esc(i18t('br_rewrite'))}</button>`:'')
     : (may?`<button type="button" data-kt-brief="run" class="ui-btn ui-btn-sm ui-btn-primary" title="${
         esc(i18t('sc_brief_title'))}">${esc(i18t('br_write'))}</button>`:'');
-  try{ wireKtBriefCard(c,{ after:()=>paintOvBriefBtn(c) }); }catch(_){}
+  try{ wireKtBriefCard(c,{ after:()=>paintOvBriefBtn(c) }); }catch(_){ globalThis.hatiQuiet?.('views/contract:paintOvBriefBtn (2)', _);}
 }
 /* WHICH KEYS HAVE A HOME OF THEIR OWN. These four are not metadata rows: they
    are written by wireKeyTerms' [data-kt] handler, which carries logic no
@@ -7415,7 +7415,7 @@ function ktFieldCell(c,k,edit,marks){
          and in Edit it is not a box — its one door is Edit pay, the
          contract's panel on Home (payEditOpen) */
       if(window.fxIsPay&&fxIsPay(c)){
-        let base=null; try{ const e=window.effectiveTerm?effectiveTerm(c,'value'):null; if(e&&e.from&&Number(e.v)>0) base=Number(e.v); }catch(_){ base=null; }
+        let base=null; try{ const e=window.effectiveTerm?effectiveTerm(c,'value'):null; if(e&&e.from&&Number(e.v)>0) base=Number(e.v); }catch(_){ globalThis.hatiQuiet?.('views/contract:ktFieldCell (1)', _); base=null; }
         const line=window.payBaseLine?payBaseLine(c,base):'';
         const read=line?mono(esc(line)):'';
         if(!edit) return [i18t('ov_f_pay'), read];
@@ -7425,7 +7425,7 @@ function ktFieldCell(c,k,edit,marks){
       /* AS AMENDED (round 7, owner's yes, 17 Oct 2026): a signed amendment that
          set the value governs the figure shown, the signed one said beside it
          — the same reading as the life line's Value (effectiveTerm) */
-      let am=null; try{ const e=(!edit&&window.effectiveTerm)?effectiveTerm(c,'value'):null; if(e&&e.from&&Number(e.v)>0&&Number(e.v)!==Number(c.value)) am=e; }catch(_){ am=null; }
+      let am=null; try{ const e=(!edit&&window.effectiveTerm)?effectiveTerm(c,'value'):null; if(e&&e.from&&Number(e.v)>0&&Number(e.v)!==Number(c.value)) am=e; }catch(_){ globalThis.hatiQuiet?.('views/contract:ktFieldCell (2)', _); am=null; }
       /* AS DRAWN (round 7, pass 4: "SEK 7.1 M as amended / SEK 6.4 M signed",
          both whole): the short figures, the signed one on its own line — the
          two lines the card allows (THE TERMS CARD NEVER GROWS) */
@@ -7455,9 +7455,9 @@ function ktFieldCell(c,k,edit,marks){
       /* THE END AS AMENDED (B13, kept through the 8 Oct redesign): the term
          cell carries the expiry now, so a signed amendment that moved the
          end date moves it here too, and the cell names the document. */
-      let t='', am=null; try{ am=window.effectiveExpiryFrom?effectiveExpiryFrom(c):null; }catch(_){ am=null; }
+      let t='', am=null; try{ am=window.effectiveExpiryFrom?effectiveExpiryFrom(c):null; }catch(_){ globalThis.hatiQuiet?.('views/contract:ktFieldCell (3)', _); am=null; }
       try{ const sp=window.docTermSpan?docTermSpan(am?Object.assign({},c,{expiry:am.date}):c):null;
-        if(sp&&sp.from&&sp.to) t=esc(`${sp.from} – ${sp.to}`); }catch(_){}
+        if(sp&&sp.from&&sp.to) t=esc(`${sp.from} – ${sp.to}`); }catch(_){ globalThis.hatiQuiet?.('views/contract:ktFieldCell (4)', _);}
       /* No start date on record: the end date alone (the room head's own
          fallback), so a known expiry is never a dash at rest. */
       if(!t&&R.expiry) t=R.expiry;
@@ -7599,9 +7599,9 @@ async function ovRenewTermAsk(id){
   now.metadata={ ...(now.metadata||{}), renewalTermMonths:n };
   logAudit(now,'Renewal term',`Recorded that each automatic renewal runs ${n} month${n===1?'':'s'}`);
   persist(now);
-  try{ await flushSaves(); }catch(_){}
+  try{ await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('views/contract:ovRenewTermAsk (1)', _);}
   toast(i18t('ov_rn_term_saved',{ n }),'ok');
-  try{ if(window.contractOverviewShown&&contractOverviewShown(now)) renderKeyTerms(now); }catch(_){}
+  try{ if(window.contractOverviewShown&&contractOverviewShown(now)) renderKeyTerms(now); }catch(_){ globalThis.hatiQuiet?.('views/contract:ovRenewTermAsk (2)', _);}
 }
 /* EDIT PAY, from the Overview's Pay cell: the one door, the contract's panel on Home */
 if(typeof document!=='undefined') document.addEventListener('click',e=>{
@@ -7615,7 +7615,7 @@ if(typeof document!=='undefined') document.addEventListener('click',e=>{
 });
 if(typeof document!=='undefined') document.addEventListener('click',e=>{
   const b=e.target&&e.target.closest&&e.target.closest('[data-ov-renew-term]'); if(!b) return;
-  e.preventDefault(); ovRenewTermAsk(b.getAttribute('data-ov-renew-term'));
+  e.preventDefault(); Promise.resolve(ovRenewTermAsk(b.getAttribute('data-ov-renew-term'))).catch(err => globalThis.hatiQuiet?.('views/contract:load (1)', err));
 });
 /* THE EIGHT AS CELLS, ONE READING FOR TWO SURFACES (step 8, 15 Oct 2026):
    the Overview's grid draws them and the Lifeline strip's Key terms lists
@@ -7676,7 +7676,7 @@ function ovEssEditHtml(c){
    is not on every stage, so it is asked through window with a guard. */
 function ovSignMarks(c){
   try{ if(!window.signFieldMarks) return null;
-    const m=signFieldMarks(c); return (m&&m.live)?m:null; }catch(_){ return null; }
+    const m=signFieldMarks(c); return (m&&m.live)?m:null; }catch(_){ globalThis.hatiQuiet?.('views/contract:ovSignMarks', _); return null; }
 }
 /* WHICH OF THE OCCASIONAL TERMS THIS CONTRACT ACTUALLY RECORDS. The one
    reading behind the card, its count and whether it is drawn at all, so the
@@ -7793,7 +7793,7 @@ function ktPartyRowHtml(c, p, opts){
 function ktPartiesBlockHtml(c, opts={}){
   if(typeof contractParties !== 'function') return '';
   let rows = [];
-  try{ rows = contractParties(c) || []; }catch(_){ return ''; }
+  try{ rows = contractParties(c) || []; }catch(_){ globalThis.hatiQuiet?.('views/contract:ktPartiesBlockHtml', _); return ''; }
   if(!rows.length) return '';
   /* ---- THE PARTIES ARE FIXED ONCE SOMEBODY HAS SIGNED ----
      The signing route's own rule, for the signing route's own reason: a
@@ -7992,7 +7992,7 @@ function ktRecordFactsHtml(c,opts={}){
   const R=ktFactReads(c);
   const owner=(window.contractOwnerName?contractOwnerName(c):'')||'';
   const signed=(()=>{ try{ return (window.contractSignedAt?contractSignedAt(c):'')||''; }
-    catch(_){ return ''; } })();
+    catch(_){ globalThis.hatiQuiet?.('views/contract:ktRecordFactsHtml', _); return ''; } })();
   const raised=String((c&&c._raisedAt)||(c&&c.createdAt)||'').slice(0,10);
   /* WHO FILED IT is the uploader where somebody filed a document, and the
      owner otherwise -- the two are the same person on most records and the
@@ -8096,7 +8096,7 @@ function ktReadingsRows(c){
      nothing and spends nothing, it only says so. Its third answer is "we do
      not know", which prints as the row's ordinary state rather than as a
      warning. Guarded: this file draws on stages without js/signcheck.js. */
-  const rdStale=k=>{ try{ return window.readingStale ? readingStale(c,k)===true : false; }catch(_){ return false; } };
+  const rdStale=k=>{ try{ return window.readingStale ? readingStale(c,k)===true : false; }catch(_){ globalThis.hatiQuiet?.('views/contract:rdStale', _); return false; } };
   const rows=[];
   /* 1. THE BRIEF -- asked through _hasBrief AND _brief, the light list's
      boolean first: the memo itself rides only the single contract's GET, and a
@@ -8113,7 +8113,7 @@ function ktReadingsRows(c){
      is "we do not know" -- printed as nothing rather than as a warning. */
   const pb=(c&&c.playbook&&Array.isArray(c.playbook.verdicts))?c.playbook.verdicts:null;
   const dev=pb?pb.filter(v=>v&&(window.pbVerdictOpen?pbVerdictOpen(v):(v&&!/^(aligned|ok|na)$/.test(String(v.status||''))))).length:0;
-  let pbStale=null; try{ pbStale=window.playbookStale?playbookStale(c):null; }catch(_){ pbStale=null; }
+  let pbStale=null; try{ pbStale=window.playbookStale?playbookStale(c):null; }catch(_){ globalThis.hatiQuiet?.('views/contract:ktReadingsRows (1)', _); pbStale=null; }
   /* AND IT NAMES THE BOOK IT USED (upgrade 5, 18 Sep 2026). A count of
      departures with no book behind it reads the same whether the right
      standards were applied or the wrong ones: "3 departures" against the
@@ -8133,7 +8133,7 @@ function ktReadingsRows(c){
   /* 3. OBLIGATIONS FOUND -- the contract's own list, and the day a reading was
      stamped on it. A list somebody typed by hand is still the list; what the
      date answers is when anything last READ the wording for them. */
-  let obs=[]; try{ obs=(window.contractObligations?contractObligations(c):[])||[]; }catch(_){ obs=[]; }
+  let obs=[]; try{ obs=(window.contractObligations?contractObligations(c):[])||[]; }catch(_){ globalThis.hatiQuiet?.('views/contract:ktReadingsRows (2)', _); obs=[]; }
   const obRead=(c&&c.obligationsReadAt)||'';
   rows.push({ k:'oblig', name:i18t('ov_r_oblig'),
     said: obRead?i18tn('ov_r_oblig_n',obs.length,{n:obs.length}):i18t('ov_r_none'),
@@ -8144,7 +8144,7 @@ function ktReadingsRows(c){
   /* 4. THE RISK SCAN -- run or not, and what is still open on it. */
   let open=0, high=0;
   try{ const f=((window.openFindings?openFindings(c):[])||[]);
-    open=f.length; high=f.filter(x=>x&&x.sev==='high').length; }catch(_){ open=0; high=0; }
+    open=f.length; high=f.filter(x=>x&&x.sev==='high').length; }catch(_){ globalThis.hatiQuiet?.('views/contract:ktReadingsRows (3)', _); open=0; high=0; }
   rows.push({ k:'scan', name:i18t('ov_r_scan'),
     said: (c&&c.scan)?i18tn('ov_r_open_n',open,{n:open}):i18t('ov_r_none'),
     /* `on` IS THE DAY AND `at` IS THE SENTENCE — see runScan and `dot` above.
@@ -8163,7 +8163,7 @@ function ktReadingsRows(c){
   /* A READING THAT HAS STARTED AND BROUGHT NOTHING BACK YET IS NOT READY
      (fix 6): docReadHeld holds the column open while it reads, and this row
      must not call that "ready". */
-  let read=false; try{ read=!!docReadHeld(c)&&!(docReadRunning(c)&&!docReadItems(c).length); }catch(_){ read=!!(c&&c._readings); }
+  let read=false; try{ read=!!docReadHeld(c)&&!(docReadRunning(c)&&!docReadItems(c).length); }catch(_){ globalThis.hatiQuiet?.('views/contract:ktReadingsRows (4)', _); read=!!(c&&c._readings); }
   rows.push({ k:'plain', name:i18t('ov_r_plain'),
     said: read?i18t('ov_r_ready'):i18t('ov_r_none'),
     when: (c&&c._readings&&c._readings.at)||'', state:read?'yes':'no', tab:'docs' });
@@ -8607,10 +8607,10 @@ function wireKtBriefCard(c,opts){
          has the right answer the moment it is drawn — and nothing was drawing
          it. Both halves, or the reader still has to leave the page to see the
          two agree. */
-      try{ paintKtTriage(c); }catch(_){}
-      try{ if(after) after(); }catch(_){}
+      try{ paintKtTriage(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireKtBriefCard (1)', _);}
+      try{ if(after) after(); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireKtBriefCard (2)', _);}
       if(r) openCheckPanel(c,'brief');
-    }catch(e){ b.disabled=false; b.textContent=word; }
+    }catch(e){ globalThis.hatiQuiet?.('views/contract:wireKtBriefCard (3)', e); b.disabled=false; b.textContent=word; }
   }); });
 }
 /* THE ONE NAMED DOOR ONTO REPAINTING THE OVERVIEW'S SIDE, published so
@@ -8674,13 +8674,13 @@ function renderKeyTermsSide(c){
      ktReadingsRowsHtml stay for the readers that still draw them. */
   host.innerHTML=sectionHtml({ id:'ov-related', title:i18t('ov_related'),
       body:`<section id="family-section" class="kt-side-card empty:hidden"></section>` });
-  try{ if(window.renderRenewalSection) renderRenewalSection(c); }catch(e){}
+  try{ if(window.renderRenewalSection) renderRenewalSection(c); }catch(e){ globalThis.hatiQuiet?.('views/contract:renderKeyTermsSide (1)', e);}
   /* RELATED AGREEMENTS AS DRAWN (round 7, pass 4): each member's row with
      Bring it up; the family's acts are the page's ⋯ (familyActs) — on the
      desk's page, where that ⋯ is. The room opened by name has no such ⋯, so
      there the section keeps its own buttons (joined at the integration,
      19 Oct 2026: Create an amendment never loses its door). */
-  try{ if(window.renderFamilySection) renderFamilySection(c,{bare:true}); }catch(e){}
+  try{ if(window.renderFamilySection) renderFamilySection(c,{bare:true}); }catch(e){ globalThis.hatiQuiet?.('views/contract:renderKeyTermsSide (2)', e);}
   wireKtBriefCard(c);
   /* And the sheet's own Read the brief, which says what the card now says. */
   paintOvBriefBtn(c);
@@ -8864,7 +8864,7 @@ function histNoteEvents(c){
     L.forEach(m=>{
       const reply=!!(m.replyTo&&ids.has(String(m.replyTo)));
       let label=String((ch&&ch.clauseLabel)||(m.anchor&&m.anchor.clauseLabel)||'').trim();
-      try{ if(label&&typeof window.negoClauseName==='function') label=String(negoClauseName(label)||label); }catch(_){ /* the stored label stands */ }
+      try{ if(label&&typeof window.negoClauseName==='function') label=String(negoClauseName(label)||label); }catch(_){ globalThis.hatiQuiet?.('views/contract:rows', _); /* the stored label stands */ }
       const num=(label.match(/^(\d+(?:\.\d+)*)/)||[])[1]||'';
       const cl=reply||!num?histClauseWords(label):i18t('hist6_clause_n',{ n:num });
       out.push({ _k:'note', at:String(m.at||''), actor:String(m.who||m.author||'').trim(), side:m.side==='counterparty'?'counterparty':'owner',
@@ -8882,7 +8882,7 @@ function histNoteEvents(c){
 /* a clause as the reply box says it (as drawn: "Reply on clause 2…"): its number where it has one, else its name */
 function histClauseShort(label){
   let l=String(label||'').trim();
-  try{ if(l&&typeof window.negoClauseName==='function') l=String(negoClauseName(l)||l); }catch(_){ /* the stored label stands */ }
+  try{ if(l&&typeof window.negoClauseName==='function') l=String(negoClauseName(l)||l); }catch(_){ globalThis.hatiQuiet?.('views/contract:histClauseShort', _); /* the stored label stands */ }
   const n=(l.match(/^(?:clause\s+)?(\d+(?:\.\d+)*)/i)||[])[1];
   return n?i18t('hist6_clause_n',{ n }):(l||i18t('ds_a_clause'));
 }
@@ -9120,8 +9120,8 @@ function histTheirPerson(c){
 function _histOurPeople(){
   const s=new Set();
   const add=u=>{ const n=String((u&&u.name)||'').trim().toLowerCase(); if(n) s.add(n); };
-  try{ ((typeof getUsers==='function'?getUsers():[])||[]).forEach(add); }catch(_){}
-  try{ add(typeof currentUser==='function'?currentUser():null); }catch(_){}
+  try{ ((typeof getUsers==='function'?getUsers():[])||[]).forEach(add); }catch(_){ globalThis.hatiQuiet?.('views/contract:_histOurPeople (1)', _);}
+  try{ add(typeof currentUser==='function'?currentUser():null); }catch(_){ globalThis.hatiQuiet?.('views/contract:_histOurPeople (2)', _);}
   return s;
 }
 /* A stored clause name on its way to the screen, in the product's one format —
@@ -9164,13 +9164,13 @@ function histWhen(at, now){
   else {
     const loc=(typeof langLocale==='function')?langLocale():undefined;
     const o=thisYear?{day:'numeric',month:'short'}:{day:'numeric',month:'short',year:'numeric'};
-    try{ day=window.dateFmtOf?dateFmtOf(loc,o).format(d):d.toLocaleDateString(loc,o); }catch(_){ day=s.slice(0,10); }
+    try{ day=window.dateFmtOf?dateFmtOf(loc,o).format(d):d.toLocaleDateString(loc,o); }catch(_){ globalThis.hatiQuiet?.('views/contract:histWhen (1)', _); day=s.slice(0,10); }
   }
   let time='';
   if(!dayOnly){
     if(window.negoWhen) time=negoWhen(s);
     else { try{ time=d.toLocaleTimeString((typeof jxLocale==='function')?jxLocale():undefined,
-      {hour:'2-digit',minute:'2-digit'}); }catch(_){ time=''; } }
+      {hour:'2-digit',minute:'2-digit'}); }catch(_){ globalThis.hatiQuiet?.('views/contract:histWhen (2)', _); time=''; } }
   }
   return { day, time };
 }
@@ -9341,7 +9341,7 @@ function histWordingHtml(ch,o){
      with The wording off a change keeps only a few words either side of its edit (o.keep) */
   const keep=o&&o.keep;
   let ops=Array.isArray(ch.ops)&&ch.ops.length?ch.ops:null;
-  if(!ops&&window.redlineOps&&(ch.oldText!=null||ch.newText!=null)){ try{ ops=redlineOps(String(ch.oldText||''),String(ch.newText||'')); }catch(_){ ops=null; } }
+  if(!ops&&window.redlineOps&&(ch.oldText!=null||ch.newText!=null)){ try{ ops=redlineOps(String(ch.oldText||''),String(ch.newText||'')); }catch(_){ globalThis.hatiQuiet?.('views/contract:histWordingHtml', _); ops=null; } }
   if(!ops||!window.redlineOpsHtml) return window.negoChangeHtml?negoChangeHtml(ch):esc(String(ch.newText||''));
   return redlineOpsHtml(histWordingCut(ops,keep));
 }
@@ -9361,7 +9361,7 @@ function histMoveOf(c){
   const open=(typeof dsOpen==='function')?dsOpen(c)
     :(Array.isArray(c.changes)?c.changes:[]).filter(x=>x&&x.status==='pending'&&!x.withdrawn);
   const theirs=open.filter(x=>x.authorSide==='counterparty'), ours=open.filter(x=>x.authorSide!=='counterparty');
-  let w=null; try{ w=(typeof negWhoseMove==='function')?negWhoseMove(c):null; }catch(_){ w=null; }
+  let w=null; try{ w=(typeof negWhoseMove==='function')?negWhoseMove(c):null; }catch(_){ globalThis.hatiQuiet?.('views/contract:histMoveOf', _); w=null; }
   const k=(w&&w.k)||'clear';
   let days=null;
   if(k==='you') days=(typeof dsSinceDays==='function')?dsSinceDays(c,'counterparty'):null;
@@ -9376,14 +9376,14 @@ function histClausesSay(list){
   (list||[]).forEach(ch=>{
     const key=String((ch&&(ch.clauseId||ch.id))||''); if(seen.has(key)) return; seen.add(key);
     let raw=String((ch&&(ch.clauseLabel||''))||'');
-    try{ if(raw&&window.negoClauseName) raw=negoClauseName(raw)||raw; }catch(_){ /* the stored label stands */ }
+    try{ if(raw&&window.negoClauseName) raw=negoClauseName(raw)||raw; }catch(_){ globalThis.hatiQuiet?.('views/contract:histClausesSay (1)', _); /* the stored label stands */ }
     const m=raw.match(/^(\d+(?:\.\d+)*)/);
     if(m) nums.push(m[1]); else names.push(raw||i18t('ds_a_clause'));
   });
   const all=nums.length&&!names.length?nums:nums.concat(names);
   const shown=all.slice(0,HIST_SAY_CLAUSES_MAX), more=all.length-shown.length;
   let list2=shown.join(', ');
-  try{ list2=new Intl.ListFormat((typeof langLocale==='function')?langLocale():undefined,{ style:'long', type:'conjunction' }).format(more?shown.concat([i18tn('ct_hist_sum_more',more,{ n:more })]):shown); }catch(_){ /* the plain join stands */ }
+  try{ list2=new Intl.ListFormat((typeof langLocale==='function')?langLocale():undefined,{ style:'long', type:'conjunction' }).format(more?shown.concat([i18tn('ct_hist_sum_more',more,{ n:more })]):shown); }catch(_){ globalThis.hatiQuiet?.('views/contract:histClausesSay (2)', _); /* the plain join stands */ }
   return nums.length&&!names.length?i18tn('ct_hist_sum_clauses',all.length,{ list:list2 }):list2;
 }
 /* ---- HISTORY, SAID IN A FEW LINES (round 12: Jambo's "<ref> · History") ----
@@ -9586,7 +9586,7 @@ function roomHistoryHtml(c,f={},opts={}){
     const o=d.getFullYear()===new Date().getFullYear()?{weekday:'short',day:'numeric',month:'short'}:{weekday:'short',day:'numeric',month:'short',year:'numeric'};
     /* the parts with spaces between, no comma ("Thu 15 Oct", as drawn) */
     let said=dayKey(e);
-    try{ said=new Intl.DateTimeFormat((typeof langLocale==='function')?langLocale():undefined,o).formatToParts(d).filter(x=>x.type!=='literal').map(x=>x.value).join(' '); }catch(_){ said=dayKey(e); }
+    try{ said=new Intl.DateTimeFormat((typeof langLocale==='function')?langLocale():undefined,o).formatToParts(d).filter(x=>x.type!=='literal').map(x=>x.value).join(' '); }catch(_){ globalThis.hatiQuiet?.('views/contract:dayLabel', _); said=dayKey(e); }
     /* TODAY SAYS SO (round 12 as drawn, pass 4: "Today, Mon 19 Oct") */
     const loc=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     return (window.todayISO&&loc===todayISO())?i18t('ct_hist_day_today',{ d:said }):said; };
@@ -9783,7 +9783,7 @@ function roomPaintHistory(c,f={},at){
   const html=roomHistoryHtml(c,f,{ board:!!at });
   host.innerHTML=html; host._histHtml=html;
   /* the filters wear HaTi's dropdown face, as every other list does (Round 1, 24 Oct 2026) */
-  try{ if(typeof selectFaceDress==='function') selectFaceDress(host); }catch(_){}
+  try{ if(typeof selectFaceDress==='function') selectFaceDress(host); }catch(_){ globalThis.hatiQuiet?.('views/contract:roomPaintHistory (1)', _);}
   /* THE VERSIONS CARD IS RETIRED — see the pane above. roomVersionsHtml is
      kept as an exported builder with no caller, this file's own convention for
      a builder whose feature has gone, so a third caller cannot bring the
@@ -9812,14 +9812,14 @@ function roomPaintHistory(c,f={},at){
   host.querySelector('#ht-clear')?.addEventListener('click',()=>{ _histQ=''; roomPaintHistory(c,{},at); });
   const qi=host.querySelector('#hist-q');
   if(qi) qi.addEventListener('input',()=>{ _histQ=qi.value; const caret=qi.selectionStart; roomPaintHistory(c,read(),at);
-    const again=host.querySelector('#hist-q'); if(again){ again.focus(); try{ again.setSelectionRange(caret,caret); }catch(_){} } });
+    const again=host.querySelector('#hist-q'); if(again){ again.focus(); try{ again.setSelectionRange(caret,caret); }catch(_){ globalThis.hatiQuiet?.('views/contract:roomPaintHistory (2)', _);} } });
   host.querySelector('#hist-notes')?.addEventListener('click',()=>{ _histNotes=!_histNotes; roomPaintHistory(c,read(),at); });
   host.querySelectorAll('[data-hist-note]').forEach(b=>b.addEventListener('click',()=>{ if(typeof window.openNotesPanel==='function') openNotesPanel(c.id,b.getAttribute('data-hist-note')); }));
   host.querySelector('#hist-detail')?.addEventListener('click',()=>{
     _histDetail=!_histDetail; roomPaintHistory(c,read(),at);
     /* the new look's panel says whether the wording shows (as drawn): its glance is drawn again */
     if(typeof window.newLookOn==='function'&&newLookOn()&&document.getElementById('pd-histglance')&&typeof window.pdHistGlanceHtml==='function'){
-      const g=document.getElementById('pd-histglance'); try{ g.outerHTML=pdHistGlanceHtml(c); }catch(_){ } }
+      const g=document.getElementById('pd-histglance'); try{ g.outerHTML=pdHistGlanceHtml(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:roomPaintHistory (3)', _); } }
   });
   /* THE MENU SAYS WHETHER IT IS OPEN. Now that the button carries a word and a
      chevron, aria-expanded is what turns the chevron over and what a screen
@@ -9856,7 +9856,7 @@ function roomPaintHistory(c,f={},at){
      without saying when that was checked is the thing this page exists to
      avoid. Shared with the dialog through negoHistoryExportRun. */
   host.querySelector('#ht-export')?.addEventListener('click',()=>{
-    if(window.negoHistoryExportRun) negoHistoryExportRun(c);
+    if(window.negoHistoryExportRun) Promise.resolve(negoHistoryExportRun(c)).catch(err => globalThis.hatiQuiet?.('views/contract:roomPaintHistory (4)', err));
   });
   /* Print is the SAME report, not a print stylesheet over this page. Printing
      the tab would put the app's chrome, the filter chips and a half-open menu
@@ -9868,7 +9868,7 @@ function roomPaintHistory(c,f={},at){
     if(window.openSettingsAt) openSettingsAt('company','trail');
   });
   host.querySelector('#ht-print')?.addEventListener('click',()=>{
-    if(window.negoHistoryPrintRun) negoHistoryPrintRun(c);
+    if(window.negoHistoryPrintRun) Promise.resolve(negoHistoryPrintRun(c)).catch(err => globalThis.hatiQuiet?.('views/contract:roomPaintHistory (5)', err));
     else toast(i18t('ct_printing_unavailable'),'err');
   });
 }
@@ -9906,7 +9906,7 @@ function openNegotiationOwnerRoom(c){
     api('contracts/'+c.id+'/messages')
       .then(r=>{ c._messages=(r&&r.messages)||[];
         if(window.negoRoomIsOpen&&negoRoomIsOpen()) openNegotiationOwnerRoom(c); })
-      .catch(()=>{ c._messages=c._messages||[]; });
+      .catch((err)=>{ globalThis.hatiQuiet?.('views/contract:openNegotiationOwnerRoom', err); c._messages=c._messages||[]; });
   }
   openNegotiationRoom(c, {
     side:'owner',
@@ -9997,8 +9997,8 @@ function openNegotiationOwnerRoom(c){
       }
       if(window.openRedlineWorkbench) openRedlineWorkbench(c.id);
     },
-    onDecided(){ if(window.refreshLiveShareQuietly) refreshLiveShareQuietly(c); },
-    onWithdraw(){ if(window.refreshLiveShareQuietly) refreshLiveShareQuietly(c); },
+    onDecided(){ if(window.refreshLiveShareQuietly) Promise.resolve(refreshLiveShareQuietly(c)).catch(err => globalThis.hatiQuiet?.('views/contract:onDecided', err)); },
+    onWithdraw(){ if(window.refreshLiveShareQuietly) Promise.resolve(refreshLiveShareQuietly(c)).catch(err => globalThis.hatiQuiet?.('views/contract:onWithdraw', err)); },
     /* A comment on a fingerprint has to LEAVE THE BUILDING. negoPostComment
        writes it onto our record, which is what the owner's card reads — and
        for a long time was the whole of it, so a question asked here reached
@@ -10027,7 +10027,7 @@ function openNegotiationOwnerRoom(c){
     onSaveDraft(){ persist(c); toast(i18t('ct_draft_saved')); },
     /* The second argument carries onSent/handOver when the room's turn banner
        is what opened this — the turn moves only if a share really goes out. */
-    onShareLink(x, o){ closeNegotiationRoom(); renderWorkspace(); openShareModal(c, { purpose:'negotiate', ...(o||{}) }); },
+    onShareLink(x, o){ closeNegotiationRoom(); renderWorkspace(); Promise.resolve(openShareModal(c, { purpose:'negotiate', ...(o||{}) })).catch(err => globalThis.hatiQuiet?.('views/contract:onShareLink', err)); },
     /* THE OWNER ISSUES THE SIGNING LINK, and it is a new link — never the old
        one changing character underneath the reader. The counterparty signalled;
        this is the answer to that signal.
@@ -10039,7 +10039,7 @@ function openNegotiationOwnerRoom(c){
     onIssueSigningLink(){
       closeNegotiationRoom();
       renderWorkspace();
-      issueSigningAct(c);
+      Promise.resolve(issueSigningAct(c)).catch(err => globalThis.hatiQuiet?.('views/contract:onIssueSigningLink', err));
     },
     /* The transition point, and nothing past it. It closes the round so the
        agreed wording becomes the baseline, then puts the reader on the Docs
@@ -10200,7 +10200,7 @@ function checkVerdict(c,kind){
     const b=c._brief;
     if(!b) return null;
     let when=String(b.at||'').slice(0,10);
-    try{ when=new Date(b.at).toLocaleDateString(typeof langLocale==='function'?langLocale():undefined,{day:'numeric',month:'short'}); }catch(_){}
+    try{ when=new Date(b.at).toLocaleDateString(typeof langLocale==='function'?langLocale():undefined,{day:'numeric',month:'short'}); }catch(_){ globalThis.hatiQuiet?.('views/contract:checkVerdict', _);}
     return {tone:'ok',label:when};
   }
   /* 'oblig'. Named rather than left as the fall-through it used to be: the row
@@ -10302,7 +10302,7 @@ function blankFormLive(c){
   if(!c) return false;
   const up = !!(typeof uploadBlanksLive === 'function' && uploadBlanksLive(c));
   const ownp = !!(typeof ownBlanksLive === 'function' && ownBlanksLive(c));
-  let fill = false; try{ fill = !!docFillable(c); }catch(_){ fill = false; }
+  let fill = false; try{ fill = !!docFillable(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:blankFormLive', _); fill = false; }
   return !!(typeof contractHasBlanks === 'function' && contractHasBlanks(c)) && (fill || up || ownp);
 }
 const DET_RECORD_KEYS = ['party','counterparty','value','effDate'];
@@ -10310,7 +10310,7 @@ function detailsOf(c){
   const out = { items: [], left: 0, all: 0, live: false };
   if(!c || c.archived) return out;
   let sealed = false;
-  try{ sealed = (typeof negoExecuted === 'function') ? !!negoExecuted(c) : false; }catch(_){ sealed = false; }
+  try{ sealed = (typeof negoExecuted === 'function') ? !!negoExecuted(c) : false; }catch(_){ globalThis.hatiQuiet?.('views/contract:detailsOf (1)', _); sealed = false; }
   if(sealed || c.status === 'Signed' || c.status === 'Declined' || c.hash) return out;
   out.live = true;
   const add = (sec, key, label, open, kind) => out.items.push({ sec, key: String(key), label, open: !!open, kind });
@@ -10319,7 +10319,7 @@ function detailsOf(c){
      (contractParty's own fallback), so it counts as answered. */
   add(recSec, 'party', i18t('det_f_party'), false, 'kt');
   add(recSec, 'counterparty', i18t('det_f_counterparty'), !String(c.counterparty || '').trim(), 'kt');
-  let money = true; try{ money = (typeof isMonetary === 'function') ? isMonetary(c) : true; }catch(_){ money = true; }
+  let money = true; try{ money = (typeof isMonetary === 'function') ? isMonetary(c) : true; }catch(_){ globalThis.hatiQuiet?.('views/contract:detailsOf (2)', _); money = true; }
   /* BASE PAY COUNTS (round 8, owner's yes, 17 Oct 2026): an employment
      contract owes its base pay here as a deal owes its value — the same box,
      read as pay (ktFieldCell), its one door Edit pay */
@@ -10350,7 +10350,7 @@ function detailsOf(c){
   const asked = new Set(DET_RECORD_KEYS);
   if(c.templateForm && Array.isArray(c.templateForm.fields)){
     let open = [];
-    try{ open = tplFormOpenFields(c, { all: true }); }catch(_){ open = []; }
+    try{ open = tplFormOpenFields(c, { all: true }); }catch(_){ globalThis.hatiQuiet?.('views/contract:detailsOf (3)', _); open = []; }
     const openSet = new Set(open);
     c.templateForm.fields.filter(f => f && f.fieldType !== 'signature_name_title' && f.fieldKey && !asked.has(String(f.fieldKey)))
       .forEach(f => add(f.section || i18t('det_sec_form'), f.fieldKey, f.label || f.fieldKey, openSet.has(f), 'tplf'));
@@ -10474,8 +10474,8 @@ function cdWireNav(root){
   root.querySelectorAll('[data-cd-go]').forEach(b=>b.addEventListener('click',()=>{
     root.querySelectorAll('.cd-nav-i').forEach(x=>x.classList.toggle('on',x===b));
     const sec=root.querySelector(`[data-cd-sec="${b.getAttribute('data-cd-go')}"]`);
-    if(sec){ try{ sec.scrollIntoView({ block:'start', behavior:'smooth' }); }catch(_){ sec.scrollIntoView(); }
-      const first=sec.querySelector('.cd-fld.is-open input, .cd-fld input'); if(first) try{ first.focus({ preventScroll:true }); }catch(_){} }
+    if(sec){ try{ sec.scrollIntoView({ block:'start', behavior:'smooth' }); }catch(_){ globalThis.hatiQuiet?.('views/contract:cdWireNav (1)', _); sec.scrollIntoView(); }
+      const first=sec.querySelector('.cd-fld.is-open input, .cd-fld input'); if(first) try{ first.focus({ preventScroll:true }); }catch(_){ globalThis.hatiQuiet?.('views/contract:cdWireNav (2)', _);} }
   }));
 }
 function cdSuggestHtml(c){
@@ -10497,7 +10497,7 @@ function cdSnapshot(root){
   return m;
 }
 function cdRestore(root, orig){
-  const fire=(el,evs)=>evs.forEach(n=>{ try{ el.dispatchEvent(new Event(n,{ bubbles:true })); }catch(_){} });
+  const fire=(el,evs)=>evs.forEach(n=>{ try{ el.dispatchEvent(new Event(n,{ bubbles:true })); }catch(_){ globalThis.hatiQuiet?.('views/contract:fire', _);} });
   root.querySelectorAll('[data-cd-key]').forEach(w=>{ const o=orig.get(w.getAttribute('data-cd-key')); if(!o) return;
     const tick=w.querySelector('input[type="checkbox"]');
     if(tick && o.t!=null && !!tick.checked!==o.t){ tick.checked=o.t; fire(tick,['change']); }
@@ -10509,7 +10509,7 @@ function cdLeave(c, how){
   const live=(window.getContract&&getContract(c.id))||c;
   let filled=false;
   if(how==='fill' && live.templateForm && window.tplFormPending && tplFormPending(live) && window.tplFormApply){
-    try{ filled=!!tplFormApply(live); }catch(_){ filled=false; }
+    try{ filled=!!tplFormApply(live); }catch(_){ globalThis.hatiQuiet?.('views/contract:cdLeave', _); filled=false; }
   }
   if(typeof persist==='function') persist(live);
   _cd=null;
@@ -10587,9 +10587,9 @@ function openCompleteDetails(c){
   });
   root.querySelector('#cd-read')?.addEventListener('click',async e=>{
     const b=e.currentTarget; b.disabled=true;
-    if(typeof busySet==='function') try{ busySet(b,i18t('ct_reading')); }catch(_){}
+    if(typeof busySet==='function') try{ busySet(b,i18t('ct_reading')); }catch(_){ globalThis.hatiQuiet?.('views/contract:openCompleteDetails (1)', _);}
     const live=(window.getContract&&getContract(c.id))||c;
-    try{ await fillKeyTermsFromDocument(live); }catch(_){}
+    try{ await fillKeyTermsFromDocument(live); }catch(_){ globalThis.hatiQuiet?.('views/contract:openCompleteDetails (2)', _);}
     if(_cd!==String(live.id)) return;
     /* the boxes the reading answered are drawn again with their answers */
     root.querySelectorAll('[data-kt]').forEach(inp=>{ const k=inp.getAttribute('data-kt');
@@ -10600,7 +10600,7 @@ function openCompleteDetails(c){
     cdRepaintCounts(live); detailsChanged(live);
   });
   const first=root.querySelector('.cd-fld.is-open input, .cd-fld.is-open select');
-  if(first) setTimeout(()=>{ try{ first.focus(); }catch(_){} },0);
+  if(first) setTimeout(()=>{ try{ first.focus(); }catch(_){ globalThis.hatiQuiet?.('views/contract:openCompleteDetails (3)', _);} },0);
   return true;
 }
 /* ---- THE CONTRACT'S OWN DETAILS, AS PLAIN BOXES (owner, 13 Oct 2026) ----
@@ -10656,9 +10656,9 @@ function detBasicsHtml(c, opts){
    (ndaEditOpen) — nothing is written here */
 function detNdaRows(c, d, box, may){
   const items = (d && d.items || []).filter(x => x.kind === 'nda'); if(!items.length) return [];
-  let N = null; try{ N = (typeof ndaOf === 'function') ? ndaOf(c) : null; }catch(_){ N = null; }
+  let N = null; try{ N = (typeof ndaOf === 'function') ? ndaOf(c) : null; }catch(_){ globalThis.hatiQuiet?.('views/contract:detNdaRows (1)', _); N = null; }
   const dirW = N && N.dir ? i18t('nda_dir_' + N.dir) : '';
-  let untilW = ''; try{ untilW = N && typeof ndaUntilWords === 'function' ? (ndaUntilWords(N) || '') : ''; }catch(_){ untilW = ''; }
+  let untilW = ''; try{ untilW = N && typeof ndaUntilWords === 'function' ? (ndaUntilWords(N) || '') : ''; }catch(_){ globalThis.hatiQuiet?.('views/contract:detNdaRows (2)', _); untilW = ''; }
   /* no date to count from yet: the wording's own span, as it says it ("3 years after the agreement ends") */
   if(!untilW && N && N.period && N.period.n > 0){
     const span = i18tn(N.period.unit === 'month' ? 'pd_ff_u_months' : 'pd_ff_u_years', N.period.n, { n: N.period.n });
@@ -10689,14 +10689,14 @@ function detPaintBasics(c){
   const h = document.getElementById('det-basics'); if(!h || !c) return;
   h.innerHTML = detBasicsHtml(c);
   /* the boxes are wireKeyTerms' own (bound once per box); a press on a date opens its calendar */
-  try{ wireKeyTerms(c); }catch(_){}
-  h.querySelectorAll('input[type="date"]').forEach(d => d.addEventListener('click', () => { try{ if(typeof d.showPicker === 'function') d.showPicker(); }catch(_){} }));
+  try{ wireKeyTerms(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:detPaintBasics (1)', _);}
+  h.querySelectorAll('input[type="date"]').forEach(d => d.addEventListener('click', () => { try{ if(typeof d.showPicker === 'function') d.showPicker(); }catch(_){ globalThis.hatiQuiet?.('views/contract:detPaintBasics (2)', _);} }));
 }
 /* After an answer: which boxes are still owed, in place — never a repaint
    under the hand that is typing. */
 function detMarkOpen(c){
   const h = document.getElementById('det-basics'); if(!h || !c) return;
-  let d; try{ d = detailsOf(c); }catch(_){ return; }
+  let d; try{ d = detailsOf(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:detMarkOpen', _); return; }
   const open = new Set(d.items.filter(x => x.open).map(x => x.key));
   h.querySelectorAll('[data-cd-key]').forEach(l => l.classList.toggle('is-open', open.has(l.getAttribute('data-cd-key'))));
 }
@@ -10735,10 +10735,10 @@ function detTintEmpties(panel){
 /* After any answer: the tab's count, the head's "n of m" and the bar. */
 function detailsChanged(c){
   if(!c) return;
-  try{ wsPaintTabCounts(c); }catch(_){}
+  try{ wsPaintTabCounts(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:detailsChanged (1)', _);}
   /* Home's Fill in face counts in place too (the one-page Home plan, stage 2) */
-  try{ if(window.pdFillCounts) pdFillCounts(c); }catch(_){}
-  if(_wsTab === 'details' && state.activeId === c.id){ try{ detPaintHead(c); }catch(_){} try{ detPaintPaperEmpties(); }catch(_){} try{ detMarkOpen(c); }catch(_){} }
+  try{ if(window.pdFillCounts) pdFillCounts(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:detailsChanged (2)', _);}
+  if(_wsTab === 'details' && state.activeId === c.id){ try{ detPaintHead(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:detailsChanged (3)', _);} try{ detPaintPaperEmpties(); }catch(_){ globalThis.hatiQuiet?.('views/contract:detailsChanged (4)', _);} try{ detMarkOpen(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:detailsChanged (5)', _);} }
 }
 /* ============================================================
    THE OPEN BLANKS, FILLABLE FROM THE COLUMN (Young ruled 17 Sep 2026)
@@ -10821,7 +10821,7 @@ function formHeldContract(c){
 /* after a write that moves the record's own facts, the page the reader is on
    is drawn again: Home's paper and panel, or the room */
 function formRepaint(){
-  if(formOnHome()){ try{ if(window.igPaperRefresh) igPaperRefresh(); }catch(_){ } try{ if(window.pdFillRefresh) pdFillRefresh(); }catch(_){ } return; }
+  if(formOnHome()){ try{ if(window.igPaperRefresh) igPaperRefresh(); }catch(_){ globalThis.hatiQuiet?.('views/contract:formRepaint (1)', _); } try{ if(window.pdFillRefresh) pdFillRefresh(); }catch(_){ globalThis.hatiQuiet?.('views/contract:formRepaint (2)', _); } return; }
   if(typeof renderWorkspace === 'function') renderWorkspace();
 }
 function renderBlankFormSection(c){
@@ -10948,7 +10948,7 @@ function wireBlankForm(c, hostIn){
            step by the file that painted it — every span carrying this key,
            because a named placeholder repeated through a document is ONE
            question. No repaint: the box is under the reader's hand. */
-        try{ if(window.uploadBlankPaint) uploadBlankPaint(key, el.value); }catch(_){ }
+        try{ if(window.uploadBlankPaint) uploadBlankPaint(key, el.value); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireBlankForm (1)', _); }
       }
       /* THE TERM AND THE NOTICE PERIOD FILL THE RECORD FROM HERE TOO (11 Oct
          2026). Their fill (an empty end date from the term, an empty notice
@@ -10964,7 +10964,7 @@ function wireBlankForm(c, hostIn){
       paintBlankFormCount(c);
       detailsChanged(c);
       /* on Home the answer reaches the paper beside the form */
-      if(formOnHome() && window.igPaperRefresh){ try{ igPaperRefresh(); }catch(_){ } }
+      if(formOnHome() && window.igPaperRefresh){ try{ igPaperRefresh(); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireBlankForm (2)', _); } }
     });
   });
 }
@@ -11124,7 +11124,7 @@ function contractFieldLight(node, opts){
      really a keystroke reads as the page wobbling. Guarded: jsdom has no
      scrollIntoView. */
   if(!(opts && opts.scroll === false) && typeof node.scrollIntoView === 'function'){
-    try{ node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' }); }catch(_){ }
+    try{ node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' }); }catch(_){ globalThis.hatiQuiet?.('views/contract:contractFieldLight', _); }
   }
   return true;
 }
@@ -11143,9 +11143,9 @@ function contractFieldFocus(c, key){
   const box = contractFieldPeer(k, 'panel');
   if(!box) return false;
   contractFieldLight(contractFieldPeer(k, 'paper'));
-  try{ box.focus({ preventScroll: true }); }catch(_){ try{ box.focus(); }catch(_e){ } }
+  try{ box.focus({ preventScroll: true }); }catch(_){ globalThis.hatiQuiet?.('views/contract:contractFieldFocus (1)', _); try{ box.focus(); }catch(_e){ globalThis.hatiQuiet?.('views/contract:contractFieldFocus (2)', _e); } }
   if(typeof box.scrollIntoView === 'function'){
-    try{ box.scrollIntoView({ block: 'center', behavior: 'auto' }); }catch(_){ }
+    try{ box.scrollIntoView({ block: 'center', behavior: 'auto' }); }catch(_){ globalThis.hatiQuiet?.('views/contract:contractFieldFocus (3)', _); }
   }
   return true;
 }
@@ -11285,7 +11285,7 @@ function openCheckPanel(c,kind){
       const b=host.querySelector('[data-br-write]');
       if(b&&!b.dataset.bound){ b.dataset.bound='1'; b.addEventListener('click',async()=>{
         if(b.disabled) return; b.disabled=true; (window.busySet?busySet(b,i18t('ct_working')):(b.textContent=i18t('ct_working')));
-        let r=null; try{ r=await runContractBrief(c,{ force:!!c._brief }); }catch(_){ r=null; }
+        let r=null; try{ r=await runContractBrief(c,{ force:!!c._brief }); }catch(_){ globalThis.hatiQuiet?.('views/contract:backstop', _); r=null; }
         const live=(window.getContract&&getContract(c.id))||c;
         if(r&&document.getElementById(id)){ if(window.renderBriefSection) renderBriefSection(live); }
         else { b.disabled=false; b.textContent=i18t('br_write'); }
@@ -11311,11 +11311,11 @@ function openCheckPanel(c,kind){
      && typeof API_MODE==='function' && API_MODE()){
     const host=document.getElementById(id);
     if(host) host.innerHTML=`<p style="margin:0;font-size:var(--t-meta);line-height:1.6;color:var(--color-neutral-600)">${i18t('ct_loading_contract')}</p>`;
-    Promise.resolve().then(()=>restoreHeavyFields(c)).catch(()=>{}).then(()=>{
+    Promise.resolve().then(()=>restoreHeavyFields(c)).catch((err)=>{ globalThis.hatiQuiet?.('views/contract:openCheckPanel', err);}).then(()=>{
       if(!document.getElementById(id)) return;
       if(window.renderBriefSection) renderBriefSection(c);
       backstop();
-    });
+    }).catch(err => globalThis.hatiQuiet?.('views/contract:openCheckPanel (chain)', err));
     return;
   }
   backstop();
@@ -11331,7 +11331,7 @@ const DOC_GAP = 12;
 const DOC_LEFT_MIN = 420;                 // neither column may be squeezed below
 const DOC_RIGHT_MIN = 300;                // these widths, whatever the fraction says
 function _docLeftFrac(){
-  try{ const v=Number(lsGet('hati.v1.docLeftFrac')); return (v>=DOC_FMIN-0.001&&v<=DOC_FMAX+0.001)?v:DOC_F0; }catch(_){ return DOC_F0; }
+  try{ const v=Number(lsGet('hati.v1.docLeftFrac')); return (v>=DOC_FMIN-0.001&&v<=DOC_FMAX+0.001)?v:DOC_F0; }catch(_){ globalThis.hatiQuiet?.('views/contract:_docLeftFrac', _); return DOC_F0; }
 }
 function layoutDocResizer(){
   const grid=document.getElementById('doc-grid'), rez=document.getElementById('doc-resizer');
@@ -11455,7 +11455,7 @@ function wireDocResizer(){
   const onMove=e=>{ const x=(e.touches&&e.touches[0]?e.touches[0].clientX:e.clientX);
     const avail=Math.max(1, grid.clientWidth - DOC_GAP);
     const frac=clamp(startFrac + (x-startX)/avail);
-    try{ lsSet('hati.v1.docLeftFrac',frac); }catch(_){}
+    try{ lsSet('hati.v1.docLeftFrac',frac); }catch(_){ globalThis.hatiQuiet?.('views/contract:onMove', _);}
     layoutDocResizer(); };
   const onUp=()=>{ delete rez.dataset.drag; grip.style.background='var(--color-neutral-300)';
     document.body.style.cursor=''; document.body.style.userSelect='';
@@ -11464,7 +11464,7 @@ function wireDocResizer(){
     startX=e.clientX; startFrac=_docLeftFrac();
     grip.style.background='var(--color-accent)'; document.body.style.cursor='col-resize'; document.body.style.userSelect='none';
     window.addEventListener('pointermove',onMove); window.addEventListener('pointerup',onUp); });
-  rez.addEventListener('dblclick',()=>{ try{ lsSet('hati.v1.docLeftFrac',DOC_F0); }catch(_){} layoutDocResizer(); });
+  rez.addEventListener('dblclick',()=>{ try{ lsSet('hati.v1.docLeftFrac',DOC_F0); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireDocResizer', _);} layoutDocResizer(); });
   if(!window._docResizeBound){ window._docResizeBound=true; window.addEventListener('resize',()=>{ if(state.view==='workspace') layoutDocResizer(); }); }
 }
 /* Returned changes, said out loud. An open negotiation round used to be visible
@@ -11538,7 +11538,7 @@ async function issueSigningAct(c){
       toast(`The signing route has no email address for ${out.missingEmails.map(s=>s.name).join(', ')} — add it to the route, or send a link by hand below`,'err');
     }
   }
-  openShareModal(c,{ purpose:'sign', onSent(){ supersededLine(); } });
+  Promise.resolve(openShareModal(c,{ purpose:'sign', onSent(){ supersededLine(); } })).catch(err => globalThis.hatiQuiet?.('views/contract:issueSigningAct', err));
 }
 /* ---- RETIRED 23 Aug 2026, owner-asked, and the fact is said in three better
    places than a floating box ----
@@ -11685,7 +11685,7 @@ function bytesToBase64(bytes){
 }
 function exportWordTracked(c,opts){
   /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): asked before the door opens (readGateAsk) */
-  if(!(opts&&opts._rgOk)&&typeof readGateOn==='function'&&readGateOn(c)){ readGateAsk(c).then(ok=>{ if(ok) exportWordTracked(c,Object.assign({},opts||{},{ _rgOk:true })); }); return; }
+  if(!(opts&&opts._rgOk)&&typeof readGateOn==='function'&&readGateOn(c)){ readGateAsk(c).then(ok=>{ if(ok) exportWordTracked(c,Object.assign({},opts||{},{ _rgOk:true })); }).catch(err => globalThis.hatiQuiet?.('views/contract:exportWordTracked', err)); return; }
   if(!window.docxExportTracked||!window.redlineDocHtml){ toast(i18t('ct_word_writer_missing'),'err'); return; }
   /* ---- THE SEAT IS AN ARGUMENT NOW (15 Aug 2026) ----
      The counterparty can take a tracked-changes copy from their own link, and
@@ -11761,7 +11761,7 @@ function wordCommentsOf(c,side,wo){
   try{
     take(null,negoRoomNotes(c,null,room,opts,side).filter(m=>m&&m.side!=='adviser'));
     for(const ch of (Array.isArray(c&&c.changes)?c.changes:[])) if(ch&&ch.id&&ch.status!=='superseded'&&!skip.has(ch.id)) take(ch,negoRoomNotes(c,ch,room,opts,side).filter(m=>m&&m.side!=='adviser'));
-  }catch(_){ return out; }
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:wordCommentsOf', _); return out; }
   return out;
 }
 
@@ -12013,7 +12013,7 @@ function roomChecksHtml(c){
      column. wireRoomChecks keeps its branches, inert. */
   const rows=[];
   return `<div class="room-checks">${roomChatDoorHtml()}${rows.map(([kind,ic,key])=>{
-    let v=null; try{ v=checkVerdict(c,kind); }catch(_){}
+    let v=null; try{ v=checkVerdict(c,kind); }catch(_){ globalThis.hatiQuiet?.('views/contract:roomChecksHtml', _);}
     const editable=may&&(kind==='oblig'||c.status!=='Signed');
     const dead=!v&&!editable;
     const name=i18t(key);
@@ -12046,7 +12046,7 @@ function wireRoomChecks(){
     const kind=b.getAttribute('data-room-check');
     const c=(typeof getContract==='function')?getContract(state.activeId):null;
     if(!c) return;
-    let ran=null; try{ ran=checkVerdict(c,kind); }catch(_){}
+    let ran=null; try{ ran=checkVerdict(c,kind); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireRoomChecks (1)', _);}
     if(ran && !ran.held) return openCheckPanel(c,kind);
     const may=(typeof canEdit!=='function'||canEdit());
     if(!(may&&(kind==='oblig'||c.status!=='Signed'))) return;
@@ -12065,7 +12065,7 @@ function wireRoomChecks(){
         if(!window.runFindObligations) throw new Error('unavailable');
         await runFindObligations(c); return;
       }
-    }catch(_){ toast(i18t('ct_check_unavailable'),'err'); }
+    }catch(_){ globalThis.hatiQuiet?.('views/contract:wireRoomChecks (2)', _); toast(i18t('ct_check_unavailable'),'err'); }
     finally{ b.disabled=false; }
   },false);
 }
@@ -12098,7 +12098,7 @@ function roomFactsHtml(c,opts={}){
       const t=window.docTermSpan?docTermSpan(c):null;
       if(t&&t.len&&t.to&&expIso) return esc(i18t('ct_term_span',{len:t.len,to:dot(expIso)}));
       if(t&&t.to&&expIso) return esc(dot(expIso));
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('views/contract:roomFactsHtml (1)', _);}
     return expIso?esc(dot(expIso)):dash; })();
   /* The register's own builder, markup and all — it already carries the four
      answers (needs you / with them / nothing outstanding / no live copy) and
@@ -12125,14 +12125,14 @@ function roomFactsHtml(c,opts={}){
   const termCell=term;
   const round=(c.negotiation&&window.negoRound)?esc(String(negoRound(c))):'';
   const copilot=(()=>{
-    let read=false; try{ read=!!(window.copilotRead&&copilotRead(c)); }catch(_){}
+    let read=false; try{ read=!!(window.copilotRead&&copilotRead(c)); }catch(_){ globalThis.hatiQuiet?.('views/contract:roomFactsHtml (2)', _);}
     if(!read) return `<span class="room-facet-dot is-unread"></span>${esc(i18t('int_fact_unread'))}`;
     let n=0;
-    try{ if(typeof deviationSummary==='function'){ const s=deviationSummary(c); n+=(s.dev||0)+(s.miss||0); } }catch(_){}
+    try{ if(typeof deviationSummary==='function'){ const s=deviationSummary(c); n+=(s.dev||0)+(s.miss||0); } }catch(_){ globalThis.hatiQuiet?.('views/contract:roomFactsHtml (3)', _);}
     /* EVERY RISK STILL TO LOOK AT, not only the high ones — the same count the
        Overview's "Risks found" tile prints, so this number is the Standards
        tile's plus the Risks tile's (4 Oct 2026). */
-    try{ if(c.scan&&typeof window.riskOpenOf==='function'){ n+=window.riskOpenOf(c).length; } }catch(_){}
+    try{ if(c.scan&&typeof window.riskOpenOf==='function'){ n+=window.riskOpenOf(c).length; } }catch(_){ globalThis.hatiQuiet?.('views/contract:roomFactsHtml (4)', _);}
     return `<span class="room-facet-dot ${n?'is-look':'is-ok'}"></span>${esc(n?i18t('ct_copilot_read_n',{n}):i18t('ct_copilot_read_clear'))}`;
   })();
   const facets=[
@@ -12144,7 +12144,7 @@ function roomFactsHtml(c,opts={}){
       if(!c.counterparty) return dash;
       let more=0, all='';
       try{ if(typeof partiesLead==='function'){ const L=partiesLead(c);
-        more=L.more||0; all=L.all.join(' \u00b7 '); } }catch(_){}
+        more=L.more||0; all=L.all.join(' \u00b7 '); } }catch(_){ globalThis.hatiQuiet?.('views/contract:roomFactsHtml (5)', _);}
       /* THE INITIALS LEAD THE NAME (SAP benchmark, batch 3): the list rows'
          own badge, so the room says who it is with in the same face. */
       const av=(typeof window.regAvatarHtml==='function')?window.regAvatarHtml(c.counterparty):'';
@@ -12907,7 +12907,7 @@ function roomHeadRefresh(c){
        THE REFERENCE IS NOT LOST: it leads the room's OWN breadcrumb
        (.room-crumb-here), which is built from contractRef on every render, and
        it is the first thing on the quiet line under the title. */
-  }catch(_){ /* a head that cannot be repainted is still the head it was */ }
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:roomHeadRefresh', _); /* a head that cannot be repainted is still the head it was */ }
 }
 /* Opening and closing the "⋯". The items themselves are wired where they
    always were — ws-share, ws-import, ws-compare and the exports keep their
@@ -12973,7 +12973,7 @@ function roomMenuWire(c){
     if(window.pdAmendOpen&&pdAmendOpen(k.id)) return;
     if(window.openCreateAmendmentModal) openCreateAmendmentModal(k); });
   document.getElementById('ws-m-link')?.addEventListener('click',()=>{ const k=getContract(c.id)||c;
-    if(window.openLinkModal) openLinkModal(k,()=>{ try{ renderWorkspace(); }catch(_){} },{ mode:'parent' }); });
+    if(window.openLinkModal) openLinkModal(k,()=>{ try{ renderWorkspace(); }catch(_){ globalThis.hatiQuiet?.('views/contract:roomMenuWire (1)', _);} },{ mode:'parent' }); });
   document.getElementById('ws-mynote')?.addEventListener('click',()=>{ if(window.myNotesNew) myNotesNew({ contractId:c.id }); });
   document.getElementById('ws-pdf-record')?.addEventListener('click',()=>exportPDF(c,{record:true}));
   document.getElementById('ws-word')?.addEventListener('click',()=>exportWordTracked(c));
@@ -12995,16 +12995,16 @@ function roomMenuWire(c){
     deleteContract(c.id).then(ok=>{ if(ok) setView('register'); }));
   /* REOPEN A CLOSED DEAL (B14): the same act and question as the Contracts row. */
   document.getElementById('ws-reopen')?.addEventListener('click',()=>{
-    if(window.regReopenAsk) regReopenAsk(c, ()=>{ try{ renderWorkspace(); }catch(_){} });
+    if(window.regReopenAsk) regReopenAsk(c, ()=>{ try{ renderWorkspace(); }catch(_){ globalThis.hatiQuiet?.('views/contract:roomMenuWire (2)', _);} });
   });
   /* the archive shelf (WO-5): the same act as the register row's, repainting
      the room so the menu's word and the sub-line's tag both turn over */
   document.getElementById('ws-archive')?.addEventListener('click',()=>{
-    if(window.contractSetArchived) contractSetArchived(c,!c.archived).then(ok=>{ if(ok) renderWorkspace(); });
+    if(window.contractSetArchived) contractSetArchived(c,!c.archived).then(ok=>{ if(ok) renderWorkspace(); }).catch(err => globalThis.hatiQuiet?.('views/contract:roomMenuWire (3)', err));
   });
   /* END OR PAUSE — the one door (15 Oct 2026); the act it ends in repaints as Archive and Hold did */
   document.getElementById('ws-end')?.addEventListener('click',()=>{
-    if(window.endOrPauseOpen) endOrPauseOpen(c).then(ok=>{ if(ok) renderWorkspace(); });
+    if(window.endOrPauseOpen) endOrPauseOpen(c).then(ok=>{ if(ok) renderWorkspace(); }).catch(err => globalThis.hatiQuiet?.('views/contract:roomMenuWire (4)', err));
   });
   /* THE HOLD ASKS FOR ITS REASON. A freeze nobody can explain three months
      later is the thing this feature exists to avoid, so putting one on costs a
@@ -13015,7 +13015,7 @@ function roomMenuWire(c){
   /* the row is Release only now: putting a hold on is an answer in End or pause */
   document.getElementById('ws-hold')?.addEventListener('click',()=>{
     if(!window.contractSetHold||!(window.contractOnHold&&contractOnHold(c))) return;
-    contractSetHold(c,false,'').then(ok=>{ if(ok) renderWorkspace(); });
+    contractSetHold(c,false,'').then(ok=>{ if(ok) renderWorkspace(); }).catch(err => globalThis.hatiQuiet?.('views/contract:roomMenuWire (5)', err));
   });
 }
 function wireRoomHead(c){
@@ -13027,7 +13027,7 @@ function wireRoomHead(c){
      needs a paint, and it is called where the head has just landed rather than
      hoped for from updateAlertBadge, which runs on the view change BEFORE this
      markup is in the DOM. Guarded: js/app.js is not on every stage. */
-  try{ if(window.paintChatDoor) paintChatDoor(); }catch(_){}
+  try{ if(window.paintChatDoor) paintChatDoor(); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireRoomHead (1)', _);}
   /* ---- FOLDING THE FACT ROW ----
      Per SITTING and in memory, like every other posture in this product (the
      notice stack's fold, the clause panel, the queue overlay). Deliberately not
@@ -13129,7 +13129,7 @@ function wireRoomHead(c){
   /* THE BAR TAKES THE CRUMB (second pass, 21 Sep 2026) — after the handler is
      on the element, so the element carries it into the bar. See
      shellCrumbAdopt in js/app.js; a stage with no bar leaves the head as is. */
-  try{ if(window.shellCrumbAdopt) shellCrumbAdopt(c, back); }catch(_){}
+  try{ if(window.shellCrumbAdopt) shellCrumbAdopt(c, back); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireRoomHead (2)', _);}
   /* The round line's "N need you" is wired where it is PAINTED — in
      wsPaintRoundNeeds, which applyWsTabs calls on arrival and on every tab
      change after it. Wiring it here as well would put a second handler on the
@@ -13145,8 +13145,8 @@ function renderWorkspace(){
      is not the page on screen: the face and the paper beside it are drawn
      again instead, and #content is left as it is. */
   if(state.view==='dashboard'){
-    if(window.renderIntelDock) try{ renderIntelDock(); }catch(_){}
-    if(window.igPaperRefresh) try{ igPaperRefresh(); }catch(_){}
+    if(window.renderIntelDock) try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('views/contract:renderWorkspace (1)', _);}
+    if(window.igPaperRefresh) try{ igPaperRefresh(); }catch(_){ globalThis.hatiQuiet?.('views/contract:renderWorkspace (2)', _);}
     return;
   }
   const c=getContract(state.activeId);
@@ -13653,7 +13653,7 @@ function renderWorkspace(){
   scanUI = { running:false, filter:'all', expanded:new Set() };
   docTabDefaults(c);   // Screening for in-progress, Signing once executed (per contract)
   wsTabDefaults(c);    // Document by default; the choice persists per contract
-  wireDocumentSync(c); wireCompliance(c); renderSignButton(c); renderScanSection(c); renderPlaybookSection(c); renderSharesSection(c); renderNegotiationSection(c); renderAuditSection(c);
+  wireDocumentSync(c); wireCompliance(c); renderSignButton(c); renderScanSection(c); renderPlaybookSection(c); Promise.resolve(renderSharesSection(c)).catch(err => globalThis.hatiQuiet?.('views/contract:renderWorkspace (3)', err)); renderNegotiationSection(c); renderAuditSection(c);
   paintContractForm(c);   // one slot, two builders — see paintContractForm
   wireDocTabs(c);      // "Next: Signing" — the pair of sub-tabs it belonged to has gone
   wireWsTabs(c);       // the room's five tabs
@@ -13668,7 +13668,7 @@ function renderWorkspace(){
   if(API_MODE() && isUpload(c) && c.upload?.fileId && !c.upload?.dataUrl){
     api('files/'+c.upload.fileId).then(f=>{ c.upload.dataUrl=f.dataUrl;
       if(state.activeId===c.id) docRepaintSheet(c);
-    }).catch(()=>{});
+    }).catch((err)=>{ globalThis.hatiQuiet?.('views/contract:renderWorkspace (4)', err);});
   }
   wireKeyTerms(c);
   paintKtTriage(c);
@@ -13686,7 +13686,7 @@ function renderWorkspace(){
      One binding, one anchoring, every trigger. */
   window.updateAIBadge&&updateAIBadge();   // the Copilot's unread dot lives on the sidebar launcher now
 
-  document.getElementById('ws-share')?.addEventListener('click',ev=>{ if(ev.currentTarget.hasAttribute('data-rg-held')&&window.readGateAsk){ readGateAsk(c).then(ok=>{ if(ok) openShareModal(c); }); return; } openShareModal(c); });   // ws-evidence is wired by wireActionBar
+  document.getElementById('ws-share')?.addEventListener('click',ev=>{ if(ev.currentTarget.hasAttribute('data-rg-held')&&window.readGateAsk){ readGateAsk(c).then(ok=>{ if(ok) openShareModal(c); }); return; } Promise.resolve(openShareModal(c)).catch(err => globalThis.hatiQuiet?.('views/contract:renderWorkspace (5)', err)); });   // ws-evidence is wired by wireActionBar
   /* The More menu's rows (import, compare, the exports, filing, my notes, the
      end states) are wired with the menu, in roomMenuWire, which wireRoomHead
      calls above — the one wiring for every page that draws the menu. */
@@ -13743,7 +13743,7 @@ const docReadCur=(id,c)=>((state&&state.contracts)||[]).find(x=>x&&x.id===id)||c
 /* A poll nobody is looking at is a request for nothing — the reading goes on
    at the server either way, and the column catches up when the reader is back. */
 const docReadWatching=id=>(state.view==='workspace'&&state.activeId===id&&_wsTab==='docs'&&docReadOn())
-  ||(thOnHome()&&thHomeLive()&&(()=>{ try{ const pc=pdContract(); return !!pc&&String(pc.id)===String(id); }catch(_){ return false; } })());
+  ||(thOnHome()&&thHomeLive()&&(()=>{ try{ const pc=pdContract(); return !!pc&&String(pc.id)===String(id); }catch(_){ globalThis.hatiQuiet?.('views/contract:docReadWatching', _); return false; } })());
 const docReadSleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* THIS PRESS'S OWN NAME, so the server's answer about progress is about THIS
    reading and never about a colleague's reading of an older wording. */
@@ -13753,7 +13753,7 @@ function docReadRunName(){
       const a=new Uint8Array(12); crypto.getRandomValues(a);
       return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
     }
-  }catch(_){ }
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:docReadRunName', _); }
   return (Date.now().toString(36)+Math.random().toString(36).slice(2)+'0000000000').slice(0,20);
 }
 
@@ -13962,7 +13962,7 @@ const _docReadHeadNum=t=>_docReadHeadCut(t).num;
    after. `_docReadTokAt` answers where the token starts, or -1. */
 const _docReadTokAt=(s,n)=>{
   try{ const m=new RegExp('(^|[^A-Za-z0-9])'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z0-9])').exec(s);
-    return m?m.index+m[1].length:-1; }catch(_){ return -1; }
+    return m?m.index+m[1].length:-1; }catch(_){ globalThis.hatiQuiet?.('views/contract:_docReadTokAt', _); return -1; }
 };
 const _docReadSepOf=(src,num)=>{
   const s=String(src==null?'':src), n=String(num==null?'':num);
@@ -14022,7 +14022,7 @@ const _docReadBoldLead=el=>{
    paragraph rule above refuses on purpose. */
 const _docReadBoldLeadLoose=el=>{
   let b=null;
-  try{ b=el&&el.querySelector&&el.querySelector('strong,b'); }catch(_){}
+  try{ b=el&&el.querySelector&&el.querySelector('strong,b'); }catch(_){ globalThis.hatiQuiet?.('views/contract:_docReadBoldLeadLoose', _);}
   if(!b) return '';
   let raw=String(b.textContent||'');
   for(let n=b.nextSibling;n;n=n.nextSibling){
@@ -14189,7 +14189,7 @@ function docReadSheet(c, root){
   /* ONE WALK OF THE PAINTED SHEET, in document order, so the list sent to the
      model and the anchors the entries hang on cannot disagree by construction. */
   let seenName=false;
-  const isMark=el=>{ try{ return !!(el.matches&&el.matches(DOC_READ_TXT_NUM)); }catch(_){ return false; } };
+  const isMark=el=>{ try{ return !!(el.matches&&el.matches(DOC_READ_TXT_NUM)); }catch(_){ globalThis.hatiQuiet?.('views/contract:isMark', _); return false; } };
   const ownPaper=docReadOwnPaper(c);
   let rows=Array.from(canvas.querySelectorAll(
       DOC_READ_HEADS+',p,li,div,'+DOC_READ_TXT_HEAD+','+DOC_READ_TXT_NUM))
@@ -14199,7 +14199,7 @@ function docReadSheet(c, root){
          <h*>; the plain-text sheet writes a div this builder has marked. One
          reading, so the name rule and the section rule below reach both. */
       let head=false;
-      try{ head=/^H[1-4]$/.test(el.tagName)||el.matches(DOC_READ_TXT_HEAD); }catch(_){ head=/^H[1-4]$/.test(el.tagName); }
+      try{ head=/^H[1-4]$/.test(el.tagName)||el.matches(DOC_READ_TXT_HEAD); }catch(_){ globalThis.hatiQuiet?.('views/contract:docReadSheet (1)', _); head=/^H[1-4]$/.test(el.tagName); }
       /* THE CONTRACT'S OWN NAME IS NOT A CLAUSE — the first heading on the
          sheet, and only where it really is the name, so it can never eat one. */
       if(head&&!seenName){ seenName=true; if(name&&_docReadNorm(el.textContent)===name) return null; }
@@ -14245,7 +14245,7 @@ function docReadSheet(c, root){
       /* A COPY, never the live nodes: this is only read for a lead-in, and
          cloneContents leaves the sheet exactly where it was. */
       if(row.isMark){ leadEl=document.createElement('div'); leadEl.appendChild(r.cloneContents()); }
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('views/contract:docReadSheet (2)', _);}
     /* A SECTION is its title and everything under it up to the next anchor; a
        numbered CLAUSE includes its own paragraph, because the lead-in is part
        of the clause rather than a label on it. The last row stops at the
@@ -14294,7 +14294,7 @@ function docReadSheet(c, root){
       let wordy=false;
       try{ wordy=(typeof window.docxStyledIsWording==='function')
         ? window.docxStyledIsWording(row.el.innerHTML,own)
-        : own.split(' ').length>20; }catch(_){ wordy=false; }
+        : own.split(' ').length>20; }catch(_){ globalThis.hatiQuiet?.('views/contract:docReadSheet (3)', _); wordy=false; }
       /* The name to print is its bold run-in title or nothing, and the
          pairing reading is its first words — never the whole clause twice. */
       if(wordy){
@@ -14432,7 +14432,7 @@ function docReadAnchors(c, items, sheet){
    column drew before, so a stage without that module is byte-identical. */
 function docReadMark(text){
   const t=String(text==null?'':text);
-  try{ if(typeof briefMark==='function') return briefMark(t); }catch(_){}
+  try{ if(typeof briefMark==='function') return briefMark(t); }catch(_){ globalThis.hatiQuiet?.('views/contract:docReadMark', _);}
   return esc(t);
 }
 /* ================================================================
@@ -14580,7 +14580,7 @@ function docDutyPaperClear(root){
     const p=m.parentNode; if(!p) continue;
     while(m.firstChild) p.insertBefore(m.firstChild,m);
     p.removeChild(m);
-    try{ p.normalize(); }catch(_){}
+    try{ p.normalize(); }catch(_){ globalThis.hatiQuiet?.('views/contract:docDutyPaperClear', _);}
   }
 }
 /* IT TAKES NO CONTRACT, deliberately: it reads the page that is PAINTED,
@@ -14604,7 +14604,7 @@ function docDutyPaperPaint(on){
       return NodeFilter.FILTER_ACCEPT;
     }});
     let n; while((n=w.nextNode())) nodes.push(n);
-  }catch(_){ return 0; }
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:docDutyPaperPaint', _); return 0; }
   let marks=0;
   for(const node of nodes){
     if(marks>=DOC_DUTY_PAPER_MAX) break;
@@ -14765,7 +14765,7 @@ async function docReadPoll(id,job,always){
   try{
     p=await api('contracts/'+encodeURIComponent(id)+'/reading-progress?run='+encodeURIComponent(job.run)+'&from='+job.from,
       'GET',undefined,{quiet:true});
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:docReadPoll', _); return null; }
   if(!p||!p.known) return p;
   (Array.isArray(p.items)?p.items:[]).forEach(it=>{
     const i=Number(it&&it.i);
@@ -14800,7 +14800,7 @@ async function docReadPoll(id,job,always){
    in nine clauses must not put a mark on all nine. */
 const DOC_XRAY_QUOTE_MIN = 14;
 
-const _xrNorm = s => { try{ if(window.quoteNorm) return quoteNorm(s); }catch(_){}
+const _xrNorm = s => { try{ if(window.quoteNorm) return quoteNorm(s); }catch(_){ globalThis.hatiQuiet?.('views/contract:_xrNorm', _);}
   return String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim(); };
 const _xrWords = t => { const x=String(t||'').trim(); return x?x.split(/\s+/).length:0; };
 
@@ -14894,7 +14894,7 @@ const _xrPbMark = v => ({ k:'pb', grade:'amber', tag:i18t('xr_m_pb'),
 const _xrBriefMark = w => ({ k:'brief', grade:'amber', tag:i18t('xr_m_brief'), lead:w.title||'', say:w.say, why:w.why||'' });
 const _xrOddMark = u => ({ k:'odd', grade:'steel', tag:i18t('xr_m_odd'), lead:u.title||'', say:u.say, why:u.why||'' });
 function _xrFinds(c){
-  try{ if(c&&c.scan&&window.openFindings) return openFindings(c)||[]; }catch(_){}
+  try{ if(c&&c.scan&&window.openFindings) return openFindings(c)||[]; }catch(_){ globalThis.hatiQuiet?.('views/contract:_xrFinds', _);}
   return [];
 }
 const _xrFindQuote = f => (window.findingQuote?findingQuote(f):(f&&f.quote)||'');
@@ -14977,7 +14977,7 @@ const docXrayMarkHtml = (m, foot) => `<div class="doc-xr-mark is-${esc(m.grade||
    section is simply not drawn rather than claiming a clause was never argued. */
 function docXrayClauseId(row){
   try{ const up=row&&row.el&&row.el.closest&&row.el.closest('[data-clause-id]');
-    return up?String(up.getAttribute('data-clause-id')||''):''; }catch(_){ return ''; }
+    return up?String(up.getAttribute('data-clause-id')||''):''; }catch(_){ globalThis.hatiQuiet?.('views/contract:docXrayClauseId', _); return ''; }
 }
 /* ONE WALK, EVERY FIGURE. The spine, the panel and the head all read this, so
    they cannot print three different answers about the same clause. It borrows
@@ -15149,7 +15149,7 @@ function xrClauseBlocks(rows, i){
 function xrPartyNames(c, pageText){
   const out = { ours: [], theirs: [] };
   let list = [];
-  try{ list = (typeof contractParties === 'function') ? (contractParties(c) || []) : []; }catch(_){ list = []; }
+  try{ list = (typeof contractParties === 'function') ? (contractParties(c) || []) : []; }catch(_){ globalThis.hatiQuiet?.('views/contract:xrPartyNames', _); list = []; }
   if(!list.length){
     list = [{ side: 'ours', name: String((c && c.party) || '') },
             { side: 'theirs', name: String((c && c.counterparty) || '') }];
@@ -15227,7 +15227,7 @@ const XR_MODAL_RE = /\b(?:shall|must|will|agrees?\s+to|undertakes?\s+to|(?:is|ar
 /* WHOSE OBLIGATION, off the tab's own reading where it is loaded; an item
    filed before the field existed reads as ours, as it does everywhere. */
 const _xrObTheirs = o => {
-  try{ if(typeof window.obligationIsTheirs === 'function') return !!window.obligationIsTheirs(o); }catch(_){}
+  try{ if(typeof window.obligationIsTheirs === 'function') return !!window.obligationIsTheirs(o); }catch(_){ globalThis.hatiQuiet?.('views/contract:_xrObTheirs', _);}
   return !!(o && o.party === 'theirs');
 };
 /* WHICH SENTENCE AN OBLIGATION ON THE TAB IS ABOUT, by its own quote and the
@@ -15335,14 +15335,14 @@ function xrWhoTracked(o, c){
   if(!o) return '';
   const bits = [i18t('xr_wd_tracked')];
   let st = '';
-  try{ st = (typeof window.obState === 'function') ? window.obState(o) : ''; }catch(_){ st = ''; }
+  try{ st = (typeof window.obState === 'function') ? window.obState(o) : ''; }catch(_){ globalThis.hatiQuiet?.('views/contract:xrWhoTracked (1)', _); st = ''; }
   if(st === 'done') bits.push(i18t('xr_wd_done'));
   else {
     /* its deal on hold reads "on hold", never overdue; a step held back is not overdue (owner, 30 Nov 2026) */
     if(c && typeof window.obligationOnHold === 'function' && window.obligationOnHold(o, c)) bits.push(i18t('obt_on_hold'));
     else if(st === 'overdue' && !(c && typeof window.obligationWaits === 'function' && window.obligationWaits(o, c))) bits.push(i18t('xr_wd_overdue'));
     let due = '';
-    try{ due = (typeof window.obligationDue === 'function') ? (window.obligationDue(o) || '') : String(o.due || ''); }catch(_){ due = ''; }
+    try{ due = (typeof window.obligationDue === 'function') ? (window.obligationDue(o) || '') : String(o.due || ''); }catch(_){ globalThis.hatiQuiet?.('views/contract:xrWhoTracked (2)', _); due = ''; }
     const day = ktDayDot(due);
     if(day) bits.push(i18t('xr_wd_due', { d: day }));
   }
@@ -15531,22 +15531,22 @@ const TH_HOSTS = {
   doc:  { card:'doc-thread', scroll:'doc-scroll', canvas:'doc-canvas', col:'doc-paper-col' },
   home: { card:'pd-thread', scroll:'ig-paper-scroll', canvas:'ig-canvas', col:'ig-paper-scroll' } };
 let _thHost = 'doc';
-const thHomeLive = () => { try{ return typeof state!=='undefined'&&!!state&&state.view==='dashboard'&&typeof pdShowsDesk==='function'&&pdShowsDesk()&&pdTab()==='doc'&&!!document.getElementById('pd-thread'); }catch(_){ return false; } };
+const thHomeLive = () => { try{ return typeof state!=='undefined'&&!!state&&state.view==='dashboard'&&typeof pdShowsDesk==='function'&&pdShowsDesk()&&pdTab()==='doc'&&!!document.getElementById('pd-thread'); }catch(_){ globalThis.hatiQuiet?.('views/contract:thHomeLive', _); return false; } };
 const thOnHome = () => _thHost==='home';
 const thEl = k => document.getElementById(TH_HOSTS[_thHost][k]);
 function thHostFor(c){
-  let pc=null; try{ pc=(typeof pdContract==='function')?pdContract():null; }catch(_){ pc=null; }
+  let pc=null; try{ pc=(typeof pdContract==='function')?pdContract():null; }catch(_){ globalThis.hatiQuiet?.('views/contract:thHostFor', _); pc=null; }
   return (thHomeLive()&&pc&&c&&String(pc.id)===String(c.id))?'home':'doc';
 }
 /* the contract the host is showing, looked up LIVE at every event */
 function thLiveContract(){
-  if(thOnHome()){ try{ return (typeof pdContract==='function')?pdContract():null; }catch(_){ return null; } }
+  if(thOnHome()){ try{ return (typeof pdContract==='function')?pdContract():null; }catch(_){ globalThis.hatiQuiet?.('views/contract:thLiveContract', _); return null; } }
   return (typeof getContract==='function'&&typeof state!=='undefined'&&state)?getContract(state.activeId):null;
 }
 const docThreadOn = () => thOnHome() ? thHomeLive() : (docReadFits() && _wsTab === 'docs');
 const docThreadLive = () => docThreadOn() && _docThreadUp;
 const docThreadCur = c => (typeof getContract === 'function' && c && c.id != null && getContract(c.id)) || c;
-const docThreadReduce = () => { try{ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(_){ return false; } };
+const docThreadReduce = () => { try{ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadReduce', _); return false; } };
 /* A SECTION TITLE IS A LABEL, not a clause: no bead, no button, no reading. */
 const docThreadIsSec = x => !!(x && x.row && x.row.kind === 'section');
 /* ONE ANSWER TO "IS THIS CLAUSE SHOWN": a clause, in a colour the filter
@@ -15578,7 +15578,7 @@ function docThreadAtLine(){
   if(!sc||!_docThreadRows.length) return 0;
   const line=sc.getBoundingClientRect().top+DOC_THREAD_LINE+0.5;
   let here=0;
-  _docThreadRows.forEach((el,i)=>{ try{ if(el&&el.getBoundingClientRect().top<=line) here=i; }catch(_){} });
+  _docThreadRows.forEach((el,i)=>{ try{ if(el&&el.getBoundingClientRect().top<=line) here=i; }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadAtLine', _);} });
   return here;
 }
 function docThreadLineRow(){
@@ -15595,21 +15595,21 @@ function docThreadLineRow(){
 function docThreadGoTo(c,i){
   /* THE READER'S PRESS WINS: a read still walking the paper (the Dossier's "Watch the read", played on arrival) is put
      away, or it would carry the paper past the clause just pressed (#762, stakes 3f) */
-  if(typeof window.pd2WalkClose==='function') try{ window.pd2WalkClose(); }catch(_){ }
+  if(typeof window.pd2WalkClose==='function') try{ window.pd2WalkClose(); }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadGoTo (1)', _); }
   const n=_docThreadRows.length; if(!n) return;
   docThreadShutClear();   /* a press that moves the paper is the reader's: the close is let go */
   i=Math.max(0,Math.min(n-1,Number(i)||0));
   const sc=thEl('scroll'), el=_docThreadRows[i];
   if(!sc||!el){ docThreadOpen(c,i); return; }
   let target=0;
-  try{ target=el.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-DOC_THREAD_LINE+1; }catch(_){ target=0; }
+  try{ target=el.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-DOC_THREAD_LINE+1; }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadGoTo (2)', _); target=0; }
   const max=Math.max(0,sc.scrollHeight-sc.clientHeight);
   _docThreadHold = target>max ? i : -1;
   target=Math.max(0,Math.min(max,target));
   _docThreadGlide=i;
   docThreadOpen(c,i);
   if(docThreadReduce()||Math.abs(sc.scrollTop-target)<1){ sc.scrollTop=target; docThreadSettle(c); return; }
-  try{ sc.scrollTo({top:target,behavior:'smooth'}); }catch(_){ sc.scrollTop=target; }
+  try{ sc.scrollTo({top:target,behavior:'smooth'}); }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadGoTo (3)', _); sc.scrollTop=target; }
   clearTimeout(_docThreadGlideT);
   _docThreadGlideT=setTimeout(()=>docThreadSettle(c),DOC_THREAD_GLIDE_MS);
 }
@@ -15622,7 +15622,7 @@ function docThreadSettle(c,o){
   /* and the paper is put right under it if the glide fell short (the page moved under the glide while it ran) — unless it
      is settled STILL (docThreadGlideStill): the paper was drawn again and its place put back since the glide began */
   if(held<0&&pressed>=0&&!(o&&o.still)){ try{ const sc=thEl('scroll'), el=_docThreadRows[pressed];
-    if(sc&&el){ const d=el.getBoundingClientRect().top-sc.getBoundingClientRect().top-DOC_THREAD_LINE+1; if(Math.abs(d)>4) sc.scrollTop+=d; } }catch(_){ } }
+    if(sc&&el){ const d=el.getBoundingClientRect().top-sc.getBoundingClientRect().top-DOC_THREAD_LINE+1; if(Math.abs(d)>4) sc.scrollTop+=d; } }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadSettle', _); } }
   docThreadOpen(docThreadCur(c), held>=0?held:pressed>=0?pressed:docThreadLineRow());
 }
 /* A REDRAW KEEPS YOUR PLACE (25 Nov 2026, decision-redraws-one-clause on GitHub: 240 came back as 113, "moved by
@@ -15670,7 +15670,7 @@ function docPanelHas(c){
   if(full('tplform-section')||full('doc-prov')||full('shares-section')||full('nego-section')) return true;
   if(!c) return false;
   if(Array.isArray(c.rounds)&&c.rounds.length) return true;
-  try{ if(typeof sharesKnown==='function'&&sharesKnown(c)) return cachedShares(c).length>0; }catch(_){}
+  try{ if(typeof sharesKnown==='function'&&sharesKnown(c)) return cachedShares(c).length>0; }catch(_){ globalThis.hatiQuiet?.('views/contract:docPanelHas', _);}
   return !!(typeof state!=='undefined'&&state&&state.shareByContract&&state.shareByContract[c.id]);
 }
 /* A LANDING — arriving on the Document tab, or in the room from another
@@ -15710,7 +15710,7 @@ function docThreadDrawerSet(c, open, opts){
   docThreadPaint(cur);
   if(!open&&was&&right) right.scrollTop=_docRightKeep;
   if(!open&&was&&o.from!=='door'){
-    try{ const d=document.getElementById('ws-th-door'); if(d&&!d.hidden) d.focus({preventScroll:true}); }catch(_){}
+    try{ const d=document.getElementById('ws-th-door'); if(d&&!d.hidden) d.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadDrawerSet', _);}
   }
 }
 /* A REFRESH LANDS WHERE YOU WERE: the room's place carries whether the
@@ -15766,7 +15766,7 @@ if(typeof document!=='undefined'&&typeof document.addEventListener==='function')
 function docThreadPlain(c, sheet){
   const out=new Map();
   let pairs=[];
-  try{ pairs=docReadAnchors(c, docReadItems(c), sheet)||[]; }catch(_){ pairs=[]; }
+  try{ pairs=docReadAnchors(c, docReadItems(c), sheet)||[]; }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadPlain', _); pairs=[]; }
   pairs.forEach(p=>{ const t=String((p&&p.it&&p.it.plain)||'').trim(); if(p&&p.row&&p.row.el&&t) out.set(p.row.el,t); });
   return out;
 }
@@ -15862,7 +15862,7 @@ function docThreadRowHtml(x,i){
   /* A SECTION'S TITLE IS THE PAPER'S OWN (owner, 16 Nov 2026, over "IV: INSURANCE AND INDEMNIFICATION" on a paper that
      says "ARTICLE IV: INSURANCE AND INDEMNIFICATION": "the roman letters … are supposed to be the title for clause
      beneath as seen in the contract"): the heading's words as the paper prints them, so it reads as the title it is */
-  if(docThreadIsSec(x)){ let own=''; try{ own=String((x.el&&x.el.textContent)||'').replace(/\s+/g,' ').trim(); }catch(_){ own=''; }
+  if(docThreadIsSec(x)){ let own=''; try{ own=String((x.el&&x.el.textContent)||'').replace(/\s+/g,' ').trim(); }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadRowHtml', _); own=''; }
     return `<div class="doc-th-sec" data-th-row="${i}" data-th-sec role="listitem">${esc(own&&own.length<=120?own:docXrayLabel(x))}</div>`; }
   const tone=x.tone||'';
   const prev=esc(i18t('th_prev')), next=esc(i18t('th_next'));
@@ -15984,7 +15984,7 @@ function docThreadExplainHtml(c,rows,i){
    ITSELF: a reading is a real cost the reader has not asked for. */
 function docThreadMovedHtml(c,i,sheet){
   let moved=false;
-  try{ const sig=docReadSig(c,sheet); moved=!!(sig&&c._readSig&&c._readSig!==sig); }catch(_){ moved=false; }
+  try{ const sig=docReadSig(c,sheet); moved=!!(sig&&c._readSig&&c._readSig!==sig); }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadMovedHtml', _); moved=false; }
   if(!moved) return '';
   return `<span class="doc-th-moved">${esc(i18t('th_moved'))} <button type="button" class="ui-btn ui-btn-plain ui-btn-sm" data-th-explain="${i}" data-th-force="1">${esc(i18t('ct_read_again'))}</button></span>`;
 }
@@ -15997,7 +15997,7 @@ function docThreadUnrunHtml(c,kinds){
   if(typeof checkVerdict!=='function'||thOnHome()) return '';
   const may=(typeof canEdit!=='function'||canEdit());
   return kinds.map(k=>{
-    let v=null; try{ v=checkVerdict(c,k); }catch(_){ v=null; }
+    let v=null; try{ v=checkVerdict(c,k); }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadUnrunHtml', _); v=null; }
     if(v) return '';
     if(!(may&&(k==='oblig'||c.status!=='Signed'))) return '';
     const key=k==='risk'?'th_unrun_scan':k==='playbook'?'th_unrun_pb':'th_unrun_oblig';
@@ -16043,7 +16043,7 @@ function docThreadBodyHtml(c,rows,i,plain,sheet){
      reading that throws draws nothing, never "found nothing". */
   let who=null;
   try{ who=docXrayWho(c,rows,i); }
-  catch(e){ who=null; try{ console.warn('Thread · who does what', e); }catch(_){} }
+  catch(e){ who=null; try{ console.warn('Thread · who does what', e); }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadBodyHtml (1)', _);} }
   /* a box that says nothing is not drawn (xrWhoSaysSomething); the line that
      says the duties were never read stays — it carries its own Run */
   if(who){
@@ -16053,7 +16053,7 @@ function docThreadBodyHtml(c,rows,i,plain,sheet){
   /* WHAT HAS BEEN ARGUED, where the paper carries clause ids. */
   let rungs=[];
   const cid=docXrayClauseId(x.row);
-  if(cid){ try{ if(window.ladderRungs) rungs=ladderRungs(c,cid)||[]; }catch(_){ rungs=[]; } }
+  if(cid){ try{ if(window.ladderRungs) rungs=ladderRungs(c,cid)||[]; }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadBodyHtml (2)', _); rungs=[]; } }
   if(rungs.length) parts.push(`<div class="doc-th-rule"></div><div class="doc-th-argued"><b>${esc(i18tn('xr_rungs',rungs.length,{n:rungs.length}))}</b></div>`);
   return parts.join('');
 }
@@ -16106,7 +16106,7 @@ function docThreadFill(c,rows,i,opts){
       const to=Math.max(0,Math.round(box.scrollTop+r.getBoundingClientRect().top-box.getBoundingClientRect().top-pad));
       if(Math.abs(to-box.scrollTop)<1) return;
       if(instant) box.scrollTop=to; else box.scrollTo({top:to,behavior:'smooth'});
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadFill', _);}
   }, instant?0:260);
 }
 /* A SCROLL OPENS THE ROW AT THE LINE off the last paint's walk — never a
@@ -16178,9 +16178,9 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     let clauseId = x && typeof docXrayClauseId === 'function' ? (docXrayClauseId(x) || '') : '';
     if (!clauseId && x){ const lab = String((typeof docXrayLabel === 'function' ? docXrayLabel(x) : '') || '').replace(/\s+/g, ' ').trim();
       const m = /^\(?(\d+(?:\.\d+)*)/.exec(lab);
-      try { const cl = m && typeof window.negoClauseByRef === 'function' ? window.negoClauseByRef(c, m[1], { init: true }) : null; if (cl && cl.clauseId) clauseId = String(cl.clauseId); } catch (_){}
+      try { const cl = m && typeof window.negoClauseByRef === 'function' ? window.negoClauseByRef(c, m[1], { init: true }) : null; if (cl && cl.clauseId) clauseId = String(cl.clauseId); } catch (_){ globalThis.hatiQuiet?.('views/contract:load (2)', _);}
       if (!clauseId && lab){ const norm = t => String(t || '').replace(/^\s*\(?\d+(?:\.\d+)*\.?\)?\s*/, '').replace(/\s+/g, ' ').trim().toLowerCase();
-        let L = []; try { L = typeof window.negoClauseList === 'function' ? window.negoClauseList(c) : []; } catch (_){ L = []; }
+        let L = []; try { L = typeof window.negoClauseList === 'function' ? window.negoClauseList(c) : []; } catch (_){ globalThis.hatiQuiet?.('views/contract:load (3)', _); L = []; }
         const hit = L.find(cl => cl && cl.clauseId && norm(cl.headingText || cl.heading || '') === norm(lab)); if (hit) clauseId = String(hit.clauseId); } }
     if (k === 'redline'){ if (press('[data-stk-redline]')) return;
       if (typeof window.openRedlineWorkbench === 'function') window.openRedlineWorkbench(c.id, { from: 'clauses', land: clauseId ? { clauseId } : null }); return; }
@@ -16203,7 +16203,7 @@ function docThreadListDress(card){
   const box = card.querySelector('.doc-th-rows'); if (!box) return D;
   const els = [...box.children];
   const rowsEl = els.filter(e => e.classList.contains('doc-th-row'));
-  let pts = []; try { pts = (typeof window.stkLivePoints === 'function') ? (window.stkLivePoints(thLiveContract()) || []).filter(p => p && !p.done && !p.blank) : []; } catch (_){ pts = []; }
+  let pts = []; try { pts = (typeof window.stkLivePoints === 'function') ? (window.stkLivePoints(thLiveContract()) || []).filter(p => p && !p.done && !p.blank) : []; } catch (_){ globalThis.hatiQuiet?.('views/contract:docThreadListDress', _); pts = []; }
   const kindOf = p => typeof window.pd2PointKind === 'function' ? window.pd2PointKind(p) : p.status;
   const readOf = r => !!r.querySelector('[data-th-state] .is-read, [data-th-state] .stk-read');
   const stOf = r => { const at = Number(r.getAttribute('data-th-row')), mine = pts.filter(p => p.at === at), ks = mine.map(kindOf);
@@ -16364,7 +16364,7 @@ function docThreadFilterSet(c, tone){
   }
   docThreadPaint(cur);
   if(go>=0) docThreadGoTo(cur,go);
-  try{ const thc=thEl('card'), b=thc&&thc.querySelector(`[data-th-tone="${tone||''}"]`); if(b) b.focus({preventScroll:true}); }catch(_){}
+  try{ const thc=thEl('card'), b=thc&&thc.querySelector(`[data-th-tone="${tone||''}"]`); if(b) b.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadFilterSet', _);}
 }
 
 /* ---------- paint ----------
@@ -16409,7 +16409,7 @@ function docTrackPaint(c, rowsIn){
   const can=!!(c&&col&&canvas&&_wsTab==='docs'&&docCopyOf(c)!=='sign'&&!PORTAL_MODE
     &&typeof window.igTrackHtml==='function'&&typeof window.igTrackSize==='function');
   let rows=[];
-  if(can){ if(Array.isArray(rowsIn)) rows=rowsIn; else { try{ rows=docXrayRows(c,canvas)||[]; }catch(_){ rows=[]; } } }
+  if(can){ if(Array.isArray(rowsIn)) rows=rowsIn; else { try{ rows=docXrayRows(c,canvas)||[]; }catch(_){ globalThis.hatiQuiet?.('views/contract:docTrackPaint', _); rows=[]; } } }
   const marked=docXraySpineRows(rows);
   if(!marked.length){
     if(sp){ sp.hidden=true; sp.innerHTML=''; }
@@ -16445,7 +16445,7 @@ function docTrackPaint(c, rowsIn){
 }
 function docTrackRoom(col, canvas){
   try{ const sheet=canvas.closest('.pg-sheet')||canvas;
-    return sheet.getBoundingClientRect().left-col.getBoundingClientRect().left; }catch(_){ return 0; }
+    return sheet.getBoundingClientRect().left-col.getBoundingClientRect().left; }catch(_){ globalThis.hatiQuiet?.('views/contract:docTrackRoom', _); return 0; }
 }
 function docTrackWire(sp, col, canvas){
   const sc=document.getElementById('doc-scroll');
@@ -16587,7 +16587,7 @@ function docThreadPaint(c){
   /* the neat list's tabs, badges and Opening row are drawn in this same frame (after the deep read's marks it counts),
      never by the next timer: the undressed list was painted for ~120ms between (owner, 24 Nov 2026) */
   if(!_thPage&&docThreadNavOn()) docThreadNavSync();
-  if(land>=0) setTimeout(()=>{ try{ docThreadGoTo(docThreadCur(c),land); }catch(_){} },0);
+  if(land>=0) setTimeout(()=>{ try{ docThreadGoTo(docThreadCur(c),land); }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadPaint', _);} },0);
 }
 /* ---------- wire ----------
    Delegated on the card and on the paper's column, armed once per element,
@@ -16645,7 +16645,7 @@ function docThreadWire(c){
         return;
       }
       const wd=t.closest('[data-xr-wd]');
-      if(wd){ const q=String(wd.getAttribute('data-xr-q')||''); try{ if(q&&typeof window.scrollToQuote==='function') window.scrollToQuote(q,thOnHome()?{root:thEl('canvas')}:undefined); }catch(_){} return; }
+      if(wd){ const q=String(wd.getAttribute('data-xr-q')||''); try{ if(q&&typeof window.scrollToQuote==='function') window.scrollToQuote(q,thOnHome()?{root:thEl('canvas')}:undefined); }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadWire (1)', _);} return; }
       const ob=t.closest('[data-xr-ob]');
       if(ob){
         if(thOnHome()){ if(typeof pdSetTab==='function') pdSetTab('oblig'); if(typeof renderIntelDock==='function') renderIntelDock(); return; }
@@ -16661,7 +16661,7 @@ function docThreadWire(c){
     col.dataset.thBound='1';
     col.addEventListener('click',e=>{
       if(!docThreadLive()) return;
-      try{ const sel=window.getSelection&&window.getSelection(); if(sel&&!sel.isCollapsed) return; }catch(_){}
+      try{ const sel=window.getSelection&&window.getSelection(); if(sel&&!sel.isCollapsed) return; }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadWire (2)', _);}
       if(e.target&&e.target.closest&&e.target.closest('button,a,input,textarea,select,[contenteditable],.sig-spot')) return;
       const at=_docThreadRows.findIndex(el=>el&&el.contains&&el.contains(e.target));
       const rows=(_docThreadCache&&_docThreadCache.rows)||[];
@@ -16679,7 +16679,7 @@ function docThreadHomeMarks(c){
     if(thOnHome()&&_docThreadCache&&_docThreadCache.id===String(c&&c.id)) return docThreadMarks(_docThreadCache.rows);
     const cv=document.getElementById('ig-canvas'); if(!cv||!c) return 0;
     return docThreadMarks(docXrayRows(c,cv));
-  }catch(_){ return 0; }
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:docThreadHomeMarks', _); return 0; }
 }
 /* The column's one painter, kept under the name every caller outside this
    file already presses (the negotiate page's type stepper, the clause editor). */
@@ -16690,12 +16690,12 @@ function docReadPaint(c){ docThreadPaint(c); }
    intelligence.js and never passes here, so they are delegated once, at load,
    and find their contract at press time. */
 function homePaperShows(c){
-  try{ return state.view==='dashboard'&&!!document.getElementById('ig-canvas')&&typeof pdContract==='function'&&!!pdContract()&&String(pdContract().id)===String(c&&c.id); }catch(_){ return false; }
+  try{ return state.view==='dashboard'&&!!document.getElementById('ig-canvas')&&typeof pdContract==='function'&&!!pdContract()&&String(pdContract().id)===String(c&&c.id); }catch(_){ globalThis.hatiQuiet?.('views/contract:homePaperShows', _); return false; }
 }
 if(typeof document!=='undefined') document.addEventListener('click',e=>{
   const b=e.target&&e.target.closest&&e.target.closest('#ig-canvas [data-reread], #ig-canvas [data-expand-doc]'); if(!b) return;
   const c=(typeof pdContract==='function')?pdContract():null; if(!c) return;
-  if(b.hasAttribute('data-reread')) rereadUploadText(c, b);
+  if(b.hasAttribute('data-reread')) Promise.resolve(rereadUploadText(c, b)).catch(err => globalThis.hatiQuiet?.('views/contract:load (4)', err));
   else openDocReader(docFileUrl(c), c.upload?.fileName||c.name, c.upload?.mime);
 });
 function wireDocCanvas(c){
@@ -16726,13 +16726,13 @@ function wireDocCanvas(c){
   if(_signCopy&&!_theySign&&window.pagesSignMarks&&window.pagesSignRows){
     const cv=document.getElementById('doc-canvas');
     const sigs=(PORTAL_MODE&&window.portalLiveSignatures)?portalLiveSignatures(c):(c.signatures||[]);
-    if(cv) try{ pagesSignMarks(cv, pagesSignRows(c, sigs)); }catch(_){}
+    if(cv) try{ pagesSignMarks(cv, pagesSignRows(c, sigs)); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireDocCanvas (1)', _);}
   }
   /* ---- THE PAGES, AFTER EVERYTHING THAT ADDS HEIGHT AND BEFORE EVERYTHING
      THAT MEASURES (25 Sep 2026) ---- the places to sign above are in the
      flow, so they have to be in before a page is broken; Plain English and
      X-ray below measure where each clause IS, so they come after. */
-  try{ docPaginate(c); }catch(_){}
+  try{ docPaginate(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireDocCanvas (2)', _);}
   /* THE THREAD rides this same funnel and for the same reason: it is painted
      BESIDE the canvas rather than inside docBody, reads the clauses off the
      painted sheet, and so is put back after every re-render of it. */
@@ -16742,10 +16742,10 @@ function wireDocCanvas(c){
      into docBody would TRAVEL — to the counterparty's page, the PDF and the
      phone — and an upload is the other side's paper. Painted here it dies with
      every re-render and cannot be serialised by anything. */
-  try{ if(window.uploadBlanksPaint) uploadBlanksPaint(c); }catch(_){ }
+  try{ if(window.uploadBlanksPaint) uploadBlanksPaint(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireDocCanvas (3)', _); }
   /* And our own amendment's ruled lines, keyed so the panel can find them. */
-  try{ if(window.ownBlanksPaint) ownBlanksPaint(c); }catch(_){ }
-  try{ docAnswersWire(c); }catch(_){ }
+  try{ if(window.ownBlanksPaint) ownBlanksPaint(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireDocCanvas (4)', _); }
+  try{ docAnswersWire(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:wireDocCanvas (5)', _); }
 }
 /* ---- THE PAPER SHOWS THE ANSWERS (change 5, 9 Oct 2026) ----
    A Draft's blanks stay on the paper as the boxes they are — so a `sync` blank
@@ -16774,7 +16774,7 @@ function docAnswersWire(c){
     const peer = (key && typeof contractFieldPeer === 'function') ? contractFieldPeer(key, 'panel') : null;
     /* an answered box sits in the "Show N filled" fold, opened first */
     const fold = peer && peer.closest ? peer.closest('details') : null; if(fold && !fold.open) fold.open = true;
-    if(peer){ try{ peer.scrollIntoView({ block: 'center' }); peer.focus(); }catch(_){ } }
+    if(peer){ try{ peer.scrollIntoView({ block: 'center' }); peer.focus(); }catch(_){ globalThis.hatiQuiet?.('views/contract:docAnswersWire', _); } }
   });
 }
 /* AND ON HOME'S DOCUMENT (11 Oct 2026, the Document tab gone): the paper there
@@ -16837,7 +16837,7 @@ function wireDocCopilotSel(c){
     if(!within(sel.anchorNode)||!within(sel.focusNode)){ docSelKill(); return; }
     const text=String(sel.toString()).replace(/\s+/g,' ').trim();
     if(text.length<3){ docSelKill(); return; }
-    let rect; try{ rect=sel.getRangeAt(0).getBoundingClientRect(); }catch(e){ return; }
+    let rect; try{ rect=sel.getRangeAt(0).getBoundingClientRect(); }catch(e){ globalThis.hatiQuiet?.('views/contract:open', e); return; }
     if(!rect||(!rect.width&&!rect.height)) return;
     /* The text is captured HERE, in the closure — so the mousedown press that
        collapses the selection a moment later cannot lose the words. */
@@ -16884,7 +16884,7 @@ async function docAiRead(c,action,text){
     aiPush('assistant',{text:'What would you like to know about this passage? Ask in your own words — I’ll answer about exactly the wording you highlighted, read against the rest of this contract.'});
     renderAIFeed();
     const inp=window.aiEl?aiEl('ai-input'):document.getElementById('ai-input');
-    if(inp){ try{ inp.focus({preventScroll:true}); }catch(_){ try{ inp.focus(); }catch(_2){} } }
+    if(inp){ try{ inp.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/contract:docAiRead (1)', _); try{ inp.focus(); }catch(_2){ globalThis.hatiQuiet?.('views/contract:docAiRead (2)', _2);} } }
     return;
   }
   /* Simplify: one turn, asked now. The instruction replaces the display bubble
@@ -17077,7 +17077,7 @@ const KT_SPLIT_KEY = 'hati.v1.ktLeftFrac';
 function _ktLeftFrac(){
   try { const v = Number(localStorage.getItem(KT_SPLIT_KEY));
     return (v >= KT_FMIN - 0.001 && v <= KT_FMAX + 0.001) ? v : KT_F0; }
-  catch (e) { return KT_F0; }
+  catch (e) { globalThis.hatiQuiet?.('views/contract:_ktLeftFrac', e); return KT_F0; }
 }
 /* One geometry, asked for once: the grid's width less the track the handle
    itself occupies. rlLayoutResizer's own lesson — two halves that describe the
@@ -17089,7 +17089,7 @@ const _ktAvail = grid => grid.clientWidth - KT_GAP;
    cleared and the CSS holds. */
 function ktStacked(){
   try { return !!(window.matchMedia && window.matchMedia('(max-width:980px)').matches); }
-  catch (e) { return false; }
+  catch (e) { globalThis.hatiQuiet?.('views/contract:ktStacked', e); return false; }
 }
 /* ---- STALE SINCE 16 SEP 2026, AND LEFT STANDING ON PURPOSE ----
    The Overview is one stack of named sections, so there is no split to set:
@@ -17130,7 +17130,7 @@ function ktWireSplit(){
   if (rez.dataset.ktSplitBound) return;
   rez.dataset.ktSplitBound = '1';
   const clamp = f => Math.max(KT_FMIN, Math.min(KT_FMAX, f));
-  const save = f => { try { localStorage.setItem(KT_SPLIT_KEY, String(f)); } catch (e) {} };
+  const save = f => { try { localStorage.setItem(KT_SPLIT_KEY, String(f)); } catch (e) { globalThis.hatiQuiet?.('views/contract:save', e);} };
   let grabDx = 0;
   const pointerFrac = x => {
     const r = grid.getBoundingClientRect();
@@ -17170,7 +17170,7 @@ function ktWireSplit(){
      reason. */
   if (typeof ResizeObserver === 'function' && !grid._ktObs){
     try { grid._ktObs = new ResizeObserver(() => ktFitSplit(document)); grid._ktObs.observe(grid); }
-    catch (e) {}
+    catch (e) { globalThis.hatiQuiet?.('views/contract:ktWireSplit', e);}
   }
   if (typeof window !== 'undefined' && !window._ktResizeBound){
     window._ktResizeBound = true;
@@ -17292,7 +17292,7 @@ function wireKeyTerms(c){
             if(window.obligationSurfacesChanged) obligationSurfacesChanged(c);
           }
         }
-      }catch(_){}
+      }catch(_){ globalThis.hatiQuiet?.('views/contract:wireKeyTerms', _);}
       persist(c); renderAuditSection(c);
       roomHeadRefresh(c);
       detailsChanged(c);
@@ -17501,7 +17501,7 @@ function signPartyBoxes(c){
         const p=partyOfSigner(c,s);
         if(p&&p.name) return p.name;
       }
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('views/contract:orgOf', _);}
     return s.party==='counterparty'?(c.counterparty||'the counterparty'):(contractParty(c)||'us');
   };
   if(plan.length) return plan.map(s=>({
@@ -17566,7 +17566,7 @@ function renderSignButton(c){
     document.getElementById('verify-seal').addEventListener('click',()=>verifySeal(c));
     document.getElementById('evidence-dl').addEventListener('click',()=>downloadEvidence(c));
     // pressed deliberately, so it goes now — see distributeExecuted's `force`
-    document.getElementById('dist-send')?.addEventListener('click',()=>{ if(c.distribution) delete c.distribution; distributeExecuted(c,{force:true}); });
+    document.getElementById('dist-send')?.addEventListener('click',()=>{ if(c.distribution) delete c.distribution; Promise.resolve(distributeExecuted(c,{force:true})).catch(err => globalThis.hatiQuiet?.('views/contract:renderSignButton (1)', err)); });
     /* ---- THE COLUMN BESIDE IT SURVIVES EXECUTION (owner-reported 22 Aug
        2026: "the signing order card should not be deleted once a contract has
        been executed") ----
@@ -17579,7 +17579,7 @@ function renderSignButton(c){
        exactly what somebody opens a closed contract to read. It is drawn and
        made INERT rather than dropped; see renderSignSide. */
     renderSignSide(c);
-    if(window.pdSignCounts) try{ pdSignCounts(c); }catch(_){}
+    if(window.pdSignCounts) try{ pdSignCounts(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:renderSignButton (2)', _);}
     return;
   }
   /* ---- THEY RUN THE SIGNING (26 Sep 2026, redline here, sign there) ----
@@ -17587,7 +17587,7 @@ function renderSignButton(c){
      filled button is Hand over for signing, and after it File the signed copy.
      js/views/handover.js draws both, reading the same one list this button
      reads, so the two routes cannot disagree about what is ready. */
-  if(window.renderOutsideSign && window.signRouteOf && signRouteOf(c)==='outside'){ renderOutsideSign(c); if(window.pdSignCounts) try{ pdSignCounts(c); }catch(_){} return; }
+  if(window.renderOutsideSign && window.signRouteOf && signRouteOf(c)==='outside'){ renderOutsideSign(c); if(window.pdSignCounts) try{ pdSignCounts(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:renderSignButton (3)', _);} return; }
   if(!canEdit()){
     wrap.innerHTML=`<div class="text-center text-[11px] text-brand-800/65 py-2">${i18t('ct_viewer_no_signing')}</div>`;
     return;
@@ -17606,7 +17606,7 @@ function renderSignButton(c){
     ? `<button id="sign-paper" type="button" class="ui-link ui-link-say" style="display:flex;width:100%;justify-content:center;margin:8px 0 0">${i18t('ho_they_sign_q')}</button>`
     : '';
   const wirePaper = () => document.getElementById('sign-paper')?.addEventListener('click',()=>{
-    if(window.outsideSetRoute) outsideSetRoute(c,'outside'); });
+    if(window.outsideSetRoute) Promise.resolve(outsideSetRoute(c,'outside')).catch(err => globalThis.hatiQuiet?.('views/contract:wirePaper', err)); });
   const appr=approvalState(c);
   const ns=nextSigner(c), planned=signerPlan(c).length>0;
   /* ---- THE BUTTON ASKS EXACTLY WHAT THE HANDLER ASKS ----
@@ -17697,7 +17697,7 @@ function renderSignButton(c){
            :`<p class="mt-2 text-[11px] text-center text-brand-800/65">${esc(i18t(saAsk?'sa_btn_ask_line':saWait?'sa_btn_wait_line':'sc_btn_held_line'))}</p>`}
     ${paperRoute}`;
   document.getElementById('sign-btn').addEventListener('click',()=>{
-    if(ready) signDocument(c);
+    if(ready) Promise.resolve(signDocument(c)).catch(err => globalThis.hatiQuiet?.('views/contract:renderSignButton (4)', err));
     else if(saAsk && window.openSignApprovalDialog) openSignApprovalDialog(c);
     else signLandOnList(c); });
   signPaintHeadLabel(c);
@@ -17707,7 +17707,7 @@ function renderSignButton(c){
   wireApprovalPanel(c);
   document.getElementById('sign-block')&&(document.getElementById('sign-block').innerHTML=signBlockHtml(c));
   /* the Before you sign face's head says what this column says (stage 5) */
-  if(window.pdSignCounts) try{ pdSignCounts(c); }catch(_){}
+  if(window.pdSignCounts) try{ pdSignCounts(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:renderSignButton (5)', _);}
 }
 /* ---- THE SIGNING TAB'S RIGHT-HAND COLUMN ----
    What is holding the signature up, and who is queued behind it. Both were
@@ -17788,7 +17788,7 @@ function signCheckOpenClause(c,i){
   const rev=c&&c.playbook; const v=rev&&Array.isArray(rev.verdicts)?rev.verdicts[i]:null;
   const q=v&&String(v.quote||'').trim();
   if(!q||!window.rlPbFindClause){ toast(i18t('sc_no_clause'),'warn'); return false; }
-  let cl=null; try{ cl=rlPbFindClause(c,q,v.category); }catch(_){ cl=null; }
+  let cl=null; try{ cl=rlPbFindClause(c,q,v.category); }catch(_){ globalThis.hatiQuiet?.('views/contract:signCheckOpenClause', _); cl=null; }
   if(!cl){ toast(i18t('sc_no_clause'),'warn'); return false; }
   if(window.rlOpenClauseEditor&&window.rlEditorTakesIt&&rlEditorTakesIt('owner',{})){
     rlOpenClauseEditor(c,cl.clauseId); return true; }
@@ -17879,7 +17879,7 @@ async function runSignCheck(c,opts={}){
       const res=await runFindObligations(c,{});
       if(res!==false) ran++; else all=false;
     }
-  }catch(_){ all=false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:runSignCheck', _); all=false; }
   c._signChecking=false;
   if(all&&ran) signCheckStamp(c);
   persist(c);
@@ -17892,7 +17892,7 @@ async function runSignCheck(c,opts={}){
 function signCheckStamp(c){
   const me=(window.currentUser&&currentUser())||null;
   let h=null;
-  try{ h=window.playbookHashOf?playbookHashOf(window.playbookText?playbookText(c):''):null; }catch(_){ h=null; }
+  try{ h=window.playbookHashOf?playbookHashOf(window.playbookText?playbookText(c):''):null; }catch(_){ globalThis.hatiQuiet?.('views/contract:signCheckStamp', _); h=null; }
   c.signCheck={ at:new Date().toISOString(), by:(me&&me.name)||'', wordingHash:h||null };
   return c.signCheck;
 }
@@ -18012,8 +18012,8 @@ function signCheckCardHtml(c){
   const day=v=>String(v||'').slice(0,10);
   const money=v=>{ const raw=String(v||'').trim(); const n=Number(raw.replace(/[^\d.-]/g,''));
     if(!raw||!Number.isFinite(n)) return raw;
-    let cur=''; try{ cur=window.contractCurrency?contractCurrency(c):''; }catch(_){ cur=''; }
-    let loc; try{ loc=window.jxLocale?jxLocale():undefined; }catch(_){ loc=undefined; }
+    let cur=''; try{ cur=window.contractCurrency?contractCurrency(c):''; }catch(_){ globalThis.hatiQuiet?.('views/contract:money (1)', _); cur=''; }
+    let loc; try{ loc=window.jxLocale?jxLocale():undefined; }catch(_){ globalThis.hatiQuiet?.('views/contract:money (2)', _); loc=undefined; }
     return `${cur?cur+' ':''}${n.toLocaleString(loc)}`; };
   const shown=(r,v)=>r.field==='value'?money(v):String(v||'');
   const verb=(attr,val,key,title)=>`<button type="button" ${attr}="${esc(String(val))}"${title?` title="${esc(title)}"`:''}>${esc(i18t(key))}</button>`;
@@ -18146,7 +18146,7 @@ function signCheckCardHtml(c){
         why=r.label;
         const home=window.SIGN_BOX_FIELD||{};
         const keys=Array.isArray(r.fields)?r.fields:[];
-        let fillable=false; try{ fillable=!!docFillable(c); }catch(_){ fillable=false; }
+        let fillable=false; try{ fillable=!!docFillable(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:row', _); fillable=false; }
         if(fillable) acts.push(verb('data-sc-blanks','docs','ng_blanks_fill'));
         else if(keys.length && keys.every(k=>home[k])) acts.push(verb('data-sc-fix',home[keys[0]],'sc_fill_btn'));
         else acts.push(verb('data-sc-blanks','nego','sc_open_nego'));
@@ -18378,7 +18378,7 @@ async function signCheckEscalate(c,i,after){
       logAudit(c,'Playbook',`Departure on "${cat}" escalated to ${u.name||u.id}${note?` — ${note}`:''}`);
       persist(c);
       let told=null;
-      try{ if(window.flushSaves) await flushSaves(); }catch(_){}
+      try{ if(window.flushSaves) await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('views/contract:signCheckEscalate', _);}
       try{ if(window.API_MODE&&API_MODE()) told=await api(`contracts/${c.id}/escalate`,'POST',{ memberId:String(u.id), category:cat, note }); }catch(err){ told={ error:String(err&&err.message||err) }; }
       closeModal();
       if(told&&told.error) toast(i18t('sc_esc_asked_nomail',{who:u.name||u.id}),'warn');
@@ -18431,7 +18431,7 @@ async function signRiskDismiss(c,id,after){
   const me=(window.currentUser&&currentUser())||null;
   logAudit(c,'Scan',`Finding "${f.title||f.id}" dismissed before signing by ${(me&&me.name)||'user'} — ${text}`);
   persist(c);
-  if(window.renderScanSection) try{ renderScanSection(c); }catch(_){}
+  if(window.renderScanSection) try{ renderScanSection(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:signRiskDismiss', _);}
   toast(i18t('sc_accepted_toast'),'ok');
   if(typeof after==='function') after();
   return true;
@@ -18511,7 +18511,7 @@ function renderSignSide(c){
      second copy of it here — it answers `data-kt-brief` wherever it is drawn.
      `after` repaints THIS card, because a brief that lands settles a row on
      it and the list must say so without the reader leaving the tab. */
-  try{ wireKtBriefCard(c,{ after:scAgain }); }catch(_){}
+  try{ wireKtBriefCard(c,{ after:scAgain }); }catch(_){ globalThis.hatiQuiet?.('views/contract:renderSignSide (1)', _);}
   /* #sc-run carries data-sc-run too and is bound above — so the sweep leaves
      it out, or one press of Run the check ran it TWICE (26 Sep 2026, the
      overnight clean-up; measured). */
@@ -18596,7 +18596,7 @@ function renderSignSide(c){
     if((state.view!=='workspace'||state.activeId!==c.id) && !(window.pdFillOpen && !(window.innerWidth&&window.innerWidth<768))) openWorkspace(c.id);
     if(window.roomGoTab) roomGoTab(getContract(c.id)||c,'details');
     const first=(window.contractBoxesOpen?(contractBoxesOpen(c)[0]||{}):{}).key||'';
-    setTimeout(()=>{ try{ if(window.contractFieldFocus) contractFieldFocus(c, first); }catch(_){ } },0);
+    setTimeout(()=>{ try{ if(window.contractFieldFocus) contractFieldFocus(c, first); }catch(_){ globalThis.hatiQuiet?.('views/contract:renderSignSide (2)', _); } },0);
   }));
   host.querySelectorAll('[data-sc-docs]').forEach(b=>b.addEventListener('click',()=>{ if(window.roomGoTab) roomGoTab(c,'docs'); }));
   host.querySelector('[data-sc-spots]')?.addEventListener('click',()=>{ if(window.signWalkGo) signWalkGo(c); });
@@ -18789,7 +18789,7 @@ function signSpotClauses(c){
   const html = isUpload(c) ? (c.redlineText || '') : (c.redlineText || '');
   if(!html) return null;
   let list = null;
-  try{ list = clauseSegment(html); }catch(_){ list = null; }
+  try{ list = clauseSegment(html); }catch(_){ globalThis.hatiQuiet?.('views/contract:signSpotClauses', _); list = null; }
   return (list && list.length) ? list : null;
 }
 /* WHERE HaTi WOULD PROPOSE ONE — a clause whose own wording asks for a mark and
@@ -18900,7 +18900,7 @@ function signSpotAdd(c, ref, signerId, kind){
        stored body and nothing else. Attributes only — not one word of the
        agreement moves, and a body that already carries ids comes back
        byte-identical. */
-    try{ if(window.negoStampContract) negoStampContract(c); }catch(_){}
+    try{ if(window.negoStampContract) negoStampContract(c); }catch(_){ globalThis.hatiQuiet?.('views/contract:signSpotAdd', _);}
     const list = signSpotClauses(c);
     clauseId = String((list && list[ref.index] && list[ref.index].clauseId) || '');
   }
@@ -19178,7 +19178,7 @@ function signWalkGo(c){
   const foot = canvas.querySelector('[data-anchor="sig"]');
   if(foot) foot.scrollIntoView({ block: 'center', behavior: 'smooth' });
   const btn = document.getElementById('sign-btn');
-  if(btn){ btn.scrollIntoView({ block: 'center', behavior: 'smooth' }); try{ btn.focus(); }catch(_){} }
+  if(btn){ btn.scrollIntoView({ block: 'center', behavior: 'smooth' }); try{ btn.focus(); }catch(_){ globalThis.hatiQuiet?.('views/contract:signWalkGo', _);} }
 }
 
 function signBlockers(c){
@@ -19239,11 +19239,11 @@ function signBlockers(c){
           : i18t('sgx_ap_waiting',{name:nextRule.name,who:window.approverLabelOf?approverLabelOf(nextRule.approver):i18t('sgx_an_approver')}),
         i18t('sgx_ap_short'));
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:signBlockers (1)', _);}
   if(!noSa) try{
     (window.signApprovalRows?signApprovalRows(c):[]).filter(r=>r.holds).forEach(r=>
       add('signapproval', signApprovalBlockLabel(c,r), i18t('sa_block_short'), { rowKey:r.rowKey, sa:r }));
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:signBlockers (2)', _);}
   /* WHOSE TURN IT IS. A counterparty step is collected on their own link, so
      the in-app button has nothing to do — which the panel has always said and
      the handler has always refused. */
@@ -19268,7 +19268,7 @@ function signBlockers(c){
       if(me && !mine) add('turn',i18t('sgx_turn_self',{name:ns.name}),
         i18t('sgx_turn_short',{name:ns.name}));
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:signBlockers (3)', _);}
   /* THE NEGOTIATION. A signature freezes the wording, and it does not go on top
      of an argument that is still running. */
   /* READING MUST NOT WRITE: negoSigningBlockers reaches negoAlignment and
@@ -19285,7 +19285,7 @@ function signBlockers(c){
     if(nb.length) add('negotiation',
       i18t('sgx_nego_settle',{list:nb.join('; ')}),
       i18t('sgx_nego_short'));
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:signBlockers (4)', _);}
   /* ---- NOBODY NAMED TO SIGN (13 Sep 2026) ----
      Naming the signers is what opens signing (11 Aug 2026): the share dialog,
      POST /api/shares and the counterparty's respond route all refuse without
@@ -19295,7 +19295,7 @@ function signBlockers(c){
   if(!outside) try{
     if(window.signingRouteMissing && signingRouteMissing(c))
       add('signers', i18t('ct_no_route_blocks',{them:c.counterparty||i18t('ct_a_counterparty')}), i18t('sc_short_signers'));
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:signBlockers (5)', _);}
   /* THE BLANKS — and only these three wear the "fill these in" sentence. */
   const readiness=(window.contractReadiness?contractReadiness(c):[]);
   for(const b of readiness.filter(x=>x.severity==='block'&&READINESS_FIELD_KEYS.includes(x.key)))
@@ -19316,7 +19316,7 @@ function signBlockers(c){
     if(bl.length) add('ho-blanks',
       i18tn('ho_blanks_hold',bl.length,{n:bl.length,list:bl.slice(0,4).join(', ')+(bl.length>4?', …':'')}),
       i18t('ho_blanks_short'), { blanks:bl.slice() });
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:signBlockers (6)', _);}
   try{
     if(c.templateForm && window.templateFormProblems){
       /* the form as the paper answers it: a box Fill in answered on a negotiated paper is not owed (Deep Check R26-1) */
@@ -19325,11 +19325,11 @@ function signBlockers(c){
         i18tn('sgx_fields',probs.length,{n:probs.length,list:probs.slice(0,3).map(p=>p.label).join(', ')+(probs.length>3?'…':'')}),
         i18t('sgx_fields_short'));
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:signBlockers (7)', _);}
   /* Answers kept but not yet put into the wording — see tplFormPending. */
   try{
     if(window.tplFormPending && tplFormPending(c)) add('form-fill', i18t('tl_fill_doc_first'), i18t('tl_fill_doc'));
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:signBlockers (8)', _);}
   /* ---- HOW MUCH THIS PERSON MAY SIGN FOR ----
      It joins THIS list rather than becoming a gate of its own, so the disabled
      button and the refusal read the same sentence — a hidden verb is only a
@@ -19340,7 +19340,7 @@ function signBlockers(c){
   try{
     const cap=(window.signCapBlocker)?(outside?(sigUser?signCapBlocker(c,sigUser):null):signCapBlocker(c)):null;
     if(cap) add(cap.key, cap.label, cap.short);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:signBlockers (9)', _);}
   /* ---- AND WHICH FOLDERS THEY MAY SIGN IN ----
      The other half of the same question, on the same list. Seeing a stream and
      being allowed to put your name at the bottom of its paper are different
@@ -19349,7 +19349,7 @@ function signBlockers(c){
   try{
     const fb=(window.signFolderBlocker)?(outside?(sigUser?signFolderBlocker(c,sigUser):null):signFolderBlocker(c)):null;
     if(fb) add(fb.key, fb.label, fb.short);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:signBlockers (10)', _);}
   /* ---- AND THE PLACES ON THE PAPER THAT STILL NEED THIS READER (J-1, D-3) ----
      It joins THIS list rather than becoming a gate of its own, so the disabled
      button and the refusal read the same sentence. MINE ONLY: a spot waiting on
@@ -19357,7 +19357,7 @@ function signBlockers(c){
   if(!outside) try{
     const sp=signSpotBlocker(c);
     if(sp) add(sp.key, sp.label, sp.short);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:signBlockers (11)', _);}
   /* ---- AND THE PRE-SIGNATURE CHECK, AS THE GATE SAYS ----
      (13 Sep 2026.) ADVISE BY DEFAULT since the signing flow was rebuilt: an
      escalated departure holds until the colleague asked or an admin clears
@@ -19370,7 +19370,7 @@ function signBlockers(c){
   try{
     const sc=(window.signCheckBlocker)?signCheckBlocker(c):null;
     if(sc) add('signcheck', i18tn('sc_blocker', sc.n, { n: sc.n }), i18t('sc_blocker_short'));
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/contract:signBlockers (12)', _);}
   return out;
 }
 /* The refusal, in the words each blocker chose for itself. The field-shaped ones
@@ -19430,7 +19430,7 @@ async function signDocument(c){
   const u=currentUser(), at0=nowISO();
   // capture server-stamped IP + time where available (honest attribution)
   let meta={ ip:null, at:at0 };
-  if(API_MODE()){ try{ meta=await api('sign-meta','POST',{}); }catch(e){} }
+  if(API_MODE()){ try{ meta=await api('sign-meta','POST',{}); }catch(e){ globalThis.hatiQuiet?.('views/contract:signDocument (1)', e);} }
   const at=meta.at||at0;
   const ordLabel=n=>{ const t=['th','st','nd','rd'], v=n%100; return n+(t[(v-20)%10]||t[v]||t[0]); };
   // E5-T3 multi-signer route: signers execute in order; each captures their own
@@ -19467,7 +19467,7 @@ async function signDocument(c){
          server never took would invite the other side to sign after a
          signature that does not exist. */
       if(API_MODE()){
-        try{ await flushSaves(); }catch(_){}
+        try{ await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('views/contract:signDocument (2)', _);}
         const mine=signerPlan(c).find(x=>x&&String(x.id)===String(ns.id));
         if(!mine || !mine.signed){ renderSignButton(c); renderAuditSection(c); return; }
       }
@@ -19481,7 +19481,7 @@ async function signDocument(c){
            in order — and the dialog remains only where the route cannot drive
            it (static mode, or a plan missing an address). */
         let out=null;
-        try{ out=window.issueSigningRouteLinks ? await issueSigningRouteLinks(c) : null; }catch(e){ out=null; }
+        try{ out=window.issueSigningRouteLinks ? await issueSigningRouteLinks(c) : null; }catch(e){ globalThis.hatiQuiet?.('views/contract:signDocument (3)', e); out=null; }
         if(out && out.links){
           const first=out.links.find(x=>!x.heldForTurn);
           toast((first&&first.emailSent
@@ -19495,11 +19495,11 @@ async function signDocument(c){
             toast(i18t('sgx_no_email',{names:out.missingEmails.map(s=>s.name).join(', ')}),'err');
           else
             toast(i18t('ct_internal_complete'),'ok');
-          setTimeout(()=>{ try{ openShareModal(c); }catch(e){} },500);
+          setTimeout(()=>{ try{ Promise.resolve(openShareModal(c)).catch(err => globalThis.hatiQuiet?.('views/contract:signDocument (4)', err)); }catch(e){ globalThis.hatiQuiet?.('views/contract:signDocument (5)', e);} },500);
         }
       } else {
         toast(i18t('sgx_recorded',{n:signersRemaining(c)}),'ok');
-        notifyNextSigner(c, nxt);
+        Promise.resolve(notifyNextSigner(c, nxt)).catch(err => globalThis.hatiQuiet?.('views/contract:signDocument (6)', err));
       }
       return;
     }
@@ -19563,13 +19563,13 @@ async function sealPrepStamp(c){ if(c) c.sealPrep=await sealPrepOf(c); return c&
 async function sealOnServer(c){
   const btn=document.getElementById('sign-btn'); if(btn){ btn.disabled=true; btn.innerHTML=`<span class="animate-pulse">${i18t('ct_sealing')}</span>`; }
   persist(c);
-  try{ await flushSaves(); }catch(_){}
+  try{ await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('views/contract:sealOnServer (1)', _);}
   try{
     docRepaintSheet(c);
     if(typeof updateStatusUI==='function') updateStatusUI(c);
     if(typeof renderActionBar==='function') renderActionBar(c);
     renderSignButton(c); renderAuditSection(c);
-  }catch(e){ /* not on screen — fine */ }
+  }catch(e){ globalThis.hatiQuiet?.('views/contract:sealOnServer (2)', e); /* not on screen — fine */ }
   if(c.status!=='Signed'){ toast(i18t('ct_signed_seal_pending'),'warn'); return; }
   const waiting = window.bothPartiesSigned && !bothPartiesSigned(c);
   toast(waiting
@@ -19623,13 +19623,13 @@ async function attachPaperSignature(c, file, opts={}){
      approval is outstanding, recording one would be the way round it. The
      server refuses the same save. */
   try{ const held=window.signApprovalHoldsLinks?signApprovalHoldsLinks(c):null;
-    if(held){ toast(held,'err'); return null; } }catch(_){}
+    if(held){ toast(held,'err'); return null; } }catch(_){ globalThis.hatiQuiet?.('views/contract:attachPaperSignature (1)', _);}
   if(file.size>uploadMax()){ toast(uploadTooBigMsg(file),'err'); return null; }
 
   let dataUrl;
   try{ dataUrl=await new Promise((res,rej)=>{ const rd=new FileReader();
     rd.onload=()=>res(rd.result); rd.onerror=()=>rej(new Error('read failed')); rd.readAsDataURL(file); }); }
-  catch(e){ toast(i18t('ct_could_not_read_file'),'err'); return null; }
+  catch(e){ globalThis.hatiQuiet?.('views/contract:attachPaperSignature (2)', e); toast(i18t('ct_could_not_read_file'),'err'); return null; }
 
   const u=currentUser();
   const fileHash=await sha256(dataUrl);
@@ -19637,7 +19637,7 @@ async function attachPaperSignature(c, file, opts={}){
   let fileId=null;
   if(API_MODE()){
     try{ const r=await api('files','POST',{ name:file.name, mime:file.type||'application/pdf', dataUrl }); fileId=r.id; }
-    catch(e){ /* fall back to inline bytes, as the Word return does */ }
+    catch(e){ globalThis.hatiQuiet?.('views/contract:attachPaperSignature (3)', e); /* fall back to inline bytes, as the Word return does */ }
   }
   // the server authorises file reads and sweeps files from c.documents
   if(fileId){
@@ -19793,7 +19793,7 @@ async function finalizeExecution(c, opts={}){
      the distribution record and printed in the signature panel of a contract
      the same panel had just marked Executed & sealed, with both parties shown
      as Failed. Nobody received their copy. */
-  try{ await flushSaves(); }catch(_){}
+  try{ await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('views/contract:finalizeExecution (1)', _);}
   // Re-render if the contract is open; guarded so a headless finalize (the
   // counterparty signs last while the contract isn't on screen) can't fail.
   try{
@@ -19807,7 +19807,7 @@ async function finalizeExecution(c, opts={}){
        reader happened to reload. That is the last screen of the whole journey. */
     if(typeof renderActionBar==='function') renderActionBar(c);
     renderSignButton(c); renderAuditSection(c);
-  }catch(e){ /* not on screen — fine */ }
+  }catch(e){ globalThis.hatiQuiet?.('views/contract:finalizeExecution (2)', e); /* not on screen — fine */ }
   if(!opts.silent){
     // Say what actually happened. With a counterparty still to sign, "Signed
     // & sealed" alone reads as "done" — which is exactly the misreading the
@@ -19817,7 +19817,7 @@ async function finalizeExecution(c, opts={}){
       ? `Sealed with your signature — ${c.counterparty||'the counterparty'} still has to sign. Copies go out when their signature lands.`
       : 'Signed & sealed — the exact text is frozen and fingerprinted', 'ok');
   }
-  distributeExecuted(c);                 // email a sealed copy to every party
+  Promise.resolve(distributeExecuted(c)).catch(err => globalThis.hatiQuiet?.('views/contract:finalizeExecution (3)', err));                 // email a sealed copy to every party
   } finally { _sealingInFlight.delete(c.id); }   // H-5: release the seal lock
 }
 
@@ -19903,10 +19903,10 @@ async function notifyNextSigner(c, nxt){
      asking before this signature has landed would have it read a route whose
      turn has not moved yet and refuse "not their turn" — the same overtaking
      issueSigningRouteLinks flushes for. */
-  try{ await flushSaves(); }catch(_){}
+  try{ await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('views/contract:notifyNextSigner (1)', _);}
   try{ await api('contracts/'+c.id+'/notify-signer','POST',{ signerId:nxt.id }); }
-  catch(e){ /* the signature is recorded; the card says whether the notice went */ }
-  try{ if(typeof renderSharesSection==='function') renderSharesSection(c); }catch(_){}
+  catch(e){ globalThis.hatiQuiet?.('views/contract:notifyNextSigner (2)', e); /* the signature is recorded; the card says whether the notice went */ }
+  try{ if(typeof renderSharesSection==='function') Promise.resolve(renderSharesSection(c)).catch(err => globalThis.hatiQuiet?.('views/contract:notifyNextSigner (3)', err)); }catch(_){ globalThis.hatiQuiet?.('views/contract:notifyNextSigner (4)', _);}
 }
 
 /* Distribution panel shown in the sign area once a contract is executed. */
@@ -20036,7 +20036,7 @@ Object.assign(window,{docThreadStep,docThreadNavSync,histWordingShown,histNlFold
 /* the one-off's Save as a template: the Builder on its own paper (its Publish is the door) */
 if(typeof document!=='undefined' && !document._oneOffTplWired){ document._oneOffTplWired=true;
   document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-oneoff-tpl]'):null; if(!b) return;
-    e.preventDefault(); if(typeof openTemplateBuilder==='function') openTemplateBuilder(b.getAttribute('data-oneoff-tpl')); });
+    e.preventDefault(); if(typeof openTemplateBuilder==='function') Promise.resolve(openTemplateBuilder(b.getAttribute('data-oneoff-tpl'))).catch(err => globalThis.hatiQuiet?.('views/contract:load (5)', err)); });
 }
 /* the contract's Send to the person who asked: the request's one door */
 if(typeof document!=='undefined' && !document._wsSendReqWired){ document._wsSendReqWired=true;

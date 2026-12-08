@@ -185,7 +185,7 @@ function clashSay(f){
 function wordingClashesOfContract(c){
   if (!c) return [];
   let text = '';
-  try { text = (typeof docPlainText === 'function') ? docPlainText(c) : ((c.upload && c.upload.extractedText) || ''); } catch (_){ text = ''; }
+  try { text = (typeof docPlainText === 'function') ? docPlainText(c) : ((c.upload && c.upload.extractedText) || ''); } catch (_){ globalThis.hatiQuiet?.('clashcheck:wordingClashesOfContract', _); text = ''; }
   if (!String(text || '').trim()) return [];
   return wordingClashes(clashSectionsOfText(text)).filter(f => f.kind !== 'company');
 }

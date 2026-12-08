@@ -203,7 +203,7 @@ function tplLibReady() {
   if (_tplLib.loaded) return Promise.resolve(true);
   if (_tplLibWarming) return _tplLibWarmDone;
   _tplLibWarming = true;
-  _tplLibWarmDone = tplLibRefresh().catch(() => null).then(() => {
+  _tplLibWarmDone = tplLibRefresh().catch((err) => { globalThis.hatiQuiet?.('views/templatelib:tplLibReady', err); return null; }).then(() => {
     _tplLibWarming = false;
     return !!_tplLib.loaded;
   });
@@ -418,7 +418,7 @@ function tplConfirmPaint() {
         fields: s.fields.map((f, i) => ({ ...f, orderIndex: i, humanReviewed: true })),
       });
       if(newPaperBlock()) return;
-      openTemplateBuilder(s.tid, s.vid);
+      Promise.resolve(openTemplateBuilder(s.tid, s.vid)).catch(err => globalThis.hatiQuiet?.('views/templatelib:tplConfirmPaint', err));
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -595,9 +595,9 @@ async function tplLibCreate(id, essentials) {
    is the page ground, not spare chrome. */
 function tplLibSheetHtml(wording) {
   let b = null;
-  try { b = window.resolveDocBranding ? resolveDocBranding(null) : null; } catch (_) { b = null; }
-  const paperAttr = (() => { try { return window.docDesignPaperAttr ? docDesignPaperAttr(b) : ''; } catch (_) { return ''; } })();
-  const paperStyle = (() => { try { return window.docDesignPaperStyle ? docDesignPaperStyle(b) : ''; } catch (_) { return ''; } })();
+  try { b = window.resolveDocBranding ? resolveDocBranding(null) : null; } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplLibSheetHtml (1)', _); b = null; }
+  const paperAttr = (() => { try { return window.docDesignPaperAttr ? docDesignPaperAttr(b) : ''; } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplLibSheetHtml (2)', _); return ''; } })();
+  const paperStyle = (() => { try { return window.docDesignPaperStyle ? docDesignPaperStyle(b) : ''; } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplLibSheetHtml (3)', _); return ''; } })();
   return `<div class="blueprint"${paperAttr} style="background:var(--color-surface);border-color:transparent;box-shadow:var(--shadow-paper);padding:34px var(--s-10) 44px;max-width:var(--doc-sheet-max,860px);margin:0 auto;border-radius:0;${paperStyle}">
     <article class="doc-surface" style="background:transparent"><div class="hati-doc">${wording}</div></article>
   </div>`;
@@ -702,7 +702,7 @@ async function tplLibEdit(id) {
       try {
         const again = await api('templates/' + id);
         draft = (again.versions || []).find(v => v.status === 'draft');
-      } catch (_) { draft = null; }
+      } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplLibEdit (1)', _); draft = null; }
       if (!draft) { toast((e && e.message) || i18t('tl_edit_failed'), 'err'); return; }
     }
   }
@@ -710,7 +710,7 @@ async function tplLibEdit(id) {
      is a draft somebody publishes by accident believing it was already live. */
   if (live && typeof toast === 'function')
     toast(i18t('tl_editing_draft', { n: draft.versionNumber || (live.versionNumber + 1), live: live.versionNumber }), 'ok');
-  openTemplateBuilder(id, draft.id);
+  Promise.resolve(openTemplateBuilder(id, draft.id)).catch(err => globalThis.hatiQuiet?.('views/templatelib:tplLibEdit (2)', err));
 }
 
 /* ---------- create shell ---------- */
@@ -840,7 +840,7 @@ async function openTemplateLibDetail(id) {
         fieldKey: f.field_key, label: f.label, fieldType: f.field_type,
         control: f.control, options: f.options, required: f.required,
       })), values: v.values || {} });
-    } catch (_) { wording = null; }
+    } catch (_) { globalThis.hatiQuiet?.('views/templatelib:openTemplateLibDetail (1)', _); wording = null; }
   }
   const fmtAt = iso => iso ? fmtDT(iso) : '—';
   const srcC = t.sourceContractId ? (state.contracts || []).find(x => x.id === t.sourceContractId) : null;
@@ -918,7 +918,7 @@ async function openTemplateLibDetail(id) {
   </div>`;
   tplDtStyle();
   /* EVERY PAPER IN PAGES (owner, 9 Nov 2026): a template's wording is cut into the working copy's pages, as a contract's */
-  try { const sh = document.querySelector('#tpl-dt .tpl-dt-sheet > .blueprint'); if (sh && typeof window.pagesWatch === 'function') pagesWatch(sh, { mode: 'work', gap: window.PG_GAP, name: '', ref: '' }); } catch (_) {}
+  try { const sh = document.querySelector('#tpl-dt .tpl-dt-sheet > .blueprint'); if (sh && typeof window.pagesWatch === 'function') pagesWatch(sh, { mode: 'work', gap: window.PG_GAP, name: '', ref: '' }); } catch (_) { globalThis.hatiQuiet?.('views/templatelib:openTemplateLibDetail (2)', _);}
   tplDtApplyZoom();
   if (INS && typeof tplDtPanelPaint === 'function') tplDtPanelPaint(t, showVer, { versions, verRead, canManage });
 
@@ -934,7 +934,7 @@ async function openTemplateLibDetail(id) {
         await api('templates/' + t.id, 'PATCH', { status: 'archived' });
         await tplLibRefresh();   /* an archived standard leaves every picker now (see tplLibRestore) */
         toast(`“${t.name}” archived — existing contracts keep their link to it`, 'ok');
-        openTemplateLibDetail(t.id);
+        Promise.resolve(openTemplateLibDetail(t.id)).catch(err => globalThis.hatiQuiet?.('views/templatelib:archive', err));
       } catch (e) { toast(e.message, 'err'); }
     },
     /* The second of the two doors onto tplLibRestore. It used to write the
@@ -950,7 +950,7 @@ async function openTemplateLibDetail(id) {
       catch (e) { toast(e.message, 'err'); }
     },
     newversion: async () => {
-      try { const r = await api('templates/' + t.id + '/versions', 'POST'); toast(`Draft v${r.versionNumber} created`, 'ok'); openTemplateLibDetail(t.id); }
+      try { const r = await api('templates/' + t.id + '/versions', 'POST'); toast(`Draft v${r.versionNumber} created`, 'ok'); Promise.resolve(openTemplateLibDetail(t.id)).catch(err => globalThis.hatiQuiet?.('views/templatelib:newversion', err)); }
       catch (e) { toast(e.message, 'err'); }
     },
   };
@@ -971,7 +971,7 @@ async function openTemplateLibDetail(id) {
     el.addEventListener('click', () => {
       const vid = el.getAttribute('data-tpllib-build');
       if(newPaperBlock()) return;
-      if (window.openTemplateBuilder) openTemplateBuilder(t.id, vid);
+      if (window.openTemplateBuilder) Promise.resolve(openTemplateBuilder(t.id, vid)).catch(err => globalThis.hatiQuiet?.('views/templatelib:openTemplateLibDetail (3)', err));
       else toast(i18t('tl_builder_next_phase'), 'err');
     }));
 }
@@ -1020,7 +1020,7 @@ function tplDtBlanksOf(ver) {
   return out;
 }
 function tplDtKindWord(type) {
-  try { const L = window.FIELD_LIB && FIELD_LIB[type]; if (L && L.label) return L.label; } catch (_) {}
+  try { const L = window.FIELD_LIB && FIELD_LIB[type]; if (L && L.label) return L.label; } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplDtKindWord', _);}
   return type || '';
 }
 function tplDtOverviewHtml(t, ver, o) {
@@ -1034,7 +1034,7 @@ function tplDtOverviewHtml(t, ver, o) {
     const card = d && (d.cards || []).find(c => String(c.id) === String(t.id));
     const sheet = document.querySelector('#tpl-dt .tpl-dt-sheet');
     read = card && typeof tplPfReadOf === 'function' ? tplPfReadOf(card, sheet) : null;
-  } catch (_) { read = null; }
+  } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplDtOverviewHtml', _); read = null; }
   const cov = read && read.cov && read.cov.total ? read.cov : null;
   const badge = (tone, w) => `<span class="tpl-dt-badge is-${tone}"><i aria-hidden="true"></i>${esc(w)}</span>`;
   const badges = `<div class="tpl-dt-badges">${badge(t.status === 'published' ? 'green' : t.status === 'archived' ? 'gray' : 'amber', t.status === 'draft' ? i18t('tl_dt_not_published') : st.label)}${badge('gray', i18tn('tl_dt_made_n', t.contractsCreated, { n: t.contractsCreated }))}</div>`;
@@ -1074,7 +1074,7 @@ function tplDtVersionsHtml(versions, canManage) {
 }
 function tplDtBuild(tid, vid) {
   if (typeof newPaperBlock === 'function' && newPaperBlock()) return;
-  if (window.openTemplateBuilder) openTemplateBuilder(tid, vid);
+  if (window.openTemplateBuilder) Promise.resolve(openTemplateBuilder(tid, vid)).catch(err => globalThis.hatiQuiet?.('views/templatelib:tplDtBuild', err));
   else toast(i18t('tl_builder_next_phase'), 'err');
 }
 function tplDtTab(k) { if (!TPL_DT_TABS.includes(k)) return; _tplDt.tab = k;
@@ -1086,7 +1086,7 @@ function tplDtBlankPick(key) {
   document.querySelectorAll('#tpl-dt .tpl-dt-sheet .hati-field.is-dtlit').forEach(x => x.classList.remove('is-dtlit'));
   if (_tplDt.pick) {
     const el = document.querySelector(`#tpl-dt .tpl-dt-sheet .hati-field[data-field-key="${CSS.escape(_tplDt.pick)}"]`);
-    if (el) { el.classList.add('is-dtlit'); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {} }
+    if (el) { el.classList.add('is-dtlit'); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplDtBlankPick', _);} }
   }
   if (_tplDt.t) tplDtPanelPaint(_tplDt.t, _tplDt.ver, _tplDt.o);
 }
@@ -1170,7 +1170,7 @@ function tplLibMetaModal(t, opts = {}) {
   const at = { name: 'tpllib-m-name', category: 'tpllib-m-cat', stream: 'tpllib-m-stream' }[opts.focus];
   if (at) setTimeout(() => {
     const el = document.getElementById(at); if (!el) return;
-    try { el.focus({ preventScroll: true }); if (opts.focus === 'name' && el.select) el.select(); } catch (_) { /* a stage without focus */ }
+    try { el.focus({ preventScroll: true }); if (opts.focus === 'name' && el.select) el.select(); } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplLibMetaModal', _); /* a stage without focus */ }
   }, 0);
   document.getElementById('tpllib-m-save')?.addEventListener('click', async () => {
     const name = document.getElementById('tpllib-m-name').value.trim();
@@ -1370,7 +1370,7 @@ function tplFormSig(form) {
    (negoWordingFrozen), with a raw fall-back on a stage that does not carry the negotiation model. */
 function tplFormSigned(c) {
   if (!c) return false;
-  if (typeof window.negoWordingFrozen === 'function') { try { return !!window.negoWordingFrozen(c); } catch (_) { /* read raw below */ } }
+  if (typeof window.negoWordingFrozen === 'function') { try { return !!window.negoWordingFrozen(c); } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplFormSigned', _); /* read raw below */ } }
   return (Array.isArray(c.signatures) && c.signatures.length > 0)
     || (Array.isArray(c.signerPlan) && c.signerPlan.some(s => s && s.signed))
     || !!(typeof window.handoverActive === 'function' && window.handoverActive(c));
@@ -1395,7 +1395,7 @@ function tplFormPending(c) {
   const form = c && c.templateForm;
   if (!form || form.filledSig == null || tplFormLocked(c) || !window.templateFormDocHtml) return false;
   if (tplFormSig(form) === form.filledSig) return false;
-  try { return templateFormDocHtml(form) !== String(c.redlineText || ''); } catch (_) { return false; }
+  try { return templateFormDocHtml(form) !== String(c.redlineText || ''); } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplFormPending', _); return false; }
 }
 /* WHICH ANSWERS THE WORDING DOES NOT CARRY YET (the gaps, round 8 "Owed
    first", 18 Oct 2026: "3 answers are on the paper as you typed them, not yet
@@ -1406,7 +1406,7 @@ function tplFormPendingKeys(c) {
   if (!tplFormPending(c)) return [];
   const form = c.templateForm;
   let was = [];
-  try { was = JSON.parse(form.filledSig) || []; } catch (_) { was = []; }
+  try { was = JSON.parse(form.filledSig) || []; } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplFormPendingKeys', _); was = []; }
   const prev = new Map((Array.isArray(was) ? was : []).filter(x => Array.isArray(x)).map(([k, v]) => [String(k), String(v == null ? '' : v)]));
   const now = form.values || {};
   const keys = new Set([...prev.keys(), ...Object.keys(now)]);
@@ -1454,7 +1454,7 @@ function tplFormPaintRow(c, idx) {
   }
   tplFormPaintFill(c);
   /* the Details tab's count and head read the same answers (12 Oct 2026) */
-  if (window.detailsChanged) try { detailsChanged(c); } catch (_) {}
+  if (window.detailsChanged) try { detailsChanged(c); } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplFormPaintRow', _);}
 }
 function tplFormCommit(c, idx, value, opts) {
   const form = c && c.templateForm;
@@ -1522,11 +1522,11 @@ function tplFormFlashRow(idx, opts = {}) {
   const host = (window.formHostEl ? formHostEl() : document.getElementById('tplform-section'));
   const input = host && (host.querySelector(`[data-tplf="${idx}"]`) || host.querySelector(`[data-tplf-file="${idx}"]`));
   if (!input) return;
-  try { input.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {}
+  try { input.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplFormFlashRow (1)', _);}
   input.style.outline = '2px solid var(--accent-solid)';
   input.style.outlineOffset = '1px';
   setTimeout(() => { input.style.outline = ''; input.style.outlineOffset = ''; }, 1600);
-  if (!opts.quiet) { try { input.focus(); } catch (_) {} }
+  if (!opts.quiet) { try { input.focus(); } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplFormFlashRow (2)', _);} }
 }
 function tplFormPopover(c, idx, anchor) {
   document.getElementById('tplf-pop')?.remove();
@@ -1566,7 +1566,7 @@ function tplFormPopover(c, idx, anchor) {
   };
   input?.addEventListener('change', commitPop);
   input?.addEventListener('keydown', e => { if (e.key === 'Enter') commitPop(); if (e.key === 'Escape') close(); });
-  try { input?.focus(); } catch (_) {}
+  try { input?.focus(); } catch (_) { globalThis.hatiQuiet?.('views/templatelib:tplFormPopover', _);}
 }
 
 Object.assign(window, { tplLibCreate, tplLibExtrasOf, tplFormSigned, tplDtPanelPaint, tplDtApplyZoom, tplDtTab, tplDtBlanksOf, tplDtBlankPick, TPL_DT_TABS, tplDtStyle, tplDtMenuShut, tplFormInputHtml, newPaperBlocked, newPaperBlockLine, newPaperBlock, tplLibCategoryOptions, tplLibCatStreamRowHtml,

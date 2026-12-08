@@ -82,7 +82,7 @@ async function SEED(){
     B('signature_block', 'Highland Corporate Ltd'),
   ], [F('client_name', 'Client name')], true);
   for (const who of ['Nordvik Logistics Ltd', 'Brightwater Foods Ltd', 'Savanna Packaging Ltd', 'Lakeside Retail Ltd', 'Tana Freight Ltd'])
-    await api(`templates/${msa.tid}/contracts`, 'POST', { counterparty: who, values: { client_name: who } });
+    await api(`templates/${msa.tid}/contracts`, 'POST', { counterparty: who });
   const res = await mk('Reseller agreement', [
     B('heading', 'Parties'), B('fixed_text', 'This agreement is made between Highland Corporate Ltd ("the Supplier") and {{reseller_name}} ("the Reseller").'),
     B('heading', 'Appointment'), B('fixed_text', 'The Supplier appoints the Reseller as its non-exclusive reseller of the Products in the Territory.'),

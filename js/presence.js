@@ -168,15 +168,15 @@ async function presenceSay(cid){
     /* AND THE WALK, after the answer and before the paint: arriving at the
        leader's clause is what the reader is waiting for, and the row's lit face
        should already say who they are following when they get there. */
-    try{ presenceWalk(rows); }catch(_){}
+    try{ presenceWalk(rows); }catch(_){ globalThis.hatiQuiet?.('presence:presenceSay (1)', _);}
     const before = JSON.stringify(_pzSeen[id] || []);
     _pzSeen[id] = rows;
     /* REPAINT ONLY WHERE IT MOVED. A header that redrew itself every
        twenty-five seconds would steal the reader's hover and, on the
        negotiation page, their scroll. */
-    if (JSON.stringify(rows) !== before && typeof _pzAfter === 'function') { try { _pzAfter(id); } catch (_){} }
+    if (JSON.stringify(rows) !== before && typeof _pzAfter === 'function') { try { _pzAfter(id); } catch (_){ globalThis.hatiQuiet?.('presence:presenceSay (2)', _);} }
     return rows;
-  } catch (_){
+  } catch (_){ globalThis.hatiQuiet?.('presence:presenceSay (3)', _);
     /* A BEAT THAT FAILS SAYS NOTHING. It is not an alert and it is not a
        toast: nobody asked for this and a network blip is not news. The row
        simply empties as the last answer ages out. */
@@ -185,7 +185,7 @@ async function presenceSay(cid){
     _pzBusy = false;
     /* A PRESS THAT CAME WHILE A BEAT WAS OUT (an Allow, an ask, a stop) is
        sent at once rather than waiting for the next tick. */
-    if (_pzAgain && _pzCid === id){ _pzAgain = false; presenceSay(id); }
+    if (_pzAgain && _pzCid === id){ _pzAgain = false; Promise.resolve(presenceSay(id)).catch(err => globalThis.hatiQuiet?.('presence:presenceSay (4)', err)); }
   }
 }
 /* what this reader's beat says: where they are, the clause's name as their
@@ -211,7 +211,7 @@ function presenceBeatBody(spot){
 function presenceBeatNow(){
   if (!_pzCid) return;
   if (_pzBusy){ _pzAgain = true; return; }
-  presenceSay(_pzCid);
+  Promise.resolve(presenceSay(_pzCid)).catch(err => globalThis.hatiQuiet?.('presence:presenceBeatNow', err));
 }
 /* while an ask, a follow or a follower is live, the beat runs fast */
 function presenceBusyNow(){ return !!(_pzAsk || _pzFollow || _pzLead.size || _pzAllow.size || _pzAskShown); }
@@ -222,7 +222,7 @@ function presenceCardNow(){
   return el ? String(el.getAttribute('data-nego-card') || '') : '';
 }
 function presenceOnRedlines(){
-  try { return !!((typeof window.pdRedShows === 'function' && window.pdRedShows()) || (typeof document !== 'undefined' && document.getElementById('view-redline'))); } catch (_){ return false; }
+  try { return !!((typeof window.pdRedShows === 'function' && window.pdRedShows()) || (typeof document !== 'undefined' && document.getElementById('view-redline'))); } catch (_){ globalThis.hatiQuiet?.('presence:presenceOnRedlines', _); return false; }
 }
 /* ---- THE BEAT ----
    Started when a contract is opened and stopped when it is left. It says
@@ -245,7 +245,7 @@ function presenceStart(cid, after){
   _pzCid = id;
   _pzWas = id;
   _pzAfter = after || null;
-  presenceSay(id);
+  Promise.resolve(presenceSay(id)).catch(err => globalThis.hatiQuiet?.('presence:presenceStart', err));
   if (typeof setInterval !== 'function') return true;
   _pzTimer = setInterval(() => {
     if (_pzCid !== id){ presenceStop(); return; }
@@ -323,7 +323,7 @@ async function presenceKeepAsks(cid){
     const n = (r && typeof r.asks === 'number') ? r.asks : null;
     if (n === 0) _pzAskDone[id] = sig;
     return n;
-  } catch (_){
+  } catch (_){ globalThis.hatiQuiet?.('presence:presenceKeepAsks', _);
     /* A beat that fails says nothing, like the ordinary one. */
     return null;
   } finally { _pzAskBusy = false; }
@@ -343,13 +343,13 @@ function presenceLeave(cid){
   const body = { leave: true };
   const keeps = typeof Request === 'function' && 'keepalive' in Request.prototype;
   if (!keeps && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function' && typeof Blob === 'function'){
-    try { if (navigator.sendBeacon('api/' + path, new Blob([JSON.stringify(body)], { type: 'application/json' }))) return true; } catch (_){}
+    try { if (navigator.sendBeacon('api/' + path, new Blob([JSON.stringify(body)], { type: 'application/json' }))) return true; } catch (_){ globalThis.hatiQuiet?.('presence:presenceLeave (1)', _);}
   }
   try {
     const p = window.api(path, 'POST', body, { quiet: true, keepalive: true });
-    if (p && typeof p.catch === 'function') p.catch(() => {});
+    if (p && typeof p.catch === 'function') p.catch((err) => { globalThis.hatiQuiet?.('presence:presenceLeave (2)', err);});
     return true;
-  } catch (_){ return false; }
+  } catch (_){ globalThis.hatiQuiet?.('presence:presenceLeave (3)', _); return false; }
 }
 function presenceLeaveSoon(cid){
   const id = String(cid || '');
@@ -513,7 +513,7 @@ function presenceFollow(id){
 }
 function presenceSayOnce(key, r, kind, said){
   if (typeof window.toast !== 'function') return;
-  try { window.toast((said && said()) || i18t(key, { who: (r && r.name) || '', first: presenceFirstName(r && r.name) }), kind || 'ok'); } catch (_){}
+  try { window.toast((said && said()) || i18t(key, { who: (r && r.name) || '', first: presenceFirstName(r && r.name) }), kind || 'ok'); } catch (_){ globalThis.hatiQuiet?.('presence:presenceSayOnce', _);}
 }
 /* ---- THE ANSWERS, READ OFF EACH BEAT ----
    As the one who asked: their Allow makes them a follower (a ring on their face); their Not now, their silence
@@ -642,18 +642,18 @@ function presenceClauseWord(c, spot, name){
   const id = String(spot || ''); if (!id || !c) return '';
   const base = c.negotiation && c.negotiation.baselineBody;
   let k = null;
-  try { k = (base && typeof window.clauseSegmentFind === 'function') ? window.clauseSegmentFind(base, id) : null; } catch (_){ k = null; }
+  try { k = (base && typeof window.clauseSegmentFind === 'function') ? window.clauseSegmentFind(base, id) : null; } catch (_){ globalThis.hatiQuiet?.('presence:presenceClauseWord (1)', _); k = null; }
   if (!k && typeof document !== 'undefined'){
     /* not on the record's list (a paper drawn from its template's own marks): its heading on the paper */
     const q = (window.CSS && CSS.escape) ? CSS.escape(id) : id;
     const el = document.querySelector(`#ig-paper [data-clause="${q}"] .rl-clause-h, #ig-paper [data-pz-clause="${q}"], #rl-doc [data-clause="${q}"] .rl-clause-h`);
     const t = el ? String(el.textContent || '').replace(/\s+/g, ' ').trim() : '';
-    if (t){ try { k = (typeof window.clauseParseHeading === 'function') ? (window.clauseParseHeading(t) || null) : null; } catch (_){ k = null; } if (!k) k = { title: t }; }
+    if (t){ try { k = (typeof window.clauseParseHeading === 'function') ? (window.clauseParseHeading(t) || null) : null; } catch (_){ globalThis.hatiQuiet?.('presence:presenceClauseWord (2)', _); k = null; } if (!k) k = { title: t }; }
   }
   /* NOT ON THIS PAPER BY ITS LABEL (16 Nov 2026): the heading their paper
      showed, sent with the spot, says it */
   const nm = String(name || '').trim();
-  if (!k && nm){ try { k = (typeof window.clauseParseHeading === 'function') ? (window.clauseParseHeading(nm) || null) : null; } catch (_){ k = null; } if (!k) k = { title: nm }; }
+  if (!k && nm){ try { k = (typeof window.clauseParseHeading === 'function') ? (window.clauseParseHeading(nm) || null) : null; } catch (_){ globalThis.hatiQuiet?.('presence:presenceClauseWord (3)', _); k = null; } if (!k) k = { title: nm }; }
   if (!k) return '';
   const num = String(k.num || '').replace(/[.)\s]+$/, '');
   if (num) return i18t('pz_clause_n', { n: num });
@@ -670,7 +670,7 @@ function presenceFollowWords(r, kind, c){
 function presenceFollowSay(id, on){
   if (!id || typeof window.toast !== 'function') return;
   const r = presenceRowOf(id); if (!r) return;
-  try { window.toast(on ? presenceFollowWords(r, 'pz_follow_said') : i18t('pz_follow_stopped', { who: r.name || '' }), 'ok'); } catch (_){}
+  try { window.toast(on ? presenceFollowWords(r, 'pz_follow_said') : i18t('pz_follow_stopped', { who: r.name || '' }), 'ok'); } catch (_){ globalThis.hatiQuiet?.('presence:presenceFollowSay', _);}
 }
 /* ---- AND THE WALK ----
    Asked after every beat, and it moves the page only when the leader's spot
@@ -741,10 +741,10 @@ let _pzCardTry = null;
 function presenceCardGo(card, red){
   const cid = _pzCid; if (!cid || !card) return false;
   const c = (typeof window.getContract === 'function') ? window.getContract(cid) : null;
-  const light = () => { try { return (typeof window.rlLinkFocus === 'function') ? window.rlLinkFocus(c, card, 'follow') : false; } catch (_){ return false; } };
+  const light = () => { try { return (typeof window.rlLinkFocus === 'function') ? window.rlLinkFocus(c, card, 'follow') : false; } catch (_){ globalThis.hatiQuiet?.('presence:light', _); return false; } };
   if (light()) return true;
   if (!red || typeof window.pdRedOpen !== 'function') return false;
-  try { window.pdRedOpen(cid); } catch (_){ return false; }
+  try { window.pdRedOpen(cid); } catch (_){ globalThis.hatiQuiet?.('presence:presenceCardGo', _); return false; }
   /* the face draws after its walls: asked a few times, bounded, for the card to be there */
   if (_pzCardTry) clearTimeout(_pzCardTry);
   let n = 0; const again = () => { _pzCardTry = null; if (_pzWentCard !== card || light() || ++n >= 8) return; _pzCardTry = setTimeout(again, 250); };
@@ -756,10 +756,10 @@ function presenceCardGo(card, red){
    (rlJumpToClause). Either moves the page; neither writes. */
 function presenceGo(spot){
   if (presenceHomePaper() && typeof window.igPaperGoClause === 'function'){
-    try{ return window.igPaperGoClause(spot); }catch(_){ return null; }
+    try{ return window.igPaperGoClause(spot); }catch(_){ globalThis.hatiQuiet?.('presence:presenceGo (1)', _); return null; }
   }
   if (typeof window.rlJumpToClause !== 'function') return false;
-  try{ return window.rlJumpToClause(spot); }catch(_){ return false; }
+  try{ return window.rlJumpToClause(spot); }catch(_){ globalThis.hatiQuiet?.('presence:presenceGo (2)', _); return false; }
 }
 /* THE PAPER LAID OUT AGAIN WHILE FOLLOWING (the signing copy is set into its
    pages after it is drawn, which moves every clause down the paper): the walk
@@ -794,7 +794,7 @@ function presenceCanWalk(){
    a band about an absence, which is the thing the owner ruled out by name. */
 const PRESENCE_FACES = 4;
 function presenceInitials(name){
-  if (window.deskInitials) { try { return deskInitials(name); } catch (_){} }
+  if (window.deskInitials) { try { return deskInitials(name); } catch (_){ globalThis.hatiQuiet?.('presence:presenceInitials', _);} }
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return '?';
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();

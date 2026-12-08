@@ -1,4 +1,7 @@
+// @ts-check
 // HaTi — where this workspace operates. Globals window-attached.
+/* TYPE-CHECKED (security round 2, E14, 7 Dec 2026): `npm run typecheck` holds this file to strict types (tsconfig.json;
+   the page globals it may read are described in types/hati-globals.d.ts). */
 /* ============================================================
    THE WORKSPACE'S OWN JURISDICTION
    ============================================================
@@ -50,6 +53,7 @@ const JX_OTHER_SEATS = ['switzerland', 'geneva', 'england', 'wales', 'united kin
   'london', 'delaware', 'new york', 'singapore', 'dubai', 'u.a.e', 'uae', 'netherlands',
   'paris', 'france', 'mauritius', 'india', 'hong kong', 'ireland', 'germany', 'luxembourg'];
 
+/** @type {Record<string, JxPack>} */
 const JURISDICTIONS = {
   kenya: {
     id: 'kenya',
@@ -180,23 +184,27 @@ const jxList = () => Object.keys(JURISDICTIONS).map(k => JURISDICTIONS[k]);
    in. Both then read ONE table — this file — rather than the server keeping a
    second copy of the market's name, money and statutes that could drift from
    this one without anything noticing. */
+/** @param {string} id @returns {JxPack} */
 const jxPack = id => JURISDICTIONS[id] || JURISDICTIONS[JX_DEFAULT];
 /* Reads through the org record first, so a hosted workspace carries its market
    with it rather than per browser; the local key is the static-page fallback
    and the only store a signed-out page has. */
+/** @returns {string} */
 function jxId(){
   try{
     const org = (typeof getOrg === 'function' && getOrg()) || null;
     if (org && org.jurisdiction && JURISDICTIONS[org.jurisdiction]) return org.jurisdiction;
-  }catch(e){}
+  }catch(e){ if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:jxId (1)', e);}
   try{
     const v = (typeof lsGet === 'function' && lsGet(JX_LS)) || null;
-    if (v && JURISDICTIONS[v]) return v;
-  }catch(e){}
+    if (typeof v === 'string' && JURISDICTIONS[v]) return v;
+  }catch(e){ if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:jxId (2)', e);}
   return JX_DEFAULT;
 }
 const jx = () => JURISDICTIONS[jxId()] || JURISDICTIONS[JX_DEFAULT];
+/** @param {string} id */
 const jxIs = id => jxId() === id;
+/** @param {string} id @returns {boolean} */
 function jxSet(id){
   if (!JURISDICTIONS[id]) return false;
   /* THE MARKET IS THE COMPANY'S, THE LANGUAGE IS THE PERSON'S (9 Oct 2026).
@@ -207,8 +215,8 @@ function jxSet(id){
      Since 25 Nov 2026 (f1237) an unchosen language is always English, so the
      market no longer moves it and this keep never has to fire. */
   let langWas = null;
-  try{ if (typeof window !== 'undefined' && typeof window.langId === 'function') langWas = window.langId(); }catch(e){}
-  try{ if (typeof lsSet === 'function') lsSet(JX_LS, id); }catch(e){}
+  try{ if (typeof window !== 'undefined' && typeof window.langId === 'function') langWas = window.langId(); }catch(e){ if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:jxSet (1)', e);}
+  try{ if (typeof lsSet === 'function') lsSet(JX_LS, id); }catch(e){ if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:jxSet (2)', e);}
   /* Kept on the org too, where there is one, so every member of a workspace
      sees the same market rather than whichever they last set on their laptop. */
   try{
@@ -216,7 +224,7 @@ function jxSet(id){
     if (org){ org.jurisdiction = id;
       if (typeof REMOTE !== 'undefined' && REMOTE && REMOTE.org) REMOTE.org.jurisdiction = id;
       else if (typeof lsSet === 'function' && typeof LS === 'object') lsSet(LS.org, org); }
-  }catch(e){}
+  }catch(e){ if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:jxSet (3)', e);}
   /* AND ON THE SERVER, which is the half that was missing: the choice lived
      only in this browser, so every server-built artefact — the executed PDF's
      statute line, the Copilot's market, the playbook's law — fell back to the
@@ -228,18 +236,18 @@ function jxSet(id){
      in the console. The choice is in the local store above, and the first
      admin's start teaches it to the server once (the heal in core.js). */
   let signedIn = false;
-  try{ signedIn = typeof window !== 'undefined' && typeof window.currentUser === 'function' && !!window.currentUser(); }catch(e){}
+  try{ signedIn = typeof window !== 'undefined' && typeof window.currentUser === 'function' && !!window.currentUser(); }catch(e){ if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:jxSet (4)', e);}
   try{
     if (signedIn && typeof window.API_MODE === 'function' && window.API_MODE()
         && typeof window.api === 'function')
-      window.api('org/jurisdiction', 'PUT', { jurisdiction: id }).catch(() => {});
-  }catch(e){}
+      window.api('org/jurisdiction', 'PUT', { jurisdiction: id }).catch((err) => { if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:jxSet (5)', err);});
+  }catch(e){ if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:jxSet (6)', e);}
   try{
     if (langWas && typeof window.langId === 'function' && window.langId() !== langWas){
       if (signedIn && typeof window.langSet === 'function') window.langSet(langWas, { repaint: false });
       else if (typeof lsSet === 'function') lsSet(window.I18N_LS || 'hati.v1.lang', langWas);
     }
-  }catch(e){}
+  }catch(e){ if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:jxSet (7)', e);}
   return true;
 }
 
@@ -276,6 +284,7 @@ const jxLandForum = () => jx().landForum || null;
 /* Placeholder example for an empty template blank, by field name. Falls back to
    an empty string so a pack that has not named one shows a plain blank rather
    than another market's town. */
+/** @param {string} key */
 const jxEg = key => jx()['eg' + key.charAt(0).toUpperCase() + key.slice(1)] || '';
 /* Which FIELD_LIB entry asks for this market's company tax number. */
 const jxTaxIdField = () => jx().taxIdField || null;
@@ -301,8 +310,9 @@ const jxLeaseLaw = () => {
    single call site changing. */
 function jxForeignMarkers(){
   const home = jx().markers.map(s => s.toLowerCase());
-  const others = jxList().filter(p => p.id !== jx().id)
-    .reduce((acc, p) => acc.concat(p.markers), []);
+  /** @type {string[]} */
+  const others = [];
+  jxList().filter(p => p.id !== jx().id).forEach(p => { others.push(...p.markers); });
   return JX_OTHER_SEATS.concat(others)
     .map(s => s.toLowerCase())
     .filter(s => !home.includes(s))
@@ -312,6 +322,7 @@ function jxForeignMarkers(){
 }
 /* Does this text name the home jurisdiction? Used by the scanner and the
    playbook to tell "governed by our law" from "governed by somebody else's". */
+/** @param {unknown} s @returns {boolean} */
 const jxNamesHome = s => {
   const t = String(s == null ? '' : s).toLowerCase();
   return jx().markers.some(m => t.includes(m));
@@ -320,6 +331,7 @@ const jxNamesHome = s => {
 /* ---------- money ----------
    One formatter, reading the pack. Both shapes kept because the short one is
    what fits in a KPI tile and the long one is what belongs in a sentence. */
+/** @param {unknown} n @returns {string} */
 const fmtMoney = n => `${jxCurrency()} ` + Number(n || 0).toLocaleString(jxLocale());
 /* ---- AND IT STEPS UP TO BILLIONS (owner-reported 4 Oct 2026: "The value
    under contract card in the home page needs to always show the full value
@@ -332,13 +344,163 @@ const fmtMoney = n => `${jxCurrency()} ` + Number(n || 0).toLocaleString(jxLocal
    figure on every screen, because this is the one shortener. */
 /* ONE FORM DOWN A COLUMN (P-25 review, 22 Nov 2026): `{ even: true }` keeps the two decimals ("12.00M" beside
    "10.50M"), so a column of figures reads alike; a sentence or a tile keeps the short "12M". The value is never touched. */
-const fmtMoneyShortIn = (n, code, o) => { n = Number(n || 0); const c = code || jxCurrency();
+/** @param {unknown} amount @param {string} [code] @param {{ even?: boolean }} [o] @returns {string} */
+const fmtMoneyShortIn = (amount, code, o) => { const n = Number(amount || 0); const c = code || jxCurrency();
+  /** @param {number} x */
   const d2 = x => o && o.even ? x.toFixed(2) : x.toFixed(2).replace(/\.00$/, '');
   if (n >= 1e9) return `${c} ` + d2(n / 1e9) + 'B';
   if (n >= 1e6) return `${c} ` + d2(n / 1e6) + 'M';
   if (n >= 1e3) return `${c} ` + (n / 1e3).toFixed(0) + 'K';
   return `${c} ` + n; };
+/** @param {unknown} n @returns {string} */
 const fmtMoneyShort = n => fmtMoneyShortIn(n, jxCurrency());
+
+/* ---- MONEY IN WHOLE MINOR UNITS (security round 2, Rule 5 / E14, 7 Dec 2026) ----
+   An amount is never ADDED, CONVERTED or COMPARED in floating point: 0.1 + 0.2 is 0.30000000000000004 there, a
+   signing limit of 0.30 refused a contract of 0.1 + 0.2, an approval rule "at least 0.30" let 0.7 − 0.4 slip under
+   it, a USD amount converted to whole shillings (1,000.10 × 129.5 read 129,513, over a limit of 129,512.95), and a
+   book of 1,000,000.10 contracts added up to a figure with a stray 0.0000000003 in it. So every money act goes
+   through the functions below, which work in WHOLE MINOR UNITS of the amount's own currency (cents, öre; none for
+   yen, three for the Kuwaiti dinar — ISO 4217) with exact integers (BigInt past 2^53) and round ONCE, half away
+   from zero, at the minor unit. The number a record holds is read AS WRITTEN (its shortest decimal text, so 1.005 is
+   1.005 and never the double just under it), and a STORED VALUE IS NEVER REWRITTEN: these read and answer only. An
+   amount that is not a number (a word, Infinity) is not guessed: moneyMinor answers null, and the sums add nothing
+   for it, as every caller's own `Number(x) || 0` did. Both hosts run this one copy (server/server.js requires it). */
+const MONEY_DIGITS_NONE = ['BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'];
+const MONEY_DIGITS_THREE = ['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND'];
+/** How many minor-unit digits a currency has; no code given = the workspace currency.
+ * @param {string} [code] @returns {number} */
+function moneyDigits(code){
+  const k = String(code || fxHomeCode()).toUpperCase();
+  return MONEY_DIGITS_NONE.includes(k) ? 0 : MONEY_DIGITS_THREE.includes(k) ? 3 : 2;
+}
+/** The decimal an amount is WRITTEN as: its sign, its digits and where the point sits (value = 0.digits × 10^point).
+ * @param {unknown} x @returns {{ neg: boolean, digits: string, point: number } | null} */
+function moneyDecimalOf(x){
+  let s = '';
+  if (typeof x === 'number'){ if (!Number.isFinite(x)) return null; s = String(x); }
+  else if (typeof x === 'bigint') s = x.toString();
+  else if (typeof x === 'string') s = x.trim();
+  else return null;
+  const m = /^([+-])?(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d{1,4}))?$/.exec(s);
+  if (!m || !((m[2] || '') + (m[3] || ''))) return null;
+  const exp = Number(m[4] || 0);
+  if (Math.abs(exp) > 400) return null;
+  return { neg: m[1] === '-', digits: (m[2] || '') + (m[3] || ''), point: (m[2] || '').length + exp };
+}
+/** An amount in whole minor units of its currency, rounded once, half away from zero; null = not an amount.
+ * @param {unknown} amount @param {string} [code] @returns {bigint | null} */
+function moneyMinorBig(amount, code){
+  const d = moneyDecimalOf(amount); if (!d) return null;
+  const keep = d.point + moneyDigits(code);
+  let whole = '0', rest = '';
+  if (keep <= 0) rest = '0'.repeat(-keep) + d.digits;
+  else if (keep >= d.digits.length) whole = d.digits + '0'.repeat(keep - d.digits.length);
+  else { whole = d.digits.slice(0, keep); rest = d.digits.slice(keep); }
+  let n = BigInt(whole || '0');
+  if (rest && rest.charCodeAt(0) >= 53) n += 1n;   // '5' to '9' next: half away from zero
+  return d.neg ? -n : n;
+}
+/** The same as a plain number (a safe integer for any real contract: up to 90 trillion shillings; past that the
+ * BigInt reading is used by the sums and comparisons below). null = not an amount.
+ * @param {unknown} amount @param {string} [code] @returns {number | null} */
+function moneyMinor(amount, code){
+  if (typeof amount === 'number' && Number.isFinite(amount)){
+    const f = 10 ** moneyDigits(code), m = Math.round(amount * f);
+    /* the quick road, only where it is provably the written amount: m / f is the double nearest m/f, so equal means
+       the record wrote exactly m minor units */
+    if (Number.isSafeInteger(m) && m / f === amount) return m;
+  }
+  const b = moneyMinorBig(amount, code);
+  return b == null ? null : Number(b);
+}
+/** Whole minor units back to an amount of the currency (the double nearest the exact decimal).
+ * @param {bigint | number | null} minor @param {string} [code] @returns {number} */
+function moneyMajor(minor, code){
+  if (minor == null) return 0;
+  const d = moneyDigits(code);
+  let b = 0n;
+  if (typeof minor === 'number'){
+    if (Number.isSafeInteger(minor)) return minor / 10 ** d;
+    if (!Number.isFinite(minor)) return 0;
+    b = BigInt(Math.trunc(minor));
+  } else b = minor;
+  const neg = b < 0n, s = (neg ? -b : b).toString().padStart(d + 1, '0');
+  return Number((neg ? '-' : '') + (d ? s.slice(0, s.length - d) + '.' + s.slice(s.length - d) : s));
+}
+/** @param {unknown} x @param {string} [code] @returns {bigint} */
+const moneyBigOr0 = (x, code) => moneyMinorBig(x, code) ?? 0n;
+/** An amount rounded to its currency's minor unit (what a figure IS, read at the edge); not an amount = 0.
+ * @param {unknown} amount @param {string} [code] @returns {number} */
+function moneyRound(amount, code){
+  const m = moneyMinor(amount, code);
+  if (m != null && Number.isSafeInteger(m)) return moneyMajor(m, code);
+  return moneyMajor(moneyBigOr0(amount, code), code);
+}
+/** a + b, exactly, in one currency; not an amount adds nothing.
+ * @param {unknown} a @param {unknown} b @param {string} [code] @returns {number} */
+function moneyPlus(a, b, code){
+  const A = moneyMinor(a, code) ?? 0, B = moneyMinor(b, code) ?? 0;
+  if (Number.isSafeInteger(A) && Number.isSafeInteger(B) && Number.isSafeInteger(A + B)) return moneyMajor(A + B, code);
+  return moneyMajor(moneyBigOr0(a, code) + moneyBigOr0(b, code), code);
+}
+/** The exact total of a list of amounts in one currency.
+ * @param {ReadonlyArray<unknown>} list @param {string} [code] @returns {number} */
+function moneySum(list, code){
+  let t = 0n;
+  for (const x of (list || [])) t += moneyBigOr0(x, code);
+  return moneyMajor(t, code);
+}
+/** a compared with b in minor units: -1, 0 or 1 (equal to the cent is equal). Not an amount reads as 0.
+ * @param {unknown} a @param {unknown} b @param {string} [code] @returns {-1 | 0 | 1} */
+function moneyCmp(a, b, code){
+  const A = moneyBigOr0(a, code), B = moneyBigOr0(b, code);
+  return A < B ? -1 : A > B ? 1 : 0;
+}
+/** A rate or factor as an exact ratio n / 10^k, read as written.
+ * @param {unknown} x @returns {{ n: bigint, k: number } | null} */
+function moneyRatioOf(x){
+  const d = moneyDecimalOf(x); if (!d) return null;
+  let n = BigInt(d.digits || '0'), k = d.digits.length - d.point;   // k: digits after the point
+  if (k < 0){ n *= 10n ** BigInt(-k); k = 0; }
+  return { n: d.neg ? -n : n, k };
+}
+/** num / den rounded half away from zero (den > 0).
+ * @param {bigint} num @param {bigint} den @returns {bigint} */
+function moneyDivRound(num, den){
+  const neg = num < 0n, a = neg ? -num : num;
+  let q = a / den; if ((a % den) * 2n >= den) q += 1n;
+  return neg ? -q : q;
+}
+/** amount × factor (an hourly rate × hours, a fee × 1.25): the exact product, rounded once to the minor unit.
+ * @param {unknown} amount @param {unknown} factor @param {string} [code] @returns {number} */
+function moneyTimes(amount, factor, code){
+  const r = moneyRatioOf(factor); if (!r) return 0;
+  return moneyMajor(moneyDivRound(moneyBigOr0(amount, code) * r.n, 10n ** BigInt(r.k)), code);
+}
+/** An amount in one currency converted to another at a rate (units of `to` per unit of `from`): the exact product,
+ * rounded once to the target's minor unit. No usable rate (missing, zero, negative, a word) = null, never a guess.
+ * @param {unknown} amount @param {string} from @param {string} to @param {unknown} rate @returns {number | null} */
+function moneyConvert(amount, from, to, rate){
+  const r = moneyRatioOf(rate); if (!r || r.n <= 0n) return null;
+  const m = moneyMinorBig(amount, from); if (m == null) return null;
+  /* minor(to) = minor(from) × n / 10^k × 10^(digits(to) − digits(from)) */
+  const shift = moneyDigits(to) - moneyDigits(from) - r.k;
+  const num = m * r.n * (shift > 0 ? 10n ** BigInt(shift) : 1n);
+  return moneyMajor(moneyDivRound(num, shift < 0 ? 10n ** BigInt(-shift) : 1n), to);
+}
+/* THE WORKSPACE-CURRENCY FORMS every page's total uses: a figure that adds (fxHome, fxCounted) is in the workspace
+   currency, so its sums and its comparisons are counted in that currency's minor units. */
+/** @param {unknown} a @param {unknown} b @returns {number} */
+const fxPlus = (a, b) => moneyPlus(a, b, fxHomeCode());
+/** @param {unknown} a @param {unknown} b @returns {-1 | 0 | 1} */
+const fxCmp = (a, b) => moneyCmp(a, b, fxHomeCode());
+/* A loop that keeps a running total may count it in WHOLE minor units of the workspace currency (`sum += fxMinor(x)`,
+   exact while under 2^53 cents) and turn it back once, at the end (`fxMajor(sum)`). An unreadable amount counts 0. */
+/** @param {unknown} x @returns {number} */
+const fxMinor = (x) => moneyMinor(x, fxHomeCode()) || 0;
+/** @param {number} m @returns {number} */
+const fxMajor = (m) => moneyMajor(m, fxHomeCode());
 
 /* ---- MONEY IN ITS OWN CURRENCY (W2-1, WORKORDER-gap-map.md) ----
    Owner-ruled 19 Aug 2026: REPORTING converts to the workspace currency so
@@ -352,34 +514,49 @@ const fmtMoneyShort = n => fmtMoneyShortIn(n, jxCurrency());
    figures and the leaving-out is said beside the number (fxMissing is what
    the surfaces print — a silent trim is the fault the insights panels were
    rebuilt to stop). */
-let FX_RATES_READ = () => { try { return (state && state.settings && state.settings.fxRates) || {}; } catch (_) { return {}; } };
+/** @type {() => Record<string, HatiFxRate>} */
+let FX_RATES_READ = () => { try { return (state && state.settings && state.settings.fxRates) || {}; } catch (_) { if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:FX_RATES_READ', _); return {}; } };
+/** @type {() => string} */
 let FX_HOME_READ = () => jxCurrency();
-const fxSetRatesReader = fn => { if (typeof fn === 'function') FX_RATES_READ = fn; };
-const fxSetHomeReader = fn => { if (typeof fn === 'function') FX_HOME_READ = fn; };
-const fxHomeCode = () => { try { return FX_HOME_READ() || jxCurrency(); } catch (_) { return jxCurrency(); } };
+/** @param {unknown} fn */
+const fxSetRatesReader = fn => { if (typeof fn === 'function') FX_RATES_READ = /** @type {() => Record<string, HatiFxRate>} */ (fn); };
+/** @param {unknown} fn */
+const fxSetHomeReader = fn => { if (typeof fn === 'function') FX_HOME_READ = /** @type {() => string} */ (fn); };
+/** @returns {string} */
+const fxHomeCode = () => { try { return FX_HOME_READ() || jxCurrency(); } catch (_) { if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:fxHomeCode', _); return jxCurrency(); } };
 /* The record wins where it said something readable; anything else — blank,
    prose, a typo — falls back to the workspace currency, which is exactly
    yesterday's behaviour, so no existing book moves. */
+/** @param {HatiMoneyRecord | null | undefined} c @returns {string} */
 const contractCurrency = c => {
   const raw = String((c && c.metadata && c.metadata.currency) || '').trim().toUpperCase();
   return /^[A-Z]{3}$/.test(raw) ? raw : fxHomeCode();
 };
+/** @param {HatiMoneyRecord | null | undefined} c */
 const fxIsForeign = c => contractCurrency(c) !== fxHomeCode();
+/** @param {unknown} code @returns {{ rate: number, at: string | null } | null} */
 const fxRateFor = code => {
   const r = (FX_RATES_READ() || {})[String(code || '').toUpperCase()];
-  const n = r && Number(r.rate);
-  return n > 0 ? { rate: n, at: r.at || null } : null;
+  const n = r ? Number(r.rate) : 0;
+  return r && n > 0 ? { rate: n, at: r.at || null } : null;
 };
 /* THE ONE CONVERSION — a contract's value in the workspace currency.
    missing:true means a foreign currency with no rate on file: the caller
    leaves it out and says so, never guesses. */
+/* IN WHOLE MINOR UNITS (Rule 5, 7 Dec 2026): the contract's amount is read at its own currency's cent, and a foreign
+   one is the EXACT product with the rate, rounded once to the workspace currency's cent (moneyConvert); it was
+   Math.round(v * rate), floating point rounded off to a whole shilling. The stored value is never touched. */
+/** @typedef {{ v: number, code: string, converted: boolean, missing: boolean, rate?: number, at?: string | null, private?: boolean, pay?: boolean, amendment?: boolean }} FxReading */
+/** @param {HatiMoneyRecord | null | undefined} c @returns {FxReading} */
 function fxHome(c) {
-  const v = Number((c && c.value) || 0);
   const code = contractCurrency(c);
-  if (code === fxHomeCode()) return { v, code, converted: false, missing: false };
+  const v = moneyRound((c && c.value) || 0, code);
+  const home = fxHomeCode();
+  if (code === home) return { v, code, converted: false, missing: false };
   const r = fxRateFor(code);
-  if (!r) return { v: 0, code, converted: false, missing: true };
-  return { v: Math.round(v * r.rate), code, converted: true, missing: false, rate: r.rate, at: r.at };
+  const conv = r ? moneyConvert(v, code, home, r.rate) : null;
+  if (!r || conv == null) return { v: 0, code, converted: false, missing: true };
+  return { v: conv, code, converted: true, missing: false, rate: r.rate, at: r.at };
 }
 /* ---- THE CURRENCIES A PICKER CAN OFFER (owner-asked 19 Aug 2026: "there
    should be a search for currency where options are available") ----
@@ -392,6 +569,7 @@ function fxHome(c) {
 
    ENGLISH NAMES BESIDE THE CODE, because "USD" and "AUD" and "SGD" all read
    as dollars to somebody hunting for the right one. */
+/** @type {Record<string, string>} */
 const FX_CURRENCIES = {
   AED: 'UAE dirham', AUD: 'Australian dollar', BWP: 'Botswana pula',
   CAD: 'Canadian dollar', CHF: 'Swiss franc', CNY: 'Chinese yuan',
@@ -405,6 +583,7 @@ const FX_CURRENCIES = {
   UGX: 'Ugandan shilling', USD: 'US dollar', XAF: 'Central African CFA franc',
   XOF: 'West African CFA franc', ZAR: 'South African rand', ZMW: 'Zambian kwacha',
 };
+/** @param {unknown} code @returns {string} */
 const fxCurrencyName = code => FX_CURRENCIES[String(code || '').toUpperCase()] || '';
 /* What the picker offers, in the order that answers the reader's actual
    question. THE CURRENCIES THIS BOOK IS ACTUALLY WRITTEN IN COME FIRST, and
@@ -413,6 +592,7 @@ const fxCurrencyName = code => FX_CURRENCIES[String(code || '').toUpperCase()] |
    other currencies" is answered with this workspace's own facts rather than
    with a longer alphabet. Then the list above, minus the home currency and
    anything already on file. */
+/** @param {{ rates?: Record<string, unknown>, missing?: Record<string, number>, contracts?: HatiMoneyRecord[] }} [opts] @returns {string[]} */
 function fxPickerCodes(opts = {}){
   const home = fxHomeCode();
   const have = Object.keys(opts.rates || (FX_RATES_READ() || {}));
@@ -432,11 +612,15 @@ function fxPickerCodes(opts = {}){
    (fxHome, fmtMoneyOf, every gate that measures it), but nothing that ADDS
    reads it. Both hosts run this, like the rates: the browser reads the
    stream list off its settings, the server injects the stored one. */
-let FX_PRIVATE_READ = () => { try { return (state && state.settings && state.settings.privateStreams) || {}; } catch (_) { return {}; } };
-const fxSetPrivateReader = fn => { if (typeof fn === 'function') FX_PRIVATE_READ = fn; };
+/** @type {() => Record<string, { on?: boolean } | undefined>} */
+let FX_PRIVATE_READ = () => { try { return (state && state.settings && state.settings.privateStreams) || {}; } catch (_) { if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:FX_PRIVATE_READ', _); return {}; } };
+/** @param {unknown} fn */
+const fxSetPrivateReader = fn => { if (typeof fn === 'function') FX_PRIVATE_READ = /** @type {() => Record<string, { on?: boolean } | undefined>} */ (fn); };
+/** @param {HatiMoneyRecord | null | undefined} c @returns {boolean} */
 const fxPrivate = c => {
   const f = String((c && c.folder) || ''); if (!f) return false;
-  let p = null; try { p = (FX_PRIVATE_READ() || {})[f]; } catch (_) { p = null; }
+  /** @type {{ on?: boolean } | null | undefined} */
+  let p = null; try { p = (FX_PRIVATE_READ() || {})[f]; } catch (_) { if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:fxPrivate', _); p = null; }
   return !!(p && p.on);
 };
 /* ---- PAY IS NOT DEAL VALUE (owner picked "Pay section — the SAP way",
@@ -451,31 +635,43 @@ const fxPrivate = c => {
    a bonus), live in c.pay — cleaned by payClean on both hosts, read by
    payPartsOf. "Employment" is the record's own category, the one closed list
    every figure groups by (metadata.category). */
+/** @param {HatiMoneyRecord | null | undefined} c @returns {boolean} */
 const fxIsPay = c => String(((c && c.metadata) || {}).category || '') === 'employment';
 const PAY_EVERY = ['month', 'year', 'week', 'day', 'hour', 'once'];
 const PAY_PARTS_MAX = 12;
-function payClean(p){
-  if (!p || typeof p !== 'object') return null;
+/** @typedef {{ id: string, label: string, every: string, amount: number | null, words: string, from: string }} PayPart */
+/** @param {unknown} pIn @returns {{ every: string, from: string, parts: PayPart[] } | null} */
+function payClean(pIn){
+  if (!pIn || typeof pIn !== 'object') return null;
+  const p = /** @type {Record<string, unknown>} */ (pIn);
+  /** @param {unknown} v */
   const ev = v => PAY_EVERY.includes(String(v || '')) ? String(v) : '';
+  /** @param {unknown} v */
   const day = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
+  /** @param {unknown} v @param {number} n */
   const words = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-  const parts = (Array.isArray(p.parts) ? p.parts : []).slice(0, PAY_PARTS_MAX).map((x, i) => {
-    if (!x || typeof x !== 'object') return null;
-    const label = words(x.label, 60); if (!label) return null;
+  /** @type {PayPart[]} */
+  const parts = [];
+  (Array.isArray(p.parts) ? p.parts : []).slice(0, PAY_PARTS_MAX).forEach((/** @type {unknown} */ xIn, /** @type {number} */ i) => {
+    if (!xIn || typeof xIn !== 'object') return;
+    const x = /** @type {Record<string, unknown>} */ (xIn);
+    const label = words(x.label, 60); if (!label) return;
     const a = Number(x.amount);
-    const amount = Number.isFinite(a) && a > 0 ? Math.round(a * 100) / 100 : null;
-    return { id: words(x.id, 24) || ('p' + (i + 1)), label, every: ev(x.every), amount,
-      words: amount == null ? words(x.words, 60) : '', from: day(x.from) };
-  }).filter(Boolean);
+    const amount = Number.isFinite(a) && a > 0 ? moneyRound(a, 'XXX') : null;   // two decimals as before, rounded as written, never a float's (Rule 5)
+    parts.push({ id: words(x.id, 24) || ('p' + (i + 1)), label, every: ev(x.every), amount,
+      words: amount == null ? words(x.words, 60) : '', from: day(x.from) });
+  });
   const out = { every: ev(p.every), from: day(p.from), parts };
   return (out.every || out.from || parts.length) ? out : null;
 }
 /* THE ROWS OF PAY, base first: the base is the record's own amount (or the
    figure as amended, where the caller passes it) with c.pay's period and
    start; then each other part as filed. */
+/** @param {HatiMoneyRecord | null | undefined} c @param {unknown} [base] */
 function payPartsOf(c, base){
   const p = payClean(c && c.pay) || { every: '', from: '', parts: [] };
   const v = base != null ? Number(base) : Number((c && c.value) || 0);
+  /** @type {Array<{ kind: string } & PayPart>} */
   const rows = [];
   if (v > 0 || p.every || p.from) rows.push({ kind: 'base', id: 'base', label: '', every: p.every, amount: v > 0 ? v : null, words: '', from: p.from });
   return rows.concat(p.parts.map(x => Object.assign({ kind: 'part' }, x)));
@@ -487,20 +683,26 @@ function payPartsOf(c, base){
    agreement's new figure (fxAmendSetsValue — the browser's amendSetsValue, B12) adds nothing of its own, and the
    agreement adds its value as amended: a reader each host sets (the browser: effectiveValueView, which reads only the
    amendments the reader holds; the server hands in the view it read through effExpiryReader's valueOf). */
+/** @param {HatiMoneyRecord | null | undefined} k @returns {boolean} */
 const fxAmendSetsValue = k => !!(k && k.parentId) && Number(k.value) > 0
   && !!(k.valueSetHere || (k.amendFacts && Number(k.amendFacts.value) > 0));
-let FX_AMENDED_READ = c => { const g = (typeof globalThis !== 'undefined') ? globalThis : {};
+/** @type {(c: HatiMoneyRecord) => HatiMoneyRecord | null | undefined} */
+let FX_AMENDED_READ = c => { const g = /** @type {{ effectiveValueView?: unknown }} */ ((typeof globalThis !== 'undefined') ? globalThis : {});
   return typeof g.effectiveValueView === 'function' ? g.effectiveValueView(c) : c; };
-const fxSetAmendedReader = fn => { if (typeof fn === 'function') FX_AMENDED_READ = fn; };
-const fxAsAmended = c => { let v = c; try { v = (c && c.id && !c.parentId) ? (FX_AMENDED_READ(c) || c) : c; } catch (_) { v = c; } return v; };
+/** @param {unknown} fn */
+const fxSetAmendedReader = fn => { if (typeof fn === 'function') FX_AMENDED_READ = /** @type {(c: HatiMoneyRecord) => HatiMoneyRecord} */ (fn); };
+/** @param {HatiMoneyRecord | null | undefined} c @returns {HatiMoneyRecord | null | undefined} */
+const fxAsAmended = c => { let v = c; try { v = (c && c.id && !c.parentId) ? (FX_AMENDED_READ(c) || c) : c; } catch (_) { if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:fxAsAmended', _); v = c; } return v; };
 /* THE ONE READING FOR A FIGURE THAT ADDS: fxHome over the value as amended, unless the contract is in a
    private stream or is somebody's pay — then nothing, and not "missing"
    either (no rate is owed) — or is an amendment whose value its agreement already carries. */
+/** @param {HatiMoneyRecord | null | undefined} c @returns {FxReading} */
 const fxCounted = c => (fxPrivate(c) || fxIsPay(c))
   ? { v: 0, code: contractCurrency(c), converted: false, missing: false, private: fxPrivate(c), pay: fxIsPay(c) }
   : fxAmendSetsValue(c)
     ? { v: 0, code: contractCurrency(c), converted: false, missing: false, amendment: true }
     : fxHome(fxAsAmended(c));
+/** @param {HatiMoneyRecord | null | undefined} c @returns {number} */
 const fxHomeValue = c => fxCounted(c).v;
 /* WHAT A CONTRACT RANKS BY WHEN SOMETHING IS "THE LARGEST" (bug log, 27 Oct 2026): its value in the
    workspace currency through fxHome; null where nothing should rank — no money passes, no value, a salary
@@ -508,6 +710,7 @@ const fxHomeValue = c => fxCounted(c).v;
 /* RANKED AS AMENDED, EACH AGREEMENT ONCE (Deep Check R25-13, fresh eyes): an agreement ranks at its value as amended
    (fxAsAmended, the reading fxCounted adds), and the amendment whose value its agreement carries ranks nothing of its
    own (fxAmendSetsValue) — so "the largest" orders what the Board's sums count. */
+/** @param {HatiMoneyRecord | null | undefined} c @returns {number | null} */
 function fxRankValue(c) {
   if (!c || (typeof isMonetary === 'function' && !isMonetary(c)) || fxIsPay(c) || fxAmendSetsValue(c)) return null;
   const a = fxAsAmended(c) || c;
@@ -515,13 +718,16 @@ function fxRankValue(c) {
   const h = fxHome(a); return h.missing ? null : h.v;
 }
 /* largest first, the ones that cannot rank last (a sort comparator) */
+/** @param {HatiMoneyRecord} a @param {HatiMoneyRecord} b @returns {number} */
 const fxRankDesc = (a, b) => { const A = fxRankValue(a), B = fxRankValue(b);
-  if (A == null || B == null) return (A == null) - (B == null); return B - A; };
+  if (A == null || B == null) return Number(A == null) - Number(B == null); return fxCmp(B, A); };
 /* What the converted figures LEFT OUT — {code: count} over valued, live,
    unarchived contracts. */
+/** @param {ReadonlyArray<HatiMoneyRecord | null | undefined> | null} [list] @returns {Record<string, number>} */
 function fxMissing(list) {
   let cs = list;
-  if (!cs) { try { cs = (state && state.contracts) || []; } catch (_) { cs = []; } }
+  if (!cs) { try { cs = (state && state.contracts) || []; } catch (_) { if(typeof hatiQuiet==='function') hatiQuiet('jurisdiction:fxMissing', _); cs = []; } }
+  /** @type {Record<string, number>} */
   const out = {};
   for (const c of cs) {
     if (!c || c.status === 'Declined' || c.archived) continue;
@@ -532,12 +738,15 @@ function fxMissing(list) {
   }
   return out;
 }
+/** @param {ReadonlyArray<HatiMoneyRecord | null | undefined> | null} [list] @returns {string} */
 const fxMissingLine = list => {
   const m = fxMissing(list);
   return Object.keys(m).sort().map(k => `${m[k]} × ${k}`).join(' · ');
 };
 // the per-contract print: the amount in the contract's OWN currency
-const fmtMoneyOf = c => `${contractCurrency(c)} ` + Number((c && c.value) || 0).toLocaleString(jxLocale());
+/* the amount AS ITS CURRENCY COUNTS IT, to the cent (Rule 5): moneyRound reads the record as written */
+/** @param {HatiMoneyRecord | null | undefined} c @returns {string} */
+const fmtMoneyOf = c => `${contractCurrency(c)} ` + moneyRound((c && c.value) || 0, contractCurrency(c)).toLocaleString(jxLocale());
 /* THE SAME ANSWER IN THE COMPACT FORM a table cell holds. The long print got
    the rule on the day W2-1 shipped and every SHORT print was left stating the
    workspace currency over a foreign amount — so a register row read
@@ -545,7 +754,8 @@ const fmtMoneyOf = c => `${contractCurrency(c)} ` + Number((c && c.value) || 0).
    W2-1 exists to stop. The row states what the paper says; the aggregate
    under it still converts. A PAY CELL IS A DASH: a list's value column holds
    deal value, and a salary is not one (fxIsPay; its own page says it). */
-const fmtMoneyShortOf = c => fxIsPay(c) ? '—' : fmtMoneyShortIn(Number((c && c.value) || 0), contractCurrency(c));
+/** @param {HatiMoneyRecord | null | undefined} c @returns {string} */
+const fmtMoneyShortOf = c => fxIsPay(c) ? '—' : fmtMoneyShortIn(moneyRound((c && c.value) || 0, contractCurrency(c)), contractCurrency(c));
 
 const JX_API = { JURISDICTIONS, JX_DEFAULT, JX_LS, JX_OTHER_SEATS,
   jx, jxId, jxIs, jxSet, jxList, jxPack, jxLaw, jxAdjective, jxName, jxCurrency, jxLocale,
@@ -558,6 +768,8 @@ const JX_API = { JURISDICTIONS, JX_DEFAULT, JX_LS, JX_OTHER_SEATS,
   fxRateFor, fxHome, fxHomeValue, fxRankValue, fxRankDesc, fxMissing, fxMissingLine, fmtMoneyOf, fmtMoneyShortOf,
   fxSetPrivateReader, fxPrivate, fxCounted, fxAmendSetsValue, fxSetAmendedReader, fxAsAmended,
   fxIsPay, PAY_EVERY, PAY_PARTS_MAX, payClean, payPartsOf,
+  MONEY_DIGITS_NONE, MONEY_DIGITS_THREE, moneyDigits, moneyMinor, moneyMajor, moneyRound, moneyPlus, moneySum, moneyCmp, moneyTimes,
+  moneyConvert, fxPlus, fxCmp, fxMinor, fxMajor,
   FX_CURRENCIES, fxCurrencyName, fxPickerCodes };
 /* Two hosts, one table. The browser gets globals like every other module here;
    server/server.js is a plain Node process with no window, and requires it. */

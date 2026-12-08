@@ -177,7 +177,7 @@ function navRead(q, opts = {}){
   /* ANSWER WHERE YOU STAND: when the screen in front reads every word (Explorer's map, the Contracts
      place) it answers there; only "take me to …" moves past it */
   /* a new paper asked for ("draft an NDA with Volvo") is the one form's, never a trip to an old one */
-  try { if (!NAV_MOVE.test(t) && typeof caIsDraftAsk === 'function' && caIsDraftAsk(raw)) return null; } catch (_){}
+  try { if (!NAV_MOVE.test(t) && typeof caIsDraftAsk === 'function' && caIsDraftAsk(raw)) return null; } catch (_){ globalThis.hatiQuiet?.('navmap:navRead (1)', _);}
   /* (an amendment asked for — "make an amendment to …" — is the amend card's, which waits for a press: caReadDoor) */
   if (/^ (draft|write|create|make|prepare|skriv|skapa|gör|upprätta) /.test(t) && !NAV_MOVE.test(t)) return null;
   /* a yes-or-no or a why ("Can I send MK-A2 without the review?", "Why can't Legal sign the Naivas
@@ -190,12 +190,12 @@ function navRead(q, opts = {}){
   if (NAV_COUNT_Q.test(t) && !NAV_MOVE.test(t)) return null;
   /* a planning question ("find me two hours this week for the lease") is the Calendar's, never a trip */
   if (NAV_PLAN.test(t) && !NAV_MOVE.test(t)) return null;
-  if (!NAV_MOVE.test(t)){ let here = null; try { here = (typeof caHereRead === 'function') ? caHereRead(raw) : null; } catch (_){ here = null; } if (here) return null; }
+  if (!NAV_MOVE.test(t)){ let here = null; try { here = (typeof caHereRead === 'function') ? caHereRead(raw) : null; } catch (_){ globalThis.hatiQuiet?.('navmap:navRead (2)', _); here = null; } if (here) return null; }
   /* ON EXPLORER the map reads its own words (groupings, timelines, "contracts that end by …"); only
      "take me to …" leaves it */
-  try { if (!NAV_MOVE.test(t) && typeof caHereScreen === 'function' && caHereScreen() === 'explorer') return null; } catch (_){}
+  try { if (!NAV_MOVE.test(t) && typeof caHereScreen === 'function' && caHereScreen() === 'explorer') return null; } catch (_){ globalThis.hatiQuiet?.('navmap:navRead (3)', _);}
   /* ON THE BOARD a question of lists and numbers stays the Board's; "take me to …" always moves */
-  let board = false; try { board = !NAV_MOVE.test(t) && typeof caOnBoard === 'function' && !!caOnBoard(); } catch (_){ board = false; }
+  let board = false; try { board = !NAV_MOVE.test(t) && typeof caOnBoard === 'function' && !!caOnBoard(); } catch (_){ globalThis.hatiQuiet?.('navmap:navRead (4)', _); board = false; }
   if (board){
     const ca = navReadContractAct(raw, t);
     const one = navReadClause(raw, t) || (ca && ca.nav && ca.nav.act !== 'open' ? ca : null);
@@ -207,7 +207,7 @@ function navRead(q, opts = {}){
     if (!pl) return null;
     /* a Settings page asked by its exact title is sure: the Board's own guess at those words gives way */
     if (pl.nav && pl.nav.k === 'stfind' && pl.exact) return pl;
-    let own = null; try { own = (typeof hbAskReadingOf === 'function') ? hbAskReadingOf(raw, 'board') : null; } catch (_){ own = null; }
+    let own = null; try { own = (typeof hbAskReadingOf === 'function') ? hbAskReadingOf(raw, 'board') : null; } catch (_){ globalThis.hatiQuiet?.('navmap:navRead (5)', _); own = null; }
     if (own && own.road === 'free') return null;
     /* the saved views ARE the Board's chips: asked there, the Board lists them with their counts, free
        (HB_VIEWS_ASK_RE); from any other box the words take you to them */
@@ -219,7 +219,7 @@ function navRead(q, opts = {}){
   /* …and an admin's page asked there by somebody who is not one is the finder's too: its card carries Ask an
      admin (the record), where "only an admin can open that" would carry nothing */
   const stWall = r => (opts.box === 'settings' && r && r.kind === 'navsay') ? null : r;
-  let stOwn = false; if (opts.box === 'settings'){ try { stOwn = typeof stFind === 'function' && (stFind(raw) || []).length > 0; } catch (_){ stOwn = false; } }
+  let stOwn = false; if (opts.box === 'settings'){ try { stOwn = typeof stFind === 'function' && (stFind(raw) || []).length > 0; } catch (_){ globalThis.hatiQuiet?.('navmap:navRead (6)', _); stOwn = false; } }
   return navReadPage(raw, t) || navReadStandards(raw, t) || navReadClause(raw, t) || navReadContracts(raw, t, opts) || navReadContractAct(raw, t) || (stOwn && navPlaceIsSetting(t) ? null : stWall(navReadPlace(raw, t))) || navReadParty(raw, t) || navReadPerson(raw, t) || (stOwn ? null : stWall(navReadSettings(raw, t))) || (opts.box === 'settings' ? null : navReadStTitle(raw, t)) || navReadRequest(raw, t) || navReadDuty(raw, t) || navReadNone(raw, t) || navReadHandbook(raw, t) || null;
 }
 
@@ -342,16 +342,16 @@ const navStNorm = s => navNorm(s).trim().split(' ').filter(w => w && w !== '&' &
 /* every Settings page and card by its title: the id the finder's door opens, and whether the title is
    also a place's word (then "settings" is said with it) */
 function navStTitles(){
-  const T = k => { try { return _nvT(k); } catch (_){ return ''; } };
+  const T = k => { try { return _nvT(k); } catch (_){ globalThis.hatiQuiet?.('navmap:T', _); return ''; } };
   const out = [];
-  if (typeof SET_PANELS === 'object' && SET_PANELS) Object.keys(SET_PANELS).forEach(k => { let t = ''; try { t = SET_PANELS[k].title(); } catch (_){ t = ''; } if (t) out.push({ id: 'panel:' + k, title: t, admin: true }); });
+  if (typeof SET_PANELS === 'object' && SET_PANELS) Object.keys(SET_PANELS).forEach(k => { let t = ''; try { t = SET_PANELS[k].title(); } catch (_){ globalThis.hatiQuiet?.('navmap:navStTitles (1)', _); t = ''; } if (t) out.push({ id: 'panel:' + k, title: t, admin: true }); });
   /* PEOPLE & ROLES IS THE PEOPLE PAGE (brief 2 Dec 2026, Part C 7: "People & roles must open the settings page"): the page
      is called People on its tab and People & roles by those who look for it, so both names find it */
   [['team', 'st_pg_team'], ['team', 'sdd_tab_people'], ['team', 'st_pg_people_roles'], ['sheet', 'st_pg_sheet'], ['roles', 'st_pg_roles'], ['streams', 'st_sw_title']].forEach(([k, key]) => out.push({ id: 'page:' + k, title: T(key), admin: true }));
-  if (typeof stYouItems === 'function'){ try { stYouItems().forEach(it => out.push({ id: 'you:' + it.key, title: T(it.t), admin: false })); } catch (_){} }
+  if (typeof stYouItems === 'function'){ try { stYouItems().forEach(it => out.push({ id: 'you:' + it.key, title: T(it.t), admin: false })); } catch (_){ globalThis.hatiQuiet?.('navmap:navStTitles (2)', _);} }
   return out.filter(x => x.title && x.title !== x.id).map(x => {
     const tt = navNorm(x.title); let place = / jambo /.test(tt) && tt.trim().split(' ').length === 1;
-    try { place = place || !!((typeof caReadPlace === 'function' && caReadPlace(x.title)) || navReadPage(x.title, tt) || navReadPlace(x.title, tt)); } catch (_){}
+    try { place = place || !!((typeof caReadPlace === 'function' && caReadPlace(x.title)) || navReadPage(x.title, tt) || navReadPlace(x.title, tt)); } catch (_){ globalThis.hatiQuiet?.('navmap:navStTitles (3)', _);}
     return Object.assign(x, { norm: navStNorm(x.title), place });
   });
 }
@@ -365,11 +365,11 @@ function navReadStTitle(raw, t){
       return { kind: 'go', place: 'nav', nav: { k: 'stfind', id: exact.id }, say: 'nav_go_setting', exact: true };
     }
   }
-  try { if (typeof caReadPlace === 'function' && caReadPlace(raw)) return null; } catch (_){}
+  try { if (typeof caReadPlace === 'function' && caReadPlace(raw)) return null; } catch (_){ globalThis.hatiQuiet?.('navmap:navReadStTitle (1)', _);}
   const words = t.trim().split(' ').filter(w => w && !NAV_ST_SKIP.has(w));
   /* one loose word ("approval") is too little to choose a page by: Jambo's map asks which was meant */
   if (words.length < 2 || words.length > 5) return null;
-  let hits = []; try { hits = stFind(words.join(' ')) || []; } catch (_){ hits = []; }
+  let hits = []; try { hits = stFind(words.join(' ')) || []; } catch (_){ globalThis.hatiQuiet?.('navmap:navReadStTitle (2)', _); hits = []; }
   const top = hits[0]; if (!top) return null;
   /* the name itself answers every word (3 a word of its name), and nothing else answers as well */
   if (top.s < 3 * words.length || (hits[1] && hits[1].s >= top.s)) return null;
@@ -422,7 +422,7 @@ function navReadContractAct(raw, t){
   for (const [, re] of NAV_ACTS) rest = navNorm(rest).replace(re, ' ');
   rest = rest.replace(/ (take me to|go to|open|show me|show|the|to them|to the other side|of|for|in|on|with|its|me|please) /g, ' ').trim();
   let hit = null, shared = false;
-  try { hit = (typeof caContractOf === 'function') ? caContractOf(rest) : null; } catch (_){ hit = null; }
+  try { hit = (typeof caContractOf === 'function') ? caContractOf(rest) : null; } catch (_){ globalThis.hatiQuiet?.('navmap:navReadContractAct (1)', _); hit = null; }
   /* a number in the book's own letters that nobody here can see ("open MK-Q7") is said so, never a guess (stage 3d) */
   if (hit && hit.miss && !hit.c) return { kind: 'navsay', text: _nvT('nav_no_contract', { name: hit.miss }) };
   if (!(hit && hit.c)){
@@ -447,7 +447,7 @@ function navReadContractAct(raw, t){
      the Westlands lease end", "cap on damages in the sugar deal" ask something OF it, and go to Jambo */
   if (act === 'open' && navLeftover(rest, c).length) return null;
   if (act === 'amend'){
-    let shut = ''; try { shut = (typeof amendmentShutWhy === 'function') ? amendmentShutWhy(c) : ''; } catch (_){ shut = ''; }
+    let shut = ''; try { shut = (typeof amendmentShutWhy === 'function') ? amendmentShutWhy(c) : ''; } catch (_){ globalThis.hatiQuiet?.('navmap:navReadContractAct (2)', _); shut = ''; }
     if (shut) return { kind: 'navsay', text: shut };
   }
   return { kind: 'go', place: 'nav', cid: c.id, nav: { k: 'cact', cid: c.id, act }, say: 'nav_go_act_' + act, sayVars: { ref: navRef(c), name: c.name || '' } };
@@ -482,7 +482,7 @@ function navReadClause(raw, t){
   if (topic) for (const w of topic.words) rest = rest.replace(new RegExp('\\b' + w.replace(/\s+/g, '\\s+') + '\\b', 'ig'), ' ');
   if (topic && topic.said) rest = navNorm(rest).replace(' ' + topic.said + ' ', ' ').trim();
   rest = rest.replace(/\b(?:take me to|go to|open|show me|show|the|clause|where does|talk about|talks about|say about|says about|in|of|i|on|for|what)\b/ig, ' ').replace(/\s+/g, ' ').trim();
-  let hit = null; try { hit = (typeof caContractOf === 'function') ? caContractOf(rest) : null; } catch (_){ hit = null; }
+  let hit = null; try { hit = (typeof caContractOf === 'function') ? caContractOf(rest) : null; } catch (_){ globalThis.hatiQuiet?.('navmap:navReadClause', _); hit = null; }
   /* one strong word of a name is enough where the sentence says it is a contract ("in the sugar contract") */
   if (!hit || hit.miss || (!hit.c && !hit.picks)) hit = navContractByName(rest, { loose: NAV_CONTRACT_WORDS.test(t) });
   /* "clause 7 of Kabras": a party named, and its one contract (several are offered) — stage 3d */
@@ -530,7 +530,7 @@ function navClauseCount(c){
     /* a plain-text wording carries its numbers in the heading lines ("7. Liability") */
     if (!nums.length) nums = [...String(text).replace(/<[^>]+>/g, '\n').matchAll(/^\s*(\d{1,3})[.)]\s+\S/gm)].map(m => Number(m[1]));
     return nums.length ? Math.max(...nums) : null;
-  } catch (_){ return null; }
+  } catch (_){ globalThis.hatiQuiet?.('navmap:navClauseCount', _); return null; }
 }
 const navRef = c => (typeof contractRef === 'function') ? contractRef(c) : (c && c.id);
 
@@ -563,7 +563,7 @@ function navReadContracts(raw, t, opts){
     if (f.party && ((typeof cuKeyOf === 'function') ? cuKeyOf(c.counterparty) : String(c.counterparty || '').toLowerCase()) !== f.party) return false;
     if (span){
       if (c.parentId) return false;                                          // the agreement's own end, as amended
-      let e = ''; try { e = (typeof effectiveExpiry === 'function' && effectiveExpiry(c)) || c.expiry || ''; } catch (_){ e = c.expiry || ''; }
+      let e = ''; try { e = (typeof effectiveExpiry === 'function' && effectiveExpiry(c)) || c.expiry || ''; } catch (_){ globalThis.hatiQuiet?.('navmap:navReadContracts', _); e = c.expiry || ''; }
       e = String(e || '').slice(0, 10); if (!(e >= span.from && e <= span.to)) return false;
     }
     return true;
@@ -622,7 +622,7 @@ function navGo(a){
     /* a sheet holding edits asks first (P-43): the move goes on once it is answered */
     if (typeof window !== 'undefined' && typeof window.stHoldDirty === 'function' && window.stHoldDirty() && typeof window.stHoldLeaveThen === 'function'){
       window.stHoldLeaveThen(() => navGo(a)); return true; }
-    try { stDrawerClose(); } catch (_){}
+    try { stDrawerClose(); } catch (_){ globalThis.hatiQuiet?.('navmap:navGo', _);}
   }
   if (n.k === 'party'){
     /* THE PHONE has no Parties page: a party's folder there is its Contracts list, narrowed to them */
@@ -704,13 +704,13 @@ function navGoClause(n){
   _navLanding = true;
   /* THE LETTER WAITS (round 11's gaps: "Go to clause 7 … the letter waits in its desk tab"): the
      panel's own back turns it from Before you send, the letter kept one tab away */
-  try { if (typeof pdSendShows === 'function' && pdSendShows() && typeof pdSendAway === 'function') pdSendAway(); } catch (_){}
+  try { if (typeof pdSendShows === 'function' && pdSendShows() && typeof pdSendAway === 'function') pdSendAway(); } catch (_){ globalThis.hatiQuiet?.('navmap:navGoClause', _);}
   if (typeof pdOpenOnHome === 'function') pdOpenOnHome(c.id, 'copilot');
   let tries = 0, onTab = false;
   const look = () => {
     const el = onTab ? navClauseRow(n) : navClauseEl(n);
     if (el){
-      if (onTab && typeof docThreadGoTo === 'function') try { docThreadGoTo(getContract(c.id) || c, Number(el.getAttribute('data-th-row'))); } catch (_){}
+      if (onTab && typeof docThreadGoTo === 'function') try { docThreadGoTo(getContract(c.id) || c, Number(el.getAttribute('data-th-row'))); } catch (_){ globalThis.hatiQuiet?.('navmap:look (1)', _);}
       if (typeof landOn === 'function') landOn(el, { block: 'center', focus: false }); else el.scrollIntoView({ block: 'center' });
       setTimeout(() => { _navLanding = false; }, 300);   // the lander's own beat, then the screen stands
       return;
@@ -769,7 +769,7 @@ function navGoAct(n){
       const c = (typeof getContract === 'function') ? getContract(id) : null; if (!c) return false;
       pdOpenOnHome(id, 'copilot');
       if (typeof pdHasUnsent === 'function' && pdHasUnsent(c) && typeof pdSendWaiting === 'function'){ pdSendWaiting(c); return true; }
-      if (typeof openShareModal === 'function'){ openShareModal(c); return true; }
+      if (typeof openShareModal === 'function'){ Promise.resolve(openShareModal(c)).catch(err => globalThis.hatiQuiet?.('navmap:send', err)); return true; }
       return false; },
     clauses: () => pdOpenOnHome(id, 'doc'),
     amend: () => (typeof pdAmendOpen === 'function') ? (pdOpenOnHome(id, 'copilot'), pdAmendOpen(id)) : false,
@@ -833,7 +833,7 @@ function navGoAct(n){
   /* THE LETTER WAITS (as a clause asked for does, navGoClause): another part of a contract asked for while the
      letter is up steps the letter one tab away, kept; it never stands in front of what was asked */
   const run = () => {
-    if (n.act !== 'send'){ try { if (typeof pdSendShows === 'function' && pdSendShows() && typeof pdSendAway === 'function') pdSendAway(); } catch (_){} }
+    if (n.act !== 'send'){ try { if (typeof pdSendShows === 'function' && pdSendShows() && typeof pdSendAway === 'function') pdSendAway(); } catch (_){ globalThis.hatiQuiet?.('navmap:run', _);} }
     return go();
   };
   /* a contract not read whole yet is read first (navReadFirst), then the door opens */
@@ -865,7 +865,7 @@ function navReadFirst(c, run){
 /* where the person stands, read before and after a record is read: the page, and Home's face */
 function navStandsAt(){
   const v = (typeof state === 'object' && state) ? state.view : '';
-  let f = ''; try { f = (v === 'dashboard' && typeof hbFace === 'function') ? String(hbFace() || '') : ''; } catch (_){ f = ''; }
+  let f = ''; try { f = (v === 'dashboard' && typeof hbFace === 'function') ? String(hbFace() || '') : ''; } catch (_){ globalThis.hatiQuiet?.('navmap:navStandsAt', _); f = ''; }
   return v + ':' + f;
 }
 /* does the paper in front mark its clauses at all? */
@@ -898,7 +898,7 @@ function navSayLate(text){
       intel.history.push({ role: 'assistant', text: _nvE(text) });
       if (typeof renderIntelDock === 'function') renderIntelDock();
     } else if (typeof toast === 'function') toast(text, 'warn');
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('navmap:navSayLate', _);}
 }
 /* a choice pressed under "which did you mean?" */
 function navChoicePress(ch){
@@ -933,9 +933,9 @@ const NAV_COMPANY = [
 ];
 const NAV_ADMIN_SAYS = 'nav_walled_admin';
 const NAV_SPEND_Q = / (jambo|jambos|the ai|ai|copilot) (has |have |did |does )?(cost|costs|costed|spent|spend|spending|bill|billed)( |$)| (cost|costs|spend|spent|spending|bill) (of|on|for) (jambo|the ai|ai|copilot) | (jambo|ai) (har )?(kostat|kostar) | (kostnaden|kostnad) för (jambo|ai) /;
-function navIsAdmin(){ try { return typeof isAdmin === 'function' && !!isAdmin(); } catch (_){ return false; } }
+function navIsAdmin(){ try { return typeof isAdmin === 'function' && !!isAdmin(); } catch (_){ globalThis.hatiQuiet?.('navmap:navIsAdmin', _); return false; } }
 function navUsersIn(t){
-  let U = []; try { U = (typeof getUsers === 'function' && getUsers()) || []; } catch (_){ U = []; }
+  let U = []; try { U = (typeof getUsers === 'function' && getUsers()) || []; } catch (_){ globalThis.hatiQuiet?.('navmap:navUsersIn', _); U = []; }
   const hits = [];
   for (const u of U){
     const full = navNorm(u.name || ''); if (!full.trim()) continue;
@@ -991,7 +991,7 @@ function navReadStandards(raw, t){
     if (!book){
       const m = / (?:the|a|an|our) ([\p{L}-]{4,}) (?:template|mall|mallen) /u.exec(t);
       if (m && !NAV_TPL_GENERIC.has(m[1]) && typeof tplPageRows === 'function'){
-        let rows = []; try { rows = tplPageRows() || []; } catch (_){ rows = []; }
+        let rows = []; try { rows = tplPageRows() || []; } catch (_){ globalThis.hatiQuiet?.('navmap:navReadStandards', _); rows = []; }
         const words = rows.map(r => navNorm([r.name, r.sub, r.category].filter(Boolean).join(' '))).join(' ');
         if (rows.length && !words.includes(' ' + m[1].slice(0, 5))) return { kind: 'navsay', text: _nvT('nav_no_template') };
       }
@@ -1010,7 +1010,7 @@ function navLandWhen(find, missing){
   _navLanding = true;
   let tries = 0;
   const look = () => {
-    let el = null; try { el = find(); } catch (_){ el = null; }
+    let el = null; try { el = find(); } catch (_){ globalThis.hatiQuiet?.('navmap:look (2)', _); el = null; }
     if (el){
       /* the lander is handed the FINDER, not the element: it follows the target through every redraw of the
          page under it (landOn's own watch), so Jambo's panel drawing again after the move keeps the landing */
@@ -1019,7 +1019,7 @@ function navLandWhen(find, missing){
          asked again for a few beats, the live element is landed on */
       let held = 0;
       const hold = () => {
-        let now = null; try { now = find(); } catch (_){ now = null; }
+        let now = null; try { now = find(); } catch (_){ globalThis.hatiQuiet?.('navmap:hold', _); now = null; }
         if (now && !now.classList.contains('is-landed') && typeof landOn === 'function') landOn(find, { block: 'nearest', focus: false });
         if (++held < NAV_HOLD_BEATS) setTimeout(hold, NAV_LAND_BEAT_MS * 2); else _navLanding = false;
       };
@@ -1217,7 +1217,7 @@ const NAV_HOWTO_NOT = / (this|that|the|my|our) (contract|agreement|deal|clause|w
 function navReadHandbook(raw, t){
   if (!NAV_HOWTO.test(t) || NAV_HOWTO_NOT.test(t) || typeof hbkFind !== 'function' || typeof hbkChapterOf !== 'function') return null;
   if (/\b[A-Za-z]{2,4}-[A-Za-z0-9]+\b/.test(String(raw || ''))) return null;
-  try { if (typeof jmRead === 'function' && jmRead(raw)) return null; } catch (_){ /* the map stays silent */ }
+  try { if (typeof jmRead === 'function' && jmRead(raw)) return null; } catch (_){ globalThis.hatiQuiet?.('navmap:navReadHandbook', _); /* the map stays silent */ }
   const lang = (typeof langId === 'function' && langId() === 'sv') ? 'sv' : 'en';
   const hit = hbkFind(raw, lang) || hbkFind(raw, lang === 'sv' ? 'en' : 'sv'); if (!hit) return null;
   const c = hbkChapterOf(hit.k); const title = c && c.title ? (c.title[lang] || c.title.en) : hit.k;
@@ -1246,7 +1246,7 @@ function navReadCompare(raw, t){
   let rest = raw.replace(/\b(show me|take me to|open|the|differences?|diff|what|has|changed|changes|since|compared?|comparison|to|with|against|between|versus|vs|in|of|and|original|first|version|versions|draft|start|current|latest|approved|signed|now|contract|agreement|deal|one|its|jämför|jämfört|med|skillnad\w*|vad|har|ändrats|sedan|originalet|ursprungliga|nuvarande|aktuella|godkända|i|mellan)\b/ig, ' ').replace(/[?.!]/g, ' ').replace(/\s+/g, ' ').trim();
   let c = null;
   if (rest){
-    let hit = null; try { hit = (typeof caContractOf === 'function') ? caContractOf(rest) : null; } catch (_){ hit = null; }
+    let hit = null; try { hit = (typeof caContractOf === 'function') ? caContractOf(rest) : null; } catch (_){ globalThis.hatiQuiet?.('navmap:navReadCompare (1)', _); hit = null; }
     if (!hit || hit.miss || (!hit.c && !hit.picks)) hit = navContractByName(rest, { loose: true });
     if (hit && hit.picks && hit.picks.length > 1) return navWhich(hit.picks.map(x => ({ c: x, nav: { k: 'compare', cid: x.id } })));
     c = hit && hit.c ? hit.c : null;
@@ -1260,7 +1260,7 @@ function navReadCompare(raw, t){
       }
     }
   }
-  if (!c){ try { c = (typeof pdContract === 'function') ? pdContract() : null; } catch (_){ c = null; } }
+  if (!c){ try { c = (typeof pdContract === 'function') ? pdContract() : null; } catch (_){ globalThis.hatiQuiet?.('navmap:navReadCompare (2)', _); c = null; } }
   if (!c) return { kind: 'navsay', text: _nvT('nav_compare_which') };
   return { kind: 'go', place: 'nav', nav: { k: 'compare', cid: c.id }, say: 'nav_go_compare', sayVars: { ref: navRef(c), name: c.name || '' } };
 }
@@ -1272,7 +1272,7 @@ function navGoCompare(n){
   if (typeof pdOpenOnHome === 'function') pdOpenOnHome(c0.id, 'copilot');
   const open = () => {
     const c = getContract(n.cid) || c0;
-    try { openCompareModal(c); } catch (_){ _navLanding = false; return; }
+    try { openCompareModal(c); } catch (_){ globalThis.hatiQuiet?.('navmap:open (1)', _); _navLanding = false; return; }
     try {
       const a = document.getElementById('cmp-a'), b = document.getElementById('cmp-b'), go = document.getElementById('cmp-go');
       if (a && b && go){
@@ -1281,7 +1281,7 @@ function navGoCompare(n){
         a.value = '0'; if (ib > 0) b.value = String(ib);
         go.click();
       }
-    } catch (_){}
+    } catch (_){ globalThis.hatiQuiet?.('navmap:open (2)', _);}
     setTimeout(() => { _navLanding = false; }, 300);
   };
   if (typeof ensureFull === 'function') Promise.resolve(ensureFull(c0)).then(open, open); else open();
@@ -1311,7 +1311,7 @@ function navDoorOf(d){
     }
     if (d.tab === 'compare') return go({ k: 'compare', cid: c.id }, 'nav_go_compare', v, c.id);
     const act = (NAV_ACTS.some(([k]) => k === d.tab) || ['sign', 'redlines', 'brief'].includes(d.tab)) ? d.tab : 'open';
-    if (act === 'amend'){ let shut = ''; try { shut = (typeof amendmentShutWhy === 'function') ? amendmentShutWhy(c) : ''; } catch (_){ shut = ''; } if (shut) return { kind: 'navsay', text: shut }; }
+    if (act === 'amend'){ let shut = ''; try { shut = (typeof amendmentShutWhy === 'function') ? amendmentShutWhy(c) : ''; } catch (_){ globalThis.hatiQuiet?.('navmap:navDoorOf (1)', _); shut = ''; } if (shut) return { kind: 'navsay', text: shut }; }
     return go({ k: 'cact', cid: c.id, act }, 'nav_go_act_' + act, v, c.id);
   }
   if (d.kind === 'contracts'){
@@ -1326,7 +1326,7 @@ function navDoorOf(d){
       if (f.party && cKey(c.counterparty) !== f.party) return false;
       if (span){
         if (c.parentId) return false;
-        let e = ''; try { e = (typeof effectiveExpiry === 'function' && effectiveExpiry(c)) || c.expiry || ''; } catch (_){ e = c.expiry || ''; }
+        let e = ''; try { e = (typeof effectiveExpiry === 'function' && effectiveExpiry(c)) || c.expiry || ''; } catch (_){ globalThis.hatiQuiet?.('navmap:navDoorOf (2)', _); e = c.expiry || ''; }
         e = String(e || '').slice(0, 10); if (!(e >= span.from && e <= span.to)) return false;
       }
       return true;
@@ -1345,7 +1345,7 @@ function navDoorOf(d){
     return go({ k: 'company', kind: page ? 'page' : 'panel', key: d.key }, 'nav_go_setting');
   }
   if (d.kind === 'person'){
-    let U = []; try { U = (typeof getUsers === 'function' && getUsers()) || []; } catch (_){ U = []; }
+    let U = []; try { U = (typeof getUsers === 'function' && getUsers()) || []; } catch (_){ globalThis.hatiQuiet?.('navmap:navDoorOf (3)', _); U = []; }
     const u = U.find(x => String(x.id) === String(d.userId)); if (!u) return null;
     if (d.row === 'cap' || d.row === 'access'){
       if (!navIsAdmin()) return { kind: 'navsay', text: _nvT(NAV_ADMIN_SAYS) };

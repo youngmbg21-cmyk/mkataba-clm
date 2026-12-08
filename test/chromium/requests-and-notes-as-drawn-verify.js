@@ -65,7 +65,10 @@ const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
     const wan = await mk('Wanjiru Kamau', 'wanjiru@example.co.ke');
     const ach = await mk('Achieng Odhiambo', 'achieng@example.co.ke');
     const bri = await mk('Brian Ochieng', 'brian@example.co.ke');
-    const pdf = n => ({ name: n, mime: 'application/pdf', dataUrl: 'data:application/pdf;base64,' + Buffer.alloc(240000, 1).toString('base64') });
+    /* a file the size of a real brief, WITH a PDF's own first bytes (security round 2, 8 Dec 2026): the server reads what
+       a file is from its bytes, so a file named .pdf must start as a PDF does — the size and the names are as before */
+    const pdf = n => { const head = Buffer.from('%PDF-1.4\n'), tail = Buffer.from('\n%%EOF\n'), body = Buffer.alloc(240000 - head.length - tail.length, 0x20);
+      return { name: n, mime: 'application/pdf', dataUrl: 'data:application/pdf;base64,' + Buffer.concat([head, body, tail]).toString('base64') }; };
     const ask = async (c, body) => (await c.json('/api/intake', { method: 'POST', body })).request;
     const r1 = await ask(wan, { title: 'Mutual NDA with Naivas Supermarkets', need: 'Naivas want to start a two-month pilot in November and will share their shelf data with us. They asked for a mutual NDA first. Can we use our standard one?', counterparty: 'Naivas Supermarkets', folder: 'sales', files: [pdf('pilot-brief.pdf')] });
     const r2 = await ask(ach, { title: 'Reseller agreement for Uganda', need: 'A reseller in Kampala wants to carry our range; they expect about KES 2,000,000 a year.', folder: 'sales' });

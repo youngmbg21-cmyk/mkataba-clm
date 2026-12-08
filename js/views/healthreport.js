@@ -23,8 +23,8 @@
    step — the report says which snapshot it compared against). Called from
    renderReports and from every report build, so visiting either is enough. */
 const HR_SNAPS_KEY='hati.v1.monthlySnaps';
-function _hrLsGet(k){ try{ return (typeof lsGet==='function')?lsGet(k):JSON.parse(localStorage.getItem(k)); }catch(_){ return null; } }
-function _hrLsSet(k,v){ try{ if(typeof lsSet==='function') lsSet(k,v); else localStorage.setItem(k,JSON.stringify(v)); }catch(_){} }
+function _hrLsGet(k){ try{ return (typeof lsGet==='function')?lsGet(k):JSON.parse(localStorage.getItem(k)); }catch(_){ globalThis.hatiQuiet?.('views/healthreport:_hrLsGet', _); return null; } }
+function _hrLsSet(k,v){ try{ if(typeof lsSet==='function') lsSet(k,v); else localStorage.setItem(k,JSON.stringify(v)); }catch(_){ globalThis.hatiQuiet?.('views/healthreport:_hrLsSet', _);} }
 function hatiMonthKey(d){ const x=d||new Date(); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}`; }
 function hatiMonthlySnapshots(){ const v=_hrLsGet(HR_SNAPS_KEY); return Array.isArray(v)?v:[]; }
 function hatiRecordMonthlySnapshot(){
@@ -41,7 +41,7 @@ function hatiRecordMonthlySnapshot(){
     signed:cs.filter(c=>c.status==='Signed').length,
     underReview:cs.filter(c=>c.status==='Under Review').length,
     drafts:cs.filter(c=>c.status==='Draft').length,
-    totalValue:live.reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0),
+    totalValue:live.reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0),
     openOb:obs.length,
     overdueOb:obs.filter(o=>_obState(o)==='overdue'&&!(typeof obligationWaits==='function'&&typeof getContract==='function'&&obligationWaits(o,getContract(o.cid)))).length,
     highRisk:(typeof contractRisk==='function')?cs.filter(c=>contractRisk(c)>=70).length:0 };
@@ -116,7 +116,7 @@ function healthReportData(){
     .filter(x=>x&&x.d>=0&&x.d<=90).sort((a,b)=>a.d-b.d);
 
   let friction=null;
-  try{ if(typeof intelFrictionStats==='function'){ const f=intelFrictionStats(null); if(f&&f.deals) friction=f; } }catch(_){}
+  try{ if(typeof intelFrictionStats==='function'){ const f=intelFrictionStats(null); if(f&&f.deals) friction=f; } }catch(_){ globalThis.hatiQuiet?.('views/healthreport:healthReportData', _);}
 
   const d={ generatedAt:new Date(), cs, live, r, money,
     expiring90, lapsed, win30:win(30), win60:win(60), win90:expiring90.length,
@@ -137,18 +137,18 @@ function healthReportData(){
 async function _hrChartImages(){
   const out={};
   if(typeof aiChartLib!=='function'||typeof AI_CHART_RECIPES!=='object') return out;
-  let Chart; try{ Chart=await aiChartLib(); }catch(_){ return out; }
+  let Chart; try{ Chart=await aiChartLib(); }catch(_){ globalThis.hatiQuiet?.('views/healthreport:_hrChartImages (1)', _); return out; }
   const money=(typeof kpiMoneyOk==='function')?kpiMoneyOk():true;
   const kinds=[['status','statusBreakdown'],['expiry','expiryTimeline']]
     .concat(money?[['party','valueByCounterparty'],['renewal','renewalPipeline']]:[]);
-  if(typeof _acRefreshPalette==='function') try{ _acRefreshPalette(); }catch(_){}
+  if(typeof _acRefreshPalette==='function') try{ _acRefreshPalette(); }catch(_){ globalThis.hatiQuiet?.('views/healthreport:_hrChartImages (2)', _);}
   const host=document.createElement('div');
   host.style.cssText='position:fixed;left:-10000px;top:0;width:840px;pointer-events:none;opacity:0';
   document.body.appendChild(host);
   try{
     for(const [slot,kind] of kinds){
       let cfg=null;
-      try{ cfg=AI_CHART_RECIPES[kind]&&AI_CHART_RECIPES[kind](); }catch(_){ cfg=null; }
+      try{ cfg=AI_CHART_RECIPES[kind]&&AI_CHART_RECIPES[kind](); }catch(_){ globalThis.hatiQuiet?.('views/healthreport:_hrChartImages (3)', _); cfg=null; }
       if(!cfg) continue;
       const cv=document.createElement('canvas');
       cv.width=820; cv.height=330;
@@ -161,7 +161,7 @@ async function _hrChartImages(){
         const ch=new Chart(cv.getContext('2d'), cfg);
         out[slot]=ch.toBase64Image('image/png',1);
         ch.destroy();
-      }catch(_){}
+      }catch(_){ globalThis.hatiQuiet?.('views/healthreport:_hrChartImages (4)', _);}
       cv.remove();
     }
   } finally {
@@ -209,7 +209,7 @@ function buildHealthReportHtml(d, imgs){
   if(!d.prev) delta=`<p class="muted">${_hrEsc(t('hr_delta_first'))}</p>`;
   else{
     const p=d.prev;
-    const live=d.live.reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0);
+    const live=d.live.reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0);
     const dv=live-(p.totalValue||0);
     const bits=[
       _hrDelta(d.cs.length-p.total,true,_hrEsc(t('hr_d_contracts'))),
@@ -377,22 +377,22 @@ function buildHealthReportHtml(d, imgs){
    opened after an await is a popup the browser blocks — and is then filled
    once the chart images are ready. Returns true if a window opened. */
 function openHealthReport(){
-  try{ hatiRecordMonthlySnapshot(); }catch(_){}
+  try{ hatiRecordMonthlySnapshot(); }catch(_){ globalThis.hatiQuiet?.('views/healthreport:openHealthReport (1)', _);}
   let w=null;
-  try{ w=window.open('','_blank'); }catch(_){ w=null; }
+  try{ w=window.open('','_blank'); }catch(_){ globalThis.hatiQuiet?.('views/healthreport:openHealthReport (2)', _); w=null; }
   if(!w){ if(typeof toast==='function') toast(i18t('hr_popup_blocked'),'err'); return false; }
   try{
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${_hrEsc(i18t('hr_title'))}</title></head><body style="font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;padding:40px;color:#374151">${_hrEsc(i18t('hr_building'))}</body></html>`);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/healthreport:openHealthReport (3)', _);}
   (async()=>{
     let imgs={};
-    try{ imgs=await _hrChartImages(); }catch(_){ imgs={}; }
+    try{ imgs=await _hrChartImages(); }catch(_){ globalThis.hatiQuiet?.('views/healthreport:openHealthReport (4)', _); imgs={}; }
     let html='';
     try{ html=buildHealthReportHtml(healthReportData(), imgs); }
-    catch(e){
+    catch(e){ globalThis.hatiQuiet?.('views/healthreport:openHealthReport (5)', e);
       html=`<!doctype html><body style="font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;padding:40px;color:#374151">${_hrEsc(i18t('hr_failed'))}</body>`;
     }
-    try{ w.document.open(); w.document.write(html); w.document.close(); }catch(_){}
+    try{ w.document.open(); w.document.write(html); w.document.close(); }catch(_){ globalThis.hatiQuiet?.('views/healthreport:openHealthReport (6)', _);}
   })();
   return true;
 }

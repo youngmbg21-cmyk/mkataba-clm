@@ -286,7 +286,7 @@ async function extractPdfRich(buf){
       const lines=pdfRunsToLines(pdfTextRuns(content, fonts));
       if(lines.length) pages.push({ lines, width: mediaBox ? Math.abs(mediaBox[2]-mediaBox[0]) : 612 });
     }
-  }catch(e){ return ''; }
+  }catch(e){ globalThis.hatiQuiet?.('pdfrich:extractPdfRich', e); return ''; }
   if(!pages.length) return '';
   const html=pdfLinesToRich(pages);
   return (typeof richToText==='function' && !richToText(html).trim()) ? '' : html;
@@ -300,7 +300,7 @@ async function extractDocRich(dataUrl, mime){
   const plain = await extractDocText(dataUrl, mime);
   if(!/pdf/.test(mime||'')) return { html:'', text:plain, format:TEXT_FORMAT, summary:null };
   let html='';
-  try{ html = await extractPdfRich(dataUrlBytes(dataUrl).buffer); }catch(e){ html=''; }
+  try{ html = await extractPdfRich(dataUrlBytes(dataUrl).buffer); }catch(e){ globalThis.hatiQuiet?.('pdfrich:extractDocRich', e); html=''; }
   if(!html) return { html:'', text:plain, format:TEXT_FORMAT, summary:null };
   // Sanity: the structured version must carry essentially the same words as the
   // plain one. If it does not, something in the reconstruction dropped content,

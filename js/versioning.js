@@ -61,7 +61,7 @@ function docPlainText(c){
     return (window.isRich&&isRich(c.format)) ? richToText(c.redlineText) : c.redlineText;
   }
   if(isUpload(c)) return (c.upload&&c.upload.extractedText)||'';
-  try{ return htmlToStructuredText(freezeContractHtml(c)); }catch(e){ return ''; }
+  try{ return htmlToStructuredText(freezeContractHtml(c)); }catch(e){ globalThis.hatiQuiet?.('versioning:docPlainText', e); return ''; }
 }
 /* The canonical form of a contract's current body — identical wording in a
    different shape gives a different string, which is how a formatting-only
@@ -171,7 +171,7 @@ function compareHasTwo(c){
   if(vs.length>=2) return true;
   let live=false;
   if(!vs.length) live=true;
-  else { try{ live=docPlainText(c)!==vs[0].text || docCanonical(c)!==(vs[0].canon||vs[0].text); }catch(_){ live=true; } }
+  else { try{ live=docPlainText(c)!==vs[0].text || docCanonical(c)!==(vs[0].canon||vs[0].text); }catch(_){ globalThis.hatiQuiet?.('versioning:compareHasTwo', _); live=true; } }
   const pend=!!(c.negotiation && (c.changes||[]).some(x=>x && x.status==='pending' && !x.withdrawn));
   return (vs.length + (live?1:0) + (pend?1:0)) >= 2;
 }
@@ -276,7 +276,7 @@ function restoreNoOpWhy(c, n){
   if (!v) return i18t('ve_version_gone');
   try {
     if (normText(v.text || '') === normText(docPlainText(c) || '')) return i18t('ve_already_reads');
-  } catch (e) { /* unreadable is not "the same" — let the act try and say so */ }
+  } catch (e) { globalThis.hatiQuiet?.('versioning:restoreNoOpWhy', e); /* unreadable is not "the same" — let the act try and say so */ }
   return '';
 }
 async function restoreVersion(c, n, after){
@@ -591,7 +591,7 @@ function openCompareModal(c){
         if(propText.trim()&&propText!==live)
           items.push({label:`Proposed — with ${pend} pending redline${pend===1?'':'s'}`,short:'Proposed',text:propText,canon:propText});
       }
-    }catch(_){ /* one malformed change must not take Compare down */ }
+    }catch(_){ globalThis.hatiQuiet?.('versioning:openCompareModal (1)', _); /* one malformed change must not take Compare down */ }
   }
   const canSnap=canEdit()&&c.status!=='Signed';
 
@@ -771,7 +771,7 @@ function openCompareModal(c){
     /* An `after` is passed so the modal shuts before the page repaints under
        it; without one restoreVersion redraws the workspace with this window
        still sitting on top of it. */
-    restoreVersion(c,n,()=>{ closeModal(); if(window.renderWorkspace) renderWorkspace(); });
+    Promise.resolve(restoreVersion(c,n,()=>{ closeModal(); if(window.renderWorkspace) renderWorkspace(); })).catch(err => globalThis.hatiQuiet?.('versioning:openCompareModal (2)', err));
   });
   const run=()=>{
     const a=items[Number(document.getElementById('cmp-a').value)], b=items[Number(document.getElementById('cmp-b').value)];

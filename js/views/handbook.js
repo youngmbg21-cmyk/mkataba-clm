@@ -28,7 +28,7 @@ let _hbk = { part: 'around', chapter: null, zoom: null };
 const HBK_SEAT = 'handbook';
 const _hbkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const _hbkT = (k, v) => (typeof i18t === 'function') ? i18t(k, v) : k;
-const _hbkLang = () => { try { return _hbkT('hbk_lang') === 'sv' ? 'sv' : 'en'; } catch (_){ return 'en'; } };
+const _hbkLang = () => { try { return _hbkT('hbk_lang') === 'sv' ? 'sv' : 'en'; } catch (_){ globalThis.hatiQuiet?.('views/handbook:_hbkLang', _); return 'en'; } };
 /* a chapter's text in the reader's language (English where the Swedish is missing, never the key) */
 const _hbkW = v => { if (v == null) return ''; if (typeof v === 'string') return v; const l = _hbkLang(); return String(v[l] != null ? v[l] : (v.en || '')); };
 
@@ -38,11 +38,11 @@ function hbkPlacePut(p){
   if (p.part && hbkPartOf(p.part)) _hbk.part = p.part;
   _hbk.chapter = (p.chapter && hbkChapterOf(p.chapter)) ? String(p.chapter) : null;
 }
-const _hbkKeep = () => { if (typeof placeSave === 'function'){ try { placeSave(); } catch (_){ /* a convenience */ } } };
+const _hbkKeep = () => { if (typeof placeSave === 'function'){ try { placeSave(); } catch (_){ globalThis.hatiQuiet?.('views/handbook:_hbkKeep', _); /* a convenience */ } } };
 
 /* ---- LABELS: a button as the screen prints it; a plural key reads its "other" form with N ---- */
 function hbkLabel(key){
-  const has = k => { try { return _hbkT(k) !== k; } catch (_){ return false; } };
+  const has = k => { try { return _hbkT(k) !== k; } catch (_){ globalThis.hatiQuiet?.('views/handbook:has', _); return false; } };
   const k = has(key) ? key : (has(key + '_other') ? key + '_other' : null);
   if (!k) return key;
   return String(_hbkT(k, { n: 'N', calls: '…', q: 'N', name: '…' })).replace(/\{[a-z]+\}/g, '…').replace(/&amp;/g, '&');
@@ -55,7 +55,7 @@ function hbkDoorInfo(key){
   if (place){
     const gd = _hbkT('gd_p_' + k); const caw = _hbkT('ca_w_' + k);
     const word = gd !== 'gd_p_' + k ? gd : (caw !== 'ca_w_' + k ? caw.charAt(0).toUpperCase() + caw.slice(1) : k);
-    let open = null; try { open = (typeof pdContract === 'function') ? pdContract() : null; } catch (_){ open = null; }
+    let open = null; try { open = (typeof pdContract === 'function') ? pdContract() : null; } catch (_){ globalThis.hatiQuiet?.('views/handbook:hbkDoorInfo', _); open = null; }
     const needOne = place.need === 'one' && !open && !(typeof state !== 'undefined' && state && state.activeId);
     const mayAdd = k !== 'import' || (typeof caMayAdd !== 'function') || caMayAdd();
     return { k, word, why: needOne ? _hbkT('hbk_open_first') : (!mayAdd ? _hbkT('hbk_no_right') : ''), go: () => caGo({ kind: 'go', place: k }) };
@@ -65,7 +65,7 @@ function hbkDoorInfo(key){
     const admin = (typeof NAV_PLACES_ADMIN !== 'undefined' && NAV_PLACES_ADMIN.has(k)) && !(typeof navIsAdmin === 'function' && navIsAdmin());
     const word = _hbkT('hbk_d_' + k);
     return { k, word: word === 'hbk_d_' + k ? k : word, why: admin ? _hbkT('hbk_admin_only') : '',
-      go: () => { let a = null; try { a = (typeof navReadPlace === 'function') ? navReadPlace(k, ' ' + k + ' ') : null; } catch (_){ a = null; }
+      go: () => { let a = null; try { a = (typeof navReadPlace === 'function') ? navReadPlace(k, ' ' + k + ' ') : null; } catch (_){ globalThis.hatiQuiet?.('views/handbook:go', _); a = null; }
         return caGo(a && a.kind === 'go' ? a : { kind: 'go', place: 'nav', nav: { k: 'place', key: k } }); } };
   }
   return { k, word: k, why: _hbkT('hbk_no_door') };
@@ -78,7 +78,7 @@ function hbkDoorChip(key){
 function hbkGoDoor(key){
   const d = hbkDoorInfo(key);
   if (d.here || d.why || typeof d.go !== 'function') return false;
-  if (typeof caUseBump === 'function'){ try { caUseBump('handbook'); } catch (_){} }
+  if (typeof caUseBump === 'function'){ try { caUseBump('handbook'); } catch (_){ globalThis.hatiQuiet?.('views/handbook:hbkGoDoor', _);} }
   let ok = false; try { ok = d.go(); } catch (e){ if (typeof toast === 'function') toast((e && e.message) || String(e), 'err'); return false; }
   return ok !== false;
 }
@@ -558,7 +558,7 @@ function hbknRender(host){
       if (r && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); hbknRowPress(r.getAttribute('data-hbkn-row')); }
       if (e.key === 'Escape' && _hbkn.menu){ _hbkn.menu = null; renderHandbook(); } });
     page.addEventListener('input', e => { if (!e.target || e.target.id !== 'hbkn-q') return; _hbkn.q = e.target.value;
-      const at = e.target.selectionStart; renderHandbook(); const q = document.getElementById('hbkn-q'); if (q){ q.focus({ preventScroll: true }); try { q.setSelectionRange(at, at); } catch (_){} } }); }
+      const at = e.target.selectionStart; renderHandbook(); const q = document.getElementById('hbkn-q'); if (q){ q.focus({ preventScroll: true }); try { q.setSelectionRange(at, at); } catch (_){ globalThis.hatiQuiet?.('views/handbook:hbknRender', _);} } }); }
   const sc = document.getElementById('hbk-body'); if (sc && !sc.dataset.hbknFollow){ sc.dataset.hbknFollow = '1'; sc.addEventListener('scroll', hbknFollowStep, { passive: true }); }
   if (reading) hbknFollowStep();
   if (typeof setActiveNav === 'function') setActiveNav('handbook');

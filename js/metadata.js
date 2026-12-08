@@ -38,7 +38,7 @@ function contractTypeKinds(){
     if(t){ const out=[];
       for(const id in t){ const k=t[id]&&t[id].kind; if(k && out.indexOf(k)<0) out.push(k); }
       if(out.length) return out; }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('metadata:contractTypeKinds', _);}
   return CONTRACT_TYPE_FALLBACK.slice();
 }
 /* The sentinel a picker's last row carries. It is a screen's word for "let me
@@ -709,7 +709,7 @@ async function extractMetadata(text, seed, opts={}){
   let meta = null;
   if(API_MODE() && state.aiConfigured){
     try{ meta=await aiExtractMetadata(text, opts); meta._source='ai'; }
-    catch(e){ /* fall through to heuristic — the 429 toast has already fired */ }
+    catch(e){ globalThis.hatiQuiet?.('metadata:extractMetadata (1)', e); /* fall through to heuristic — the 429 toast has already fired */ }
   }
   if(!meta){ meta=heuristicExtract(text); meta._source='heuristic'; }
   /* AN END WITH NO START IS KEPT ONLY WHERE IT WAS READ SURELY (user testing, 2 Dec 2026, #12: "Effective: fill in" beside
@@ -720,7 +720,7 @@ async function extractMetadata(text, seed, opts={}){
   // seed with what the uploader already typed (higher trust than a low-conf guess)
   /* Checked before the seed is applied, so a date the uploader typed in
      themselves is never second-guessed by a phrase in the document. */
-  try{ meta=metaCheckTerm(text, meta); }catch(e){}
+  try{ meta=metaCheckTerm(text, meta); }catch(e){ globalThis.hatiQuiet?.('metadata:extractMetadata (2)', e);}
   if(seed){ meta.confidence=meta.confidence||{};
     if(seed.counterparty){ meta.counterparty=seed.counterparty; meta.confidence.counterparty='high'; }
     if(seed.value){ meta.value=seed.value; meta.confidence.value='high'; if(!meta.currency) meta.currency=(typeof jxCurrency==='function'?jxCurrency():'KES'); }
@@ -791,7 +791,7 @@ function openMetaReview(meta, onConfirm, opts={}){
     const pretty = iso => { const t=Date.parse(String(iso)+'T00:00:00');
       if(isNaN(t)) return String(iso);
       try{ return new Date(t).toLocaleDateString(langLocale(),{day:'2-digit',month:'short',year:'numeric'}); }
-      catch(e){ return String(iso); } };
+      catch(e){ globalThis.hatiQuiet?.('metadata:pretty', e); return String(iso); } };
     return `<p class="lgp-small" data-mf-check style="color:var(--st-amber-fg)">
       ${esc(i18t('me_term_mismatch',{n:ck.n, unit:i18t('me_unit_'+String(ck.unit).replace(/s$/,'')), from:pretty(meta.effectiveDate), to:pretty(ck.expected)}))}
       <button type="button" class="lgp-use" data-mf-use="${k}" data-mf-val="${esc(ck.expected)}">${esc(i18t('me_term_use',{d:pretty(ck.expected)}))}</button>
@@ -922,7 +922,7 @@ async function runMetaBackfill(opts={}){
     if(!todo.length){ reset(); toast(i18t('me_all_done_after',{n:done})); return; }
     const c=todo.shift(); idx++;
     if(lbl) lbl.textContent=i18t('me_reading_n',{name:c.name, n:todo.length});
-    try{ await ensureFull(c); }catch(e){}
+    try{ await ensureFull(c); }catch(e){ globalThis.hatiQuiet?.('metadata:next (1)', e);}
     const text=(c.upload&&c.upload.extractedText)||contractPlainText(c);
     if(!text || text.length<200){
       /* Nothing readable in the file. For the original errand that is a skip —
@@ -932,15 +932,15 @@ async function runMetaBackfill(opts={}){
       if(!needCat) return next();
       const bare=Object.assign({}, c.metadata||{},
         { confidence:Object.assign({}, (c.metadata&&c.metadata.confidence)||{}), _source:'heuristic' });
-      openMetaReview(bare, m=>{ applyMetadata(c, m); persist(c); done++; next(); },
+      openMetaReview(bare, m=>{ applyMetadata(c, m); persist(c); done++; Promise.resolve(next()).catch(err => globalThis.hatiQuiet?.('metadata:next (2)', err)); },
         { saveLabel:i18t('me_save_next'), onCancel:next, onStop:stop, queue:{i:idx,n:total} });
       return;
     }
     const meta=await extractMetadata(text, {counterparty:c.counterparty, value:c.value, expiry:c.expiry});
-    openMetaReview(meta, m=>{ applyMetadata(c, m); persist(c); done++; next(); },
+    openMetaReview(meta, m=>{ applyMetadata(c, m); persist(c); done++; Promise.resolve(next()).catch(err => globalThis.hatiQuiet?.('metadata:next (3)', err)); },
       { saveLabel:i18t('me_save_next'), onCancel:next, onStop:stop, queue:{i:idx,n:total} });
   };
-  next();
+  Promise.resolve(next()).catch(err => globalThis.hatiQuiet?.('metadata:runMetaBackfill', err));
 }
 
 /* ---- THE CONTRACT'S OWN GOVERNING LAW (fix 7, Young ruled 23 Sep 2026: "A,

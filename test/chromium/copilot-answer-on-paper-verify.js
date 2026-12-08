@@ -70,7 +70,7 @@ function answer(body){
     const cl = await page.evaluate(async () => { const c = getContract('MK-CP1'); if (c._light && typeof ensureFull === 'function') await ensureFull(c);
       const y = negoClauseList(c).find(k => /45 days/.test(k.text || k.body || '')); return { id: y.clauseId, label: clauseLabel(y), text: String(y.text || y.body || '').trim() }; });
     const NEW = cl.text.replace('45 days', '90 days');
-    await h.client('erik').raw('/api/shares/' + s.token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', decisions: [], name: 'Erik', id: 'MK-CP1', at: new Date().toISOString(),
+    await h.client('erik').raw('/api/shares/' + s.token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', name: 'Erik', id: 'MK-CP1', at: new Date().toISOString(),
       negoProposed: [{ clauseId: cl.id, clauseLabel: cl.label, oldText: cl.text, newText: NEW, why: 'Our payment cycle' }] } });
     await page.evaluate(async () => { await pollPendingResponses(); });
     await page.waitForFunction(() => (getContract('MK-CP1').changes || []).length, null, { timeout: 10000 });

@@ -166,7 +166,7 @@ function dutyPayload(c, o){
 function dutyTicksLoad(id){
   if (typeof API_MODE !== 'function' || !API_MODE() || typeof api !== 'function') return Promise.resolve(null);
   return Promise.resolve(api('contracts/' + encodeURIComponent(id) + '/duties', 'GET', null, { quiet: true }))
-    .then(r => (r && r.dutyTicks && typeof r.dutyTicks === 'object') ? r.dutyTicks : null).catch(() => null);
+    .then(r => (r && r.dutyTicks && typeof r.dutyTicks === 'object') ? r.dutyTicks : null).catch((err) => { globalThis.hatiQuiet?.('dealduties:dutyTicksLoad', err); return null; });
 }
 async function dutyAnswerSave(c, key, answer){
   if (typeof API_MODE === 'function' && API_MODE()){

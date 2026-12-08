@@ -93,9 +93,9 @@ function kpiPrefsKey(){ const u=(typeof currentUser==='function')&&currentUser()
    visit, so whatever came back overnight sat behind a click you had to know to
    make. It now opens by default; closing it is remembered, per user. */
 function ddOpenKey(){ const u=(typeof currentUser==='function')&&currentUser(); return 'hati.v1.ddOpen.'+((u&&u.id)||'anon'); }
-function ddStartsOpen(){ try{ const v=lsGet(ddOpenKey()); return v===null||v===undefined?true:!!v; }catch(_){ return true; } }
-function getKpiSel(){ try{ const v=JSON.parse(localStorage.getItem(kpiPrefsKey())); return Array.isArray(v)?v.filter(id=>KPI_META[id]&&kpiCatalogOrder().includes(id)):[]; }catch(e){ return []; } }
-function setKpiSel(arr){ try{ localStorage.setItem(kpiPrefsKey(), JSON.stringify(arr)); }catch(e){} }
+function ddStartsOpen(){ try{ const v=lsGet(ddOpenKey()); return v===null||v===undefined?true:!!v; }catch(_){ globalThis.hatiQuiet?.('views/home:ddStartsOpen', _); return true; } }
+function getKpiSel(){ try{ const v=JSON.parse(localStorage.getItem(kpiPrefsKey())); return Array.isArray(v)?v.filter(id=>KPI_META[id]&&kpiCatalogOrder().includes(id)):[]; }catch(e){ globalThis.hatiQuiet?.('views/home:getKpiSel', e); return []; } }
+function setKpiSel(arr){ try{ localStorage.setItem(kpiPrefsKey(), JSON.stringify(arr)); }catch(e){ globalThis.hatiQuiet?.('views/home:setKpiSel', e);} }
 /* Capped HERE, at the one reading every surface asks — the desktop ribbon, the
    phone's figures list, both pickers. A cap applied only where cards are drawn
    would leave the pickers offering a fifth tick that draws nothing. */
@@ -135,12 +135,12 @@ function hmMySignings(cs){
      owed while it is out rides the bell (the `handover` alert). */
   return (meNow&&window.nextSigner&&window.signReadiness)?(cs||[]).filter(c=>c.status!=='Signed'&&c.status!=='Declined'&&!c.archived
     &&!(window.signRouteOf&&signRouteOf(c)==='outside')).map(c=>{
-    let ns=null; try{ ns=nextSigner(c); }catch(_){ ns=null; }
+    let ns=null; try{ ns=nextSigner(c); }catch(_){ globalThis.hatiQuiet?.('views/home:hmMySignings (1)', _); ns=null; }
     if(!ns||ns.party==='counterparty'||ns.signed) return null;
     const mine=(ns.memberId&&String(ns.memberId)===String(meNow.id))
       || (!!ns.email&&!!meNow.email&&String(ns.email).toLowerCase()===String(meNow.email).toLowerCase());
     if(!mine) return null;
-    let n=0; try{ n=(window.signReadinessFor?signReadinessFor(c):signReadiness(c,{ light:!!(c._light&&!c._loaded) })).n; }catch(_){ n=0; }
+    let n=0; try{ n=(window.signReadinessFor?signReadinessFor(c):signReadiness(c,{ light:!!(c._light&&!c._loaded) })).n; }catch(_){ globalThis.hatiQuiet?.('views/home:hmMySignings (2)', _); n=0; }
     /* A SIGNATURE WITH NOTHING IN ITS WAY IS STILL OWED (26 Sep 2026, the
        overnight clean-up): this dropped every row where nothing holds — the
        ONE case where the reader could sign right now — so the bell listed it
@@ -197,8 +197,8 @@ function readyToSignRowsHtml(items){
 const gsIsSeed=c=>!!(c&&(c.seeded||c.hash==='PRE-SEEDED'||c.signatory==='A. Otieno, Director'
   ||(c.audit||[]).some(a=>a&&a.detail==='Seeded as sample data')));
 function gsKey(){ const u=(typeof currentUser==='function')&&currentUser(); return 'hati.v1.gs-hidden.'+((u&&u.id)||'anon'); }
-function gsHidden(){ try{ return localStorage.getItem(gsKey())==='1'; }catch(e){ return false; } }
-function gsHide(){ try{ localStorage.setItem(gsKey(),'1'); }catch(e){} }
+function gsHidden(){ try{ return localStorage.getItem(gsKey())==='1'; }catch(e){ globalThis.hatiQuiet?.('views/home:gsHidden', e); return false; } }
+function gsHide(){ try{ localStorage.setItem(gsKey(),'1'); }catch(e){ globalThis.hatiQuiet?.('views/home:gsHide', e);} }
 function gsSteps(){
   const cs=state.contracts||[];
   const mine=cs.filter(c=>!gsIsSeed(c));
@@ -347,7 +347,7 @@ function hmDashSlices(){
      each foreign contract converted at the admin's dated rate (fxHomeValue).
      A currency with no rate is left out and hmDashSlices carries fxMissing
      so the card can say so. */
-  const valOf=arr=>arr.reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0);
+  const valOf=arr=>arr.reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0);
   const dU=window.daysUntil||(iso=>Math.ceil((new Date(iso+'T00:00:00')-Date.now())/86400000));
   const idleOf=c=>{ const t=Date.parse(c.lastAction); return isNaN(t)?0:Math.max(0,Math.floor((Date.now()-t)/86400000)); };
 
@@ -436,9 +436,9 @@ function hmDashSlices(){
      and the bell. The rule steps are asked exactly as before. */
   const canApproveSomeStep=(st,c)=>!!me&&((st.chain||[]).some(s=>!s.sa&&s.status!=='approved'&&s.status!=='rejected'
     &&(typeof userCanApprove==='function'?userCanApprove(s.approver,me):false))
-    || (typeof signApprovalWaitsOn==='function' && (()=>{ try{ return signApprovalWaitsOn(c,me).length>0; }catch(_){ return false; } })()));
+    || (typeof signApprovalWaitsOn==='function' && (()=>{ try{ return signApprovalWaitsOn(c,me).length>0; }catch(_){ globalThis.hatiQuiet?.('views/home:canApproveSomeStep', _); return false; } })()));
   const myApprovals=cs.filter(c=>c.status!=='Signed'&&c.status!=='Declined').map(c=>{
-    let st; try{ st=((window.approvalState)||approvalState)(c); }catch(e){ return null; }
+    let st; try{ st=((window.approvalState)||approvalState)(c); }catch(e){ globalThis.hatiQuiet?.('views/home:hmDashSlices (1)', e); return null; }
     if(!st||!st.required||st.ok) return null;
     const mine=canApproveSomeStep(st,c), own=raisedByMe(c);
     if(!mine&&!own) return null;
@@ -535,14 +535,14 @@ function hmDashSlices(){
      Every one of these is BORROWED from the reading that already owns it, so
      no figure on this page is worked out twice. Each is guarded, because this
      module renders on stages that do not load every other one. */
-  const negoLive=(()=>{ try{ return window.negoLiveList?negoLiveList():[]; }catch(e){ return []; } })();
+  const negoLive=(()=>{ try{ return window.negoLiveList?negoLiveList():[]; }catch(e){ globalThis.hatiQuiet?.('views/home:hmDashSlices (2)', e); return []; } })();
   /* THROUGH navCounts, the one count per paint: the rail, this tile and the
      phone's bar all asked negoNeedsYouTotal for themselves, so one navigation
      walked the whole book four times for one figure. Still the same reading —
      navCounts borrows it — so the tile and the door cannot disagree. */
   const negoNeedsMe=(()=>{ try{
     if(window.navCounts) return navCounts().negotiations;
-    return window.negoNeedsYouTotal?negoNeedsYouTotal():0; }catch(e){ return 0; } })();
+    return window.negoNeedsYouTotal?negoNeedsYouTotal():0; }catch(e){ globalThis.hatiQuiet?.('views/home:hmDashSlices (3)', e); return 0; } })();
   /* THE IMPORT QUEUE is the migration worklist — documents read out of the
      back catalogue and still waiting for a person. Counted off the same flag
      the migration page's own worklist reads (migration.needsReview), so the
@@ -702,9 +702,9 @@ const hmSecHtml=(title,extra,card)=>`
    NOTHING READY DRAWS NOTHING, the desk's own rule. */
 function hmAgentsCardHtml(){
   if(typeof agentsData!=='function'||!Array.isArray(window.AG_KEYS)) return '';
-  let D=null; try{ D=agentsData(); }catch(_){ D=null; }
+  let D=null; try{ D=agentsData(); }catch(_){ globalThis.hatiQuiet?.('views/home:hmAgentsCardHtml', _); D=null; }
   if(!D||!D.ready) return '';
-  const parts=it=>{ try{ return (typeof agCardParts==='function')?agCardParts(it):{}; }catch(_){ return {}; } };
+  const parts=it=>{ try{ return (typeof agCardParts==='function')?agCardParts(it):{}; }catch(_){ globalThis.hatiQuiet?.('views/home:parts', _); return {}; } };
   const rows=AG_KEYS.filter(k=>D.agents[k]&&D.agents[k].ready.length).map(k=>{
     const a=D.agents[k], it=a.ready[0], p=parts(it);
     const def=(window.AG_DEF&&AG_DEF[k])||{};
@@ -751,9 +751,10 @@ function hmOwed(cs, money){
          converts through the contract exactly as the contract's value does —
          and an unconvertible one is LEFT OUT and counted, never summed at par. */
       const h=(typeof fxCounted==='function')?fxCounted({ value:amt, metadata:c.metadata, folder:c.folder }):{v:amt,missing:false};
-      if(h&&h.missing) left++; else sum+=(h&&h.v)||0;
+      if(h&&h.missing) left++; else sum+=fxMinor((h&&h.v)||0);   /* whole minor units: exact (Rule 5) */
     }
   }
+  sum=fxMajor(sum);
   return { n, late, sum, left, canMoney };
 }
 
@@ -807,10 +808,10 @@ const HM_MAP_MONTHS = 12;
 function hmMeasureKey(){ const u=(typeof currentUser==='function')&&currentUser(); return 'hati.v1.homeMeasure.'+((u&&u.id)||'anon'); }
 function hmMeasure(money){
   if(money===false) return 'count';
-  let v=null; try{ v=localStorage.getItem(hmMeasureKey()); }catch(_){ v=null; }
+  let v=null; try{ v=localStorage.getItem(hmMeasureKey()); }catch(_){ globalThis.hatiQuiet?.('views/home:hmMeasure', _); v=null; }
   return v==='value' ? 'value' : 'count';
 }
-function hmSetMeasure(m){ try{ localStorage.setItem(hmMeasureKey(), m==='value'?'value':'count'); }catch(_){} }
+function hmSetMeasure(m){ try{ localStorage.setItem(hmMeasureKey(), m==='value'?'value':'count'); }catch(_){ globalThis.hatiQuiet?.('views/home:hmSetMeasure', _);} }
 
 /* THE THREE STAGES THE BAR DRAWS — the live book is exactly these three
    (STATUS_META has four and the fourth, Declined, is what "live" leaves out),
@@ -862,14 +863,14 @@ function hmMapData(sl){
     return { k:d.k, word:d.word, tone:hmStageTone(d.k), n:s.n||0, v:money?(s.val||0):null };
   });
   const total = { n:stages.reduce((a,s)=>a+s.n,0),
-                  v:money?stages.reduce((a,s)=>a+(s.v||0),0):null };
+                  v:money?stages.reduce((a,s)=>fxPlus(a, s.v||0),0):null };
   /* "19 IN NEGOTIATION" IS negoLiveList's OWN, narrowed to the stage it is
      printed under — a live negotiation on a record in any other stage would
      make the line claim more than the segment holds. */
   const nego = (S.negoLive||[]).filter(c=>c&&c.status==='Under Review'&&!c.archived).length;
   let left = { n:0, codes:[] };
   if(money && typeof fxMissing==='function'){
-    let m={}; try{ m=fxMissing(live)||{}; }catch(_){ m={}; }
+    let m={}; try{ m=fxMissing(live)||{}; }catch(_){ globalThis.hatiQuiet?.('views/home:hmMapData (1)', _); m={}; }
     const codes=Object.keys(m).sort();
     left={ n:codes.reduce((a,k)=>a+m[k],0), codes };
   }
@@ -891,7 +892,7 @@ function hmMapData(sl){
   const winDays=(typeof RENEWAL_WINDOW_DAYS==='number')?RENEWAL_WINDOW_DAYS:90;
   const win={ d:winDays, n:0, v:0, ids:[] };
   for(const c of cs){
-    let w=null; try{ w=(typeof renewalWindow==='function')?renewalWindow(c):null; }catch(_){ w=null; }
+    let w=null; try{ w=(typeof renewalWindow==='function')?renewalWindow(c):null; }catch(_){ globalThis.hatiQuiet?.('views/home:hmMapData (2)', _); w=null; }
     if(!w || !w.expiry) continue;
     const ed=w.expiresDays; if(ed==null || isNaN(ed) || ed<0) continue;
     const e=new Date(String(w.expiry)+'T00:00:00'); if(isNaN(e.getTime())) continue;
@@ -902,9 +903,9 @@ function hmMapData(sl){
     if(money){ const h=(typeof fxCounted==='function')?fxCounted(c):{ v:Number(c.value||0), missing:false };
       v=(h&&!h.missing)?(h.v||0):0; }
     const M=months[i];
-    M[pile].n++; M[pile].v+=v; M[pile].ids.push(c.id);
-    M.n++; M.v+=v; M.ids.push(c.id);
-    if(ed<=winDays){ win.n++; win.v+=v; win.ids.push(c.id); }
+    M[pile].n++; M[pile].v = fxPlus(M[pile].v, v); M[pile].ids.push(c.id);
+    M.n++; M.v = fxPlus(M.v, v); M.ids.push(c.id);
+    if(ed<=winDays){ win.n++; win.v = fxPlus(win.v, v); win.ids.push(c.id); }
   }
   /* WHERE THE WINDOW SITS, as a column and a fraction of it — today to today
      plus ninety days, measured in days, never rounded to whole months. */
@@ -943,7 +944,7 @@ function hmMapData(sl){
   let hurt=null;
   if(typeof exposureData==='function'){
     try{ const e=exposureData(); const r=((e&&e.rows)||[]).find(x=>x.k===e.lead)||null;
-      hurt=r?{ k:r.k, title:String(r.title||''), n:r.n||0, v:money?r.value:null, ids:(r.ids||[]).slice() }:{ k:null, n:0, ids:[] }; }catch(_){ hurt=null; }
+      hurt=r?{ k:r.k, title:String(r.title||''), n:r.n||0, v:money?r.value:null, ids:(r.ids||[]).slice() }:{ k:null, n:0, ids:[] }; }catch(_){ globalThis.hatiQuiet?.('views/home:hmMapData (3)', _); hurt=null; }
   }
   const owed = S.owedW || (typeof hmOwed==='function' ? hmOwed(cs, money) : { n:0, late:0, sum:0, left:0, canMoney:false });
   /* TURNAROUND IS THE TILE'S OWN AVERAGE, and its door opens exactly the
@@ -1006,7 +1007,7 @@ function hmMapInnerHtml(d, mode){
   const val=p=>byV?(p.v||0):p.n;
   const max=Math.max(0,...d.months.map(val));
   const any=d.months.some(M=>M.n>0);
-  const mName=(M,opt)=>{ try{ return new Date(M.y,M.m,1).toLocaleDateString(langLocale(),opt); }catch(_){ return ''; } };
+  const mName=(M,opt)=>{ try{ return new Date(M.y,M.m,1).toLocaleDateString(langLocale(),opt); }catch(_){ globalThis.hatiQuiet?.('views/home:mName', _); return ''; } };
   /* A PLACE ON THE PLOT, as CSS: twelve columns with a gap between each, so a
      point a fraction of the way into column i sits i gaps and i + f column
      widths from the left edge. Written with the gap as a token, so the plot's
@@ -1091,7 +1092,7 @@ function hmMapWire(el, d){
       hmSetMeasure(m);
       el.setAttribute('data-measure',m);
       el.innerHTML=hmMapInnerHtml(d,m);
-      const back=el.querySelector(`[data-hm-measure="${m}"]`); if(back) try{ back.focus({preventScroll:true}); }catch(_){}
+      const back=el.querySelector(`[data-hm-measure="${m}"]`); if(back) try{ back.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/home:hmMapWire (1)', _);}
       return;
     }
     const b=e.target.closest && e.target.closest('[data-hm-map]');
@@ -1113,7 +1114,7 @@ function hmMapWire(el, d){
        register's one door, and it puts the seat back and clears them all. */
     if(kind==='stage'){ if(window.regGoFiltered) regGoFiltered({ stage:arg }); return; }
     if(kind==='month'){ const M=d.months[Number(arg)]; if(!M) return;
-      let name=''; try{ name=new Date(M.y,M.m,1).toLocaleDateString(langLocale(),{month:'long',year:'numeric'}); }catch(_){}
+      let name=''; try{ name=new Date(M.y,M.m,1).toLocaleDateString(langLocale(),{month:'long',year:'numeric'}); }catch(_){ globalThis.hatiQuiet?.('views/home:hmMapWire (2)', _);}
       only(M.ids,i18t('home_map_ending_in',{month:name})); return; }
     if(kind==='window'){ only(d.win.ids,i18t('home_map_window_label',{d:d.win.d})); return; }
     /* Insights is gone (29 Oct 2026): the line opens the contracts it counts, on Contracts */
@@ -1482,7 +1483,7 @@ function hmDecisionItems(S, deskRows){
        worked out; a colleague typed this one, so it is the only one that can
        be wrong, and the row stays quiet until it is actually late. */
     ...(window.negoNotesForMe ? (cs||[]).map(c=>{
-      let mine=[]; try{ mine=negoNotesForMe(c, me)||[]; }catch(_){ mine=[]; }
+      let mine=[]; try{ mine=negoNotesForMe(c, me)||[]; }catch(_){ globalThis.hatiQuiet?.('views/home:hmDecisionItems (1)', _); mine=[]; }
       if(!mine.length) return null;
       const d=hmNoteDue(mine);
       return { kind:'note', cid:c.id, urgent:d.late,
@@ -1505,7 +1506,7 @@ function hmDecisionItems(S, deskRows){
        two halves — a suggestion is waiting on the lead OR on its author, never
        both, which is the rule deskSuggestionsFor keeps in its own words. */
     ...(window.deskSuggestionsFor ? (cs||[]).map(c=>{
-      let mine=[]; try{ mine=deskSuggestionsFor(c, me)||[]; }catch(_){ mine=[]; }
+      let mine=[]; try{ mine=deskSuggestionsFor(c, me)||[]; }catch(_){ globalThis.hatiQuiet?.('views/home:hmDecisionItems (2)', _); mine=[]; }
       if(!mine.length) return null;
       const g=(window.deskSuggestion?deskSuggestion(mine[0]):null)||{};
       return { kind:'suggest', cid:c.id, urgent:false,
@@ -1601,7 +1602,7 @@ function needsYouOf(c){
   if(hit && hit.who === who) return hit.out.slice();
   const one=[c];
   const out=[];
-  const take=fn=>{ try{ fn(); }catch(_){ /* a missing source adds nothing */ } };
+  const take=fn=>{ try{ fn(); }catch(_){ globalThis.hatiQuiet?.('views/home:take', _); /* a missing source adds nothing */ } };
   take(()=>(window.deskStaleInboxFor&&!(window.negoMayAnswer&&!negoMayAnswer(c, me))?deskStaleInboxFor(one, me):[]).forEach(x=>{ const s=x.stale||{};
     out.push({ kind:'quiet', urgent:true, n:s.n||0, since:s.since||null }); }));
   take(()=>(window.reviewInboxFor?reviewInboxFor(one, me):[]).forEach(x=>{ const rv=x.rv||{};
@@ -1749,8 +1750,8 @@ function needsYouGo(kind, id){
      DOES (owner, 15 Oct 2026: "go with your suggestions" — the checklist's row
      still opened the Approvals page, so one ask had two landings): Jambo's face
      beside that contract's paper, through the walls; the phone its own tab. */
-  if(kind==='approval'){ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){} } return true; }
-  if(kind==='refused'){ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){} } return true; }
+  if(kind==='approval'){ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){ globalThis.hatiQuiet?.('views/home:needsYouGo (1)', _);} } return true; }
+  if(kind==='refused'){ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){ globalThis.hatiQuiet?.('views/home:needsYouGo (2)', _);} } return true; }
   /* DETAILS ARE FILLED IN BESIDE THE PAPER (the one-page Home plan, stage 2;
      owner, 14 Oct 2026): Home's Document, Jambo's panel on Fill in. The phone
      lands on its own Details page (pdOpenOnHome's phone branch). */
@@ -1775,17 +1776,17 @@ function needsYouGo(kind, id){
      opens and spent by the Overview when it paints — roomReadOnArrival says
      why it is not started here. Every home that presses this door inherits it:
      the checklist's Decide, Home's renewal row and the bell's renewal rows. */
-  if(kind==='renewal' && window.roomReadOnArrival) try{ roomReadOnArrival(c.id); }catch(_){}
+  if(kind==='renewal' && window.roomReadOnArrival) try{ roomReadOnArrival(c.id); }catch(_){ globalThis.hatiQuiet?.('views/home:needsYouGo (3)', _);}
   /* SIGNING IS BESIDE THE PAPER (the one-page Home plan, stage 5): Jambo's
      Before you sign face on Home, without the room drawn on the way */
   if(kind==='sign' && window.roomOpenAt){ roomOpenAt(c.id,'sign'); return true; }
   /* A COPY THAT DID NOT GO OUT is sent again from the receipt, which is the
      same face once signed: Before you sign beside the paper (flag D) */
-  if(kind==='copies'){ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){} } return true; }
+  if(kind==='copies'){ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){ globalThis.hatiQuiet?.('views/home:needsYouGo (4)', _);} } return true; }
   /* FOUND PROMISES ARE CONFIRMED AT THE REVIEW DESK (flag E): the week list's
      own Review door, on the list the arrival read holds — nothing pre-ticked,
      no new reading paid for while any waits */
-  if(kind==='promises' && window.runFindObligations){ runFindObligations(c); return true; }
+  if(kind==='promises' && window.runFindObligations){ Promise.resolve(runFindObligations(c)).catch(err => globalThis.hatiQuiet?.('views/home:needsYouGo (5)', err)); return true; }
   /* ---- THE ROOM IS RETIRED (the overnight work order, step 8; owner's "Go",
      14 Oct 2026) ---- a renewal is decided on the Overview's own renewal
      card, which is the contract strip's Details page on Home's Board now
@@ -1799,17 +1800,17 @@ function needsYouGo(kind, id){
     return true;
   }
   if(kind==='note' && window.pdOpenOnHome && !(window.innerWidth&&window.innerWidth<768) && pdOpenOnHome(c.id,'plain')){
-    if(window.openNotesPanel) try{ openNotesPanel(c.id,null,{force:true}); }catch(_){}
+    if(window.openNotesPanel) try{ openNotesPanel(c.id,null,{force:true}); }catch(_){ globalThis.hatiQuiet?.('views/home:needsYouGo (6)', _);}
     return true;
   }
   openWorkspace(c.id);
   /* A GIVEN NOTE IS ANSWERED IN THE DRAWER IT LIVES IN — the same door the
      note's own count presses, so there is one way to reach a note. */
-  if(kind==='note'){ if(window.openNotesPanel) try{ openNotesPanel(c.id,null,{force:true}); }catch(_){} return true; }
-  if(kind==='sign'){ if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){} return true; }
-  if(kind==='details'){ if(window.roomGoTab) try{ roomGoTab(getContract(c.id)||c,'details'); }catch(_){} return true; }
-  if(kind==='renewal'){ if(window.roomGoTab) try{ roomGoTab(c,'terms'); }catch(_){} return true; }
-  if(kind==='join'){ if(window.openDeskSheet) try{ openDeskSheet(c); }catch(_){} }
+  if(kind==='note'){ if(window.openNotesPanel) try{ openNotesPanel(c.id,null,{force:true}); }catch(_){ globalThis.hatiQuiet?.('views/home:needsYouGo (7)', _);} return true; }
+  if(kind==='sign'){ if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){ globalThis.hatiQuiet?.('views/home:needsYouGo (8)', _);} return true; }
+  if(kind==='details'){ if(window.roomGoTab) try{ roomGoTab(getContract(c.id)||c,'details'); }catch(_){ globalThis.hatiQuiet?.('views/home:needsYouGo (9)', _);} return true; }
+  if(kind==='renewal'){ if(window.roomGoTab) try{ roomGoTab(c,'terms'); }catch(_){ globalThis.hatiQuiet?.('views/home:needsYouGo (10)', _);} return true; }
+  if(kind==='join'){ if(window.openDeskSheet) try{ openDeskSheet(c); }catch(_){ globalThis.hatiQuiet?.('views/home:needsYouGo (11)', _);} }
   return true;
 }
 
@@ -2002,7 +2003,7 @@ function renderDashboard(){
      suite. The ES-module rule this codebase already states. */
   const todayLine=[esc((window.FIRST_PARTY)||''), REGION_LABEL2[state.region]||REGION_LABEL2.KE,
     (()=>{ try{ return new Date().toLocaleDateString(langLocale(),{day:'numeric',month:'long',year:'numeric'}); }
-           catch(e){ return ''; } })()].filter(Boolean).join(' · ');
+           catch(e){ globalThis.hatiQuiet?.('views/home:renderDashboard (1)', e); return ''; } })()].filter(Boolean).join(' · ');
 
   const agentsSection=hmAgentsCardHtml();
 
@@ -2131,7 +2132,7 @@ function renderDashboard(){
   // Decisions due opens on arrival; closing it is remembered, so the preference
   // belongs to the reader rather than being re-imposed on every render.
   document.querySelector('.dd-card')?.addEventListener('toggle',e=>{
-    try{ lsSet(ddOpenKey(), !!e.currentTarget.open); }catch(_){}
+    try{ lsSet(ddOpenKey(), !!e.currentTarget.open); }catch(_){ globalThis.hatiQuiet?.('views/home:renderDashboard (2)', _);}
   });
   if(window.wireEmailSetupBanner) wireEmailSetupBanner();
   /* ---- PREPARED BY COPILOT'S PRESSES ----

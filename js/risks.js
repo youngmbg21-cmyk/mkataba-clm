@@ -157,7 +157,7 @@ function _rkKind(text){
   const t = String(text || '').trim();
   if (!t) return null;
   let k = null;
-  try{ k = (typeof clauseKind === 'function') ? clauseKind({ title: t }) : null; }catch(_){ k = null; }
+  try{ k = (typeof clauseKind === 'function') ? clauseKind({ title: t }) : null; }catch(_){ globalThis.hatiQuiet?.('risks:_rkKind', _); k = null; }
   if (k) return k;
   const hit = RK_TOPICS.find(x => x.re.test(t));
   return hit ? hit.key : null;
@@ -242,7 +242,7 @@ function riskItemsOf(c){
     take({ key, src, sev, title: name || w.say, say: name ? w.say : '', why: w.why || '', fix: '', quote: w.quote || '',
       missing: false, anchor: '', dismissed: st.dismissed.includes(key) });
   });
-  try{ if (typeof docXrayBriefWatch === 'function') brief('brief', docXrayBriefWatch(c), 'med'); }catch(_){}
+  try{ if (typeof docXrayBriefWatch === 'function') brief('brief', docXrayBriefWatch(c), 'med'); }catch(_){ globalThis.hatiQuiet?.('risks:riskItemsOf (1)', _);}
   /* A RISK A PERSON MARKED on the Paper (caRiskMark, 7 Oct 2026): their own
      words are the title, the highlighted passage the quote. */
   const marked = c.risks && Array.isArray(c.risks.marked) ? c.risks.marked : [];
@@ -250,7 +250,7 @@ function riskItemsOf(c){
     const key = riskKeyOf('mine', m.title + '|' + (m.quote || ''));
     take({ key, src: 'mine', sev: 'med', title: String(m.title), say: String(m.title), why: '', fix: '', quote: String(m.quote || ''),
       missing: false, anchor: '', dismissed: st.dismissed.includes(key) }); });
-  try{ if (typeof docXrayBriefOdd === 'function') brief('odd', docXrayBriefOdd(c), 'low'); }catch(_){}
+  try{ if (typeof docXrayBriefOdd === 'function') brief('odd', docXrayBriefOdd(c), 'low'); }catch(_){ globalThis.hatiQuiet?.('risks:riskItemsOf (2)', _);}
   const live = new Set((Array.isArray(c.changes) ? c.changes : [])
     .filter(x => x && !x.withdrawn).map(x => String(x.id)));
   const ctx = _rkCoverCtx(c);
@@ -312,7 +312,7 @@ const _rk = { showDismissed: {}, showCovered: {}, opts: null, walk: null, words:
    carries becomes a new clause, after the last clause ahead of the signatures
    — the playbook's own rule for a new clause. */
 function _rkClauses(c){
-  try{ return (typeof negoClauseList === 'function') ? (negoClauseList(c) || []) : []; }catch(_){ return []; }
+  try{ return (typeof negoClauseList === 'function') ? (negoClauseList(c) || []) : []; }catch(_){ globalThis.hatiQuiet?.('risks:_rkClauses', _); return []; }
 }
 /* THE SIGNATURES BEGIN HERE: a clause whose heading is Signatures, Execution,
    Signed by or In witness, or whose words are the execution block. Nothing new
@@ -366,10 +366,10 @@ function riskClauseOf(c, it){
   const kind = _rkKind(_rkTopicText(it));
   const cat = (kind && typeof clauseKindByKey === 'function' && clauseKindByKey(kind)) ? clauseKindByKey(kind).category : '';
   let cl = null;
-  if (it.quote && typeof rlPbFindClause === 'function'){ try{ cl = rlPbFindClause(c, it.quote, cat); }catch(_){ cl = null; } }
+  if (it.quote && typeof rlPbFindClause === 'function'){ try{ cl = rlPbFindClause(c, it.quote, cat); }catch(_){ globalThis.hatiQuiet?.('risks:riskClauseOf (1)', _); cl = null; } }
   if (!(cl && cl.clauseId)) cl = _rkAnchorClause(c, it.anchor);
   if (!(cl && cl.clauseId) && kind){
-    cl = _rkClauses(c).find(x => { try{ return !_rkIsSigning(x) && _rkKind(x.title || x.headingText) === kind; }catch(_){ return false; } }) || null;
+    cl = _rkClauses(c).find(x => { try{ return !_rkIsSigning(x) && _rkKind(x.title || x.headingText) === kind; }catch(_){ globalThis.hatiQuiet?.('risks:riskClauseOf (2)', _); return false; } }) || null;
   }
   return (cl && cl.clauseId) ? cl : null;
 }
@@ -389,7 +389,7 @@ function _rkAnchorClause(c, anchor){
   const a = String(anchor || '');
   if (!/^(c\d+|s-[a-z]+)$/.test(a) || typeof templateClauseTitles !== 'function') return null;
   let titles = null;
-  try{ titles = templateClauseTitles(c); }catch(_){ titles = null; }
+  try{ titles = templateClauseTitles(c); }catch(_){ globalThis.hatiQuiet?.('risks:_rkAnchorClause', _); titles = null; }
   const want = _rkHeadNorm(titles && titles[a]);
   if (!want) return null;
   return _rkClauses(c).find(x => !_rkIsSigning(x) && _rkHeadNorm(x.title || x.headingText) === want) || null;
@@ -418,7 +418,7 @@ function riskNote(c, key){
   const it = riskItemsOf(c).find(x => x.key === key);
   if (!it || !c) return false;
   let cl = null;
-  if (it.quote && typeof rlPbFindClause === 'function'){ try{ cl = rlPbFindClause(c, it.quote, ''); }catch(_){ cl = null; } }
+  if (it.quote && typeof rlPbFindClause === 'function'){ try{ cl = rlPbFindClause(c, it.quote, ''); }catch(_){ globalThis.hatiQuiet?.('risks:riskNote', _); cl = null; } }
   if (cl && cl.clauseId && typeof rlNoteFromSelection === 'function'){
     if (rlNoteFromSelection(c, { clauseId: cl.clauseId, quote: it.quote })) return true;
   }
@@ -469,7 +469,7 @@ function _rkEditorOpen(c, key, t){
   if (t.choose){ w.choose[key] = true; w.picked[key] = false; _rkForget(key); }
   w.key = key; w.isNew = !!t.newClause; w.clauseId = t.newClause ? String(window.CE_NEW_ID || 'cl_ce_new') : t.clauseId;
   w.label = t.label || ''; w.done = false;
-  try{ if (typeof clauseEditorOpen === 'function' && clauseEditorOpen() && typeof rlCloseClauseEditor === 'function') rlCloseClauseEditor(); }catch(_){}
+  try{ if (typeof clauseEditorOpen === 'function' && clauseEditorOpen() && typeof rlCloseClauseEditor === 'function') rlCloseClauseEditor(); }catch(_){ globalThis.hatiQuiet?.('risks:_rkEditorOpen', _);}
   if (typeof rlOpenClauseEditor !== 'function') return false;
   if (t.newClause) return rlOpenClauseEditor(c, null, { tab: 'risks', risk: key, newClause: { afterClauseId: t.afterClauseId, heading: t.heading } });
   return rlOpenClauseEditor(c, t.clauseId, { tab: 'risks', risk: key, ...(t.changeId ? { changeId: t.changeId } : {}) });
@@ -546,7 +546,7 @@ function riskFiled(c, key, ch){
   const w = _rkWalkOf(c); if (w && !w.saved.includes(key)) w.saved.push(key);
   /* the column behind the window learns where the row came from now, not at
      the next repaint */
-  try{ rkRepaintAll(c); }catch(_){}
+  try{ rkRepaintAll(c); }catch(_){ globalThis.hatiQuiet?.('risks:riskFiled', _);}
 }
 /* PROVENANCE, NEVER A REASON — the same words the card's filing writes. */
 const riskProvenance = it => 'Jambo — Risk scan: ' + _rkTopicText(it).slice(0, 200);
@@ -556,7 +556,7 @@ const riskProvenance = it => 'Jambo — Risk scan: ' + _rkTopicText(it).slice(0,
 function riskSecondRedline(c, clauseId){
   if (!c || !clauseId) return null;
   let round = null;
-  try{ round = (typeof negoRound === 'function') ? negoRound(c) : null; }catch(_){ round = null; }
+  try{ round = (typeof negoRound === 'function') ? negoRound(c) : null; }catch(_){ globalThis.hatiQuiet?.('risks:riskSecondRedline', _); round = null; }
   return (Array.isArray(c.changes) ? c.changes : []).find(x => x && String(x.clauseId) === String(clauseId)
     && x.authorSide === 'owner' && !x.withdrawn && !['superseded', 'rejected'].includes(String(x.status))
     && !(x.status === 'pending' && (round == null || x.roundN === round))) || null;
@@ -619,7 +619,7 @@ function riskEditorArrive(c, key){
     }
     return;
   }
-  riskEditorDraft(c, key, '');
+  Promise.resolve(riskEditorDraft(c, key, '')).catch(err => globalThis.hatiQuiet?.('risks:riskEditorArrive', err));
 }
 /* "WHICH CLAUSE IS THIS ABOUT?" ANSWERED: `chg:<id>` opens the window on that
    clause (on top of our own pending redline there); a clause id is the place a
@@ -645,7 +645,7 @@ function riskWherePick(c, value){
   if (w.isNew && typeof ceSetNewPlace === 'function'){
     pick();
     ceSetNewPlace(v);
-    if (first){ _rkForget(key); riskEditorDraft(c, key, ''); }
+    if (first){ _rkForget(key); Promise.resolve(riskEditorDraft(c, key, '')).catch(err => globalThis.hatiQuiet?.('risks:riskWherePick', err)); }
     return true;
   }
   return reopen({ newClause: true, afterClauseId: v, heading: _rkHeadingFrom(it), label: _rkHeadingFrom(it), clauseId: '', changeId: null });
@@ -750,10 +750,10 @@ function riskWalkPress(c, act, typed){
   if (act === 'send'){
     const said = String(typed || '').trim();
     if (!said) return;
-    riskEditorDraft(c, w.key, said); return;
+    Promise.resolve(riskEditorDraft(c, w.key, said)).catch(err => globalThis.hatiQuiet?.('risks:riskWalkPress (1)', err)); return;
   }
   const k = String(act).replace(/^ask-/, '');
-  if (RK_ASKS[k]) riskEditorDraft(c, w.key, RK_ASKS[k]);
+  if (RK_ASKS[k]) Promise.resolve(riskEditorDraft(c, w.key, RK_ASKS[k])).catch(err => globalThis.hatiQuiet?.('risks:riskWalkPress (2)', err));
 }
 
 /* ================= WHO MAY ACT HERE =================
@@ -764,14 +764,14 @@ function riskWalkPress(c, act, typed){
 function riskMayAct(c, opts = {}){
   if (!c) return false;
   if (opts.side === 'counterparty' || opts.preview || opts.readonly) return false;
-  try{ const p = window.PORTAL_MODE; if (typeof p === 'function' ? p() : p) return false; }catch(_){}
+  try{ const p = window.PORTAL_MODE; if (typeof p === 'function' ? p() : p) return false; }catch(_){ globalThis.hatiQuiet?.('risks:riskMayAct (1)', _);}
   if (typeof canEdit === 'function' && !canEdit()) return false;
   if (typeof negoWordingFrozen === 'function' ? negoWordingFrozen(c) : (typeof negoExecuted === 'function' && negoExecuted(c))) return false;
   /* WHO MAY REDLINE, not who may send: a desk contributor proposes (the
      funnel stamps it a suggestion for the lead), a reviewer narrowed to the
      asks in front of them does not start new ones. */
-  try{ if (typeof deskMayRedline === 'function' && !deskMayRedline(c)) return false; }catch(_){}
-  try{ if (typeof reviewActorIsHeld === 'function' && reviewActorIsHeld(c)) return false; }catch(_){}
+  try{ if (typeof deskMayRedline === 'function' && !deskMayRedline(c)) return false; }catch(_){ globalThis.hatiQuiet?.('risks:riskMayAct (2)', _);}
+  try{ if (typeof reviewActorIsHeld === 'function' && reviewActorIsHeld(c)) return false; }catch(_){ globalThis.hatiQuiet?.('risks:riskMayAct (3)', _);}
   return true;
 }
 
@@ -928,7 +928,7 @@ function rlRisksPileHtml(c, opts = {}){
   if (!riskMayAct(c, opts)) return '';
   /* A READING IS NOT A WORKING POSTURE: the Negotiate page's "proposed" or
      "agreed" reading draws no list, as it draws no verbs. */
-  try{ if (typeof rlReadOnlyReading === 'function' && rlReadOnlyReading()) return ''; }catch(_){}
+  try{ if (typeof rlReadOnlyReading === 'function' && rlReadOnlyReading()) return ''; }catch(_){ globalThis.hatiQuiet?.('risks:rlRisksPileHtml', _);}
   _rk.opts = { side: opts.side, preview: opts.preview, readonly: opts.readonly };
   const all = riskItemsOf(c);
   const open = all.filter(it => !it.dismissed && !it.drafted && !it.covered);
@@ -1099,7 +1099,7 @@ function riskGoClause(c, key){
   const row = document.querySelector('#rl-risks [data-rk-key="' + q(key) + '"]');
   if (row) row.classList.add('is-linked');
   let found = false;
-  if (it.quote && typeof scrollToQuote === 'function'){ try{ found = !!scrollToQuote(it.quote, { root: el }); }catch(_){ found = false; } }
+  if (it.quote && typeof scrollToQuote === 'function'){ try{ found = !!scrollToQuote(it.quote, { root: el }); }catch(_){ globalThis.hatiQuiet?.('risks:riskGoClause', _); found = false; } }
   if (!found && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   return true;
 }

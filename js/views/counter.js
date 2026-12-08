@@ -32,7 +32,7 @@ const _cnTn = (k, n, v) => (typeof i18tn === 'function') ? i18tn(k, n, v) : k;
 
 /* The Counter and the tabs are the computer's; below 768 the phone draws its own. */
 function deskShellOn(){
-  try { return !(typeof window.mPhone === 'function' && window.mPhone()); } catch (_){ return true; }
+  try { return !(typeof window.mPhone === 'function' && window.mPhone()); } catch (_){ globalThis.hatiQuiet?.('views/counter:deskShellOn', _); return true; }
 }
 
 /* ---------------- HOME, RECENT AND BACK, IN THE TOP BAR ----------------
@@ -48,14 +48,14 @@ const DK_KEY = 'hati.v1.deskTabs';
 const DK_RECENT = 6;   // pages Recent keeps; the seventh drops the oldest
 let _dkMenuOpen = false;
 function dkWho(){ const me = (typeof currentUser === 'function') ? currentUser() : null; return String((me && me.id) || 'me'); }
-function dkAll(){ try { const v = JSON.parse(localStorage.getItem(DK_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (_){ return {}; } }
+function dkAll(){ try { const v = JSON.parse(localStorage.getItem(DK_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (_){ globalThis.hatiQuiet?.('views/counter:dkAll', _); return {}; } }
 function dkTabs(){ const t = dkAll()[dkWho()]; return Array.isArray(t) ? t.filter(x => x && typeof x.k === 'string') : []; }
 function dkSave(L){
   try {
     const all = dkAll();
     all[dkWho()] = L.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, DK_RECENT);
     localStorage.setItem(DK_KEY, JSON.stringify(all));
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/counter:dkSave', _);}
 }
 /* Which page the reader is on: a face of Home, a contract on Home's paper,
    or any other page. Home itself is never a Recent row (it is the first). */
@@ -63,20 +63,20 @@ const DK_HOME_FACE = { board: 'home:board', calendar: 'home:calendar', explorer:
 /* THE BOARD IS HOME (owner, 10 Nov 2026: "Home page should be removed / deleted"): the trail's and Recent's 'home' is the
    Board's face, and the HaTi mark and Recent's first row go there (deskGoCounter keeps its name for its callers) */
 const DK_HOME_KEY = 'home:board';
-function dkHomeHere(){ try { return deskKeyNow() === DK_HOME_KEY; } catch (_){ return false; } }
+function dkHomeHere(){ try { return deskKeyNow() === DK_HOME_KEY; } catch (_){ globalThis.hatiQuiet?.('views/counter:dkHomeHere', _); return false; } }
 /* THE SEND SCREEN AS A PAGE IS IN FRONT (round 11's gaps, 18 Oct 2026: the
    drawing's desk tab "Send · MK-0382"; since the SAP way's bar it is the
    page's name in the bar): named while it is open, never kept in Recent nor
    on the trail ‹ walks — it goes when the screen goes, and ‹ is the paper */
 const DK_SEND = 'send:';
-function dkSendNow(){ try { const id = (typeof window.pdSendFor === 'function') ? window.pdSendFor() : null; return id ? DK_SEND + id : null; } catch (_){ return null; } }
+function dkSendNow(){ try { const id = (typeof window.pdSendFor === 'function') ? window.pdSendFor() : null; return id ? DK_SEND + id : null; } catch (_){ globalThis.hatiQuiet?.('views/counter:dkSendNow', _); return null; } }
 /* a press on another page, or Home, puts the send screen away first — but
    not the paper the waiting letter stands over: going to it is not leaving */
-function dkSendWaiting(){ try { return typeof window.pdSendIsWaiting === 'function' && !!window.pdSendIsWaiting(); } catch (_){ return false; } }
+function dkSendWaiting(){ try { return typeof window.pdSendIsWaiting === 'function' && !!window.pdSendIsWaiting(); } catch (_){ globalThis.hatiQuiet?.('views/counter:dkSendWaiting', _); return false; } }
 function dkLeaveSend(k){
   const now = dkSendNow(); if (!now || k === now) return;
   if (dkSendWaiting() && k === 'c:' + now.slice(DK_SEND.length)) return;
-  if (typeof closeModal === 'function') try { closeModal(); } catch (_){}
+  if (typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/counter:dkLeaveSend', _);}
 }
 /* the same, through the screen's own guard (a typed note asks first, 22 Oct 2026): true while that question
    is up, and `go` runs once the screen has closed */
@@ -84,7 +84,7 @@ function dkLeaveSendThen(k, go){
   const now = dkSendNow(); if (!now || k === now) return false;
   if (dkSendWaiting() && k === 'c:' + now.slice(DK_SEND.length)) return false;
   if (typeof window.closeModalGuarded !== 'function'){ dkLeaveSend(k); return false; }
-  Promise.resolve(window.closeModalGuarded()).then(ok => { if (ok !== false && !dkSendNow()) go(); });
+  Promise.resolve(window.closeModalGuarded()).then(ok => { if (ok !== false && !dkSendNow()) go(); }).catch(err => globalThis.hatiQuiet?.('views/counter:dkLeaveSendThen', err));
   return true;
 }
 /* A PAGE IN FRONT GOES BEFORE THE BAR MOVES (owner, 20 Oct 2026: New agreement
@@ -95,7 +95,7 @@ function dkLeaveSendThen(k, go){
 function dkPageUp(){ return typeof document !== 'undefined' && !dkSendNow() && !!document.querySelector('#modal-root [data-dlg-page], #modal-under [data-dlg-page]'); }
 function dkLeavePageThen(go){
   if (!dkPageUp() || typeof window.closeModalGuarded !== 'function') return false;
-  Promise.resolve(window.closeModalGuarded()).then(ok => { if (ok !== false && !dkPageUp()) go(); });
+  Promise.resolve(window.closeModalGuarded()).then(ok => { if (ok !== false && !dkPageUp()) go(); }).catch(err => globalThis.hatiQuiet?.('views/counter:dkLeavePageThen', err));
   return true;
 }
 function deskKeyNow(){
@@ -147,18 +147,18 @@ function dkMidReopen(k){
   /* the contract's paper first (from Settings or a list it has to arrive), then the page over it by its own door;
      reopened by Back, its way back is the trail's, never the page it was first opened from (both bounded) */
   const onPaper = () => { try { const pc = typeof window.pdContract === 'function' ? window.pdContract() : null;
-    return !!(pc && String(pc.id) === s.id && typeof window.pdOnPaper === 'function' && window.pdOnPaper()); } catch (_){ return false; } };
+    return !!(pc && String(pc.id) === s.id && typeof window.pdOnPaper === 'function' && window.pdOnPaper()); } catch (_){ globalThis.hatiQuiet?.('views/counter:onPaper', _); return false; } };
   let n = 0, opened = false;
   const step = () => {
     if (!opened){
       if (!onPaper()){ if (++n < DK_MID_TRIES){ setTimeout(step, 100); return; } }
       opened = true; n = 0;
-      try { DK_MID_OPEN[s.kind](s.id); } catch (_){}
+      try { DK_MID_OPEN[s.kind](s.id); } catch (_){ globalThis.hatiQuiet?.('views/counter:step (1)', _);}
     }
     if (typeof window.pdMidKeyNow === 'function' && window.pdMidKeyNow() === want){ if (typeof window.pdMidFromClear === 'function') window.pdMidFromClear(); return; }
     if (++n < DK_MID_TRIES) setTimeout(step, 100);
   };
-  if (!onPaper() && typeof window.pdOpenOnHome === 'function') try { window.pdOpenOnHome(s.id, 'copilot'); } catch (_){}
+  if (!onPaper() && typeof window.pdOpenOnHome === 'function') try { window.pdOpenOnHome(s.id, 'copilot'); } catch (_){ globalThis.hatiQuiet?.('views/counter:dkMidReopen', _);}
   step();
   return true;
 }
@@ -184,7 +184,7 @@ function deskTabLabel(k){
   }
   if (k.startsWith('v:')){
     const v = k.slice(2); if (DK_VIEW_WORD[v]) return _cnT(DK_VIEW_WORD[v]);
-    try { return (typeof shellTitleFor === 'function' && shellTitleFor(v)) || ''; } catch (_){ return ''; }
+    try { return (typeof shellTitleFor === 'function' && shellTitleFor(v)) || ''; } catch (_){ globalThis.hatiQuiet?.('views/counter:deskTabLabel', _); return ''; }
   }
   return '';
 }
@@ -226,7 +226,7 @@ function dkHistPush(k){
     const st = history.state;
     if (st && st.hati === k && st.n === _dkTrail.length) return;
     history.pushState({ hati: k, n: _dkTrail.length }, '');
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/counter:dkHistPush', _);}
 }
 /* the bar's ‹ walked the trail back: the browser's place follows, so its Back is never a dead press */
 let _dkHistQuiet = false;
@@ -236,7 +236,7 @@ function dkHistSync(){
     if (!st || !st.hati) return;
     const d = _dkTrail.length - (Number(st.n) || 0);
     if (d < 0 && typeof history.go === 'function'){ _dkHistQuiet = true; history.go(d); }
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/counter:dkHistSync', _);}
 }
 function dkHistPop(e){
   if (_dkHistQuiet){ _dkHistQuiet = false; return; }
@@ -249,16 +249,16 @@ function dkHistPop(e){
     /* After the current task (green-up, 30 Nov 2026): a caller that set the hash and opens it itself (the page's
        own links, the checks) acts first and clears it; only a fragment still standing is opened here — one door, once. */
     setTimeout(() => {
-      try { if (String(location.hash || '').length > 1 && typeof window.openFromHash === 'function') window.openFromHash(); } catch (_){}
+      try { if (String(location.hash || '').length > 1 && typeof window.openFromHash === 'function') window.openFromHash(); } catch (_){ globalThis.hatiQuiet?.('views/counter:dkHistPop (1)', _);}
     }, 0);
     return;
   }
   const n = (st && st.hati) ? Number(st.n) || 0 : 0;
   if (n >= _dkTrail.length) return;
   const before = _dkTrail.length, last = _dkTrail[_dkTrail.length - 1];
-  let went = false; try { went = !!deskGoBack(); } catch (_){ went = false; }
+  let went = false; try { went = !!deskGoBack(); } catch (_){ globalThis.hatiQuiet?.('views/counter:dkHistPop (2)', _); went = false; }
   if (!went) return;
-  setTimeout(() => { if (_dkTrail.length >= before && _dkTrail[_dkTrail.length - 1] === last){ try { history.pushState({ hati: last, n: _dkTrail.length }, ''); } catch (_){} } }, DK_SETTLE_MS + 60);
+  setTimeout(() => { if (_dkTrail.length >= before && _dkTrail[_dkTrail.length - 1] === last){ try { history.pushState({ hati: last, n: _dkTrail.length }, ''); } catch (_){ globalThis.hatiQuiet?.('views/counter:dkHistPop (3)', _);} } }, DK_SETTLE_MS + 60);
 }
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('popstate', dkHistPop);
 function deskBackTarget(){
@@ -364,7 +364,7 @@ let _dkNoteT = 0;
 function deskTabsSync(){
   if (!deskShellOn()) return;
   /* a page standing in the middle belongs to the page that opened it (the middle, 21 Oct 2026) */
-  if (typeof window.pdMidStale === 'function') try { window.pdMidStale(); } catch (_){}
+  if (typeof window.pdMidStale === 'function') try { window.pdMidStale(); } catch (_){ globalThis.hatiQuiet?.('views/counter:deskTabsSync (1)', _);}
   deskBarPaint();
   clearTimeout(_dkNoteT);
   _dkNoteT = setTimeout(() => {
@@ -383,7 +383,7 @@ function deskTabsSync(){
     if (!(k && k.startsWith(DK_SEND))){
       const nk = deskTrailKeyNow(k) || (dkHomeHere() ? 'home' : null);
       /* the panel's face the page arrived with (deskStepBack) */
-      if (nk && _dkTrail[_dkTrail.length - 1] !== nk){ let tb = null; try { const t = typeof window.pdTrail === 'function' ? window.pdTrail() : null; tb = t ? t.back : null; } catch (_){ tb = null; } _dkLand = { k: nk, back: tb }; }
+      if (nk && _dkTrail[_dkTrail.length - 1] !== nk){ let tb = null; try { const t = typeof window.pdTrail === 'function' ? window.pdTrail() : null; tb = t ? t.back : null; } catch (_){ globalThis.hatiQuiet?.('views/counter:deskTabsSync (2)', _); tb = null; } _dkLand = { k: nk, back: tb }; }
       dkTrailNote(nk);
     }
     deskBarPaint();
@@ -462,7 +462,7 @@ function deskBarPaint(){
         const t = (deskStepBack(false) && typeof w.pdTrail === 'function') ? w.pdTrail() : null;
         if (t && t.up) where = String(t.up);
         else if (!deskStepBack(false)){ const bt = deskBackTarget(); if (bt) where = deskTabLabel(bt.k); }
-      } catch (_){ where = ''; }
+      } catch (_){ globalThis.hatiQuiet?.('views/counter:deskBarPaint', _); where = ''; }
     }
     const tip = can ? (where ? _cnT('dk_back_to', { where }) : _cnT('dk_back')) : _cnT('dk_back_none');
     if (back.title !== tip){ back.title = tip; back.setAttribute('aria-label', tip); }
@@ -496,7 +496,7 @@ function deskBarPaint(){
 function deskRecentToggle(open){
   _dkMenuOpen = open == null ? !_dkMenuOpen : !!open;
   deskBarPaint();
-  if (_dkMenuOpen){ const b = document.querySelector('#dk-recent .dk-r-go'); if (b && document.activeElement && document.activeElement.id === 'dk-page') try { b.focus({ preventScroll: true }); } catch (_){} }
+  if (_dkMenuOpen){ const b = document.querySelector('#dk-recent .dk-r-go'); if (b && document.activeElement && document.activeElement.id === 'dk-page') try { b.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/counter:deskRecentToggle', _);} }
 }
 /* a row's press: the door that already opens that page */
 function deskTabOpen(k){
@@ -539,7 +539,7 @@ function deskTabOpen(k){
 /* × takes a page off Recent; the page in front goes to the one used last, else Home */
 function deskTabClose(k){
   /* the send screen's page: × is its Cancel, its guard asked */
-  if (String(k || '').startsWith(DK_SEND)){ if (typeof window.closeModalGuarded === 'function') window.closeModalGuarded(); else if (typeof closeModal === 'function') closeModal(); return; }
+  if (String(k || '').startsWith(DK_SEND)){ if (typeof window.closeModalGuarded === 'function') Promise.resolve(window.closeModalGuarded()).catch(err => globalThis.hatiQuiet?.('views/counter:deskTabClose', err)); else if (typeof closeModal === 'function') closeModal(); return; }
   const L = dkTabs(); const i = L.findIndex(t => t.k === k);
   const wasNow = deskKeyNow() === k;
   if (i < 0 && !wasNow) return;
@@ -554,7 +554,7 @@ function deskTabClose(k){
 }
 function deskGoCounter(){ _dkMenuOpen = false; if (dkLeavePageThen(deskGoCounter)) return; if (dkLeaveSendThen(null, deskGoCounter)) return;
   if (typeof state !== 'undefined' && state && state.view === 'dashboard' && typeof hbSetFace === 'function'){ hbSetFace('board'); return; }
-  if (typeof hbS === 'function'){ try { hbS().face = 'board'; if (typeof hbSave === 'function') hbSave(); } catch (_){} }
+  if (typeof hbS === 'function'){ try { hbS().face = 'board'; if (typeof hbSave === 'function') hbSave(); } catch (_){ globalThis.hatiQuiet?.('views/counter:deskGoCounter', _);} }
   if (typeof setView === 'function') setView('dashboard'); }
 
 /* ---------------- THE COUNTER ---------------- */
@@ -562,12 +562,12 @@ function deskGoCounter(){ _dkMenuOpen = false; if (dkLeavePageThen(deskGoCounter
    lands on the Board, where the whole of it stands */
 const CN_ROWS = 3;
 
-function cnNeeds(){ try { return (typeof hbNeedsList === 'function') ? (hbNeedsList() || []) : []; } catch (_){ return []; } }
-function cnCompany(){ try { return (typeof stNeedsAll === 'function') ? (stNeedsAll() || []) : []; } catch (_){ return []; } }
+function cnNeeds(){ try { return (typeof hbNeedsList === 'function') ? (hbNeedsList() || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/counter:cnNeeds', _); return []; } }
+function cnCompany(){ try { return (typeof stNeedsAll === 'function') ? (stNeedsAll() || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/counter:cnCompany', _); return []; } }
 /* A BRAND-NEW WORKSPACE (no contract yet, the go-live list not done): the
    admin's one row is Home's own "Finish setting up — N left" door, the same
    reading (hbSetupLeft) and the same act (hbSetupGo); the company row after */
-function cnSetup(){ try { const n = (typeof hbSetupLeft === 'function') ? hbSetupLeft() : null; return n > 0 ? n : 0; } catch (_){ return 0; } }
+function cnSetup(){ try { const n = (typeof hbSetupLeft === 'function') ? hbSetupLeft() : null; return n > 0 ? n : 0; } catch (_){ globalThis.hatiQuiet?.('views/counter:cnSetup', _); return 0; } }
 const _cnToday = () => (typeof todayISO === 'function') ? todayISO() : new Date().toISOString().slice(0, 10);
 const _cnFirst = s => String(s || '').trim().split(/\s+/)[0] || '';
 /* a name and its English possessive, for the words that say "{whos}" (agPoss) */
@@ -585,28 +585,28 @@ const _cnWho = n => ({ who: n, whos: (typeof agPoss === 'function') ? agPoss(n) 
 function cnRows(){
   const out = cnNeeds().map(x => {
     let fw = null;
-    if (x.it.kind === 'approval' && typeof approvalAnswersFor === 'function') try { fw = approvalAnswersFor(x.c); } catch (_){ fw = null; }
+    if (x.it.kind === 'approval' && typeof approvalAnswersFor === 'function') try { fw = approvalAnswersFor(x.c); } catch (_){ globalThis.hatiQuiet?.('views/counter:cnRows (1)', _); fw = null; }
     return { k: 'c', kind: x.it.kind, urgent: !!x.it.urgent, x, fw };
   });
-  let notes = []; try { notes = (typeof mineNotesDue === 'function') ? (mineNotesDue() || []) : []; } catch (_){ notes = []; }
+  let notes = []; try { notes = (typeof mineNotesDue === 'function') ? (mineNotesDue() || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/counter:cnRows (2)', _); notes = []; }
   const today = _cnToday();
   notes.forEach(n => out.push({ k: 'note', kind: 'mynote', urgent: String(n.reviewBy || '') < today, n }));
-  let reqs = []; try { reqs = (typeof intakeAlertRows === 'function') ? (intakeAlertRows() || []) : []; } catch (_){ reqs = []; }
+  let reqs = []; try { reqs = (typeof intakeAlertRows === 'function') ? (intakeAlertRows() || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/counter:cnRows (3)', _); reqs = []; }
   /* LATE AGAINST ITS TARGET (owner, 2 Dec 2026: 2 · 5 · 3 days): the row is late on the desk of the stage's owner */
-  const ikLate = r => { try { return !!(typeof intakeStageOf === 'function' && intakeStageOf(r).late); } catch (_){ return false; } };
+  const ikLate = r => { try { return !!(typeof intakeStageOf === 'function' && intakeStageOf(r).late); } catch (_){ globalThis.hatiQuiet?.('views/counter:ikLate', _); return false; } };
   reqs.forEach(r => out.push({ k: 'req', kind: 'request', urgent: ikLate(r), r }));
   /* A DRAFT SENT BACK TO ITS ASKER, AND A CHANGE THEY ASKED (user testing, 2 Dec 2026): tracked until answered — the
      asker's row while it waits on them, the sender's while a change waits on them (intakeCheckRows) */
-  let checks = []; try { checks = (typeof intakeCheckRows === 'function') ? (intakeCheckRows() || []) : []; } catch (_){ checks = []; }
+  let checks = []; try { checks = (typeof intakeCheckRows === 'function') ? (intakeCheckRows() || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/counter:cnRows (4)', _); checks = []; }
   checks.forEach(r => out.push({ k: 'req', kind: 'request', urgent: r._check === 'ask' && ikLate(r), r }));
-  let held = []; try { held = (typeof intakeLateHeldRows === 'function') ? (intakeLateHeldRows() || []) : []; } catch (_){ held = []; }
+  let held = []; try { held = (typeof intakeLateHeldRows === 'function') ? (intakeLateHeldRows() || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/counter:cnRows (5)', _); held = []; }
   held.forEach(r => out.push({ k: 'req', kind: 'request', urgent: true, r }));
   /* a watch Jambo kept for you that has fired (the bell's 'watch' rows, js/jambopress.js) */
-  let wts = []; try { wts = (typeof watchesFired === 'function') ? (watchesFired() || []) : []; } catch (_){ wts = []; }
+  let wts = []; try { wts = (typeof watchesFired === 'function') ? (watchesFired() || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/counter:cnRows (6)', _); wts = []; }
   wts.forEach(w => out.push({ k: 'watch', kind: 'watch', urgent: false, w }));
   /* ALERT ME WHEN (owner's pick, 23 Nov 2026): ONE ROW PER HIT not yet opened — a new contract that answered a question
      the way the person asked to be told; it closes when opened (watchHitSeen) */
-  let hits = []; try { hits = (typeof watchHitsUnseen === 'function') ? (watchHitsUnseen() || []) : []; } catch (_){ hits = []; }
+  let hits = []; try { hits = (typeof watchHitsUnseen === 'function') ? (watchHitsUnseen() || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/counter:cnRows (7)', _); hits = []; }
   hits.forEach(x => out.push({ k: 'watch', kind: 'watch', urgent: false, w: x.w, hit: x.h }));
   /* your own signature leads Your move, under only a colleague's approval held while they are away
      (the bell's own order, owner-reported: "your own signature ranks first of all") */
@@ -620,13 +620,13 @@ function cnRows(){
    one reading, so the house, Home and the Board never disagree. */
 function counterWorkByAgent(){
   const by = {}; let ready = 0;
-  try { ndRead().jambo.forEach(r => { by[r.agent] = (by[r.agent] || 0) + 1; ready++; }); } catch (_){ /* no reading, nothing said */ }
+  try { ndRead().jambo.forEach(r => { by[r.agent] = (by[r.agent] || 0) + 1; ready++; }); } catch (_){ globalThis.hatiQuiet?.('views/counter:counterWorkByAgent', _); /* no reading, nothing said */ }
   return { ready, by };
 }
 /* A ROW'S DOOR LANDS ON ITS TARGET (LAND ON IT): the page opens, then the one
    lander brings the row named into view and lights it; it presses nothing */
 const cnSel = v => (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(String(v)) : String(v).replace(/["\\]/g, '\\$&');
-function cnLand(sel, gone){ if (typeof landOn === 'function') try { landOn(sel, { missing: _cnT(gone) }); } catch (_){} }
+function cnLand(sel, gone){ if (typeof landOn === 'function') try { landOn(sel, { missing: _cnT(gone) }); } catch (_){ globalThis.hatiQuiet?.('views/counter:cnLand', _);} }
 /* the number on "Needs you" is the things in the one reading (ndRead): Jambo's
    prepared pieces, each owed thing (a bundle counts its contracts) and the
    admin's one row */
@@ -634,7 +634,7 @@ function cnLand(sel, gone){ if (typeof landOn === 'function') try { landOn(sel, 
    things"). The Board counts the ROWS it draws (ndOnBoard; "count rows", 9 Nov 2026) — a bundle of five details is one
    row — and every other reader (the panel button, the Guide, Explorer's Your day, Jambo's panels) asks this one number,
    so no door says a figure its list does not show. The setup row is the Board's own door (hbSetupDoorHtml), not a row. */
-function counterNeedsCount(){ try { return ndOnBoard(ndRead()).n; } catch (_){ return 0; } }
+function counterNeedsCount(){ try { return ndOnBoard(ndRead()).n; } catch (_){ globalThis.hatiQuiet?.('views/counter:counterNeedsCount', _); return 0; } }
 /* NEEDS YOU COUNTS THINGS, EVERYWHERE (owner, 2 Dec 2026: "Things, everywhere"; "her Board says 27 things need her, while
    her Contracts page says Need you 0"): the Board's own rows (ndOnBoard(ndRead())) — n is counterNeedsCount, and each row
    that sits on a contract is counted against it, so Contracts' Needs you tab, its figure and each folder's badge are the
@@ -656,7 +656,7 @@ function counterNeedsByContract(){
     const B = ndOnBoard(ndRead()); out.n = B.n;
     B.jambo.concat(B.you).forEach(r => { const per = r.bundle ? 1 : (typeof newLookOn === 'function' && newLookOn()) ? 1 : (r.n || 1);
       ndRowCids(r).forEach(cid => out.byCid.set(cid, (out.byCid.get(cid) || 0) + per)); });
-  } catch (_){ /* no reading, nothing said */ }
+  } catch (_){ globalThis.hatiQuiet?.('views/counter:counterNeedsByContract', _); /* no reading, nothing said */ }
   return out;
 }
 
@@ -677,7 +677,7 @@ function cnDayWords(iso){
   const loc = (typeof langLocale === 'function') ? langLocale() : undefined;
   const t = new Date(d + 'T00:00:00'), n = new Date(_cnToday() + 'T00:00:00');
   const days = Math.round((t - n) / 864e5);
-  try { return (days >= 0 && days < 7) ? t.toLocaleDateString(loc, { weekday: 'long' }) : t.toLocaleDateString(loc, { day: 'numeric', month: 'short' }); } catch (_){ return d; }
+  try { return (days >= 0 && days < 7) ? t.toLocaleDateString(loc, { weekday: 'long' }) : t.toLocaleDateString(loc, { day: 'numeric', month: 'short' }); } catch (_){ globalThis.hatiQuiet?.('views/counter:cnDayWords', _); return d; }
 }
 function cnMayMoney(c){
   if (!c || !(Number(c.value) > 0) || typeof fmtMoneyShortOf !== 'function') return false;
@@ -764,7 +764,7 @@ function ndPieces(){
      company Viewer may do none — they hear what moved under the bell's News */
   const me = (typeof currentUser === 'function') ? currentUser() : null;
   if (me && (typeof window.mayActOn === 'function' ? !window.mayActOn(null, me) : me.role === 'viewer')) return [];
-  let D = null; try { D = (typeof agentsData === 'function') ? agentsData() : null; } catch (_){ D = null; }
+  let D = null; try { D = (typeof agentsData === 'function') ? agentsData() : null; } catch (_){ globalThis.hatiQuiet?.('views/counter:ndPieces', _); D = null; }
   if (!D || !D.agents) return [];
   const keys = Array.isArray(window.AG_KEYS) ? AG_KEYS : [];
   const off = Array.isArray(window.HB_OFF_BOARD) ? HB_OFF_BOARD : ['approve', 'ours'];
@@ -807,7 +807,7 @@ function ndAlertIsMine(a, me){
   return !!(c && c.owner && typeof contractOwnedBy === 'function' && contractOwnedBy(c, me));
 }
 function ndAlerts(){
-  let L = []; try { L = (typeof buildAlerts === 'function') ? (buildAlerts() || []) : []; } catch (_){ L = []; }
+  let L = []; try { L = (typeof buildAlerts === 'function') ? (buildAlerts() || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/counter:ndAlerts', _); L = []; }
   const me = (typeof currentUser === 'function') ? currentUser() : null;
   const reads = !!me && (typeof window.mayActOn === 'function' ? !window.mayActOn(null, me) : me.role === 'viewer');
   const work = a => a && !ndIsNews(a) && (!reads || ND_VIEWER_WORK.includes(a.kind)) && ndAlertIsMine(a, me);
@@ -849,7 +849,7 @@ function ndWaitedDays(c, it){
   if (it.kind === 'approval'){
     let d = null;
     try { const st = typeof approvalState === 'function' ? approvalState(c) : null, nx = st && st.next;
-      const a = nx && !nx.sa && typeof askOpenFor === 'function' ? askOpenFor(c, 'rule', nx.ruleId) : null; d = since(a && a.at); } catch (_){ d = null; }
+      const a = nx && !nx.sa && typeof askOpenFor === 'function' ? askOpenFor(c, 'rule', nx.ruleId) : null; d = since(a && a.at); } catch (_){ globalThis.hatiQuiet?.('views/counter:ndWaitedDays (1)', _); d = null; }
     /* A STEP WITH NO QUESTION ON RECORD YET (review of the merged pages, 22 Nov 2026: "134 days" on one load, "today"
        on the next): never `c.lastAction` — a DISPLAY day any act rewrites, and one a sample carries from months ago — but
        a stored time that is the same on every load, whether the heavy fields have come or not: the day the record was
@@ -857,11 +857,11 @@ function ndWaitedDays(c, it){
        step's question (a save, or the reminders' sweep for a step that fell due before its rule was saved), its `at`
        is the wait. */
     if (d != null) return d;
-    let t = null; try { t = typeof window.repRaisedAt === 'function' ? repRaisedAt(c) : null; } catch (_){ t = null; }
+    let t = null; try { t = typeof window.repRaisedAt === 'function' ? repRaisedAt(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/counter:ndWaitedDays (2)', _); t = null; }
     return t == null ? null : since(t);
   }
   if (it.kind === 'details'){
-    let t = null; try { t = typeof window.repRaisedAt === 'function' ? repRaisedAt(c) : null; } catch (_){ t = null; }
+    let t = null; try { t = typeof window.repRaisedAt === 'function' ? repRaisedAt(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/counter:ndWaitedDays (3)', _); t = null; }
     return t == null ? null : since(t);
   }
   return null;
@@ -875,7 +875,7 @@ function ndAlAge(a){
   if (a.at) return _ndAge(a.at);
   if (!ND_AL_WAITS.includes(a.kind) || !a.id || typeof getContract !== 'function') return null;
   const c = getContract(a.id); if (!c) return null;
-  let d = null; try { d = ndWaitedDays(c, { kind: ND_AL_KIND[a.kind] === 'approval' ? 'approval' : 'details' }); } catch (_){ d = null; }
+  let d = null; try { d = ndWaitedDays(c, { kind: ND_AL_KIND[a.kind] === 'approval' ? 'approval' : 'details' }); } catch (_){ globalThis.hatiQuiet?.('views/counter:ndAlAge', _); d = null; }
   return d;
 }
 function ndAgeOf(y){
@@ -967,7 +967,7 @@ function ndStepOf(r){
   const def = (window.AG_DEF && AG_DEF[r.agent]) || null;
   return def && Array.isArray(def.steps) && def.review != null ? { n: def.review + 1, of: def.steps.length } : null;
 }
-const _ndCall = (fn, it, d) => { try { return (typeof window[fn] === 'function') ? window[fn](it) : d; } catch (_){ return d; } };
+const _ndCall = (fn, it, d) => { try { return (typeof window[fn] === 'function') ? window[fn](it) : d; } catch (_){ globalThis.hatiQuiet?.('views/counter:_ndCall', _); return d; } };
 const _ndText = h => String(h || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
 /* WHAT A ROW SAYS — the one builder both drawings read: its title, the
    agreement, who or what asked, how long it has waited, its one-word button
@@ -976,7 +976,7 @@ function ndParts(r){
   const P = { title: '', deal: '', who: '', when: '', late: !!r.late, btn: 'open', attrs: '', step: null, read: '', ref: '', line: '', tag: '', pills: '', priv: '', name: '', party: '' };
   const days = n => (typeof hbNyDays === 'function') ? hbNyDays(n) : String(n);
   /* the agreement's own name, without a trailing " — <the other side>" (bsShortName's reading) */
-  const _ndName = c => { if (!c) return ''; try { if (typeof bsShortName === 'function') return String(bsShortName(c) || ''); } catch (_){} return String(c.name || ''); };
+  const _ndName = c => { if (!c) return ''; try { if (typeof bsShortName === 'function') return String(bsShortName(c) || ''); } catch (_){ globalThis.hatiQuiet?.('views/counter:_ndName', _);} return String(c.name || ''); };
   if (r.g === 'jambo'){
     const it = r.it, c = it.c || null;
     const parts = _ndCall('agCardParts', it, {}) || {};
@@ -1281,7 +1281,7 @@ function ndPriceOf(r){
 const ndIsPrice = r => !!ndPriceOf(r);
 /* the badge a price row wears: the last day to object while it is ahead, else how far the new price is */
 /* a badge's day is short (2 Dec): the badge never cuts its own words */
-const ndPrDay = d => { try { return new Date(String(d).slice(0, 10) + 'T00:00:00Z').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }); } catch (_){ return d; } };
+const ndPrDay = d => { try { return new Date(String(d).slice(0, 10) + 'T00:00:00Z').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }); } catch (_){ globalThis.hatiQuiet?.('views/counter:ndPrDay', _); return d; } };
 function ndPriceBadge(X){
   const P = X.P, day = ndPrDay;
   if (P.objectBy && P.days != null && P.days >= 0) return { cls: 'is-pr-object', w: _cnT('nd_pr_object', { d: day(P.objectBy) }) };
@@ -1384,7 +1384,7 @@ function ndBoardHtml(opts){
 /* the price row chosen on the Price rises chip (the first until one is pressed): the panel beside the Board reads it */
 function ndPricePickKey(){
   if (_nd.tab !== 'price') return null;
-  let L = []; try { L = ndBoardList(ndRead()); } catch (_){ L = []; }
+  let L = []; try { L = ndBoardList(ndRead()); } catch (_){ globalThis.hatiQuiet?.('views/counter:ndPricePickKey', _); L = []; }
   const hit = L.find(r => r.key === _nd.prPick) || L[0];
   return hit ? hit.key : null;
 }
@@ -1393,7 +1393,7 @@ function ndPricePickKey(){
 function ndPricePanelHtml(){
   if (_nd.tab !== 'price') return '';
   const k = ndPricePickKey(); if (!k) return '';
-  let r = null; try { const D = ndRead(); r = D.jambo.concat(D.you).find(x => x.key === k) || null; } catch (_){ r = null; }
+  let r = null; try { const D = ndRead(); r = D.jambo.concat(D.you).find(x => x.key === k) || null; } catch (_){ globalThis.hatiQuiet?.('views/counter:ndPricePanelHtml', _); r = null; }
   const X = r ? ndPriceOf(r) : null; if (!X) return '';
   const B = ndPriceBadge(X), day = d => ((typeof window.fmtDocDate === 'function' && window.fmtDocDate(d)) || d), o = X.o, P = X.P;
   const at = d => { const v = String(d || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? ' · ' + day(v) : ''; };
@@ -1407,7 +1407,7 @@ function ndPricePanelHtml(){
 }
 /* Check the price: the duty's own door (its contract's Duties page); Accept: the duty is done, by its one writer */
 function ndPriceGo(key, act){
-  let r = null; try { const D = ndRead(); r = D.jambo.concat(D.you).find(x => x.key === key) || null; } catch (_){ r = null; }
+  let r = null; try { const D = ndRead(); r = D.jambo.concat(D.you).find(x => x.key === key) || null; } catch (_){ globalThis.hatiQuiet?.('views/counter:ndPriceGo', _); r = null; }
   const X = r ? ndPriceOf(r) : null; if (!X) return false;
   if (act === 'accept'){
     if (typeof mayActOn === 'function' && !mayActOn(X.c)){ if (typeof toast === 'function') toast(_cnT('viewer_reads_only'), 'warn'); return false; }
@@ -1424,8 +1424,8 @@ function ndPriceGo(key, act){
    The head keeps the title and how many things wait, so nothing owed drops out of the count; Show opens it again
    (PRESS IT AGAIN AND IT CLOSES). Every door that sends you to the card (Show all N, Look, the bell's row) opens
    it first, so a door always lands on rows (ndShow). No band, no second door. The phone has no card to fold. */
-function ndFolded(){ try { return typeof window.hbS === 'function' && !!hbS().ndFold; } catch (_){ return false; } }
-function ndFoldSet(on){ try { if (typeof window.hbS !== 'function') return; const st = hbS(); if (!!st.ndFold === !!on) return; st.ndFold = !!on; if (typeof window.hbSave === 'function') hbSave(); } catch (_){} }
+function ndFolded(){ try { return typeof window.hbS === 'function' && !!hbS().ndFold; } catch (_){ globalThis.hatiQuiet?.('views/counter:ndFolded', _); return false; } }
+function ndFoldSet(on){ try { if (typeof window.hbS !== 'function') return; const st = hbS(); if (!!st.ndFold === !!on) return; st.ndFold = !!on; if (typeof window.hbSave === 'function') hbSave(); } catch (_){ globalThis.hatiQuiet?.('views/counter:ndFoldSet', _);} }
 function ndFoldBtnHtml(folded){
   return `<button type="button" class="hb-btn is-sm nd-fold" data-nd-fold aria-expanded="${!folded}" aria-controls="nd-main" aria-label="${_cnE(_cnT(folded ? 'nd_fold_open' : 'nd_fold_shut'))}">${_cnE(_cnT(folded ? 'hb_ins_show' : 'hb_ins_hide'))}</button>`;
 }
@@ -1443,7 +1443,7 @@ function ndRowsRepaint(){
   const o = (typeof window.hbNdOpts === 'function') ? hbNdOpts() : {};
   el.innerHTML = ndBoardRowsHtml(ndRead(), o);
 }
-function ndBoardRepaint(){ if (typeof hbPaintBoard === 'function') try { hbPaintBoard(); } catch (_){} }
+function ndBoardRepaint(){ if (typeof hbPaintBoard === 'function') try { hbPaintBoard(); } catch (_){ globalThis.hatiQuiet?.('views/counter:ndBoardRepaint', _);} }
 /* "Show all N" and Look from Home, and every door onto the card: the Board,
    the tab named, the row named in view (twelve more at a time until it is) */
 function ndShow(tab, key){
@@ -1505,7 +1505,7 @@ function cn2Say(L){
 function cn2QuoteOf(r){
   const secOf = v => { const m = String(v == null ? '' : v).trim().match(/^§?\s*(\d+(?:\.\d+)*)/); return m ? '§ ' + m[1] : ''; };
   const clean = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[“"]|[”"]$/g, '');
-  const term = c => { try { const q = typeof window.hbRdnTermQuote === 'function' ? hbRdnTermQuote(c) : null; return q && q.w ? [{ sec: q.sec || '', w: clean(q.w) }] : []; } catch (_){ return []; } };
+  const term = c => { try { const q = typeof window.hbRdnTermQuote === 'function' ? hbRdnTermQuote(c) : null; return q && q.w ? [{ sec: q.sec || '', w: clean(q.w) }] : []; } catch (_){ globalThis.hatiQuiet?.('views/counter:term', _); return []; } };
   const duty = (c, id) => { const o = (Array.isArray(c && c.obligations) ? c.obligations : []).find(x => x && id != null && String(x.id) === String(id));
     return o && o.quote ? [{ sec: secOf(o.clause), w: clean(o.quote) }] : []; };
   if (r && r.g === 'jambo'){
@@ -1533,13 +1533,13 @@ function cn2QuoteOf(r){
     return v ? [{ sec: secOf(v.clause || v.section || v.clauseLabel), w: clean(v.quote) }] : [];
   }
   if (it.kind === 'details' && typeof contractBlanks === 'function'){
-    let B = []; try { B = contractBlanks(c).filter(b => b && !b.value && b.section); } catch (_){ B = []; }
+    let B = []; try { B = contractBlanks(c).filter(b => b && !b.value && b.section); } catch (_){ globalThis.hatiQuiet?.('views/counter:cn2QuoteOf', _); B = []; }
     return [...new Set(B.map(b => b.section))].slice(0, 2).map(t => ({ sec: t, w: '' }));
   }
   return [];
 }
 function cn2QuoteHtml(r){
-  let Q = []; try { Q = cn2QuoteOf(r); } catch (_){ Q = []; }
+  let Q = []; try { Q = cn2QuoteOf(r); } catch (_){ globalThis.hatiQuiet?.('views/counter:cn2QuoteHtml', _); Q = []; }
   return Q.map(q => ` · ${q.sec ? `<b class="cn2-sec">${_cnE(q.sec)}</b>` : ''}${q.sec && q.w ? ' · ' : ''}${q.w ? `<q class="cn2-src">${_cnE(q.w)}</q>` : ''}`).join('');
 }
 
@@ -1559,7 +1559,7 @@ function cnCompanyGo(r){
    signal presses its own door; a note, a request or a watch their own pages; only a row about no one contract (a
    bundle, a piece over several) opens the Board's list, on that row. ONE door, read off the row's key. */
 function ndRowGo(key){
-  let r = null; try { const D = ndRead(); r = D.jambo.concat(D.you).find(x => x.key === key) || null; } catch (_){ r = null; }
+  let r = null; try { const D = ndRead(); r = D.jambo.concat(D.you).find(x => x.key === key) || null; } catch (_){ globalThis.hatiQuiet?.('views/counter:ndRowGo', _); r = null; }
   if (!r) return ndOpenBoard('all');
   if (r.g === 'jambo'){
     const c = r.it && (r.it.c || (r.it.cid && typeof getContract === 'function' ? getContract(r.it.cid) : null));
@@ -1598,7 +1598,7 @@ if (typeof document !== 'undefined' && !window._cnWired){
     /* a row chosen from the keyboard hands the keyboard back to the page's name,
        never the top of the page (the menu it stood in is gone) */
     const fromMenu = e.detail === 0 && !!t.closest('#dk-recent');   /* asked before the press redraws the menu away */
-    const keyBack = () => { if (fromMenu){ const b = document.getElementById('dk-page'); if (b) try { b.focus({ preventScroll: true }); } catch (_){} } };
+    const keyBack = () => { if (fromMenu){ const b = document.getElementById('dk-page'); if (b) try { b.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/counter:keyBack', _);} } };
     if ((el = t.closest('[data-dk-counter]'))){ deskGoCounter(); keyBack(); return; }
     if ((el = t.closest('[data-dk-back]'))){ deskGoBack(); return; }
     if ((el = t.closest('[data-dk-x]'))){ deskTabClose(el.getAttribute('data-dk-x')); return; }
@@ -1611,7 +1611,7 @@ if (typeof document !== 'undefined' && !window._cnWired){
     /* the bell's list in the new look is drawn as .ndb (ndBellNlHtml): it is the panel too — read as the Board's own
        card, its Company Open did nothing and its Opens pointed at the Board (owner, 16 Nov 2026) */
     const inPanel = !!t.closest('#panel-body .nd-pan, #panel-body .ndb');
-    const step = () => { if (inPanel && typeof closeContextPanel === 'function') try { closeContextPanel(); } catch (_){} };
+    const step = () => { if (inPanel && typeof closeContextPanel === 'function') try { closeContextPanel(); } catch (_){ globalThis.hatiQuiet?.('views/counter:step (2)', _);} };
     if ((el = t.closest('[data-nd-all]'))){ ndOpenBoard(el.getAttribute('data-nd-all')); return; }
     if ((el = t.closest('[data-cn-count]'))){ ndOpenBoard(el.getAttribute('data-cn-count')); return; }
     /* in the bell's panel a prepared piece opens where its work is (its contract), never the Board's list first
@@ -1622,7 +1622,7 @@ if (typeof document !== 'undefined' && !window._cnWired){
     if ((el = t.closest('[data-nd-bundle]'))){ step(); ndBundleGo(); return; }
     /* a bell signal's row presses the bell's own door; from the slide-out panel the panel steps aside first */
     if ((el = t.closest('[data-nd-al]'))){ const k = el.getAttribute('data-nd-al');
-      let r = null; try { r = ndRead().you.find(x => x.key === k) || null; } catch (_){ r = null; }
+      let r = null; try { r = ndRead().you.find(x => x.key === k) || null; } catch (_){ globalThis.hatiQuiet?.('views/counter:load (1)', _); r = null; }
       step();
       if (r && r.al && typeof r.al.go === 'function') r.al.go(); return; }
     if (t.closest('[data-nd-fold]')){ ndFoldApply(!ndFolded()); return; }
@@ -1630,8 +1630,8 @@ if (typeof document !== 'undefined' && !window._cnWired){
     if ((el = t.closest('[data-nd-pr-check]'))){ step(); ndPriceGo(el.getAttribute('data-nd-pr-check'), 'check'); return; }
     if ((el = t.closest('[data-nd-pr-accept]'))){ ndPriceGo(el.getAttribute('data-nd-pr-accept'), 'accept'); return; }
     /* on the Price rises chip a row CHOOSES (the panel reads it); its acts open */
-    if (_nd.tab === 'price' && !inPanel && !t.closest('button, a, input') && (el = t.closest('#hm-agents [data-nd-row].is-price'))){ _nd = { ..._nd, prPick: el.getAttribute('data-nd-row') }; ndBoardRepaint(); if (typeof window.renderIntelDock === 'function') try { renderIntelDock(); } catch (_){} return; }
-    if ((el = t.closest('[data-nd-tab]'))){ const was = _nd.tab; _nd = { ..._nd, tab: el.getAttribute('data-nd-tab'), more: 0 }; ndBoardRepaint(); if ((was === 'price' || _nd.tab === 'price') && typeof window.renderIntelDock === 'function') try { renderIntelDock(); } catch (_){} return; }
+    if (_nd.tab === 'price' && !inPanel && !t.closest('button, a, input') && (el = t.closest('#hm-agents [data-nd-row].is-price'))){ _nd = { ..._nd, prPick: el.getAttribute('data-nd-row') }; ndBoardRepaint(); if (typeof window.renderIntelDock === 'function') try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('views/counter:load (2)', _);} return; }
+    if ((el = t.closest('[data-nd-tab]'))){ const was = _nd.tab; _nd = { ..._nd, tab: el.getAttribute('data-nd-tab'), more: 0 }; ndBoardRepaint(); if ((was === 'price' || _nd.tab === 'price') && typeof window.renderIntelDock === 'function') try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('views/counter:load (3)', _);} return; }
     if ((el = t.closest('[data-nd-kind]'))){ _nd = { ..._nd, kind: el.getAttribute('data-nd-kind'), more: 0 }; ndBoardRepaint(); return; }
     if ((el = t.closest('[data-nd-more]'))){ _nd = { ..._nd, more: (_nd.more || 0) + 1 }; ndRowsRepaint(); return; }
     /* a row of your move on the Board's card or in the bell's panel presses its own door (Home is gone, 10 Nov 2026) */
@@ -1660,12 +1660,12 @@ if (typeof document !== 'undefined' && !window._cnWired){
     const t = e.target;
     /* Recent: Esc closes it and hands the keyboard back to the page's name; the arrows walk its rows */
     if (_dkMenuOpen && t && t.closest && t.closest('#dk-pg-w, #dk-recent')){
-      if (e.key === 'Escape'){ e.preventDefault(); _dkMenuOpen = false; deskBarPaint(); const b = document.getElementById('dk-page'); if (b) try { b.focus(); } catch (_){} return; }
+      if (e.key === 'Escape'){ e.preventDefault(); _dkMenuOpen = false; deskBarPaint(); const b = document.getElementById('dk-page'); if (b) try { b.focus(); } catch (_){ globalThis.hatiQuiet?.('views/counter:load (4)', _);} return; }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
         const L = [...document.querySelectorAll('#dk-recent .dk-r-go, #dk-recent .dk-r-act')]; if (!L.length) return;
         e.preventDefault(); const i = L.indexOf(t.closest('.dk-r-go, .dk-r-act'));
         const j = i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length;
-        try { L[j].focus(); } catch (_){} return;
+        try { L[j].focus(); } catch (_){ globalThis.hatiQuiet?.('views/counter:load (5)', _);} return;
       }
     }
     if (e.key === 'Escape' && _dkMenuOpen){ _dkMenuOpen = false; deskBarPaint(); return; }

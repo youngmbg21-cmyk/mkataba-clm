@@ -36,6 +36,7 @@ const ROOT = path.join(__dirname, '..');
 
 /* The modules a negotiation actually runs through, in js/app.js order. */
 const MODULES = [
+  'js/quiet.js',        // first of all, as js/app.js loads it: every catch says what it caught (Rule 10)
   'js/i18n.js',         // first, as js/app.js loads it: every label reads through t()
   'vendor/marks-fluent-flat-1.js', // THE BOOK OF MARKS' pictures, then the book (owner, 2 Dec 2026), as index.html loads them
   'js/marks.js',

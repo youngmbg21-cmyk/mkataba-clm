@@ -51,7 +51,7 @@ const ASK_WHY_MAX = 600;       // a reason travels by email, so it is kept to a 
 
 const _akStr = v => String(v == null ? '' : v);
 const _akNow = () => {
-  try { if (typeof window !== 'undefined' && typeof window.nowISO === 'function') return window.nowISO(); } catch (_) {}
+  try { if (typeof window !== 'undefined' && typeof window.nowISO === 'function') return window.nowISO(); } catch (_) { globalThis.hatiQuiet?.('asks:_akNow', _);}
   return new Date().toISOString();
 };
 /* A person, as the list keeps them: an id where there is one, and a name. */

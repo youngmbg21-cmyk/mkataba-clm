@@ -189,7 +189,7 @@ function calEventsOnce(){
   if(_calEvMemo) return _calEvMemo;
   _calEvMemo=calendarEvents();
   const drop=()=>{ _calEvMemo=null; };
-  if(typeof queueMicrotask==='function') queueMicrotask(drop); else Promise.resolve().then(drop);
+  if(typeof queueMicrotask==='function') queueMicrotask(drop); else Promise.resolve().then(drop).catch(err => globalThis.hatiQuiet?.('views/calendar:calEventsOnce', err));
   return _calEvMemo;
 }
 /* THE STYLESHEET IS PUT IN THE PAGE ONCE (it was 58 KB re-sent and re-read on every press). It stands right before
@@ -207,7 +207,7 @@ let _calPanelFresh=false;
 function calPanelPainted(){
   _calPanelFresh=true;
   const drop=()=>{ _calPanelFresh=false; };
-  if(typeof queueMicrotask==='function') queueMicrotask(drop); else Promise.resolve().then(drop);
+  if(typeof queueMicrotask==='function') queueMicrotask(drop); else Promise.resolve().then(drop).catch(err => globalThis.hatiQuiet?.('views/calendar:calPanelPainted', err));
 }
 /* your own events, notes and day hours: a repaint only when loading them brought something */
 function calMineBrought(m){
@@ -219,7 +219,7 @@ function calDateWords(iso,o){
   const loc=typeof langLocale==='function'?langLocale():undefined;
   const k=String(loc)+'|'+JSON.stringify(o||{});
   let f=_calFmts.get(k);
-  if(!f){ try{ f=new Intl.DateTimeFormat(loc,o); }catch(_){ f=null; } _calFmts.set(k,f); }
+  if(!f){ try{ f=new Intl.DateTimeFormat(loc,o); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calDateWords', _); f=null; } _calFmts.set(k,f); }
   const d=iso instanceof Date?iso:new Date(iso+'T00:00:00');
   return f?f.format(d):d.toLocaleDateString(loc,o);
 }
@@ -370,7 +370,7 @@ const _isoLocal=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}
    two cannot drift; `_isoLocal(new Date())` is the identical fallback, kept
    because this file's week and month readings use _isoLocal anyway. */
 function calToday(){
-  try{ if(typeof window !== 'undefined' && typeof window.todayISO === 'function') return todayISO(); }catch(_){}
+  try{ if(typeof window !== 'undefined' && typeof window.todayISO === 'function') return todayISO(); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calToday', _);}
   return _isoLocal(new Date());
 }
 
@@ -455,7 +455,7 @@ function calChipAct(e,L){
 }
 function calChipGo(el){
   const cid=el.getAttribute('data-cal-ct')||el.getAttribute('data-sel'), k=el.getAttribute('data-cal-act');
-  if(k==='chase'&&typeof window.obligationChase==='function'){ obligationChase(cid,el.getAttribute('data-cal-ob')); return true; }
+  if(k==='chase'&&typeof window.obligationChase==='function'){ Promise.resolve(obligationChase(cid,el.getAttribute('data-cal-ob'))).catch(err => globalThis.hatiQuiet?.('views/calendar:calChipGo', err)); return true; }
   if(k==='decide'&&typeof window.needsYouGo==='function'){ needsYouGo('renewal',cid); return true; }
   return false;
 }
@@ -777,7 +777,7 @@ function calHorizonHtml(){
   const bands=CAL_LADDER.map((b,i)=>{
     const lo=i?CAL_LADDER[i-1].max:-1;
     const inBand=rows.filter(r=>r.days>lo && r.days<=b.max);
-    const val=inBand.reduce((s,r)=>s+(r.value||0),0);
+    const val=inBand.reduce((s,r)=>fxPlus(s, r.value||0),0);
     return `<div class="cal-lad cal-lad-${b.k}" style="border-top-color:${b.tone}">
       <div class="cal-lad-k">${_esc(b.label)}</div>
       <div class="cal-lad-n" style="color:${b.tone}">${inBand.length}</div>
@@ -1037,7 +1037,7 @@ function calAgendaNlHtml(evs){
   evs.filter(e=>e.type==='obligation'&&!e.done&&!e.waiting&&e.date<today).sort((a,b)=>a.date.localeCompare(b.date))
     .forEach(e=>row(`<span class="cal-nl-late">${_esc(i18t('cal_nl_late'))}</span>`, i18t('cal_nl_since',{ d:dayW(e.date) }), String(e.note||''), underOf(e), actOf(e), 'is-late'));
   /* today: the approvals waiting on you */
-  let ap=[]; try{ ap=(typeof apWorkRows==='function'?(apWorkRows().yours||[]):[]).filter(r=>r.type==='approval'&&!r.done&&r.mine); }catch(_){ ap=[]; }
+  let ap=[]; try{ ap=(typeof apWorkRows==='function'?(apWorkRows().yours||[]):[]).filter(r=>r.type==='approval'&&!r.done&&r.mine); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calAgendaNlHtml', _); ap=[]; }
   const upAll=calUpcoming(evs, CAL_AGENDA_VIEW_DAYS);
   const byDay=new Map(); upAll.forEach(e=>{ if(!byDay.has(e.date)) byDay.set(e.date,[]); byDay.get(e.date).push(e); });
   const dayRow=(d,list,pre)=>{ const first=list[0];
@@ -1134,7 +1134,7 @@ function renderCalendar(opts){
      notes' review days), Copilot's plan — each on or off in Month and Week.
      js/mine.js is loaded once; the page repaints when it lands. */
   if(typeof mineLoaded==='function'&&!mineLoaded()&&typeof mineLoad==='function')
-    mineLoad().then(m=>{ if(calOnScreen()&&calMineBrought(m)) renderCalendar({ keepPanel:true }); });
+    mineLoad().then(m=>{ if(calOnScreen()&&calMineBrought(m)) renderCalendar({ keepPanel:true }); }).catch(err => globalThis.hatiQuiet?.('views/calendar:renderCalendar (1)', err));
   const lay=calLayers();
   const grid=lay.ct?evs:[];
   const byDay={}; grid.concat(calOwnEvents(p.from,p.to)).forEach(e=>{ (byDay[e.date]=byDay[e.date]||[]).push(e); });
@@ -1248,7 +1248,7 @@ function renderCalendar(opts){
     </div>
   </div>`;
   const same=!!(opts&&opts.ifMoved)&&host._calHtml===html&&!!host.querySelector('.cal-page');
-  if(same){ if(onHome&&typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ } return; }
+  if(same){ if(onHome&&typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('views/calendar:renderCalendar (2)', _); } return; }
   host.innerHTML=html; host._calHtml=html;
 
   wireCalendar(evs, byDay, p);
@@ -1258,7 +1258,7 @@ function renderCalendar(opts){
     if((keepPanel||(fromFace&&_calPanelFresh))&&document.getElementById('cal-plan')){ calWireOwn();
       /* P-14: the panel stands, but what it says follows the tab and the chips (written in place, never a new paint) */
       if(nl&&keepPanel) calLsSidePaint(); }
-    else if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ }
+    else if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('views/calendar:renderCalendar (3)', _); }
     else calWireOwn();
   }
   else calWireOwn();
@@ -2045,7 +2045,7 @@ function calFitDays(){
 let _calFitBound=false;
 function wireCalendar(evs, byDay, p){
   calFitDays();
-  if(!_calFitBound&&typeof window!=='undefined'&&typeof window.addEventListener==='function'){ _calFitBound=true; window.addEventListener('resize',()=>{ try{ if(typeof calOnScreen==='function'?calOnScreen():true) calFitDays(); }catch(_){ } }); }
+  if(!_calFitBound&&typeof window!=='undefined'&&typeof window.addEventListener==='function'){ _calFitBound=true; window.addEventListener('resize',()=>{ try{ if(typeof calOnScreen==='function'?calOnScreen():true) calFitDays(); }catch(_){ globalThis.hatiQuiet?.('views/calendar:wireCalendar', _); } }); }
   const $=id=>document.getElementById(id);
   $('cal-prev')?.addEventListener('click',()=>calStep(-1));
   $('cal-next')?.addEventListener('click',()=>calStep(1));
@@ -2416,7 +2416,7 @@ const CAL_TALK_KEY='cal:week';
 function calConvo(){ return (typeof window.jamboConvo==='function')?jamboConvo():[]; }
 function calConvoHtml(){
   const H=calConvo(); if(!H.length||typeof window.jamboTurnHtml!=='function') return '';
-  if(typeof window.jamboReadStamp==='function') try{ jamboReadStamp(); }catch(_){ }
+  if(typeof window.jamboReadStamp==='function') try{ jamboReadStamp(); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calConvoHtml', _); }
   return `<div class="igd-turns" data-jb-turns>${H.map((m,i)=>jamboTurnHtml(m,i,H,'ig')).join('')}</div>`;
 }
 function calTalkBack(){
@@ -2424,14 +2424,14 @@ function calTalkBack(){
   if(document.getElementById('cal-plan')){ const pb=document.getElementById('cal-plan-body'); if(pb) pb.scrollTop=0; }
   if(calOnScreen()) calPlanRepaint(); else if(typeof window.renderIntelDock==='function') renderIntelDock();
   if(typeof window.jamboScrollPut==='function') jamboScrollPut(keep);
-  if(typeof window.deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ }
+  if(typeof window.deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calTalkBack', _); }
 }
 /* "Jambo ›" above the box on Your week opens the conversation as it was (owner's pick, 28 Oct 2026) */
 function calTalkOpen(){
   if(typeof window.jamboTalkOpen==='function') jamboTalkOpen(CAL_TALK_KEY, document.getElementById('cal-plan-body'));
   if(calOnScreen()) calPlanRepaint(); else if(typeof window.renderIntelDock==='function') renderIntelDock();
   calTurnsAfter();
-  if(typeof window.deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ }
+  if(typeof window.deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calTalkOpen', _); }
 }
 if(typeof window!=='undefined'&&typeof window.jamboTalkFwdHost==='function') jamboTalkFwdHost('cal', ()=>calTalkOpen());
 if(typeof window!=='undefined'&&typeof window.jamboTalkHost==='function') jamboTalkHost('cal', calTalkBack, k=>k===CAL_TALK_KEY&&!!document.getElementById('cal-plan'));
@@ -2443,7 +2443,7 @@ if(typeof document!=='undefined'&&!document._calTalkWired){ document._calTalkWir
     if(typeof window.jamboTalkOpen==='function') jamboTalkOpen(CAL_TALK_KEY, document.getElementById('cal-plan-body'));
     if(calOnScreen()) calPlanRepaint(); else if(typeof window.renderIntelDock==='function') renderIntelDock();
     calTurnsAfter();
-    if(typeof window.deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ } }); }
+    if(typeof window.deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ globalThis.hatiQuiet?.('views/calendar:load (1)', _); } }); }
 /* THE TWO-ROW CARD's one builder (components.js), read where it is drawn;
    a page loaded without it (a test's one-file world) draws the bare parts */
 const _calJbCard = o => (typeof jamboCardHtml === 'function') ? jamboCardHtml(o) : `${o.field || ''}${o.ctx || ''}${o.send || ''}${o.tail || ''}`;
@@ -2548,14 +2548,14 @@ function calPlanRepaint(){
 /* the conversation drawn here: one copy on the page at a time, its charts and presses bound */
 function calTurnsAfter(){
   const T=document.querySelector('#cal-plan [data-jb-turns]'); if(!T) return;
-  if(typeof window.jamboTurnsTake==='function') try{ jamboTurnsTake(T); }catch(_){ }
-  if(typeof window.jamboTurnsAfter==='function') try{ jamboTurnsAfter(T); }catch(_){ }
+  if(typeof window.jamboTurnsTake==='function') try{ jamboTurnsTake(T); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calTurnsAfter (1)', _); }
+  if(typeof window.jamboTurnsAfter==='function') try{ jamboTurnsAfter(T); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calTurnsAfter (2)', _); }
 }
 async function calPlanAsk(q, ref){
   if(_calPlan.busy) return;
   /* HIS PLAN STANDS ON THE WEEK (round 12, 29 Oct 2026): the calendar opens on the Agenda, where a plan's blocks are
      not drawn — an ask from there turns the calendar to Week first; Month and Horizon stay as they were */
-  if(calView()==='agenda'){ calState.view='week'; try{ renderCalendar(); }catch(_){ } }
+  if(calView()==='agenda'){ calState.view='week'; try{ renderCalendar(); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calPlanAsk (1)', _); } }
   const a=calWeekStart(), from=_isoLocal(a)<calToday()?calToday():_isoLocal(a), to=_isoLocal(calAddDays(new Date(from+'T00:00:00'),13));
   const ask=q==='week'?i18t('cal_plan_p_week'):q==='due'?i18t('cal_plan_p_due'):q==='hour'?i18t('cal_plan_p_hour',{ref:ref||''}):String(q||'').trim();
   if(!ask) return;
@@ -2577,7 +2577,7 @@ async function calPlanAsk(q, ref){
     /* not about their time: the chat answers in the one conversation and takes them there (no plan is drawn) */
     if(r&&r.kind==='elsewhere'){
       _calPlan.busy=false; _calPlan.ask=''; _calPlan.blocks=[]; _calPlan.say=''; _calPlan.points=[]; calPlanRepaint();
-      if(typeof window.aiAskWords==='function'){ try{ await aiAskWords(ask,{ controls:true }); }catch(_){} }
+      if(typeof window.aiAskWords==='function'){ try{ await aiAskWords(ask,{ controls:true }); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calPlanAsk (2)', _);} }
       calPlanRepaint(); return;
     }
     _calPlan.seq++;
@@ -2611,7 +2611,7 @@ async function calPlanAdd(k,o){
 }
 async function calPlanUndo(k){
   const b=_calPlan.blocks.find(x=>x.k===k); if(!b) return;
-  if(b.st==='added'&&b.itemId){ try{ await mineDelete(b.itemId); }catch(_){} b.itemId=null; }
+  if(b.st==='added'&&b.itemId){ try{ await mineDelete(b.itemId); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calPlanUndo', _);} b.itemId=null; }
   b.st='proposed'; calPlanRepaint();
 }
 /* A REQUEST TO BOOK OR FIND TIME, TYPED ANYWHERE ELSE (Jambo's main box, the
@@ -2624,7 +2624,7 @@ function calHandOff(q){
   if(typeof mPhone==='function'&&mPhone()) return false;
   hbOpenCalendar();
   let n=0;
-  const go=()=>{ if(calOnScreen()&&document.getElementById('cal-plan')){ calPlanAsk(t); return; } if(++n<60) setTimeout(go,50); };
+  const go=()=>{ if(calOnScreen()&&document.getElementById('cal-plan')){ Promise.resolve(calPlanAsk(t)).catch(err => globalThis.hatiQuiet?.('views/calendar:go', err)); return; } if(++n<60) setTimeout(go,50); };
   setTimeout(go,0);
   return true;
 }
@@ -2672,13 +2672,13 @@ function calBoxAsk(v, opts){
   /* "I'M NEW" (owner, 23 Nov 2026; js/teach.js) is never a plan: the one conversation answers it, free */
   if(typeof window.teachTakes==='function'&&teachTakes(v)&&typeof window.aiAskWords==='function'){
     if(typeof window.jamboTalkOpen==='function') jamboTalkOpen(CAL_TALK_KEY, document.getElementById('cal-plan-body'));
-    aiAskWords(v,{ controls:true }); calPlanRepaint(); return; }
+    Promise.resolve(aiAskWords(v,{ controls:true })).catch(err => globalThis.hatiQuiet?.('views/calendar:calBoxAsk (1)', err)); calPlanRepaint(); return; }
   /* ONE PANEL, TWO FACES (owner, 28 Oct 2026, "Door above the box"): a page's one name moves you free; every other
      word TYPED is the planner's brain, on the landing too (words not about time it hands to the chat) */
   if(opts&&opts.typed&&typeof window.jamboPageGo==='function'&&jamboPageGo(v)) return;
-  if(opts&&opts.typed&&typeof window.caAiFirst==='function'&&caAiFirst()){ calPlanAsk(v); return; }
+  if(opts&&opts.typed&&typeof window.caAiFirst==='function'&&caAiFirst()){ Promise.resolve(calPlanAsk(v)).catch(err => globalThis.hatiQuiet?.('views/calendar:calBoxAsk (2)', err)); return; }
   if(typeof caAskAnywhere==='function'&&caAskAnywhere(v,{cal:true})) return;
-  calPlanAsk(v);
+  Promise.resolve(calPlanAsk(v)).catch(err => globalThis.hatiQuiet?.('views/calendar:calBoxAsk (3)', err));
 }
 /* ARMED ONCE, delegated on document, the element resolved at the press. */
 function calWireOwn(){
@@ -2723,10 +2723,10 @@ function calWireOwn(){
     if((el=hit('[data-cal-slot]'))){ const [date,start]=el.getAttribute('data-cal-slot').split('|'); calEventDialog(null,{date,start}); return; }
     if((el=hit('#cal-new'))){ calEventDialog(null,{ date:calView()==='week'?_isoLocal(calWeekStart())<=calToday()&&calToday()<=_isoLocal(calAddDays(calWeekStart(),CAL_WEEK_DAYS-1))?calToday():_isoLocal(calWeekStart()):calToday() }); return; }
     if((el=hit('[data-cal-lay]'))){ const k=el.getAttribute('data-cal-lay'); calState.lay={ ...calLayers(), [k]:!calLayers()[k] }; renderCalendar({ keepPanel:true }); return; }
-    if((el=hit('[data-cal-plan-q]'))){ calPlanAsk(el.getAttribute('data-cal-plan-q'), el.getAttribute('data-cal-plan-ref')); return; }
-    if((el=hit('[data-cal-plan-add]'))){ calPlanAdd(el.getAttribute('data-cal-plan-add')); return; }
+    if((el=hit('[data-cal-plan-q]'))){ Promise.resolve(calPlanAsk(el.getAttribute('data-cal-plan-q'), el.getAttribute('data-cal-plan-ref'))).catch(err => globalThis.hatiQuiet?.('views/calendar:calWireOwn (1)', err)); return; }
+    if((el=hit('[data-cal-plan-add]'))){ Promise.resolve(calPlanAdd(el.getAttribute('data-cal-plan-add'))).catch(err => globalThis.hatiQuiet?.('views/calendar:calWireOwn (2)', err)); return; }
     if((el=hit('[data-cal-plan-discard]'))){ const b=_calPlan.blocks.find(x=>x.k===el.getAttribute('data-cal-plan-discard')); if(b){ b.st='gone'; calPlanRepaint(); } return; }
-    if((el=hit('[data-cal-plan-undo]'))){ calPlanUndo(el.getAttribute('data-cal-plan-undo')); return; }
+    if((el=hit('[data-cal-plan-undo]'))){ Promise.resolve(calPlanUndo(el.getAttribute('data-cal-plan-undo'))).catch(err => globalThis.hatiQuiet?.('views/calendar:calWireOwn (3)', err)); return; }
   }, true);
   document.addEventListener('keydown',e=>{
     if(!calOnScreen()||(e.key!=='Enter'&&e.key!==' ')) return;
@@ -2741,7 +2741,7 @@ if(typeof document!=='undefined'&&typeof window!=='undefined'&&!window._calLvWir
   window._calLvWired=true;
   document.addEventListener('click',e=>{
     const b=e.target&&e.target.closest?e.target.closest('[data-cal-lv]'):null; if(!b) return;
-    e.preventDefault(); e.stopPropagation(); calLevelSet(b.getAttribute('data-cal-lv'));
+    e.preventDefault(); e.stopPropagation(); Promise.resolve(calLevelSet(b.getAttribute('data-cal-lv'))).catch(err => globalThis.hatiQuiet?.('views/calendar:load (2)', err));
   },true);
 }
 
@@ -2794,7 +2794,7 @@ function calLsTermQuote(c){
   if(!c||c._codeNamed) return null;
   const k=String(c.id)+'|'+(c.version||c.updated_at||c.updatedAt||'');
   if(_calLsQ.has(k)) return _calLsQ.get(k);
-  let q=null; try{ q=typeof window.hbRdnTermQuote==='function'?hbRdnTermQuote(c):null; }catch(_){ q=null; }
+  let q=null; try{ q=typeof window.hbRdnTermQuote==='function'?hbRdnTermQuote(c):null; }catch(_){ globalThis.hatiQuiet?.('views/calendar:calLsTermQuote', _); q=null; }
   _calLsQ.set(k,q); return q;
 }
 const calLsSecNo=s=>String(s||'').replace(/^\s*§\s*/,'').trim();
@@ -3160,15 +3160,15 @@ function calLsPick(key){
   document.querySelectorAll('.cal-page.is-ls [data-cal-pick]').forEach(el=>{ const on=el.getAttribute('data-cal-pick')===key;
     el.classList.toggle('is-chosen',on); el.setAttribute(el.tagName==='TR'||el.getAttribute('role')==='gridcell'?'aria-selected':'aria-pressed',on?'true':'false'); });
   if(typeof window.jamboTalkShows==='function'&&jamboTalkShows(CAL_TALK_KEY)){ calTalkBack(); return; }
-  if(!calLsSidePaint()&&typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ }
-  if(typeof window.placeSave==='function') try{ placeSave(); }catch(_){ }
+  if(!calLsSidePaint()&&typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calLsPick (1)', _); }
+  if(typeof window.placeSave==='function') try{ placeSave(); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calLsPick (2)', _); }
 }
 /* a chip pressed: the page is drawn again where it stood; the panel stands and says the tab's chosen row again (its
    chosen row may have gone) */
 function calLsRepaint(){
   const host=document.getElementById('hb-cal')||document.getElementById('content');
   if(host&&typeof window.keepScrollIn==='function') keepScrollIn(host, ()=>renderCalendar({ keepPanel:true })); else renderCalendar({ keepPanel:true });
-  if(typeof window.placeSave==='function') try{ placeSave(); }catch(_){ }
+  if(typeof window.placeSave==='function') try{ placeSave(); }catch(_){ globalThis.hatiQuiet?.('views/calendar:calLsRepaint', _); }
 }
 function calLsStep(k){
   const F=calLsF();

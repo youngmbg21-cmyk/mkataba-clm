@@ -78,13 +78,13 @@ function tbDraftBase(blocks, fields) {
       (fields || []).map(f => [f.fieldKey, f.label, f.fieldType, f.control, !!f.required,
         f.defaultValue || '', (f.options || []).join('')]),
     ]);
-  } catch (_) { return ''; }
+  } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbDraftBase', _); return ''; }
 }
 function tbDraftAll() {
   try {
     const m = JSON.parse(localStorage.getItem(TB_DRAFT_KEY));
     return (m && typeof m === 'object' && !Array.isArray(m)) ? m : {};
-  } catch (_) { return {}; }
+  } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbDraftAll', _); return {}; }
 }
 function tbDraftRead(tid, vid) {
   const d = tbDraftAll()[tbDraftId(tid, vid)];
@@ -94,7 +94,7 @@ function tbDraftDrop(tid, vid) {
   try {
     const m = tbDraftAll(); delete m[tbDraftId(tid, vid)];
     localStorage.setItem(TB_DRAFT_KEY, JSON.stringify(m));
-  } catch (_) {}
+  } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbDraftDrop', _);}
 }
 /* TRUE ONLY WHERE IT REALLY LANDED. A private window, blocked site data or a
    full quota all refuse, and that refusal is a FACT the strip has to carry:
@@ -126,7 +126,7 @@ const tbDraftWhen = iso => {
   try {
     return new Date(iso).toLocaleTimeString(typeof langLocale === 'function' ? langLocale() : undefined,
       { hour: '2-digit', minute: '2-digit' });
-  } catch (_) { return ''; }
+  } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbDraftWhen', _); return ''; }
 };
 /* Putting a kept draft in place of what the server served. `_k` is minted
    again here rather than carried: it is an index into THIS sitting and `seq`
@@ -246,7 +246,7 @@ async function openTemplateBuilder(tid, vid, opts = {}) {
   /* A fresh open is a NAVIGATION and lands at the top of the paper — the place
      tbPaint holds is a repaint's, never another template's. */
   tbPaint({ fresh: true });
-  if (_tb.start && _tb.start.kind === 'template') tbBlanksFirst();
+  if (_tb.start && _tb.start.kind === 'template') Promise.resolve(tbBlanksFirst()).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:openTemplateBuilder', err));
   /* kept on the Shelf's paper: the Builder opens already holding them (the same press as Add N sections) */
   if (_tb.start && _tb.start.kind === 'scratch' && _tb.start.add && _tb.outline && Array.isArray(_tb.outline.sections) && _tb.outline.sections.some(x => x.on))
     tbOutlineAdd({ walk: _tb.start.walk !== false });
@@ -277,7 +277,7 @@ function tbAskRestore(d) {
   }).then(ok => {
     if (!ok || !_tb || _tb.vid !== d.vid) return;
     tbAdopt(d); tbPaint();
-  }).catch(() => {});
+  }).catch((err) => { globalThis.hatiQuiet?.('views/templatebuilder:tbAskRestore', err);});
 }
 
 /* ═══════════════════════════ PROMPT & BUILD ═══════════════════════════
@@ -519,7 +519,7 @@ function tbStandardFor(head, category) {
    the honest answer where nothing has been settled on this point. */
 function tbPrecedentFor(head) {
   const t = tbKindOf(head); if (!t || typeof window.precedentMine !== 'function') return null;
-  let mined = null; try { mined = precedentMine(); } catch (_) { return null; }
+  let mined = null; try { mined = precedentMine(); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbPrecedentFor', _); return null; }
   const row = mined && Object.values(mined).find(x => x && x.category === t.category);
   const nums = row && row.numbers ? (row.numbers.oursAccepted || []) : [];
   if (!nums.length) return null;
@@ -692,7 +692,7 @@ async function tbNbFor(k) {
     let text = secs.map(x => (x.part ? '' : (x.n ? x.n + '\n' : '')) + String(x.text || '')).join('\n');
     const cut = text.length > TB_NB_CHARS; if (cut) text = text.slice(0, TB_NB_CHARS);
     return text.trim() ? { notebook: text, notebookName: nb.name || '', notebookNote: nb.note || '', notebookCut: cut } : {};
-  } catch (_) { return {}; }
+  } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbNbFor', _); return {}; }
 }
 function tbOutlineAdd(opts = {}) {
   const list = (_tb.outline && _tb.outline.sections || []).filter(x => x.on);
@@ -906,7 +906,7 @@ async function tbBlanksFirst() {
        than theirs; taken whole it put the old stream back in the Builder, and the next Save of the details sent it */
     try { const r = await api('templates/' + tid, 'PATCH', { category }, { quiet: true });
       if (r && r.template && _tb && _tb.tid === tid) _tb.template = Object.assign({}, _tb.template, { category: r.template.category }); }
-    catch (_) { /* the reading stays a reading; the chip still says Other */ }
+    catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbBlanksFirst', _); /* the reading stays a reading; the chip still says Other */ }
     if (!_tb || _tb.tid !== tid) return;
   }
   /* THE PAPER IS NOT REPAINTED: nothing on it moved, and the reader may be
@@ -1378,7 +1378,7 @@ function tbWholeAnswer(o) {
   else if (o.next) { if (!w.ans[w.at] || w.ans[w.at].skip) return; }
   else return;
   w.at++;
-  if (w.at >= w.qs.length) { tbWholeWrite(); return; }
+  if (w.at >= w.qs.length) { Promise.resolve(tbWholeWrite()).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbWholeAnswer', err)); return; }
   tbPaintRail();
 }
 /* how many sections Jambo writes side by side in a whole first draft */
@@ -1587,7 +1587,7 @@ function tbNotesOnPaper(){
 function tbCardWording(a){
   const t = String((a && a.text) || '').trim();
   if (!t) return false;
-  try{ if (typeof aiLooksConversational === 'function' && aiLooksConversational(t)) return false; }catch(_){ }
+  try{ if (typeof aiLooksConversational === 'function' && aiLooksConversational(t)) return false; }catch(_){ globalThis.hatiQuiet?.('views/templatebuilder:tbCardWording', _); }
   return true;
 }
 
@@ -1625,7 +1625,7 @@ async function tbAccept(k, idx) {
   tbTurn(k, { who: 'ai', receipt });
   tbMarkersAdopt();
   tbPaintPaper(); tbPatchDirty();
-  tbBlanksRun(k, a.text);
+  Promise.resolve(tbBlanksRun(k, a.text)).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbAccept', err));
   /* APPLY STAYS ON ITS SECTION (user testing, 2 Dec 2026: "Apply moves to the next section by itself. That makes Next
      section skip one"): the receipt is said here, and the chip under it — "Next: …", the next section still to write —
      is the one way on */
@@ -2374,7 +2374,7 @@ function tbMarkedHtml(before, after) {
   if (!b) return `<ins>${tbChipsHtml(a)}</ins>`;
   try {
     if (typeof window.redlineOps === 'function' && typeof window.redlineOpsBlocksHtml === 'function') return redlineOpsBlocksHtml(redlineOps(b, a));
-  } catch (_) { /* fall through to the plain wording */ }
+  } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbMarkedHtml', _); /* fall through to the plain wording */ }
   return tbChipsHtml(a);
 }
 /* Would this wording deviate from the playbook? Asked of the coverage reading
@@ -2933,12 +2933,12 @@ function tbFootHtml() {
 const TB_FOLD_KEY = 'hati.v1.tbFold';
 let _tbFold = null;
 function tbRailFolded() {
-  if (_tbFold === null) { try { _tbFold = localStorage.getItem(TB_FOLD_KEY) === '1'; } catch (_) { _tbFold = false; } }
+  if (_tbFold === null) { try { _tbFold = localStorage.getItem(TB_FOLD_KEY) === '1'; } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbRailFolded', _); _tbFold = false; } }
   return !!_tbFold;
 }
 function tbRailFold(on) {
   _tbFold = !!on;
-  try { if (on) localStorage.setItem(TB_FOLD_KEY, '1'); else localStorage.removeItem(TB_FOLD_KEY); } catch (_) {}
+  try { if (on) localStorage.setItem(TB_FOLD_KEY, '1'); else localStorage.removeItem(TB_FOLD_KEY); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbRailFold', _);}
   const page = document.getElementById('tb-page'); if (page) page.classList.toggle('is-railfold', !!on);
   tbPaintRail(); tbFitSplit();
 }
@@ -3110,7 +3110,7 @@ function tbProposalHtml(r) {
 function tbMarksAll(cov) {
   const secs = tbSections();
   let changed = [];
-  try { if (typeof tplPfStats === 'function' && _tb && _tb.tid) changed = tplPfStats({ kind: 'company', id: _tb.tid }).byCat || []; } catch (_) { changed = []; }
+  try { if (typeof tplPfStats === 'function' && _tb && _tb.tid) changed = tplPfStats({ kind: 'company', id: _tb.tid }).byCat || []; } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbMarksAll', _); changed = []; }
   const r = tbMarksOf(secs.map(s => ({ head: s.head, text: tbSectionText(s), s })), cov, changed);
   const by = new Map(); secs.forEach((s, i) => by.set(s.k, r.marks[i] || []));
   return by;
@@ -3233,8 +3233,8 @@ function tbPartyNamesSay() {
 function tbClashes() {
   if (!_tb || typeof wordingClashes !== 'function') return [];
   const ours = [];
-  try { if (window.ORG_BRANDING && ORG_BRANDING.companyName) ours.push(ORG_BRANDING.companyName); } catch (_) { /* none */ }
-  try { if (typeof window.FIRST_PARTY === 'string') ours.push(window.FIRST_PARTY); } catch (_) { /* none */ }
+  try { if (window.ORG_BRANDING && ORG_BRANDING.companyName) ours.push(ORG_BRANDING.companyName); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbClashes (1)', _); /* none */ }
+  try { if (typeof window.FIRST_PARTY === 'string') ours.push(window.FIRST_PARTY); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbClashes (2)', _); /* none */ }
   /* the deal's own currency where the facts name one (a SEK snow contract is not "in SEK, but your company works in
      KES"), else the company's */
   const fv = _tb.facts && ((_tb.facts.F && _tb.facts.F.value) || _tb.facts.value);
@@ -3500,7 +3500,7 @@ function tbMoreToggle() {
   el.style.top = Math.round(r.bottom + 6) + 'px';
   el.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
   a.setAttribute('aria-expanded', 'true');
-  try { if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) el.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 120, easing: 'ease-out' }); } catch (_) { /* no motion */ }
+  try { if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) el.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 120, easing: 'ease-out' }); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbMoreToggle', _); /* no motion */ }
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
@@ -3543,7 +3543,7 @@ function tbDeleteAsk() {
     /* nothing of it is kept: its drafts in this browser, the save timer, the page */
     tbKeepCancel(); tbDraftDrop(tid, vid); _tb = null;
     closeModal();
-    if (typeof tplLibRefresh === 'function') { try { await tplLibRefresh(); } catch (_) { /* the shelves still open */ } }
+    if (typeof tplLibRefresh === 'function') { try { await tplLibRefresh(); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbDeleteAsk', _); /* the shelves still open */ } }
     if (typeof setView === 'function') setView('templates');
     toast(i18t('tb_del_done', { name }), 'ok');
   });
@@ -3611,13 +3611,13 @@ function _tbLeftFrac() {
     if (v == null || v === '') return null;
     const n = Number(v);
     return (n >= TB_FMIN - 0.001 && n <= TB_FMAX + 0.001) ? n : null;
-  } catch (_) { return null; }
+  } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:_tbLeftFrac', _); return null; }
 }
 /* THE GRID CARRIES THE PAGE'S OWN PADDING (the editor's does not): the columns
    are laid out inside it, and an absolute handle is placed from the padding
    edge — so both readings take the padding off, or the handle sits a
    page-margin left of the seam (measured: 16px, 14 Sep 2026). */
-const _tbPad = grid => { try { const cs = getComputedStyle(grid); return { l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0 }; } catch (_) { return { l: 0, r: 0 }; } };
+const _tbPad = grid => { try { const cs = getComputedStyle(grid); return { l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0 }; } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:_tbPad', _); return { l: 0, r: 0 }; } };
 const _tbAvail = grid => { const pad = _tbPad(grid); return Math.max(0, grid.clientWidth - pad.l - pad.r - TB_GAP); };
 /* COUNTING IS NOT DRAWING: the arithmetic answers on its own and is proved
    without a browser (f907). Both stops in both directions, as the editor's. */
@@ -3645,7 +3645,7 @@ function tbFitSplit() {
     rez.removeAttribute('data-rl-at-limit');
     const leftEl = grid.querySelector('.tb-left');
     let w = 0;
-    try { w = leftEl ? leftEl.getBoundingClientRect().width : 0; } catch (_) { w = 0; }
+    try { w = leftEl ? leftEl.getBoundingClientRect().width : 0; } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbFitSplit', _); w = 0; }
     rez.style.left = w ? (_tbPad(grid).l + w + TB_GAP / 2) + 'px' : '';
     return;
   }
@@ -3664,15 +3664,15 @@ function tbWireSplit() {
   if (rez.dataset.tbSplitBound) return;
   rez.dataset.tbSplitBound = '1';
   const clamp = f => Math.max(TB_FMIN, Math.min(TB_FMAX, f));
-  const save = f => { try { localStorage.setItem(TB_SPLIT_KEY, String(f)); } catch (_) {} };
-  const clear = () => { try { localStorage.removeItem(TB_SPLIT_KEY); } catch (_) {} };
+  const save = f => { try { localStorage.setItem(TB_SPLIT_KEY, String(f)); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:save (1)', _);} };
+  const clear = () => { try { localStorage.removeItem(TB_SPLIT_KEY); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:clear', _);} };
   /* The fraction in force: stored, else the one the sheet is drawing. */
   const fracNow = () => {
     const f = _tbLeftFrac();
     if (f != null) return f;
     const leftEl = grid.querySelector('.tb-left');
     const avail = Math.max(1, _tbAvail(grid));
-    try { return clamp((leftEl ? leftEl.getBoundingClientRect().width : avail * 2 / 3) / avail); } catch (_) { return 2 / 3; }
+    try { return clamp((leftEl ? leftEl.getBoundingClientRect().width : avail * 2 / 3) / avail); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:fracNow', _); return 2 / 3; }
   };
   let grabDx = 0;
   const pointerFrac = x => {
@@ -3710,12 +3710,12 @@ function tbWireSplit() {
   });
   rez.addEventListener('dblclick', () => { clear(); tbFitSplit(); });
   if (typeof ResizeObserver === 'function' && !grid._tbObs) {
-    try { grid._tbObs = new ResizeObserver(() => tbFitSplit()); grid._tbObs.observe(grid); } catch (_) {}
+    try { grid._tbObs = new ResizeObserver(() => tbFitSplit()); grid._tbObs.observe(grid); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbWireSplit', _);}
   }
 }
 function tbPaintPaper() { const s = document.getElementById('tb-paperslot'); if (s) s.innerHTML = tbPaperHtml();
   /* THIN PAGE LINES (owner picked option 2, 9 Nov 2026): where each page would end, over the one sheet (pagesLines) */
-  try { const p = document.getElementById('tb-paper'); if (p && typeof window.pagesLines === 'function') pagesLines(p); } catch (_) {} }
+  try { const p = document.getElementById('tb-paper'); if (p && typeof window.pagesLines === 'function') pagesLines(p); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbPaintPaper', _);} }
 /* `keep` holds the lane's own place: a tick, a Keep or a Leave out changes one
    row of the list the reader is looking at, and must not throw them to its
    top (keepScroll's rule, for this page's own scroller). */
@@ -3769,8 +3769,8 @@ function tbDropDraft() {
         confirmLabel: i18t('tb_kept_discard'), danger: true })
     : Promise.resolve(true)).then(ok => {
       if (!ok) return;
-      tbKeepCancel(); tbDraftDrop(tid, vid); openTemplateBuilder(tid, vid);
-    }).catch(() => {});
+      tbKeepCancel(); tbDraftDrop(tid, vid); Promise.resolve(openTemplateBuilder(tid, vid)).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbDropDraft (1)', err));
+    }).catch((err) => { globalThis.hatiQuiet?.('views/templatebuilder:tbDropDraft (2)', err);});
 }
 /* Crossing the 1024 line repaints the page once: the rail arrives or leaves,
    the paper keeps its words either way. */
@@ -3794,7 +3794,7 @@ function tbSend() {
      leaves through tbLeave too; drafting words stay this page's job */
   let goTo = null; try {
     goTo = ((typeof caLeavesFor === 'function') ? caLeavesFor(said, 'builder') : null) || ((typeof caReadPlace === 'function') ? caReadPlace(said) : null);
-  } catch (_) { goTo = null; }
+  } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbSend (1)', _); goTo = null; }
   if (goTo && goTo.kind === 'go' && !(window.caIsCardWord && caIsCardWord(goTo.place)) && typeof caGo === 'function') {
     if (box) box.value = '';
     tbLeave(() => caGo(goTo)); return;
@@ -3802,14 +3802,14 @@ function tbSend() {
   /* a question asked from another tab is answered on Build, where the
      conversation is (round 21: the box stands at the foot on every tab) */
   if (_tb.tab !== 'build') { _tb.tab = 'build'; tbPaintRail(); }
-  if (!_tb.blocks.length || _tb.outline) { tbOutlineRun(said); return; }
+  if (!_tb.blocks.length || _tb.outline) { Promise.resolve(tbOutlineRun(said)).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbSend (2)', err)); return; }
   if (tbScopeAll()) {
     if (_tb.whole && _tb.whole.phase === 'asking') { if (box) box.value = ''; _tb.ask._all = ''; if (said) tbWholeAnswer({ text: said }); return; }
     if (_tb.whole && (_tb.whole.phase === 'loading' || _tb.whole.phase === 'writing')) return;
-    tbWholeStart(said); return;
+    Promise.resolve(tbWholeStart(said)).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbSend (3)', err)); return;
   }
   if (_tb.focus == null) { toast(i18t('tb_ph_pick'), 'err'); return; }
-  tbDraft(_tb.focus, said);
+  Promise.resolve(tbDraft(_tb.focus, said)).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbSend (4)', err));
 }
 function tbBlockOf(el) { const row = el.closest ? el.closest('[data-tb-content]') : null; return row ? Number(row.getAttribute('data-tb-content')) : -1; }
 function tbSecOf(el) { const s = el.closest ? el.closest('[data-tb-sec]') : null; return s ? Number(s.getAttribute('data-tb-sec')) : null; }
@@ -3848,8 +3848,8 @@ function tbWire() {
     /* Jambo's proposal on the paper: Add puts our standard's own wording where
        the card stood (tbAddStandard, free); Skip takes it away for good */
     if ((b = hit('[data-tb-prop-add]'))) { tbAddStandard(b.getAttribute('data-tb-prop-add')); return; }
-    if ((b = hit('[data-tb-unskip]'))) { tbSkip(b.getAttribute('data-tb-unskip'), { undo: true }); tbPaintPaper(); tbPaintRail({ keep: true }); return; }
-    if ((b = hit('[data-tb-prop-skip]'))) { tbSkip(b.getAttribute('data-tb-prop-skip')); tbPaintPaper(); tbPaintRail({ keep: true }); return; }
+    if ((b = hit('[data-tb-unskip]'))) { Promise.resolve(tbSkip(b.getAttribute('data-tb-unskip'), { undo: true })).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbWire (1)', err)); tbPaintPaper(); tbPaintRail({ keep: true }); return; }
+    if ((b = hit('[data-tb-prop-skip]'))) { Promise.resolve(tbSkip(b.getAttribute('data-tb-prop-skip'))).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbWire (2)', err)); tbPaintPaper(); tbPaintRail({ keep: true }); return; }
     if ((b = hit('[data-tb-sec-up]'))) { tbMoveSection(Number(b.getAttribute('data-tb-sec-up')), -1); return; }
     if ((b = hit('[data-tb-sec-down]'))) { tbMoveSection(Number(b.getAttribute('data-tb-sec-down')), +1); return; }
     if (hit('[data-tb-grip]')) return;
@@ -3878,7 +3878,7 @@ function tbWire() {
     const k = tbSecOf(e.target); if (k != null && k !== _tb.focus && tbBlockOf(e.target) >= 0) tbFocus(k, { keepTab: _tb.tab === 'outline' });
     /* A new paragraph typed into the document's markup is a <p>, never a <div>. */
     const ed = e.target.closest ? e.target.closest('[data-tb-kind="rich"]') : null;
-    if (ed) { try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (_) {} }
+    if (ed) { try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbWire (3)', _);} }
   });
   paper?.addEventListener('input', e => {
     const i = tbBlockOf(e.target); if (i < 0) return;
@@ -3930,14 +3930,14 @@ function tbWire() {
        which the sanitiser keeps as a <p> on the way back. */
     if (kind === 'rich') return;
     e.preventDefault();
-    if (kind === 'text' && !e.shiftKey) { try { document.execCommand('insertText', false, '\n'); } catch (_) {} return; }
+    if (kind === 'text' && !e.shiftKey) { try { document.execCommand('insertText', false, '\n'); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbWire (4)', _);} return; }
     e.target.blur();
   });
   paper?.addEventListener('paste', e => {
     if (tbBlockOf(e.target) < 0) return;
     e.preventDefault();
     const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
-    try { document.execCommand('insertText', false, text); } catch (_) {}
+    try { document.execCommand('insertText', false, text); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbWire (5)', _);}
   });
 
   /* ---- THE RAIL ---- */
@@ -3981,7 +3981,7 @@ function tbWire() {
     if (hit('[data-tb-wskip]')) { tbWholeAnswer({ skip: true }); return; }
     if (hit('[data-tb-wnext]')) { const o = document.getElementById('tb-wother'); const v = o ? o.value.trim() : ''; tbWholeAnswer(v ? { text: v } : { next: true }); return; }
     if (hit('[data-tb-wstop]')) { tbWholeStop(); return; }
-    if (hit('[data-tb-wall]')) { tbWholeApplyAll(); return; }
+    if (hit('[data-tb-wall]')) { Promise.resolve(tbWholeApplyAll()).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbWire (6)', err)); return; }
     if (hit('[data-tb-wone]')) { tbWholeOneByOne(); return; }
     if (hit('[data-tb-wdrop]')) { tbWholeDiscardAll(); return; }
     if ((b = hit('[data-tb-wtry]'))) { const box = document.getElementById('tb-ask'); if (box) { box.value = i18t(b.getAttribute('data-tb-wtry')); if (typeof fieldFocus === 'function') fieldFocus(box, { focusVisible: false }); } return; }
@@ -3997,10 +3997,10 @@ function tbWire() {
     }
     if (hit('[data-tb-allsecs]')) { tbFocus(null); return; }
     if ((b = hit('[data-tb-lib]'))) { tbUseLibrary(Number(b.getAttribute('data-tb-lib'))); return; }
-    if ((b = hit('[data-tb-chip]'))) { if (_tb.focus != null) tbDraft(_tb.focus, TB_CHIP_ASK[b.getAttribute('data-tb-chip')]); return; }
+    if ((b = hit('[data-tb-chip]'))) { if (_tb.focus != null) Promise.resolve(tbDraft(_tb.focus, TB_CHIP_ASK[b.getAttribute('data-tb-chip')])).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbWire (7)', err)); return; }
     if (hit('[data-tb-skip]')) { const nx = tbNextEmpty(_tb.focus); if (nx) tbFocus(nx.k, { scroll: true }); return; }
     if ((b = hit('[data-tb-next]'))) { const k = b.getAttribute('data-tb-next'); if (k !== '') { _tb.lastReceipt = null; tbFocus(Number(k), { scroll: true }); } return; }
-    if ((b = hit('[data-tb-use]'))) { const [k, i] = b.getAttribute('data-tb-use').split(':').map(Number); tbAccept(k, i); return; }
+    if ((b = hit('[data-tb-use]'))) { const [k, i] = b.getAttribute('data-tb-use').split(':').map(Number); Promise.resolve(tbAccept(k, i)).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbWire (8)', err)); return; }
     if ((b = hit('[data-tb-undo]'))) { const [k, i] = b.getAttribute('data-tb-undo').split(':').map(Number); tbUndo(k, i); return; }
     if ((b = hit('[data-tb-discard]'))) { const [k, i] = b.getAttribute('data-tb-discard').split(':').map(Number); tbDiscard(k, i); return; }
     if ((b = hit('[data-tb-refine]'))) {
@@ -4200,7 +4200,7 @@ function tbDragStart(e, grip) {
   const k = Number(grip.getAttribute('data-tb-grip'));
   const src = document.querySelector(`[data-tb-sec="${k}"]`); if (!src) return;
   e.preventDefault();
-  try { grip.setPointerCapture && grip.setPointerCapture(e.pointerId); } catch (_) {}
+  try { grip.setPointerCapture && grip.setPointerCapture(e.pointerId); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbDragStart', _);}
   const r = src.getBoundingClientRect();
   const scroller = (() => { let p = src.parentElement; while (p && p !== document.body) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p; p = p.parentElement; } return null; })();
   _tbDrag = { k, src, grip, x0: e.clientX, y0: e.clientY, dy: e.clientY - r.top, left: r.left, width: r.width, moved: false, target: undefined, scroller,
@@ -4267,7 +4267,7 @@ function tbLeave(then) {
   if (tbKeepNow()) { toast(i18t('tb_kept_toast'), 'ok'); return go(); }
   (typeof confirmDialog === 'function'
     ? confirmDialog({ get title(){ return i18t('tb_leave_without_saving'); }, message: i18t('tb_leave_lost'), confirmLabel: i18t('tb_leave_go'), danger: true })
-    : Promise.resolve(true)).then(ok => { if (ok) go(); });
+    : Promise.resolve(true)).then(ok => { if (ok) go(); }).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbLeave', err));
 }
 
 async function tbSave(quiet, o = {}) {
@@ -4305,7 +4305,7 @@ let _tbAutoTimer = null;
 function tbAutoSoon(ms) {
   if (_tbAutoTimer) clearTimeout(_tbAutoTimer);
   const me = _tb;
-  _tbAutoTimer = setTimeout(() => { _tbAutoTimer = null; if (_tb === me) tbAutoSave(); }, ms || TB_AUTOSAVE_MS);
+  _tbAutoTimer = setTimeout(() => { _tbAutoTimer = null; if (_tb === me) Promise.resolve(tbAutoSave()).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbAutoSoon', err)); }, ms || TB_AUTOSAVE_MS);
 }
 async function tbAutoSave() {
   const me = _tb;
@@ -4343,7 +4343,7 @@ async function tbPublishGo() {
    step for this paper alone. Neither ever changes the company look (that is an admin's, in Settings). With no company
    look set yet, the first choice says so and Design it now is chosen. */
 async function tbLookAsk() {
-  if (typeof refreshOrgBranding === 'function') { try { await refreshOrgBranding(); } catch (_) { /* the choice still opens */ } }
+  if (typeof refreshOrgBranding === 'function') { try { await refreshOrgBranding(); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbLookAsk', _); /* the choice still opens */ } }
   if (!_tb) return;
   const st = _tb._pub || (_tb._pub = { items: [], name: tbHeadFacts().name, note: '' });
   st.name = tbHeadFacts().name; st.org = window.ORG_BRANDING || null;
@@ -4383,7 +4383,7 @@ function tbPubWire(step, x = {}) {
     }));
     document.querySelectorAll('#tb-pub [data-tb-pq-refused]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); closeModal(); tbSetTab('blanks'); }));
     on('tb-pq-keep', () => closeModal());
-    on('tb-pq-go', () => { tbPublishGo(); });
+    on('tb-pq-go', () => { Promise.resolve(tbPublishGo()).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbPubWire (1)', err)); });
     return;
   }
   if (step === 2 && st) {
@@ -4406,7 +4406,7 @@ function tbPubWire(step, x = {}) {
         const W = (r.warnings || []).filter(Boolean);
         if (W.length) toast(W.length > 1 ? i18tn('tb_pub_warn_n', W.length - 1, { first: W[0], n: W.length - 1 }) : W[0], 'warn');
         st.refused = null;
-        if (typeof tplLibRefresh === 'function') { try { await tplLibRefresh(); } catch (_) { /* the landing still opens */ } }
+        if (typeof tplLibRefresh === 'function') { try { await tplLibRefresh(); } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbPubWire (2)', _); /* the landing still opens */ } }
         tbPublishedLand(_tb.tid, st.name, r.versionNumber);
       } catch (err) {
         go.disabled = false; go.textContent = i18t('tb_look_publish');
@@ -4434,19 +4434,19 @@ function tbPubWire(step, x = {}) {
          what the person said (5 Dec 2026, seen on the real page: Nordic Snow AB tagged as the paper's own) */
       const asked = typeof scratchWordsOff === 'function' ? scratchWordsOff((_tb && _tb.said) || '') : ((_tb && _tb.said) || '');
       let words = null;
-      try { if (asked && typeof draftWordsRead === 'function') words = { what: (st && st.name) || '', who: typeof caDraftWith === 'function' ? caDraftWith(asked) || '' : '', known: false, purpose: '', facts: draftWordsRead(asked) }; } catch (_) { words = null; }
+      try { if (asked && typeof draftWordsRead === 'function') words = { what: (st && st.name) || '', who: typeof caDraftWith === 'function' ? caDraftWith(asked) || '' : '', known: false, purpose: '', facts: draftWordsRead(asked) }; } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbPubWire (3)', _); words = null; }
       /* the dates the facts pop-up read off "1 Nov–31 Mar" carry the words they were read from, as the facts showed them */
       const FQ = (facts && facts.Q) || {};
       if (words) [['effDate', 'start', 'start'], ['expiry', 'term', 'end']].forEach(([box, fk, qk]) => {
         if (prefill[box] && FQ[qk] && FQ[qk].q && !words.facts.some(f => f.k === fk)) words.facts.push({ k: fk, say: prefill[box], quote: FQ[qk].q, put: { [box]: prefill[box] } }); });
       if (typeof openNewAgreement === 'function') openNewAgreement({ pick: { kind: 'lib', id: tid }, ...(Object.keys(prefill).length ? { prefill, asked, ...(words ? { words } : {}) } : {}) }); });
-    on('tb-pub-shelf', () => { closeModal(); if (typeof openTemplateLibDetail === 'function') openTemplateLibDetail(tid); });
+    on('tb-pub-shelf', () => { closeModal(); if (typeof openTemplateLibDetail === 'function') Promise.resolve(openTemplateLibDetail(tid)).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbPubWire (4)', err)); });
   }
 }
 /* DESIGN IT NOW: the design step, for this paper alone */
 function tbDesignStepGo(changeNote) {
   tbGutter(false);   /* the Design step is its own page; onBack repaints this one, which paints it on again */
-  openDesignStep({
+  Promise.resolve(openDesignStep({
     changeNote: changeNote || '',
     mode: 'publish',
     tid: _tb.tid, vid: _tb.vid, versionNumber: _tb.versionNumber,
@@ -4456,7 +4456,7 @@ function tbDesignStepGo(changeNote) {
       fields: _tb.fields, values: {},
     },
     onBack: () => tbPaint(),
-  });
+  })).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:tbDesignStepGo', err));
 }
 
 /* ---------- field editor modal ---------- */
@@ -4552,7 +4552,7 @@ async function tbPaintBranding() {
   const host = document.getElementById('tb-branding');
   if (!host) return;
   let b = null;
-  try { b = (await api('org/branding')).branding; } catch (_) {}
+  try { b = (await api('org/branding')).branding; } catch (_) { globalThis.hatiQuiet?.('views/templatebuilder:tbPaintBranding', _);}
   b = b || { logoUrl: null, companyName: '', registrationNumber: '', address: '', defaultFooterText: '' };
   const INP = 'width:100%;border:var(--fld-edge);border-bottom:var(--fld-under);background:var(--fld-bg);border-radius:var(--fld-r);height:var(--field-h);padding:0 var(--field-pad-x);font:inherit;font-size:var(--field-size);outline:none';
   /* ONE LINE UNDER THE PAPER (round 21 draws the paper ending with its
@@ -4594,7 +4594,7 @@ async function tbPaintBranding() {
         defaultFooterText: document.getElementById('tb-b-footer').value.trim(),
       };
       const how = typeof window.lookSaveOrSend === 'function' ? await window.lookSaveOrSend(body) : (await api('org/branding', 'PUT', body), 'saved');
-      toast(i18t(how === 'sent' ? 'cl_ap_done_send' : 'tb_branding_saved'), 'ok'); tbPaintBranding();
+      toast(i18t(how === 'sent' ? 'cl_ap_done_send' : 'tb_branding_saved'), 'ok'); Promise.resolve(tbPaintBranding()).catch(err => globalThis.hatiQuiet?.('views/templatebuilder:save (2)', err));
     } catch (e) { toast(e.message, 'err'); }
   };
   document.getElementById('tb-b-save')?.addEventListener('click', () => save());

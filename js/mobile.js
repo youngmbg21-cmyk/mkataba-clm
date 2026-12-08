@@ -48,7 +48,7 @@ function mPhone(){
      use, where matchMedia does not exist. On that stage the phone is simply
      never on, which is the right answer for a test about desktop markup. */
   try{ return !!(window.matchMedia && window.matchMedia(M_QUERY).matches); }
-  catch(_){ return false; }
+  catch(_){ globalThis.hatiQuiet?.('mobile:mPhone', _); return false; }
 }
 
 /* ---------------------------------------------------------------- STATE ----
@@ -754,7 +754,7 @@ function mMoney(c0){
   if(typeof canViewValues==='function' && !canViewValues()) return '';
   /* THE DEAL AS AMENDED (Deep Check R29-3): a signed amendment's value, in its own currency — the computer's lists and
      Overview read effectiveValueView, a copy, never the record rewritten; the phone printed the paper's own figure */
-  let c = c0; try{ if(typeof effectiveValueView==='function') c = effectiveValueView(c0) || c0; }catch(_){ c = c0; }
+  let c = c0; try{ if(typeof effectiveValueView==='function') c = effectiveValueView(c0) || c0; }catch(_){ globalThis.hatiQuiet?.('mobile:mMoney', _); c = c0; }
   const v = Number((c&&c.value)||0);
   if(!v) return '—';
   /* ---- THE SHARED COMPACT FORMATTER, NOT A SECOND ARITHMETIC ----
@@ -819,7 +819,7 @@ function mPushRowHtml(){
 }
 /* the sheet is drawn again, so its row is wired again (the sheet wires its presses as it draws) */
 function mPushPaint(){ if(document.querySelector('[data-m-push]')) mRender(); }
-function mPushRefresh(){ if(typeof pushState!=='function') return; pushState().then(st=>{ if(st!==_mPush){ _mPush=st; mPushPaint(); } }).catch(()=>{}); }
+function mPushRefresh(){ if(typeof pushState!=='function') return; pushState().then(st=>{ if(st!==_mPush){ _mPush=st; mPushPaint(); } }).catch((err)=>{ globalThis.hatiQuiet?.('mobile:mPushRefresh', err);}); }
 /* The account sheet: who you are, which jurisdiction is in force, and the way
    out. Three things with nowhere else to live on a phone. */
 function mAccountSheetHtml(){
@@ -925,7 +925,7 @@ function mTabsHtml(){
   const nn = (()=>{ try{
     if(window.navCounts) return navCounts().negotiations;       /* one count per paint */
     return window.negoNeedsYouTotal ? negoNeedsYouTotal() : 0;
-  }catch(_){ return 0; } })();
+  }catch(_){ globalThis.hatiQuiet?.('mobile:mTabsHtml', _); return 0; } })();
   return `
     <div class="m-tabs">
       <button class="m-tab${on('home')}" data-m-tab="home">
@@ -1111,7 +1111,7 @@ function mRender(){
        overflow:visible: laid out, reporting sane rectangles, and not on screen
        anywhere. Re-measured now that the shell is back, on the next frame so
        the grid has been through layout first. */
-    const remeasure = ()=>{ try{ if(window.syncViewHeight) syncViewHeight(); }catch(_){} };
+    const remeasure = ()=>{ try{ if(window.syncViewHeight) syncViewHeight(); }catch(_){ globalThis.hatiQuiet?.('mobile:remeasure', _);} };
     if(typeof requestAnimationFrame==='function') requestAnimationFrame(remeasure); else remeasure();
     return;
   }
@@ -1171,7 +1171,7 @@ function mSheetFocus(){
   const panel = document.querySelector('.m-sheet-wrap .m-sheet');
   if(kind && panel){
     /* Same sheet, fresh markup: re-arm on the new node and keep the opener. */
-    if(_mSheetTrap){ try{ _mSheetTrap(); }catch(_){} _mSheetTrap=null; }
+    if(_mSheetTrap){ try{ _mSheetTrap(); }catch(_){ globalThis.hatiQuiet?.('mobile:mSheetFocus (1)', _);} _mSheetTrap=null; }
     if(kind!==_mSheetKind){
       const a=document.activeElement;
       _mSheetOpenerId = (a && a.id) ? a.id : null;
@@ -1182,7 +1182,7 @@ function mSheetFocus(){
         opener: _mSheetOpenerId ? document.getElementById(_mSheetOpenerId) : null });
     return;
   }
-  if(_mSheetTrap){ try{ _mSheetTrap(); }catch(_){} _mSheetTrap=null; }
+  if(_mSheetTrap){ try{ _mSheetTrap(); }catch(_){ globalThis.hatiQuiet?.('mobile:mSheetFocus (2)', _);} _mSheetTrap=null; }
   _mSheetKind=null; _mSheetOpenerId=null;
 }
 
@@ -1243,7 +1243,7 @@ if(typeof document!=='undefined' && !document._mSheetEscWired){
   document._mSheetEscWired=true;
   document.addEventListener('keydown', e=>{
     if(e.key!=='Escape') return;
-    let s=null; try{ s=mS(); }catch(_){ return; }
+    let s=null; try{ s=mS(); }catch(_){ globalThis.hatiQuiet?.('mobile:load', _); return; }
     if(!s || !s.sheet || !document.querySelector('.m-sheet-wrap .m-sheet')) return;
     if(document.querySelector('[data-top-overlay]')) return;
     if(document.querySelector('#modal-root [role="dialog"]')) return;
@@ -1275,7 +1275,7 @@ function mGo(screen, extra){
   const view = M_VIEW_FOR_SCREEN[screen];
   if(view && state.view!==view) state.view = view;
   mRender();
-  if(screen==='contract') mHydrate(state.activeId);
+  if(screen==='contract') Promise.resolve(mHydrate(state.activeId)).catch(err => globalThis.hatiQuiet?.('mobile:mGo', err));
 }
 
 /* ---- THE PHONE READS A LIGHT ROW UNLESS SOMEBODY FETCHES THE REST ----
@@ -1297,7 +1297,7 @@ async function mHydrate(id){
   if(typeof ensureFull!=='function' || !id) return;
   const c = (typeof getContract==='function') ? getContract(id) : null;
   if(!c || c._loaded) return;
-  try{ await ensureFull(c); }catch(_){ return; }
+  try{ await ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('mobile:mHydrate', _); return; }
   const s = mS();
   if(s && s.screen==='contract' && state.activeId===id) mRender();
 }
@@ -1407,7 +1407,7 @@ function mWire(){
       mRender(); return;
     }
     if(k==='push-toggle'){
-      if(typeof pushToggle==='function'){ b.disabled=true; pushToggle(_mPush!=='on').then(r=>{ _mPush=r.state; mPushPaint(); }); }
+      if(typeof pushToggle==='function'){ b.disabled=true; pushToggle(_mPush!=='on').then(r=>{ _mPush=r.state; mPushPaint(); }).catch(err => globalThis.hatiQuiet?.('mobile:mWire (1)', err)); }
       return;
     }
     if(k==='acct-backup'){
@@ -1423,13 +1423,13 @@ function mWire(){
      the sidebar's, the command bar's, the document page's and now this one —
      from one ai.unread / ai.minimized, which is what makes reading through any
      one door clear the indicator on all of them. */
-  if(window.updateAIBadge) try{ updateAIBadge(); }catch(_){}
-  if(window.mMarkTappable) try{ mMarkTappable(); }catch(_){}
+  if(window.updateAIBadge) try{ updateAIBadge(); }catch(_){ globalThis.hatiQuiet?.('mobile:mWire (3)', _);}
+  if(window.mMarkTappable) try{ mMarkTappable(); }catch(_){ globalThis.hatiQuiet?.('mobile:mWire (4)', _);}
   /* The sessions list is filled from the server after the paint, exactly as it
      is on a laptop — and by the same function, so the revoke button behaves the
      same way in both places. Guarded on the host so this costs nothing on any
      other sheet or screen. */
-  if(document.getElementById('sessions-list') && window.loadSessions) try{ loadSessions(); }catch(_){}
+  if(document.getElementById('sessions-list') && window.loadSessions) try{ Promise.resolve(loadSessions()).catch(err => globalThis.hatiQuiet?.('mobile:mWire (5)', err)); }catch(_){ globalThis.hatiQuiet?.('mobile:mWire (6)', _);}
 }
 
 /* Where "back" goes from each screen. Deliberately explicit rather than a
@@ -1484,7 +1484,7 @@ function mSync(){
       /* The shell has just come back at full size, and --view-h was last
          measured against the phone. Re-measured for the same reason it is
          re-measured on the way in. */
-      try{ if(window.syncViewHeight) syncViewHeight(); }catch(_){}
+      try{ if(window.syncViewHeight) syncViewHeight(); }catch(_){ globalThis.hatiQuiet?.('mobile:mSync', _);}
     }
   }
 }
@@ -1511,9 +1511,9 @@ function mHookSetView(){
         /* A contract reached through setView (an email link, a search) is
            fetched whole too, as mGo's door does — else its History and its
            upload stay the light row's. */
-        if(mapped==='contract') mHydrate(state.activeId);
+        if(mapped==='contract') Promise.resolve(mHydrate(state.activeId)).catch(err => globalThis.hatiQuiet?.('mobile:wrapped (1)', err));
       }
-    }catch(e){ try{ console.error('[hati] phone repaint failed', e); }catch(_){} }
+    }catch(e){ try{ console.error('[hati] phone repaint failed', e); }catch(_){ globalThis.hatiQuiet?.('mobile:wrapped (2)', _);} }
     return r;
   };
   wrapped._mHooked = true;
@@ -1547,7 +1547,7 @@ function mHookRoomTab(){
       } else if(M_TAB_FOR_ROOM[k]) s.tab = M_TAB_FOR_ROOM[k];
       else return inner.apply(this, arguments);
       if(s.screen==='contract') mRender(); else mGo('contract');
-    }catch(e){ try{ console.error('[hati] phone tab landing failed', e); }catch(_){} }
+    }catch(e){ try{ console.error('[hati] phone tab landing failed', e); }catch(_){ globalThis.hatiQuiet?.('mobile:wrapped (3)', _);} }
   };
   wrapped._mHooked = true;
   window.roomGoTab = wrapped;
@@ -1565,7 +1565,7 @@ function mBoot(){
       if(mq.addEventListener) mq.addEventListener('change', mSync);
       else if(mq.addListener) mq.addListener(mSync);
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('mobile:mBoot (1)', _);}
   /* Signing in shows the shell and signing out hides it, and neither goes
      through setView. Watching the one attribute that says which is true keeps
      the phone in step with both without a second flag anybody has to remember
@@ -1575,7 +1575,7 @@ function mBoot(){
     if(shell && window.MutationObserver){
       new MutationObserver(()=>mSync()).observe(shell, { attributes:true, attributeFilter:['style','class'] });
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('mobile:mBoot (2)', _);}
   mSync();
 }
 

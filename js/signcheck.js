@@ -27,8 +27,8 @@
 /* Every name this file reaches for lives in another module, so each is asked
    through window with a guard: a stage that loads this file without one of
    them must draw a smaller answer rather than throw. */
-const _scW = n => { try{ return window[n]; }catch(_){ return undefined; } };
-const _scCall = (n, ...a) => { const f = _scW(n); try{ return typeof f === 'function' ? f(...a) : null; }catch(_){ return null; } };
+const _scW = n => { try{ return window[n]; }catch(_){ globalThis.hatiQuiet?.('signcheck:_scW', _); return undefined; } };
+const _scCall = (n, ...a) => { const f = _scW(n); try{ return typeof f === 'function' ? f(...a) : null; }catch(_){ globalThis.hatiQuiet?.('signcheck:_scCall', _); return null; } };
 const _scStr = v => String(v == null ? '' : v).trim();
 
 /* ---- IS THIS THE MOMENT THE CHECK IS ABOUT ----
@@ -289,7 +289,7 @@ function readingMadeAt(c, kind){
 function readingStale(c, kind){
   if (kind === 'playbook'){
     let pb = null;
-    try { pb = (typeof playbookStale === 'function') ? playbookStale(c) : null; } catch (_) { pb = null; }
+    try { pb = (typeof playbookStale === 'function') ? playbookStale(c) : null; } catch (_) { globalThis.hatiQuiet?.('signcheck:readingStale', _); pb = null; }
     if (pb === true || pb === false) return pb;
   }
   const at = readingMadeAt(c, kind);
@@ -443,7 +443,7 @@ function signCheck(c){
 const SIGN_CHECK_GATES = ['off', 'advise', 'require'];
 const SIGN_CHECK_GATE_DEFAULT = 'advise';
 function signCheckGate(){
-  let st = null; try{ st = window.state; }catch(_){ st = null; }
+  let st = null; try{ st = window.state; }catch(_){ globalThis.hatiQuiet?.('signcheck:signCheckGate', _); st = null; }
   const v = st && st.settings && st.settings.signCheckGate;
   return SIGN_CHECK_GATES.includes(v) ? v : SIGN_CHECK_GATE_DEFAULT;
 }
@@ -814,7 +814,7 @@ function signFieldMarks(c){
   if (String((c && c.status) || '') === 'Draft') return out;
   out.live = true;
   let rows = [];
-  try{ rows = signReadiness(c).open || []; }catch(_){ rows = []; }
+  try{ rows = signReadiness(c).open || []; }catch(_){ globalThis.hatiQuiet?.('signcheck:signFieldMarks', _); rows = []; }
   rows.forEach(row => {
     const fs = row.kind === 'record' ? [row.field]
       : row.kind === 'blanks' ? (Array.isArray(row.fields) ? row.fields : []).map(k => SIGN_BOX_FIELD[k])
@@ -853,9 +853,9 @@ function scLandedRepaint(){
   _scLandQueued = true;
   const run = () => {
     _scLandQueued = false;
-    try { if (window.state && window.state.view === 'dashboard' && typeof window.renderDashboard === 'function') window.renderDashboard(); } catch (_) {}
-    try { if (window.state && window.state.view === 'approvals' && typeof window.renderApprovalsPage === 'function') window.renderApprovalsPage({ rows: true }); } catch (_) {}
-    try { if (typeof window.updateAlertBadge === 'function') window.updateAlertBadge(); } catch (_) {}
+    try { if (window.state && window.state.view === 'dashboard' && typeof window.renderDashboard === 'function') window.renderDashboard(); } catch (_) { globalThis.hatiQuiet?.('signcheck:run (1)', _);}
+    try { if (window.state && window.state.view === 'approvals' && typeof window.renderApprovalsPage === 'function') window.renderApprovalsPage({ rows: true }); } catch (_) { globalThis.hatiQuiet?.('signcheck:run (2)', _);}
+    try { if (typeof window.updateAlertBadge === 'function') window.updateAlertBadge(); } catch (_) { globalThis.hatiQuiet?.('signcheck:run (3)', _);}
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else setTimeout(run, 16);
 }
@@ -867,7 +867,7 @@ function signReadinessFor(c){
     Promise.resolve().then(() => window.restoreHeavyFields(c)).then(() => {
       if (!c._loaded) return;
       scLandedRepaint();
-    }).catch(() => {});
+    }).catch((err) => { globalThis.hatiQuiet?.('signcheck:signReadinessFor', err);});
   }
   return signReadiness(c, { light });
 }
@@ -879,7 +879,7 @@ function signReadinessFor(c){
 function signCheckLinkHolds(c){
   const f = _scW('sgHolds');
   if (typeof f !== 'function' || !c) return [];
-  try { return f(c, { gate: signCheckGate(), isAdmin: signCheckIsAdminId }) || []; } catch (_) { return []; }
+  try { return f(c, { gate: signCheckGate(), isAdmin: signCheckIsAdminId }) || []; } catch (_) { globalThis.hatiQuiet?.('signcheck:signCheckLinkHolds', _); return []; }
 }
 if (typeof window !== 'undefined') Object.assign(window, { signReadinessFor, signCheckLinkHolds, signCheckIsAdminId, briefReadSave });
 if (typeof window !== 'undefined') Object.assign(window, {

@@ -139,9 +139,9 @@ const mObligList = c => ((c && c.obligations) || []);
    narrowed here once, so the tab's number, the head's count and the boxes agree. */
 const mDetOnPaper=x=>x&&x.kind!=='kt'&&x.kind!=='nda';
 function mDetRead(c){
-  let d=null; try{ d=(typeof detailsOf==='function')?detailsOf(c):null; }catch(_){ d=null; }
+  let d=null; try{ d=(typeof detailsOf==='function')?detailsOf(c):null; }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mDetRead (1)', _); d=null; }
   if(!d) return { d:null, waits:0 };
-  let held=''; try{ held=(typeof window.pd2FillHeldWhy==='function')?window.pd2FillHeldWhy(c):''; }catch(_){ held=''; }
+  let held=''; try{ held=(typeof window.pd2FillHeldWhy==='function')?window.pd2FillHeldWhy(c):''; }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mDetRead (2)', _); held=''; }
   if(held!=='open'||!d.live) return { d, waits:0 };
   const waits=d.items.filter(x=>mDetOnPaper(x)&&x.open).length;
   const items=d.items.filter(x=>!mDetOnPaper(x));
@@ -232,8 +232,8 @@ function mDetHtml(c){
 }
 function mDetWire(root){
   const c=mContract(); if(!c||!root.querySelector('#m-det')) return;
-  if(typeof wireKeyTerms==='function') try{ wireKeyTerms(c); }catch(_){}
-  if(typeof wireBlankForm==='function') try{ wireBlankForm(c, root.querySelector('#m-det')); }catch(_){}
+  if(typeof wireKeyTerms==='function') try{ wireKeyTerms(c); }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mDetWire (1)', _);}
+  if(typeof wireBlankForm==='function') try{ wireBlankForm(c, root.querySelector('#m-det')); }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mDetWire (2)', _);}
   root.querySelectorAll('#m-det [data-tplf]').forEach(el=>el.addEventListener('change',()=>{
     if(typeof tplFormCommit==='function') tplFormCommit(c, Number(el.getAttribute('data-tplf')), el.value);
   }));
@@ -252,7 +252,7 @@ function mDetWire(root){
 }
 function mObligCountHtml(c){
   if(typeof obligationTabState!=='function') return '';
-  let st; try{ st=obligationTabState(c); }catch(_){ return ''; }
+  let st; try{ st=obligationTabState(c); }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mObligCountHtml', _); return ''; }
   if(!st.open) return '';
   /* Amber only when something is overdue — the desktop tab's own rule, and the
      sidebar counts' before it. A count that is always coloured is not read. */
@@ -277,7 +277,7 @@ function mObligRowHtml(o, c, i){
   /* ---- THE DOCUMENT LINE, where this promise is a piece of paper ---- */
   let docLine='';
   if(o && o.doc && typeof obligationDocState==='function'){
-    let st=''; try{ st=obligationDocState(o)||''; }catch(_){ st=''; }
+    let st=''; try{ st=obligationDocState(o)||''; }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mObligRowHtml', _); st=''; }
     const until=(typeof obligationDocUntil==='function')?obligationDocUntil(o):'';
     const file=(typeof obligationDocFile==='function')?obligationDocFile(o):'';
     const dtone=M_OB_DOC_TONE[st];
@@ -352,7 +352,7 @@ function mReviewNoticeHtml(c){
      room than the desk, not more. reviewBannerCleared is the one flag, so a
      notice cleared on the desk is cleared here for that sitting. */
   if(window.reviewBannerCleared && reviewBannerCleared(c)) return '';
-  let st=null; try{ st=reviewState(c); }catch(_){ return ''; }
+  let st=null; try{ st=reviewState(c); }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mReviewNoticeHtml', _); return ''; }
   const held=(window.reviewHeldIds?reviewHeldIds(c).size:0);
   if(st.phase!=='yours' && st.phase!=='waiting' && !held) return '';
   /* NAMED ONLY WHERE THIS READER IS IN THAT REVIEW — the same rule the desk
@@ -453,7 +453,7 @@ function mDocNoticesHtml(c){
   if(blocked) return rv;
 
   let plan = null;
-  try{ plan = (typeof negoRenumberPlan==='function') ? negoRenumberPlan(c) : null; }catch(_){ plan=null; }
+  try{ plan = (typeof negoRenumberPlan==='function') ? negoRenumberPlan(c) : null; }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mDocNoticesHtml', _); plan=null; }
   const moves = plan && Array.isArray(plan.moves) ? plan.moves.filter(mv=>mv && mv.from!==mv.to) : [];
   if(!moves.length) return rv;
   if(typeof window.mayActOn==='function' && !window.mayActOn(c)) return rv;   // Renumber is an edit; a Viewer is not offered it (Round C)
@@ -514,17 +514,17 @@ function mDocReadOnly(body){
     d.querySelectorAll('.hati-fill-btn,[data-tplf-fill]').forEach(el=>el.remove());
     d.querySelectorAll('[contenteditable]').forEach(el=>el.removeAttribute('contenteditable'));
     html = d.innerHTML;
-  }catch(_){ /* a stage without a document keeps the paper as drawn */ }
+  }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mDocReadOnly', _); /* a stage without a document keeps the paper as drawn */ }
   return { html, open };
 }
 function mDocHtml(c){
   let body = '', open = 0;
   try{ body = (typeof docBody==='function') ? docBody(c) : ''; ({ html:body, open } = mDocReadOnly(body)); }
-  catch(e){ body = `<div class="m-note">${i18t('mc_could_not_draw')}</div>`; }
+  catch(e){ globalThis.hatiQuiet?.('mobile-contract:mDocHtml (1)', e); body = `<div class="m-note">${i18t('mc_could_not_draw')}</div>`; }
   /* WHO SIGNS, on the phone's paper too (owner, 23 Nov 2026): the computer's own painter, pagesSignNames, on the
      drawn markup; the phone files nothing, so a line nobody is named on keeps "For company" (no amber space) */
   try{ if(typeof window.pagesSignNames==='function' && c){ const d = document.createElement('div'); d.innerHTML = body;
-    if(window.pagesSignNames(d, c, { owed:false })) body = d.innerHTML; } }catch(_){ }
+    if(window.pagesSignNames(d, c, { owed:false })) body = d.innerHTML; } }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mDocHtml (2)', _); }
   const owed = open && c && c.status==='Draft' && (typeof canEdit!=='function' || canEdit());
   return `
     <div class="m-scroll" style="padding:var(--s-3)">
@@ -659,7 +659,7 @@ function mHistHtml(c){
      had never been redlined said "nothing has happened" over a full trail. The
      trail arrives with the whole record (mHydrate), which repaints this tab. */
   try{ ev = (typeof window.roomHistoryEvents==='function') ? roomHistoryEvents(c)
-    : (typeof negoTimeline==='function') ? negoTimeline(c) : []; }catch(_){ ev=[]; }
+    : (typeof negoTimeline==='function') ? negoTimeline(c) : []; }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mHistHtml', _); ev=[]; }
   ev = ev.slice().reverse();   // newest first: the point of a phone glance is what just happened
   const shown = ev.filter(e => s.hist==='all' || mHistGroupOf(e)===s.hist);
 
@@ -723,7 +723,7 @@ function mHistHtml(c){
    their own honest version of "nothing for you to press here". */
 function mActionBarHtml(c){
   let na = null;
-  try{ na = (typeof wsNextAction==='function') ? wsNextAction(c) : null; }catch(_){ na=null; }
+  try{ na = (typeof wsNextAction==='function') ? wsNextAction(c) : null; }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mActionBarHtml (1)', _); na=null; }
   const viewer = (typeof canEdit==='function') && !canEdit();
   const guide = na ? na.guide
     : viewer ? i18t('m_guide_viewer')
@@ -742,7 +742,7 @@ function mActionBarHtml(c){
      press signs exactly as before. */
   let bl = [];
   if(btn && (na.kind==='sign'||na.kind==='sign-scroll') && typeof window.signBlockers==='function'){
-    try{ bl = signBlockers(c)||[]; }catch(_){ bl = []; }
+    try{ bl = signBlockers(c)||[]; }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mActionBarHtml (2)', _); bl = []; }
   }
   const M_BL_SHOWN = 4;
   const blHtml = bl.length ? `<ul class="m-sign-holds" style="margin:0 0 6px;padding-left:18px;font-size:var(--t-card);line-height:1.45;color:var(--color-neutral-700)">${
@@ -752,7 +752,7 @@ function mActionBarHtml(c){
   /* THE NEW LOOK (round 8): the sheet under the paper — the six stops with the one you stand at (the Dossier's own
      reading, dossierNowStage), the sentence in bold, what still holds signing, the act and "Read it first" */
   if(typeof window.newLookOn==='function' && window.newLookOn()){
-    let now = ''; try{ now = (typeof dossierNowStage==='function') ? dossierNowStage(c) : ''; }catch(_){ now = ''; }
+    let now = ''; try{ now = (typeof dossierNowStage==='function') ? dossierNowStage(c) : ''; }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mActionBarHtml (3)', _); now = ''; }
     const ST = (Array.isArray(window.DOSSIER_STAGES)?window.DOSSIER_STAGES:['arrive','fill','read','nego','sign','live']), at = ST.indexOf(now);
     const yours = btn && !bl.length;
     const road = at < 0 ? '' : `<div class="m-nl-road">${ST.map((k,i)=>i===at
@@ -809,7 +809,7 @@ function mOverflowSheetHtml(){
      one waits on this reader. */
   let looks = [];
   try{ const me = (typeof currentUser==='function') ? currentUser() : null;
-    looks = (me && typeof window.asksLookFor==='function' && typeof window.lookDone==='function') ? (asksLookFor(c, me)||[]) : []; }catch(_){ looks = []; }
+    looks = (me && typeof window.asksLookFor==='function' && typeof window.lookDone==='function') ? (asksLookFor(c, me)||[]) : []; }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mOverflowSheetHtml', _); looks = []; }
   const items = [
     looks.length ? { k:'look-done', get label(){ return i18t('mc_look_done'); } } : null,
     locked ? { k:'edit-locked', get label(){ return i18t('mc_edit_document'); }, muted:true }
@@ -886,7 +886,7 @@ function mShareSheetHtml(){
      desktop folds its notes. It reads; it decides nothing. */
   const mc = mContract();
   let probs = [];
-  try{ probs = (mc && typeof window.contractReadiness==='function') ? (window.contractReadiness(mc)||[]) : []; }catch(_){ probs = []; }
+  try{ probs = (mc && typeof window.contractReadiness==='function') ? (window.contractReadiness(mc)||[]) : []; }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mShareSheetHtml', _); probs = []; }
   const ready = probs.length ? `<details class="m-card" style="margin-top:var(--s-3);padding:11px 14px;background:var(--st-amber-bg);border:1px solid var(--st-amber-line)">
       <summary style="cursor:pointer;font-size:16px;font-weight:var(--w-strong);color:var(--st-amber-fg)">${mEsc(i18tn('co_worth_checking_n', probs.length, { n: probs.length }))}</summary>
       <ul style="margin:8px 0 0;padding-left:18px;font-size:15px;line-height:1.6;color:var(--st-amber-fg)">${probs.map(x=>`<li>${mEsc(x.label)}</li>`).join('')}</ul>
@@ -1058,7 +1058,7 @@ function mRenumberSheetHtml(){
     <div class="m-sheet-note">${mEsc(i18t('ng_settle_changes_first'))}</div>
     <button class="m-btn m-btn-quiet" data-m-act="close-sheet">${i18t('act_close')}</button>`;
   let plan = null;
-  try{ plan = (typeof negoRenumberPlan==='function') ? negoRenumberPlan(c) : null; }catch(_){ plan=null; }
+  try{ plan = (typeof negoRenumberPlan==='function') ? negoRenumberPlan(c) : null; }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mRenumberSheetHtml', _); plan=null; }
   const moves = plan && Array.isArray(plan.moves) ? plan.moves.filter(mv=>mv && mv.from!==mv.to) : [];
   const refs = plan && Array.isArray(plan.refs) ? plan.refs : [];
   if(!moves.length) return `
@@ -1103,7 +1103,7 @@ function mOpenShareSheet(){
     try{
       const pre = shareModalPrefill(window.cachedShares ? cachedShares(c) : [], c);
       email = String((pre && pre.email) || '').trim();
-    }catch(_){ email = ''; }
+    }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mOpenShareSheet', _); email = ''; }
   }
   mOpenSheet('share', { shareEmail: email });
 }
@@ -1140,7 +1140,7 @@ function mContractAct(k, btn){
     if(typeof negoIntegrityReport==='function' && c){
       negoIntegrityReport(c).then(r=>{ s.verify=r; mRender();
         if(window.toast) toast(i18t(r.ok ? 'mc_verify_ok_toast' : 'mc_verify_bad_toast'), r.ok?'ok':'err');
-      }).catch(()=>{ if(window.toast) toast(i18t('mc_verify_failed'),'err'); });
+      }).catch((caughtErr)=>{ globalThis.hatiQuiet?.('mobile-contract:mContractAct (1)', caughtErr); if(window.toast) toast(i18t('mc_verify_failed'),'err'); });
     }
     return;
   }
@@ -1151,7 +1151,7 @@ function mContractAct(k, btn){
       const html = (typeof negoHistoryExportHtml==='function') ? negoHistoryExportHtml(c, r) : '';
       if(html && window.downloadFile) downloadFile(`${(window.contractRef?contractRef(c):c.id)}-negotiation-history.html`, html, 'text/html');
       if(window.toast) toast(i18t(r.ok?'mc_history_exported_ok':'mc_history_exported_bad'), r.ok?'ok':'warn');
-    }).catch(()=>{ if(window.toast) toast(i18t('mc_export_failed'),'err'); });
+    }).catch((caughtErr)=>{ globalThis.hatiQuiet?.('mobile-contract:mContractAct (2)', caughtErr); if(window.toast) toast(i18t('mc_export_failed'),'err'); });
     return;
   }
 
@@ -1178,7 +1178,7 @@ function mContractAct(k, btn){
     return;
   }
 
-  if(k==='share-create'){ mShareCreate(); return; }
+  if(k==='share-create'){ Promise.resolve(mShareCreate()).catch(err => globalThis.hatiQuiet?.('mobile-contract:mContractAct (3)', err)); return; }
 }
 
 /* The next action, performed. Deliberately the same six kinds wsNextAction
@@ -1229,7 +1229,7 @@ function mDoNextAction(kind){
     /* Signing is the one act that must not be a two-tap affair on a phone with
        nothing else on screen: it needs the intent box, the mark and the seal,
        and those live on the signing surface. */
-    if(window.signDocument && kind==='sign'){ signDocument(c); return; }
+    if(window.signDocument && kind==='sign'){ Promise.resolve(signDocument(c)).catch(err => globalThis.hatiQuiet?.('mobile-contract:mDoNextAction', err)); return; }
     if(window.toast) toast(i18t('mc_confirm_intent'),'warn');
     return;
   }
@@ -1256,7 +1256,7 @@ async function mShareCreate(){
      2026): a negotiation or read-only link from the phone asked nothing at
      all, so the phone was the door round the desk and the hold. */
   if(s.share==='sign' && window.signLinkRefusal){
-    let no=null; try{ no=signLinkRefusal(c,{ email }); }catch(_){ no=null; }
+    let no=null; try{ no=signLinkRefusal(c,{ email }); }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mShareCreate', _); no=null; }
     if(no){ s.shareErr=no.why; mRender(); return; }
   }else if(window.linkRefusal){
     let no=null; try{ no=linkRefusal(c,{ purpose:s.share, email }); }catch(_){ no=null; }
@@ -1266,7 +1266,7 @@ async function mShareCreate(){
      /api/shares itself, so the server's read refusal came back as bare error text; the computer's doors ask the one
      gate first (readGateAsk) — its sheet says why, with Read now. The address typed stays in the sheet's state. */
   if(typeof window.readGateOn==='function' && window.readGateOn() && typeof window.readGateAsk==='function'){
-    let ok=false; try{ ok=await window.readGateAsk(c); }catch(_){ ok=false; }
+    let ok=false; try{ ok=await window.readGateAsk(c); }catch(_){ globalThis.hatiQuiet?.('mobile-contract:mShareCreate (1)', _); ok=false; }
     if(!ok){ s.shareErr=''; mCloseSheet(); return; }
   }
   s.shareErr=''; mRender();
@@ -1303,7 +1303,7 @@ async function mShareCreate(){
     if(window.toast) toast(r && r.emailSent
       ? i18t(s.share==='view'?'mc_share_sent_view':s.share==='sign'?'mc_share_sent_sign':'mc_share_sent_negotiate',{ email })
       : i18t('mc_share_not_mailed',{ email }), (r && r.emailSent)?'ok':'warn');
-    if(window.refreshShareOverview) refreshShareOverview();
+    if(window.refreshShareOverview) Promise.resolve(refreshShareOverview()).catch(err => globalThis.hatiQuiet?.('mobile-contract:mShareCreate (2)', err));
   }catch(e){
     s.shareErr = (e && e.message) || i18t('mc_share_failed');
     mRender();

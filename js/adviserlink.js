@@ -36,9 +36,9 @@
 function adviserClauses(c){
   if(typeof clauseSegment!=='function') return [];
   let body='';
-  try{ body=(typeof docBody==='function'?docBody(c,{ marks:false }):'')||c.redlineText||''; }catch(_){ body=c.redlineText||''; }
+  try{ body=(typeof docBody==='function'?docBody(c,{ marks:false }):'')||c.redlineText||''; }catch(_){ globalThis.hatiQuiet?.('adviserlink:adviserClauses (1)', _); body=c.redlineText||''; }
   if(!body) return [];
-  try{ return (clauseSegment(body)||[]); }catch(_){ return []; }
+  try{ return (clauseSegment(body)||[]); }catch(_){ globalThis.hatiQuiet?.('adviserlink:adviserClauses (2)', _); return []; }
 }
 /* ---- THE HANDLE, AND WHY IT IS NOT ALWAYS A STORED ID ----
    clauseSegment's clauses carry `clauseId` only once negoStampContract has
@@ -82,7 +82,7 @@ function openAdviserLink(c){
   if(!c) return;
   if(!adviserClauses(c).length){ toast(i18t('asl_no_clauses'),'warn'); return; }
   if(typeof openShareModal!=='function') return;
-  openShareModal(c, { purpose:'advise' });
+  Promise.resolve(openShareModal(c, { purpose:'advise' })).catch(err => globalThis.hatiQuiet?.('adviserlink:openAdviserLink', err));
 }
 
 Object.assign(window,{ adviserClauses, adviserClauseKey, adviserClauseRowHtml, openAdviserLink, ADVISER_MAX });

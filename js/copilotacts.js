@@ -36,7 +36,7 @@ const CA_NOTE_RE = /\b(?:note|message|saying|and say|tell (?:him|her|them))\s*[:
 function caPeople(c){
   const me = (typeof currentUser === 'function') ? currentUser() : null;
   let users = [];
-  try { users = (typeof getUsers === 'function' ? getUsers() : []) || []; } catch (_){ users = []; }
+  try { users = (typeof getUsers === 'function' ? getUsers() : []) || []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caPeople', _); users = []; }
   const out = users.filter(u => u && u.name && (!me || String(u.id) !== String(me.id)))
     .map(u => ({ kind: 'colleague', id: String(u.id), name: String(u.name), email: String(u.email || ''),
       sub: [u.title || u.jobTitle || '', u.role ? ((typeof roleName === 'function') ? roleName(u.role) : u.role) : ''].filter(Boolean)[0] || '' }));
@@ -57,12 +57,12 @@ function caPeopleFor(c){
        ends in a pass (Jambo's @ send, the Send screen's "a colleague", the Handover pack's To), which the server
        refuses a Viewer — offered greyed with the reason, never live */
     if (p.kind === 'colleague' && typeof mayActOn === 'function' && typeof getUsers === 'function'){
-      let v = null; try { v = (getUsers() || []).find(x => x && String(x.id) === p.id) || null; } catch (_){ v = null; }
+      let v = null; try { v = (getUsers() || []).find(x => x && String(x.id) === p.id) || null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caPeopleFor (1)', _); v = null; }
       if (v && !mayActOn(null, v)) return Object.assign({}, p, { why: _caT('ca_is_viewer') });
     }
     if (p.kind !== 'colleague' || !c || !c.folder || typeof canAccessFolder !== 'function' || typeof getUsers !== 'function') return p;
-    let u = null; try { u = (getUsers() || []).find(x => x && String(x.id) === p.id) || null; } catch (_){ u = null; }
-    let ok = true; try { ok = !u || canAccessFolder(c.folder, u); } catch (_){ ok = true; }
+    let u = null; try { u = (getUsers() || []).find(x => x && String(x.id) === p.id) || null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caPeopleFor (2)', _); u = null; }
+    let ok = true; try { ok = !u || canAccessFolder(c.folder, u); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caPeopleFor (3)', _); ok = true; }
     if (ok) return p;
     /* a stream with no name of its own reads as a dash: the shorter sentence then */
     const stream = String((typeof streamLabel === 'function') ? streamLabel(c.folder) : '').replace(/^[\s—–-]+$/, '');
@@ -164,7 +164,7 @@ function caOpenContract(){
   try {
     const p = (typeof intel !== 'undefined' && intel) ? intel.paper : null;
     return p && typeof getContract === 'function' ? getContract(p.id) || null : null;
-  } catch (_){ return null; }
+  } catch (_){ globalThis.hatiQuiet?.('copilotacts:caOpenContract', _); return null; }
 }
 const _caE = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const _caT = (k, v) => (typeof i18t === 'function') ? i18t(k, v) : k;
@@ -249,8 +249,8 @@ function caChoose(inp, i){
   const v = inp.value, caret = inp.selectionStart;
   inp.value = v.slice(0, P.start) + label + ' ' + v.slice(caret);
   const at = P.start + label.length + 1;
-  try { inp.setSelectionRange(at, at); inp.focus(); } catch (_){}
-  if (typeof chatFieldGrow === 'function') try { chatFieldGrow(inp); } catch (_){}
+  try { inp.setSelectionRange(at, at); inp.focus(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caChoose (1)', _);}
+  if (typeof chatFieldGrow === 'function') try { chatFieldGrow(inp); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caChoose (2)', _);}
   caPopClose();
 }
 
@@ -284,7 +284,7 @@ if (typeof document !== 'undefined' && !document._caWired){
   document.addEventListener('click', e => {
     const b = e.target && e.target.closest ? e.target.closest('[data-ca-act]') : null; if (!b) return;
     e.preventDefault();
-    caCardPress(Number(b.getAttribute('data-ca-turn')), b.getAttribute('data-ca-act'), b);
+    Promise.resolve(caCardPress(Number(b.getAttribute('data-ca-turn')), b.getAttribute('data-ca-act'), b)).catch(err => globalThis.hatiQuiet?.('copilotacts:load (1)', err));
   });
 }
 
@@ -320,7 +320,7 @@ function caNoteOf(q){
    here; the screen's Send by email is the press (POST …/pass, caPassSend). */
 const CA_SUMMARY_RE = /\b(?:summary|summari[sz]e|recap|the above|above|this answer|that answer|your answer|what you (?:said|wrote|found)|sammanfattning(?:en)?|ovan)\b/i;
 function caSummaryText(before){
-  let H = []; try { H = intel.history || []; } catch (_){ H = []; }
+  let H = []; try { H = intel.history || []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caSummaryText', _); H = []; }
   const end = Number.isInteger(before) ? before : H.length;
   for (let k = end - 1; k >= 0; k--){
     const m = H[k];
@@ -373,7 +373,7 @@ function caReadSend(q){
    screen, the draft) is held on the act, out of sight of any copy, and runs once caActOf has decided to keep it. A
    reading caActOf drops (a question answered by Jambo, another contract named) and a check that only asks whether the
    words are taken (caTakesWords) open nothing. */
-function caActLater(a, fn){ try { Object.defineProperty(a, '_open', { value: fn, enumerable: false, configurable: true, writable: true }); } catch (_){ /* kept bare */ } return a; }
+function caActLater(a, fn){ try { Object.defineProperty(a, '_open', { value: fn, enumerable: false, configurable: true, writable: true }); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caActLater', _); /* kept bare */ } return a; }
 function caActGo(r){
   if (r && typeof r._open === 'function'){ const fn = r._open; r._open = null; setTimeout(fn, 0); }
   return r;
@@ -389,19 +389,19 @@ function caChosenForScreen(q, c){
 function caSummaryOpen(a){
   const c = a && a.cid && typeof getContract === 'function' ? getContract(a.cid) : null;
   if (!c || typeof openShareModal !== 'function') return false;
-  openShareModal(c, { purpose: 'colleague', colleagues: [{ id: a.person.id, name: a.person.name }], note: a.note, fromJambo: !a.share, review: !!a.review,
-    onColleagueSent: r => caScreenSent(a, r) });
+  Promise.resolve(openShareModal(c, { purpose: 'colleague', colleagues: [{ id: a.person.id, name: a.person.name }], note: a.note, fromJambo: !a.share, review: !!a.review,
+    onColleagueSent: r => caScreenSent(a, r) })).catch(err => globalThis.hatiQuiet?.('copilotacts:caSummaryOpen (1)', err));
   /* AS DRAWN: beside the screen, Jambo's conversation stays in front (his
      line saying the screen is open); "Before you send" is one tab away */
-  if (typeof pdTalkReopen === 'function') try { pdTalkReopen(); } catch (_){}
+  if (typeof pdTalkReopen === 'function') try { pdTalkReopen(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caSummaryOpen (2)', _);}
   return true;
 }
 function caScreenSent(a, r){
   if (!a || !r) return;
   a.state = r.state; a.why = r.why || ''; a.sentTo = r.names || (a.person ? a.person.name : '');
-  try { a.at = new Date().toLocaleTimeString((typeof langLocale === 'function') ? langLocale() : undefined, { hour: '2-digit', minute: '2-digit' }); } catch (_){ a.at = ''; }
+  try { a.at = new Date().toLocaleTimeString((typeof langLocale === 'function') ? langLocale() : undefined, { hour: '2-digit', minute: '2-digit' }); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caScreenSent (1)', _); a.at = ''; }
   /* AS DRAWN: the screen gone, his conversation is in front with what went */
-  if (typeof pdTalkReopen === 'function') try { pdTalkReopen(); } catch (_){}
+  if (typeof pdTalkReopen === 'function') try { pdTalkReopen(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caScreenSent (2)', _);}
   if (typeof renderIntelDock === 'function') renderIntelDock();
 }
 /* ONE PRESS, BOTH DOORS: Jambo's send card and the send screen's "a colleague"
@@ -446,7 +446,7 @@ function caActOf(q){
      never a guess (stage 3d; copilot-jobs 2a) */
   /* …and a question that IS one of a place's own phrases, read word for word ("what's next", "what can you do",
      "vad nu"), is that card: nothing in it is guessed (next-step-chips 2) */
-  const ownPhrase = () => { try { const p = caPlaceOf(t); return !!(p && r.kind === 'go' && p.place === r.place); } catch (_){ return false; } };
+  const ownPhrase = () => { try { const p = caPlaceOf(t); return !!(p && r.kind === 'go' && p.place === r.place); } catch (_){ globalThis.hatiQuiet?.('copilotacts:ownPhrase', _); return false; } };
   if (CA_WH_Q.test(t) && !/^\s*(how (do|can|should) (i|we)|hur (gör|kan) (jag|vi))\b/i.test(t) && !['send', 'draft', 'door'].includes(r.kind) && !(r.kind === 'go' && !r.cid && CA_WH_WORKLISTS.includes(r.place)) && !ownPhrase()) return null;
   /* …and an act read for the contract open beside the reader is not done when the words name ANOTHER one
      ("make an amendment to the Westlands lease" with the courier contract open) */
@@ -454,7 +454,7 @@ function caActOf(q){
   if (r.cid && typeof igAsksOtherThan === 'function'){ let other = false;
     const pn = (r.person && r.person.name) ? String(r.person.name) : '';
     const tw = pn ? t.replace(new RegExp('@?' + pn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ') : t;
-    try { other = igAsksOtherThan(tw, r.cid); } catch (_){ other = false; } if (other) return null; }
+    try { other = igAsksOtherThan(tw, r.cid); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caActOf', _); other = false; } if (other) return null; }
   return caActGo(r);
 }
 /* a question whose answer IS a worklist ("what is waiting for my approval") still opens it: answered where the list is */
@@ -471,7 +471,7 @@ function caActRead(t){
   /* THE MAP OVERRULES ONE WORD (owner, 22 Oct 2026): a Menu row read off a
      single word gives way where the map is sure of another task */
   const menu = caReadMenu(t); if (menu) return (CA_MENU_LOOSE.includes(menu.menu) && typeof jmOverrules === 'function' && jmOverrules(t, menu)) || menu;
-  if (typeof caReadDraft === 'function'){ const d = caReadDraft(t); if (d) return caActLater(d, () => { caDraftRun(d); }); }
+  if (typeof caReadDraft === 'function'){ const d = caReadDraft(t); if (d) return caActLater(d, () => { Promise.resolve(caDraftRun(d)).catch(err => globalThis.hatiQuiet?.('copilotacts:caActRead', err)); }); }
   /* JAMBO'S MAP (18 Oct 2026, js/jambomap.js): last of all, a sentence in
      everyday words ("where are the contracts ending soon?") reaches the same
      doors as the exact words; what it does not know goes on to the model */
@@ -492,7 +492,7 @@ function caAnswerIds(a){
 /* AI FIRST (Jambo works like Copilot, stage 3, 22 Oct 2026): a free reading that is only a guess ("which of
    these did you mean", the map's close matches) gives way to Jambo wherever he can answer; with no engine
    the free reading stays, so nothing is ever left with no answer at all */
-function caAiFirst(){ try { return typeof copilotAvailable === 'function' && !!copilotAvailable(); } catch (_){ return false; } }
+function caAiFirst(){ try { return typeof copilotAvailable === 'function' && !!copilotAvailable(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caAiFirst', _); return false; } }
 
 /* ---- THE SEND CARD ---- */
 function caSendBlock(a){
@@ -503,7 +503,7 @@ function caSendBlock(a){
   if (typeof canEdit === 'function' && !canEdit()) return { why: _caT('ca_send_viewer'), fix: '' };
   /* …and a colleague named in full who is a Viewer (Deep Check R1-6): said before the press, never the server's 400 */
   if (a.person.kind === 'colleague' && typeof mayActOn === 'function' && typeof getUsers === 'function'){
-    let v = null; try { v = (getUsers() || []).find(x => x && String(x.id) === String(a.person.id)) || null; } catch (_){ v = null; }
+    let v = null; try { v = (getUsers() || []).find(x => x && String(x.id) === String(a.person.id)) || null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caSendBlock', _); v = null; }
     if (v && !mayActOn(null, v)) return { why: _caT('ca_send_to_viewer', { who: a.person.name || v.name || '' }), fix: '' };
   }
   return null;
@@ -564,7 +564,7 @@ function caScreenCardHtml(a, i){
   if (a.state === 'failed') return `<div class="ca-card is-said" data-ca-card="${i}"><p class="ca-said is-bad">${_caE(a.why || _caT('ca_failed', { who }))}</p><div class="ca-acts">${B('reopen', _caT('ca_scr_reopen'), 'lead')}</div></div>`;
   return `<div class="ca-card is-said" data-ca-card="${i}"><p>${_caE(_caT(a.share ? 'ca_scr_open_share' : 'ca_scr_open', { who }))}</p><div class="ca-acts">${B('reopen', _caT('ca_scr_reopen'), '')}</div></div>`;
 }
-function caTurn(i){ try { return intel.history[i] || null; } catch (_){ return null; } }
+function caTurn(i){ try { return intel.history[i] || null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caTurn', _); return null; } }
 async function caCardPress(i, act, btn){
   const m = caTurn(i); const a = m && m.act; if (!a) return;
   if (a.kind === 'draft' && typeof caDraftPress === 'function') return caDraftPress(i, act, btn);
@@ -578,7 +578,7 @@ async function caCardPress(i, act, btn){
   const c = a.cid && typeof getContract === 'function' ? getContract(a.cid) : null;
   if (a.screen && act === 'reopen'){ caSummaryOpen(a); return; }
   if (a.screen && act === 'history'){ if (c && typeof hbStripBring === 'function') hbStripBring(c.id, 'hist'); return; }
-  if (act === 'sendscreen'){ if (c && typeof openShareModal === 'function') openShareModal(c); return; }
+  if (act === 'sendscreen'){ if (c && typeof openShareModal === 'function') Promise.resolve(openShareModal(c)).catch(err => globalThis.hatiQuiet?.('copilotacts:caCardPress', err)); return; }
   if (act === 'note'){
     if (typeof promptDialog !== 'function') return;
     const v = await promptDialog({ title: _caT('ca_note_title'), message: _caT('ca_note_msg', { who: a.person ? a.person.name : '' }), value: a.note || '', multiline: true });
@@ -796,9 +796,9 @@ function caDraftRank(sentence, cands, bestId){
 }
 async function caDraftRun(a){
   const paint = () => { if (typeof renderIntelDock === 'function') renderIntelDock(); };
-  try { if (typeof tplLibReady === 'function') await tplLibReady(); } catch (_){}
+  try { if (typeof tplLibReady === 'function') await tplLibReady(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caDraftRun (1)', _);}
   let cands = [];
-  try { cands = draftCandidates() || []; } catch (_){ cands = []; }
+  try { cands = draftCandidates() || []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caDraftRun (2)', _); cands = []; }
   if (!cands.length){ a.state = 'none'; a.why = _caT('wz_no_templates_role'); paint(); return; }
   a.all = cands;
   /* ---- USE OUR PAPER, OR BUILD IT NEW (owner, 3 Dec 2026: "Ask Jambo first → contract from nothing", part B) ----
@@ -929,7 +929,7 @@ function caDraftWhatRaw(sentence){
 }
 function caDraftWhatOf(sentence){
   const t = caDraftWhatRaw(sentence); if (!t) return '';
-  let lang = 'en'; try { lang = (typeof langId === 'function') ? (langId() || 'en') : 'en'; } catch (_){ lang = 'en'; }
+  let lang = 'en'; try { lang = (typeof langId === 'function') ? (langId() || 'en') : 'en'; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caDraftWhatOf', _); lang = 'en'; }
   if (lang !== 'en' || /^(?:a|an|the)\s/i.test(t)) return t;
   const first = t.split(/\s+/)[0];
   const acronym = first.length > 1 && first === first.toUpperCase() && /^[A-Z]/.test(first);
@@ -1031,7 +1031,7 @@ function caDraftAgain(sentence, o){
   /* words that say they sent it move the sheet to Their paper; otherwise the tab stays as chosen */
   const a = { kind: 'draft', sentence: t.slice(0, (typeof DRAFT_SENTENCE_MAX === 'number') ? DRAFT_SENTENCE_MAX : 2000), state: 'reading', options: null, prefill: {}, why: '', ai: false, paper: caDraftTheirs(t) ? 'theirs' : ((o && o.paper) || ''),
     ...(o && o.pick && o.pick.id != null ? { pick: o.pick } : {}), ...(o && o.keep ? { keep: o.keep } : {}) };
-  caDraftRun(a);
+  Promise.resolve(caDraftRun(a)).catch(err => globalThis.hatiQuiet?.('copilotacts:caDraftAgain', err));
   return a;
 }
 /* ---- A "NO" THAT HELPS (owner picked "On the card", 22 Oct 2026) ----
@@ -1044,11 +1044,11 @@ function caDraftAgain(sentence, o){
    that have no card (draftWallToast). The server still refuses on its own. */
 const DRAFT_WALL_PANEL = 'me:role';
 function draftWallAdmins(){
-  try { return ((typeof getUsers === 'function' && getUsers()) || []).filter(u => u && u.role === 'admin' && (u.name || u.email)); } catch (_){ return []; }
+  try { return ((typeof getUsers === 'function' && getUsers()) || []).filter(u => u && u.role === 'admin' && (u.name || u.email)); } catch (_){ globalThis.hatiQuiet?.('copilotacts:draftWallAdmins', _); return []; }
 }
 /* the reader's own ask still waiting, or null */
 function draftWallAsked(){
-  try { return (typeof window.stAskOpenOn === 'function') ? window.stAskOpenOn(DRAFT_WALL_PANEL) : null; } catch (_){ return null; }
+  try { return (typeof window.stAskOpenOn === 'function') ? window.stAskOpenOn(DRAFT_WALL_PANEL) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:draftWallAsked', _); return null; }
 }
 function draftWallSay(){
   const A = draftWallAdmins();
@@ -1061,7 +1061,7 @@ function draftWallWhen(iso){
   const t = Date.parse(iso || ''); if (!t) return '';
   const d = new Date(t), loc = (typeof langLocale === 'function') ? langLocale() : undefined;
   const same = (typeof todayISO === 'function') && String(iso).slice(0, 10) === todayISO();
-  try { return same ? d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }); } catch (_){ return ''; }
+  try { return same ? d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }); } catch (_){ globalThis.hatiQuiet?.('copilotacts:draftWallWhen', _); return ''; }
 }
 /* the card's reason: what is true, in plain words */
 function draftWallWhyHtml(){
@@ -1095,7 +1095,7 @@ if (typeof document !== 'undefined' && document.addEventListener && !document._c
   document._caWallWired = true;
   document.addEventListener('click', e => {
     const b = e.target && e.target.closest ? e.target.closest('[data-ca-wall-ask]') : null; if (!b) return;
-    e.preventDefault(); e.stopPropagation(); b.disabled = true; draftWallSend();
+    e.preventDefault(); e.stopPropagation(); b.disabled = true; Promise.resolve(draftWallSend()).catch(err => globalThis.hatiQuiet?.('copilotacts:load (2)', err));
   }, true);
 }
 function caDraftCardHtml(a, i){
@@ -1165,7 +1165,7 @@ function caDraftPress(i, act, btn){
   if (act === 'ask'){
     const inp = (typeof document !== 'undefined') ? document.getElementById('igd-input') : null; if (!inp) return;
     inp.value = a.sentence || '';
-    try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (_){}
+    try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caDraftPress', _);}
     if (typeof chatFieldGrow === 'function') chatFieldGrow(inp);
   }
 }
@@ -1240,7 +1240,7 @@ function caObligList(c){
   const rows = obs.map(o => ({
     title: String(o.desc || o.title || ''),
     due: (() => { try { const d = (typeof obligationDueSay === 'function') ? obligationDueSay(o, c) : null;
-      return d && typeof d === 'object' ? [d.day, d.sub].filter(Boolean).join(' · ') : String(o.due || ''); } catch (_){ return String(o.due || ''); } })(),
+      return d && typeof d === 'object' ? [d.day, d.sub].filter(Boolean).join(' · ') : String(o.due || ''); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caObligList', _); return String(o.due || ''); } })(),
     theirs: o.party === 'theirs', done: (typeof obState === 'function' ? obState(o) : o.status) === 'done',
     quote: o.quote || '', ob: true }));
   return { kind: 'obls', cid: c.id, state: 'ready', rows, quotes: caRowsWithQuotes(rows) };
@@ -1301,7 +1301,7 @@ async function caJobPress(i, act, btn){
     const b = k === 'sign' ? null : bl[Number(k)];
     const door = b ? caReadyDoor(b.key) : 'sign';
     if (b && door === 'terms' && typeof openWorkspace === 'function' && typeof focusKeyTerms === 'function'){
-      openWorkspace(c.id); try { focusKeyTerms(getContract(c.id), (b.fields && b.fields[0]) || b.key); } catch (_){}
+      openWorkspace(c.id); try { focusKeyTerms(getContract(c.id), (b.fields && b.fields[0]) || b.key); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caJobPress (1)', _);}
       return;
     }
     if (typeof agGo === 'function') agGo(door, c.id);
@@ -1313,7 +1313,7 @@ async function caJobPress(i, act, btn){
     await runFindObligations(c);
   } else if (a.kind === 'std'){
     if (typeof openRedlineWorkbench === 'function') openRedlineWorkbench(c.id);
-    if (typeof rlPrepareRedlines === 'function'){ const cc = getContract(c.id); setTimeout(() => { try { rlPrepareRedlines(cc); } catch (_){} }, 0); }
+    if (typeof rlPrepareRedlines === 'function'){ const cc = getContract(c.id); setTimeout(() => { try { Promise.resolve(rlPrepareRedlines(cc)).catch(err => globalThis.hatiQuiet?.('copilotacts:caJobPress (2)', err)); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caJobPress (3)', _);} }, 0); }
   }
   a.state = 'done';
   if (typeof renderIntelDock === 'function') renderIntelDock();
@@ -1372,7 +1372,7 @@ function caReadDoor(q){
    Home (pdSignOpen); the phone keeps the room's own */
 function caRoomSign(c){
   if (typeof pdSignOpen === 'function' && !(typeof window !== 'undefined' && window.innerWidth && window.innerWidth < 768) && pdSignOpen(c.id)) return;
-  if (typeof openWorkspace === 'function') openWorkspace(c.id); if (typeof roomGoTab === 'function') try { roomGoTab(getContract(c.id) || c, 'sign'); } catch (_){} }
+  if (typeof openWorkspace === 'function') openWorkspace(c.id); if (typeof roomGoTab === 'function') try { roomGoTab(getContract(c.id) || c, 'sign'); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caRoomSign', _);} }
 const CA_DOOR_GO = {
   sendback: c => (typeof pdSendWaiting === 'function') ? pdSendWaiting(c) : (typeof openRedlineWorkbench === 'function' && openRedlineWorkbench(c.id)),
   signlink: c => openShareModal(c, { purpose: 'sign' }),
@@ -1424,7 +1424,7 @@ async function caDoorPress(i, act){
   try { r = await go(c); } catch (e){ if (typeof toast === 'function') toast((e && e.message) || String(e), 'err'); return; }
   if (r === false) return;
   a.state = 'done';
-  if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){}
+  if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caDoorPress', _);}
 }
 
 /* ---- ASK JAMBO FOR ANY MENU ROW (owner, 15 Oct 2026: "You can ask jambo for
@@ -1504,7 +1504,7 @@ function caReadMenu(q){
 function caMenuRows(c, sels){
   if (typeof document === 'undefined' || typeof pdMenuGroups !== 'function') return [];
   const box = document.createElement('div');
-  try { box.innerHTML = pdMenuGroups(c).map(g => g.rows.join('')).join(''); } catch (_){ return []; }
+  try { box.innerHTML = pdMenuGroups(c).map(g => g.rows.join('')).join(''); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caMenuRows', _); return []; }
   return sels.map(sel => {
     const b = box.querySelector(sel); if (!b) return null;
     const x = b.cloneNode(true); x.querySelectorAll('[aria-hidden="true"], svg, .mnote').forEach(n => n.remove());
@@ -1530,7 +1530,7 @@ function caMenuPress(i, act){
   if (!r || r.off || typeof pdMenuPress !== 'function') return;
   if (pdMenuPress(c.id, r.sel) === false) return;
   a.state = 'done';
-  if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){}
+  if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caMenuPress', _);}
 }
 
 /* THE CHIPS ARE JAMBO'S WORDS (the one-page Home plan, stage 1; the owner
@@ -1551,7 +1551,7 @@ const CA_CHIPS_WALL = ['upload', 'draft', 'reads', 'calendar'];
 const CA_CHIP_WALL_WORD = { upload: 'ca_wall_upload', draft: 'ca_wall_draft' };
 function caChipLead(c){
   let need = [];
-  try { need = ((typeof needsYouOf === 'function') ? needsYouOf(c) : []).map(x => x && x.kind); } catch (_){ need = []; }
+  try { need = ((typeof needsYouOf === 'function') ? needsYouOf(c) : []).map(x => x && x.kind); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caChipLead', _); need = []; }
   if (need.includes('details')) return 'fill';
   if (need.includes('quiet') || need.includes('refused') || need.includes('suggest')) return 'redline';
   if (need.includes('sign')) return 'sign';
@@ -1595,7 +1595,7 @@ function caEditChipBtn(c){
   /* the empty column already shows its own Edit a clause: no second button for it */
   if (document.querySelector && document.querySelector('#pd-redface [data-rl-edit-first]')) return null;
   const box = document.createElement('div');
-  try { box.innerHTML = rlEditClauseBtnHtml(c, { side: 'owner', cpPanel: false }, 'owner', ''); } catch (_){ return null; }
+  try { box.innerHTML = rlEditClauseBtnHtml(c, { side: 'owner', cpPanel: false }, 'owner', ''); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caEditChipBtn', _); return null; }
   const b = box.querySelector('[data-rl-edit-clause="editor"]');
   return b && !b.disabled ? b : null;
 }
@@ -1624,9 +1624,9 @@ const CA_NEXT_MAX = 4;
 function caOwedSteps(c){
   const out = []; if (!c) return out;
   const lead = caChipLead(c);
-  let asks = 0; try { asks = (typeof negoNeedsYouIds === 'function') ? negoNeedsYouIds(c).length : 0; } catch (_){ asks = 0; }
+  let asks = 0; try { asks = (typeof negoNeedsYouIds === 'function') ? negoNeedsYouIds(c).length : 0; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caOwedSteps (1)', _); asks = 0; }
   /* a Viewer or a desk Reader answers nothing (negoMayAnswer, 22 Nov 2026): no "Answer the redlines" chip */
-  try { if (asks && typeof negoMayAnswer === 'function' && !negoMayAnswer(c)) asks = 0; } catch (_){ /* kept */ }
+  try { if (asks && typeof negoMayAnswer === 'function' && !negoMayAnswer(c)) asks = 0; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caOwedSteps (2)', _); /* kept */ }
   if (lead && !(lead === 'redline' && asks)) out.push(lead);
   if (asks) out.push('answer');
   return out;
@@ -1639,7 +1639,7 @@ function caOwedSteps(c){
 function caSignerOwed(c){
   if (!c) return false;
   try { return (typeof pdSignAhead !== 'function' || pdSignAhead(c)) && typeof signBlockers === 'function' && signBlockers(c).some(b => b && b.key === 'signers'); }
-  catch (_){ return false; }
+  catch (_){ globalThis.hatiQuiet?.('copilotacts:caSignerOwed', _); return false; }
 }
 /* the owed step that stands for a ladder step: answering is redlining, naming a signer is the way to signing */
 const CA_OWED_FOR = { answer: 'redline', signer: 'sign' };
@@ -1732,7 +1732,7 @@ if (typeof document !== 'undefined') document.addEventListener('click', e => {
   const b = e.target && e.target.closest ? e.target.closest('[data-ca-fill]') : null; if (!b) return;
   const inp = document.getElementById('igd-input'); if (!inp) return;
   inp.value = b.getAttribute('data-ca-fill');
-  try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (_){}
+  try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (_){ globalThis.hatiQuiet?.('copilotacts:load (3)', _);}
   if (typeof chatFieldGrow === 'function') chatFieldGrow(inp);
   caPopRead(inp);
 });
@@ -1777,7 +1777,7 @@ function caSelClauseId(node){
      baseline holds. */
   if (id && !(c && c.negotiation && c.negotiation.baselineBody)) return id;
   let known = [];
-  try { known = (c && c.negotiation && c.negotiation.baselineBody && typeof clauseSegment === 'function') ? clauseSegment(c.negotiation.baselineBody) : []; } catch (_){ known = []; }
+  try { known = (c && c.negotiation && c.negotiation.baselineBody && typeof clauseSegment === 'function') ? clauseSegment(c.negotiation.baselineBody) : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caSelClauseId', _); known = []; }
   return id && known.some(x => x && String(x.id) === id) ? id : '';
 }
 function caSelOpen(){
@@ -1787,7 +1787,7 @@ function caSelOpen(){
   if (!within(sel.anchorNode) || !within(sel.focusNode)){ return; }
   const text = String(sel.toString()).replace(/\s+/g, ' ').trim();
   if (text.length < 3){ caSelKill(); return; }
-  let rect; try { rect = sel.getRangeAt(0).getBoundingClientRect(); } catch (_){ return; }
+  let rect; try { rect = sel.getRangeAt(0).getBoundingClientRect(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caSelOpen', _); return; }
   if (!rect || (!rect.width && !rect.height)) return;
   const p = (typeof intel === 'object' && intel) ? intel.paper : null;
   const c = p && typeof getContract === 'function' ? getContract(p.id) : null; if (!c) return;
@@ -1809,7 +1809,7 @@ async function caSelPick(c, act, text, clauseId){
     if (typeof intel === 'object' && intel && !intel.dockOpen){ const door = document.getElementById('igd-expand'); if (door) door.click(); }
     const inp = (typeof igAskBox === 'function') ? igAskBox() : document.getElementById('igd-input'); if (!inp) return;
     inp.value = _caT('ca_sel_ask_fill', { q: quote.length > 240 ? quote.slice(0, 240) + '…' : quote });
-    try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (_){}
+    try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caSelPick', _);}
     if (typeof chatFieldGrow === 'function') chatFieldGrow(inp);
     return;
   }
@@ -1857,8 +1857,8 @@ function caRiskMark(c, title, quote){
   const me = (typeof currentUser === 'function' && currentUser()) || null;
   const row = { title: String(title).slice(0, CA_RISK_MAX), quote: String(quote || '').slice(0, 600), by: me ? me.name : '', at: (typeof nowISO === 'function') ? nowISO() : new Date().toISOString() };
   c.risks.marked.push(row);
-  if (typeof logAudit === 'function') try { logAudit(c, 'Risk marked', row.title); } catch (_){}
-  if (typeof persist === 'function') try { persist(c); } catch (_){}
+  if (typeof logAudit === 'function') try { logAudit(c, 'Risk marked', row.title); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caRiskMark (1)', _);}
+  if (typeof persist === 'function') try { persist(c); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caRiskMark (2)', _);}
   return row;
 }
 if (typeof document !== 'undefined' && !document._caSelArmed){
@@ -1997,7 +1997,7 @@ function caPlaceOf(q){
   const slash = t[0] === '/'; if (slash) t = t.slice(1);
   /* THE ONE NORMALISER FIRST (19 Oct 2026): "open mk 345", "mk345" and
      "contract 345" name MK-345 here as on Home's box (caRefFix) */
-  if (typeof caRefFix === 'function'){ try { t = caRefFix(t); } catch (_){ /* the words as typed */ } }
+  if (typeof caRefFix === 'function'){ try { t = caRefFix(t); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caPlaceOf (1)', _); /* the words as typed */ } }
   let cid = null;
   for (const [label, v] of _caChosen) if (v.kind === 'contract' && t.includes(label)){ cid = cid || v.id; t = t.split(label).join(' '); }
   /* a reference names the contract only when it IS one: "deal-board" is a word */
@@ -2019,13 +2019,13 @@ function caPlaceOf(q){
      Only a move between faces ("board", "explorer") is the same either way. */
   /* …a page asked by name ("obligations page", "the people tab") is that page from the Board too (24 Oct 2026) */
   const tailed = CA_PLACE_TAIL.test(String(q || '').trim().toLowerCase().replace(/[?.!]+\s*$/, ''));
-  if (!tailed && caOnBoard() && typeof hbParse === 'function'){ let r = null; try { r = hbParse(q); } catch (_){ r = null; } if (r && r.act !== 'face') return null; }
+  if (!tailed && caOnBoard() && typeof hbParse === 'function'){ let r = null; try { r = hbParse(q); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caPlaceOf (2)', _); r = null; } if (r && r.act !== 'face') return null; }
   /* a reference on its own ("MK-458", "open #MK-458") is that contract's paper */
   if (!t && cid) return { kind: 'go', place: 'document', cid, slash, state: 'ready' };
   const p = CA_PLACES.find(x => x.w.includes(asTyped)) || CA_PLACES.find(x => x.w.includes(whole)) || CA_PLACES.find(x => x.w.includes(t)); if (!p) return null;
   return { kind: 'go', place: p.k, cid, slash, state: 'ready' };
 }
-function caOnBoard(){ try { return typeof state !== 'undefined' && !!state && state.view === 'dashboard' && typeof hbFace === 'function' && hbFace() === 'board'; } catch (_){ return false; } }
+function caOnBoard(){ try { return typeof state !== 'undefined' && !!state && state.view === 'dashboard' && typeof hbFace === 'function' && hbFace() === 'board'; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caOnBoard', _); return false; } }
 /* The contract a word is about: the one it names, else the paper that is up.
    A word that needs one and has none is answered "which contract?" and the
    wall of paper is opened to choose from — never a guess. */
@@ -2093,14 +2093,14 @@ const JB_DRAFT_NOT = /^\s*(?:please\s+)?(?:make|gör)\s+(?:sure|certain|säker)\
 function jamboDraftAsk(q){
   const t = String(q || '').trim();
   if (!t || JB_DRAFT_NOT.test(t)) return false;
-  try { return typeof caIsDraftAsk === 'function' && caIsDraftAsk(t); } catch (_){ return false; }
+  try { return typeof caIsDraftAsk === 'function' && caIsDraftAsk(t); } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboDraftAsk', _); return false; }
 }
 /* "BUILD IT FROM NOTHING" SAID AFTER A DRAFT ASK (owner, 3 Dec 2026, problem 3: it reset New agreement and saved
    nothing): the agreement asked for just before — the sheet's own words, else Jambo's last draft ask — opens on Create
    a template › From nothing with those words. Nothing is made until Propose there. */
 function caLastDraftSentence(){
-  try { const b = typeof document !== 'undefined' ? document.getElementById('dr-say') : null; const v = String((b && b.value) || '').trim(); if (v) return v; } catch (_){}
-  try { const b = typeof document !== 'undefined' ? document.getElementById('nss-say') : null; const v = String((b && b.value) || '').trim(); if (v) return v; } catch (_){}
+  try { const b = typeof document !== 'undefined' ? document.getElementById('dr-say') : null; const v = String((b && b.value) || '').trim(); if (v) return v; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caLastDraftSentence (1)', _);}
+  try { const b = typeof document !== 'undefined' ? document.getElementById('nss-say') : null; const v = String((b && b.value) || '').trim(); if (v) return v; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caLastDraftSentence (2)', _);}
   const h = (typeof intel === 'object' && intel && Array.isArray(intel.history)) ? intel.history : [];
   for (let i = h.length - 1; i >= 0; i--){ const m = h[i]; if (m && m.act && m.act.kind === 'draft' && m.act.sentence) return String(m.act.sentence); }
   return '';
@@ -2110,14 +2110,14 @@ function jamboScratchGo(q){
   if (!t || t.length > 120 || typeof scratchAsked !== 'function' || !scratchAsked(t) || CA_DRAFT_NOUN.test(t) || typeof scratchSheetOpen !== 'function') return false;
   const prev = caLastDraftSentence(); if (!prev) return false;
   if (typeof canEdit === 'function' && !canEdit()){ if (typeof draftWallToast === 'function') draftWallToast(); return true; }
-  try { if (typeof closeModalAll === 'function' && document.getElementById('na-root')) closeModalAll(); } catch (_){}
+  try { if (typeof closeModalAll === 'function' && document.getElementById('na-root')) closeModalAll(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboScratchGo', _);}
   return !!scratchSheetOpen({ asked: prev, why: 'chose' });
 }
 function jamboDraftGo(q){
   if (jamboScratchGo(q)) return true;
   if (!jamboDraftAsk(q)) return false;
   if (typeof canEdit === 'function' && !canEdit()){ if (typeof draftWallToast === 'function') draftWallToast(); return true; }
-  let a = null; try { a = caDraftAgain(q); } catch (_){ a = null; }
+  let a = null; try { a = caDraftAgain(q); } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboDraftGo', _); a = null; }
   return !!a;
 }
 /* "SEND IT TO ERIK" OPENS THE SEND SCREEN (beta test, 2 Dec 2026: "Send the Milk Supply Agreement to Erik…" went to the
@@ -2135,22 +2135,22 @@ function jamboSendWho(raw, c){
   if (c){ [c.counterparty, c.counterpartyName, c.counterpartyContact].forEach(x => { if (x) names.push(String(x)); });
     (Array.isArray(c.participants) ? c.participants : []).forEach(p => { if (p && p.name) names.push(String(p.name)); });
     (Array.isArray(c.contacts) ? c.contacts : []).forEach(p => { if (p && p.name) names.push(String(p.name)); }); }
-  try { (typeof caPeople === 'function' ? caPeople(c) : []).forEach(p => { if (p && p.name) names.push(String(p.name)); }); } catch (_){}
+  try { (typeof caPeople === 'function' ? caPeople(c) : []).forEach(p => { if (p && p.name) names.push(String(p.name)); }); } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboSendWho', _);}
   return names.some(n => { const l = n.toLowerCase().trim(); if (!l) return false; const first = l.split(/\s+/)[0]; return who.startsWith(l) || (first.length > 2 && new RegExp('^' + first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(who)); });
 }
 function jamboSendGo(q){
   const raw = String(q || '').trim(); if (!raw || raw.length > 240 || !JB_SEND_TO_RE.test(raw) || /@/.test(raw)) return false;
   if (/^\s*(?:please\s+)?(?:send|share|forward|skicka|dela)\s+(?:me|us|mig|oss|your|med dig)\b/i.test(raw)) return false;
   let a = null;
-  try { const u = typeof navRead === 'function' ? navRead(raw, { box: 'jambo' }) : null; if (u && u.kind === 'go' && u.nav && u.nav.k === 'cact' && u.nav.act === 'send') a = u; } catch (_){ a = null; }
+  try { const u = typeof navRead === 'function' ? navRead(raw, { box: 'jambo' }) : null; if (u && u.kind === 'go' && u.nav && u.nav.k === 'cact' && u.nav.act === 'send') a = u; } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboSendGo (1)', _); a = null; }
   if (!a){
-    let c = null; try { c = typeof caOpenContract === 'function' ? caOpenContract() : null; } catch (_){ c = null; }
+    let c = null; try { c = typeof caOpenContract === 'function' ? caOpenContract() : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboSendGo (2)', _); c = null; }
     if (!c) return false;
     a = { kind: 'go', place: 'nav', cid: c.id, nav: { k: 'cact', cid: c.id, act: 'send' }, say: 'nav_go_act_send' };
   }
-  let tc = null; try { tc = typeof getContract === 'function' ? getContract(a.cid) : null; } catch (_){ tc = null; }
+  let tc = null; try { tc = typeof getContract === 'function' ? getContract(a.cid) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboSendGo (3)', _); tc = null; }
   if (!jamboSendWho(raw, tc)) return false;
-  let ok = false; try { ok = !!caGo(a); } catch (_){ ok = false; }
+  let ok = false; try { ok = !!caGo(a); } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboSendGo (4)', _); ok = false; }
   return ok;
 }
 /* "SHOW ME THE PAYMENT CLAUSE" GOES THERE (beta test, 2 Dec 2026: Jambo answered "clause 3" and left the reader to find
@@ -2165,14 +2165,14 @@ function jamboClauseGo(q){
   if (/\b(contracts|agreements|all|every|each|which|any|avtal(?:en)?|alla|vilka)\b/i.test(raw.replace(/^\s*(?:please\s+)?(?:open|show(?:\s+me)?|find)\s+the\s+[^,]*?\s+(?:agreement|contract)\b/i, ''))) return false;
   if (/\b(clause|section|article|klausul|avsnitt)\b[^?]*?(?:\s(?:and|och)\s+(?:is|are|does|what|how|why|can|should|är|vad|hur)\b|\?\s*\S)/i.test(raw)) return false;
   let a = null;
-  const read = t => { try { const u = typeof navRead === 'function' ? navRead(t, { box: 'jambo' }) : null; return (u && u.kind === 'go' && u.nav && u.nav.k === 'clause' && u.nav.cid) ? u : null; } catch (_){ return null; } };
+  const read = t => { try { const u = typeof navRead === 'function' ? navRead(t, { box: 'jambo' }) : null; return (u && u.kind === 'go' && u.nav && u.nav.k === 'clause' && u.nav.cid) ? u : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:read', _); return null; } };
   a = read(raw);
   if (!a){
-    let c = null; try { c = typeof caOpenContract === 'function' ? caOpenContract() : null; } catch (_){ c = null; }
+    let c = null; try { c = typeof caOpenContract === 'function' ? caOpenContract() : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboClauseGo (1)', _); c = null; }
     if (c) a = read(raw + ' in ' + (typeof contractRef === 'function' ? contractRef(c) : c.id));
   }
   if (!a) return false;
-  let ok = false; try { ok = !!caGo(a); } catch (_){ ok = false; }
+  let ok = false; try { ok = !!caGo(a); } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboClauseGo (2)', _); ok = false; }
   return ok;
 }
 /* ---- SAY THE CHANGE, IN EVERY BOX (owner picked the Legora + Stripe way, 2 Dec 2026: "simply typing on jambo field that
@@ -2195,7 +2195,7 @@ function sayEditOf(q){
   try { const r = typeof caContractOf === 'function' ? caContractOf(raw, { names: false }) : null;
     if (r && r.c){ c = r.c; const hit = String(r.hit).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       t = raw.replace(new RegExp('(?:(?:^|\\s)(?:in|on|of|for|i|på)\\s+)?' + hit + '\\s*[,:]?', 'iu'), ' ').replace(/\s+/g, ' ').trim(); }
-    else if (r && r.miss) miss = r.miss; } catch (_){}
+    else if (r && r.miss) miss = r.miss; } catch (_){ globalThis.hatiQuiet?.('copilotacts:sayEditOf', _);}
   const n = SAY_NUM_RE.exec(t);
   if (n){
     const more = (n[3] || '').match(/\d+(?:\.\d+)*/g) || [];
@@ -2209,7 +2209,7 @@ function sayEditOf(q){
 /* a clause by its name: the heading that holds every word said ("termination" → "12. Termination"); one, or none */
 function sayClauseByName(c, name){
   if (!c || !name) return null;
-  let L = []; try { L = typeof negoClauseList === 'function' ? negoClauseList(c) : []; } catch (_){ L = []; }
+  let L = []; try { L = typeof negoClauseList === 'function' ? negoClauseList(c) : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:sayClauseByName', _); L = []; }
   const words = name.split(/[^\p{L}]+/u).filter(w => w.length > 2 && !/^(?:and|och|the|för|for)$/i.test(w));
   if (!words.length) return null;
   const head = x => String((x && (x.headingText || (typeof clauseLabel === 'function' ? clauseLabel(x) : ''))) || '').toLowerCase();
@@ -2220,7 +2220,7 @@ function sayClauseByName(c, name){
    next clause, when that one carries no number of its own */
 function sayWordingOf(c, cl){
   if (!cl || !cl.num || String(cl.text || '').replace(/\s+/g, ' ').trim().length > 90) return cl;
-  let L = []; try { L = typeof negoClauseList === 'function' ? negoClauseList(c) : []; } catch (_){ L = []; }
+  let L = []; try { L = typeof negoClauseList === 'function' ? negoClauseList(c) : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:sayWordingOf', _); L = []; }
   const i = L.findIndex(x => x && String(x.clauseId) === String(cl.clauseId)), nx = i >= 0 ? L[i + 1] : null;
   return (nx && nx.clauseId && !nx.num && !nx.headingText) ? nx : cl;
 }
@@ -2228,7 +2228,7 @@ function sayContractHere(){
   /* the contract on Home's paper (as the links line reads it, components.js jamboWayCid), else the one held open */
   try { const pc = (typeof window.pdOnPaper === 'function' && window.pdOnPaper() && typeof window.pdContract === 'function') ? window.pdContract() : null;
     if (pc) return pc;
-    const id = typeof window.igHeldAskId === 'function' ? window.igHeldAskId() : null; return id && typeof getContract === 'function' ? getContract(id) : null; } catch (_){ return null; }
+    const id = typeof window.igHeldAskId === 'function' ? window.igHeldAskId() : null; return id && typeof getContract === 'function' ? getContract(id) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:sayContractHere', _); return null; }
 }
 function jamboSayGo(q){
   const s = sayEditOf(q); if (!s) return false;
@@ -2241,7 +2241,7 @@ function jamboSayGo(q){
      editor's own door's, said there */
   if (typeof mayActOn === 'function' && !mayActOn(c)){
     const W = typeof draftWallSay === 'function' ? draftWallSay() : null;
-    if (typeof toast === 'function') toast(_caT('say_viewer') + (W ? ' ' + W.body : ''), 'warn', W ? { action: { label: W.ask, onClick(){ draftWallSend(); } } } : undefined);
+    if (typeof toast === 'function') toast(_caT('say_viewer') + (W ? ' ' + W.body : ''), 'warn', W ? { action: { label: W.ask, onClick(){ Promise.resolve(draftWallSend()).catch(err => globalThis.hatiQuiet?.('copilotacts:onClick (1)', err)); } } } : undefined);
     return true;
   }
   /* signed by everyone: an amendment; signed by one side (or handed over) only: an admin starts the signing again — the
@@ -2251,7 +2251,7 @@ function jamboSayGo(q){
   if (typeof openRedlineWorkbench !== 'function') return false;
   if (s.many){ openRedlineWorkbench(c.id, { from: 'say', land: { say: s.q, whole: true } }); return true; }
   let cl = null;
-  try { cl = s.refs.length ? negoClauseByRef(c, s.refs[0], { init: true }) : sayClauseByName(c, s.name); } catch (_){ cl = null; }
+  try { cl = s.refs.length ? negoClauseByRef(c, s.refs[0], { init: true }) : sayClauseByName(c, s.name); } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboSayGo', _); cl = null; }
   if (!cl || !cl.clauseId) return say(s.refs.length ? 'say_no_clause' : 'say_no_name', { ref: s.refs[0] || '', name: s.name });
   cl = sayWordingOf(c, cl);
   openRedlineWorkbench(c.id, { from: 'say', land: { clauseId: String(cl.clauseId), say: s.q } });
@@ -2268,7 +2268,7 @@ function jamboPageGo(q){
   /* a phrase an admin taught moves like a page's name, free (round 8) */
   const a = jamboPageWordOf(q) || jamboLessonOf(q);
   if (!a){ const r = jamboRefGo(q); if (!r) jamboUnplacedNote(q); return r; }
-  let ok = false; try { ok = !!caGo(a); } catch (_){ ok = false; }
+  let ok = false; try { ok = !!caGo(a); } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboPageGo', _); ok = false; }
   return ok;
 }
 /* ---- A CONTRACT NUMBER OPENS THE CONTRACT, FREE (owner, 28 Oct 2026, round 17: "Contract numbers should not go
@@ -2282,10 +2282,10 @@ function jamboPageGo(q){
 const JB_REF_OPEN_RE = /^\s*(?:(?:please|ok|okay|now|jambo)[\s,]+)*(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(?:(?:go|take me|bring me|jump|switch|navigate|head|move)\s+(?:back\s+|over\s+|straight\s+)?to|open(?:\s+up)?|show(?:\s+me)?|gå\s+(?:tillbaka\s+)?till|ta\s+mig\s+till|öppna|visa(?:\s+mig)?)\s+/iu;
 function jamboRefOf(q){
   const raw = String(q || '').trim(); if (!raw || typeof caContractOf !== 'function') return null;
-  let r = null; try { r = caContractOf(raw, { names: false }); } catch (_){ r = null; }
+  let r = null; try { r = caContractOf(raw, { names: false }); } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboRefOf (1)', _); r = null; }
   if (!r || (!r.c && !r.miss)) return null;
   /* what is left once the number and an "open" are taken away: nothing = the number alone */
-  let fixed = raw; try { fixed = caRefFix(raw); } catch (_){ fixed = raw; }
+  let fixed = raw; try { fixed = caRefFix(raw); } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboRefOf (2)', _); fixed = raw; }
   const hit = r.c ? String(r.hit || '') : '';
   let rest = fixed.replace(JB_REF_OPEN_RE, '');
   if (hit) rest = rest.split(hit).join(' ');
@@ -2298,7 +2298,7 @@ function jamboOnExplorer(){
   try {
     return state.view === 'dashboard' && typeof window.hbFace === 'function' && hbFace() === 'explorer'
       && !(typeof window.igPaperUp === 'function' && igPaperUp());
-  } catch (_){ return false; }
+  } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboOnExplorer', _); return false; }
 }
 function jamboRefGo(q){
   const R = jamboRefOf(q); if (!R) return false;
@@ -2312,15 +2312,15 @@ function jamboRefGo(q){
      that could not change the map. The number alone still opens it, as everywhere. */
   if (R.question && jamboOnExplorer()) return false;
   /* already in front of the reader: a question about it is the brain's, here */
-  let here = false; try { here = !!(typeof aiOnScreenContract === 'function' && aiOnScreenContract() && aiOnScreenContract().id === R.c.id); } catch (_){ here = false; }
+  let here = false; try { here = !!(typeof aiOnScreenContract === 'function' && aiOnScreenContract() && aiOnScreenContract().id === R.c.id); } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboRefGo (1)', _); here = false; }
   if (R.question && here) return false;
   /* where the words were typed, for round 4's "Not this, go back" when the question then moves on from here */
   if (R.question) jamboRefGo._from = { q: R.question, p: caPlaceNow(), at: Date.now() };
   let landed = false;
   /* THE NUMBER ALONE OPENS THE CONTRACT ON PURPOSE (owner, 20 Nov 2026: the Cover is deleted, "open the Dossier
      instead"): its paper with the Dossier; a number inside a question goes to the paper, asked beside it */
-  try { landed = !!(typeof roomHomeLand === 'function' && roomHomeLand(R.c.id, R.question ? undefined : { open: true })); } catch (_){ landed = false; }
-  if (!landed){ try { if (typeof openWorkspace === 'function'){ openWorkspace(R.c.id); landed = true; } } catch (_){ landed = false; } }
+  try { landed = !!(typeof roomHomeLand === 'function' && roomHomeLand(R.c.id, R.question ? undefined : { open: true })); } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboRefGo (2)', _); landed = false; }
+  if (!landed){ try { if (typeof openWorkspace === 'function'){ openWorkspace(R.c.id); landed = true; } } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboRefGo (3)', _); landed = false; } }
   if (!landed) return false;
   if (R.question) jamboRefAskThere(R.c.id, R.question);
   return true;
@@ -2330,8 +2330,8 @@ function jamboRefAskThere(id, q){
   let tries = 0;
   const ask = () => {
     let ready = false;
-    try { ready = typeof aiOnScreenContract === 'function' && !!aiOnScreenContract() && aiOnScreenContract().id === id && !!document.getElementById('ig-dock'); } catch (_){ ready = false; }
-    if (ready && typeof window.intelAsk === 'function'){ try { window.intelAsk(q); } catch (_){} return; }
+    try { ready = typeof aiOnScreenContract === 'function' && !!aiOnScreenContract() && aiOnScreenContract().id === id && !!document.getElementById('ig-dock'); } catch (_){ globalThis.hatiQuiet?.('copilotacts:ask (1)', _); ready = false; }
+    if (ready && typeof window.intelAsk === 'function'){ try { Promise.resolve(window.intelAsk(q)).catch(err => globalThis.hatiQuiet?.('copilotacts:ask (2)', err)); } catch (_){ globalThis.hatiQuiet?.('copilotacts:ask (3)', _);} return; }
     if (++tries < 40) setTimeout(ask, 100);
   };
   setTimeout(ask, 0);
@@ -2340,12 +2340,12 @@ function jamboRefAskThere(id, q){
    Its own key, not LS.ui: LS.ui is written whole by the page store
    (app.js), which would drop a count kept beside it. */
 const CA_USES_KEY = 'hati.v1.jamboUses';
-function caUsesAll(){ try { return JSON.parse(localStorage.getItem(CA_USES_KEY) || '{}') || {}; } catch (_){ return {}; } }
+function caUsesAll(){ try { return JSON.parse(localStorage.getItem(CA_USES_KEY) || '{}') || {}; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caUsesAll', _); return {}; } }
 function caUsesWho(){ const me = (typeof currentUser === 'function') ? currentUser() : null; return String((me && me.id) || 'me'); }
 function caUses(){ const u = caUsesAll()[caUsesWho()]; return (u && typeof u === 'object') ? u : {}; }
 function caUseBump(k){
   try { const all = caUsesAll(); const w = caUsesWho(); const u = (all[w] && typeof all[w] === 'object') ? all[w] : (all[w] = {});
-    u[k] = (Number(u[k]) || 0) + 1; localStorage.setItem(CA_USES_KEY, JSON.stringify(all)); } catch (_){}
+    u[k] = (Number(u[k]) || 0) + 1; localStorage.setItem(CA_USES_KEY, JSON.stringify(all)); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caUseBump', _);}
 }
 /* ---- "/" — THE PLACES, MOST USED FIRST ----
    Drawn by the Board's own list (hbAskPopRows), so there is one "/" list:
@@ -2400,17 +2400,17 @@ const CA_SINCE_KEY = 'hati.v1.jamboSince';
 const CA_CHANGED_DAYS = 7;
 const CA_CHANGED_GROUPS = ['replies', 'mentions', 'notes', 'decisions', 'sent', 'added', 'edited', 'dates', 'stage', 'byyou'];
 const CA_CHANGED_READ = 200;
-function caCmdMarkAll(){ let all = {}; try { all = JSON.parse(localStorage.getItem(CA_SINCE_KEY) || '{}') || {}; } catch (_){ all = {}; } return (all && typeof all === 'object') ? all : {}; }
+function caCmdMarkAll(){ let all = {}; try { all = JSON.parse(localStorage.getItem(CA_SINCE_KEY) || '{}') || {}; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdMarkAll', _); all = {}; } return (all && typeof all === 'object') ? all : {}; }
 function caCmdMark(){
   const m = caCmdMarkAll()[caUsesWho()];
   return (m && typeof m === 'object' && typeof m.at === 'string' && isFinite(Date.parse(m.at))) ? m : null;
 }
-function caCmdEndOf(c){ let e = null; try { e = (typeof window.effectiveExpiry === 'function') ? window.effectiveExpiry(c) : null; } catch (_){ e = null; } return String(e || c.expiry || '').slice(0, 10); }
+function caCmdEndOf(c){ let e = null; try { e = (typeof window.effectiveExpiry === 'function') ? window.effectiveExpiry(c) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdEndOf', _); e = null; } return String(e || c.expiry || '').slice(0, 10); }
 function caCmdMarkSeen(now){
   const snap = {};
   for (const c of _caCmdBook()) snap[c.id] = [String(c.status || ''), caCmdEndOf(c)];
   const all = caCmdMarkAll(); all[caUsesWho()] = { at: now || new Date().toISOString(), snap };
-  try { localStorage.setItem(CA_SINCE_KEY, JSON.stringify(all)); } catch (_){ return false; }
+  try { localStorage.setItem(CA_SINCE_KEY, JSON.stringify(all)); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdMarkSeen', _); return false; }
   return true;
 }
 /* the trail since a moment, said in one short line each (actSayOf). MORE KINDS, AND YOURS TOO (owner, 28 Nov 2026: "go" to
@@ -2579,9 +2579,9 @@ async function caCmdChanged(host, period, asked){
   let feed = null;
   if (typeof API_MODE === 'function' && API_MODE() && typeof api === 'function'){
     try { const r = await api('activity?limit=' + CA_CHANGED_READ); feed = (r && Array.isArray(r.events) ? r.events : []).map(e => (typeof window.activityRow === 'function')
-      ? window.activityRow(e.id, e.action, e.detail, e.at, e.contractNo, e.user, e.name) : Object.assign({ ref: e.contractNo || e.id }, e)); } catch (_){ feed = null; }
+      ? window.activityRow(e.id, e.action, e.detail, e.at, e.contractNo, e.user, e.name) : Object.assign({ ref: e.contractNo || e.id }, e)); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdChanged (1)', _); feed = null; }
   }
-  if (!feed && typeof window.buildActivityFeed === 'function') try { feed = window.buildActivityFeed(CA_CHANGED_READ); } catch (_){ feed = []; }
+  if (!feed && typeof window.buildActivityFeed === 'function') try { feed = window.buildActivityFeed(CA_CHANGED_READ); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdChanged (2)', _); feed = []; }
   const p = period != null ? period : (mark ? 'seen' : CA_CHANGED_DAYS);
   const S = { feed: feed || [], mark, period: p, picking: false };
   /* THE STARTING POINT ON FIRST USE: with no mark kept, the book as it stands now is kept, so Dates moved and Stage
@@ -2598,14 +2598,14 @@ function caCmdChgRepaint(m){
   const S = m._chg; m.text = caCmdChgHtml(S); m.ctx = caCmdChgCtx(S, S.period);
   if (S.host === 'ig' && typeof window.renderIntelDock === 'function') window.renderIntelDock();
   else if (typeof window.renderAIFeed === 'function') window.renderAIFeed();
-  if (typeof window.jamboHeadCtxSync === 'function') try { window.jamboHeadCtxSync(); } catch (_){}
-  if (S.picking && typeof document !== 'undefined'){ const d = document.querySelector('[data-ca-chg-day]'); if (d){ if (typeof window.datePickDress === 'function') try { window.datePickDress(d.parentNode); } catch (_){} } }
+  if (typeof window.jamboHeadCtxSync === 'function') try { window.jamboHeadCtxSync(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdChgRepaint (1)', _);}
+  if (S.picking && typeof document !== 'undefined'){ const d = document.querySelector('[data-ca-chg-day]'); if (d){ if (typeof window.datePickDress === 'function') try { window.datePickDress(d.parentNode); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdChgRepaint (2)', _);} } }
 }
 function caCmdChgTurn(){ const H = (window.ai && Array.isArray(window.ai.history)) ? window.ai.history : []; return H.slice().reverse().find(x => x && x._chg) || null; }
 function caCmdWord(k){ return '/' + String(_caT('ca_cmd_w_' + k)).trim().replace(/\s+/g, '-'); }
 function caCmdNbDocs(){
   const N = (typeof window !== 'undefined' && window.nbFilters) || null;
-  if (N && !Array.isArray(N.docs) && typeof window.nbLoad === 'function' && !caCmdNbDocs._asked){ caCmdNbDocs._asked = true; try { window.nbLoad(); } catch (_){} }
+  if (N && !Array.isArray(N.docs) && typeof window.nbLoad === 'function' && !caCmdNbDocs._asked){ caCmdNbDocs._asked = true; try { Promise.resolve(window.nbLoad()).catch(err => globalThis.hatiQuiet?.('copilotacts:caCmdNbDocs (1)', err)); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdNbDocs (2)', _);} }
   return (N && Array.isArray(N.docs) ? N.docs : []).filter(d => d && d.id && !d.deletedAt);
 }
 /* ---- "/" IS JAMBO'S EIGHT COMMANDS AND NOTHING ELSE (owner, 28 Nov 2026: "The only list that should be there including
@@ -2677,9 +2677,9 @@ function caSlashList(text, c0){
 /* a row taken: the next step written into the box (the list follows the box), or the question */
 function caSlashTake(inp, r){
   if (!inp || !r) return false;
-  const put = v => { inp.value = v; try { inp.focus({ preventScroll: true }); inp.setSelectionRange(v.length, v.length); } catch (_){}
-    if (typeof chatFieldGrow === 'function') try { chatFieldGrow(inp); } catch (_){}
-    try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){} return true; };
+  const put = v => { inp.value = v; try { inp.focus({ preventScroll: true }); inp.setSelectionRange(v.length, v.length); } catch (_){ globalThis.hatiQuiet?.('copilotacts:put (1)', _);}
+    if (typeof chatFieldGrow === 'function') try { chatFieldGrow(inp); } catch (_){ globalThis.hatiQuiet?.('copilotacts:put (2)', _);}
+    try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){ globalThis.hatiQuiet?.('copilotacts:put (3)', _);} return true; };
   if (r.kind === 'cmd'){
     if (r.ct) return put(r.word + ' ');
     return caCmdFill(inp, r);
@@ -2695,12 +2695,12 @@ function caSlashTake(inp, r){
 }
 /* a command chosen: its question written into the box, the caret at its end; Enter asks it */
 function caCmdFill(inp, r){
-  if (r && r.act){ if (inp){ inp.value = ''; try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){} } caCmdAct(r.k, caCmdHostOf(inp)); return true; }
+  if (r && r.act){ if (inp){ inp.value = ''; try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdFill (1)', _);} } Promise.resolve(caCmdAct(r.k, caCmdHostOf(inp))).catch(err => globalThis.hatiQuiet?.('copilotacts:caCmdFill (2)', err)); return true; }
   if (!inp || !r || !r.q) return false;
   inp.value = r.q;
-  try { inp.focus({ preventScroll: true }); inp.setSelectionRange(r.q.length, r.q.length); } catch (_){}
-  if (typeof chatFieldGrow === 'function') try { chatFieldGrow(inp); } catch (_){}
-  try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){}
+  try { inp.focus({ preventScroll: true }); inp.setSelectionRange(r.q.length, r.q.length); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdFill (3)', _);}
+  if (typeof chatFieldGrow === 'function') try { chatFieldGrow(inp); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdFill (4)', _);}
+  try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdFill (5)', _);}
   return true;
 }
 /* ---- WHERE A COMMAND'S ROWS ARE SAID: the conversation of the box it came from ---- */
@@ -2719,12 +2719,12 @@ const CA_CMD_READ = { cid: null, text: '' };
 /* `ctx`: what the answer is about, said beside Jambo's name while it is the newest turn (jamboHeadCtxHtml) */
 function caCmdSay(host, q, html, ctx){
   const more = ctx ? { ctx: String(ctx) } : {};
-  const sync = () => { if (typeof window.jamboHeadCtxSync === 'function') try { window.jamboHeadCtxSync(); } catch (_){} };
+  const sync = () => { if (typeof window.jamboHeadCtxSync === 'function') try { window.jamboHeadCtxSync(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:sync', _);} };
   if (host === 'ig' && typeof window !== 'undefined' && window.intel && typeof window.renderIntelDock === 'function'){
     window.intel.history.push({ role: 'user', text: q }, Object.assign({ role: 'assistant', host: 'ai', text: html, read: CA_CMD_READ }, more));   /* the dock escapes a person's words itself (intelAsk pushes them raw) */
     window.renderIntelDock(); sync(); return true;
   }
-  if (host === 'jl' && typeof window.jlTalkOpen === 'function') try { window.jlTalkOpen(); } catch (_){}
+  if (host === 'jl' && typeof window.jlTalkOpen === 'function') try { window.jlTalkOpen(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdSay', _);}
   if (typeof window.aiPush === 'function' && typeof window.renderAIFeed === 'function'){
     window.aiPush('user', { text: _caE(q), raw: q }); window.aiPush('assistant', Object.assign({ text: html, free: true, read: CA_CMD_READ }, more)); window.renderAIFeed(); sync(); return true;
   }
@@ -2769,17 +2769,17 @@ function caCmdChaseRows(only, wide){
 }
 /* APPROVE THE ONES THAT MEET OUR STANDARDS: every agreement whose yes is the reader's to give now */
 function caCmdApproveRows(){
-  return _caCmdBook().filter(c => { try { return typeof window.approvalDecidableNow === 'function' && !!window.approvalDecidableNow(c); } catch (_){ return false; } });
+  return _caCmdBook().filter(c => { try { return typeof window.approvalDecidableNow === 'function' && !!window.approvalDecidableNow(c); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdApproveRows', _); return false; } });
 }
 function caCmdStdOf(c){
-  let s = null; try { s = typeof window.deviationSummary === 'function' ? window.deviationSummary(c) : null; } catch (_){ s = null; }
+  let s = null; try { s = typeof window.deviationSummary === 'function' ? window.deviationSummary(c) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdStdOf', _); s = null; }
   if (!s) return { k: 'none' };
   if (s.ok && s.complete) return { k: 'meets' };
   return { k: 'departs', n: (s.dev || 0) + (s.miss || 0) };
 }
 /* AMEND MANY: signed agreements the Amend door is open on (amendmentShutWhy), the open one's party first */
 function caCmdAmendRows(c0){
-  const all = _caCmdBook().filter(c => { try { return typeof window.amendmentShutWhy === 'function' && !window.amendmentShutWhy(c); } catch (_){ return false; } });
+  const all = _caCmdBook().filter(c => { try { return typeof window.amendmentShutWhy === 'function' && !window.amendmentShutWhy(c); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdAmendRows', _); return false; } });
   const p = c0 ? String(c0.counterparty || '').trim().toLowerCase() : '';
   const same = p ? all.filter(c => String(c.counterparty || '').trim().toLowerCase() === p) : [];
   return same.concat(all.filter(c => !same.includes(c)));   /* the whole book; the open one's party first */
@@ -2809,7 +2809,7 @@ const CA_PREP_ORDER = { escalate: 0, push: 1, review: 2, accept: 3 };
 const CA_PREP_GLUE = new Set(['of', 'the', 'a', 'an', 'and', 'or', 'to', 'in', 'on', 'at', 'by', 'for', 'with', 'from', 'av', 'och', 'i', 'på', 'till', 'för', 'med', 'från']);
 function caCmdPrepAsk(c, ch){
   const clause = (typeof window.pdAskClause === 'function') ? window.pdAskClause(c, ch) : String(ch.clauseLabel || '');
-  let say = ''; try { say = (typeof window.pdAskSay === 'function') ? String(window.pdAskSay(c, ch) || '') : ''; } catch (_){ say = ''; }
+  let say = ''; try { say = (typeof window.pdAskSay === 'function') ? String(window.pdAskSay(c, ch) || '') : ''; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdPrepAsk', _); say = ''; }
   if (clause && say.startsWith(clause + ': ')) say = say.slice(clause.length + 2);
   say = say.replace(/\.$/, '');
   if (!say) say = String(ch.summary || '').trim();
@@ -2819,7 +2819,7 @@ function caCmdPrepAsk(c, ch){
 function caCmdPrepOurs(ch){
   if (ch.changeType === 'insertClause') return _caT('ca_prep_our_new');
   if (ch.changeType === 'deleteClause') return _caT('ca_prep_our_del');
-  let P = null; try { P = (typeof window.pdAskParts === 'function') ? window.pdAskParts(ch) : null; } catch (_){ P = null; }
+  let P = null; try { P = (typeof window.pdAskParts === 'function') ? window.pdAskParts(ch) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdPrepOurs', _); P = null; }
   const flat = t => String(t || '').replace(/\s+/g, ' ').trim();
   const cut = t => { const x = flat(t); return x.length > 80 ? x.slice(0, 79) + '…' : x; };
   const b = P ? flat(P.b) : '', a = P ? flat(P.a) : '';
@@ -2830,11 +2830,11 @@ function caCmdPrepOurs(ch){
 }
 function caCmdPrepRead(c){
   const changes = Array.isArray(c && c.changes) ? c.changes : [];
-  let plan = []; try { plan = (typeof window.redlinePlan === 'function') ? window.redlinePlan(c) || [] : []; } catch (_){ plan = []; }
+  let plan = []; try { plan = (typeof window.redlinePlan === 'function') ? window.redlinePlan(c) || [] : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdPrepRead (1)', _); plan = []; }
   const open = plan.map(p => {
     const ch = changes.find(x => x && String(x.id) === String(p.id)); if (!ch) return null;
     const A = caCmdPrepAsk(c, ch);
-    let reason = ''; try { reason = (typeof window.negoReasonOf === 'function') ? String(window.negoReasonOf(ch) || '').trim() : ''; } catch (_){ reason = ''; }
+    let reason = ''; try { reason = (typeof window.negoReasonOf === 'function') ? String(window.negoReasonOf(ch) || '').trim() : ''; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdPrepRead (2)', _); reason = ''; }
     return { id: ch.id, clauseId: ch.clauseId || '', clause: A.clause, say: A.say, reason, why: String((p.why || [])[0] || ''), verdict: CA_PREP_BADGE[p.verdict] ? p.verdict : 'review' };
   }).filter(Boolean).sort((a, b) => CA_PREP_ORDER[a.verdict] - CA_PREP_ORDER[b.verdict]);
   /* WHAT YOU ASK OF THEM (owner, 28 Nov 2026: "needs to also show what you are asking of them not just them of you"):
@@ -2852,7 +2852,7 @@ function caCmdPrepRead(c){
   const take = (ch, n) => {
     if (!ch || seen.has(String(ch.id)) || ch.authorSide !== 'counterparty' || ch.status !== 'accepted') return;
     seen.add(String(ch.id));
-    let P = null; try { P = (typeof window.pdAskParts === 'function') ? window.pdAskParts(ch) : null; } catch (_){ P = null; }
+    let P = null; try { P = (typeof window.pdAskParts === 'function') ? window.pdAskParts(ch) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:take', _); P = null; }
     const flat = t => String(t || '').replace(/\s+/g, ' ').trim();
     const A = caCmdPrepAsk(c, ch);
     /* "Notice 90 → 60 days": the change, then what it is of — the words after it on the paper, a few, to a stop */
@@ -2924,8 +2924,8 @@ function caCmdPrepText(c, R){
 }
 async function caCmdPrepare(host, c){
   if (!c) return false;
-  if (c._light && typeof window.ensureFull === 'function') try { await window.ensureFull(c); } catch (_){}
-  if (typeof window.mineLoad === 'function') try { await window.mineLoad(); } catch (_){}
+  if (c._light && typeof window.ensureFull === 'function') try { await window.ensureFull(c); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdPrepare (1)', _);}
+  if (typeof window.mineLoad === 'function') try { await window.mineLoad(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdPrepare (2)', _);}
   const R = caCmdPrepRead(c);
   return caCmdSay(host, _caT('ca_prep_asked', { ref: caRef(c), who: String(c.counterparty || '').trim() || _caT('ca_cmd_them') }), caCmdPrepHtml(c, R, host),
     `${caRef(c)} · ${String(c.counterparty || '').trim()}`.replace(/ · $/, ''));
@@ -2943,7 +2943,7 @@ function caCmdApproveSort(R){
   for (const c of R){
     const d = (typeof window.approvalDecidableNow === 'function') ? window.approvalDecidableNow(c) : null; if (!d) continue;
     const s = (typeof window.deviationSummary === 'function') ? window.deviationSummary(c) : null;
-    let risks = []; try { risks = (typeof window.riskOpenOf === 'function') ? window.riskOpenOf(c) || [] : []; } catch (_){ risks = []; }
+    let risks = []; try { risks = (typeof window.riskOpenOf === 'function') ? window.riskOpenOf(c) || [] : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdApproveSort', _); risks = []; }
     const V = (c.playbook && Array.isArray(c.playbook.verdicts)) ? c.playbook.verdicts : [];
     const of = V.filter(v => v && v.status !== 'na').length, met = V.filter(v => v && v.status === 'aligned').length;
     let why = '';
@@ -2979,7 +2979,7 @@ function caCmdApproveHtml(S, total){
 }
 async function caCmdApprove(host){
   const R = caCmdApproveRows();
-  for (const c of R){ if (c._light && typeof window.ensureFull === 'function') try { await window.ensureFull(c); } catch (_){} }
+  for (const c of R){ if (c._light && typeof window.ensureFull === 'function') try { await window.ensureFull(c); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdApprove', _);} }
   return caCmdSay(host, _caT('ca_cmd_t_approve'), caCmdApproveHtml(caCmdApproveSort(R), R.length), _caT('ca_ap_ctx', { n: R.length }));
 }
 /* each its own yes, by the one writer of its kind; what came back recorded for Undo */
@@ -2987,13 +2987,13 @@ async function caCmdApproveMany(ids){
   const done = [], failed = [];
   for (const id of ids){
     const c = (typeof getContract === 'function') ? getContract(id) : null; if (!c){ failed.push(id); continue; }
-    try { if (typeof window.ensureFull === 'function') await window.ensureFull(c); } catch (_){}
+    try { if (typeof window.ensureFull === 'function') await window.ensureFull(c); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdApproveMany (1)', _);}
     const d = (typeof window.approvalDecidableNow === 'function') ? window.approvalDecidableNow(c) : null;
     let ok = false;
     try {
       if (d && d.kind === 'rule' && typeof window.approveContract === 'function') ok = !!(await window.approveContract(c));
       else if (d && d.kind === 'sa' && d.row && d.row.as !== 'admin' && typeof window.signApprovalDecide === 'function') ok = !!(await window.signApprovalDecide(c, d.row.req.id, 'approved', ''));
-    } catch (_){ ok = false; }
+    } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdApproveMany (2)', _); ok = false; }
     (ok ? done : failed).push(ok ? { id, kind: d.kind, ruleId: d.kind === 'rule' && d.step ? d.step.ruleId : null } : id);
   }
   return { done, failed };
@@ -3002,7 +3002,7 @@ async function caCmdApproveUndo(done){
   let back = 0, kept = 0;
   for (const x of done){
     const c = (typeof getContract === 'function') ? getContract(x.id) : null;
-    if (c && x.kind === 'rule' && x.ruleId != null && typeof window.approvalUndo === 'function'){ let ok = false; try { ok = !!(await window.approvalUndo(c, x.ruleId)); } catch (_){ ok = false; } if (ok){ back++; x.undone = true; } else kept++; }
+    if (c && x.kind === 'rule' && x.ruleId != null && typeof window.approvalUndo === 'function'){ let ok = false; try { ok = !!(await window.approvalUndo(c, x.ruleId)); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdApproveUndo', _); ok = false; } if (ok){ back++; x.undone = true; } else kept++; }
     else kept++;
   }
   return { back, kept };
@@ -3017,7 +3017,7 @@ async function caCmdApproveUndo(done){
 const CA_REQ_ITEMS_MAX = 12;
 function caCmdReqOwed(c){
   const out = [];
-  let B = []; try { B = (typeof window.contractBlanksOpen === 'function') ? window.contractBlanksOpen(c) || [] : []; } catch (_){ B = []; }
+  let B = []; try { B = (typeof window.contractBlanksOpen === 'function') ? window.contractBlanksOpen(c) || [] : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdReqOwed', _); B = []; }
   for (const b of B){ const what = String(b.label || b.ph || b.key || '').trim(); if (what) out.push({ k: 'blank', what, where: String(b.section || '').trim(), why: _caT('ca_req_why_blank') }); }
   for (const o of (Array.isArray(c && c.obligations) ? c.obligations : [])){
     if (!o || o.status === 'done') continue;
@@ -3056,7 +3056,7 @@ async function caCmdReqDraft(c, said, owed, shorter){
 async function caCmdRequest(host, said, c){
   const q = _caT('ca_cmd_lead_request') + ' ' + (said || '');
   if (!c) return caCmdSay(host, q, caCmdTurnHtml(_caT('ca_cmd_request_none'), []));
-  if (c._light && typeof window.ensureFull === 'function') try { await window.ensureFull(c); } catch (_){}
+  if (c._light && typeof window.ensureFull === 'function') try { await window.ensureFull(c); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdRequest', _);}
   const owed = caCmdReqOwed(c);
   const busy = `<div class="ca-cmd-turn is-req is-busy"><p class="ca-cmd-more">${typeof window.busyHtml === 'function' ? window.busyHtml(_caT('ca_req_writing')) : _caE(_caT('ca_req_writing'))}</p></div>`;
   caCmdSay(host, q, busy, `${caRef(c)} · ${String(c.counterparty || '').trim()}`.replace(/ · $/, ''));
@@ -3089,14 +3089,14 @@ function caCmdChaseAll(){
   for (const c of _caCmdBook()){
     if (!c || c.status === 'Signed' || c.status === 'Declined' || c.status === 'Executed') continue;
     if (typeof window.obChaseShutKey === 'function' && window.obChaseShutKey(c)) continue;   /* on hold: nobody is chased (FE17-5) */
-    let move = null; try { move = (typeof window.negWhoseMove === 'function') ? window.negWhoseMove(c) : null; } catch (_){ move = null; }
+    let move = null; try { move = (typeof window.negWhoseMove === 'function') ? window.negWhoseMove(c) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdChaseAll (1)', _); move = null; }
     if (move && move.k === 'them'){
       const sign = move.why === 'handover';
       const d = days(c.negotiation && c.negotiation.turnAt);
       out.push({ c, kind: sign ? 'sign' : 'round', who: String(c.counterparty || '').trim(), d, late: d != null && d >= CA_CHASE_LATE,
         what: sign ? _caT('ca_ch_w_sign') : _caT('ca_ch_w_round'), words: '', fixed: true });
     }
-    let ap = null; try { ap = (typeof window.approvalState === 'function') ? window.approvalState(c) : null; } catch (_){ ap = null; }
+    let ap = null; try { ap = (typeof window.approvalState === 'function') ? window.approvalState(c) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdChaseAll (2)', _); ap = null; }
     const next = ap && ap.required && !ap.ok ? ap.next : null;
     /* THE STEP IS THE NAMED APPROVER'S (owner, 28 Nov 2026: "go"): an admin may stand in on any step, but the step is
        still its approver's to answer, so an admin is shown it to chase unless the step names the admin themself */
@@ -3104,7 +3104,7 @@ function caCmdChaseAll(){
     const named = a => !!(a && me) && (a.kind === 'member' ? (a.id != null && a.id !== '' ? String(a.id) === String(me.id) || (typeof window.awayCovers === 'function' && window.awayCovers(me, a.id)) : a.name === me.name) : a.role === me.role);
     const mine = !!(next && !next.sa && named(next.approver));
     if (next && !next.sa && !mine){
-      let ask = null; try { ask = (typeof window.askOpenFor === 'function') ? window.askOpenFor(c, 'rule', next.ruleId) : null; } catch (_){ ask = null; }
+      let ask = null; try { ask = (typeof window.askOpenFor === 'function') ? window.askOpenFor(c, 'rule', next.ruleId) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdChaseAll (3)', _); ask = null; }
       const d = days(ask && ask.at);
       const who = (typeof window.approverLabelOf === 'function') ? String(window.approverLabelOf(next.approver) || '') : '';
       out.push({ c, kind: 'approval', who, d, late: d != null && d >= CA_CHASE_LATE, what: _caT('ca_ch_w_approval'),
@@ -3112,7 +3112,7 @@ function caCmdChaseAll(){
     }
     /* A NAMED PERSON'S YES BEFORE SIGNING, asked and waiting on someone else: reminded by the request's own notice
        (signApprovalNotify 'remind'; the route lets its asker or an admin send it, once a day) */
-    let sa = null; try { sa = (typeof window.signApprovalStateOf === 'function') ? window.signApprovalStateOf(c) : null; } catch (_){ sa = null; }
+    let sa = null; try { sa = (typeof window.signApprovalStateOf === 'function') ? window.signApprovalStateOf(c) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdChaseAll (4)', _); sa = null; }
     for (const r of ((sa && !sa.started && sa.rows) || [])){
       if (!r || r.status !== 'pending' || !r.req) continue;
       if (me && r.req.approverId != null && String(r.req.approverId) === String(me.id)) continue;   /* it is the reader's own yes */
@@ -3123,7 +3123,7 @@ function caCmdChaseAll(){
     }
     /* THEIR SIGNATURE INSIDE HaTi: signing has begun and the route waits on their signer (not a hand-over, said above) */
     if (!(move && move.why === 'handover')){
-      let open = []; try { open = (typeof window.signingLocked === 'function' && window.signingLocked(c) && typeof window.signOpenRows === 'function') ? window.signOpenRows(c) : []; } catch (_){ open = []; }
+      let open = []; try { open = (typeof window.signingLocked === 'function' && window.signingLocked(c) && typeof window.signOpenRows === 'function') ? window.signOpenRows(c) : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdChaseAll (5)', _); open = []; }
       if (open.some(x => x && x.party === 'counterparty')){
         const plan = (typeof window.signerPlan === 'function') ? window.signerPlan(c) : [];
         const at = plan.map(x => x && x.signed && (x.signedAt || x.at)).filter(Boolean).sort().pop();
@@ -3229,7 +3229,7 @@ function caCmdHandRead(c){
     .map(o => ({ we: !theirs(o), what: String(o.desc || o.title || '').trim(), due: String(o.due || '').slice(0, 10), every: String(o.recurrence || o.every || '').trim(), where: String(o.clauseLabel || o.clause || '').trim() }))
     .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
   const F = c.fields || {};
-  let end = ''; try { end = String(((typeof window.effectiveExpiry === 'function') ? window.effectiveExpiry(c) : '') || c.expiry || '').slice(0, 10); } catch (_){ end = String(c.expiry || '').slice(0, 10); }
+  let end = ''; try { end = String(((typeof window.effectiveExpiry === 'function') ? window.effectiveExpiry(c) : '') || c.expiry || '').slice(0, 10); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdHandRead', _); end = String(c.expiry || '').slice(0, 10); }
   const start = String(c.effectiveDate || F.effDate || '').slice(0, 10);
   const nd = Number(F.noticeDays) || 0;
   let notice = '';
@@ -3277,7 +3277,7 @@ function caCmdHandTurn(cid){
 }
 async function caCmdHandover(host, c){
   if (!c) return false;
-  if (c._light && typeof window.ensureFull === 'function') try { await window.ensureFull(c); } catch (_){}
+  if (c._light && typeof window.ensureFull === 'function') try { await window.ensureFull(c); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdHandover', _);}
   const H = caCmdHandRead(c);
   const said = caCmdSay(host, _caT('ca_ho_asked', { ref: caRef(c) }), caCmdHandHtml(c, H, []), `${caRef(c)} · ${String(c.counterparty || '').trim()}`.replace(/ · $/, ''));
   const A = (window.ai && Array.isArray(window.ai.history)) ? window.ai.history : [];
@@ -3302,15 +3302,15 @@ const CA_CHECK_KEY = 'hati.v1.jamboChecks';
 const CA_CHECK_TONE = { met: 'green', partly: 'amber', missing: 'red' };
 function caCmdCheckStampOf(c, d){ return [String((c && (c.version || c.updatedAt || c.lastAction)) || ''), String((d && (d.updatedAt || d.checkedAt || d.version)) || '')].join('|'); }
 function caCmdCheckKept(c, d){
-  let all = {}; try { all = JSON.parse(localStorage.getItem(CA_CHECK_KEY) || '{}') || {}; } catch (_){ all = {}; }
+  let all = {}; try { all = JSON.parse(localStorage.getItem(CA_CHECK_KEY) || '{}') || {}; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdCheckKept', _); all = {}; }
   const k = String(c.id) + '|' + String(d.id), hit = all[k];
   return (hit && hit.stamp === caCmdCheckStampOf(c, d) && hit.res) ? hit : null;
 }
 function caCmdCheckKeep(c, d, res){
-  let all = {}; try { all = JSON.parse(localStorage.getItem(CA_CHECK_KEY) || '{}') || {}; } catch (_){ all = {}; }
+  let all = {}; try { all = JSON.parse(localStorage.getItem(CA_CHECK_KEY) || '{}') || {}; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdCheckKeep (1)', _); all = {}; }
   all[String(c.id) + '|' + String(d.id)] = { stamp: caCmdCheckStampOf(c, d), at: new Date().toISOString(), res };
   const keys = Object.keys(all); if (keys.length > 40) keys.sort((a, b) => String(all[a].at).localeCompare(String(all[b].at))).slice(0, keys.length - 40).forEach(x => delete all[x]);
-  try { localStorage.setItem(CA_CHECK_KEY, JSON.stringify(all)); } catch (_){}
+  try { localStorage.setItem(CA_CHECK_KEY, JSON.stringify(all)); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdCheckKeep (2)', _);}
 }
 function caCmdCheckRing(met, of){
   const r = 15, C = 2 * Math.PI * r, f = of ? met / of : 0;
@@ -3360,9 +3360,9 @@ async function caCmdCheck(host, c, d, again){
 async function caCmdCheckFile(c, d, r){
   const author = (typeof currentUser === 'function' && currentUser() && currentUser().name) || 'This workspace';
   const note = _caT('ca_ck_note', { doc: String(d.name || ''), ref: r.ref || r.asks });
-  let cl = null; try { cl = (r.clause && typeof window.negoClauseByRef === 'function') ? window.negoClauseByRef(c, r.clause, { init: true }) : null; } catch (_){ cl = null; }
+  let cl = null; try { cl = (r.clause && typeof window.negoClauseByRef === 'function') ? window.negoClauseByRef(c, r.clause, { init: true }) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdCheckFile (1)', _); cl = null; }
   if (cl && typeof window.negoEditClause === 'function'){
-    let f = null; try { f = (typeof window.pbPlaceAt === 'function') ? window.pbPlaceAt(String(cl.bodyHtml || ''), r.clause, r.fix, r.add !== false) || window.pbPlaceAt(String(cl.bodyHtml || ''), r.clause, r.fix, true) : null; } catch (_){ f = null; }
+    let f = null; try { f = (typeof window.pbPlaceAt === 'function') ? window.pbPlaceAt(String(cl.bodyHtml || ''), r.clause, r.fix, r.add !== false) || window.pbPlaceAt(String(cl.bodyHtml || ''), r.clause, r.fix, true) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdCheckFile (2)', _); f = null; }
     if (!f || !f.html) return null;
     return await window.negoEditClause(c, cl.clauseId, f.html, { side: 'owner', author, note, refusalQuiet: true });
   }
@@ -3484,7 +3484,7 @@ async function caCmdAmendMany(host, said){
   const needYes = P.needs === 'yes';
   for (let i = 0; i < books.length && !m._amn.stop; i += CA_AMN_BATCH){
     const batch = books.slice(i, i + CA_AMN_BATCH);
-    let r = null; try { r = await api('ai/column', 'POST', { question: P.question, ids: batch.map(c => c.id) }); } catch (_){ r = null; }
+    let r = null; try { r = await api('ai/column', 'POST', { question: P.question, ids: batch.map(c => c.id) }); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdAmendMany', _); r = null; }
     const ans = (r && r.answers) || {};
     for (const c of batch){
       const a = ans[c.id];
@@ -3509,7 +3509,7 @@ function caCmdAmnCreate(A, idxs){
     const r = A.rows[i]; if (!r || r.made) continue;
     let out = null;
     try { out = (typeof window.createAmendment === 'function') ? window.createAmendment(r.c, { relation: 'amendment', skeleton: true, kind: 'terms', note: A.said || '',
-      items: [{ op: 'insert', clauseLabel: (A.plan && A.plan.heading) || '', clauseNumber: '', signed: '', amended: (A.plan && A.plan.wording) || '' }] }) : null; } catch (_){ out = null; }
+      items: [{ op: 'insert', clauseLabel: (A.plan && A.plan.heading) || '', clauseNumber: '', signed: '', amended: (A.plan && A.plan.wording) || '' }] }) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caCmdAmnCreate', _); out = null; }
     if (out && out.contract){ r.made = out.contract.id; made++; } else held++;
   }
   return { made, held };
@@ -3527,17 +3527,17 @@ function caCmdTyped(text, host){
   /* "/prepare MK-402" typed whole and Enter: the brief, as chosen from the list */
   { const m = /^\/(\S+)\s+(\S+)\s*$/.exec(t);
     for (const k of ['prepare', 'handover']) if (m && m[1].toLowerCase() === caCmdWord(k).slice(1).toLowerCase()){
-      const c = caCmdRefOf(m[2]); if (c){ caCmdAct(k, host || caCmdHostOf(null), '', c); return true; } } }
+      const c = caCmdRefOf(m[2]); if (c){ Promise.resolve(caCmdAct(k, host || caCmdHostOf(null), '', c)).catch(err => globalThis.hatiQuiet?.('copilotacts:caCmdTyped (1)', err)); return true; } } }
   /* "/request MK-402 what we need" (the one "/" list's Email request, finished in words) */
   { const m = /^\/(\S+)\s+(\S+)\s+([\s\S]+)$/.exec(t);
     if (m && m[1].toLowerCase() === caCmdWord('request').slice(1).toLowerCase()){
-      const c = caCmdRefOf(m[2]); if (c){ caCmdAct('request', host || caCmdHostOf(null), m[3].trim(), c); return true; } } }
+      const c = caCmdRefOf(m[2]); if (c){ Promise.resolve(caCmdAct('request', host || caCmdHostOf(null), m[3].trim(), c)).catch(err => globalThis.hatiQuiet?.('copilotacts:caCmdTyped (2)', err)); return true; } } }
   for (const k of ['amend', 'request']){
     const leads = [_caT('ca_cmd_lead_' + k), k === 'amend' ? 'Amend many:' : 'Email request:'];
     for (const L of leads){
       if (L && t.toLowerCase().startsWith(String(L).toLowerCase())){
         const said = t.slice(String(L).length).trim(); if (!said) return false;
-        caCmdAct(k, host || caCmdHostOf(null), said); return true;
+        Promise.resolve(caCmdAct(k, host || caCmdHostOf(null), said)).catch(err => globalThis.hatiQuiet?.('copilotacts:caCmdTyped (3)', err)); return true;
       }
     }
   }
@@ -3554,7 +3554,7 @@ function caCmdTypedWrite(t){
 function caCmdViewerWall(){
   if (typeof toast !== 'function') return;
   const W = draftWallSay();
-  toast(_caT('viewer_reads_only'), 'warn', { action: { label: W.ask, onClick(){ draftWallSend(); } } });
+  toast(_caT('viewer_reads_only'), 'warn', { action: { label: W.ask, onClick(){ Promise.resolve(draftWallSend()).catch(err => globalThis.hatiQuiet?.('copilotacts:onClick (2)', err)); } } });
 }
 /* each row's door, delegated once (the rows are drawn in moved turns) */
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._caCmdWired){
@@ -3621,12 +3621,12 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
       if (!c) return;
       const K = caCmdCheckKept(c, d) || (() => { const H = (window.ai && window.ai.history) || []; const m = H.slice().reverse().find(x => x && x._check && x._check.cid === cid && x._check.doc === did); return m ? { res: m._check.res } : null; })();
       const rows = (K && K.res && K.res.rows) || [];
-      if (ck.hasAttribute('data-ca-ck-again')){ caCmdCheck(caCmdHostOf(null), c, d, true); return; }
+      if (ck.hasAttribute('data-ca-ck-again')){ Promise.resolve(caCmdCheck(caCmdHostOf(null), c, d, true)).catch(err => globalThis.hatiQuiet?.('copilotacts:load (4)', err)); return; }
       if (ck.hasAttribute('data-ca-ck-show')){
         const first = rows.find(r => r.status !== 'met' && r.clause);
         const on = typeof window.pdContract === 'function' ? window.pdContract() : null;
         if (!(on && String(on.id) === String(c.id)) && typeof window.roomHomeLand === 'function'){ window.roomHomeLand(c.id, { open: true }); await new Promise(r => setTimeout(r, 400)); }
-        if (first && typeof window.negoClauseByRef === 'function' && typeof window.pdGlGoTo === 'function'){ const cl = window.negoClauseByRef(c, first.clause); if (cl) try { window.pdGlGoTo(cl.clauseId); } catch (_){} }
+        if (first && typeof window.negoClauseByRef === 'function' && typeof window.pdGlGoTo === 'function'){ const cl = window.negoClauseByRef(c, first.clause); if (cl) try { window.pdGlGoTo(cl.clauseId); } catch (_){ globalThis.hatiQuiet?.('copilotacts:load (5)', _);} }
         return;
       }
       if (ck.hasAttribute('data-ca-ck-red')){
@@ -3643,9 +3643,9 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
       /* one gap, one filing, and a rule's refusal (the desk, a signature) said ONCE on this line — never a red box
          per gap (Deep Check R13-2, 30 Nov 2026); caCmdCheckFile hushes each */
       let made = 0, held = 0, whyNot = '';
-      for (const r of gaps){ let ch = null; try { ch = await caCmdCheckFile(c, d, r); } catch (_){ ch = null; }
+      for (const r of gaps){ let ch = null; try { ch = await caCmdCheckFile(c, d, r); } catch (_){ globalThis.hatiQuiet?.('copilotacts:load (6)', _); ch = null; }
         if (ch) made++; else { held++; if (!whyNot && window.negoLastRefusal) whyNot = String(window.negoLastRefusal); } }
-      if (made && typeof window.persist === 'function') try { await window.persist(c); } catch (_){}
+      if (made && typeof window.persist === 'function') try { await window.persist(c); } catch (_){ globalThis.hatiQuiet?.('copilotacts:load (7)', _);}
       bar.innerHTML = `<span class="ca-cmd-said">${_caE(_caT(held ? 'ca_ck_drafted_some' : 'ca_ck_drafted', { n: made, h: held }) + (held && whyNot ? ' — ' + whyNot : ''))}</span>`
         + (made ? `<button type="button" class="ca-cmd-go" data-ca-cmd-go="open" data-cid="${_caE(c.id)}">${_caE(_caT('ca_ck_see_redlines'))}</button>` : '');
       return; }
@@ -3736,9 +3736,9 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
         if (typeof window.openShareModal !== 'function') return;
         const note = String((body && body.value) || '').trim(), sub = String((subj && subj.value) || '').trim();
         await window.openShareModal(c, { purpose: 'status' });
-        for (let i = 0; i < 40; i++){ const n = document.getElementById('sh-summary'); if (n){ n.value = note; try { n.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){} break; } await new Promise(r => setTimeout(r, 50)); }
+        for (let i = 0; i < 40; i++){ const n = document.getElementById('sh-summary'); if (n){ n.value = note; try { n.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){ globalThis.hatiQuiet?.('copilotacts:load (8)', _);} break; } await new Promise(r => setTimeout(r, 50)); }
         /* the subject goes into the letter's own subject box, where the sender may change it (shareSubjectTyped) */
-        for (let i = 0; sub && i < 40; i++){ const n = document.getElementById('sh-lt-subject'); if (n && !n.readOnly){ n.value = sub; try { n.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){} break; } await new Promise(r => setTimeout(r, 50)); }
+        for (let i = 0; sub && i < 40; i++){ const n = document.getElementById('sh-lt-subject'); if (n && !n.readOnly){ n.value = sub; try { n.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){ globalThis.hatiQuiet?.('copilotacts:load (9)', _);} break; } await new Promise(r => setTimeout(r, 50)); }
         return;
       }
       const H = (window.ai && Array.isArray(window.ai.history)) ? window.ai.history : [];
@@ -3754,7 +3754,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     const cp = e.target && e.target.closest ? e.target.closest('[data-ca-chg-p], [data-ca-chg-pick]') : null;
     if (cp){ e.preventDefault();
       const m = caCmdChgTurn(); if (!m) return; const S = m._chg;
-      if (cp.hasAttribute('data-ca-chg-pick')){ S.picking = true; caCmdChgRepaint(m); const d = document.querySelector('[data-ca-chg-day]'); if (d){ try { d.focus(); if (typeof d.showPicker === 'function') d.showPicker(); } catch (_){} } return; }
+      if (cp.hasAttribute('data-ca-chg-pick')){ S.picking = true; caCmdChgRepaint(m); const d = document.querySelector('[data-ca-chg-day]'); if (d){ try { d.focus(); if (typeof d.showPicker === 'function') d.showPicker(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:load (10)', _);} } return; }
       const v = cp.getAttribute('data-ca-chg-p'); S.period = /^\d+$/.test(v) ? Number(v) : v; S.picking = false; caCmdChgRepaint(m); return; }
     const seen = e.target && e.target.closest ? e.target.closest('[data-ca-cmd-seen]') : null;
     if (seen){ e.preventDefault(); if (seen.disabled) return;
@@ -3769,7 +3769,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
       const k = b.getAttribute('data-clause') || '';
       const on = typeof window.pdContract === 'function' ? window.pdContract() : null;
       if (!(on && String(on.id) === String(c.id)) && typeof window.roomHomeLand === 'function'){ window.roomHomeLand(c.id, { open: true }); await new Promise(r => setTimeout(r, 400)); }
-      if (k && typeof window.pdGlGoTo === 'function') try { window.pdGlGoTo(k); } catch (_){}
+      if (k && typeof window.pdGlGoTo === 'function') try { window.pdGlGoTo(k); } catch (_){ globalThis.hatiQuiet?.('copilotacts:load (11)', _);}
       return;
     }
     if (go === 'trades' && c){
@@ -3781,8 +3781,8 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
       return;
     }
     if (go === 'prep-share' && c && typeof window.openShareModal === 'function'){
-      if (c._light && typeof window.ensureFull === 'function') try { await window.ensureFull(c); } catch (_){}
-      window.openShareModal(c, { purpose: 'colleague', note: caCmdPrepText(c, caCmdPrepRead(c)) }); return;
+      if (c._light && typeof window.ensureFull === 'function') try { await window.ensureFull(c); } catch (_){ globalThis.hatiQuiet?.('copilotacts:load (12)', _);}
+      Promise.resolve(window.openShareModal(c, { purpose: 'colleague', note: caCmdPrepText(c, caCmdPrepRead(c)) })).catch(err => globalThis.hatiQuiet?.('copilotacts:load (13)', err)); return;
     }
     if (go === 'duties' && c){ if (typeof window.dutiesGo === 'function') window.dutiesGo(c.id); else if (typeof window.roomHomeLand === 'function') window.roomHomeLand(c.id, { open: true }); return; }
     if (go === 'ho-print' && c){
@@ -3845,7 +3845,7 @@ function caTrailPush(){
    from where the reader stands now, it goes on the trail. A step back by the trail itself is not noted again */
 let _caLastSeen = null, _caBackStep = false;
 function caTrailSeen(){
-  let now = null; try { now = caPlaceNow(); } catch (_){ return; }
+  let now = null; try { now = caPlaceNow(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caTrailSeen', _); return; }
   if (_caLastSeen && !caSamePlace(_caLastSeen, now)){
     if (!_caBackStep && !caSamePlace(_caTrail[_caTrail.length - 1], _caLastSeen)){ _caTrail.push(_caLastSeen); if (_caTrail.length > CA_TRAIL_MAX) _caTrail.shift(); }
     _caBackStep = false;
@@ -3904,7 +3904,7 @@ function caHomeFace(f){
   /* THE SHEET ASKS FIRST (BUGLOG 1 Nov 2026, fixed 6 Nov): with words typed in the New agreement sheet, Board (the same
      view) put it away unasked — every page change asks through its own guarded close (app.js); so does a face change */
   if (typeof window !== 'undefined' && typeof window.naSheetUp === 'function' && window.naSheetUp() && typeof window.closeModalGuarded === 'function' && !window._caFaceLeaving){
-    Promise.resolve(window.closeModalGuarded()).then(ok => { if (ok === false || window.naSheetUp()) return; window._caFaceLeaving = true; try { caHomeFace(f); } finally { window._caFaceLeaving = false; } }).catch(() => {});
+    Promise.resolve(window.closeModalGuarded()).then(ok => { if (ok === false || window.naSheetUp()) return; window._caFaceLeaving = true; try { caHomeFace(f); } finally { window._caFaceLeaving = false; } }).catch((err) => { globalThis.hatiQuiet?.('copilotacts:caHomeFace', err);});
     return true;
   }
   /* THE BOARD ASKED FOR IS THE BOARD (the glitch audit, 24 Oct 2026); the contract's card on it is gone (9 Nov 2026) */
@@ -3923,9 +3923,9 @@ function caHomeWall(){
   if (typeof igPaperDown === 'function') igPaperDown();
   caHomeFace('paper');
   if (up && typeof igPickAgain === 'function') igPickAgain();
-  else if (typeof igPaintIds === 'function') try { igPaintIds(null); } catch (_){}
+  else if (typeof igPaintIds === 'function') try { igPaintIds(null); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caHomeWall', _);}
   return true; }
-function caRoomTab(c, k){ if (typeof openWorkspace === 'function') openWorkspace(c.id); if (typeof roomGoTab === 'function') try { roomGoTab(getContract(c.id) || c, k); } catch (_){} return true; }
+function caRoomTab(c, k){ if (typeof openWorkspace === 'function') openWorkspace(c.id); if (typeof roomGoTab === 'function') try { roomGoTab(getContract(c.id) || c, k); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caRoomTab', _);} return true; }
 const CA_GO = {
   /* a contract named with it: its strip on the Board, on its Overview (the strip's one door) */
   board: c => (c && typeof hbStripBring === 'function') ? (hbStripBring(c.id, 'ov') !== false || caHomeFace('board')) : caHomeFace('board'),
@@ -4105,11 +4105,11 @@ function caGoRepaint(){ try {
        already be another, so pdTalkShows reads false there): Home's panel
        counts them as heard, and the destination lands fresh (19 Oct 2026) */
     const k = (typeof jamboTalkKey === 'function') ? String(jamboTalkKey() || '') : '';
-    if (((typeof pdTalkShows === 'function' && pdTalkShows()) || k.indexOf('dock:') === 0) && typeof pdTalkClose === 'function') pdTalkClose(); } catch (_){}
+    if (((typeof pdTalkShows === 'function' && pdTalkShows()) || k.indexOf('dock:') === 0) && typeof pdTalkClose === 'function') pdTalkClose(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caGoRepaint (1)', _);}
   /* …and only if the move itself did not draw the panel already (one press, one panel) */
   const n0 = (typeof window !== 'undefined' && typeof window.igDockPaintCount === 'function') ? window.igDockPaintCount() : -1;
   setTimeout(() => { try { if (n0 >= 0 && window.igDockPaintCount() !== n0) return;
-    if (typeof state !== 'undefined' && state && state.view === 'dashboard' && typeof renderIntelDock === 'function') renderIntelDock(); } catch (_){} }, 0); }
+    if (typeof state !== 'undefined' && state && state.view === 'dashboard' && typeof renderIntelDock === 'function') renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caGoRepaint (2)', _);} }, 0); }
 /* the top bar's search: the same words, and the same move */
 function caPlaceRows(q){
   const t = String(q || '').trim().toLowerCase().replace(/^\//, '');
@@ -4152,8 +4152,8 @@ function caIsCardWord(place){
   return CA_CARD_WORDS.includes(place) || (place === 'draft' && typeof canEdit === 'function' && !canEdit());
 }
 function caTakesWords(t){
-  try { if (caReadSend(t) || caReadJob(t) || caReadDoor(t) || caReadMenu(t)) return true; } catch (_){}
-  try { if (typeof caIsDraftAsk === 'function' && caIsDraftAsk(t)) return true; } catch (_){}
+  try { if (caReadSend(t) || caReadJob(t) || caReadDoor(t) || caReadMenu(t)) return true; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caTakesWords (1)', _);}
+  try { if (typeof caIsDraftAsk === 'function' && caIsDraftAsk(t)) return true; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caTakesWords (2)', _);}
   return false;
 }
 /* hand the words to Home's Jambo: drafting is the wall's, the rest the Board's */
@@ -4164,7 +4164,7 @@ function caHandHome(t, a){
   else { const s = hbS(); s.face = 'board'; if (typeof hbSave === 'function') hbSave(); setView('dashboard'); }
   let tries = 0;
   const ask = () => {
-    if (document.getElementById('igd-input') && typeof intelAsk === 'function'){ try { intelAsk(t); } catch (_){} return; }
+    if (document.getElementById('igd-input') && typeof intelAsk === 'function'){ try { Promise.resolve(intelAsk(t)).catch(err => globalThis.hatiQuiet?.('copilotacts:ask (4)', err)); } catch (_){ globalThis.hatiQuiet?.('copilotacts:ask (5)', _);} return; }
     if (++tries < 30) setTimeout(ask, 100);
   };
   setTimeout(ask, 0);
@@ -4233,7 +4233,7 @@ function caHereScreen(){
     const f = hbFace();
     if (f === 'explorer') return 'explorer';
     if (f === 'paper' && typeof document !== 'undefined' && document.getElementById('ct-place') && !(typeof igPaperUp === 'function' && igPaperUp())) return 'contracts';
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('copilotacts:caHereScreen', _);}
   return '';
 }
 function caHereFact(k){ return CA_HERE_FACTS.find(f => f.k === k) || null; }
@@ -4244,19 +4244,19 @@ function caHereRead(q){
   const screen = caHereScreen(); if (!screen) return null;
   if (CA_HERE_PAGE_RE.test(t) || CA_HERE_ACT_RE.test(t)) return null;
   if (CA_HERE_OTHER_RE.test(t) && !CA_HERE_CONTRACT_RE.test(t)) return null;
-  let pl = null; try { pl = caReadPlace(t); } catch (_){ pl = null; }
+  let pl = null; try { pl = caReadPlace(t); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caHereRead (1)', _); pl = null; }
   if (pl && !CA_HERE_GROUP_PLACES.includes(pl.place)) return null;
   const door = d => ({ fact: d ? d.k : '', page: d ? d.page : '', also: d ? d.also : '' });
   if (CA_HERE_ALL_RE.test(t)) return Object.assign({ kind: 'here', screen, all: true, what: '' }, door(screen === 'explorer' ? CA_HERE_LIST : null));
   if (typeof igConditions !== 'function' || typeof igLeftover !== 'function') return null;
-  let conds = []; try { conds = igConditions(t) || []; } catch (_){ conds = []; }
+  let conds = []; try { conds = igConditions(t) || []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caHereRead (2)', _); conds = []; }
   if (!conds.length) return null;
-  let left = 'x'; try { left = String(igLeftover(t.replace(CA_HERE_SEE_RE, ' '), conds) || ''); } catch (_){ left = 'x'; }
+  let left = 'x'; try { left = String(igLeftover(t.replace(CA_HERE_SEE_RE, ' '), conds) || ''); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caHereRead (3)', _); left = 'x'; }
   if (left.replace(CA_HERE_EXTRA_RE, ' ').trim()) return null;
   /* on Explorer the map's own recipe answers, so it must read them as a set
      to show (a narrowing), not a question back ("suppliers": arrange by what?) */
   if (screen === 'explorer' && typeof igRecipeParse === 'function'){
-    let p = null; try { p = igRecipeParse(t); } catch (_){ p = null; }
+    let p = null; try { p = igRecipeParse(t); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caHereRead (4)', _); p = null; }
     const acts = (p && p.acts) || [];
     if (!acts.some(x => x.narrow) || acts.some(x => x.ask || x.unknownFact)) return null;
   }
@@ -4267,9 +4267,9 @@ function caHereRead(q){
    same words (igConditions → igIdsWhere), so "imported contracts expiring
    this year" keeps both; none found is said, the list left whole */
 function caHereOnList(here, q){
-  let conds = []; try { conds = (typeof igConditions === 'function') ? igConditions(q) : []; } catch (_){ conds = []; }
+  let conds = []; try { conds = (typeof igConditions === 'function') ? igConditions(q) : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caHereOnList (1)', _); conds = []; }
   if (!conds.length) return null;
-  let ids = []; try { ids = (typeof igIdsWhere === 'function') ? igIdsWhere(conds, caContracts()) : []; } catch (_){ ids = []; }
+  let ids = []; try { ids = (typeof igIdsWhere === 'function') ? igIdsWhere(conds, caContracts()) : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caHereOnList (2)', _); ids = []; }
   const what = conds.map(c => c.label).join(' · ');
   if (ids.length && typeof regShowOnly === 'function') regShowOnly(ids, what);
   const f = here.fact ? caHereFact(here.fact) : null;
@@ -4360,24 +4360,24 @@ function caNarrowOf(rest, place){
   const seeRe = (typeof CA_HERE_SEE_RE !== 'undefined') ? CA_HERE_SEE_RE : /^$/;
   if (typeof CA_HERE_ALL_RE !== 'undefined' && CA_HERE_ALL_RE.test(r)) return { rest: r, all: true, what: '', ids: null, n: null };
   if (typeof igConditions !== 'function' || typeof igLeftover !== 'function') return null;
-  let conds = []; try { conds = igConditions(r) || []; } catch (_){ conds = []; }
+  let conds = []; try { conds = igConditions(r) || []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caNarrowOf (1)', _); conds = []; }
   let left = 'x';
-  if (conds.length){ try { left = String(igLeftover(r.replace(seeRe, ' '), conds) || ''); } catch (_){ left = 'x'; }
+  if (conds.length){ try { left = String(igLeftover(r.replace(seeRe, ' '), conds) || ''); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caNarrowOf (2)', _); left = 'x'; }
     if (typeof CA_HERE_EXTRA_RE !== 'undefined') left = left.replace(CA_HERE_EXTRA_RE, ' '); left = left.trim(); }
   if (conds.length && !left){
     const book = ((typeof state !== 'undefined' && state && state.contracts) || []).filter(c => c && !c.archived);
-    let ids = []; try { ids = (typeof igIdsWhere === 'function') ? igIdsWhere(conds, book) : []; } catch (_){ ids = []; }
+    let ids = []; try { ids = (typeof igIdsWhere === 'function') ? igIdsWhere(conds, book) : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caNarrowOf (3)', _); ids = []; }
     return { rest: r, what: conds.map(c => c.label).join(' · '), ids, n: ids.length };
   }
   /* on the map its own recipe reads more than a narrowing ("group by stream", "top 10 by value") */
   if (place === 'explorer' && typeof igRecipeParse === 'function'){
-    let p = null; try { p = igRecipeParse(r); } catch (_){ p = null; }
+    let p = null; try { p = igRecipeParse(r); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caNarrowOf (4)', _); p = null; }
     const acts = (p && p.acts) || [];
     if (acts.length && !p.rest && !acts.some(x => x.ask || x.unknownFact || x.undo || x.save != null || x.open)) return { rest: r, recipe: true, what: caSayCut(r), ids: null, n: null };
   }
   /* on the Board its own reader reads what lands on the Board (a figure, a chart) */
   if (place === 'board' && typeof hbParse === 'function'){
-    let b = null; try { b = hbParse(r); } catch (_){ b = null; }
+    let b = null; try { b = hbParse(r); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caNarrowOf (5)', _); b = null; }
     if (b && ['dig', 'lens', 'panel'].includes(b.act)) return { rest: r, board: true, what: caSayCut(r), ids: null, n: null };
   }
   return null;
@@ -4462,7 +4462,7 @@ function caBookIndex(){
     searchOptions: { tokenize: tok, combineWith: 'AND', prefix: t => t.length >= 4, fuzzy: t => (t.length >= 6 ? 0.2 : false) } });
   ix.addAll(cs.map(c => ({ id: c.id, name: String(c.name || ''),
     /* every party on it: the outside party's name and any other on the record (contractParties) */
-    party: [c.counterparty].concat((() => { try { return (typeof contractParties === 'function' ? (contractParties(c) || []) : []).map(p => p && (p.name || p.label)); } catch (_){ return []; } })()).filter(Boolean).join(' '),
+    party: [c.counterparty].concat((() => { try { return (typeof contractParties === 'function' ? (contractParties(c) || []) : []).map(p => p && (p.name || p.label)); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caBookIndex', _); return []; } })()).filter(Boolean).join(' '),
     /* an insider's record may carry the deal's code name beside the real one; a stub carries the code name as its name */
     code: String(c.codeName || '') })));
   _caBookIx = ix; _caBookSig = sig;
@@ -4479,7 +4479,7 @@ function caPlaceWordSet(){
 function caFindTerms(t){
   let s = ' ' + String(t || '').toLowerCase().replace(/[’‘]/g, "'") + ' ';
   /* a condition the map's reader reads (a stage, a side, a window) is not a name — its party is */
-  try { (typeof igConditions === 'function' ? igConditions(t) : []).forEach(x => { if (x.field !== 'counterparty' && x.hit) s = s.split(' ' + String(x.hit).toLowerCase() + ' ').join(' '); }); } catch (_){}
+  try { (typeof igConditions === 'function' ? igConditions(t) : []).forEach(x => { if (x.field !== 'counterparty' && x.hit) s = s.split(' ' + String(x.hit).toLowerCase() + ' ').join(' '); }); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caFindTerms', _);}
   /* a page's own word ("contacts", "approvals") names that page, never a contract: the forgiving name search read
      "take me to contacts" as a contract whose title says "contract" (owner, 27 Oct 2026) */
   const stop = w => CA_FIND_SKIP.has(w) || caPlaceWordSet().has(w) || (typeof JM_STOP !== 'undefined' && JM_STOP.has(w)) || (typeof JM_SOFT !== 'undefined' && JM_SOFT.has(w))
@@ -4488,7 +4488,7 @@ function caFindTerms(t){
 }
 function caContractOf(q, opts = {}){
   const raw = String(q || '').trim(); if (!raw) return null;
-  let t = raw; try { t = caRefFix(raw); } catch (_){ t = raw; }
+  let t = raw; try { t = caRefFix(raw); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caContractOf (1)', _); t = raw; }
   /* a contract chosen from the # list */
   for (const [label, v] of _caChosen) if (v.kind === 'contract' && t.includes(label)){ const c = (typeof getContract === 'function') ? getContract(v.id) : null; if (c) return { c, hit: label, how: 'chosen' }; }
   const book = ((typeof state !== 'undefined' && state && Array.isArray(state.contracts)) ? state.contracts : []).filter(c => c && !c.archived);
@@ -4520,7 +4520,7 @@ function caContractOf(q, opts = {}){
   }
   if (!terms.length || terms.length > CA_FIND_TERMS_MAX) return null;
   const ix = caBookIndex(); if (!ix) return null;
-  let hits = []; try { hits = ix.search(terms.join(' ')); } catch (_){ hits = []; }
+  let hits = []; try { hits = ix.search(terms.join(' ')); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caContractOf (2)', _); hits = []; }
   const cs = hits.map(h => (typeof getContract === 'function') ? getContract(h.id) : null).filter(Boolean);
   if (!cs.length) return null;
   if (cs.length === 1) return { c: cs[0], hit: terms, how: 'name', said: t };
@@ -4566,7 +4566,7 @@ const CA_CONTRACT_BRING = /^\s*(?:(?:can|could|would)\s+you\s+|please\s+)*(?:bri
 const CA_FOLLOW_LEAD = /^\s*(?:(?:and|so|ok(?:ay)?|och|okej)[\s,]+)?(?:(?:what|how)\s+about|and|same(?:\s+thing)?|now|then|also|vad\s+sägs\s+om|hur\s+är\s+det\s+med|och|samma|nu|sen)(?:\s+(?:for|with|on|för|med|på))?(?!\p{L})/iu;
 const CA_FOLLOW_ACTS = ['brief', 'history', 'oblig', 'redline', 'sign', 'fill'];
 function caFollowAct(q){
-  let H = []; try { H = (typeof intel !== 'undefined' && intel && Array.isArray(intel.history)) ? intel.history : []; } catch (_){ H = []; }
+  let H = []; try { H = (typeof intel !== 'undefined' && intel && Array.isArray(intel.history)) ? intel.history : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caFollowAct', _); H = []; }
   const cur = String(q || '').trim(); let skipped = false;
   for (let i = H.length - 1, n = 0; i >= 0 && n < 6; i--, n++){
     const m = H[i]; if (!m) continue;
@@ -4626,7 +4626,7 @@ function caReadContract(q, opts = {}){
    move, a side, a late duty) is that page's: the map's tasks and the box keep it */
 function caReadNarrowOnly(q){
   const N = caNarrowOf(q, 'contracts'); if (!N || N.all || !N.ids) return null;
-  let conds = []; try { conds = (typeof igConditions === 'function') ? (igConditions(q) || []) : []; } catch (_){ conds = []; }
+  let conds = []; try { conds = (typeof igConditions === 'function') ? (igConditions(q) || []) : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caReadNarrowOnly', _); conds = []; }
   if (!conds.length || conds.some(c => !!caHereFact(c.field))) return null;
   return { kind: 'go', place: 'contracts', narrow: N, here: true, state: 'ready' };
 }
@@ -4638,39 +4638,39 @@ function caUnderstand(q, opts = {}){
   const t0 = String(q || '').trim(); if (!t0) return null;
   /* WALK ME THROUGH IT (js/walkplan.js): a lesson about one's data moves nowhere; Jambo answers it */
   if (typeof walkAsked === 'function' && walkAsked(t0)) return null;
-  let t = t0; try { t = caRefFix(t0); } catch (_){ t = t0; }
+  let t = t0; try { t = caRefFix(t0); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caUnderstand (1)', _); t = t0; }
   /* booking or finding time is the Calendar's Jambo's (igBookAsk → calHandOff) */
-  try { if (typeof igBookAsk === 'function' && igBookAsk(t)) return null; } catch (_){}
+  try { if (typeof igBookAsk === 'function' && igBookAsk(t)) return null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caUnderstand (2)', _);}
   const box = opts.box || '';
   /* THE THINGS INSIDE THE PLACES (navigable by typing, 22 Oct 2026; js/navmap.js): a clause of a
      contract, a party's folder, Contracts narrowed by stream, stage, party and end — read first, as
      the most exact reading the words have; what it does not read falls through to the readers below */
   /* "show them on the board": the last answer's set, before any reader that has no "them" (24 Oct 2026) */
-  { let th = null; try { th = caReadThese(t); } catch (_){ th = null; } if (th) return th; }
-  { let nv = null; try { nv = (typeof navRead === 'function') ? navRead(t, { box }) : null; } catch (_){ nv = null; } if (nv) return nv; }
+  { let th = null; try { th = caReadThese(t); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caUnderstand (3)', _); th = null; } if (th) return th; }
+  { let nv = null; try { nv = (typeof navRead === 'function') ? navRead(t, { box }) : null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caUnderstand (4)', _); nv = null; } if (nv) return nv; }
   /* SAID ANOTHER WAY (AI first, stage 3c): a place's name misspelt ("aprovals", "teh board") is put right to the
      one place word a slip away, and an act said as a wish ("start negotiating the milk contract", "let's get
      MK-B2 signed") as the act itself — read once more; only a move found that way is taken */
   if (!opts.typo){
     const fixed = caPhraseFix(caTypoFix(t));
-    if (fixed !== t){ let u = null; try { u = caUnderstand(fixed, Object.assign({}, opts, { typo: true })) || caReadPlace(fixed); } catch (_){ u = null; } if (u && u.kind === 'go') return u; }
+    if (fixed !== t){ let u = null; try { u = caUnderstand(fixed, Object.assign({}, opts, { typo: true })) || caReadPlace(fixed); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caUnderstand (5)', _); u = null; } if (u && u.kind === 'go') return u; }
   }
   /* a place named with what to show there is read first: it is the most the words can say */
   const and = caReadPlaceAnd(t); if (and) return and;
   /* a send, a job, a door, a Menu row, a draft are read as they always were (caActOf's readers) */
-  try { if (caTakesWords(t)) return null; } catch (_){}
+  try { if (caTakesWords(t)) return null; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caUnderstand (6)', _);}
   /* ON THE BOARD, A CONTRACT BROUGHT UP IS ITS STRIP CARD (f447 (3),
      board-says-it-plain 2a/2b): "show me MK-1", "bring up <name>" stay the
      Board's own reading; a named act (brief, history, redlines…) still moves */
   let boardCard = false;
-  try { boardCard = box === 'home' && typeof caOnBoard === 'function' && caOnBoard() && typeof hbParse === 'function' && (hbParse(t) || {}).act === 'card'; } catch (_){ boardCard = false; }
+  try { boardCard = box === 'home' && typeof caOnBoard === 'function' && caOnBoard() && typeof hbParse === 'function' && (hbParse(t) || {}).act === 'card'; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caUnderstand (7)', _); boardCard = false; }
   const ct = caReadContract(t, opts);
   if (boardCard && (!ct || ct.kind !== 'go' || ct.place === 'document' || ct.narrow)) return null;
   if (ct){
     if (ct.kind === 'hand' && box === 'home') return null;
     /* a question the map's tasks read ("how do I get them to sign MK-B2" is
        the sign-link task) is the map's: the earlier reader wins its own words */
-    if (ct.kind === 'ask' && typeof jmRead === 'function'){ let m = null; try { m = jmRead(t); } catch (_){ m = null; } if (m) return null; }
+    if (ct.kind === 'ask' && typeof jmRead === 'function'){ let m = null; try { m = jmRead(t); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caUnderstand (8)', _); m = null; } if (m) return null; }
     return ct;
   }
   const go = caReadGoPlace(t); if (go) return go;
@@ -4715,9 +4715,9 @@ Object.assign(window, { jamboSendWho, jamboClauseGo, JB_CLAUSE_GO_RE, jamboSendG
    contract's number — never a bare narrowing or a title alone, which are as
    likely to be words for the work itself ("NDA for a supplier") */
 function caLeavesFor(q, box){
-  let u = null; try { u = caUnderstand(q, { box: box || 'editor' }); } catch (_){ u = null; }
+  let u = null; try { u = caUnderstand(q, { box: box || 'editor' }); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caLeavesFor (1)', _); u = null; }
   if (!u || u.kind !== 'go' || u.missing || u.narrowOff || u.here || caIsCardWord(u.place)) return null;
-  let t = String(q || ''); try { t = caRefFix(t); } catch (_){}
+  let t = String(q || ''); try { t = caRefFix(t); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caLeavesFor (2)', _);}
   /* A DUTY NAMED BY ITS WORDS IS A SURE PLACE too (beta test, 1 Dec 2026: "mark the deposit payment to
      Kabras done", asked in the clause editor, was read as about the clause on screen). The nav reader found the one
      duty; the trip lands on its row, its Done ready, and presses nothing. */
@@ -4753,7 +4753,7 @@ const CA_THESE_PLACE = [
   ['contracts', /(?<![\p{L}])(?:contracts page|contracts list|the list|as a list|avtalslistan|listan)(?![\p{L}])/iu],
 ];
 function caLastSet(){
-  let H = []; try { H = (typeof intel !== 'undefined' && intel && Array.isArray(intel.history)) ? intel.history : []; } catch (_){ H = []; }
+  let H = []; try { H = (typeof intel !== 'undefined' && intel && Array.isArray(intel.history)) ? intel.history : []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caLastSet', _); H = []; }
   for (let i = H.length - 1, n = 0; i >= 0 && n < 8; i--, n++){
     const m = H[i]; if (!m || m.role !== 'assistant') continue;
     const ids = Array.isArray(m.listIds) && m.listIds.length ? m.listIds
@@ -4793,14 +4793,14 @@ function caGoNarrowed(a){
     /* "SHOW THEM ON THE BOARD" (owner, 24 Oct 2026): a set the last answer found is drawn as the Board's found
        card (hbShowFound), the Board's own door for a named set */
     if (!rest && ids && ids.length && typeof hbShowFound === 'function'){
-      const draw = () => { try { hbShowFound(ids, N.what || ''); if (typeof hbPaintBoard === 'function') hbPaintBoard(); } catch (_){} };
+      const draw = () => { try { hbShowFound(ids, N.what || ''); if (typeof hbPaintBoard === 'function') hbPaintBoard(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:draw', _);} };
       if (onHomeNow) draw(); else setTimeout(draw, 0);
       return true;
     }
     /* the Board's own reader does the rest and SAYS what it drew: kept for the host that asked (caBoardSaidTake),
        so a box says "Juno LLC · 5 contracts" rather than a folder's or a place's line */
     if (rest && typeof hbAsk === 'function'){
-      const ask = () => { try { _caBoardSaid = hbAsk(rest) || ''; } catch (_){ _caBoardSaid = ''; } };
+      const ask = () => { try { _caBoardSaid = hbAsk(rest) || ''; } catch (_){ globalThis.hatiQuiet?.('copilotacts:ask (6)', _); _caBoardSaid = ''; } };
       if (onHomeNow) ask(); else setTimeout(ask, 0);
     }
     return true;
@@ -4826,14 +4826,14 @@ function caMapNarrow(a){
   const N = a.narrow || {};
   if (typeof igRecipeRun !== 'function') return false;
   let parsed = null;
-  if (N.recipe && typeof igRecipeParse === 'function'){ try { parsed = igRecipeParse(N.rest); } catch (_){ parsed = null; } }
+  if (N.recipe && typeof igRecipeParse === 'function'){ try { parsed = igRecipeParse(N.rest); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caMapNarrow (1)', _); parsed = null; } }
   else if (typeof igConditions === 'function'){
-    let conds = []; try { conds = igConditions(N.rest) || []; } catch (_){ conds = []; }
+    let conds = []; try { conds = igConditions(N.rest) || []; } catch (_){ globalThis.hatiQuiet?.('copilotacts:caMapNarrow (2)', _); conds = []; }
     /* none of them on the map: the map stays whole, as the line says */
     if (conds.length && !(N.ids && !N.ids.length)) parsed = { acts: [{ narrow: { conds, mode: 'only' } }], rest: '' };
   }
   if (!parsed) return false;
-  try { igRecipeRun(parsed, { report: true, quiet: true }); } catch (_){ return false; }
+  try { igRecipeRun(parsed, { report: true, quiet: true }); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caMapNarrow (3)', _); return false; }
   return true;
 }
 /* WHAT JAMBO SAYS FOR A NARROWING — counted off the same reading the place applies */
@@ -4866,7 +4866,7 @@ function caBriefOpen(c){
     const on = typeof intel !== 'undefined' && intel && intel.paper && String(intel.paper.id) === String(c.id);
     if (!on && ++tries < 40){ setTimeout(show, 100); return; }
     const cc = (typeof getContract === 'function' && getContract(c.id)) || c;
-    try { if (cc._light && !cc._loaded && typeof ensureFull === 'function') await ensureFull(cc); } catch (_){}
+    try { if (cc._light && !cc._loaded && typeof ensureFull === 'function') await ensureFull(cc); } catch (_){ globalThis.hatiQuiet?.('copilotacts:show', _);}
     if (typeof openCheckPanel === 'function') openCheckPanel((typeof getContract === 'function' && getContract(c.id)) || cc, 'brief');
   };
   setTimeout(show, 0);
@@ -4938,13 +4938,13 @@ function caAskAnywhere(text, opts = {}){
     /* a card, a question asked of a contract, "which contract?": Jambo's, beside the Board */
     return win ? false : caHandHome(t, u);
   }
-  let a = null; try { a = caReadPlace(t); } catch (_){ a = null; }
+  let a = null; try { a = caReadPlace(t); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caAskAnywhere (9)', _); a = null; }
   if (a && a.kind === 'go' && !caIsCardWord(a.place) && caGo(a)) return true;
   /* JAMBO'S MAP (js/jambomap.js) IN EVERY BOX (19 Oct 2026; was Home's box
      only): everyday words for a page open it as a place word does. What a box
      is FOR stays its own: a Settings section asked in Settings is the
      Settings finder's answer, the Calendar asked in the Calendar its own. */
-  if (!a && typeof jmRead === 'function'){ let m = null; try { m = jmRead(t); } catch (_){ m = null; }
+  if (!a && typeof jmRead === 'function'){ let m = null; try { m = jmRead(t); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caAskAnywhere (10)', _); m = null; }
     const own = !!m && ((box === 'settings' && (!!m.st || m.place === 'settings')) || (box === 'cal' && m.place === 'calendar')
       /* the Portfolio Health Report asked by name is the chat's own document (aiWantsHealthReport → openHealthReport) */
       || (box !== 'counter' && typeof aiWantsHealthReport === 'function' && aiWantsHealthReport(t)));
@@ -5003,7 +5003,7 @@ function caSlPaint(){
     el.style.bottom = Math.max(8, innerHeight - r.top + 6) + 'px';
     el.style.maxHeight = Math.max(160, Math.min(CA_SL_TALL, r.top - 16)) + 'px';
   }
-  const on = el.querySelector('.ca-opt.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({ block: 'nearest' }); } catch (_){}
+  const on = el.querySelector('.ca-opt.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({ block: 'nearest' }); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caSlPaint', _);}
 }
 function caSlClose(){ _caSl = null; const el = document.getElementById('ca-slash'); if (el) el.remove(); }
 function caSlTake(i){
@@ -5113,8 +5113,8 @@ function caGoPress(a, act){
     if (typeof caGoRepaint === 'function') caGoRepaint(); return ok; }
   if (act === 'reword'){
     const inp = document.getElementById('igd-input'); const w = String(a.said || '');
-    if (inp){ inp.value = w; try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){}
-      if (typeof fieldFocus === 'function') fieldFocus(inp); else inp.focus(); try { inp.setSelectionRange(w.length, w.length); } catch (_){} }
+    if (inp){ inp.value = w; try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caGoPress (1)', _);}
+      if (typeof fieldFocus === 'function') fieldFocus(inp); else inp.focus(); try { inp.setSelectionRange(w.length, w.length); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caGoPress (2)', _);} }
     return !!inp;
   }
   /* "Upload their paper" is the reader's own press: the picker itself */
@@ -5127,13 +5127,13 @@ function caGoPress(a, act){
   }
   const c = a.cid && typeof getContract === 'function' ? getContract(a.cid) : null; if (!c) return;
   if (String(act).startsWith('next:')){ caNextRun(c, String(act).slice(5)); return; }
-  if (act === 'shareout'){ if (typeof openShareModal === 'function') openShareModal(c); return; }
+  if (act === 'shareout'){ if (typeof openShareModal === 'function') Promise.resolve(openShareModal(c)).catch(err => globalThis.hatiQuiet?.('copilotacts:caGoPress (3)', err)); return; }
   if (act === 'sharein'){
     const inp = document.getElementById('igd-input'); if (!inp) return;
     inp.value = `${_caT('ca_chip_send_word')} #${caRef(c)} ${_caT('ca_chip_send_to')} @`;
     _caChosen.set('#' + caRef(c), { kind: 'contract', id: c.id, name: c.name || '' });
     _caShareIn = c.id;
-    try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (_){}
+    try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caGoPress (4)', _);}
     caPopRead(inp);
   }
 }
@@ -5166,8 +5166,8 @@ function caPickPress(i, act){
   const then = a.then === 'amend' ? 'document' : (CA_PLACES.some(p => p.k === a.then) ? a.then : 'document');
   const go = { kind: 'go', place: then, cid: id, state: 'ready' };
   a.state = 'done'; a.chose = id;
-  try { intel.history.push({ role: 'assistant', text: _caE(caGoSay(go)), act: go }); } catch (_){}
-  if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){}
+  try { intel.history.push({ role: 'assistant', text: _caE(caGoSay(go)), act: go }); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caPickPress (1)', _);}
+  if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caPickPress (2)', _);}
   caGo(go);
 }
 /* ---- ON HOME, WHAT THE ONE READER READ IS DONE IN JAMBO'S PANEL ----
@@ -5180,8 +5180,8 @@ function caPickPress(i, act){
    it took the words; "bring up" is the Board's (it answers false). */
 function caHomeRun(q, a){
   if (!a || typeof intel === 'undefined' || !intel || !Array.isArray(intel.history)) return false;
-  const paint = () => { if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){} };
-  const land = at => { if (typeof landOn === 'function') try { landOn(() => document.querySelector(`#ig-dock [data-ca-card="${at}"]`)); } catch (_){} };
+  const paint = () => { if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('copilotacts:paint', _);} };
+  const land = at => { if (typeof landOn === 'function') try { landOn(() => document.querySelector(`#ig-dock [data-ca-card="${at}"]`)); } catch (_){ globalThis.hatiQuiet?.('copilotacts:land', _);} };
   if (a.kind === 'hand') return false;
   if (a.kind === 'noref'){ intel.history.push({ role: 'user', text: q }, { role: 'assistant', text: _caE(caUnderstandSay(a)) }); paint(); return true; }
   /* WHAT CANNOT BE MOVED TO IS SAID (js/navmap.js): a clause not there, which of two was meant (with the choices) */
@@ -5196,12 +5196,12 @@ function caHomeRun(q, a){
     /* the paper up IS this contract: the box's own path asks it (igPaperAsk) */
     if (typeof igPaperUp === 'function' && igPaperUp() && intel.paper && String(intel.paper.id) === String(c.id)) return false;
     if (typeof igPaperAsk !== 'function') return false;
-    if (typeof pdOpenOnHome === 'function') try { pdOpenOnHome(c.id, 'copilot'); } catch (_){}
+    if (typeof pdOpenOnHome === 'function') try { pdOpenOnHome(c.id, 'copilot'); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caHomeRun', _);}
     intel.history.push({ role: 'user', text: q });
     intel.busy = true; paint();
     Promise.resolve().then(() => igPaperAsk(q, c.id))
       .catch(e => { intel.history.push({ role: 'assistant', err: true, text: _caE((e && e.message) || String(e)) }); })
-      .then(() => { intel.busy = false; paint(); });
+      .then(() => { intel.busy = false; paint(); }).catch(err => globalThis.hatiQuiet?.('copilotacts:caHomeRun (chain)', err));
     return true;
   }
   if (a.kind !== 'go') return false;
@@ -5254,14 +5254,14 @@ function jamboLessonOf(q){
 }
 async function jamboLessonsLoad(){
   if (typeof api !== 'function' || !(typeof API_MODE === 'function' && API_MODE())) return _jbLessons;
-  try { const r = await api('jambo/lessons'); _jbLessons = (r && r.lessons) || {}; } catch (_){ _jbLessons = _jbLessons || {}; }
+  try { const r = await api('jambo/lessons'); _jbLessons = (r && r.lessons) || {}; } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboLessonsLoad', _); _jbLessons = _jbLessons || {}; }
   return _jbLessons;
 }
 function jamboLessonsSet(map){ _jbLessons = map || {}; }
 function jamboUnplacedNote(q){
   const text = String(q || '').trim(); if (!text || text.length > 200) return;
   const v = (typeof state === 'object' && state) ? state.view : '';
-  let ref = ''; try { const c = (typeof pdContract === 'function') ? pdContract() : null; ref = c ? String((typeof contractRef === 'function') ? contractRef(c) : c.id) : ''; } catch (_){ ref = ''; }
+  let ref = ''; try { const c = (typeof pdContract === 'function') ? pdContract() : null; ref = c ? String((typeof contractRef === 'function') ? contractRef(c) : c.id) : ''; } catch (_){ globalThis.hatiQuiet?.('copilotacts:jamboUnplacedNote', _); ref = ''; }
   _jbUnplaced = { text, page: v, ref, at: Date.now() };
 }
 function jamboUnplacedNext(view){
@@ -5271,7 +5271,7 @@ function jamboUnplacedNext(view){
   _jbUnplaced = null;
   if (Date.now() - _jbMovedAt < JB_OWN_MOVE_MS) return false;
   if (typeof api !== 'function' || !(typeof API_MODE === 'function' && API_MODE())) return false;
-  api('jambo/unplaced', 'POST', { text: u.text, page: u.page, ref: u.ref, next: view }, { quiet: true }).catch(() => {});
+  api('jambo/unplaced', 'POST', { text: u.text, page: u.page, ref: u.ref, next: view }, { quiet: true }).catch((err) => { globalThis.hatiQuiet?.('copilotacts:jamboUnplacedNext', err);});
   return true;
 }
 Object.assign(window, { JB_UNPLACED_NEXT_MS, JB_OWN_MOVE_MS, jamboMovedNow, jamboLessonKey, jamboLessonOf, jamboLessonsLoad, jamboLessonsSet, jamboUnplacedNote, jamboUnplacedNext });

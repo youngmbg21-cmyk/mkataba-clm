@@ -280,7 +280,7 @@ function ohStripMarker(line){
 /* Quotes, dashes, spaces and ligatures to one shape, and lower case. */
 function ohNorm(s){
   let t = String(s == null ? '' : s);
-  try { t = t.normalize('NFKC'); } catch (_) {}
+  try { t = t.normalize('NFKC'); } catch (_) { globalThis.hatiQuiet?.('outside:ohNorm', _);}
   return t.replace(/[‘’‚‛′]/g, "'")
     .replace(/[“”„‟″]/g, '"')
     .replace(/[‐-―−]/g, '-')
@@ -337,7 +337,7 @@ let _ohUpHits;
 function _ohServerUpHits(){
   if (_ohUpHits !== undefined) return _ohUpHits;
   _ohUpHits = null;
-  try { if (typeof require === 'function') _ohUpHits = require('./uploadblanks.js').upHits || null; } catch (_) { _ohUpHits = null; }
+  try { if (typeof require === 'function') _ohUpHits = require('./uploadblanks.js').upHits || null; } catch (_) { globalThis.hatiQuiet?.('outside:_ohServerUpHits', _); _ohUpHits = null; }
   return _ohUpHits;
 }
 function ohBlankHits(text){
@@ -345,7 +345,7 @@ function ohBlankHits(text){
   let hits = [];
   /* the page's matcher (js/uploadblanks.js); on the server the same file, required — a blank the server could not
      see made every filled-in signed copy read as different words (29 Nov 2026) */
-  try { hits = (typeof upHits === 'function') ? upHits(s) : ((_ohServerUpHits() || (() => []))(s)); } catch (_) { hits = []; }
+  try { hits = (typeof upHits === 'function') ? upHits(s) : ((_ohServerUpHits() || (() => []))(s)); } catch (_) { globalThis.hatiQuiet?.('outside:ohBlankHits', _); hits = []; }
   return (Array.isArray(hits) ? hits : []).filter(h => h && Number.isFinite(h.s) && Number.isFinite(h.e) && h.e > h.s
     && (h.kind === 'rule' || !OH_NOT_BLANK.test(String(h.raw || '').trim())));
 }
@@ -365,7 +365,7 @@ function ohBlankName(h, before){
        the filled-blanks list prints. */
     return typeof upLeadName === 'function' ? upLabel(upLeadName(before))
       : typeof upLead === 'function' ? upLabel(upLead(before)) : '';
-  } catch (_) { return ''; }
+  } catch (_) { globalThis.hatiQuiet?.('outside:ohBlankName', _); return ''; }
 }
 /* A line as chunks and words, with its blanks taken OUT of the words and
    kept as gaps: `g` is how many of the line's words come before the blank.

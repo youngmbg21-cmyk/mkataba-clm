@@ -141,7 +141,7 @@ const _agWhatHtml = (what, c) => {
    fmtDocDate, which is the contract's formatter and writes English months. */
 function _agDay(iso){
   if (!iso) return '';
-  try { if (typeof histWhen === 'function'){ const w = histWhen(iso); return w && w.day ? w.day : String(iso); } } catch (_){}
+  try { if (typeof histWhen === 'function'){ const w = histWhen(iso); return w && w.day ? w.day : String(iso); } } catch (_){ globalThis.hatiQuiet?.('views/agents:_agDay', _);}
   const t = Date.parse(String(iso));
   return isNaN(t) ? String(iso) : new Date(t).toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day: 'numeric', month: 'short' });
 }
@@ -181,18 +181,18 @@ function agRoundItems(cs){
   const out = [];
   if (typeof negoNeedsYouIds !== 'function') return out;
   let std = 0;
-  try { std = (typeof deskCfg === 'function') ? Number(deskCfg().staleDays || 0) : 0; } catch (_){ std = 0; }
+  try { std = (typeof deskCfg === 'function') ? Number(deskCfg().staleDays || 0) : 0; } catch (_){ globalThis.hatiQuiet?.('views/agents:agRoundItems (1)', _); std = 0; }
   const nowIso = new Date().toISOString();
   for (const c of cs){
     if (!c || !Array.isArray(c.changes) || !c.changes.length) continue;
     /* handed only to a reader who may answer them (negoMayAnswer): a Viewer is told, not asked */
     if (typeof window.negoMayAnswer === 'function' && !window.negoMayAnswer(c)) continue;
     let ids = [];
-    try { ids = negoNeedsYouIds(c) || []; } catch (_){ ids = []; }
+    try { ids = negoNeedsYouIds(c) || []; } catch (_){ globalThis.hatiQuiet?.('views/agents:agRoundItems (2)', _); ids = []; }
     if (!ids.length) continue;
     const want = new Set(ids.map(String));
     let plan = [];
-    try { plan = (typeof redlinePlan === 'function') ? redlinePlan(c).filter(r => want.has(String(r.id))) : []; } catch (_){ plan = []; }
+    try { plan = (typeof redlinePlan === 'function') ? redlinePlan(c).filter(r => want.has(String(r.id))) : []; } catch (_){ globalThis.hatiQuiet?.('views/agents:agRoundItems (3)', _); plan = []; }
     /* ONE ANSWER PER ASK: where Copilot prepared one when their round arrived,
        it is the answer the card and the panel carry — the co-pilot's quick
        reading stands only where Copilot has not answered. */
@@ -210,7 +210,7 @@ function agRoundItems(cs){
     const since = asks.map(x => String(x.createdAt || '')).filter(Boolean).sort()[0] || '';
     let over = false;
     if (std > 0 && since && typeof deskWorkingDaysBetween === 'function'){
-      try { over = deskWorkingDaysBetween(since, nowIso) >= std; } catch (_){ over = false; }
+      try { over = deskWorkingDaysBetween(since, nowIso) >= std; } catch (_){ globalThis.hatiQuiet?.('views/agents:agRoundItems (4)', _); over = false; }
     }
     /* HOW MANY COPILOT HAS ALREADY ANSWERED — the answers it prepared when
        their round arrived (runRoundPrep, js/roundprep.js), riding the list. */
@@ -234,10 +234,10 @@ function agRoundDone(cs){
   for (const c of cs){
     if (!c || !c.negotiation || typeof c.negotiation !== 'object' || !Array.isArray(c.changes)) continue;
     let needs = 1;
-    try { needs = (typeof negoNeedsYouIds === 'function') ? negoNeedsYouIds(c).length : 1; } catch (_){ needs = 1; }
+    try { needs = (typeof negoNeedsYouIds === 'function') ? negoNeedsYouIds(c).length : 1; } catch (_){ globalThis.hatiQuiet?.('views/agents:agRoundDone (1)', _); needs = 1; }
     if (needs) continue;
     let n = 0;
-    try { n = rlUnsentCount(c, { side: 'owner' }); } catch (_){ n = 0; }
+    try { n = rlUnsentCount(c, { side: 'owner' }); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRoundDone (2)', _); n = 0; }
     if (!n) continue;
     out.push({ agent: 'round', kind: 'answered', key: 'answered:' + c.id, cid: c.id, c, n,
       at: String(c.updatedAt || c.lastEdited || '') });
@@ -271,7 +271,7 @@ function agLinkItems(cs){
     if (typeof contractOnHold === 'function' && contractOnHold(c)) continue;
     let move = null;
     try { move = (typeof negoIsLive === 'function' && negoIsLive(c) && typeof negWhoseMove === 'function') ? negWhoseMove(c) : null; }
-    catch (_){ move = null; }
+    catch (_){ globalThis.hatiQuiet?.('views/agents:agLinkItems', _); move = null; }
     /* …but not once somebody has signed: the signing link closed the
        negotiation copy on purpose (`signing`, srvReach — B17). */
     if (move && move.why === 'nocopy' && !R.signing){
@@ -365,7 +365,7 @@ function agSentTo(L){
    (desknight.js said the day would come). The same rows, the same keys, the
    same Put away — so a row put away here is gone from Home too. */
 function agDeskRows(cs){
-  try { return (typeof deskItems === 'function') ? deskItems(cs) : []; } catch (_){ return []; }
+  try { return (typeof deskItems === 'function') ? deskItems(cs) : []; } catch (_){ globalThis.hatiQuiet?.('views/agents:agDeskRows', _); return []; }
 }
 function agRenewItems(desk){
   return desk.filter(it => it.kind === 'notice' || it.kind === 'renewal').map(it => Object.assign({}, it, {
@@ -380,7 +380,7 @@ function agRenewDone(cs){
   if (typeof renewalDecisionOf !== 'function') return out;
   for (const c of cs){
     let d = null;
-    try { d = renewalDecisionOf(c); } catch (_){ d = null; }
+    try { d = renewalDecisionOf(c); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRenewDone', _); d = null; }
     if (!d || !_agRecent(d.at)) continue;
     out.push({ agent: 'renew', kind: 'decided', key: 'decided:' + c.id, cid: c.id, c, at: d.at, by: (d.by && typeof d.by === 'object') ? (d.by.name || '') : (d.by || ''),
       answer: d.answer, served: !!d.served });
@@ -484,7 +484,7 @@ function agOursDone(cs){
    is drawn as working rather than as ready. */
 function agPaperItems(cs){
   let list = [];
-  try { list = (typeof triageCards === 'function') ? triageCards(cs) : []; } catch (_){ list = []; }
+  try { list = (typeof triageCards === 'function') ? triageCards(cs) : []; } catch (_){ globalThis.hatiQuiet?.('views/agents:agPaperItems', _); list = []; }
   return list.filter(c => !(typeof triageBusy === 'function' && triageBusy(c))).map(c => {
     const t = (typeof triageOf === 'function') ? triageOf(c) : (c.triage || null);
     const pb = t && t.steps && t.steps.playbook;
@@ -566,7 +566,7 @@ function agImportWorking(batches){
    page's own acts (approvalDecideAsk), drawn only where approvalDecidableNow. */
 function agApproveItems(){
   let rows = [];
-  try { rows = (typeof apApprovalRows === 'function' ? apApprovalRows() : []) || []; } catch (_){ rows = []; }
+  try { rows = (typeof apApprovalRows === 'function' ? apApprovalRows() : []) || []; } catch (_){ globalThis.hatiQuiet?.('views/agents:agApproveItems', _); rows = []; }
   return rows.filter(r => r && r.mine && r.c).map(r => ({ agent: 'approve', kind: 'approve', key: 'approve:' + r.c.id, cid: r.c.id, c: r.c,
     days: r.idle || 0, rule: r.rule && r.rule !== '—' ? r.rule : '', asker: r.who || '', notAsked: !!r.notAsked, tone: (r.idle || 0) >= 3 ? 'amber' : '' }));
 }
@@ -576,8 +576,8 @@ function agApproveItems(){
    form opened pre-filled; Create is still the person's press). */
 function agRequestItems(){
   let open = [], lane = [];
-  try { open = (typeof intakeAlertRows === 'function' ? intakeAlertRows() : []) || []; } catch (_){ open = []; }
-  try { lane = (typeof intakeLaneDraftRows === 'function' ? intakeLaneDraftRows() : []) || []; } catch (_){ lane = []; }
+  try { open = (typeof intakeAlertRows === 'function' ? intakeAlertRows() : []) || []; } catch (_){ globalThis.hatiQuiet?.('views/agents:agRequestItems (1)', _); open = []; }
+  try { lane = (typeof intakeLaneDraftRows === 'function' ? intakeLaneDraftRows() : []) || []; } catch (_){ globalThis.hatiQuiet?.('views/agents:agRequestItems (2)', _); lane = []; }
   const cOf = id => (id && typeof getContract === 'function') ? getContract(id) || null : null;
   return [
     ...lane.map(r => ({ agent: 'request', kind: 'lane', key: 'lane:' + r.id, r, cid: r.contractId, c: cOf(r.contractId), at: r.createdAt || '', days: _agDaysSince(r.createdAt) })),
@@ -595,13 +595,13 @@ const AG_WEEK_DAYS = 7;
 function agWeekKey(today){
   const d = new Date(String(today) + 'T00:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   const mon = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  let me = ''; try { me = (window.REMOTE && REMOTE.me && REMOTE.me.id) || ''; } catch (_){ me = ''; }
+  let me = ''; try { me = (window.REMOTE && REMOTE.me && REMOTE.me.id) || ''; } catch (_){ globalThis.hatiQuiet?.('views/agents:agWeekKey', _); me = ''; }
   return 'week:' + mon + ':' + String(me).replace(/[^\w-]/g, '');
 }
 function agWeekItems(){
   if (typeof calendarEvents !== 'function') return [];
   let evs = [];
-  try { evs = calendarEvents() || []; } catch (_){ evs = []; }
+  try { evs = calendarEvents() || []; } catch (_){ globalThis.hatiQuiet?.('views/agents:agWeekItems', _); evs = []; }
   const today = (typeof todayISO === 'function') ? todayISO() : new Date().toISOString().slice(0, 10);
   const t = new Date(today + 'T00:00:00'); t.setDate(t.getDate() + AG_WEEK_DAYS);
   const end = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
@@ -650,7 +650,7 @@ function agLevelCo(k){
     const s = (typeof agentsStatus === 'function') ? agentsStatus() : null;
     const a = s && s.agents && s.agents[k];
     return a && a.level ? String(a.level) : 'ask';
-  } catch (_){ return 'ask'; }
+  } catch (_){ globalThis.hatiQuiet?.('views/agents:agLevelCo', _); return 'ask'; }
 }
 /* EACH PERSON CHOOSES (round 23, owner, 17 Oct 2026): a person may step an
    agent DOWN for themselves — Ask me first or Leave it to me — never up;
@@ -663,7 +663,7 @@ function agLevelMine(k){
     const u = (typeof currentUser === 'function') ? currentUser() : null;
     const v = u && u.prefs && u.prefs.agentLevels ? u.prefs.agentLevels[k] : null;
     return AG_PERSON_LEVELS.includes(v) ? v : null;
-  } catch (_){ return null; }
+  } catch (_){ globalThis.hatiQuiet?.('views/agents:agLevelMine', _); return null; }
 }
 function agLevelOf(k){
   const co = agLevelCo(k), mine = agLevelMine(k);
@@ -695,8 +695,8 @@ function agReportPrepared(agents){
       const id = k + '|' + (it.cid || '') + '|' + ref; if (_agPrepSaid.has(id)) return;
       _agPrepSaid.add(id); out.push({ agent: k, contractId: it.cid || '', ref });
     }));
-    if (out.length) _agPrepLast = agentPrepared(out).catch(() => {});
-  } catch (_){}
+    if (out.length) _agPrepLast = agentPrepared(out).catch((err) => { globalThis.hatiQuiet?.('views/agents:agReportPrepared (1)', err);});
+  } catch (_){ globalThis.hatiQuiet?.('views/agents:agReportPrepared (2)', _);}
 }
 function agPreparedSettled(){ return _agPrepLast; }
 function agentsData(list){
@@ -741,14 +741,14 @@ function agentsData(list){
   const D = { agents, ready, working, withReady };
   if (!list){
     _agData = D;
-    try { Promise.resolve().then(() => { _agData = null; }); } catch (_){ _agData = null; }
+    try { Promise.resolve().then(() => { _agData = null; }).catch(err => globalThis.hatiQuiet?.('views/agents:agentsData (1)', err)); } catch (_){ globalThis.hatiQuiet?.('views/agents:agentsData (2)', _); _agData = null; }
   }
   return D;
 }
 /* THE DOOR COUNT IS WHAT IS READY FOR REVIEW — the page head's own number,
    so the rail and the page cannot disagree. */
 function agentsDoorCount(){
-  try { return agentsData().ready; } catch (_){ return 0; }
+  try { return agentsData().ready; } catch (_){ globalThis.hatiQuiet?.('views/agents:agentsDoorCount', _); return 0; }
 }
 /* Find one item by its key, among everything on the page. */
 function agFind(key){
@@ -827,10 +827,10 @@ function agStatusOf(k){
   try {
     const s = (typeof agentsStatus === 'function') ? agentsStatus() : null;
     return s && s.agents ? (s.agents[k] || null) : null;
-  } catch (_){ return null; }
+  } catch (_){ globalThis.hatiQuiet?.('views/agents:agStatusOf', _); return null; }
 }
 function agMoneyShown(){
-  try { const s = (typeof agentsStatus === 'function') ? agentsStatus() : null; return !!(s && s.money); } catch (_){ return false; }
+  try { const s = (typeof agentsStatus === 'function') ? agentsStatus() : null; return !!(s && s.money); } catch (_){ globalThis.hatiQuiet?.('views/agents:agMoneyShown', _); return false; }
 }
 const _agHour = h => String(Number(h) || 0).padStart(2, '0') + ':00';
 /* "24 Sept 07:02" — a run is a moment, not a day. */
@@ -838,7 +838,7 @@ function _agWhenTime(iso){
   const t = Date.parse(String(iso || ''));
   if (!isFinite(t)) return '';
   let hm = '';
-  try { hm = new Date(t).toLocaleTimeString((typeof langLocale === 'function') ? langLocale() : undefined, { hour: '2-digit', minute: '2-digit' }); } catch (_){ hm = ''; }
+  try { hm = new Date(t).toLocaleTimeString((typeof langLocale === 'function') ? langLocale() : undefined, { hour: '2-digit', minute: '2-digit' }); } catch (_){ globalThis.hatiQuiet?.('views/agents:_agWhenTime', _); hm = ''; }
   return [_agDay(iso), hm].filter(Boolean).join(' ');
 }
 const _agUsd = n => '$' + (Number(n) || 0).toFixed(Number(n) > 0 && Number(n) < 0.01 ? 4 : 2);
@@ -1061,14 +1061,14 @@ function agForName(it){
       n = (t && t.by) || '';
     }
     if (!n && c && typeof contractOwnerName === 'function') n = contractOwnerName(c) || '';
-  } catch (_){ n = ''; }
+  } catch (_){ globalThis.hatiQuiet?.('views/agents:agForName', _); n = ''; }
   return String(n || '').trim();
 }
 /* "For you" where it is the reader's own, the full name on the hover. */
 function agForWords(name, full){
   if (!name) return '';
   let me = '';
-  try { me = String(((typeof currentUser === 'function') && currentUser() || {}).name || ''); } catch (_){ me = ''; }
+  try { me = String(((typeof currentUser === 'function') && currentUser() || {}).name || ''); } catch (_){ globalThis.hatiQuiet?.('views/agents:agForWords', _); me = ''; }
   if (me && me.trim().toLowerCase() === name.trim().toLowerCase()) return _agT('ag_for_you');
   return _agT('ag_for', { who: full ? name : _agFirst(name) });
 }
@@ -1217,7 +1217,7 @@ async function agRunNowPress(k){
   catch (e){ if (typeof toast === 'function') toast((e && e.message) || String(e), 'err'); return; }
   if (typeof toast === 'function') toast(_agT('ag_runnow_done', { what: agRunResultWords({ result: r || {}, error: r && r.error }) }),
     (r && (r.error || r.ceiling || r.agentLimit || r.noKey)) ? 'warn' : 'ok');
-  if (typeof agentsBeat === 'function') try { await agentsBeat(true); } catch (_){}
+  if (typeof agentsBeat === 'function') try { await agentsBeat(true); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunNowPress', _);}
   agRepaint();
 }
 function agPageHtml(k, D){
@@ -1266,7 +1266,7 @@ function renderAgentsPage(){
      each agent is and repaints once it lands; the watch asks again every half
      minute while this page is on screen. */
   if (typeof agentsWatch === 'function') agentsWatch();
-  if (typeof agentsBeat === 'function') agentsBeat(false).catch(() => {});
+  if (typeof agentsBeat === 'function') agentsBeat(false).catch((err) => { globalThis.hatiQuiet?.('views/agents:renderAgentsPage', err);});
 }
 /* A REPAINT KEEPS THE READER'S PLACE, and the list keeps its rows: after an
    act the counts move, so every row's words are rewritten in place and the
@@ -1278,8 +1278,8 @@ function agRepaint(){
      reader's place stays (hbPaintBoard keeps the scroll). */
   if (typeof state !== 'undefined' && state && state.view === 'dashboard'){
     _agData = null;
-    if (typeof hbPaintBoard === 'function') try { hbPaintBoard(); } catch (_){}
-    if (typeof updateSidebarCounts === 'function') try { updateSidebarCounts(); } catch (_){}
+    if (typeof hbPaintBoard === 'function') try { hbPaintBoard(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRepaint (1)', _);}
+    if (typeof updateSidebarCounts === 'function') try { updateSidebarCounts(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRepaint (2)', _);}
     return;
   }
   if (typeof state === 'undefined' || !state || state.view !== 'agents') return;
@@ -1298,7 +1298,7 @@ function agRepaint(){
     if (sc) sc.scrollTop = top;
     agPaintHead();
   }
-  if (typeof updateSidebarCounts === 'function') try { updateSidebarCounts(); } catch (_){}
+  if (typeof updateSidebarCounts === 'function') try { updateSidebarCounts(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRepaint (3)', _);}
 }
 /* ONE DELEGATED LISTENER PER ROOT, read off the element at press time. */
 function agWire(root){
@@ -1316,7 +1316,7 @@ function agWire(root){
     const door = t.closest('[data-ag-door]');
     if (door){ agDoor(door.getAttribute('data-ag-door')); return; }
     const rn = t.closest('[data-ag-runnow]');
-    if (rn && !rn.disabled){ agRunNowPress(rn.getAttribute('data-ag-runnow')); return; }
+    if (rn && !rn.disabled){ Promise.resolve(agRunNowPress(rn.getAttribute('data-ag-runnow'))).catch(err => globalThis.hatiQuiet?.('views/agents:agWire', err)); return; }
   });
   /* THE WHOLE RECORD IS ASKED FOR ON THE WAY TO THE PRESS (agWarmUp). */
   const warm = ev => {
@@ -1348,7 +1348,7 @@ function agDoor(which){
    desk's own rule (a late promise lands on Obligations, a renewal and what
    HaTi read on the Overview). Every door closes the panel first. */
 function agGo(where, cid){
-  if (typeof closeModal === 'function') try { closeModal(); } catch (_){}
+  if (typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agGo (1)', _);}
   const c = (typeof getContract === 'function') ? getContract(cid) : null;
   if (where === 'nego'){ if (typeof openRedlineWorkbench === 'function') openRedlineWorkbench(cid); else if (typeof selectContract === 'function') selectContract(cid); return; }
   if (where === 'import'){ if (typeof setView === 'function') setView('migration'); return; }
@@ -1366,7 +1366,7 @@ function agGo(where, cid){
   /* the room's Signing and Obligations tabs went home (the one-page Home plan, stage 5) */
   if (tab && typeof roomTabHome === 'function' && roomTabHome(c, tab)) return;
   openWorkspace(cid);
-  if (tab && typeof roomGoTab === 'function') try { roomGoTab(getContract(cid), tab); } catch (_){}
+  if (tab && typeof roomGoTab === 'function') try { roomGoTab(getContract(cid), tab); } catch (_){ globalThis.hatiQuiet?.('views/agents:agGo (2)', _);}
 }
 
 /* ============================================================
@@ -1422,7 +1422,7 @@ function agLoadWhole(c){
     || typeof API_MODE !== 'function' || !API_MODE()) return null;
   const id = String(c.id);
   if (_agLoads.has(id)) return _agLoads.get(id);
-  const p = Promise.resolve().then(() => restoreHeavyFields(c)).catch(() => {})
+  const p = Promise.resolve().then(() => restoreHeavyFields(c)).catch((err) => { globalThis.hatiQuiet?.('views/agents:agLoadWhole', err);})
     .then(() => { _agLoads.delete(id); });
   _agLoads.set(id, p);
   return p;
@@ -1479,7 +1479,7 @@ function agApproveBody(it){
   const v = (showMoney && c && c.value && typeof fmtMoneyOf === 'function') ? fmtMoneyOf(c) : '';
   /* the reader's own signing limit, in the roster's own sentence */
   let capWords = '';
-  try { capWords = (showMoney && me && typeof signCapText === 'function') ? String(signCapText(me) || '') : ''; } catch (_){ capWords = ''; }
+  try { capWords = (showMoney && me && typeof signCapText === 'function') ? String(signCapText(me) || '') : ''; } catch (_){ globalThis.hatiQuiet?.('views/agents:agApproveBody', _); capWords = ''; }
   const facts = agKv([[_agT('ag_l_value'), v], [_agT('ag_l_your_limit'), capWords], [_agT('ap_pg_rule'), it.rule],
     [_agT('ap_pg_asked_by'), it.asker], [_agT('ap_pg_waiting'), it.days ? _agTn('ag_waiting_days', it.days, { n: it.days }) : _agT('ag_waiting_today')]]);
   const dep = agStandardsInner(c);
@@ -1558,7 +1558,7 @@ function agUseReply(key){
       const tab = room ? host.querySelector(`[data-rl-np-room="${css(room)}"]:not(.on)`) : null;
       if (tab) tab.click();
       const box = host.querySelector(`[data-rl-np-rin="${css(nkey)}"]`);
-      if (box){ box.value = r.text; box.dispatchEvent(new Event('input', { bubbles: true })); try { box.focus(); } catch (_){} return; }
+      if (box){ box.value = r.text; box.dispatchEvent(new Event('input', { bubbles: true })); try { box.focus(); } catch (_){ globalThis.hatiQuiet?.('views/agents:tick', _);} return; }
       const reply = host.querySelector(`[data-rl-np-reply="${css(nkey)}"]`);
       if (reply && !reply._agPressed){ reply._agPressed = true; reply.click(); }
       /* the notes are a row per discussion now (P-38): the note's row opens it, where its Reply stands */
@@ -1581,7 +1581,7 @@ function agAnswerBody(it){
   const name = r => {
     const raw = r.clause || '';
     try { return (typeof negoClauseName === 'function') ? negoClauseName(raw) : ((typeof clauseNameShown === 'function') ? clauseNameShown(raw) : raw); }
-    catch (_){ return raw; }
+    catch (_){ globalThis.hatiQuiet?.('views/agents:name', _); return raw; }
   };
   const byId = new Map((Array.isArray(c && c.changes) ? c.changes : []).filter(Boolean).map(x => [String(x.id), x]));
   /* THE LEGORA WAY (owner picked it, 29 Oct 2026): nothing boxed but Jambo's
@@ -1600,15 +1600,15 @@ function agAnswerBody(it){
     /* THEIR WHOLE WORDING stays one press away under the quote (rlChangeWordingHtml,
        the ONE builder for "what this change proposed", in a native <details>) */
     let words = '';
-    if (ch && typeof rlChangeWordingHtml === 'function'){ try { words = rlChangeWordingHtml(ch, { side: 'owner' }); } catch (_){ words = ''; } }
+    if (ch && typeof rlChangeWordingHtml === 'function'){ try { words = rlChangeWordingHtml(ch, { side: 'owner' }); } catch (_){ globalThis.hatiQuiet?.('views/agents:agAnswerBody (1)', _); words = ''; } }
     let sec = '';
-    try { sec = (ch && typeof rlRowSecOf === 'function') ? rlRowSecOf(ch) : ''; } catch (_){ sec = ''; }
+    try { sec = (ch && typeof rlRowSecOf === 'function') ? rlRowSecOf(ch) : ''; } catch (_){ globalThis.hatiQuiet?.('views/agents:agAnswerBody (2)', _); sec = ''; }
     const nm = String(name(r) || _agT('ng_this_clause'));
     /* the clause's number off its own name where the row's reading has none ("4. Governing Law" → §4) */
     if (!sec){ const m = nm.match(/^\s*(\d+(?:\.\d+)*)[.)]?\s/); if (m) sec = '§' + m[1]; }
     const bare = sec ? (nm.replace(/^\s*\d+(?:\.\d+)*[.)]?\s+/, '') || nm) : nm;
     let ex = '';
-    try { ex = (ch && typeof rlRowExcerptHtml === 'function') ? rlRowExcerptHtml(ch) : ''; } catch (_){ ex = ''; }
+    try { ex = (ch && typeof rlRowExcerptHtml === 'function') ? rlRowExcerptHtml(ch) : ''; } catch (_){ globalThis.hatiQuiet?.('views/agents:agAnswerBody (3)', _); ex = ''; }
     const quote = ex ? ex.replace('<div class="rl-card-ex">', '<div class="ag-chg-q">“').replace(/<\/div>$/, '”</div>')
       : (r.summary ? `<div class="ag-chg-ask">${_agE(_agT('ag_they_ask', { what: r.summary }))}</div>` : '');
     const last = i === plan.length - 1;
@@ -1628,7 +1628,7 @@ function agAnswerBody(it){
   /* WHICH BOOK OF YOUR STANDARDS it was measured against — the playbook's own
      name for it, the one the co-pilot read. */
   let book = '';
-  try { if (typeof resolvePlaybook === 'function' && typeof playbookKeyFor === 'function'){ const pb = resolvePlaybook(playbookKeyFor(c)); book = (pb && pb.label) || ''; } } catch (_){ book = ''; }
+  try { if (typeof resolvePlaybook === 'function' && typeof playbookKeyFor === 'function'){ const pb = resolvePlaybook(playbookKeyFor(c)); book = (pb && pb.label) || ''; } } catch (_){ globalThis.hatiQuiet?.('views/agents:agAnswerBody (4)', _); book = ''; }
   /* Put away stands in the one row's own line; with several asks it ends the card, quiet and last */
   const away = ed && plan.length !== 1 ? `<div class="ag-rnd-acts is-end"><button type="button" class="ui-link ag-rnd-away" data-ag-act="away">${_agE(_agT('desk_discard'))}</button></div>` : '';
   return `<div class="ag-tally ag-rnd-top"><b>${_agE(_agTn('ag_rnd_waiting', it.n, { n: it.n }))}</b>${chip('accept', t.accept)}${chip('push', t.push)}${chip('escalate', t.escalate)}${chip('review', t.review)}<span class="ag-p-meta">${_agE(_agT('ag_round_meta_since', { r: it.round, date: _agDayIn(it.since) }))}${book ? ' · ' + _agE(_agT('ag_round_book', { book })) : ''}</span></div>
@@ -1674,7 +1674,7 @@ function agRoundAct(it, how, chId){
   const c = (typeof getContract === 'function' && getContract(it.cid)) || it.c;
   const ch = c && Array.isArray(c.changes) ? c.changes.find(x => x && String(x.id) === String(chId)) : null;
   if (!c || !ch || ch.status !== 'pending') return agGo('nego', it.cid);
-  if (typeof closeModal === 'function') try { closeModal(); } catch (_){}
+  if (typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRoundAct', _);}
   const sel = AG_RND_SEL[how];
   if (!sel || typeof pdRedOpen !== 'function' || !pdRedOpen(c.id)) return agGo('nego', it.cid);
   const css = v => (window.CSS && CSS.escape) ? CSS.escape(v) : String(v).replace(/"/g, '\\"');
@@ -1709,7 +1709,7 @@ function agPrepHtml(c, ch){
   let redone = '';
   if (a.sentBack){
     let me = '';
-    try { me = String(((typeof currentUser === 'function') && currentUser() || {}).name || ''); } catch (_){ me = ''; }
+    try { me = String(((typeof currentUser === 'function') && currentUser() || {}).name || ''); } catch (_){ globalThis.hatiQuiet?.('views/agents:agPrepHtml', _); me = ''; }
     const by = String(a.sentBack.by || '');
     redone = (!by || by === me) ? _agT('ag_prep_redone_me') : _agT('ag_prep_redone_by', { who: by });
   }
@@ -1753,14 +1753,14 @@ async function agSendBackPress(key, box){
   const note = String((field || {}).value || '').trim();
   if (!note){
     agSendBackSay(box, _agT('ag_sendback_empty'), 'warn');
-    if (field && typeof fieldFocus === 'function') try { fieldFocus(field); } catch (_){}
+    if (field && typeof fieldFocus === 'function') try { fieldFocus(field); } catch (_){ globalThis.hatiQuiet?.('views/agents:agSendBackPress (1)', _);}
     if (typeof toast === 'function') toast(_agT('ag_sendback_empty'), 'warn');
     return;
   }
   const go = box.querySelector('[data-ag-sb-go]');
   if (go){ go.disabled = true; go.textContent = _agT('ag_sendback_busy'); }
   agSendBackSay(box, _agT('ag_sendback_busy'));
-  if (field && field.blur) try { field.blur(); } catch (_){}
+  if (field && field.blur) try { field.blur(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agSendBackPress (2)', _);}
   let r = null;
   /* THE WORDS ON THE PAGE GO WITH IT (owner, 20 Nov 2026: "fix it"): a contract still in its template's own wording
      has none stored for the server to read, so the page sends what it draws — Discover's one gatherer, askColTexts;
@@ -1785,7 +1785,7 @@ async function agSendBackPress(key, box){
   if (c && r && r.advice) c._renewalAdvice = r.advice;
   const sbKey = box.getAttribute('data-ag-sb-key') || '';
   if (c && agent === 'round' && sbKey) agRoundPrepTake(c, sbKey, r && r.answer);
-  if (typeof agentsBeat === 'function') try { await agentsBeat(true); } catch (_){}
+  if (typeof agentsBeat === 'function') try { await agentsBeat(true); } catch (_){ globalThis.hatiQuiet?.('views/agents:agSendBackPress (3)', _);}
   const landed = agent !== 'round' || !(r && r.answer) || agRoundPrepLanded(c, sbKey, r.answer);
   agRepaint();
   agPanelRefresh(key);
@@ -1829,12 +1829,12 @@ function agPrepRedraw(cid){
   try {
     const typing = typeof rlEditorOpen === 'function' && rlEditorOpen();
     if (state.view === 'redline' && typeof redlineHeldId === 'function' && redlineHeldId() === cid && !typing && typeof renderRedline === 'function') renderRedline();
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/agents:agPrepRedraw (1)', _);}
   try {
     const host = document.getElementById('ig-paper');
     const p = (typeof intel !== 'undefined' && intel) ? intel.paper : null;
     if (host && p && p.id === cid && typeof igPaintPaper === 'function'){ delete host.dataset.for; igPaintPaper(); }
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/agents:agPrepRedraw (2)', _);}
 }
 
 /* ---- A NOTICE: the facts, why, and THE LETTER itself — noticeDraft's own
@@ -1842,7 +1842,7 @@ function agPrepRedraw(cid){
 function agNoticeBody(it){
   const c = it.c;
   let nd = null;
-  try { nd = (typeof noticeDraft === 'function') ? noticeDraft(c) : null; } catch (_){ nd = null; }
+  try { nd = (typeof noticeDraft === 'function') ? noticeDraft(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/agents:agNoticeBody (1)', _); nd = null; }
   const auto = it.noticeKind === 'non-renewal';
   const facts = agKv([
     [_agT('ag_f_ends'), _agDay(it.ends)],
@@ -1852,7 +1852,7 @@ function agNoticeBody(it){
   ]);
   let why = _agT(auto ? 'ag_nt_why_auto' : 'ag_nt_why_end', { who: (c && c.counterparty) || '', date: _agDayIn(auto ? it.by : it.ends) });
   let d = null;
-  try { d = (typeof renewalDecisionOf === 'function') ? renewalDecisionOf(c) : null; } catch (_){ d = null; }
+  try { d = (typeof renewalDecisionOf === 'function') ? renewalDecisionOf(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/agents:agNoticeBody (2)', _); d = null; }
   if (d && d.answer && !d.served) why += ' ' + _agT('ag_decided', { date: _agDayIn(d.at), what: _agT('rn_decided_' + d.answer) });
   const letter = (nd && nd.ok && nd.text) ? `<pre class="ag-letter">${_agE(nd.text)}</pre><p class="ag-p-note">${_agE(_agT('ag_notice_note'))}</p>` : '';
   return facts + agSecHtml(_agT('ag_s_why_notice'), `<p class="ag-p-text">${_agE(why)}</p>`) + agSecHtml(_agT('ag_s_letter'), letter);
@@ -1866,7 +1866,7 @@ function agRenewalBody(it){
   try {
     if (typeof canViewValues === 'function' && canViewValues() && (typeof isMonetary !== 'function' || isMonetary(c))
       && Number(c && c.value) > 0 && typeof fmtMoneyOf === 'function') money = fmtMoneyOf(c);
-  } catch (_){ money = ''; }
+  } catch (_){ globalThis.hatiQuiet?.('views/agents:agRenewalBody', _); money = ''; }
   const facts = agKv([
     [_agT('ag_f_ends'), _agDay(w.expiry)],
     [_agT('ag_f_renews'), _agT(w.auto ? 'ag_renews_yes' : 'ag_renews_no')],
@@ -1885,11 +1885,11 @@ function agHowWentHtml(c){
   const obs = (Array.isArray(c && c.obligations) ? c.obligations : []).filter(Boolean);
   let met = 0, late = 0, overdue = 0;
   for (const o of obs){
-    let r = null; try { r = (typeof obligationOnTime === 'function') ? obligationOnTime(o) : null; } catch (_){ r = null; }
+    let r = null; try { r = (typeof obligationOnTime === 'function') ? obligationOnTime(o) : null; } catch (_){ globalThis.hatiQuiet?.('views/agents:agHowWentHtml (1)', _); r = null; }
     if (r === true) met++; else if (r === false) late++;
-    let st = ''; try { st = (typeof obState === 'function') ? obState(o) : ''; } catch (_){ st = ''; }
+    let st = ''; try { st = (typeof obState === 'function') ? obState(o) : ''; } catch (_){ globalThis.hatiQuiet?.('views/agents:agHowWentHtml (2)', _); st = ''; }
     /* held back by an earlier step, or its deal on hold (owner, 30 Nov 2026): not late now */
-    let held = false; try { held = (typeof obligationWaits === 'function') ? !!obligationWaits(o, c) : (typeof obligationBlocked === 'function') && !!obligationBlocked(o, c); } catch (_){ held = false; }
+    let held = false; try { held = (typeof obligationWaits === 'function') ? !!obligationWaits(o, c) : (typeof obligationBlocked === 'function') && !!obligationBlocked(o, c); } catch (_){ globalThis.hatiQuiet?.('views/agents:agHowWentHtml (3)', _); held = false; }
     if (st === 'overdue' && !held) overdue++;
   }
   const rows = [];
@@ -1924,7 +1924,7 @@ function agMemoHtml(it){
 function agReadBody(it){
   const c = it.c;
   let tiles = [];
-  try { tiles = (typeof triageTiles === 'function') ? triageTiles(c) : []; } catch (_){ tiles = []; }
+  try { tiles = (typeof triageTiles === 'function') ? triageTiles(c) : []; } catch (_){ globalThis.hatiQuiet?.('views/agents:agReadBody', _); tiles = []; }
   const tone = x => x.working ? 'is-live' : x.none ? 'is-steel' : x.ok ? 'is-green' : 'is-amber';
   const head = x => `<h4 class="ag-ps-h ag-ps-tile ${tone(x)}" title="${_agE(x.hint || '')}"><span class="d" aria-hidden="true"></span><span class="t">${
     _agE(_agT(x.headKey))}</span>${x.count != null ? `<span class="n">${_agE(String(x.count))}</span>` : ''}</h4>`;
@@ -1990,7 +1990,7 @@ function agStandardsInner(c){
    dialog where each is ticked. */
 function agHeldInner(c){
   let held = [];
-  try { held = (typeof triageHeldObligations === 'function') ? triageHeldObligations(c) : []; } catch (_){ held = []; }
+  try { held = (typeof triageHeldObligations === 'function') ? triageHeldObligations(c) : []; } catch (_){ globalThis.hatiQuiet?.('views/agents:agHeldInner', _); held = []; }
   held = held.filter(x => x && x.desc);
   if (!held.length) return '';
   const shown = held.slice(0, AG_OBS_MAX);
@@ -2001,7 +2001,7 @@ function agHeldInner(c){
 }
 function agHeldCount(c){
   try { return ((typeof triageHeldObligations === 'function') ? triageHeldObligations(c) : []).filter(x => x && x.desc).length; }
-  catch (_){ return 0; }
+  catch (_){ globalThis.hatiQuiet?.('views/agents:agHeldCount', _); return 0; }
 }
 
 /* ---- A LATE PROMISE: the facts, where it comes from, and THE MESSAGE the
@@ -2013,7 +2013,7 @@ function agChaseBody(it){
   try {
     const n = (typeof obligationAmount === 'function') ? obligationAmount(o) : null;
     if (n != null && typeof canViewValues === 'function' && canViewValues() && typeof obligationMoneyText === 'function') amount = obligationMoneyText(n, c);
-  } catch (_){ amount = ''; }
+  } catch (_){ globalThis.hatiQuiet?.('views/agents:agChaseBody', _); amount = ''; }
   const owner = ((typeof contractOwnerName === 'function') && contractOwnerName(c)) || '';
   const facts = agKv([
     [_agT('ag_f_what'), o.desc || ''],
@@ -2037,7 +2037,7 @@ function agOursBody(it){
   try {
     const n = (typeof obligationAmount === 'function') ? obligationAmount(o) : null;
     if (n != null && typeof canViewValues === 'function' && canViewValues() && typeof obligationMoneyText === 'function') amount = obligationMoneyText(n, c);
-  } catch (_){ amount = ''; }
+  } catch (_){ globalThis.hatiQuiet?.('views/agents:agOursBody', _); amount = ''; }
   const when = it.days < 0 ? _agTn('desk_late', -it.days, { n: -it.days }) : it.days === 0 ? _agT('ag_ours_today') : _agTn('ag_ours_in', it.days, { n: it.days });
   const who = agForName(it);
   const facts = agKv([
@@ -2066,7 +2066,7 @@ function agChaseMail(c, o, firm){
   try {
     const u = ((typeof getUsers === 'function') ? getUsers() : []).find(x => x && String(x.email || '').trim().toLowerCase() === to.toLowerCase());
     if (u && u.lang && S[u.lang]) L = u.lang;
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/agents:agChaseMail', _);}
   const T = (k, v) => {
     let x = S[L] && S[L][k];
     if (x == null) x = (S.en || {})[k];
@@ -2121,8 +2121,8 @@ function agChaseFromServer(c, o, firm){
 }
 /* the letter came: drawn again wherever it is shown — the Board's card, the house's panel */
 function agChaseLanded(){
-  try { if (typeof state !== 'undefined' && state && state.view === 'dashboard' && typeof hbPaintBoard === 'function') hbPaintBoard(); } catch (_){}
-  try { if (_agOpenKey) agPanelRefresh(_agOpenKey); } catch (_){}
+  try { if (typeof state !== 'undefined' && state && state.view === 'dashboard' && typeof hbPaintBoard === 'function') hbPaintBoard(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agChaseLanded (1)', _);}
+  try { if (_agOpenKey) agPanelRefresh(_agOpenKey); } catch (_){ globalThis.hatiQuiet?.('views/agents:agChaseLanded (2)', _);}
 }
 function agChaseMailHtml(c, o, firm){
   const srv = agChaseFromServer(c, o, firm);
@@ -2265,7 +2265,7 @@ function agActsOf(it){
   }
   else if (it.kind === 'ours') B('oblig', _agT('ag_a_oblig'), 'lead');
   else if (it.kind === 'approve'){
-    let may = null; try { may = (typeof approvalDecidableNow === 'function') ? approvalDecidableNow(it.c) : null; } catch (_){ may = null; }
+    let may = null; try { may = (typeof approvalDecidableNow === 'function') ? approvalDecidableNow(it.c) : null; } catch (_){ globalThis.hatiQuiet?.('views/agents:agActsOf', _); may = null; }
     if (may){ B('approve', _agT('ap_pg_approve'), 'lead'); B('refuse', _agT('ag_a_refuse')); B('contract', _agT('ins_open_contract'), 'link'); }
     else { B('signing', _agT('ap_pg_open_gate'), 'lead'); B('contract', _agT('ins_open_contract')); }
   }
@@ -2307,7 +2307,7 @@ function agRowActOf(it){
 /* the details still owed on a contract, Fill in's own count (detailsOf) */
 function agFillLeft(c){
   if (!c || typeof detailsOf !== 'function') return 0;
-  let d = null; try { d = detailsOf(c); } catch (_){ d = null; }
+  let d = null; try { d = detailsOf(c); } catch (_){ globalThis.hatiQuiet?.('views/agents:agFillLeft', _); d = null; }
   return d && d.left > 0 ? d.left : 0;
 }
 /* THE PANEL'S HEAD is the drawing's: what the work IS, whose contract (its
@@ -2515,11 +2515,11 @@ function agOpenItem(key, o){
      draws at once and fills in behind, the Inspector's own idiom. */
   const load = agLoadWhole(it.c);
   if (!load){ agDrawPanel(key); return true; }
-  if (!AG_NEEDS_WHOLE.has(it.kind)){ agDrawPanel(key); load.then(() => agPanelRefresh(key)); return true; }
+  if (!AG_NEEDS_WHOLE.has(it.kind)){ agDrawPanel(key); load.then(() => agPanelRefresh(key)).catch(err => globalThis.hatiQuiet?.('views/agents:agOpenItem (1)', err)); return true; }
   let drawn = false;
   const draw = () => { if (drawn) return; drawn = true; if (_agOpenKey === key) agDrawPanel(key); };
   const t = setTimeout(draw, AG_OPEN_WAIT_MS);
-  load.then(() => { if (!drawn){ clearTimeout(t); draw(); } else agPanelRefresh(key); });
+  load.then(() => { if (!drawn){ clearTimeout(t); draw(); } else agPanelRefresh(key); }).catch(err => globalThis.hatiQuiet?.('views/agents:agOpenItem (2)', err));
   return true;
 }
 /* IN THE MIDDLE the Dossier stands beside the page, so the act that only
@@ -2546,13 +2546,13 @@ function agDrawPanel(key){
     const t = ev.target && ev.target.closest ? ev.target : null;
     if (!t) return;
     const b = t.closest('[data-ag-act]');
-    if (b){ agRunAct(key, b.getAttribute('data-ag-act')); return; }
+    if (b){ Promise.resolve(agRunAct(key, b.getAttribute('data-ag-act'))).catch(err => globalThis.hatiQuiet?.('views/agents:agDrawPanel (1)', err)); return; }
     const sb = t.closest('[data-ag-sb]');
     if (!sb) return;
     const box = sb.querySelector('.ag-sb-box');
     if (t.closest('[data-ag-sb-open]')){ if (box){ box.hidden = !box.hidden; const n = box.hidden ? null : box.querySelector('.ag-sb-note'); if (n) n.focus(); } return; }
     if (t.closest('[data-ag-sb-cancel]')){ if (box) box.hidden = true; return; }
-    if (t.closest('[data-ag-sb-go]')) agSendBackPress(_agOpenKey || key, sb);
+    if (t.closest('[data-ag-sb-go]')) Promise.resolve(agSendBackPress(_agOpenKey || key, sb)).catch(err => globalThis.hatiQuiet?.('views/agents:agDrawPanel (2)', err));
   });
 }
 /* WHAT LANDED IS SWAPPED IN PLACE: where the new body has the same sections as
@@ -2605,7 +2605,7 @@ function agAwayHeld(it){
     const m = u && u.prefs && u.prefs.agentAway;
     const v = m && it && it.key ? m[it.key] : null;
     return !!(v && v.on === agAwaySubject(it));
-  } catch (_){ return false; }
+  } catch (_){ globalThis.hatiQuiet?.('views/agents:agAwayHeld', _); return false; }
 }
 /* the desk keeps it only where the reader may write the contract */
 function agAwayOnDesk(it){
@@ -2621,13 +2621,13 @@ async function agPutAway(it, said){
     try { await agentAwaySet(it.key, agAwaySubject(it)); }
     catch (e){ if (typeof toast === 'function') toast((e && e.message) || String(e), 'err'); return false; }
   }
-  if (typeof closeModal === 'function' && document.querySelector && document.querySelector('[data-ag-panel]')) try { closeModal(); } catch (_){}
+  if (typeof closeModal === 'function' && document.querySelector && document.querySelector('[data-ag-panel]')) try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agPutAway', _);}
   let undone = false;
   const t = setTimeout(() => { if (!undone && typeof said === 'function') said('thrown'); }, AG_AWAY_UNDO_MS);
   const undo = async () => {
     undone = true; clearTimeout(t);
     if (desk) deskDismiss(c, it.deskKey, { undo: true });
-    else if (typeof agentAwaySet === 'function') try { await agentAwaySet(it.key, null); } catch (_){}
+    else if (typeof agentAwaySet === 'function') try { await agentAwaySet(it.key, null); } catch (_){ globalThis.hatiQuiet?.('views/agents:undo', _);}
     agRepaint();
   };
   if (typeof toast === 'function') toast(_agT(desk ? 'ag_put_away' : 'ag_put_away_mine'), 'ok', { action: { label: _agT('act_undo'), onClick: undo } });
@@ -2644,7 +2644,7 @@ async function agRunAct(key, act){
      act that used it, changed it or put it away says so to the server, after
      the act has happened (agPieceSay, js/views/jambohouse.js). Opening a page
      is not using the work, so the doors below say nothing. */
-  const said = (o, ref) => { try { if (typeof agPieceSay === 'function') agPieceSay(it.agent, it.cid || '', o, ref || ''); } catch (_){} };
+  const said = (o, ref) => { try { if (typeof agPieceSay === 'function') agPieceSay(it.agent, it.cid || '', o, ref || ''); } catch (_){ globalThis.hatiQuiet?.('views/agents:said', _);} };
   /* a row's own door: "go|<contract>|<tab>" (Week ahead's rows) */
   /* a round's row: the Redlines row's own verb (agRoundAct) */
   if (String(act).startsWith('rnd|')){ const [, how, chId] = String(act).split('|'); return agRoundAct(it, how, chId); }
@@ -2655,12 +2655,12 @@ async function agRunAct(key, act){
     if (ok){ said('used'); agRepaint(); }
     return;
   }
-  if (act === 'ikdraft'){ if (it.r && typeof intakeDraft === 'function'){ intakeDraft(it.r.id); said('used', it.r.id); } return; }
+  if (act === 'ikdraft'){ if (it.r && typeof intakeDraft === 'function'){ Promise.resolve(intakeDraft(it.r.id)).catch(err => globalThis.hatiQuiet?.('views/agents:agRunAct (1)', err)); said('used', it.r.id); } return; }
   if (act === 'draftreply'){ const was = _agReplies.get(key); if (was && was.state === 'done') said('changed', key); return agDraftReply(key); }
   if (act === 'usereply'){ said('used', key); return agUseReply(key); }
   /* LAND ON IT: the request's own row on Requests, lit — the door Home's request row was before the one desk merged them */
   if (act === 'ikopen'){ if (it.r && typeof intakeGoTo === 'function'){ intakeGoTo(it.r.id);
-    if (typeof landOn === 'function') try { landOn('[data-ik-row="' + (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(it.r.id)) : String(it.r.id)) + '"]', { missing: _agT('cn_land_req_gone') }); } catch (_){} } return; }
+    if (typeof landOn === 'function') try { landOn('[data-ik-row="' + (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(it.r.id)) : String(it.r.id)) + '"]', { missing: _agT('cn_land_req_gone') }); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunAct (2)', _);} } return; }
   if (act === 'calendar'){ if (typeof setView === 'function') setView('calendar'); return; }
   if (act === 'ics'){
     if (typeof calIcsFor !== 'function' || typeof downloadFile !== 'function' || !it.evs) return;
@@ -2694,7 +2694,7 @@ async function agRunAct(key, act){
     let r = null;
     try { r = await shareKeepOpen(c, it.soon.token); }
     catch (e){ if (typeof toast === 'function') toast((e && e.message) || String(e), 'err'); return; }
-    if (typeof closeModal === 'function') try { closeModal(); } catch (_){}
+    if (typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunAct (3)', _);}
     if (typeof toast === 'function') toast(_agT('ag_kept_open', { date: _agDayIn(r && r.expiresAt) }), 'ok');
     said('used');
     agRepaint();
@@ -2702,7 +2702,7 @@ async function agRunAct(key, act){
   }
   if (act === 'sendparty'){
     if (!c || typeof openShareModal !== 'function') return;
-    if (typeof closeModal === 'function') try { closeModal(); } catch (_){}
+    if (typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunAct (4)', _);}
     const pid = it.party && it.party.partyId;
     await openShareModal(c, { purpose: 'negotiate', handOver: true, onSent(){
       if (typeof roundHandedOver === 'function') roundHandedOver(c);
@@ -2712,7 +2712,7 @@ async function agRunAct(key, act){
     /* THE PARTY IS CHOSEN on the dialog's own control, which says so and can be
        changed — never guessed behind the reader's back. */
     const sel = document.getElementById('sh-party-sel');
-    if (sel && pid){ sel.value = pid; try { sel.dispatchEvent(new Event('change', { bubbles: true })); } catch (_){} }
+    if (sel && pid){ sel.value = pid; try { sel.dispatchEvent(new Event('change', { bubbles: true })); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunAct (5)', _);} }
     return;
   }
   if (act === 'chasefirm'){
@@ -2720,20 +2720,20 @@ async function agRunAct(key, act){
     await obligationChase(it.cid, it.ob.id, { firm: true });
     const still = agFind(key);
     if (!still) said('used', it.ob.id);
-    if (!still && typeof closeModal === 'function') try { closeModal(); } catch (_){}
+    if (!still && typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunAct (6)', _);}
     agRepaint();
     return;
   }
   if (act === 'sendscreen'){
     if (!c || typeof openShareModal !== 'function') return;
-    if (typeof closeModal === 'function') try { closeModal(); } catch (_){}
+    if (typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunAct (7)', _);}
     /* THE SEND SCREEN, AS THE NEGOTIATION'S OWN SEND OPENS IT: the round, a
        hand-over, and the turn moved only once something has really gone. */
-    openShareModal(c, { purpose: 'negotiate', handOver: true, onSent(){
+    Promise.resolve(openShareModal(c, { purpose: 'negotiate', handOver: true, onSent(){
       if (typeof roundHandedOver === 'function') roundHandedOver(c);
       said('used');
       agRepaint();
-    } });
+    } })).catch(err => globalThis.hatiQuiet?.('views/agents:agRunAct (8)', err));
     return;
   }
   if (act === 'notice'){ if (c && typeof openNoticeDialog === 'function') openNoticeDialog(c); return; }
@@ -2744,13 +2744,13 @@ async function agRunAct(key, act){
        and this one did not. The room then finds it loaded and asks nothing. */
     const load = agLoadWhole(c);
     if (load) await load;
-    if (typeof closeModal === 'function') try { closeModal(); } catch (_){}
+    if (typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunAct (9)', _);}
     /* ON THE BOARD THE BRIEF OPENS OVER THE BOARD: the side panel is the same
        one the contract's own Read the brief opens, and closing it leaves the
        reader where they pressed. Elsewhere the room is opened first, as it was. */
     const onBoard = typeof state !== 'undefined' && state && state.view === 'dashboard';
     if (!onBoard && typeof selectContract === 'function') selectContract(c.id);
-    if (typeof openCheckPanel === 'function') setTimeout(() => { try { openCheckPanel(getContract(c.id) || c, 'brief'); } catch (_){} }, 0);
+    if (typeof openCheckPanel === 'function') setTimeout(() => { try { openCheckPanel(getContract(c.id) || c, 'brief'); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunAct (10)', _);} }, 0);
     said('used');
     return;
   }
@@ -2762,15 +2762,15 @@ async function agRunAct(key, act){
        The record is whole first, so the add saves what is on screen. */
     const load = agLoadWhole(c);
     if (load) await load;
-    if (typeof closeModal === 'function') try { closeModal(); } catch (_){}
-    try { await runFindObligations(c); said('used'); } catch (_){}
+    if (typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunAct (11)', _);}
+    try { await runFindObligations(c); said('used'); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunAct (12)', _);}
     return;
   }
   if (act === 'away') return agPutAway(it, said);
   if (act === 'fill') return agGo('details', it.cid);
   if (act === 'seen'){
     if (c && typeof triageAck === 'function' && triageAck(c)){
-      if (typeof closeModal === 'function') try { closeModal(); } catch (_){}
+      if (typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunAct (13)', _);}
       if (typeof toast === 'function') toast(_agT('ag_marked_read'), 'ok');
       said('used');
       agRepaint();
@@ -2784,7 +2784,7 @@ async function agRunAct(key, act){
     await obligationChase(it.cid, it.ob.id);
     const still = agFind(key);
     if (!still) said('used', it.ob.id);
-    if (!still && typeof closeModal === 'function') try { closeModal(); } catch (_){}
+    if (!still && typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agRunAct (14)', _);}
     agRepaint();
     return;
   }
@@ -2816,9 +2816,9 @@ async function agFreshLink(key){
   if (it.kind === 'reply'){
     if (typeof resendRoundFresh !== 'function') return;
     let shares = [];
-    try { shares = (typeof contractShares === 'function') ? (await contractShares(c)) || [] : []; } catch (_){ shares = []; }
+    try { shares = (typeof contractShares === 'function') ? (await contractShares(c)) || [] : []; } catch (_){ globalThis.hatiQuiet?.('views/agents:agFreshLink (1)', _); shares = []; }
     if (typeof negoTheirCopy === 'function' && negoTheirCopy(c) === 'live'){
-      if (typeof closeModal === 'function') try { closeModal(); } catch (_){}
+      if (typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agFreshLink (2)', _);}
       if (typeof toast === 'function') toast(_agT('ag_fresh_fixed'), 'ok');
       agRepaint();
       return;
@@ -2835,7 +2835,7 @@ async function agFreshLink(key){
     let out = null;
     try { out = await resendRoundFresh(c, { shares: links }); }
     catch (e){ if (typeof toast === 'function') toast((e && e.message) || String(e), 'err'); return; }
-    if (typeof closeModal === 'function') try { closeModal(); } catch (_){}
+    if (typeof closeModal === 'function') try { closeModal(); } catch (_){ globalThis.hatiQuiet?.('views/agents:agFreshLink (3)', _);}
     const sent = !!(out && out.delivered);
     if (typeof toast === 'function') toast(_agT(sent ? 'ag_fresh_sent' : 'ag_fresh_made', { who }), sent ? 'ok' : 'warn');
     agRepaint();
@@ -2844,7 +2844,7 @@ async function agFreshLink(key){
   if (it.kind === 'sign'){
     if (typeof issueSigningAct !== 'function') return;
     agGo('sign', c.id);
-    setTimeout(() => { try { issueSigningAct(((typeof getContract === 'function') && getContract(c.id)) || c); } catch (_){} }, 0);
+    setTimeout(() => { try { Promise.resolve(issueSigningAct(((typeof getContract === 'function') && getContract(c.id)) || c)).catch(err => globalThis.hatiQuiet?.('views/agents:agFreshLink (4)', err)); } catch (_){ globalThis.hatiQuiet?.('views/agents:agFreshLink (5)', _);} }, 0);
   }
 }
 

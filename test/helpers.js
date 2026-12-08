@@ -78,7 +78,7 @@ function startAiStub() {
     req.on('data', d => { raw += d; });
     req.on('end', () => {
       let body = {}; try { body = JSON.parse(raw); } catch (_) {}
-      calls.push({ url: req.url, body, raw });
+      calls.push({ url: req.url, headers: req.headers, body, raw });
       const toolName = (body.tool_choice && body.tool_choice.name)
         || (Array.isArray(body.tools) && body.tools.length ? body.tools[0].name : 'deliver_answer');
       /* a world may answer a tool its own way (round 6: the folder's kept question, one answer per contract) */
@@ -277,7 +277,7 @@ function startScriptedAi() {
     req.on('data', d => { raw += d; });
     req.on('end', () => {
       let body = {}; try { body = JSON.parse(raw); } catch (_) {}
-      calls.push({ url: req.url, body, raw });
+      calls.push({ url: req.url, headers: req.headers, body, raw });
       const next = queue.length ? queue.shift() : null;
       if (typeof next === 'number') {
         res.writeHead(next, { 'Content-Type': 'application/json' });
@@ -362,6 +362,10 @@ async function waitForServer(base, proc, timeoutMs = 20000) {
 }
 
 const TEST_DAY_TZ = 'UTC';
+/* THE HOST'S SECRET KEY (security round 2, E11 + E2, 7 Dec 2026): every stored secret and file is sealed with
+   HATI_SECRET_KEY. A test server is given a REAL random key, made once per test file so a restart on the same data
+   (h1 → h2) still opens what it sealed. A test about the key itself names its own (or '' for none). */
+const TEST_SECRET_KEY = require('node:crypto').randomBytes(32).toString('hex');
 async function startHati(env = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-test-'));
   const ai = await startAiStub();
@@ -370,6 +374,7 @@ async function startHati(env = {}) {
       ...process.env,
       PORT: '0',                         // replaced below — express needs a real port
       HATI_DATA: dataDir,
+      HATI_SECRET_KEY: TEST_SECRET_KEY,
       ANTHROPIC_BASE_URL: ai.base,
       ANTHROPIC_API_KEY: 'test-key-not-real',
       RESEND_API_KEY: '',                // never send real email
@@ -689,6 +694,13 @@ async function putFixture(h, client, contract) {
   if (contract && contract.status === 'Signed') return plantContract(h, client, contract);
   return client.json('/api/contracts/' + contract.id, { method: 'PUT', body: { contract, baseVersion: 0 } });
 }
-module.exports = { wsDay, bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
+/* A WAIT WRITTEN AS TEXT, ASKED AS A FUNCTION (security round 2, 8 Dec 2026; owner: "Keep safety rules").
+   HaTi's page allows no eval. Playwright turns a wait written as TEXT back into code on every poll, and a browser that
+   keeps the rule strictly (GitHub's headless shell) refuses each poll after the first — so a page that paints a beat
+   late was reported as never painted. The same words made into a function here are compiled once by Playwright, as
+   every wait written as a function already is: what is asked of the page is unchanged. A function passes through. */
+const pageFn = w => (typeof w === 'string' ? new Function('return (' + w + ')') : w);
+
+module.exports = { pageFn, wsDay, bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
   seedWorkspace, fixtureContract, FIXTURE_BODY_A1,
   FIXTURES, FOLDER_A, FOLDER_B, B_MARKERS, mentionsFolderB, nameASigner, Client, CAL_TODAY_ASIDE, ckOpenRowOf, ckConfirm, CHIP_READERS, chipEnter };

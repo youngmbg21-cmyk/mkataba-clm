@@ -49,7 +49,7 @@ const _saFold = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLo
    every yes as lapsed — a signature held, never one let through. */
 function _saLapsed(){
   if (typeof window !== 'undefined' && typeof window.askLapsed === 'function') return window.askLapsed;
-  if (typeof require === 'function'){ try { return require('./asks.js').askLapsed; } catch (_) {} }
+  if (typeof require === 'function'){ try { return require('./asks.js').askLapsed; } catch (_) { globalThis.hatiQuiet?.('signapproval:_saLapsed', _);} }
   return () => ({ lapsed: true, drift: [], expired: false });
 }
 

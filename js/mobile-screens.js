@@ -25,7 +25,7 @@
    that throws should cost a card, not the whole screen. */
 function mSlices(){
   try{ return (typeof hmDashSlices==='function') ? hmDashSlices() : null; }
-  catch(e){ try{ console.error('[hati] phone could not read the dashboard figures', e); }catch(_){} return null; }
+  catch(e){ try{ console.error('[hati] phone could not read the dashboard figures', e); }catch(_){ globalThis.hatiQuiet?.('mobile-screens:mSlices', _);} return null; }
 }
 
 /* ------------------------------------------------------------------ HOME ---*/
@@ -76,9 +76,9 @@ function mNeedsYou(D){
 
   if(typeof needsYouOf==='function'){
     (D.cs||[]).forEach(c=>{
-      let items=[]; try{ items = needsYouOf(c)||[]; }catch(_){ items=[]; }
+      let items=[]; try{ items = needsYouOf(c)||[]; }catch(_){ globalThis.hatiQuiet?.('mobile-screens:mNeedsYou (1)', _); items=[]; }
       items.forEach(it=>{
-        let w=null; try{ w = (typeof insNeedWords==='function') ? insNeedWords(c, it) : null; }catch(_){ w=null; }
+        let w=null; try{ w = (typeof insNeedWords==='function') ? insNeedWords(c, it) : null; }catch(_){ globalThis.hatiQuiet?.('mobile-screens:mNeedsYou (2)', _); w=null; }
         const title = (w && w.title) || '';
         const line = (w && w.plain && it.kind!=='approval') ? title + ' · ' + w.plain : title;
         const t = it.urgent ? TONE.ruby : it.kind==='sign' ? TONE.green : it.kind==='renewal' ? TONE.quiet : TONE.amber;
@@ -104,7 +104,7 @@ function mNeedsYou(D){
      it is than the contract page does. */
   (D.cs||[]).forEach(c=>{
     if(c.status==='Signed'||c.status==='Declined') return;
-    let na=null; try{ na = (typeof wsNextAction==='function') ? wsNextAction(c) : null; }catch(_){ na=null; }
+    let na=null; try{ na = (typeof wsNextAction==='function') ? wsNextAction(c) : null; }catch(_){ globalThis.hatiQuiet?.('mobile-screens:mNeedsYou (3)', _); na=null; }
     if(na && na.kind==='review-changes') push(c,'redlines','var(--st-amber-dot)', na.guide, 'var(--st-amber-fg)');
     else if(na && (na.kind==='sign'||na.kind==='sign-scroll')) push(c,'sign','var(--st-green-dot)', na.guide, 'var(--st-green-fg)');
   });
@@ -177,7 +177,7 @@ function mNlRowOf(x){
   const c = (r.y && r.y.x && r.y.x.c) || (r.it && (r.it.c || byId(r.it.cid))) || (r.bundle && r.bundle[0] && r.bundle[0].x && r.bundle[0].x.c)
     || (r.al && byId(r.al.id)) || (r.y && r.y.hit && byId(r.y.hit.cid)) || null;
   if(typeof ndParts!=='function') return null;
-  let P = null; try{ P = ndParts(r); }catch(_){ P = null; }
+  let P = null; try{ P = ndParts(r); }catch(_){ globalThis.hatiQuiet?.('mobile-screens:mNlRowOf (1)', _); P = null; }
   if(!P) return null;
   if(!c) return mNlLooseRowOf(x, P);
   const jb = r.g==='jambo';
@@ -185,7 +185,7 @@ function mNlRowOf(x){
   const party = r.bundle ? P.deal : (P.party || ((typeof cParty==='function'?cParty(c):c.counterparty)||''));
   const what = jb ? String(P.line||P.read||'').replace(/<[^>]*>/g,'') : (P.name ? P.title : P.deal);
   const when = P.when ? `<span class="${P.late?'m-nl-late':'m-nl-when'}">${mEsc(P.when)}</span> · ` : '';
-  let q = ''; try{ q = (!jb && typeof cn2QuoteHtml==='function') ? cn2QuoteHtml(r) : ''; }catch(_){ q = ''; }
+  let q = ''; try{ q = (!jb && typeof cn2QuoteHtml==='function') ? cn2QuoteHtml(r) : ''; }catch(_){ globalThis.hatiQuiet?.('mobile-screens:mNlRowOf (2)', _); q = ''; }
   const word = String(i18t('nd_btn_'+(jb?'review':P.btn)) || i18t('nd_btn_open')).replace(/\u2026$/,'');
   return { k:x.k, html: `<button class="m-nl-row" data-m-open="${mEsc(c.id)}">
       <span class="m-nl-main"><span class="m-nl-nm">${mEsc(head)}</span>
@@ -213,7 +213,7 @@ function mNlLooseRowOf(x, P){
 }
 function mHomeNlHtml(){
   let L = [];
-  try{ L = (typeof ndRead==='function' && typeof cn2Rows==='function') ? cn2Rows(ndRead()) : []; }catch(_){ L = []; }
+  try{ L = (typeof ndRead==='function' && typeof cn2Rows==='function') ? cn2Rows(ndRead()) : []; }catch(_){ globalThis.hatiQuiet?.('mobile-screens:mHomeNlHtml', _); L = []; }
   const rows = L.map(x=>({ x, row: mNlRowOf(x) })).filter(y=>y.row);
   const say = typeof cn2Say==='function' ? cn2Say(rows.map(y=>y.x)) : '';
   const greet = typeof cn2Greet==='function' ? cn2Greet() : '';
@@ -352,7 +352,7 @@ function mContractsHtml(){
   const R = (typeof regState==='function') ? regState() : { query:'', stage:'all', type:'all' };
   let rows = [];
   try{ rows = (typeof regFiltered==='function') ? regFiltered() : (state.contracts||[]); }
-  catch(e){ rows = state.contracts||[]; }
+  catch(e){ globalThis.hatiQuiet?.('mobile-screens:mContractsHtml', e); rows = state.contracts||[]; }
 
   const STATUS_CHIPS = [
     { k:'all', get label(){ return i18t('m_all'); } },
@@ -456,7 +456,7 @@ function mContractsHtml(){
 function mNegotiationsHtml(){
   let rows = [];
   try{ rows = (typeof regFiltered==='function') ? regFiltered() : []; }
-  catch(e){ rows = []; }
+  catch(e){ globalThis.hatiQuiet?.('mobile-screens:mNegotiationsHtml', e); rows = []; }
   const live = (typeof negoLiveList==='function') ? negoLiveList().length : rows.length;
 
   if(!rows.length) return `
@@ -739,7 +739,7 @@ function mWireScreen(root){
     const id = b.getAttribute('data-m-open');
     state.activeId = id; state.selId = id;
     /* never checked against the Playbook: its first open is the press (pbCheckOnOpen, the computer's too) */
-    if(window.pbCheckOnOpen) try{ window.pbCheckOnOpen(id); }catch(_){}
+    if(window.pbCheckOnOpen) try{ window.pbCheckOnOpen(id); }catch(_){ globalThis.hatiQuiet?.('mobile-screens:mWireScreen', _);}
     /* An approval is decided on the phone's own Approvals card, opened on
        that contract — the place an approval email lands too. */
     if(b.getAttribute('data-m-need')==='approval' && mApprovalItems().some(x=>x.c && x.c.id===id)){

@@ -213,13 +213,13 @@ async function nsCreate(t) {
    library under the document's name. The refusal itself is still said. */
 async function nsFill(made, body) {
   try { await api(`templates/${made.tid}/versions/${made.vid}`, 'PUT', body); }
-  catch (e) { try { await api('templates/' + made.tid, 'DELETE', undefined, { quiet: true }); } catch (_) { /* said below */ } throw e; }
+  catch (e) { try { await api('templates/' + made.tid, 'DELETE', undefined, { quiet: true }); } catch (_) { globalThis.hatiQuiet?.('views/newstandard:nsFill', _); /* said below */ } throw e; }
 }
 /* THE START'S PAGE CLOSES AND THE VIEW TURNS ONLY WHEN THE BUILDER IS READ AND DRAWN, in one step (opts.arrive):
    closing first showed the page underneath, and turning to Templates first showed Our paper, while the Builder was
    still being read (owner, 15 Nov 2026). A failure is thrown to the start, whose button and line say it. */
 function nsOpen(tid, vid, start) {
-  if (typeof tplLibRefresh === 'function') tplLibRefresh().catch(() => {});
+  if (typeof tplLibRefresh === 'function') tplLibRefresh().catch((err) => { globalThis.hatiQuiet?.('views/newstandard:nsOpen', err);});
   /* the request this paper is being built for stays attached to it (bug 6, intakeBuildBind) */
   if (typeof window.intakeBuildBind === 'function') window.intakeBuildBind(tid);
   return openTemplateBuilder(tid, vid, { start, arrive: () => {
@@ -321,12 +321,12 @@ async function nsReadFile(file, say) {
     try {
       const r = await readPdfStructured(dataUrlBytes(dataUrl).buffer);
       html = r.html || ''; text = r.text || ''; report = r.report || null;
-    } catch (_) { text = typeof extractDocText === 'function' ? await extractDocText(dataUrl, 'application/pdf') : ''; }
+    } catch (_) { globalThis.hatiQuiet?.('views/newstandard:nsReadFile (1)', _); text = typeof extractDocText === 'function' ? await extractDocText(dataUrl, 'application/pdf') : ''; }
     if (typeof ocrNeeded === 'function' && ocrNeeded('application/pdf', text) && typeof ocrDocument === 'function') {
       say && say(i18t('ns_reading_scan'));
       const ocr = await ocrDocument(dataUrl, 'application/pdf', {
         onProgress: (d, t) => { say && say(i18t('ns_reading_page', { n: Math.min(d + 1, t), m: t })); } });
-      try { await ocrRelease(); } catch (_) {}
+      try { await ocrRelease(); } catch (_) { globalThis.hatiQuiet?.('views/newstandard:nsReadFile (2)', _);}
       if (ocr && ocr.text) { text = ocr.text; html = ''; kind = 'pdf_scanned'; }
     }
   } else {
@@ -620,7 +620,7 @@ function nsLgBuiltinMeta(id) {
   try {
     const b = typeof tplBuiltinDraftBody === 'function' ? tplBuiltinDraftBody(id) : null;
     if (b) { secs = (b.blocks || []).filter(x => x.blockType === 'heading').map(x => String(x.content || '').replace(/<[^>]*>/g, '').replace(/^\s*\d+(\.\d+)*\.?\s*/, '').trim()).filter(Boolean); q = nsLgFirstLine(b.html); }
-  } catch (_) { /* a paper that cannot be read shows its name alone */ }
+  } catch (_) { globalThis.hatiQuiet?.('views/newstandard:nsLgBuiltinMeta', _); /* a paper that cannot be read shows its name alone */ }
   return (_nsBuiltinMeta[id] = { secs, q });
 }
 function nsLgTemplate(o = {}) {
@@ -687,14 +687,14 @@ function nsLgTemplate(o = {}) {
     },
     key: e => { const r = e.target && e.target.closest && e.target.closest('[data-nsl-row]'); if (r && (e.key === 'Enter' || e.key === ' ') && e.target === r) { e.preventDefault(); r.click(); } },
     input: e => { if (e.target && e.target.id === 'nsl-q') { st.q = e.target.value || ''; repaintList(); } },
-    change: e => { if (e.target && e.target.id === 'nsl-file') readFile(e.target.files && e.target.files[0]); },
+    change: e => { if (e.target && e.target.id === 'nsl-file') Promise.resolve(readFile(e.target.files && e.target.files[0])).catch(err => globalThis.hatiQuiet?.('views/newstandard:change (1)', err)); },
     drag: (ev, e) => { const z = e.target && e.target.closest && e.target.closest('[data-nsl-drop]'); if (!z) return; e.preventDefault();
-      z.classList.toggle('is-over', ev === 'dragover'); if (ev === 'drop') readFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]); },
+      z.classList.toggle('is-over', ev === 'dragover'); if (ev === 'drop') Promise.resolve(readFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0])).catch(err => globalThis.hatiQuiet?.('views/newstandard:drag (1)', err)); },
   });
   paint();
   /* ARRIVED FOR ONE PAPER (Our paper's door): it is chosen, its Open in the builder ready, and in view; nothing pressed */
   if (st.pick) { const r = host.querySelector(`[data-nsl-row="${(window.CSS && CSS.escape) ? CSS.escape(st.pick) : st.pick}"]`);
-    if (r) { if (typeof landOn === 'function') landOn(r, { block: 'nearest' }); else try { r.scrollIntoView({ block: 'nearest' }); } catch (_) { } } }
+    if (r) { if (typeof landOn === 'function') landOn(r, { block: 'nearest' }); else try { r.scrollIntoView({ block: 'nearest' }); } catch (_) { globalThis.hatiQuiet?.('views/newstandard:nsLgTemplate', _); } } }
 }
 
 /* ---------------- FROM ONE OF OUR CONTRACTS — the Legora way ---------------- */
@@ -999,9 +999,9 @@ function nsLgScratch(o = {}) {
         return; }
       const ux = t.closest('[data-nsn-x]'); if (ux) { const id = ux.getAttribute('data-nsn-x'); st.nb = st.nb.filter(l => l.id !== id); paint(); return; }
       const md = t.closest('[data-nsn-mode]'); if (md) { const l = st.nb.find(x => x.id === md.getAttribute('data-nsn-id')); if (l) { l.mode = md.getAttribute('data-nsn-mode') === 'note' ? 'note' : 'jambo'; paint();
-        if (l.mode === 'note') { const box = document.querySelector(`[data-nsn-note="${CSS.escape(l.id)}"]`); if (box) try { box.focus(); } catch (_) {} } } return; }
+        if (l.mode === 'note') { const box = document.querySelector(`[data-nsn-note="${CSS.escape(l.id)}"]`); if (box) try { box.focus(); } catch (_) { globalThis.hatiQuiet?.('views/newstandard:click (1)', _);} } } return; }
       const kf = t.closest('[data-nsk-f]'); if (kf) { st.f = kf.getAttribute('data-nsk-f'); paint(); return; }
-      const g = t.closest('[data-nss-go]'); if (g) { propose(g); return; }
+      const g = t.closest('[data-nss-go]'); if (g) { Promise.resolve(propose(g)).catch(err => globalThis.hatiQuiet?.('views/newstandard:click (2)', err)); return; }
       if (t.closest('[data-nss-again]')) { st.step = 'say'; st.list = null; st.d = null; st.name = ''; st.sel = -1; st.extra = []; paint(); return; }
       const pk = t.closest('[data-nss-pick]'); if (pk) { const i = Number(pk.getAttribute('data-nss-pick')); st.sel = st.sel === i ? -1 : i; paint(); return; }
       const hw = t.closest('[data-nss-how]'); if (hw) { st.how = hw.getAttribute('data-nss-how') === 'clause' ? 'clause' : 'whole'; paint(); return; }
@@ -1022,7 +1022,7 @@ function nsLgScratch(o = {}) {
     },
   });
   paint();
-  const box = document.getElementById('nss-say'); if (box) setTimeout(() => { try { box.focus(); } catch (_) {} }, 40);
+  const box = document.getElementById('nss-say'); if (box) setTimeout(() => { try { box.focus(); } catch (_) { globalThis.hatiQuiet?.('views/newstandard:nsLgScratch', _);} }, 40);
 }
 
 /* JAMBO'S PANEL BESIDE THE CONTENTS PAGE (owner, 14 Nov 2026: "the jambo panel is too empty for my comfort"): what
@@ -1032,7 +1032,7 @@ function nsLgScratch(o = {}) {
 let _nsShelf = null;
 const nsShelfUp = () => !!(_nsShelf && _nsShelf.st.step === 'keep' && _nsShelf.st.list && nsHostOn());
 const nsSayUp = () => !!(_nsShelf && _nsShelf.st.step === 'say' && nsHostOn());
-function nsShelfDock() { if (typeof renderIntelDock === 'function') { try { renderIntelDock(); } catch (_) { /* the panel draws on its next turn */ } } }
+function nsShelfDock() { if (typeof renderIntelDock === 'function') { try { renderIntelDock(); } catch (_) { globalThis.hatiQuiet?.('views/newstandard:nsShelfDock', _); /* the panel draws on its next turn */ } } }
 const _nsFirstSentence = h => { const t = String(h || '').replace(/<[^>]*>/g, ' ').replace(/\{\{[^}]*\}\}/g, '…').replace(/\s+/g, ' ').trim(); const m = t.match(/^.{20,220}?[.;](\s|$)/); return (m ? m[0] : t.slice(0, 200)).trim(); };
 function nsShelfPanelHtml() {
   if (!nsShelfUp()) return '';
@@ -1120,7 +1120,7 @@ function nsOpenTheirs() {
     <span class="nso-hint">${nsEsc(i18t('nsl_cp_kept'))}</span></div>`;
   const pasteHtml = () => `<div class="nsl-paste"><div id="nso-paste-box" class="ns-paste scroll-thin doc-surface" data-placeholder="${nsEsc(i18t('lb_open_in_word'))}"></div>
     <div class="nsl-paste-f"><button type="button" class="ui-btn ui-btn-sm" data-nso-paste-x>${nsEsc(i18t('act_cancel'))}</button><button type="button" class="ui-btn ui-btn-primary ui-btn-sm" data-nso-read>${nsEsc(i18t('nsl_cp_read_go'))}</button></div></div>`;
-  const secsN = () => { try { return (nsCopy(st.html, null, '').blocks || []).filter(b => b.blockType === 'heading').length; } catch (_) { return 0; } };
+  const secsN = () => { try { return (nsCopy(st.html, null, '').blocks || []).filter(b => b.blockType === 'heading').length; } catch (_) { globalThis.hatiQuiet?.('views/newstandard:secsN', _); return 0; } };
   const opening = () => {
     if (typeof document === 'undefined') return '';
     const t = document.createElement('div'); t.innerHTML = typeof sanitizeRich === 'function' ? sanitizeRich(st.html) : st.html;
@@ -1176,7 +1176,7 @@ function nsOpenTheirs() {
     st.busy = false;
     if (!rec) return;
     st.name = name; st.saved = rec; paint();
-    if (typeof updateSidebarCounts === 'function') try { updateSidebarCounts(); } catch (_) {}
+    if (typeof updateSidebarCounts === 'function') try { updateSidebarCounts(); } catch (_) { globalThis.hatiQuiet?.('views/newstandard:save', _);}
   };
   const host = nsLgHost(); if (!host) return;
   nsLgWire(host, {
@@ -1188,10 +1188,10 @@ function nsOpenTheirs() {
       if (t.closest('[data-nso-save]')) { save(); return; }
       if (t.closest('[data-nso-draft]') && st.saved) { const id = st.saved.id, party = st.saved.party || ''; closeModal(); if (typeof openNewAgreement === 'function') openNewAgreement({ paper: 'kept', kept: id, prefill: party ? { counterparty: party } : null }); }
     },
-    change: e => { if (e.target && e.target.id === 'nso-file') readFile(e.target.files && e.target.files[0]); if (e.target && e.target.id === 'nso-stream') st.folder = e.target.value || ''; },
+    change: e => { if (e.target && e.target.id === 'nso-file') Promise.resolve(readFile(e.target.files && e.target.files[0])).catch(err => globalThis.hatiQuiet?.('views/newstandard:change (2)', err)); if (e.target && e.target.id === 'nso-stream') st.folder = e.target.value || ''; },
     input: e => { if (e.target && e.target.id === 'nso-name') st.name = e.target.value || ''; if (e.target && e.target.id === 'nso-party') st.party = e.target.value || ''; },
     drag: (ev, e) => { const z = e.target && e.target.closest && e.target.closest('[data-nsl-drop]'); if (!z) return; e.preventDefault();
-      z.classList.toggle('is-over', ev === 'dragover'); if (ev === 'drop') readFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]); },
+      z.classList.toggle('is-over', ev === 'dragover'); if (ev === 'drop') Promise.resolve(readFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0])).catch(err => globalThis.hatiQuiet?.('views/newstandard:drag (2)', err)); },
   });
   paint();
 }

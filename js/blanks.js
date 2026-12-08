@@ -84,7 +84,7 @@ function contractHasBlanks(c){
   try{
     if(typeof isUpload==='function' && isUpload(c))
       return !!(typeof uploadBlanksLive==='function' && uploadBlanksLive(c));
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('blanks:contractHasBlanks', _); return false; }
   /* Our own amendment's ruled lines — see ownBlanksLive. */
   if(ownBlanksOn(c)) return ownBlanksLive(c);
   if(c.redlineText) return false;                         // stored wording — see above
@@ -124,7 +124,7 @@ const OWN_GAP = '____________';
 const OWN_SKIP_SEL = '.rl-paper-head,.rl-paper-foot,header,.seal-in,[data-doc-design-cover],input,textarea,select,button,script,style';
 const ownBlanksOn = c => {
   if(!c || c.templateForm || c.source !== 'amendment') return false;
-  try{ if(typeof isUpload === 'function' && isUpload(c)) return false; }catch(_){ return false; }
+  try{ if(typeof isUpload === 'function' && isUpload(c)) return false; }catch(_){ globalThis.hatiQuiet?.('blanks:ownBlanksOn', _); return false; }
   return !!String(c.redlineText || '').trim();
 };
 /* Something on the table — RAW, never through negoInit. */
@@ -137,7 +137,7 @@ function ownBlanksLive(c){
   if(!ownBlanksOn(c)) return false;
   if(typeof PORTAL_MODE !== 'undefined' && PORTAL_MODE) return false;
   if(c.status !== 'Draft' || (Array.isArray(c.signatures) && c.signatures.length)) return false;
-  try{ if(typeof canEdit === 'function' && !canEdit()) return false; }catch(_){ }
+  try{ if(typeof canEdit === 'function' && !canEdit()) return false; }catch(_){ globalThis.hatiQuiet?.('blanks:ownBlanksLive', _); }
   return !ownBlanksTouched(c);
 }
 /* ONE WALK, the stored wording's and the painted canvas's alike: every keyed
@@ -153,7 +153,7 @@ function ownBlanksWalk(root){
     if(m) top = Math.max(top, Number(m[1]));
   });
   const skip = n => { const el = n.nodeType === 1 ? n : n.parentElement;
-    try{ return !!(el && el.closest && el.closest(OWN_SKIP_SEL)); }catch(_){ return false; } };
+    try{ return !!(el && el.closest && el.closest(OWN_SKIP_SEL)); }catch(_){ globalThis.hatiQuiet?.('blanks:skip', _); return false; } };
   const tw = document.createTreeWalker(root, 5 /* SHOW_ELEMENT | SHOW_TEXT */);
   for(let n = tw.nextNode(); n; n = tw.nextNode()){
     if(skip(n)) continue;
@@ -182,7 +182,7 @@ function ownBlankLead(hit){
     r.setStart(para, 0);
     if(hit.el) r.setEndBefore(hit.el); else r.setEnd(hit.node, hit.s);
     before = r.toString();
-  }catch(_){ return ''; }
+  }catch(_){ globalThis.hatiQuiet?.('blanks:ownBlankLead', _); return ''; }
   /* The last three words, less a leading little word or number: "…No. 1 is
      made on" reads "Made on", "…deleted and replaced with:" "Replaced with". */
   const words = before.replace(/[^A-Za-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).slice(-3);
@@ -203,7 +203,7 @@ function ownMadeOnOf(c){
 }
 function ownBlankHost(c){
   if(typeof document === 'undefined') return null;
-  try{ return (typeof htmlHost === 'function' ? htmlHost((c.redlineText || '')) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String((c.redlineText || '') == null ? '' : (c.redlineText || '')); return d; })()); }catch(_){ return null; }   /* inert (FE20-3) */
+  try{ return (typeof htmlHost === 'function' ? htmlHost((c.redlineText || '')) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String((c.redlineText || '') == null ? '' : (c.redlineText || '')); return d; })()); }catch(_){ globalThis.hatiQuiet?.('blanks:ownBlankHost', _); return null; }   /* inert (FE20-3) */
 }
 function ownBlanksRead(c){
   if(!ownBlanksOn(c)) return [];
@@ -307,7 +307,7 @@ function ownBlanksPaint(c, root){
       const k = sp && sp.getAttribute('data-field-key');
       if(!k || !OWN_KEY_RE.test(k)) return;
       const box = (typeof contractFieldPeer === 'function') ? contractFieldPeer(k, 'panel') : null;
-      if(box){ try{ box.scrollIntoView({ block: 'center' }); box.focus(); }catch(_){ } }
+      if(box){ try{ box.scrollIntoView({ block: 'center' }); box.focus(); }catch(_){ globalThis.hatiQuiet?.('blanks:ownBlanksPaint', _); } }
     });
   }
   return n;
@@ -357,7 +357,7 @@ function contractBlanksNone(c){
      loads on stages js/views/contract.js does not. */
   if(c.templateForm){
     let open = null;
-    try{ open = (typeof tplFormOpenCount === 'function') ? tplFormOpenCount(c) : null; }catch(_){ open = null; }
+    try{ open = (typeof tplFormOpenCount === 'function') ? tplFormOpenCount(c) : null; }catch(_){ globalThis.hatiQuiet?.('blanks:contractBlanksNone (1)', _); open = null; }
     /* BOTH ANSWERS ARE REASONS, and neither is a tick. A company-standard
        contract with fields STILL OPEN is not "filled in" — it is filled from
        its own right-hand panel, which is what `tri_fill_form` says. Returning
@@ -384,7 +384,7 @@ function contractBlanksNone(c){
       if(!contractHasBlanks(c)) return 'upload';
       return contractBlanksOpen(c).length ? null : 'none';
     }
-  }catch(_){ return 'upload'; }
+  }catch(_){ globalThis.hatiQuiet?.('blanks:contractBlanksNone (2)', _); return 'upload'; }
   /* A SIGNED CONTRACT IS NOT "IN NEGOTIATION" (27 Sep 2026). Stored wording
      read as "the wording is the negotiation's now", which is true of a deal
      still being argued and false of one that is signed — and a signed
@@ -393,7 +393,7 @@ function contractBlanksNone(c){
      negoWordingFrozen is the one reading of that (executed, any signature, or
      handed over), asked through window; the status is the fallback on a stage
      without the change model. */
-  try{ if(c.status === 'Signed' || (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c))) return 'sealed'; }catch(_){}
+  try{ if(c.status === 'Signed' || (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c))) return 'sealed'; }catch(_){ globalThis.hatiQuiet?.('blanks:contractBlanksNone (3)', _);}
   if(ownBlanksOn(c) && ownBlanksLive(c)) return contractBlanksOpen(c).length ? null : 'none';
   if(c.redlineText) return 'nego';
   if(!contractHasBlanks(c)) return 'none';
@@ -444,11 +444,11 @@ function contractBlanks(c){
   try{
     if(typeof isUpload === 'function' && isUpload(c) && typeof uploadBlanksRead === 'function')
       return uploadBlanksRead(c);
-  }catch(_){ return []; }
+  }catch(_){ globalThis.hatiQuiet?.('blanks:contractBlanks (1)', _); return []; }
   if(ownBlanksOn(c)) return ownBlanksRead(c);
   if(typeof document === 'undefined' || typeof docBody !== 'function') return [];
   let html;
-  try{ html = docBody(c); }catch(_){ return []; }
+  try{ html = docBody(c); }catch(_){ globalThis.hatiQuiet?.('blanks:contractBlanks (2)', _); return []; }
   /* READ ONCE PER WORDING (the glitch audit, 24 Oct 2026: every count of what
      needs you — the bell, the panel's tab, Home — laid each contract's page
      out again to find its boxes, about 100 ms a page move at 400 contracts).
@@ -461,9 +461,9 @@ function contractBlanks(c){
   try{
     host = document.createElement('div');
     host.innerHTML = html;
-  }catch(_){ return []; }
+  }catch(_){ globalThis.hatiQuiet?.('blanks:contractBlanks (3)', _); return []; }
   let declared = [];
-  try{ declared = (typeof builtinTemplateFields==='function') ? builtinTemplateFields(c.template) : []; }catch(_){ declared = []; }
+  try{ declared = (typeof builtinTemplateFields==='function') ? builtinTemplateFields(c.template) : []; }catch(_){ globalThis.hatiQuiet?.('blanks:contractBlanks (4)', _); declared = []; }
   const out = [];
   const seen = new Set();
   host.querySelectorAll('input[data-field],input[data-sync]').forEach(inp => {
@@ -544,11 +544,11 @@ function contractOpenFieldNames(c){
     let fs=[];
     /* Every open field, required or not (9 Oct 2026): an optional blank left
        empty still reads as its label on the paper, so it is open too. */
-    try{ fs=(typeof tplFormOpenFields==='function')?tplFormOpenFields(c,{ all:true }):[]; }catch(_){ fs=[]; }
+    try{ fs=(typeof tplFormOpenFields==='function')?tplFormOpenFields(c,{ all:true }):[]; }catch(_){ globalThis.hatiQuiet?.('blanks:contractOpenFieldNames (1)', _); fs=[]; }
     return fs.map(f=>String((f&&(f.label||f.fieldKey))||'').trim()).filter(Boolean);
   }
   try{ return contractBlanksOpen(c).map(b=>String((b&&b.label)||'').trim()).filter(Boolean); }
-  catch(_){ return []; }
+  catch(_){ globalThis.hatiQuiet?.('blanks:contractOpenFieldNames (2)', _); return []; }
 }
 
 /* ---- THE ONE WRITER ----
@@ -569,7 +569,7 @@ function contractOpenFieldNames(c){
    owed again). Every write here lands on the contract as it stands now. */
 function blankLiveOf(c){
   let live = null;
-  try{ live = (typeof window !== 'undefined' && typeof window.getContract === 'function' && c && c.id != null) ? window.getContract(c.id) : null; }catch(_){ live = null; }
+  try{ live = (typeof window !== 'undefined' && typeof window.getContract === 'function' && c && c.id != null) ? window.getContract(c.id) : null; }catch(_){ globalThis.hatiQuiet?.('blanks:blankLiveOf', _); live = null; }
   return live || c;
 }
 function contractBlankSet(c, key, value, opts){
@@ -626,7 +626,7 @@ function contractBlankUsual(c, key){
   if(!c || !key || typeof builtinUsageRows !== 'function') return null;
   if(BLANK_USUAL_NEVER.test(String(key))) return null;
   let rows = [];
-  try{ rows = builtinUsageRows(c.template) || []; }catch(_){ return null; }
+  try{ rows = builtinUsageRows(c.template) || []; }catch(_){ globalThis.hatiQuiet?.('blanks:contractBlankUsual', _); return null; }
   const tally = new Map();
   for(const r of rows){
     if(!r || r.id === c.id) continue;
@@ -677,8 +677,8 @@ function fillBlanksFromRecord(c, opts){
   const open = contractBlanksOpen(c).filter(b => b.kind === 'field' && !BLANK_NEVER_FILLED.includes(b.key));
   if(!open.length) return { filled: [], left: [] };
   let br = null;
-  try{ br = (typeof resolveDocBranding==='function') ? resolveDocBranding(c) : null; }catch(_){ br = null; }
-  const ours = (() => { try{ return (typeof contractParty==='function') ? contractParty(c) : ''; }catch(_){ return ''; } })();
+  try{ br = (typeof resolveDocBranding==='function') ? resolveDocBranding(c) : null; }catch(_){ globalThis.hatiQuiet?.('blanks:fillBlanksFromRecord (1)', _); br = null; }
+  const ours = (() => { try{ return (typeof contractParty==='function') ? contractParty(c) : ''; }catch(_){ globalThis.hatiQuiet?.('blanks:fillBlanksFromRecord (2)', _); return ''; } })();
   const today = (typeof todayStr==='function') ? todayStr() : new Date().toISOString().slice(0,10);
   const meta = c.metadata || {};
 

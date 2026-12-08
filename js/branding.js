@@ -248,7 +248,7 @@ function extractAccentFromLogo(dataUrl) {
         cx.imageSmoothingEnabled = false;
         cx.drawImage(img, 0, 0, w, h);
         resolve(pickAccentFromPixels(cx.getImageData(0, 0, w, h).data));
-      } catch (e) { resolve(null); }   // tainted canvas / bad image — no accent, not an error
+      } catch (e) { globalThis.hatiQuiet?.('branding:onload', e); resolve(null); }   // tainted canvas / bad image — no accent, not an error
     };
     img.onerror = () => resolve(null);
     img.src = dataUrl;
@@ -367,7 +367,7 @@ function brI18nApi() {
   if (typeof window !== 'undefined') return typeof window.i18tIn === 'function' ? { i18tIn: window.i18tIn } : null;
   if (_brI18n !== undefined) return _brI18n;
   _brI18n = null;
-  try { if (typeof module !== 'undefined' && typeof require === 'function') _brI18n = require('./i18n.js'); } catch (_) { _brI18n = null; }
+  try { if (typeof module !== 'undefined' && typeof require === 'function') _brI18n = require('./i18n.js'); } catch (_) { globalThis.hatiQuiet?.('branding:brI18nApi', _); _brI18n = null; }
   return _brI18n;
 }
 function brFurnT(lang, key, vars, en) {
@@ -375,7 +375,7 @@ function brFurnT(lang, key, vars, en) {
   try {
     if (lang && BR_FURN_LANGS.includes(lang)) { const api = brI18nApi(); t = api && api.i18tIn ? api.i18tIn(lang, key, vars) : ''; }
     else if (typeof i18t === 'function') t = i18t(key, vars);
-  } catch (_) { t = ''; }
+  } catch (_) { globalThis.hatiQuiet?.('branding:brFurnT', _); t = ''; }
   return t && t !== key ? t : en;
 }
 

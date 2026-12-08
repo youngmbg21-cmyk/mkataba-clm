@@ -44,7 +44,7 @@ function outsideAgreedHtml(c){
       if (b) return String(b);
     }
     if (c.negotiation && c.negotiation.baselineBody) return String(c.negotiation.baselineBody);
-  } catch (_) {}
+  } catch (_) { globalThis.hatiQuiet?.('views/handover:outsideAgreedHtml', _);}
   if (c.redlineText){
     const rich = typeof isRich === 'function' ? isRich(c.format) : c.format === 'rich';
     return rich ? String(c.redlineText) : _hoTextToHtml(c.redlineText);
@@ -155,7 +155,7 @@ function _hoDownloadBytes(bytes, name, mime){
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 0);
     return true;
-  } catch (_) { return false; }
+  } catch (_) { globalThis.hatiQuiet?.('views/handover:_hoDownloadBytes', _); return false; }
 }
 
 /* ============================================================
@@ -187,10 +187,10 @@ async function outsideSetRoute(c, route, after){
     ? 'They run the signing: HaTi hands the agreed words over as a Word file, they sign it their way, and the signed copy is filed here'
     : 'HaTi runs the signing, with signing links' + (working ? ' — the working file takes its contract number' : ''));
   if (typeof persist === 'function') persist(c);
-  if (typeof flushSaves === 'function'){ try { await flushSaves(); } catch (_) {} }
+  if (typeof flushSaves === 'function'){ try { await flushSaves(); } catch (_) { globalThis.hatiQuiet?.('views/handover:outsideSetRoute (1)', _);} }
   if (typeof toast === 'function') toast(i18t(to === 'outside' ? 'ho_route_now_out' : 'ho_route_now_in', { no: contractRef(c) }), 'ok');
   /* a Fill in form standing in the middle reads whose blanks they are: drawn again in place (#762) */
-  if (typeof window.pd2FormMidRedraw === 'function') { try { window.pd2FormMidRedraw(c); } catch (_) {} }
+  if (typeof window.pd2FormMidRedraw === 'function') { try { window.pd2FormMidRedraw(c); } catch (_) { globalThis.hatiQuiet?.('views/handover:outsideSetRoute (2)', _);} }
   if (typeof after === 'function') after(); else _hoRepaint(c);
   return true;
 }
@@ -201,9 +201,9 @@ async function outsideSetRoute(c, route, after){
 function _hoRepaint(c){
   const room = typeof state !== 'undefined' && state && state.view === 'workspace' && state.activeId === (c && c.id)
     && typeof renderWorkspace === 'function';
-  if (room){ try { renderWorkspace(); return; } catch (_) {} }
-  try { if (typeof renderSignButton === 'function') renderSignButton(c); } catch (_) {}
-  try { if (typeof renderAuditSection === 'function') renderAuditSection(c); } catch (_) {}
+  if (room){ try { renderWorkspace(); return; } catch (_) { globalThis.hatiQuiet?.('views/handover:_hoRepaint (1)', _);} }
+  try { if (typeof renderSignButton === 'function') renderSignButton(c); } catch (_) { globalThis.hatiQuiet?.('views/handover:_hoRepaint (2)', _);}
+  try { if (typeof renderAuditSection === 'function') renderAuditSection(c); } catch (_) { globalThis.hatiQuiet?.('views/handover:_hoRepaint (3)', _);}
 }
 
 /* The card that says who runs the signing, drawn where the signature block
@@ -264,14 +264,14 @@ function renderOutsideSign(c){
       </button>
       <p class="mt-2 text-[11px] text-center" style="color:var(--color-neutral-600)">${_hoEsc(i18t(ready ? 'ho_hand_line' : saAsk ? 'sa_btn_ask_line' : saWait ? 'sa_btn_wait_line' : 'sc_btn_held_line'))}</p>`;
     wrap.querySelector('#ho-hand')?.addEventListener('click', () => {
-      if (ready) openHandoverWindow(c);
+      if (ready) Promise.resolve(openHandoverWindow(c)).catch(err => globalThis.hatiQuiet?.('views/handover:renderOutsideSign (1)', err));
       else if (saAsk && typeof openSignApprovalDialog === 'function') openSignApprovalDialog(c);
       else if (typeof signLandOnList === 'function') signLandOnList(c);
     });
   }
-  try { if (typeof signPaintHeadLabel === 'function') signPaintHeadLabel(c); } catch (_) {}
-  try { if (typeof renderSignSide === 'function') renderSignSide(c); } catch (_) {}
-  try { if (typeof wireApprovalPanel === 'function') wireApprovalPanel(c); } catch (_) {}
+  try { if (typeof signPaintHeadLabel === 'function') signPaintHeadLabel(c); } catch (_) { globalThis.hatiQuiet?.('views/handover:renderOutsideSign (2)', _);}
+  try { if (typeof renderSignSide === 'function') renderSignSide(c); } catch (_) { globalThis.hatiQuiet?.('views/handover:renderOutsideSign (3)', _);}
+  try { if (typeof wireApprovalPanel === 'function') wireApprovalPanel(c); } catch (_) { globalThis.hatiQuiet?.('views/handover:renderOutsideSign (4)', _);}
   _hoWireRoute(c, document.getElementById('sign-block'));
 }
 /* THE HANDOVER'S ONE ACT, AS A READING (16 Nov 2026, #762): the new look's Before you sign face draws its own card
@@ -296,7 +296,7 @@ function hoActOf(c){
 function hoActPress(c){
   const a = hoActOf(c); if (!a) return false;
   if (a.id === 'ho-file'){ openOutsideFiling(c); return true; }
-  if (a.go === 'hand') openHandoverWindow(c);
+  if (a.go === 'hand') Promise.resolve(openHandoverWindow(c)).catch(err => globalThis.hatiQuiet?.('views/handover:hoActPress', err));
   else if (a.go === 'ask' && typeof openSignApprovalDialog === 'function') openSignApprovalDialog(c);
   else if (typeof signLandOnList === 'function') signLandOnList(c);
   return true;
@@ -323,7 +323,7 @@ function _hoBookEmail(c, partyId){
 }
 async function openHandoverWindow(c){
   if (!c) return;
-  if (typeof flushSaves === 'function'){ try { await flushSaves(); } catch (_) {} }
+  if (typeof flushSaves === 'function'){ try { await flushSaves(); } catch (_) { globalThis.hatiQuiet?.('views/handover:openHandoverWindow (1)', _);} }
   /* SEND FOR SIGNATURE ELSEWHERE IS A SEND (brief 2 Dec 2026, bug 2): Jambo reads this version first, asked before it opens */
   if (typeof readGateOn === 'function' && readGateOn(c) && !(await readGateAsk(c))) return;
   const signal = typeof cpReadyToSign === 'function' && cpReadyToSign(c)
@@ -416,7 +416,7 @@ async function openHandoverWindow(c){
   stepGo(1);
   document.getElementById('ho-next')?.addEventListener('click', () => stepGo(2));
   document.getElementById('ho-back')?.addEventListener('click', () => stepGo(1));
-  { const f = root.querySelector('#ho-s1 input'); if (f){ try { (typeof fieldFocus === 'function') ? fieldFocus(f, { focusVisible: false }) : f.focus({ preventScroll: true, focusVisible: false }); } catch (_) {} } }
+  { const f = root.querySelector('#ho-s1 input'); if (f){ try { (typeof fieldFocus === 'function') ? fieldFocus(f, { focusVisible: false }) : f.focus({ preventScroll: true, focusVisible: false }); } catch (_) { globalThis.hatiQuiet?.('views/handover:openHandoverWindow (2)', _);} } }
   root.querySelectorAll('[data-ho-ch]').forEach(b => b.addEventListener('click', () => {
     channel = b.getAttribute('data-ho-ch') === 'download' ? 'download' : 'email';
     root.querySelectorAll('[data-ho-ch]').forEach(x => { x.setAttribute('aria-pressed', String(x === b)); x.classList.toggle('is-on', x === b); });
@@ -523,10 +523,10 @@ function outsideAdopt(c, r){
 }
 function _hoAfterAct(c){
   _hoRepaint(c);
-  try { if (typeof updateAlertBadge === 'function') updateAlertBadge(); } catch (_) {}
+  try { if (typeof updateAlertBadge === 'function') updateAlertBadge(); } catch (_) { globalThis.hatiQuiet?.('views/handover:_hoAfterAct', _);}
 }
 async function outsideAct(c, act, body){
-  if (typeof flushSaves === 'function'){ try { await flushSaves(); } catch (_) {} }
+  if (typeof flushSaves === 'function'){ try { await flushSaves(); } catch (_) { globalThis.hatiQuiet?.('views/handover:outsideAct', _);} }
   const r = await api(`contracts/${encodeURIComponent(c.id)}/handover`, 'POST', { act, ...(body || {}) });
   outsideAdopt(c, r);
   return r;
@@ -713,7 +713,7 @@ async function outsideReadFile(file, onStep){
   if (word === 'docx'){ const w = await extractWordText(dataUrl); text = w.text || ''; textSource = 'docx-text'; }
   else if (/pdf/.test(mime) && typeof readPdfStructured === 'function'){
     try { const r = await readPdfStructured(dataUrlBytes(dataUrl).buffer); text = String(r.text || ''); }
-    catch (_) { text = typeof extractDocText === 'function' ? await extractDocText(dataUrl, mime) : ''; }
+    catch (_) { globalThis.hatiQuiet?.('views/handover:outsideReadFile (1)', _); text = typeof extractDocText === 'function' ? await extractDocText(dataUrl, mime) : ''; }
     textSource = 'pdf-text';
   } else if (typeof extractDocText === 'function'){ text = await extractDocText(dataUrl, mime); textSource = 'pdf-text'; }
   if (typeof looksLikeText === 'function' && !looksLikeText(text)) text = '';
@@ -721,7 +721,7 @@ async function outsideReadFile(file, onStep){
     if (typeof onStep === 'function') onStep(i18t('ho_reading_scan'));
     const o = await ocrDocument(dataUrl, mime, { onProgress: (done, total) => { if (typeof onStep === 'function') onStep(i18t('ho_reading_page', { n: Math.min(done + 1, total), total })); } });
     if (o && o.text){ text = o.text; textSource = o.textSource || 'ocr'; }
-    try { if (typeof ocrRelease === 'function') await ocrRelease(); } catch (_) {}
+    try { if (typeof ocrRelease === 'function') await ocrRelease(); } catch (_) { globalThis.hatiQuiet?.('views/handover:outsideReadFile (2)', _);}
   }
   return { file, name: file.name, size: file.size, mime, dataUrl, fileHash, text, textSource, word };
 }
@@ -1123,7 +1123,7 @@ async function outsideFile(c, o){
   const up = await _hoUploadFile(o.read);
   let cert = null;
   if (o.cert){
-    const cr = await outsideReadFile(o.cert).catch(() => null);
+    const cr = await outsideReadFile(o.cert).catch((err) => { globalThis.hatiQuiet?.('views/handover:outsideFile (1)', err); return null; });
     if (cr){ const cu = await _hoUploadFile(cr); cert = { name: cr.name, fileId: cu.fileId || null, sha256: cr.fileHash, dataUrl: cu.dataUrl || null }; }
   }
   const cmp = o.compare;
@@ -1162,7 +1162,7 @@ async function outsideFile(c, o){
   if (/^\d{4}-\d{2}-\d{2}$/.test(o.dates.start)){ c.fields.effDate = o.dates.start; c.metadata.effectiveDate = o.dates.start; }
   if (/^\d{4}-\d{2}-\d{2}$/.test(o.dates.ends)){ c.expiry = o.dates.ends; c.metadata.expiryDate = o.dates.ends; }
   if (String(o.dates.notice).trim() !== '' && Number(o.dates.notice) >= 0) c.metadata.noticePeriodDays = Number(o.dates.notice);
-  if (o.parentId && typeof applyParentLink === 'function'){ try { applyParentLink(c, o.parentId, 'amendment', null, me && me.name); } catch (_) {} }
+  if (o.parentId && typeof applyParentLink === 'function'){ try { applyParentLink(c, o.parentId, 'amendment', null, me && me.name); } catch (_) { globalThis.hatiQuiet?.('views/handover:outsideFile (2)', _);} }
   if (typeof captureVersion === 'function') captureVersion(c, 'Signed copy filed', (me && me.name) || 'System', { auto: true, listed: true });
   c.execution = { at, by: (me && me.name) || 'System', method: 'outside', offPlatform: true, via: o.via,
     fileName: o.read.name, fileHash: o.read.fileHash, fileId: up.fileId || null, signedOn: o.dates.signed,
@@ -1184,7 +1184,7 @@ async function outsideFile(c, o){
     + ' No electronic signature was taken in HaTi; the signatures are on the signed copy, which is the document of record. The agreed version and the negotiation above are how this wording was reached.');
   if (typeof persist === 'function') persist(c);
   if (typeof flushSaves === 'function') await flushSaves();
-  try { const r = await outsideAct(c, 'filed'); void r; } catch (_) {}
+  try { const r = await outsideAct(c, 'filed'); void r; } catch (_) { globalThis.hatiQuiet?.('views/handover:outsideFile (3)', _);}
   if (typeof toast === 'function') toast(i18t('ho_filed', { no: contractRef(c) }), 'ok');
   _hoAfterAct(c);
   /* The obligations Copilot found on the agreed wording, offered for ticking.
@@ -1192,7 +1192,7 @@ async function outsideFile(c, o){
      held — it pays for nothing twice. WHERE THE SIGNED WORDS DIFFER that held
      reading is of words nobody signed, so the duties are read afresh, off the
      signed copy (obligationsText). */
-  try { if (typeof runFindObligations === 'function') setTimeout(() => runFindObligations(c, cmp.same ? {} : { fresh: true }), 400); } catch (_) {}
+  try { if (typeof runFindObligations === 'function') setTimeout(() => runFindObligations(c, cmp.same ? {} : { fresh: true }), 400); } catch (_) { globalThis.hatiQuiet?.('views/handover:outsideFile (4)', _);}
 }
 
 /* ============================================================
@@ -1214,7 +1214,7 @@ const HO_MATCH_MIN = 0.6;
 const HO_MATCH_MAX = 20;
 async function outsideMatchUpload(text, textSource){
   const cs = ((typeof state !== 'undefined' && state && state.contracts) || []).filter(c => {
-    try { return handoverActive(c) && !c.archived; } catch (_) { return false; } });
+    try { return handoverActive(c) && !c.archived; } catch (_) { globalThis.hatiQuiet?.('views/handover:outsideMatchUpload (1)', _); return false; } });
   if (!cs.length || !String(text || '').trim()) return { best: null, outs: cs };
   const ocr = typeof isOcrText === 'function' ? isOcrText(textSource) : /ocr/.test(String(textSource || ''));
   const low = String(text).toLowerCase();
@@ -1227,7 +1227,7 @@ async function outsideMatchUpload(text, textSource){
       if (typeof ensureFull === 'function' && c._light && !c._loaded) await ensureFull(c);
       const r = outsideCompare(outsideAgreedParas(c), text, { ocr });
       if (r && !r.unrelated && r.coverage >= HO_MATCH_MIN && (!best || r.coverage > best.r.coverage)) best = { c, r };
-    } catch (_) {}
+    } catch (_) { globalThis.hatiQuiet?.('views/handover:outsideMatchUpload (2)', _);}
   }
   return { best, outs: cs };
 }
@@ -1309,7 +1309,7 @@ if (typeof document !== 'undefined' && !document._hoOpenWired){
     const b = e.target && e.target.closest && e.target.closest('[data-ho-open-file]');
     if (!b || b.closest('#ho-wait')) return;
     e.preventDefault();
-    outsideOpenFile(b.getAttribute('data-ho-open-file'), b.getAttribute('data-ho-open-name'));
+    Promise.resolve(outsideOpenFile(b.getAttribute('data-ho-open-file'), b.getAttribute('data-ho-open-name'))).catch(err => globalThis.hatiQuiet?.('views/handover:load', err));
   });
 }
 

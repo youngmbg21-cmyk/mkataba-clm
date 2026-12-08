@@ -93,7 +93,7 @@ function teachRead(q){
   return null;
 }
 
-function _thUser(){ try { return (typeof currentUser === 'function') ? currentUser() : null; } catch (_){ return null; } }
+function _thUser(){ try { return (typeof currentUser === 'function') ? currentUser() : null; } catch (_){ globalThis.hatiQuiet?.('teach:_thUser', _); return null; } }
 /* this person's answer: 'on', 'off', or '' (never said) */
 function teachState(u){
   const me = u || _thUser(); const v = me && me.prefs && me.prefs.teach;
@@ -105,7 +105,7 @@ function teachSeat(u){
   const me = u || _thUser(); if (!me) return 'editor';
   if (me.role === 'admin') return 'admin';
   /* the app's one question (mayActOn); a host without it (the server, a test) reads the account's own seat */
-  try { if (typeof mayActOn === 'function') return mayActOn(null, me) ? 'editor' : 'viewer'; } catch (_){}
+  try { if (typeof mayActOn === 'function') return mayActOn(null, me) ? 'editor' : 'viewer'; } catch (_){ globalThis.hatiQuiet?.('teach:teachSeat', _);}
   return me.role === 'viewer' ? 'viewer' : 'editor';
 }
 /* each first step WALKS the person through its chapter (round 2), one step at a time; the chapter is one press from it */
@@ -135,10 +135,10 @@ function teachSay(q){
   /* a lesson about one's DATA ("walk me through my renewals") is Jambo's walk_through, not the Handbook's (js/walkplan.js) */
   if (typeof walkAsked === 'function' && walkAsked(q)) return null;
   const turn = teachTurn(q);
-  if (turn){ try { teachSet(turn.ask); } catch (_){} return turn; }
+  if (turn){ try { teachSet(turn.ask); } catch (_){ globalThis.hatiQuiet?.('teach:teachSay (1)', _);} return turn; }
   /* HaTi's own words ("what is a dossier?"), free for everyone; "what can I do here?" while teaching is on */
   const w = teachWordTurn(q) || (teachOn() && teachHereAsked(q) ? teachHereTurn() : null) || (k => teachHowTurn(k, q))(teachHowOf(q));
-  if (w){ try { teachDid('ask'); } catch (_){} }
+  if (w){ try { teachDid('ask'); } catch (_){ globalThis.hatiQuiet?.('teach:teachSay (2)', _);} }
   return w;
 }
 /* does the sentence belong to the instructor? (the boxes ask this before any other reader) */
@@ -168,7 +168,7 @@ function teachHintSweep(){
    ROUNDS 2–6 (owner, 23 Nov 2026: "Do what is necessary for a user to have a seamless transition into using
    Hati so do what it takes. No need for admin switch")
    ============================================================ */
-const _thLang = () => { try { return (typeof langId === 'function' && langId() === 'sv') ? 'sv' : 'en'; } catch (_){ return 'en'; } };
+const _thLang = () => { try { return (typeof langId === 'function' && langId() === 'sv') ? 'sv' : 'en'; } catch (_){ globalThis.hatiQuiet?.('teach:_thLang', _); return 'en'; } };
 const _thW = v => v == null ? '' : typeof v === 'string' ? v : String((v[_thLang()] != null ? v[_thLang()] : v.en) || '');
 const _thRead = () => ({ cid: null, page: '', text: _thT('jov5_hbk_src') });
 const _thLines = lines => lines.filter(Boolean).map((l, i) => `<div style="margin-bottom:8px">${i === 0 && l.b ? `<strong>${_thE(l.b)}</strong>${l.t ? ' · ' + _thE(l.t) : ''}` : _thE(l.t != null ? l.t : l)}</div>`).join('');
@@ -232,8 +232,8 @@ function teachWordTurn(q){
 const TEACH_HERE_RE = /^(?:what can i do (?:here|on this page)|what is this page|what's this page|whats this page|what does this page do|where am i|what am i looking at|help|help me|vad kan jag göra här|vad är det här för sida|vad gör den här sidan|var är jag|hjälp|hjälp mig)$/;
 function teachHereAsked(q){ return TEACH_HERE_RE.test(teachNorm(q)); }
 function teachHereChapters(){
-  let p = null; try { p = (typeof aiPageContext === 'function') ? aiPageContext() : null; } catch (_){ p = null; }
-  let chs = []; try { chs = (p && typeof hbkChaptersForPage === 'function') ? hbkChaptersForPage(p.view, p.face || '') : []; } catch (_){ chs = []; }
+  let p = null; try { p = (typeof aiPageContext === 'function') ? aiPageContext() : null; } catch (_){ globalThis.hatiQuiet?.('teach:teachHereChapters (1)', _); p = null; }
+  let chs = []; try { chs = (p && typeof hbkChaptersForPage === 'function') ? hbkChaptersForPage(p.view, p.face || '') : []; } catch (_){ globalThis.hatiQuiet?.('teach:teachHereChapters (2)', _); chs = []; }
   return { name: (p && (p.name || p.label)) || '', chs: chs.slice(0, 3) };
 }
 function teachHereTurn(){
@@ -254,14 +254,14 @@ function teachHereTurn(){
    Not on the screen: "Take me there" moves to the page the picture was taken on, through the one mover (caGo).
    Jambo never presses anything. */
 let _walk = null;
-function teachChapter(k){ try { return (typeof hbkChapterOf === 'function') ? hbkChapterOf(k) : null; } catch (_){ return null; } }
+function teachChapter(k){ try { return (typeof hbkChapterOf === 'function') ? hbkChapterOf(k) : null; } catch (_){ globalThis.hatiQuiet?.('teach:teachChapter', _); return null; } }
 function _thUiWord(kind, key){
   try {
     if (kind === 'ui') return (typeof hbkLabel === 'function') ? hbkLabel(key) : _thT(key);
     const d = (typeof hbkDoorInfo === 'function') ? hbkDoorInfo(key) : null; return (d && d.word) || key;
-  } catch (_){ return key; }
+  } catch (_){ globalThis.hatiQuiet?.('teach:_thUiWord', _); return key; }
 }
-function teachPlain(v){ try { return (typeof hbkPlainOf === 'function') ? hbkPlainOf(v, _thLang(), _thUiWord) : _thW(v); } catch (_){ return _thW(v); } }
+function teachPlain(v){ try { return (typeof hbkPlainOf === 'function') ? hbkPlainOf(v, _thLang(), _thUiWord) : _thW(v); } catch (_){ globalThis.hatiQuiet?.('teach:teachPlain', _); return _thW(v); } }
 function teachWalkSteps(c){ if (!c) return []; const how = Array.isArray(c.how) ? c.how : []; return how.length ? how : (c.what ? [c.what] : []); }
 /* what step i (1-based) is about: the picture boxes on it, and the page that picture was taken on; and FIRST, what
    the picture's recipe pressed to get there (`pre`: its clicks, and the door a pop-up opener stands for), so a step
@@ -281,21 +281,21 @@ function teachMarksOf(c, i){
   }
   return { sels, place: places[0] || null, pre: pre.filter(x => !sels.includes(x)) };
 }
-function _thShown(el){ try { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !el.closest('[hidden]'); } catch (_){ return false; } }
+function _thShown(el){ try { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !el.closest('[hidden]'); } catch (_){ globalThis.hatiQuiet?.('teach:_thShown', _); return false; } }
 function teachFind(sels){
   if (typeof document === 'undefined') return null;
-  for (const s of sels || []){ let els = []; try { els = [...document.querySelectorAll(s)]; } catch (_){ els = []; } const el = els.find(_thShown); if (el) return el; }
+  for (const s of sels || []){ let els = []; try { els = [...document.querySelectorAll(s)]; } catch (_){ globalThis.hatiQuiet?.('teach:teachFind (1)', _); els = []; } const el = els.find(_thShown); if (el) return el; }
   /* A LINK CARRIED ONTO THE PRESS'S LINE (P-18, jamboWaysCarry): its own button is hidden while the shown copy keeps the
      link's name as data-jb-key, so a step pointing at [data-ca-chip="x"] / [data-jb-way="x"] outlines the copy in view */
   for (const s of sels || []){
     const m = String(s).match(/\[data-(?:ca-chip|jb-way)=["']?([^"'\]]+)["']?\]/); if (!m) continue;
-    let els = []; try { els = [...document.querySelectorAll(`.jb-ways.is-carried [data-jb-key="${m[1].replace(/"/g, '')}"]`)]; } catch (_){ els = []; }
+    let els = []; try { els = [...document.querySelectorAll(`.jb-ways.is-carried [data-jb-key="${m[1].replace(/"/g, '')}"]`)]; } catch (_){ globalThis.hatiQuiet?.('teach:teachFind (2)', _); els = []; }
     const el = els.find(_thShown); if (el) return el;
   }
   return null;
 }
 function teachMarkOff(){ if (typeof document !== 'undefined') document.querySelectorAll('.teach-mark').forEach(e => e.classList.remove('teach-mark')); }
-function teachMarkOn(el){ teachMarkOff(); if (!el) return; el.classList.add('teach-mark'); try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_){} }
+function teachMarkOn(el){ teachMarkOff(); if (!el) return; el.classList.add('teach-mark'); try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_){ globalThis.hatiQuiet?.('teach:teachMarkOn', _);} }
 /* ---------- THE STEP, DRAWN THE LEGORA + STRIPE WAY (owner's pick by name, 23 Nov 2026) ----------
    "show them in steps like in this guidance from the handbook … with the highlights in colour and bold letters".
    No grey bubble: a soft "Step i of n" badge and the chapter's title; the step in the chapter's OWN words, where
@@ -395,7 +395,7 @@ function teachZoomOpen(k, i){
   const n = teachWalkSteps(teachChapter(k)).length;
   _thZoom = { k, i: Math.max(1, Math.min(n, Number(i) | 0 || 1)), back };
   el.innerHTML = html; el.hidden = false;
-  try { const f = el.querySelector('.tz-next:not([disabled])') || el.querySelector('.tz-x'); if (f) f.focus({ preventScroll: true }); } catch (_){}
+  try { const f = el.querySelector('.tz-next:not([disabled])') || el.querySelector('.tz-x'); if (f) f.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('teach:teachZoomOpen', _);}
   return true;
 }
 function teachZoomClose(){
@@ -403,7 +403,7 @@ function teachZoomClose(){
   if (!el || el.hidden) return false;
   el.remove();
   const back = _thZoom && _thZoom.back; _thZoom = null;
-  try { if (back && back.isConnected && back.focus) back.focus({ preventScroll: true }); } catch (_){}
+  try { if (back && back.isConnected && back.focus) back.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('teach:teachZoomClose', _);}
   return true;
 }
 function teachPicOf(c, i){
@@ -472,7 +472,7 @@ function teachGuideOf(q){
         const r = typeof window !== 'undefined' && typeof window[f] === 'function' ? window[f](raw, t) : null;
         if (r && r.kind === 'go') return null;
       }
-    } catch (_){ /* the reader stays silent: the chapter answers */ }
+    } catch (_){ globalThis.hatiQuiet?.('teach:teachGuideOf', _); /* the reader stays silent: the chapter answers */ }
   }
   if (typeof hbkFind !== 'function') return null;
   const lang = _thLang(), other = lang === 'sv' ? 'en' : 'sv';
@@ -487,7 +487,7 @@ function teachHowOf(q){
     if (typeof navReadHandbook !== 'function') return null;
     const r = navReadHandbook(q, t); const k = r && r.chapter;
     return k && teachWalkSteps(teachChapter(k)).length ? k : null;
-  } catch (_){ return null; }
+  } catch (_){ globalThis.hatiQuiet?.('teach:teachHowOf', _); return null; }
 }
 /* ONE QUESTION, ITS ONE STEP (owner, 2 Dec 2026: "how do I turn on two-step sign-in" was answered with every step of a
    chapter that holds six things): where the question's own words point at one step of the chapter more than at any
@@ -593,7 +593,7 @@ function teachFadeIn(html){
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const els = [...document.querySelectorAll(`[data-teach-step="${m[1]}"] .teach-body`)]; const el = els[els.length - 1];
       if (el && el.animate) el.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
-    } catch (_){}
+    } catch (_){ globalThis.hatiQuiet?.('teach:teachFadeIn', _);}
   }, 60);
 }
 /* the panel redraws as the turn lands, and a redraw can replace the very thing that was outlined: it is found and
@@ -609,11 +609,11 @@ function teachMarkKeep(){
 /* the panel in front turns to the conversation (a page's panel, Settings), then every host draws it */
 function teachShow(){
   if (typeof document === 'undefined') return;
-  try { if (document.querySelector('#app-shell .jl-foot') && typeof jlTalkOpen === 'function') jlTalkOpen(); } catch (_){}
-  try { if (document.getElementById('st-jb-feed') && typeof stJbTalkNow === 'function') stJbTalkNow(); } catch (_){}
-  try { if (typeof aiHostsRepaint === 'function') aiHostsRepaint(); } catch (_){}
+  try { if (document.querySelector('#app-shell .jl-foot') && typeof jlTalkOpen === 'function') jlTalkOpen(); } catch (_){ globalThis.hatiQuiet?.('teach:teachShow (1)', _);}
+  try { if (document.getElementById('st-jb-feed') && typeof stJbTalkNow === 'function') stJbTalkNow(); } catch (_){ globalThis.hatiQuiet?.('teach:teachShow (2)', _);}
+  try { if (typeof aiHostsRepaint === 'function') aiHostsRepaint(); } catch (_){ globalThis.hatiQuiet?.('teach:teachShow (3)', _);}
   /* the ✦'s window only while it is open: drawing it otherwise takes the turns away from the panel in front */
-  try { const A = window.ai; if (A && (A.open || (typeof aiPopped === 'function' && aiPopped())) && typeof renderAIFeed === 'function') renderAIFeed(); } catch (_){}
+  try { const A = window.ai; if (A && (A.open || (typeof aiPopped === 'function' && aiPopped())) && typeof renderAIFeed === 'function') renderAIFeed(); } catch (_){ globalThis.hatiQuiet?.('teach:teachShow (4)', _);}
 }
 /* a press on one of the instructor's chips (both hosts' choice handlers hand it here) */
 function teachChoicePress(c){
@@ -630,7 +630,7 @@ function teachChoicePress(c){
   if (c.teach === 'off'){ teachMarkOff(); _walk = null; teachSet('off'); return teachPush({ html: _thLines([_thT('teach_off')]), read: _thRead() }); }
   if (c.teach === 'keep') return teachPush({ html: _thLines([_thT('teach_keep')]), read: _thRead() });
   if (c.teach === 'go'){
-    try { if (typeof caGo === 'function') caGo({ kind: 'go', place: c.place }); } catch (_){}
+    try { if (typeof caGo === 'function') caGo({ kind: 'go', place: c.place }); } catch (_){ globalThis.hatiQuiet?.('teach:teachChoicePress', _);}
     /* once the page has drawn, the same step again — outlined now, or said plainly where it is not to be found */
     let tries = 0; const k = c.k, i = c.i, sels = teachMarksOf(teachChapter(k), i).sels;
     const M0 = teachMarksOf(teachChapter(k), i); const seen = () => teachFind(sels) || teachFind(M0.pre || []);
@@ -704,13 +704,13 @@ function teachDid(key){
   if (!TEACH_DONE_KEYS.includes(key) || !teachOn()) return false;
   const u = _thUser(); const done = teachDoneSet(u); if (done.has(key)) return false;
   done.add(key); const list = [...done];
-  if (typeof stPrefSet === 'function') Promise.resolve(stPrefSet('teachDone', list)).catch(() => {});
+  if (typeof stPrefSet === 'function') Promise.resolve(stPrefSet('teachDone', list)).catch((err) => { globalThis.hatiQuiet?.('teach:teachDid (1)', err);});
   else u.prefs = Object.assign({}, u.prefs || {}, { teachDone: list });
   /* every first step done: Jambo asks once whether to stop the lessons */
   const tasks = teachTasks(u);
   if (tasks.length && tasks.every(t => t.done) && !done.has('grad')){
     const l2 = list.concat('grad');
-    if (typeof stPrefSet === 'function') Promise.resolve(stPrefSet('teachDone', l2)).catch(() => {}); else u.prefs.teachDone = l2;
+    if (typeof stPrefSet === 'function') Promise.resolve(stPrefSet('teachDone', l2)).catch((err) => { globalThis.hatiQuiet?.('teach:teachDid (2)', err);}); else u.prefs.teachDone = l2;
     setTimeout(() => teachPush({ html: _thLines([_thT('teach_grad')]), choices: [{ label: _thT('teach_grad_off'), teach: 'off', lead: true }, { label: _thT('teach_grad_keep'), teach: 'keep' }], read: _thRead() }), 900);
   }
   return true;

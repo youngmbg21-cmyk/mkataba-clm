@@ -77,7 +77,7 @@ const M = () => {
     const cl = await page.evaluate(async () => { const c = getContract('MK-OP1'); if (c._light && typeof ensureFull === 'function') await ensureFull(c);
       const L = negoClauseList(c); const f = re => { const y = L.find(k => re.test(k.text || k.body || '')); return { id: y.clauseId, label: clauseLabel(y), text: String(y.text || y.body || '').trim() }; };
       return { pay: f(/45 days/), law: f(/laws of Kenya/) }; });
-    await h.client('erik').raw('/api/shares/' + s.token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', decisions: [], name: 'Erik', id: 'MK-OP1', at: new Date().toISOString(),
+    await h.client('erik').raw('/api/shares/' + s.token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', name: 'Erik', id: 'MK-OP1', at: new Date().toISOString(),
       negoProposed: [{ clauseId: cl.pay.id, clauseLabel: cl.pay.label, oldText: cl.pay.text, newText: cl.pay.text.replace('45 days', '90 days') },
         { clauseId: cl.law.id, clauseLabel: cl.law.label, oldText: cl.law.text, newText: cl.law.text.replace('Kenya', 'Sweden') }] } });
     await page.evaluate(async () => { await pollPendingResponses(); });

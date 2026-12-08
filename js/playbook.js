@@ -152,7 +152,7 @@ function playbookKeyFor(c){
     for(const key in pb){ const p=pb[key];
       if(key==='_default'||!p||!Array.isArray(p.match)||!p.match.length) continue;
       if(p.match.some(w=>{ w=String(w||'').toLowerCase().trim(); return w && (k.includes(w)||f===w); })) return key; }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('playbook:playbookKeyFor', _);}
   // 2. the built-in patterns, asked of the TYPE alone, in PB_TYPE_PATTERNS' order
   for(const [key, re] of PB_TYPE_RES) if(re.test(k)) return key;
   // 3. a type that was read and matched nothing takes the baseline
@@ -164,7 +164,7 @@ function playbookKeyFor(c){
 
 function clauseLibrary(){ return (state.settings&&state.settings.clauseLibrary)||DEFAULT_CLAUSE_LIBRARY; }
 function playbook(){ return (state.settings&&state.settings.playbook)||DEFAULT_PLAYBOOK; }
-function savePlaybook(pb){ state.settings=state.settings||{}; state.settings.playbook=pb; if(typeof saveSettings==='function') saveSettings(); }
+function savePlaybook(pb){ state.settings=state.settings||{}; state.settings.playbook=pb; if(typeof saveSettings==='function') Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('playbook:savePlaybook', err)); }
 function resolvePlaybook(key){
   const pb=playbook(); const p=pb[key]||pb._default||DEFAULT_PLAYBOOK._default;
   const base=(p.extends&&pb[p.extends])?pb[p.extends]:(p.extends?DEFAULT_PLAYBOOK[p.extends]:null);
@@ -304,7 +304,7 @@ function pbReviewUsable(c){
     const norm=s=>String(s==null?'':s).trim().toLowerCase();
     const had=new Set((r.categories||[]).map(norm));
     return pbStandardsFor(c).standards.every(s=>had.has(norm(s.category)));
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('playbook:pbReviewUsable', _); return false; }
 }
 
 /* ---- WHAT A RANGE READS OUT OF WORDING — one reading, two callers ----
@@ -405,7 +405,7 @@ function pbClauseBlocks(bodyHtml){
   if(typeof document==='undefined'||!document.createElement) return null;
   let root;
   try{ root=(typeof htmlHost === 'function' ? htmlHost(bodyHtml) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(bodyHtml == null ? '' : bodyHtml); return d; })()); }
-  catch(_){ return null; }
+  catch(_){ globalThis.hatiQuiet?.('playbook:pbClauseBlocks', _); return null; }
   return Array.from(root.children||[]).map(el=>String(el.textContent||'').replace(/\s+/g,' ').trim());
 }
 
@@ -447,7 +447,7 @@ function pbSwapBlock(bodyHtml,idx,text){
   if(typeof document==='undefined'||!document.createElement) return null;
   let root;
   try{ root=(typeof htmlHost === 'function' ? htmlHost(bodyHtml) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(bodyHtml == null ? '' : bodyHtml); return d; })()); }
-  catch(_){ return null; }
+  catch(_){ globalThis.hatiQuiet?.('playbook:pbSwapBlock', _); return null; }
   const el=root.children&&root.children[idx];
   if(!el) return null;
   el.textContent=String(text==null?'':text);
@@ -469,7 +469,7 @@ function pbSpliceQuote(bodyHtml,idx,quote,words){
   if(typeof document==='undefined'||!document.createElement||!document.createTreeWalker) return null;
   let root;
   try{ root=(typeof htmlHost === 'function' ? htmlHost(bodyHtml) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(bodyHtml == null ? '' : bodyHtml); return d; })()); }
-  catch(_){ return null; }
+  catch(_){ globalThis.hatiQuiet?.('playbook:pbSpliceQuote', _); return null; }
   const el=root.children&&root.children[idx]; if(!el) return null;
   /* the block's text, its text nodes, and a map from the folded text back */
   const nodes=[]; const tw=document.createTreeWalker(el,4); for(let n=tw.nextNode();n;n=tw.nextNode()) nodes.push(n);
@@ -573,7 +573,7 @@ function pbFitAdd(bodyHtml,quote,words,at0){
   let at=(typeof at0==='number'&&at0>=0&&at0<blocks.length)?at0:pbQuoteBlock(bodyHtml,quote); if(at<0) at=blocks.length-1;
   if(_pbFitNorm(blocks[at]).includes(_pbFitNorm(w))) return null;
   let root;
-  try{ root=(typeof htmlHost === 'function' ? htmlHost(bodyHtml) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(bodyHtml == null ? '' : bodyHtml); return d; })()); }catch(_){ return null; }
+  try{ root=(typeof htmlHost === 'function' ? htmlHost(bodyHtml) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(bodyHtml == null ? '' : bodyHtml); return d; })()); }catch(_){ globalThis.hatiQuiet?.('playbook:pbFitAdd (1)', _); return null; }
   const el=root.children&&root.children[at]; if(!el) return null;
   const tw=document.createTreeWalker(el,4); let last=null;
   for(let n=tw.nextNode();n;n=tw.nextNode()) if(/\S/.test(n.nodeValue||'')) last=n;
@@ -585,7 +585,7 @@ function pbFitAdd(bodyHtml,quote,words,at0){
     if(p&&p!==el&&/^(B|STRONG|I|EM|U)$/.test(p.nodeName)){ last.nodeValue=t; p.parentNode.insertBefore(document.createTextNode(' '+w),p.nextSibling); }
   } else el.appendChild(document.createTextNode(w));
   const html=root.innerHTML;
-  let text=''; try{ text=richToText(html); }catch(_){ return null; }
+  let text=''; try{ text=richToText(html); }catch(_){ globalThis.hatiQuiet?.('playbook:pbFitAdd (2)', _); return null; }
   if(!text) return null;
   return { text, html, block:at, blocks:blocks.length, add:true };
 }
@@ -614,7 +614,7 @@ function pbPlaceAt(bodyHtml,ref,words,add){
   const num=/^\s*(\(?\d+(?:\.\d+)*\)?\.?)\s+/.exec(blocks[at]);
   const html=pbSwapBlock(bodyHtml,at,(num&&!w.startsWith(num[1])?num[1]+' ':'')+w);
   if(!html||typeof window==='undefined'||!window.richToText) return null;
-  let text=''; try{ text=richToText(html); }catch(_){ return null; }
+  let text=''; try{ text=richToText(html); }catch(_){ globalThis.hatiQuiet?.('playbook:pbPlaceAt', _); return null; }
   return text?{ text, html, block:at, blocks:blocks.length }:null;
 }
 
@@ -704,7 +704,7 @@ function pbFitInto(bodyHtml,quote,words){
   const html=pbSpliceQuote(bodyHtml,at,quote,w)||pbSwapBlock(bodyHtml,at,whole);
   if(!html) return null;
   let text='';
-  try{ text=richToText(html); }catch(_){ return null; }
+  try{ text=richToText(html); }catch(_){ globalThis.hatiQuiet?.('playbook:pbFitInto', _); return null; }
   if(!text) return null;
   return { text, html, block:at, blocks:blocks.length };
 }
@@ -734,7 +734,7 @@ function pbFitInto(bodyHtml,quote,words){
 function pbClauseHeadWords(cl){
   let h = String((cl && cl.headingText) || '').trim();
   if(!h && cl && cl.headingHtml && typeof window!=='undefined' && window.richToText){
-    try{ h = String(richToText(cl.headingHtml)||'').trim(); }catch(_){ h=''; }
+    try{ h = String(richToText(cl.headingHtml)||'').trim(); }catch(_){ globalThis.hatiQuiet?.('playbook:pbClauseHeadWords', _); h=''; }
   }
   /* The drafter's own numbering is not part of the name — "3. Stock Accuracy"
      and "Stock Accuracy" are one heading. */
@@ -778,7 +778,7 @@ function pbFitWording(cl,v,preferred,draft,how){
       if(now&&_pbFitNorm(now)!==_pbFitNorm(was)){
         const html=pbSwapBlock(body,at,now);
         let text='';
-        if(html){ try{ text=richToText(html); }catch(_){ text=''; } }
+        if(html){ try{ text=richToText(html); }catch(_){ globalThis.hatiQuiet?.('playbook:pbFitWording', _); text=''; } }
         if(text) return { kind:'figure', text, preview:now, html, block:at, blocks:n };
       }
     }
@@ -942,7 +942,7 @@ function playbookHashOf(text){
     if (_pbHashMemo.length > PB_HASH_KEEP) _pbHashMemo.length = PB_HASH_KEEP;
     return h;
   }
-  catch(_){ return null; }
+  catch(_){ globalThis.hatiQuiet?.('playbook:playbookHashOf', _); return null; }
 }
 /* THE ONE READING OF "the review on file is about older wording".
      true  — it read something else
@@ -1108,9 +1108,9 @@ function pbOpenCheckMay(c){
 function pbOpenCheckState(c){ return (c && !c.playbook && _pbOpenState.get(String(c.id))) || null; }
 function pbOpenCheckRepaint(id){
   try { const on = (typeof window.pdContract === 'function') ? window.pdContract() : null;
-    if (on && String(on.id) === id){ if (typeof window.pdGlanceRepaint === 'function') window.pdGlanceRepaint(); if (typeof window.igPaintPaper === 'function') window.igPaintPaper(); } } catch (_){}
+    if (on && String(on.id) === id){ if (typeof window.pdGlanceRepaint === 'function') window.pdGlanceRepaint(); if (typeof window.igPaintPaper === 'function') window.igPaintPaper(); } } catch (_){ globalThis.hatiQuiet?.('playbook:pbOpenCheckRepaint (1)', _);}
   try { const s = (typeof window.mS === 'function') ? window.mS() : null;
-    if (s && s.screen === 'contract' && String(state.activeId) === id && typeof window.mRender === 'function') window.mRender(); } catch (_){}
+    if (s && s.screen === 'contract' && String(state.activeId) === id && typeof window.mRender === 'function') window.mRender(); } catch (_){ globalThis.hatiQuiet?.('playbook:pbOpenCheckRepaint (2)', _);}
 }
 function pbCheckOnOpen(id){
   const c = (typeof getContract === 'function') ? getContract(id) : null;
@@ -1120,7 +1120,7 @@ function pbCheckOnOpen(id){
   _pbOpenTried.add(k);
   _pbOpenState.set(k, { run: true });
   setTimeout(() => pbOpenCheckRepaint(k), 0);
-  return Promise.resolve().then(() => runPlaybookReview(c, { quiet: true })).catch(() => ({ error: i18t('pb_review_unavailable') })).then(r => {
+  return Promise.resolve().then(() => runPlaybookReview(c, { quiet: true })).catch((err) => { globalThis.hatiQuiet?.('playbook:pbCheckOnOpen', err); return ({ error: i18t('pb_review_unavailable') }); }).then(r => {
     const live = (typeof getContract === 'function' && getContract(k)) || c;
     if (r && !r.error && Array.isArray(r.verdicts)){
       _pbOpenState.delete(k);
@@ -1647,7 +1647,7 @@ function _rangeFromOffsets(root, start, end){
   }
   if(!sn||!en) return null;
   try{ const r=document.createRange(); r.setStart(sn,Math.max(0,so)); r.setEnd(en,Math.max(0,eo)); return r; }
-  catch(e){ return null; }
+  catch(e){ globalThis.hatiQuiet?.('playbook:_rangeFromOffsets', e); return null; }
 }
 function jumpToInsertedClause(name){
   const canvas=document.getElementById('doc-canvas'); if(!canvas) return false;
@@ -1668,7 +1668,7 @@ function jumpToInsertedClause(name){
       run.push(el);
     }
     run.forEach(el=>el.classList.add('clause-flash'));
-    try{ head.scrollIntoView({behavior:'smooth', block:'center'}); }catch(e){ head.scrollIntoView(); }
+    try{ head.scrollIntoView({behavior:'smooth', block:'center'}); }catch(e){ globalThis.hatiQuiet?.('playbook:jumpToInsertedClause (1)', e); head.scrollIntoView(); }
     setTimeout(()=>run.forEach(el=>el.classList.remove('clause-flash')), 2600);
     return true;
   }
@@ -1683,12 +1683,12 @@ function jumpToInsertedClause(name){
       mark.setAttribute('data-clause-flash-wrap','1');
       let ok=true;
       try{ range.surroundContents(mark); }
-      catch(e){
+      catch(e){ globalThis.hatiQuiet?.('playbook:jumpToInsertedClause (2)', e);
         try{ mark.appendChild(range.extractContents()); range.insertNode(mark); }
-        catch(e2){ ok=false; }
+        catch(e2){ globalThis.hatiQuiet?.('playbook:jumpToInsertedClause (3)', e2); ok=false; }
       }
       if(ok){
-        try{ mark.scrollIntoView({behavior:'smooth', block:'center'}); }catch(e){ mark.scrollIntoView(); }
+        try{ mark.scrollIntoView({behavior:'smooth', block:'center'}); }catch(e){ globalThis.hatiQuiet?.('playbook:jumpToInsertedClause (4)', e); mark.scrollIntoView(); }
         setTimeout(()=>_clauseFlashClear(canvas), 2600);
         return true;
       }

@@ -45,7 +45,7 @@ const check = (name, pass, detail) => {
   /* the first contract is a confidential deal only the admin is named on */
   let cnSet = 'not set';
   try { const me = await W.admin.json('/api/bootstrap'); const adminId = String((me && me.user && me.user.id) || '');
-    await W.admin.json('/api/contracts/MK-F0/code-name', { method: 'PUT', body: { code: 'FALCON', people: [adminId] } }); cnSet = 'set'; }
+    await W.admin.json('/api/contracts/MK-F0/code-name', { method: 'PUT', body: { code: 'FALCON', ids: [adminId] } }); cnSet = 'set'; }
   catch (e) { cnSet = String(e && e.message).slice(0, 160); }
   console.log('code name: ' + cnSet);
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });

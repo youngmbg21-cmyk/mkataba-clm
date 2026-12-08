@@ -763,7 +763,7 @@ function _richEditAroundBlocks(root, units, newText){
 
 function richFromTextEdit(html, newText){
   let root;
-  try{ root=_parseInert(sanitizeRich(html)); }catch(e){ return null; }
+  try{ root=_parseInert(sanitizeRich(html)); }catch(e){ globalThis.hatiQuiet?.('richdoc:richFromTextEdit', e); return null; }
   const units=_lineUnits(root);
   /* A TABLE IS NOT REWRITTEN, AND IT IS NOT THROWN AWAY EITHER.
      This returned null on any opaque block and left the whole clause to the
@@ -1329,11 +1329,11 @@ function richBarShape(k){
    so a host can tell the difference rather than guess. */
 function richBarPress(k){
   if (k === 'clear'){
-    try{ document.execCommand('removeFormat'); }catch(e){}
+    try{ document.execCommand('removeFormat'); }catch(e){ globalThis.hatiQuiet?.('richdoc:richBarPress (1)', e);}
     return true;
   }
   if (k === 'quote'){
-    try{ document.execCommand('formatBlock', false, 'blockquote'); }catch(e){}
+    try{ document.execCommand('formatBlock', false, 'blockquote'); }catch(e){ globalThis.hatiQuiet?.('richdoc:richBarPress (2)', e);}
     return true;
   }
   if (k === 'insertUnorderedList' || k === 'insertOrderedList'
@@ -1341,14 +1341,14 @@ function richBarPress(k){
     /* THE CONTRACT'S OWN LANGUAGE FIRST — see richBarShape. It answers false
        where there is no paragraph to act on, and only then does the browser's
        own list-building run, which is exactly what this bar did before. */
-    try{ if (richBarShape(k)) return true; }catch(e){}
-    try{ document.execCommand(k); }catch(e){}
+    try{ if (richBarShape(k)) return true; }catch(e){ globalThis.hatiQuiet?.('richdoc:richBarPress (3)', e);}
+    try{ document.execCommand(k); }catch(e){ globalThis.hatiQuiet?.('richdoc:richBarPress (4)', e);}
     return true;
   }
   if (k === 'bold' || k === 'italic' || k === 'underline' || k === 'strikeThrough'){
     /* An engine without execCommand still has the keyboard — the same fallback
        the panel's bar has carried since it was written. */
-    try{ document.execCommand(k); }catch(e){}
+    try{ document.execCommand(k); }catch(e){ globalThis.hatiQuiet?.('richdoc:richBarPress (5)', e);}
     return true;
   }
   return false;
@@ -1368,7 +1368,7 @@ function richMarkSelection(cls, opts){
   const span = r.startContainer.ownerDocument.createElement('span');
   span.className = cls;
   try{ r.surroundContents(span); }
-  catch(e){ span.appendChild(r.extractContents()); r.insertNode(span); }
+  catch(e){ globalThis.hatiQuiet?.('richdoc:richMarkSelection', e); span.appendChild(r.extractContents()); r.insertNode(span); }
   /* A size inside a size, or an ink inside an ink, leaves the inner one winning
      over the choice just made. Same family only: a highlight inside a colour is
      two different facts and both stand. */

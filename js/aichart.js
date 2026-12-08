@@ -66,7 +66,7 @@ function aiChartLib(){
 const AI_CHARTS = new Map();
 function aiChartDestroy(key){
   const ch = AI_CHARTS.get(key);
-  if (ch){ try{ ch.destroy(); }catch(_){} AI_CHARTS.delete(key); }
+  if (ch){ try{ ch.destroy(); }catch(_){ globalThis.hatiQuiet?.('aichart:aiChartDestroy', _);} AI_CHARTS.delete(key); }
 }
 function aiChartDestroyAll(){
   for (const key of Array.from(AI_CHARTS.keys())) aiChartDestroy(key);
@@ -113,7 +113,7 @@ function _acMonthsAhead(n){
 /* Chart.js parses colour strings itself, so a CSS var() reference is opaque to
    it — the tokens are resolved to concrete values here, re-read on every chart
    build (aiChartHtml) so a theme toggle repaints the next chart correctly. */
-const _acVar = (n, fb) => { try{ const v = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return v || fb; }catch(e){ return fb; } };
+const _acVar = (n, fb) => { try{ const v = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return v || fb; }catch(e){ globalThis.hatiQuiet?.('aichart:_acVar', e); return fb; } };
 let AC_INK = '#475569', AC_MUTED = '#94a3b8', AC_ACCENT = '#0d9488', AC_GOOD = '#10b981', AC_WARN = '#f59e0b', AC_BAD = '#f43f5e';
 const _acGrid = { color: 'rgba(38,55,74,.08)' };
 /* ---- THE CHARTS SPEAK THE PLATFORM'S OWN TYPEFACE ---- (25 Aug 2026)
@@ -310,7 +310,7 @@ const AI_CHART_RECIPES = {
     if (!ids.length) return null;
     const cs = _acContracts();
     const count = ids.map(id => cs.filter(c => c.folder === id).length);
-    const value = ids.map(id => cs.filter(c => c.folder === id).reduce((s, c) => s + _acVal(c), 0));
+    const value = ids.map(id => cs.filter(c => c.folder === id).reduce((s, c) => fxPlus(s, _acVal(c)), 0));
     if (!count.some(Boolean)) return null;
     const cfg = _acConfig('bar', { labels: ids.map(id => F[id].name), datasets: [
       { type: 'bar', label: _acT('ch_s_contracts','Contracts'), data: count, backgroundColor: AC_ACCENT, borderRadius: 0, yAxisID: 'y' },
@@ -404,7 +404,7 @@ const AI_SERIES = {
   'contracts.expiring':  { get label(){ return _acT('ch_s_contracts_expiring','Contracts expiring'); },     unit: 'count',
     at: (cs, k) => cs.filter(c => String(_acExpiry(c) || '').slice(0, 7) === k).length },
   'value.expiring':      { get label(){ return _acT('ch_s_value_expiring','Value expiring'); },         unit: 'money',
-    at: (cs, k) => cs.filter(c => String(_acExpiry(c) || '').slice(0, 7) === k).reduce((s, c) => s + _acVal(c), 0) },
+    at: (cs, k) => cs.filter(c => String(_acExpiry(c) || '').slice(0, 7) === k).reduce((s, c) => fxPlus(s, _acVal(c)), 0) },
   'renewals.due':        { get label(){ return _acT('ch_s_renewal_decisions_due','Renewal decisions due'); },  unit: 'count',
     /* Its own label is "Renewal decisions due", so an answered renewal is not
        one of them. Guarded because this file is also loaded on stages that
@@ -434,10 +434,10 @@ function aiDynamicSeries(){
   }
   const out = {};
   for (const [name] of [...by.entries()].sort((a, b) =>
-    b[1].reduce((s, c) => s + _acVal(c), 0) - a[1].reduce((s, c) => s + _acVal(c), 0)).slice(0, 12)){
+    b[1].reduce((s, c) => fxPlus(s, _acVal(c)), 0) - a[1].reduce((s, c) => fxPlus(s, _acVal(c)), 0)).slice(0, 12)){
     out['counterparty.' + aiSeriesSlug(name)] = { label: name + ' — value expiring', unit: 'money',
       at: (cs, k) => cs.filter(c => (c.counterparty || '').trim() === name
-        && String(_acExpiry(c) || '').slice(0, 7) === k).reduce((s, c) => s + _acVal(c), 0) };
+        && String(_acExpiry(c) || '').slice(0, 7) === k).reduce((s, c) => fxPlus(s, _acVal(c)), 0) };
   }
   return out;
 }
@@ -563,7 +563,7 @@ function aiExtractCharts(src, msgIdx, ask){
     const key = `aichart-${msgIdx}-${blocks.length}`;
     let spec = null, error = null;
     try{ spec = JSON.parse(String(body).trim()); }
-    catch(e){ error = 'That chart block was not readable.'; }
+    catch(e){ globalThis.hatiQuiet?.('aichart:take', e); error = 'That chart block was not readable.'; }
     /* THE SHAPE THE READER NAMED IS APPLIED HERE, at the one place a spec is
        born, so block.spec is the honoured spec and everything downstream — the
        card, the canvas, the CSV behind it — reads one truth. */
@@ -703,7 +703,7 @@ function aiChartWireActions(){
         if (!blob) throw new Error('no image');
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         say(_acT('ch_copied', 'Chart copied — paste it into your slide or document.'));
-      }catch(_){
+      }catch(_){ globalThis.hatiQuiet?.('aichart:aiChartWireActions', _);
         // Not every browser lets a page write an image to the clipboard
         // (Firefox behind a flag, older Safari). The nearest thing: a PNG.
         _acDownloadCanvas(cv, `hati-chart-${key}.png`);
@@ -804,7 +804,7 @@ const AC_BD_MEASURE_LABEL = { value: 'Contract value', count: 'Contracts' };
    FOLDERS, no contractRisk); [] and all-zero are handled by the caller. */
 function _acBreakdownRows(group, measure){
   const val = measure === 'value'
-    ? (cs => cs.reduce((s, c) => s + _acVal(c), 0))
+    ? (cs => cs.reduce((s, c) => fxPlus(s, _acVal(c)), 0))
     : (cs => cs.length);
   if (group === 'stream'){
     const F = (typeof window.FOLDERS === 'object' && FOLDERS) || {};
@@ -825,7 +825,7 @@ function _acBreakdownRows(group, measure){
       .filter(r => r.value > 0).sort((a, b) => b.value - a.value);
     if (rows.length <= AC_BD_TOPN) return rows;
     const top = rows.slice(0, AC_BD_TOPN);
-    const rest = rows.slice(AC_BD_TOPN).reduce((s, r) => s + r.value, 0);
+    const rest = rows.slice(AC_BD_TOPN).reduce((s, r) => fxPlus(s, r.value), 0);
     if (rest) top.push({ get label(){ return _acT('ch_s_other_slice','Other'); }, value: rest });
     return top;
   }
@@ -867,7 +867,7 @@ function aiBreakdownConfig(spec){
   if (!AC_BD_SHAPES.includes(shape))
     return { error: `A breakdown needs "shape" to be one of: ${AC_BD_SHAPES.join(', ')}.` };
   let rows = null;
-  try{ rows = _acBreakdownRows(group, measure); }catch(e){ rows = null; }
+  try{ rows = _acBreakdownRows(group, measure); }catch(e){ globalThis.hatiQuiet?.('aichart:aiBreakdownConfig', e); rows = null; }
   if (!rows || !rows.length) return { empty: true };
   const round = shape === 'pie' || shape === 'doughnut';
   /* A ZERO IS A SLICE OF NOTHING AND A BAR OF SOMETHING. On a pie an empty
@@ -989,7 +989,7 @@ function aiChartHtml(block){
   const recipe = AI_CHART_RECIPES[kind];
   if (!recipe) return aiChartNote(`“${kind}” is not a chart HaTi knows how to draw.`);
   let cfg = null;
-  try{ cfg = recipe(); }catch(e){ cfg = null; }
+  try{ cfg = recipe(); }catch(e){ globalThis.hatiQuiet?.('aichart:aiChartHtml', e); cfg = null; }
   if (!cfg) return aiChartNote(_acT('ac_no_data','There is no data in your portfolio for that chart yet.'));
   block.config = cfg;
   return aiChartCard(title, `<div class="ai-chart-canvas"><canvas></canvas></div>`, block.key);
@@ -1001,7 +1001,7 @@ async function aiHydrateCharts(blocks){
   if (!live.length) return;
   let Chart;
   try{ Chart = await aiChartLib(); }
-  catch(e){
+  catch(e){ globalThis.hatiQuiet?.('aichart:aiHydrateCharts (1)', e);
     for (const b of live){
       const host = document.getElementById(b.key);
       /* NOT "no internet" ANY MORE (26 Aug 2026). The library is served by
@@ -1019,7 +1019,7 @@ async function aiHydrateCharts(blocks){
     if (!canvas) continue;
     aiChartDestroy(b.key);
     try{ AI_CHARTS.set(b.key, new Chart(canvas.getContext('2d'), b.config)); }
-    catch(e){ host.innerHTML = aiChartNote(_acT('ac_not_drawn','That chart could not be drawn.')); }
+    catch(e){ globalThis.hatiQuiet?.('aichart:aiHydrateCharts (2)', e); host.innerHTML = aiChartNote(_acT('ac_not_drawn','That chart could not be drawn.')); }
   }
 }
 

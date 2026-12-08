@@ -76,9 +76,9 @@ function cohortSet(){
     if(typeof regNarrowed!=='function' || !regNarrowed()) return [];
     if(typeof regFiltered!=='function') return [];
     return (regFiltered()||[]).filter(Boolean);
-  }catch(_){ return []; }
+  }catch(_){ globalThis.hatiQuiet?.('cohort:cohortSet', _); return []; }
 }
-function _cohortN(){ try{ return cohortSet().length; }catch(_){ return 0; } }
+function _cohortN(){ try{ return cohortSet().length; }catch(_){ globalThis.hatiQuiet?.('cohort:_cohortN', _); return 0; } }
 const _coEsc = s => String(s==null?'':s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
 /* ---- THE BUTTON AND ITS MENU ----
@@ -251,7 +251,7 @@ async function cohortAmendRun(list, says){
     if(r && r.error) return { ok:false, why:String(r.error) };
     return { ok:true };
   }, { onProgress });
-  try{ if(typeof flushSaves==='function') await flushSaves(); }catch(_){}
+  try{ if(typeof flushSaves==='function') await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('cohort:cohortAmendRun', _);}
   cohortReport(title, rep, i18t('co_h_amend_after'));
   if(typeof regRepaint==='function') regRepaint();
 }
@@ -294,10 +294,10 @@ async function cohortAskDocRun(list, desc, due){
       const m = await obligationChase(c.id, r.o.id, { confirm:false, quiet:true });
       if(m && (m.sent || m.outbox)) mailed++;
       else nowhere++;
-    }catch(_){ nowhere++; }
+    }catch(_){ globalThis.hatiQuiet?.('cohort:cohortAskDocRun (1)', _); nowhere++; }
     return { ok:true };
   }, { onProgress });
-  try{ if(typeof flushSaves==='function') await flushSaves(); }catch(_){}
+  try{ if(typeof flushSaves==='function') await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('cohort:cohortAskDocRun (2)', _);}
   cohortReport(title, rep, i18t('co_h_askdoc_mail',{ sent:mailed, none:nowhere }));
   if(typeof obligationSurfacesChanged==='function') obligationSurfacesChanged();
   if(typeof regRepaint==='function') regRepaint();
@@ -312,18 +312,18 @@ async function cohortAskDocRun(list, desc, due){
    MONEY OBEYS `canViewValues` — a reader who is not shown figures gets a pack
    with no figures in it, not a pack of dashes. */
 function cohortPackRow(c){
-  const g = (n,f) => { try{ return (typeof window[n]==='function') ? window[n](c) : f; }catch(_){ return f; } };
+  const g = (n,f) => { try{ return (typeof window[n]==='function') ? window[n](c) : f; }catch(_){ globalThis.hatiQuiet?.('cohort:g', _); return f; } };
   const money = (typeof canViewValues!=='function') || canViewValues();
   const docs = (typeof contractDocuments==='function') ? contractDocuments(c) : [];
   const obs = (c.obligations||[]).filter(Boolean);
-  const open = obs.filter(o=>{ try{ return obState(o)!=='done'; }catch(_){ return o.status!=='done'; } });
+  const open = obs.filter(o=>{ try{ return obState(o)!=='done'; }catch(_){ globalThis.hatiQuiet?.('cohort:cohortPackRow (1)', _); return o.status!=='done'; } });
   /* late now: held back by an earlier step, or its deal on hold, is not (obligationLateOf; owner, 30 Nov 2026) */
-  const overdue = obs.filter(o=>{ try{ return (typeof obligationLateOf==='function') ? obligationLateOf(o,c) : obState(o)==='overdue'; }catch(_){ return false; } });
+  const overdue = obs.filter(o=>{ try{ return (typeof obligationLateOf==='function') ? obligationLateOf(o,c) : obState(o)==='overdue'; }catch(_){ globalThis.hatiQuiet?.('cohort:cohortPackRow (2)', _); return false; } });
   /* READS `c.changes` RAW. negoOpenPoints would initialise a negotiation on a
      contract that has never had one — READING MUST NOT WRITE. */
   const openAsks = (c.changes||[]).filter(ch=>ch && !['accepted','rejected','withdrawn','superseded'].includes(ch.status)).length;
   let assur = '';
-  try{ const a = (typeof contractAssurance==='function') ? contractAssurance(c) : null; assur = (a && (a.label || a.rung)) || ''; }catch(_){ assur=''; }
+  try{ const a = (typeof contractAssurance==='function') ? contractAssurance(c) : null; assur = (a && (a.label || a.rung)) || ''; }catch(_){ globalThis.hatiQuiet?.('cohort:cohortPackRow (3)', _); assur=''; }
   return {
     id: c.id, ref: (window.contractRef?contractRef(c):c.id), name: c.name||'', who: c.counterparty||'',
     stream: (typeof regStreamName==='function') ? regStreamName(c) : (c.folder||''),
@@ -343,7 +343,7 @@ function cohortPackRow(c){
    reader's language mid-sentence; the raw ISO is the fallback, never a guess. */
 function _coDay(d){
   const s0 = String(d||'').slice(0,10); if(!s0) return '';
-  try{ return (typeof fmtDocDate==='function' ? (fmtDocDate(s0)||s0) : s0); }catch(_){ return s0; }
+  try{ return (typeof fmtDocDate==='function' ? (fmtDocDate(s0)||s0) : s0); }catch(_){ globalThis.hatiQuiet?.('cohort:_coDay', _); return s0; }
 }
 function cohortPackData(list){
   const rows = list.map(cohortPackRow);
@@ -356,7 +356,7 @@ function cohortPackData(list){
          — a real number, not a failure — so the test is `!missing`. Counting
          only the converted ones read every home-currency agreement as zero,
          which is how this line first printed "0 KES" over sixty-two million. */
-      list.forEach(c=>{ const h = (typeof fxCounted==='function') ? fxCounted(c) : fxHome(c); if(h && !h.missing) sum += (h.v||0); });
+      list.forEach(c=>{ const h = (typeof fxCounted==='function') ? fxCounted(c) : fxHome(c); if(h && !h.missing) sum = fxPlus(sum, (h.v||0)); });
       total = sum;
       code = (typeof fxHomeCode==='function' ? fxHomeCode() : '') || '';
       /* fxMissing answers a MAP of currency code -> how many, not a count. */
@@ -365,7 +365,7 @@ function cohortPackData(list){
         left = Object.keys(m).reduce((n,k)=>n+(m[k]||0),0);
       }
     }
-  }catch(_){ total=null; }
+  }catch(_){ globalThis.hatiQuiet?.('cohort:cohortPackData', _); total=null; }
   return { rows, total, left, code, when:_coDay((typeof isoDay==='function'?isoDay(new Date()):new Date().toISOString().slice(0,10))) };
 }
 const COHORT_PACK_TONE = { lapsed:'#b0453c', missing:'#b0453c', soon:'#9a6b12', held:'#3f6f5e' };
@@ -392,7 +392,7 @@ function cohortPackHtml(d){
       </table>
       <p style="margin:9px 0 0;font-size:12px;line-height:1.6"><span style="color:#5F6D6B">Documents they must hold &nbsp;</span>${docLine(r)}</p>
     </section>`).join('');
-  const num = n => { try{ return Number(n).toLocaleString(typeof jxLocale==='function'?jxLocale():undefined); }catch(_){ return String(n); } };
+  const num = n => { try{ return Number(n).toLocaleString(typeof jxLocale==='function'?jxLocale():undefined); }catch(_){ globalThis.hatiQuiet?.('cohort:num', _); return String(n); } };
   const totalLine = (d.total!=null)
     ? `<p style="margin:4px 0 0;font-size:13px;color:#1B2A28">On paper: <b>${d.code?e(d.code)+' ':''}${e(num(d.total))}</b>${d.left?` <span style="color:#9a6b12">&middot; ${d.left} left out, no rate on file</span>`:''}</p>`
     : '';
@@ -411,12 +411,12 @@ function cohortPackHtml(d){
     </div></body></html>`;
 }
 function cohortPack(list){
-  let w=null; try{ w=window.open('','_blank'); }catch(_){ w=null; }
+  let w=null; try{ w=window.open('','_blank'); }catch(_){ globalThis.hatiQuiet?.('cohort:cohortPack (1)', _); w=null; }
   if(!w){ toast(i18t('co_h_popup'),'err'); return false; }
   let html='';
   try{ html = cohortPackHtml(cohortPackData(list)); }
-  catch(e){ html = `<!doctype html><body style="font:15px Arial;padding:40px;color:#374151">${_coEsc(i18t('co_h_pack_failed'))}</body>`; }
-  try{ w.document.open(); w.document.write(html); w.document.close(); }catch(_){}
+  catch(e){ globalThis.hatiQuiet?.('cohort:cohortPack (2)', e); html = `<!doctype html><body style="font:15px Arial;padding:40px;color:#374151">${_coEsc(i18t('co_h_pack_failed'))}</body>`; }
+  try{ w.document.open(); w.document.write(html); w.document.close(); }catch(_){ globalThis.hatiQuiet?.('cohort:cohortPack (3)', _);}
   return true;
 }
 
@@ -426,4 +426,4 @@ Object.assign(window,{COHORT_WAVE,COHORT_ACTS,COHORT_PACK_TONE,cohortSet,cohortB
   cohortCloseMenu,cohortWire,cohortRun,cohortStop,cohortAct,cohortAmendAsk,cohortAmendRun,
   cohortAskDocAsk,cohortAskDocRun,cohortPack,cohortPackData,cohortPackHtml,cohortPackRow,
   cohortProgressOpen,cohortReport,_coDay});
-try{ cohortWire(); }catch(_){}
+try{ cohortWire(); }catch(_){ globalThis.hatiQuiet?.('cohort:load', _);}

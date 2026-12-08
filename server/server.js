@@ -5,13 +5,19 @@
    Run:  npm install && npm start   (http://localhost:3000)
    ============================================================ */
 const express = require('express');
+/* RULE 10 (security round 2, 7 Dec 2026): NO ERROR IS SWALLOWED SILENTLY. Where a catch carries on (a fallback, a
+   best-effort clean-up, a side record beside the main write) it says so through ONE writer, hatiQuiet — the place, a
+   reference, the error's kind, never contract words or a person (E13). Required FIRST, before anything that can catch;
+   it also sits on globalThis for the js/ files this server loads. A failure the person must hear about still goes
+   through srvFailLog and a fixed sentence (Rule 9). The lint rule hati/no-silent-catch holds every catch to it. */
+const { hatiQuiet } = require('../js/quiet.js');
 /* The market this workspace operates in — its law, its money, the statute a
    signature rests on. Required from js/jurisdiction.js rather than restated
    here: a second copy would drift from the browser's the first time either
    moved, and the two would then describe different markets to the same model. */
 const { jxPack, JX_DEFAULT, JURISDICTIONS,
   fxSetRatesReader, fxSetHomeReader, fxSetPrivateReader, fxHome, fxCounted, fxAmendSetsValue, fxPrivate, fxMissing, contractCurrency,
-  fxIsPay, payClean } = require('../js/jurisdiction.js');
+  fxIsPay, payClean, moneyPlus, moneyTimes, fxPlus, fxCmp } = require('../js/jurisdiction.js');
 /* An NDA's two facts — who keeps it secret, and until when — one shape on
    both hosts (owner picked "The tail on the life line", 17 Oct 2026) */
 const { ndaClean, ndaFacts } = require('../js/nda.js');
@@ -96,7 +102,7 @@ const langForEmail = (email, fallback) => {
     const row = db.prepare('SELECT lang FROM users WHERE LOWER(email)=?')
       .get(String(email || '').trim().toLowerCase());
     if (row && row.lang && I18N_STRINGS[row.lang]) return row.lang;
-  } catch (e) {}
+  } catch (e) { hatiQuiet('server:langForEmail', e);}
   return (fallback && I18N_STRINGS[fallback]) ? fallback : I18N_DEFAULT;
 };
 const tFor = (lang, key, vars) => {
@@ -122,26 +128,9 @@ const fs = require('fs');
 const zlib = require('zlib');
 const { DatabaseSync } = require('node:sqlite');
 
-// E8-T4: minimal ZIP writer (deflate) using only built-ins — no new deps.
-const CRC_TABLE = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
-function crc32(buf) { let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
-function makeZip(files) { // files: [{name, data:Buffer}]
-  const chunks = [], central = []; let offset = 0;
-  const u16 = n => { const b = Buffer.alloc(2); b.writeUInt16LE(n >>> 0); return b; };
-  const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
-  for (const f of files) {
-    const name = Buffer.from(f.name, 'utf8');
-    const comp = zlib.deflateRawSync(f.data);
-    const crc = crc32(f.data);
-    const local = Buffer.concat([u32(0x04034b50), u16(20), u16(0), u16(8), u16(0), u16(0), u32(crc), u32(comp.length), u32(f.data.length), u16(name.length), u16(0), name, comp]);
-    chunks.push(local);
-    central.push(Buffer.concat([u32(0x02014b50), u16(20), u16(20), u16(0), u16(8), u16(0), u16(0), u32(crc), u32(comp.length), u32(f.data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset), name]));
-    offset += local.length;
-  }
-  const cd = Buffer.concat(central);
-  const end = Buffer.concat([u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cd.length), u32(offset), u16(0)]);
-  return Buffer.concat([...chunks, cd, end]);
-}
+// E8-T4: minimal ZIP writer (deflate) using only built-ins — no new deps. It lives in server/heavy.js now (Rule 15,
+// security round 2): the export builds its ZIP on the worker thread there, off the request line.
+const heavyWork = require('./heavy.js');
 
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.HATI_DATA || path.join(__dirname, 'data');
@@ -158,8 +147,119 @@ const db = new DatabaseSync(path.join(DATA_DIR, 'hati.db'));
    responsive under that contention rather than stalling. A small retry wrapper
    (txnRetry, below) covers the multi-statement public write paths as a belt to
    this braces. */
-try { db.exec('PRAGMA busy_timeout = 5000'); } catch (_) {}
-try { db.exec('PRAGMA journal_mode = WAL'); } catch (_) {}
+try { db.exec('PRAGMA busy_timeout = 5000'); } catch (_) { hatiQuiet('server:load (1)', _);}
+try { db.exec('PRAGMA journal_mode = WAL'); } catch (_) { hatiQuiet('server:load (2)', _);}
+/* WHAT IS DELETED OR REPLACED IS WIPED, NOT LEFT IN A FREE PAGE (security round 2, E11 + E2, 7 Dec 2026): a secret
+   sealed on start, or a file deleted, would otherwise stay readable in the database file's unused space. */
+try { db.exec('PRAGMA secure_delete = ON'); } catch (_) { hatiQuiet('server:load (3)', _);}
+
+/* ---------- SECRETS AND FILES ARE SEALED AT REST (security round 2, E11 "Secrets" + E2 "Encryption", 7 Dec 2026) ----
+   ONE master key, from the host's secret store: HATI_SECRET_KEY (at least 32 characters; on Render a secret
+   variable, sync:false). Every stored secret — the AI key, the mail key, webhook signing secrets, two-step (TOTP)
+   secrets, pending or on — and every stored file's bytes (files, intake_files) is sealed with AES-256-GCM: a fresh
+   12-byte nonce each time, the 16-byte tag checked on opening, and the ROW IT BELONGS TO bound in as associated data
+   ("users.totp_secret:<id>"), so a sealed value moved onto another row does not open there. A value is opened only
+   where it is used (signing a delivery, checking a code, calling the provider, serving a file) and never sent to a
+   browser in either form. A value that does not open — changed, moved, sealed under a key this server does not
+   hold, or planted unsealed after start — is REFUSED (treated as absent, said once in the log), never used.
+   MISSING VARIABLE (the decision, written down in SECURITY.md): the server does NOT fall back to plain text. It makes
+   a random key once in a key file OUTSIDE the database (HATI_SECRET_KEY_FILE, else <HATI_DATA>/hati-secret.key,
+   mode 0600) and says loudly on every start that the key belongs in the host's secret store. The database file
+   alone (a copy, a backup, a leaked export of it) then holds no readable secret. When HATI_SECRET_KEY is set later,
+   that file's key is read as an OLDER key and everything is moved to the host's key on that start.
+   CHANGING THE KEY: start with the new HATI_SECRET_KEY and the old one in HATI_SECRET_KEY_PREVIOUS; every sealed
+   value is opened with the old and sealed again with the new on that start. A key shorter than 32 characters
+   stops the server with a sentence saying so — never a silently weak key. */
+const SECRET_MIN_CHARS = 32;
+const SECRET_PREFIX = 'enc:v1:';
+const SECRET_FILE_MAGIC = Buffer.from('HSE1', 'latin1');
+const secretKeyFrom = raw => Buffer.from(crypto.hkdfSync('sha256', Buffer.from(String(raw), 'utf8'),
+  Buffer.from('hati-secret-store', 'utf8'), Buffer.from('aes-256-gcm v1', 'utf8'), 32));
+const SECRET_KEYS = (() => {
+  const stop = name => { console.error(`[secrets] ${name} must be at least ${SECRET_MIN_CHARS} characters long — HaTi will not seal its secrets with a weak key. Set a long random value (for example: openssl rand -hex 32).`); process.exit(1); };
+  const env = String(process.env.HATI_SECRET_KEY || '').trim();
+  const prev = String(process.env.HATI_SECRET_KEY_PREVIOUS || '').trim();
+  if (env && env.length < SECRET_MIN_CHARS) stop('HATI_SECRET_KEY');
+  if (prev && prev.length < SECRET_MIN_CHARS) stop('HATI_SECRET_KEY_PREVIOUS');
+  const file = process.env.HATI_SECRET_KEY_FILE || path.join(DATA_DIR, 'hati-secret.key');
+  const readFile = () => { try { return fs.readFileSync(file, 'utf8').trim(); } catch (_) { hatiQuiet('server:readFile', _); return ''; } };
+  let fileRaw = readFile();
+  if (!env && !fileRaw) {
+    try { fs.writeFileSync(file, crypto.randomBytes(32).toString('hex') + '\n', { mode: 0o600, flag: 'wx' }); } catch (_) { hatiQuiet('server:load (4)', _); /* made by a second start at the same moment: read below */ }
+    fileRaw = readFile();
+    if (!fileRaw) { console.error('[secrets] HATI_SECRET_KEY is not set and the key file ' + file + ' could not be made — HaTi will not keep secrets in plain text, so it stops here.'); process.exit(1); }
+  }
+  if (fileRaw && fileRaw.length < SECRET_MIN_CHARS) stop('The key in ' + file);
+  if (fileRaw) { try { if (fs.statSync(file).mode & 0o077) fs.chmodSync(file, 0o600); } catch (_) { hatiQuiet('server:load (5)', _); /* a read-only mount: said below */ } }
+  if (!env) console.warn('[secrets] HATI_SECRET_KEY is not set: secrets and files are sealed with the key file ' + file
+    + ' (outside the database, readable by this server only). Move that key into the host\'s secret store as HATI_SECRET_KEY;'
+    + ' on the next start everything is moved over and the file may be deleted.');
+  else if (fileRaw) console.warn('[secrets] HATI_SECRET_KEY is set; the old key file ' + file + ' is read only to move what it sealed. Delete it once this start has finished.');
+  const older = [prev, env ? fileRaw : ''].filter(Boolean).map(secretKeyFrom);
+  return { current: secretKeyFrom(env || fileRaw), older, source: env ? 'env' : 'file' };
+})();
+/* iv(12) | tag(16) | ciphertext, under the current key, bound to `ctx` — ONE format, written once in server/heavy.js,
+   because the heavy-work thread seals the Mailroom's documents too (Rule 15) */
+const secretSealBytes = (buf, ctx) => heavyWork.sealWith(SECRET_KEYS.current, buf, ctx);
+/* → { buf, old } (old: opened only by an older key, so it is sealed again on start), or null when it does not open */
+const secretOpenBytes = (packed, ctx) => heavyWork.openWith([SECRET_KEYS.current, ...SECRET_KEYS.older], packed, ctx);
+/* the heavy-work thread is given the same keys, so what it seals opens here and what is sealed here opens there */
+heavyWork.heavySetup({ keys: [SECRET_KEYS.current, ...SECRET_KEYS.older], fileMagic: SECRET_FILE_MAGIC.toString('latin1'),
+  dbPath: path.join(DATA_DIR, 'hati.db') });
+/* said once per place a sitting, never with the value */
+const _secretSaid = new Set();
+function secretRefused(ctx, why) {
+  const k = ctx + '|' + why;
+  if (_secretSaid.has(k)) return;
+  _secretSaid.add(k);
+  console.error(`[secrets] refused ${ctx}: ${why} — it is treated as absent and never used.`);
+}
+const secretIsSealed = v => typeof v === 'string' && v.startsWith(SECRET_PREFIX);
+/* a text secret: '' stays '' (nothing to keep) */
+const secretSeal = (plain, ctx) => {
+  const s = plain == null ? '' : String(plain);
+  return s ? SECRET_PREFIX + secretSealBytes(Buffer.from(s, 'utf8'), ctx).toString('base64') : '';
+};
+/* → the plain text; '' where nothing is stored; null where something is stored that does not open (refused) */
+function secretOpen(stored, ctx) {
+  if (stored == null || stored === '') return '';
+  if (!secretIsSealed(stored)) { secretRefused(ctx, 'stored unsealed'); return null; }
+  const r = secretOpenBytes(Buffer.from(stored.slice(SECRET_PREFIX.length), 'base64'), ctx);
+  if (!r) { secretRefused(ctx, 'it does not open with this server\'s key (changed, moved or sealed under another key)'); return null; }
+  return r.buf.toString('utf8');
+}
+/* a stored file: HSE1 | iv | tag | ciphertext, as a BLOB */
+const fileSealBytes = (buf, ctx) => Buffer.concat([SECRET_FILE_MAGIC, secretSealBytes(buf, ctx)]);
+const fileIsSealed = v => Buffer.isBuffer(v) || v instanceof Uint8Array
+  ? Buffer.from(v.buffer, v.byteOffset, v.byteLength).subarray(0, 4).equals(SECRET_FILE_MAGIC) : false;
+/* → { buf, old } or null (refused, said) */
+function fileOpenBytes(stored, ctx) {
+  if (!fileIsSealed(stored)) { secretRefused(ctx, 'stored unsealed'); return null; }
+  const b = Buffer.from(stored.buffer, stored.byteOffset, stored.byteLength);
+  const r = secretOpenBytes(b.subarray(4), ctx);
+  if (!r) secretRefused(ctx, 'it does not open with this server\'s key (changed, moved or sealed under another key)');
+  return r;
+}
+/* the files table keeps a data: URL; sealed, it is the URL's bytes */
+const FILE_CTX = id => 'files.data:' + id;
+const INTAKE_FILE_CTX = id => 'intake_files.data:' + id;
+const fileDataSeal = (id, dataUrl) => fileSealBytes(Buffer.from(String(dataUrl), 'utf8'), FILE_CTX(id));
+const fileDataOpen = row => { if (!row) return null; const r = fileOpenBytes(row.data, FILE_CTX(row.id)); return r ? r.buf.toString('utf8') : null; };
+/* THE ONE WRITER of a stored file on the request line. The Mailroom's documents are sealed the same way (FILE_CTX, the
+   one format in server/heavy.js) and written on the heavy-work thread (mailroomWrite, Rule 15). */
+const fileInsert = (id, name, mime, dataUrl, at) => db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
+  .run(id, name, mime, fileDataSeal(id, dataUrl), at);
+/* the settings rows that are secrets (getSetting/setSetting seal and open them) */
+const SECRET_SETTINGS = new Set(['aiKey', 'mailKey']);
+/* the settings rows that are an OBJECT holding a secret beside parts that are not: only the named fields are sealed
+   (Deep Check of round 2, E11: the phone-alert key pair's private half, `pushVapid.priv`, was kept in plain; its public
+   half is handed to every browser and stays readable). A field that does not open reads as null — refused, said, and
+   never used nor replaced by its reader. */
+const SECRET_SETTING_FIELDS = { pushVapid: ['priv'] };
+const SECRET_FIELD_CTX = (k, f) => 'settings:' + k + '.' + f;
+const TOTP_SECRET_CTX = id => 'users.totp_secret:' + id;
+const TOTP_PENDING_CTX = id => 'users.totp_pending:' + id;
+const WEBHOOK_SECRET_CTX = id => 'webhooks.secret:' + id;
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, json TEXT NOT NULL);
@@ -202,6 +302,22 @@ db.exec(`
   -- EVERY REFUSED MAILROOM POST IS WRITTEN DOWN (Rule 12): when, why (wrong key, bad signature, old time stamp…)
   -- and the caller's address. Never the key or the body. Kept 90 days.
   CREATE TABLE IF NOT EXISTS mailroom_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, why TEXT NOT NULL, ip TEXT);
+  -- A SIGNED MAILROOM POST IS TAKEN ONCE (Rules 12/13, security round 2, 8 Dec 2026): a hash of each accepted signature
+  -- (never the signature) and the Unix second its time stamp runs out. The same signature again is a replay, refused.
+  -- Kept here, not in memory, so a restart forgets nothing; rows past their time are swept.
+  CREATE TABLE IF NOT EXISTS mailroom_signatures (sig_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+  -- THE STORED JOB QUEUE (security round 2, Rules 14 and 15, 7 Dec 2026): work that arrives (an email at the Mailroom)
+  -- or leaves (a webhook delivery) is SAVED here first and done from here, so a failure part-way or a restart loses
+  -- nothing. queued → running → done, or back to queued with a later next_at (a retry), or failed once its tries are
+  -- spent (the admin's list, GET /api/jobs). about: plain words for the list. error: a fixed sentence and a reference,
+  -- never a library's words. What a job carries (an email, kept sealed as files are) is in job_payloads, beside the row,
+  -- so a job's row changes without rewriting thirty megabytes; dropped once the job is done.
+  CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, kind TEXT NOT NULL, status TEXT NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0, max_tries INTEGER NOT NULL DEFAULT 1, next_at TEXT NOT NULL,
+    about TEXT, lane TEXT, result TEXT, error TEXT, retried_by TEXT, retried_at TEXT,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS jobs_wait ON jobs (status, next_at);
+  CREATE TABLE IF NOT EXISTS job_payloads (id TEXT PRIMARY KEY, payload BLOB NOT NULL);
   -- WHO A DUTY'S REMINDER WENT TO, AND WHEN (owner, 21 Nov 2026: "Build the records"): the Obligations side panel's
   -- timeline says "Amina reminded by email · 10 Nov". One row per reminder actually sent; read only through
   -- GET /api/contracts/:id/ob-reminders (folder-scoped). A name, never an address.
@@ -326,7 +442,182 @@ db.exec(`
     model TEXT NOT NULL, steps INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_copilot_log_org_at ON copilot_log (org_id, at);
+  -- SECURITY ROUND 2, Rule 16 (7 Dec 2026): every rate limiter's hits live here, not in the server's memory, so a
+  -- limit survives a restart and two servers on one database share one count. One row per counted attempt; the key
+  -- is "<bucket>:<who>" (a person's id or an address, never a name); win is that bucket's window, for the sweep.
+  CREATE TABLE IF NOT EXISTS rate_hits (
+    key TEXT NOT NULL, at INTEGER NOT NULL, win INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_rate_hits_key_at ON rate_hits (key, at);
+  CREATE INDEX IF NOT EXISTS idx_rate_hits_at ON rate_hits (at);
 `);
+
+/* ---- NEVER CHANGE A RECORD IN PLACE WITHOUT A TRACE (security round 2, Rule 8, 7 Dec 2026) ----
+   The trail a person reads (c.audit) lives inside the contract's own row, so whoever can write that row can rewrite
+   it. THE EVIDENCE lives here instead: contract_history, one row per change to a contract, written BY THE DATABASE
+   ITSELF (triggers on the contracts table) — so every writer is covered, the thirty-odd routes, the overnight run, a
+   writer added tomorrow, and even a hand-made change straight into the database file. Each row says WHO
+   (history_actor, below — null = outside the app), WHEN, WHAT KIND (create · update · delete) and, for every field
+   that moved, its BEFORE and AFTER; a list that only grew (the trail, the notes) says how long it was and exactly
+   what was added. Two more triggers REFUSE every UPDATE and DELETE of contract_history, for any connection, the
+   app's own included: the table only ever grows. Deleting a draft still works — its rows stay, the last one the
+   delete holding the record as it was.
+   NOT A CHANGE OF THE RECORD, so not written down: presence (`here`) and clause locks (`locks`) — both are written
+   every few seconds while people work, never bump the version, and are not part of what was agreed (the
+   presence and lock routes say so themselves); and a write that changes nothing. */
+const HISTORY_NOT_RECORD = ['here', 'locks'];
+const HISTORY_COLUMNS = ['name', 'counterparty', 'folder', 'status', 'value', 'expiry', 'parent_id', 'contract_no'];
+/* the before → after of every top-level field of two stored records, in SQL alone (no app function), so a write from
+   ANY connection is recorded the same way */
+const historyDiffSql = (o, n) => {
+  const val = (v, t) => `CASE WHEN ${t} IN ('array','object') THEN json(${v}) WHEN ${t} = 'true' THEN json('true') WHEN ${t} = 'false' THEN json('false') ELSE ${v} END`;
+  return `CASE WHEN json_valid(${o}) AND json_valid(${n}) THEN (
+    SELECT json_group_object(k, CASE
+      WHEN bt = 'array' AND nt = 'array' AND json_array_length(b) > 0 AND json_array_length(a) > json_array_length(b)
+        AND substr(a, 1, length(b)) = substr(b, 1, length(b) - 1) || ','
+      THEN json_object('before', json_object('length', json_array_length(b)),
+                       'after', json_object('length', json_array_length(a), 'appended', json('[' || substr(a, length(b) + 1))))
+      WHEN nt IS NULL THEN json_object('before', ${val('b', 'bt')}, 'after', NULL, 'removed', json('true'))
+      ELSE json_object('before', ${val('b', 'bt')}, 'after', ${val('a', 'nt')}) END)
+    FROM (SELECT n.key k, o.value b, o.type bt, n.value a, n.type nt FROM json_each(${n}) n LEFT JOIN json_each(${o}) o ON o.key = n.key
+          UNION ALL SELECT o.key, o.value, o.type, NULL, NULL FROM json_each(${o}) o
+            WHERE NOT EXISTS (SELECT 1 FROM json_each(${n}) n2 WHERE n2.key = o.key))
+    WHERE (b IS NOT a OR bt IS NOT nt) AND k NOT IN (${HISTORY_NOT_RECORD.map(k => `'${k}'`).join(',')}))
+  ELSE json_object('json', json_object('before', ${o}, 'after', ${n})) END`;
+};
+const historyColsSql = () => `(SELECT json_group_object(c, json_object('before', b, 'after', a)) FROM (${
+  HISTORY_COLUMNS.map(c => `SELECT '${c}' c, old.${c} b, new.${c} a WHERE old.${c} IS NOT new.${c}`).join(' UNION ALL ')}))`;
+const HISTORY_ACTOR_SQL = '(SELECT actor FROM history_actor WHERE id = 1)';
+const HISTORY_AT_SQL = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
+db.exec(`
+  CREATE TABLE IF NOT EXISTS contract_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, contract_id TEXT NOT NULL, at TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('create','update','delete')),
+    actor TEXT,                       -- JSON {kind, id, name, via}; NULL = written from outside the app
+    version_before INTEGER, version_after INTEGER,
+    changes TEXT NOT NULL,            -- JSON {field: {before, after}}; create/delete: {record: {before, after}}
+    columns TEXT);                    -- JSON {column: {before, after}} for the row's own columns that moved
+  CREATE INDEX IF NOT EXISTS idx_contract_history_cid ON contract_history (contract_id, id);
+  -- who is writing right now: set by the app around each contract write, cleared after it (histWrite)
+  CREATE TABLE IF NOT EXISTS history_actor (id INTEGER PRIMARY KEY CHECK (id = 1), actor TEXT);
+  -- the erasure's permit to rewrite a history row's personal details (set and cleared inside its own transaction)
+  CREATE TABLE IF NOT EXISTS history_permit (id INTEGER PRIMARY KEY CHECK (id = 1), reason TEXT NOT NULL);
+  -- every rewrite of a history row, written by the database: which row, when, by whom, why (add-only)
+  CREATE TABLE IF NOT EXISTS history_redactions (id INTEGER PRIMARY KEY AUTOINCREMENT, history_id INTEGER NOT NULL,
+    contract_id TEXT, at TEXT NOT NULL, actor TEXT, reason TEXT);
+  DELETE FROM history_permit;
+`);
+txn0(() => {
+  for (const t of ['contract_history_on_insert', 'contract_history_on_update', 'contract_history_on_delete',
+    'contract_history_no_update', 'contract_history_no_delete', 'contract_history_redacted',
+    'history_redactions_no_update', 'history_redactions_no_delete']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+  /* THE ONE EXCEPTION, A LAWFUL ERASURE (E7 meets Rule 8): a person erased on request must leave no copy of their
+     name, address or phone in the before/after of a history row either. Only while the erasure itself holds the
+     permit (history_permit, set and cleared inside its one transaction by srvErasePerson) may a row's changes,
+     columns or actor be rewritten; its id, contract, time, kind and versions never; every rewrite is itself written
+     down in history_redactions, which only grows. No permit = refused, as before. */
+  db.exec(`CREATE TRIGGER contract_history_no_update BEFORE UPDATE ON contract_history
+    WHEN NOT EXISTS (SELECT 1 FROM history_permit WHERE id = 1 AND reason = 'erase')
+      OR new.id IS NOT old.id OR new.contract_id IS NOT old.contract_id OR new.at IS NOT old.at OR new.kind IS NOT old.kind
+      OR new.version_before IS NOT old.version_before OR new.version_after IS NOT old.version_after
+    BEGIN SELECT RAISE(ABORT, 'contract_history is add-only: a history row is never changed'); END`);
+  db.exec(`CREATE TRIGGER contract_history_redacted AFTER UPDATE ON contract_history BEGIN
+    INSERT INTO history_redactions (history_id, contract_id, at, actor, reason)
+    VALUES (old.id, old.contract_id, ${HISTORY_AT_SQL}, ${HISTORY_ACTOR_SQL}, (SELECT reason FROM history_permit WHERE id = 1));
+  END`);
+  db.exec(`CREATE TRIGGER history_redactions_no_update BEFORE UPDATE ON history_redactions
+    BEGIN SELECT RAISE(ABORT, 'history_redactions is add-only'); END`);
+  db.exec(`CREATE TRIGGER history_redactions_no_delete BEFORE DELETE ON history_redactions
+    BEGIN SELECT RAISE(ABORT, 'history_redactions is add-only'); END`);
+  db.exec(`CREATE TRIGGER contract_history_no_delete BEFORE DELETE ON contract_history
+    BEGIN SELECT RAISE(ABORT, 'contract_history is add-only: a history row is never deleted'); END`);
+  db.exec(`CREATE TRIGGER contract_history_on_insert AFTER INSERT ON contracts BEGIN
+    INSERT INTO contract_history (contract_id, at, kind, actor, version_before, version_after, changes)
+    VALUES (new.id, ${HISTORY_AT_SQL}, 'create', ${HISTORY_ACTOR_SQL}, NULL, new.version,
+      json_object('record', json_object('before', NULL, 'after', CASE WHEN json_valid(new.json) THEN json(new.json) ELSE new.json END)));
+  END`);
+  db.exec(`CREATE TRIGGER contract_history_on_update AFTER UPDATE ON contracts BEGIN
+    INSERT INTO contract_history (contract_id, at, kind, actor, version_before, version_after, changes, columns)
+    SELECT new.id, ${HISTORY_AT_SQL}, 'update', ${HISTORY_ACTOR_SQL}, old.version, new.version, COALESCE(d.changes, '{}'), d.cols
+    FROM (SELECT CASE WHEN old.json IS NOT new.json THEN ${historyDiffSql('old.json', 'new.json')} END AS changes, ${historyColsSql()} AS cols) d
+    WHERE (d.changes IS NOT NULL AND d.changes <> '{}') OR (d.cols IS NOT NULL AND d.cols <> '{}');
+  END`);
+  db.exec(`CREATE TRIGGER contract_history_on_delete AFTER DELETE ON contracts BEGIN
+    INSERT INTO contract_history (contract_id, at, kind, actor, version_before, version_after, changes)
+    VALUES (old.id, ${HISTORY_AT_SQL}, 'delete', ${HISTORY_ACTOR_SQL}, old.version, NULL,
+      json_object('record', json_object('before', CASE WHEN json_valid(old.json) THEN json(old.json) ELSE old.json END, 'after', NULL)));
+  END`);
+});
+/* BEGIN IMMEDIATE (security round 2, Rule 15): the heavy-work thread (server/heavy.js) writes to this database through
+   its own connection, so a transaction that read first and wrote after could find the file changed under it and fail
+   at once (SQLite's BUSY_SNAPSHOT, which no busy wait helps). Taking the write lock at the start makes it wait its
+   turn instead, as one connection always did. */
+function txn0(fn) { db.exec('BEGIN IMMEDIATE'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) { hatiQuiet('server:txn0', _);} throw e; } }
+/* WHO IS WRITING: the request being answered (histCtx, set for every request once its body is read), read at the
+   moment of the write — the signed-in person, else a link's party, else the route alone; no request = HaTi itself
+   (the overnight run, a timer), naming the agent when one is running. */
+const { AsyncLocalStorage: HistAls } = require('node:async_hooks');
+const histCtx = new HistAls();
+const histShort = s => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 12);
+function histActorNow() {
+  const st = histCtx.getStore(); const req = st && st.req;
+  const agent = (typeof agentRunCtx !== 'undefined' && agentRunCtx.getStore()) || null;
+  const agentName = agent && (agent.agent || agent.key || agent.name) ? String(agent.agent || agent.key || agent.name) : undefined;
+  if (!req) return { kind: 'system', ...(agentName ? { agent: agentName } : {}) };
+  const via = req.method + ' ' + (req.route && req.route.path ? (req.baseUrl || '') + req.route.path : req.path);
+  const u = req.user;
+  if (u && u.id) return { kind: 'user', id: String(u.id), name: u.name || u.email || String(u.id), via, ...(agentName ? { agent: agentName } : {}) };
+  const token = req.params && req.params.token;
+  if (token) {
+    let name = null;
+    try { const s = db.prepare('SELECT recipient_name FROM shares WHERE token=?').get(String(token)); name = (s && s.recipient_name) || null; } catch (_) { hatiQuiet('server:histActorNow', _);}
+    return { kind: 'link', link: histShort(token), name, via };
+  }
+  return { kind: 'request', via };
+}
+const _histActorSet = db.prepare('INSERT INTO history_actor (id, actor) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET actor = excluded.actor');
+const _histActorClear = db.prepare('UPDATE history_actor SET actor = NULL WHERE id = 1');
+/* EVERY CONTRACT WRITE NAMES ITS WRITER: a statement that inserts, updates or deletes contract rows sets the actor
+   just before it runs and clears it just after, so a write from outside the app (another connection) finds no one
+   and is recorded as such — never pinned on the last person who used HaTi. */
+const HISTORY_WRITE_RE = /^\s*(?:INSERT|REPLACE|UPDATE|DELETE)\b[\s\S]*?\bcontracts\b(?!_)/i;
+const _dbPrepare = db.prepare.bind(db);
+const _histActorGet = db.prepare('SELECT actor FROM history_actor WHERE id = 1');
+/* A WRITER IS NEVER LEFT BEHIND (Deep Check of round 2, Rule 8). The clear used to run after the write in its own
+   statement, its failure swallowed — so a failed clear left the last person who used HaTi set, to be pinned on the next
+   write made from outside the app. Now the set, the write and the clear are ONE transaction (or, inside a transaction
+   already open, part of it, with the writer it found put back — the erasure names its own): what any other connection
+   can ever see is the writer cleared. A clear that fails is said (srvFailLog) and takes the write back with it — a
+   contract change is never kept with its writer left standing. And the start-up clears a writer an older run left. */
+_histActorClear.run();
+function histWrite(fn) {
+  const own = !db.isTransaction;
+  if (own) db.exec('BEGIN IMMEDIATE');
+  let out, err = null, prev = null;
+  try {
+    if (!own) prev = (_histActorGet.get() || {}).actor || null;
+    _histActorSet.run(JSON.stringify(histActorNow()));
+    out = fn();
+  } catch (e) { err = e; }
+  try { if (prev == null) _histActorClear.run(); else _histActorSet.run(prev); }
+  catch (e) { srvFailLog('clearing who was writing a contract (the history\'s writer)', e); if (!err) err = e; }
+  if (own) {
+    if (err) { try { db.exec('ROLLBACK'); } catch (e) { srvFailLog('taking back a contract write whose writer could not be cleared', e); } }
+    else { try { db.exec('COMMIT'); } catch (e) { err = e; try { db.exec('ROLLBACK'); } catch (e2) { srvFailLog('taking back a contract write that did not commit', e2); } } }
+  }
+  if (err) throw err;
+  return out;
+}
+db.prepare = function prepareWithHistory(sql) {
+  const st = _dbPrepare(sql);
+  if (!HISTORY_WRITE_RE.test(String(sql))) return st;
+  return new Proxy(st, { get(t, p) {
+    /* every way a statement runs is seen: run, and get / all for a write that answers rows (RETURNING) */
+    if (p === 'run' || p === 'get' || p === 'all') return (...a) => histWrite(() => t[p](...a));
+    if (p === 'iterate') return (...a) => histWrite(() => t.all(...a))[Symbol.iterator]();
+    const v = t[p]; return typeof v === 'function' ? v.bind(t) : v;
+  } });
+};
 
 const now = () => new Date().toISOString();
 /* ---- A DATE FIELD IS NOT ALWAYS A DATE, on this side of the wire too ----
@@ -373,7 +664,16 @@ const rid = (n=24) => crypto.randomBytes(n).toString('hex');
 const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 64).toString('hex');
 const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-const getSetting = k => { const r = db.prepare('SELECT json FROM settings WHERE key=?').get(k); return r ? JSON.parse(r.json) : null; };
+/* A SECRET SETTING (aiKey, mailKey) IS STORED SEALED and handed to its reader opened; one that does not open reads
+   as '' — no key — and is never used (E11, security round 2). */
+const getSetting = k => { const r = db.prepare('SELECT json FROM settings WHERE key=?').get(k); if (!r) return null;
+  const v = JSON.parse(r.json);
+  if (SECRET_SETTING_FIELDS[k] && v && typeof v === 'object' && !Array.isArray(v)) {
+    const out = { ...v };
+    for (const f of SECRET_SETTING_FIELDS[k]) if (typeof out[f] === 'string' && out[f]) out[f] = secretOpen(out[f], SECRET_FIELD_CTX(k, f));
+    return out;
+  }
+  return SECRET_SETTINGS.has(k) && typeof v === 'string' && v ? (secretOpen(v, 'settings:' + k) || '') : v; };
 /* The private-stream list, parsed once per write (privateStreamsAll): every
    access check and every money figure asks it, and the settings blob it lives
    in carries the company's templates — re-reading that per contract would put
@@ -397,6 +697,11 @@ function mailroomSeal(v) {
   return { ...v, mailroom: keyHash && keyHash === had ? { ...rest, keyHash } : rest };
 }
 const setSetting = (k, v) => { if (k === 'appSettings') { _psMemo = null; v = mailroomSeal(v); }
+  if (SECRET_SETTINGS.has(k) && typeof v === 'string') v = secretSeal(v.trim(), 'settings:' + k);
+  if (SECRET_SETTING_FIELDS[k] && v && typeof v === 'object' && !Array.isArray(v)) {
+    v = { ...v };
+    for (const f of SECRET_SETTING_FIELDS[k]) if (typeof v[f] === 'string' && v[f] && !secretIsSealed(v[f])) v[f] = secretSeal(v[f], SECRET_FIELD_CTX(k, f));
+  }
   return db.prepare('INSERT INTO settings (key,json) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET json=excluded.json').run(k, JSON.stringify(v)); };
 /* a key an older HaTi saved in plain is sealed the first time this server starts */
 { const st0 = getSetting('appSettings');
@@ -410,7 +715,7 @@ const mailroomPublic = m => {
 };
 const getStore = k => { const r = db.prepare('SELECT json FROM store WHERE key=?').get(k); return r ? JSON.parse(r.json) : null; };
 const setStore = (k, v) => db.prepare('INSERT INTO store (key,json) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET json=excluded.json').run(k, JSON.stringify(v));
-const userPrefs = u => { try { return JSON.parse(u.prefs || '{}') || {}; } catch (_) { return {}; } };
+const userPrefs = u => { try { return JSON.parse(u.prefs || '{}') || {}; } catch (_) { hatiQuiet('server:userPrefs', _); return {}; } };
 const publicUser = u => ({ id: u.id, name: u.name, email: u.email, role: u.role, title: u.title || '',
   /* The language THIS PERSON reads the app in, and the one their email is
      written in. Null until they choose: the browser and an email both fall back to
@@ -567,7 +872,7 @@ const HEAVY = c => { // strip the big fields for list/index responses
 // in node:sqlite; the index is kept in sync on every upsert.
 let ftsOk = true;
 try { db.exec('CREATE VIRTUAL TABLE IF NOT EXISTS contracts_fts USING fts5(id UNINDEXED, name, counterparty, body)'); }
-catch (e) { ftsOk = false; }
+catch (e) { hatiQuiet('server:load (6)', e); ftsOk = false; }
 // Build a searchable text blob from whatever the stored JSON already holds
 // (no client change needed): names, parties, field values, uploaded text,
 // accepted redline, extracted metadata, obligations.
@@ -632,11 +937,11 @@ function syncFts(c) {
     db.prepare('DELETE FROM contracts_fts WHERE id=?').run(c.id);
     db.prepare('INSERT INTO contracts_fts (id,name,counterparty,body) VALUES (?,?,?,?)')
       .run(c.id, c.name || '', c.counterparty || '', contractSearchBody(c));
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:syncFts', _);}
 }
 function upsertContract(c, version) {
   /* a contract stored for the first time: the alerts on a question read it soon (Alert me when) */
-  if (version === 1 && typeof questionAlertsSoon === 'function') { try { questionAlertsSoon(); } catch (_) {} }
+  if (version === 1 && typeof questionAlertsSoon === 'function') { try { questionAlertsSoon(); } catch (_) { hatiQuiet('server:upsertContract', _);} }
   const j = JSON.stringify(c);
   const u = c.upload || {};
   db.prepare(`INSERT INTO contracts (id,json,name,counterparty,folder,status,value,expiry,is_upload,seq,version,updated_at,text_fingerprint,simhash,parent_id,template_id,template_version_id,contract_no)
@@ -672,16 +977,68 @@ function backfillFts() {
     const have = db.prepare('SELECT COUNT(*) n FROM contracts_fts').get().n;
     const total = db.prepare('SELECT COUNT(*) n FROM contracts').get().n;
     if (have >= total || total === 0) return;
-    txn(() => { for (const r of db.prepare('SELECT json FROM contracts').all()) { try { syncFts(JSON.parse(r.json)); } catch (_) {} } });
-  } catch (_) {}
+    txn(() => { for (const r of db.prepare('SELECT json FROM contracts').all()) { try { syncFts(JSON.parse(r.json)); } catch (_) { hatiQuiet('server:backfillFts (1)', _);} } });
+  } catch (_) { hatiQuiet('server:backfillFts (2)', _);}
 }
-function txn(fn) { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} throw e; } }
+/* BEGIN IMMEDIATE: see txn0 — two connections write to this database now */
+function txn(fn) { db.exec('BEGIN IMMEDIATE'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) { hatiQuiet('server:txn', _);} throw e; } }
 /* H-2: retry a write a few times if SQLite reports the file busy/locked. The
    busy_timeout PRAGMA already handles most contention inside a single statement;
    this covers the case where a whole operation needs re-running. Used on the
    public, unauthenticated write paths (a counterparty responding), where a
    dropped write is a lost signature and there is no user to retry by hand. */
 const isBusyErr = e => /SQLITE_BUSY|database is locked|is locked/i.test(String(e && (e.code || e.message) || ''));
+/* ---- RULE 9: A FAILURE'S DETAIL STAYS IN THE SERVER LOG (security round 2, 7 Dec 2026) ----
+   A person never reads an error's own words — the AI provider's reply, a database message, a stack, an address and
+   port. They read a FIXED sentence and a short reference; the full detail is written to the server log under that same
+   reference, so whoever reads the log finds the one failure a person names. ONE writer of the log line (srvFailLog),
+   ONE fixed sentence for HaTi (SRV_FAIL_SAY) and one for Jambo (AI_FAIL_SAY); every route, stream, stored note and
+   tool result that used to carry `e.message` or a provider's text goes through these. The provider's HTTP status
+   stays in the sentence ("Jambo provider error (401): …"): it is a number, not their words, and it tells an admin a
+   rejected key from a busy provider. audit-tests/rule9-11-errors.test.js holds every place to it. */
+/* LETTERS ONLY, AND NONE THAT READS AS ANOTHER: a reference read aloud over the phone is not mistaken (no I/1, O/0,
+   S/5, B/8, Z/2), and it can never look like a status — the browser reads "401" or "429" in a failure's words to name
+   a rejected key or a busy provider (aiFailWhy, triageWhy), and a hex reference could have carried either. */
+const SRV_FAIL_REF_ABC = 'ACDEFGHJKLMNPQRTUVWXY';
+function srvFailRef() { let s = ''; for (let i = 0; i < 8; i++) s += SRV_FAIL_REF_ABC[crypto.randomInt(SRV_FAIL_REF_ABC.length)]; return 'ERR-' + s; }
+function srvFailLog(where, detail) {
+  const ref = srvFailRef();
+  let d;
+  if (detail instanceof Error) d = detail.stack || detail.message || String(detail);
+  else if (typeof detail === 'string') d = detail;
+  else { try { d = JSON.stringify(detail); } catch (_) { hatiQuiet('server:srvFailLog', _); d = String(detail); } }
+  console.error(`[hati] ${where || 'a request'} failed — reference ${ref}: ${d}`);
+  return ref;
+}
+const SRV_FAIL_SAY = 'Something went wrong on our side.';
+const AI_FAIL_SAY = 'Jambo could not answer just now. Please try again in a moment.';
+/* `head` keeps the sentence's own opening ("Jambo request failed: ", "OCR request failed: ") so the browser's
+   lookup (js/i18n.js SRV_MSG_PREFIX) still translates it; the rest is fixed. */
+function srvFailSaid(where, detail, head = '') {
+  const ref = srvFailLog(where, detail);
+  return { ref, say: `${head}${SRV_FAIL_SAY} Reference ${ref}.` };
+}
+function aiFailSaid(where, detail, { status, head } = {}) {
+  const ref = srvFailLog(where, detail);
+  const h = head || (status != null ? `Jambo provider error (${Number(status) || 0}): ` : 'Jambo request failed: ');
+  return { ref, say: `${h}${AI_FAIL_SAY} Reference ${ref}.` };
+}
+const srvWhere = req => (req && req.method ? `${req.method} ${req.path}` : 'a request');
+/* A route's own fixed sentence for a 5xx, with the reference after it and the detail in the log. */
+function srvFailReply(req, res, status, say, detail) {
+  const ref = srvFailLog(srvWhere(req), detail);
+  return res.status(status).json({ error: `${say}${/[.!?]$/.test(say) ? '' : '.'} Reference ${ref}.`, ref });
+}
+/* An AI call that THREW (the connection dropped, a bug in our own code) — a 502 with the fixed words. */
+function aiThrewReply(req, res, e, head) {
+  const f = aiFailSaid(srvWhere(req), e, { head });
+  return res.status(502).json({ error: f.say, ref: f.ref });
+}
+/* The provider ANSWERED with a refusal — still said as the provider's (kind: 'provider', f1177), never in its words. */
+function aiProviderReply(req, res, resp, extra) {
+  const f = aiFailSaid(srvWhere(req), resp && resp.error, { status: resp && resp.status });
+  return res.status(502).json({ error: f.say, kind: 'provider', ref: f.ref, ...(extra || {}) });
+}
 function withWriteRetry(fn, tries = 4) {
   for (let i = 0; ; i++) {
     try { return fn(); }
@@ -784,6 +1141,23 @@ addColumnIfMissing('sessions', 'expires_at', 'TEXT');
 addColumnIfMissing('sessions', 'last_seen', 'TEXT');
 addColumnIfMissing('sessions', 'ip', 'TEXT');
 addColumnIfMissing('sessions', 'ua', 'TEXT');
+/* A SESSION TOKEN IS KEPT ONLY AS ITS SHA-256 (security round 2, E1, 7 Dec 2026): the browser holds the token, the
+   sessions table holds srvTokenKey(token), so a copy of the database signs nobody in — and the stored value, offered as
+   a cookie, is hashed again and matches nothing. A row an older server wrote in plain is rewritten on start (the same
+   cookie keeps working); deleted bytes are overwritten (secure_delete) and the log emptied once rows were rewritten, so
+   the plain token is gone from the file, not only from the table. */
+function srvTokenKey(token) { return 'sha256:' + crypto.createHash('sha256').update(String(token)).digest('hex'); }
+try { db.exec('PRAGMA secure_delete = ON'); } catch (_) { hatiQuiet('server:load (7)', _); /* older SQLite: the rows are still rewritten */ }
+function srvHashPlainTokens(table) {
+  const plain = db.prepare(`SELECT rowid AS rid, token FROM ${table} WHERE token IS NOT NULL AND token NOT LIKE 'sha256:%'`).all();
+  if (!plain.length) return 0;
+  const put = db.prepare(`UPDATE ${table} SET token=? WHERE rowid=?`);
+  db.exec('BEGIN');
+  try { for (const r of plain) put.run(srvTokenKey(r.token), r.rid); db.exec('COMMIT'); }
+  catch (e) { db.exec('ROLLBACK'); throw e; }
+  return plain.length;
+}
+if (srvHashPlainTokens('sessions')) { try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:load (8)', _); /* the next checkpoint empties it */ } }
 // E8-T5 multi-tenancy groundwork: a workspace/org id on the scoped tables.
 // Single-tenant today (one org in settings) so every row shares WORKSPACE_ID;
 // the column is here so future per-tenant scoping is an additive change.
@@ -799,7 +1173,7 @@ addColumnIfMissing('contracts', 'parent_id', 'TEXT');
    lookup rather than a scan of every record's JSON. NULL on every row that has
    no number of its own — which is every MK record, whose id IS its number. */
 addColumnIfMissing('contracts', 'contract_no', 'TEXT');
-try { db.exec('CREATE INDEX IF NOT EXISTS idx_contracts_no ON contracts(contract_no)'); } catch (_) {}
+try { db.exec('CREATE INDEX IF NOT EXISTS idx_contracts_no ON contracts(contract_no)'); } catch (_) { hatiQuiet('server:load (9)', _);}
 db.exec('CREATE INDEX IF NOT EXISTS idx_contracts_fingerprint ON contracts(text_fingerprint)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_contracts_parent ON contracts(parent_id)');
 // why a message was refused, in the provider's own words (see sendEmail)
@@ -875,6 +1249,79 @@ db.exec(`CREATE TABLE IF NOT EXISTS intake_files (
   data BLOB, created_at TEXT)`);
 db.exec('CREATE INDEX IF NOT EXISTS idx_intake_files_req ON intake_files(request_id)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_intake_track ON intake_requests(track_token)');
+/* THE START-UP PASS THAT SEALS WHAT AN OLDER HaTi KEPT IN PLAIN (E11 + E2, security round 2), and moves what an older
+   key sealed onto the current one. Every place a secret or a file is stored, one row at a time, each in its own
+   write; a value that is sealed but does not open stays as it is (refused where it is read, said here), never
+   overwritten. Then the write-ahead log is folded in and emptied, so no plain copy waits there. */
+function secretsSealAtRest() {
+  const n = { sealed: 0, moved: 0, refused: 0 };
+  /* a text value → its sealed form, or null to leave it */
+  const textNext = (v, ctx) => {
+    if (v == null || v === '') return null;
+    if (!secretIsSealed(v)) { n.sealed++; return secretSeal(v, ctx); }
+    if (!SECRET_KEYS.older.length) return null;
+    const r = secretOpenBytes(Buffer.from(v.slice(SECRET_PREFIX.length), 'base64'), ctx);
+    if (!r) { n.refused++; secretRefused(ctx, 'it does not open with this server\'s key'); return null; }
+    if (!r.old) return null;
+    n.moved++; return secretSeal(r.buf.toString('utf8'), ctx);
+  };
+  for (const k of SECRET_SETTINGS) {
+    const r = db.prepare('SELECT json FROM settings WHERE key=?').get(k);
+    let v = null; try { v = r ? JSON.parse(r.json) : null; } catch (_) { hatiQuiet('server:secretsSealAtRest (1)', _); v = null; }
+    if (typeof v !== 'string') continue;
+    const next = textNext(v.trim() === v ? v : v.trim(), 'settings:' + k);
+    if (next != null) db.prepare('UPDATE settings SET json=? WHERE key=?').run(JSON.stringify(next), k);
+  }
+  /* an object setting's secret fields (pushVapid.priv), one field at a time, the rest of the object kept as it is */
+  for (const [k, fields] of Object.entries(SECRET_SETTING_FIELDS)) {
+    const r = db.prepare('SELECT json FROM settings WHERE key=?').get(k);
+    let v = null; try { v = r ? JSON.parse(r.json) : null; } catch (e) { hatiQuiet('server:secretsSealAtRest (fields)', e); v = null; }
+    if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+    let moved = false;
+    for (const f of fields) {
+      if (typeof v[f] !== 'string') continue;
+      const next = textNext(v[f], SECRET_FIELD_CTX(k, f));
+      if (next != null) { v[f] = next; moved = true; }
+    }
+    if (moved) db.prepare('UPDATE settings SET json=? WHERE key=?').run(JSON.stringify(v), k);
+  }
+  for (const u of db.prepare('SELECT id, totp_secret, totp_pending FROM users WHERE totp_secret IS NOT NULL OR totp_pending IS NOT NULL').all()) {
+    const a = textNext(u.totp_secret, TOTP_SECRET_CTX(u.id)), b = textNext(u.totp_pending, TOTP_PENDING_CTX(u.id));
+    if (a != null) db.prepare('UPDATE users SET totp_secret=? WHERE id=?').run(a, u.id);
+    if (b != null) db.prepare('UPDATE users SET totp_pending=? WHERE id=?').run(b, u.id);
+  }
+  for (const w of db.prepare('SELECT id, secret FROM webhooks').all()) {
+    const a = textNext(w.secret, WEBHOOK_SECRET_CTX(w.id));
+    if (a != null) db.prepare('UPDATE webhooks SET secret=? WHERE id=?').run(a, w.id);
+  }
+  /* files: plain ones by their kind (a text data: URL, an attachment without the mark); sealed ones are opened at
+     start only when an older key exists — otherwise each is checked where it is served */
+  const fileWork = (table, ctxOf, toBytes) => {
+    const ids = SECRET_KEYS.older.length
+      ? db.prepare(`SELECT id FROM ${table} WHERE data IS NOT NULL`).all()
+      : db.prepare(`SELECT id FROM ${table} WHERE data IS NOT NULL AND (typeof(data) <> 'blob' OR substr(data,1,4) <> X'48534531')`).all();
+    for (const { id } of ids) {
+      const row = db.prepare(`SELECT data FROM ${table} WHERE id=?`).get(id);
+      if (!row || row.data == null) continue;
+      if (!fileIsSealed(row.data)) {
+        db.prepare(`UPDATE ${table} SET data=? WHERE id=?`).run(fileSealBytes(toBytes(row.data), ctxOf(id)), id); n.sealed++; continue;
+      }
+      const r = secretOpenBytes(Buffer.from(row.data.buffer, row.data.byteOffset, row.data.byteLength).subarray(4), ctxOf(id));
+      if (!r) { n.refused++; secretRefused(ctxOf(id), 'it does not open with this server\'s key'); continue; }
+      if (r.old) { db.prepare(`UPDATE ${table} SET data=? WHERE id=?`).run(fileSealBytes(r.buf, ctxOf(id)), id); n.moved++; }
+    }
+  };
+  const asBytes = v => typeof v === 'string' ? Buffer.from(v, 'utf8') : Buffer.from(v.buffer, v.byteOffset, v.byteLength);
+  fileWork('files', FILE_CTX, asBytes);
+  fileWork('intake_files', INTAKE_FILE_CTX, asBytes);
+  if (n.sealed || n.moved) {
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:secretsSealAtRest (2)', _); /* a reader holds the log: it is folded at its next checkpoint */ }
+    console.log(`[secrets] sealed ${n.sealed} value(s) kept in plain by an older HaTi, moved ${n.moved} to the current key.`);
+  }
+  if (n.refused) console.error(`[secrets] ${n.refused} stored value(s) do not open with this server's key and are not used.`);
+  return n;
+}
+secretsSealAtRest();
 addColumnIfMissing('users', 'org_id', `TEXT NOT NULL DEFAULT '${WORKSPACE_ID}'`);
 // Contract sharing (email/WhatsApp delivery + traffic-light tracking): each
 // share is bound to a recipient and channel, expires, can be revoked, and
@@ -1258,9 +1705,9 @@ addColumnIfMissing('users', 'title', 'TEXT');
 // backfill contract_id for shares created before the column existed
 try {
   for (const r of db.prepare('SELECT token, payload FROM shares WHERE contract_id IS NULL').all()) {
-    try { const cid = (JSON.parse(r.payload).contract || {}).id; if (cid) db.prepare('UPDATE shares SET contract_id=? WHERE token=?').run(cid, r.token); } catch (_) {}
+    try { const cid = (JSON.parse(r.payload).contract || {}).id; if (cid) db.prepare('UPDATE shares SET contract_id=? WHERE token=?').run(cid, r.token); } catch (_) { hatiQuiet('server:load (10)', _);}
   }
-} catch (_) {}
+} catch (_) { hatiQuiet('server:load (11)', _);}
 
 /* ============================================================
    WHO MAY SEE WHAT — the single enforcement point
@@ -1486,7 +1933,7 @@ function srvSignCapRefusal(user, prev, c) {
   /* AN UNANSWERABLE QUESTION IS REFUSED, NEVER WAVED THROUGH — and it is
      refused if EITHER reading cannot be made, because a rate missing on the
      currency being claimed is exactly the state that must not become a pass. */
-  const conv = [convStored, convAsked].find(x => x.missing) || (convAsked.v > convStored.v ? convAsked : convStored);
+  const conv = [convStored, convAsked].find(x => x.missing) || (fxCmp(convAsked.v, convStored.v) > 0 ? convAsked : convStored);
   if (cap.answered && cap.limit != null && moneyPasses && conv.missing)
     return srvRefuse403({
       error: `This contract is in ${conv.code} and no exchange rate for it has been set, `
@@ -1495,7 +1942,8 @@ function srvSignCapRefusal(user, prev, c) {
   const value = conv.v;
   /* A SIGNER WHO MAY NOT SEE MONEY IS NOT TOLD THE AMOUNT BY ITS REFUSAL (Deep Check R4-7): the limit is their
      own, the contract's figure is not theirs to learn */
-  if (cap.answered && cap.limit != null && moneyPasses && value > cap.limit)
+  /* compared in whole minor units (Rule 5): a value equal to the limit to the cent is not over it */
+  if (cap.answered && cap.limit != null && moneyPasses && fxCmp(value, cap.limit) > 0)
     return srvRefuse403(canViewValues(user) ? {
       error: `This contract is ${value} and your signing limit is ${cap.limit}. `
         + 'Ask somebody with a higher limit to sign it, or ask an admin to raise yours.',
@@ -1687,12 +2135,12 @@ function srvViewerNamedRefusal(prev, next) {
   const viewerBy = q => {
     const s = String(q || '').trim().toLowerCase(); if (!s) return null;
     let u = null;
-    try { u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(s) || db.prepare('SELECT * FROM users WHERE LOWER(name)=?').get(s); } catch (_) { u = null; }
+    try { u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(s) || db.prepare('SELECT * FROM users WHERE LOWER(name)=?').get(s); } catch (_) { hatiQuiet('server:viewerBy', _); u = null; }
     return u && !srvMayAct(u) ? u : null;
   };
   const po = prev && prev.owner, no = next && next.owner;
   if (no && no.id != null && String(no.id) !== String((po && po.id) || '')) {
-    let u = null; try { u = db.prepare('SELECT * FROM users WHERE id=?').get(String(no.id)); } catch (_) { u = null; }
+    let u = null; try { u = db.prepare('SELECT * FROM users WHERE id=?').get(String(no.id)); } catch (_) { hatiQuiet('server:srvViewerNamedRefusal', _); u = null; }
     if (u && !srvMayAct(u)) return `${u.name || u.email} is a Viewer and cannot own a contract. Choose a member who edits.`;
   }
   const was = new Map((Array.isArray(prev && prev.obligations) ? prev.obligations : []).filter(Boolean).map(o => [String(o.id), String(o.assignee || '')]));
@@ -1704,7 +2152,7 @@ function srvViewerNamedRefusal(prev, next) {
   }
   /* Round A (owner, 20 Nov 2026): nor named to SIGN for us, nor seated on a negotiation's desk — each is work a Viewer
      can do none of. Asked as a difference: a seat or a signer already there stands. */
-  const byId = id => { if (id == null || id === '') return null; try { return db.prepare('SELECT * FROM users WHERE id=?').get(String(id)); } catch (_) { return null; } };
+  const byId = id => { if (id == null || id === '') return null; try { return db.prepare('SELECT * FROM users WHERE id=?').get(String(id)); } catch (_) { hatiQuiet('server:byId', _); return null; } };
   const wasSign = new Set((Array.isArray(prev && prev.signerPlan) ? prev.signerPlan : []).filter(r => r && r.memberId != null).map(r => String(r.memberId)));
   for (const r of (Array.isArray(next && next.signerPlan) ? next.signerPlan : [])) {
     if (!r || r.memberId == null || wasSign.has(String(r.memberId))) continue;
@@ -1764,11 +2212,11 @@ function srvViewerHandOn(target, by, opts = {}) {
   /* THE DUTIES OF OURS THEY WATCH ARE SAID TOO (new-changes check G5-6): the handover lists them (on a signed contract
      too, where duties live); left unsaid, a Viewer's or a removed member's duties had nobody told to hand them on */
   for (const r of db.prepare("SELECT json FROM contracts WHERE status!='Declined'").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:srvViewerHandOn (1)', _); continue; }
     if (c && !c.archived) duties += srvDutiesWatchedBy(c, target).length;
   }
   for (const r of db.prepare("SELECT json FROM contracts WHERE status!='Signed' AND status!='Declined'").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:srvViewerHandOn (2)', _); continue; }
     if (!c || c.archived) continue;
     const d = c.desk || {};
     if ((c.owner && String(c.owner.id) === id) || (d.leadId && String(d.leadId) === id && !d.closedAt)) held++;
@@ -1786,7 +2234,7 @@ function srvViewerHandOn(target, by, opts = {}) {
   if (held) add('held', `still owns or leads ${held} open contract${held === 1 ? '' : 's'} — hand ${held === 1 ? 'it' : 'them'} on`, { n: held });
   if (signs) add('signs', `is still named to sign ${signs} open contract${signs === 1 ? '' : 's'} — a handover never passes a signer seat; change the signer on ${signs === 1 ? 'that contract\'s' : 'each contract\'s'} Signing route`, { n: signs });
   if (duties) add('duties', `watches ${duties} open dut${duties === 1 ? 'y' : 'ies'} of ours — hand ${duties === 1 ? 'it' : 'them'} on`, { n: duties });
-  try { acctRecord(by, target, removed ? 'removed' : 'viewer-hand-on', parts.join('; ') || 'nothing held'); } catch (_) {}
+  try { acctRecord(by, target, removed ? 'removed' : 'viewer-hand-on', parts.join('; ') || 'nothing held'); } catch (_) { hatiQuiet('server:srvViewerHandOn (3)', _);}
   return { say: parts.length ? `${who} ${removed ? 'was removed' : 'is now a Viewer'}: ${parts.join('; ')}.` : '',
     parts: keys, who, removed };
 }
@@ -2111,8 +2559,11 @@ const rvActorHeld = (c, u) => rvOpenList(c).filter(r => rvIsReviewer(r, u) && !r
 function rvGateCfg(){
   const s = (getSetting('appSettings') || {}).reviewGate;
   const g = (s && typeof s === 'object') ? s : {};
+  /* THE VALUE LINE (Security round 2, Rule 4): a number that is not negative is the line, 0 included; blank, missing or
+     not a number is the default 0 (every valued deal reviewed — the safe direction), never NaN. Twin: reviewThresholdOf. */
+  const tv = g.value, n = (tv == null || (typeof tv === 'string' && !tv.trim())) ? 0 : Number(tv);
   return { on: !!g.on, when: ['always', 'deviation', 'value'].includes(g.when) ? g.when : 'deviation',
-    value: Number(g.value || 0) };
+    value: Number.isFinite(n) && n >= 0 ? n : 0 };
 }
 /* Is THIS person's wording checked before it travels. NULL is checked, which
    is what keeps a workspace with the gate already on behaving exactly as it
@@ -2126,7 +2577,9 @@ function srvReviewValueMet(c, g) {
   if (!cv || cv.valueType === 'none') return false;
   const h = fxHome({ value: Number(cv.value) || 0, metadata: cv.metadata || {} });
   if (h.missing) return true;
-  return h.v >= Number((g && g.value) || 0);
+  /* the line as rvGateCfg reads it (Rule 4): 0 is 0; blank, missing or not a number the default 0, never NaN */
+  const tv = g ? g.value : undefined, n = (tv == null || (typeof tv === 'string' && !tv.trim())) ? 0 : Number(tv);
+  return fxCmp(h.v, Number.isFinite(n) && n >= 0 ? n : 0) >= 0;   // in whole minor units (Rule 5)
 }
 /* WHAT THE VALUE DECIDES, FOR A SCREEN THAT CANNOT SEE THE VALUE (Deep Check R4-8/R4-9): a reader without money rights
    holds the record with its figures taken out, so their browser cannot measure a value rule, the review's value line
@@ -2147,7 +2600,7 @@ function srvValueRuleState(c, user, cx) {
     const cap = signCapOfRow(user), cv = srvApprovalValueView(c);
     if (cap.answered && cap.limit != null && cv && cv.valueType !== 'none' && Number(cv.value) > 0) {
       const h = fxHome({ value: Number(cv.value) || 0, metadata: cv.metadata || {} });
-      if (h.missing) out.cap = 'norate'; else if (h.v > cap.limit) out.cap = 'over';
+      if (h.missing) out.cap = 'norate'; else if (fxCmp(h.v, cap.limit) > 0) out.cap = 'over';
     }
   }
   return out;
@@ -2227,7 +2680,7 @@ function scBriefOf(contractId){
     if (!row) return null;
     const b = JSON.parse(row.json) || {};
     return { at: b.at || '', truncated: !!b.truncated };
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:scBriefOf', _); return null; }
 }
 /* The record rows, read exactly as the browser's signCheckRecord reads them:
    `metadata` is what was read OUT OF the wording, the fields beside it are what
@@ -2344,7 +2797,7 @@ function scRecordHeldSignature(contractId, why){
     if (trail.some(a => a && a.detail === detail && (Date.parse(a.at || '') || 0) >= recent)) return;
     cj.audit = trail.concat([{ at: now(), user: 'HaTi', action: 'Signature held', detail }]);
     db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), String(contractId));
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:scRecordHeldSignature', _);}
 }
 /* ============================================================
    APPROVAL BEFORE SIGNING — the server's half (23 Sep 2026)
@@ -2360,14 +2813,14 @@ function srvSaUsers() {
 }
 const srvSaLegacyOn = () => !!(((getSetting('appSettings') || {}).overseer || {}).on);
 function srvSignNeeds(c, users, signers) {
-  try { return saNeeds(c, users || srvSaUsers(), srvSaLegacyOn(), signers ? { signers } : undefined); } catch (_) { return []; }
+  try { return saNeeds(c, users || srvSaUsers(), srvSaLegacyOn(), signers ? { signers } : undefined); } catch (_) { hatiQuiet('server:srvSignNeeds', _); return []; }
 }
 /* A counterparty's signature lives on their share row until a browser applies
    it, so "has signing started" asks the shares table as well as the record. */
 function srvSaResponded(contractId) {
   if (!contractId) return false;
   for (const r of db.prepare(`SELECT response FROM shares WHERE contract_id=? AND response IS NOT NULL AND revoked_at IS NULL`).all(contractId)) {
-    try { if (JSON.parse(r.response).action === 'sign') return true; } catch (_) {}
+    try { if (JSON.parse(r.response).action === 'sign') return true; } catch (_) { hatiQuiet('server:srvSaResponded', _);}
   }
   return false;
 }
@@ -2379,7 +2832,7 @@ function srvSignStateTransport(c, needs) {
     const st = saState(c, needs, { responded: srvSaResponded(c && c.id) });
     return st.rows.map(r => ({ key: r.need.key, status: r.status, drift: r.drift, expired: r.expired,
       waited: r.waited, escalated: r.escalated }));
-  } catch (_) { return []; }
+  } catch (_) { hatiQuiet('server:srvSignStateTransport', _); return []; }
 }
 /* THE ONE REFUSAL the three walls ask — the in-app signature, a signing link,
    and the counterparty's own signature. Asked of the STORED contract, never
@@ -2853,9 +3306,15 @@ function srvRuleMatches(rule, c) {
   const cond = (rule && rule.cond) || {};
   switch (cond.type) {
     /* the unknown case ENGAGES the rule, as in the browser: an approval rule
-       is a safety net, so a currency with no rate on file means a human looks */
+       is a safety net, so a currency with no rate on file — or a threshold that was never written — means a human looks */
     case 'value': { const h = fxHome(srvApprovalValueView(c)); if (h.missing) return true;
-      return cond.op === '>=' ? h.v >= Number(cond.value) : h.v <= Number(cond.value); }
+      /* THE THRESHOLD (Security round 2, Rule 4 — zero is not missing): 0 is a threshold of 0; a blank (''/null), one
+         never given or not a number is UNKNOWN and engages. It read Number(x): a blank was 0 (a "≤" rule let every deal
+         through) and a missing one NaN (a "≥" rule never asked). Twin: ruleMatches / ruleThresholdOf. */
+      const tv = cond.value;
+      if (tv == null || (typeof tv === 'string' && !tv.trim()) || !Number.isFinite(Number(tv))) return true;
+      /* in whole minor units (Rule 5): 0.7 − 0.4 is thirty cents, and meets a rule of 0.30 */
+      const k = fxCmp(h.v, Number(tv)); return cond.op === '>=' ? k >= 0 : k <= 0; }
     case 'folder': return c.folder === cond.value;
     /* the browser's twin: the type the record holds (copilotContractType), so
        an upload is matched by what it is, not as "External Document" */
@@ -3121,7 +3580,7 @@ function srvFileWords(fileId) {
       .replace(/<w:del\b[^>]*\/>/g, '').replace(/<w:del\b[^>]*>[\s\S]*?<\/w:del>/g, '')
       .replace(/<w:(delText|instrText)\b[^>]*>[\s\S]*?<\/w:\1>/g, '')
       .replace(/<\/w:p>/g, '\n')) : null;
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:srvFileWords', _); return null; }
 }
 /* the same words, numbering, punctuation and spacing aside (a page's reading of one file against the server's) */
 const srvWordsOf = t => String(t || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w && !/^\d+$/.test(w)).join(' ');
@@ -3134,14 +3593,19 @@ function srvSignedCopyReading(prev, sc) {
   let same = false;
   /* the agreed lines as the page reads them — its title marked by the one shared rule, so their company beside the
      document's name is design, not a different word (ohAgreedLines, js/outside.js) */
-  try { same = !!(outsideCompare(ohAgreedLines(agreed, prev && prev.name), signed, {}) || {}).same; } catch (_) { same = srvSameWords(agreed, signed); }
+  try { same = !!(outsideCompare(ohAgreedLines(agreed, prev && prev.name), signed, {}) || {}).same; } catch (_) { hatiQuiet('server:srvSignedCopyReading', _); same = srvSameWords(agreed, signed); }
   return { same, text: signed.trim() };
 }
 /* The agreed Word file, kept in the files table so it can be sent again and
    downloaded from their link. */
+/* THE ONE READER of a stored file (E2): the row with its bytes opened from their sealed form; a file that does not
+   open (changed, moved, planted unsealed) reads as no file, and is never served. */
 function hoFileRow(fileId) {
   if (!fileId) return null;
-  return db.prepare('SELECT id, name, mime, data FROM files WHERE id=?').get(String(fileId)) || null;
+  const row = db.prepare('SELECT id, name, mime, data FROM files WHERE id=?').get(String(fileId));
+  if (!row) return null;
+  const data = fileDataOpen(row);
+  return data == null ? null : { ...row, data };
 }
 const HO_DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 async function hoMailFile(req, c, ho, to, note) {
@@ -3336,6 +3800,420 @@ function moneyFreeContractText(c, moneyKeys) {
     .filter(Boolean).join('  ');
 }
 
+/* ---------- EVERY WRITE ROUTE CHECKS THE SHAPE OF WHAT IT RECEIVES (security round 2, Rule 6, 7 Dec 2026) ----------
+   Every POST, PUT, PATCH and DELETE route names the fields it takes and the kind of value each one is, here, in ONE
+   table (BODY_SHAPES), and ONE checker (bodyShapeProblem) reads each request against it at the start of the route's
+   work: once the sign-in, role and rate checks have answered, before anything reads the body (bodyShapeAt). A field the route does not take, a value of the wrong kind, a text
+   longer than the route can use or a list longer than it can read is refused with 400 and a plain sentence — never
+   stored quietly, never left to crash the route with a 500. A route registered without a shape stops the server at
+   start-up, so a new route cannot skip it.
+
+   The kinds: str (text up to SHAPE_STR_MAX characters) · text (a document's words, bounded only by the request's own
+   15 MB) · num (a finite number) · bool (true or false) · arr (a list, at most SHAPE_ARR_MAX items) · obj (a set of
+   named fields) · json (any value: only where the field is itself open data, said beside it) · own (the route already
+   checks this field's kind itself and refuses a wrong one with 400 in its OWN words, which tests pin — the field is
+   named here so nothing unknown passes; audit-tests/rule6 6.3b proves each such field still answers 400). "a|b" takes either.
+   Every field may be left out or sent as null; whether a field is REQUIRED stays the route's own check, which says
+   which one is missing in its own sentence. Anywhere in a body, at any depth, a key named __proto__, constructor or
+   prototype is refused, and nothing may nest deeper than SHAPE_DEPTH_MAX.
+
+   OPEN RECORDS ($open, with the reason beside it): a few routes take a whole record whose fields grow with the
+   product — a contract on its save, the settings book, an inbound email in the sending service's own envelope. Their
+   top level is still checked: every field HaTi reads is typed here, and every other key must be a plain name
+   (SHAPE_OPEN_KEY), at most SHAPE_OPEN_KEYS of them. The server's own difference guards on those routes stand.
+
+   The share-link ticket `t` (shareTicketOf) is taken on every route under /api/shares/:token, the one place the
+   guest's proof may ride in a body. */
+const SHAPE_STR_MAX = 20000, SHAPE_ARR_MAX = 10000, SHAPE_DEPTH_MAX = 40, SHAPE_OPEN_KEYS = 400;
+const SHAPE_OPEN_KEY = /^[A-Za-z_$][\w$-]{0,79}$/;
+const SHAPE_POISON = new Set(['__proto__', 'constructor', 'prototype']);
+/* the three refusals, one sentence each (js/i18n.js reads them back in the reader's language: srv_shape_*) */
+const shapeSay = {
+  notObject: () => 'HaTi could not read this request: it should be a set of named fields.',
+  unknown: k => `HaTi does not take “${k}” here, so nothing was saved.`,
+  kind: k => `“${k}” is not the right kind of value here, so nothing was saved.`,
+  long: k => `“${k}” is longer than HaTi takes here, so nothing was saved.`,
+};
+const SHAPE_KINDS = {
+  str: v => typeof v === 'string',
+  text: v => typeof v === 'string',
+  num: v => typeof v === 'number' && Number.isFinite(v),
+  bool: v => typeof v === 'boolean',
+  arr: v => Array.isArray(v),
+  obj: v => !!v && typeof v === 'object' && !Array.isArray(v),
+  json: () => true,
+  own: () => true,
+  /* RULE 4 MEETS RULE 6: a blank box ("" or spaces) where a route reads blank as "nothing said" (its default, or no
+     count) — named only on the fields whose route reads it so (review-request's days, srvDaysParam), never a number */
+  blank: v => typeof v === 'string' && !v.trim(),
+};
+/* HELD, WAITING FOR THE OWNER ($held on a route): a field an EXISTING test sends that the route never reads (or a kind
+   it tolerates without using it) — most are attack tests proving the field is IGNORED. Refusing it would turn those
+   tests red, and a test may not be edited to fit (security round 2 brief), so each is taken, untyped, until the owner
+   rules: refuse it (and re-point the test) or keep it. Every one is listed in the Rule 6 report and in MAP-HISTORY;
+   audit-tests/rule6-input-shapes.test.js 6.1 pins the list so it can only shrink. */
+const BODY_SHAPES = {
+  /* ---- sign-in, the first admin, two-step ---- */
+  'POST /api/setup': { org: 'str', name: 'str', email: 'str', title: 'str', password: 'str', data: 'obj' },
+  'POST /api/login': { email: 'str', password: 'str' },
+  'POST /api/login/totp': { ticket: 'str', code: 'str|num' },
+  'POST /api/logout': {},
+  'POST /api/me/totp/start': {},
+  'POST /api/me/totp/verify': { code: 'str|num' },
+  'POST /api/me/totp/disable': { code: 'str|num' },
+  'POST /api/me/totp/recovery': { code: 'str|num' },
+  'DELETE /api/sessions/:id': {},
+  'POST /api/password/reset-request': { email: 'str' },
+  'POST /api/password/change': { current: 'str', password: 'str' },
+  'POST /api/password/reset': { token: 'str', password: 'str' },
+  'POST /api/me/email': { $held: { id: 'json' }, current: 'str', email: 'str' },
+  'POST /api/backups': {},
+  /* ---- a contract ---- */
+  'PUT /api/contracts/:id': {
+    contract: { $kind: 'obj', $open: 'a contract is saved whole; its fields grow with the product, and the route guards the protected ones as a difference against the stored record',
+      id: 'str', name: 'str', status: 'str', counterparty: 'str', folder: 'str', currency: 'str', value: 'num|str',
+      changes: 'arr', obligations: 'arr', signatures: 'arr', audit: 'arr', parties: 'arr',
+      negotiation: 'obj', fields: 'obj' },
+    baseVersion: 'num', uid: 'num', rlUid: 'num' },
+  'DELETE /api/contracts/:id': {},
+  'PUT /api/contracts/:id/code-name': { code: 'str', ids: 'arr' },
+  'POST /api/contracts/:id/lock': { clauseId: 'str', release: 'bool', handTo: 'str', ask: 'bool' },
+  'POST /api/contracts/:id/here': { spot: 'str', askOnly: 'bool', leave: 'bool', spotName: 'str', want: 'arr|str', allow: 'arr|str', deny: 'arr|str', card: 'str', face: 'str', askAt: 'num' },
+  'POST /api/contracts/:id/arrival': {},
+  'POST /api/contracts/:id/points/:key/review': { undo: 'bool', title: 'str' },
+  'POST /api/contracts/:id/duties': { key: 'str', answer: 'str' },
+  'POST /api/contracts/:id/rule-remind': {},
+  'POST /api/contracts/:id/read-skip': { reason: 'str' },
+  /* HaTi's own page still sends who it would mail and where from; the route reads neither (Deep Check R8: it mails the
+     record's own people, from APP_URL) */
+  'POST /api/contracts/:id/distribute': { recipients: 'arr', appUrl: 'str' },
+  /* email · to · address are named so the route can refuse them in its own sentence: an address is never read from a body */
+  'POST /api/contracts/:id/notify-signer': { email: 'json', to: 'json', address: 'json', signerId: 'str', force: 'bool' },
+  'POST /api/contracts/:id/handover': { act: 'str', signatoryId: 'str', how: 'obj', file: 'obj', channel: 'str', to: 'obj', version: 'num', agreedHash: 'str',
+    agreedWords: 'num', note: 'str', also: 'arr', email: 'json', address: 'json', result: 'obj', fileName: 'str', sha256: 'str', fileId: 'str',
+    differs: 'obj', signedBy: 'arr', signedOn: 'str', same: 'bool', lines: 'arr', both: 'bool', why: 'str' },
+  'POST /api/contracts/:id/chase': { $held: { firm: 'json' }, email: 'json', to: 'json', address: 'json', obligationId: 'str', contactId: 'str', note: 'str' },
+  'POST /api/contracts/:id/mention': { $held: { replyTo: 'json' }, email: 'json', to: 'json', address: 'json', emails: 'json', people: 'arr', note: 'str', changeId: 'str', noteId: 'str' },
+  'POST /api/contracts/:id/escalate': { email: 'json', to: 'json', address: 'json', memberId: 'str', category: 'str', note: 'str' },
+  'POST /api/contracts/:id/pass': { email: 'json', to: 'json', address: 'json', emails: 'json', memberId: 'str', note: 'str', review: 'bool', what: 'str', fromJambo: 'bool', door: 'str' },
+  'POST /api/contracts/:id/sign-approval-notify': { $held: { id: 'json' }, email: 'json', to: 'json', address: 'json', kind: 'str', reqId: 'str' },
+  'POST /api/contracts/:id/memo': { email: 'json', to: 'json', address: 'json', toId: 'str', lines: 'arr', note: 'str', html: 'text' },
+  'POST /api/contracts/:id/review-request': { reviewerId: 'str', reviewerEmail: 'str', note: 'str', due: 'str', reminder: 'bool', days: 'num|blank', reviewId: 'str' },
+  'POST /api/contracts/:id/messages': { viaWordComment: 'bool', author: 'str', partyId: 'str', topic: 'str', topicLabel: 'str', body: 'text', meta: 'obj' },
+  'PATCH /api/contracts/:id/messages/:mid': { done: 'bool' },
+  'POST /api/contracts/:id/notes/react': { emoji: 'str', channelId: 'str|num', key: 'str' },
+  'POST /api/contracts/:id/save-as-template': { name: 'str' },
+  'POST /api/templates/departure-approvals': { contractId: 'str', index: 'num', reason: 'str', undo: 'bool' },
+  'POST /api/sign-meta': {},
+  'POST /api/live/beat': { c: 'str', room: 'str', k: 'str', typing: 'bool', sid: 'str' },
+  /* ---- the company's settings ---- */
+  'PUT /api/settings': { $open: 'the settings book is saved whole by the browser; the route keeps every guarded part (access maps, private streams, standards, looks) from the stored copy whatever is sent',
+    folderAccess: 'obj', twoStepAll: 'bool', privateStreams: 'obj', customTemplates: 'arr', signFolders: 'obj', fxRates: 'obj', boardWords: 'json',
+    boardVerified: 'json', agentPoints: 'json', agentPointsLog: 'json', intakeLanes: 'arr', intakeTargets: 'obj', clauseLibrary: 'arr', playbook: 'obj',
+    standardChanges: 'json', lookChanges: 'json', linkCode: 'obj', mailroom: 'obj' },
+  'PUT /api/org/jurisdiction': { jurisdiction: 'str' },
+  'PUT /api/org/workshape': { shapes: 'arr', word: 'str' },
+  'PUT /api/me/lang': { lang: 'str' },
+  'POST /api/standards/changes': { baseLibrary: 'arr', basePlaybook: 'obj', draft: 'obj', why: 'str', clauseId: 'str' },
+  'POST /api/standards/changes/:id/decide': { yes: 'bool', why: 'str' },
+  'POST /api/standards/changes/:id/withdraw': {},
+  'PUT /api/settings/fx-rates': { code: 'str', rate: 'num|str' },
+  'PUT /api/settings/board-words': { lang: 'str', say: 'str', means: 'json', remove: 'bool' },
+  'PUT /api/settings/board-verified': { id: 'str', title: 'str', phrases: 'arr', recipe: 'obj', which: 'obj', remove: 'bool' },
+  'PUT /api/settings/folder-access': { userId: 'str', folders: 'arr' },
+  'PUT /api/settings/sign-folders': { userId: 'str', folders: 'arr' },
+  'PUT /api/settings/filing': { valueStreams: 'arr', templateCategories: 'arr' },
+  'PUT /api/settings/templates': { customTemplates: 'arr' },
+  'PUT /api/private-streams/:fid': { on: 'bool', ids: 'arr' },
+  'POST /api/private-streams/:fid/seen': {},
+  'POST /api/demo/clear': {},
+  'PUT /api/business-roles': { roles: 'arr' },
+  'PUT /api/business-roles/holder': { userId: 'str', roleId: 'str' },
+  'POST /api/clashes/seen': { $held: { keys: 'json' } },
+  'POST /api/access-review/mark': { verdict: 'str', userId: 'str' },
+  'POST /api/access-review/done': {},
+  'POST /api/access-check': { concerns: 'num', inPlace: 'num' },
+  'PUT /api/keeping/:fid': { years: 'num|str', then: 'str' },
+  'POST /api/keeping/:fid/run': { ids: 'arr', act: 'str' },
+  'PUT /api/mail/config': { key: 'str', from: 'str', clear: 'bool' },
+  'POST /api/webhooks': { url: 'str', events: 'arr' },
+  /* the stored job queue (Rules 14 and 15): Try again on a failed job takes nothing but the job named in the address */
+  'POST /api/jobs/:id/retry': {},
+  'DELETE /api/webhooks/:id': {},
+  'PUT /api/org/branding': { companyName: 'str', registrationNumber: 'str', address: 'str', designId: 'str', structureId: 'str', logoPosition: 'str',
+    accentColor: 'str', accentSource: 'str', logoUrl: 'text', logoBlackUrl: 'text', defaultFooterText: 'str', streamLooks: 'obj', pageMarks: 'obj', palette: 'obj|arr' },
+  'PUT /api/org/profile-values': { values: 'obj' },
+  'POST /api/look/changes': { designId: 'str', structureId: 'str', logoPosition: 'str', accentColor: 'str', accentSource: 'str', logoUrl: 'text',
+    logoBlackUrl: 'text', defaultFooterText: 'str', streamLooks: 'obj', pageMarks: 'obj', palette: 'obj|arr', companyName: 'str', registrationNumber: 'str',
+    address: 'str', note: 'str' },
+  'POST /api/look/changes/:id/decide': { yes: 'bool', why: 'str' },
+  'POST /api/look/changes/:id/withdraw': {},
+  'POST /api/look/changes/:id/revert': { note: 'str' },
+  /* ---- people ---- */
+  'POST /api/users': { name: 'str', email: 'str', role: 'str', password: 'str', title: 'str' },
+  'PATCH /api/users/:id': { role: 'str', canViewValues: 'bool', title: 'str', signCap: 'num|str', reviewChecked: 'bool', reviewerId: 'str', overseerId: 'str',
+    overseerOn: 'str', overseerBackupId: 'str', overseerWhen: 'str', clearTwoStep: 'bool', newPaper: 'bool', reFile: 'bool', holdContracts: 'bool',
+    decideStandards: 'bool', takeCopy: 'bool', name: 'str' },
+  'DELETE /api/users/:id': {},
+  'POST /api/users/:id/invite': { $held: { to: 'json' } },
+  'POST /api/users/:id/handover': { items: 'arr', to: 'str' },
+  'POST /api/users/:id/reset-password': { password: 'str' },
+  'POST /api/people/erase': { userId: 'str', email: 'str', kind: 'str', name: 'str', phone: 'str' },
+  'PUT /api/me/away': { from: 'str', to: 'str', deputyId: 'str' },
+  'DELETE /api/me/away': {},
+  'PUT /api/me/prefs': { notifyShareOpens: 'bool', dailyBrief: 'bool', notifyIntake: 'bool', briefEvery: 'own', agentPoints: 'own', jamboChips: 'own',
+    newLook: 'own', opensOn: 'own', agentLevels: 'own', agentAway: 'own', teach: 'own', teachDone: 'own', agentsLook: 'own', igViews: 'own',
+    walkTargets: 'own', weekWalk: 'own' },
+  'POST /api/settings-asks': { $held: { to: 'json' }, what: 'str', why: 'str', panel: 'str' },
+  'PATCH /api/settings-asks/:id': { seen: 'bool', status: 'str', note: 'str' },
+  'PUT /api/party-records': { name: 'str', city: 'str', orgNo: 'str' },
+  'POST /api/party-records/lookup': { name: 'str', again: 'bool', lang: 'str' },
+  'POST /api/push/subscribe': { endpoint: 'str', keys: 'obj', expirationTime: 'num' },
+  'POST /api/push/unsubscribe': { endpoint: 'str' },
+  /* ---- Jambo ---- */
+  'PUT /api/ai/allowance': { open: 'bool', budget: 'num|str', docs: 'num|str', close: 'bool', reset: 'bool' },
+  'POST /api/ai/allowance/document': { count: 'num' },
+  'PUT /api/ai/config': { key: 'str', model: 'str', modelFast: 'str', modelDeep: 'str', clear: 'bool', rateLight: 'num|str', rateDeep: 'num|str', rateOcr: 'num|str',
+    dailyLimit: 'num|str', maxChars: 'num|str', docChars: 'num|str', maxContracts: 'num|str', dailySpendLimit: 'num|str', estimateConfirmAt: 'num|str',
+    ocrMaxPages: 'num|str', thoroughExtract: 'bool', renewalPrep: 'bool', renewalPrepMax: 'num|str', navigate: 'bool', rates: 'obj', logDays: 'num|str' },
+  'POST /api/ai/search': { question: 'str', candidates: 'arr' },
+  'POST /api/ai/graph': { query: 'text', contracts: 'arr', history: 'arr', activeIds: 'arr', screen: 'obj', total: 'num' },
+  'POST /api/board/analyst': { question: 'str', guide: 'text', board: 'text', story: 'text', chart: 'text', steps: 'arr', lang: 'str' },
+  'POST /api/ai/ocr': { page: 'text', pages: 'arr', first: 'bool', allowance: 'bool' },
+  'POST /api/ai/template': { templates: 'arr', query: 'str', candidates: 'arr' },
+  'POST /api/ai/draft': { sentence: 'str', candidates: 'arr' },
+  'POST /api/ai/scratch': { do: 'str', sentence: 'str' },
+  'POST /api/ai/fill': { id: 'str', text: 'text', blanks: 'arr', said: 'str' },
+  'POST /api/ai/extract': { text: 'text', thorough: 'bool', part: 'num', parts: 'num', allowance: 'bool' },
+  'POST /api/ai/blanks': { text: 'text', candidates: 'arr', title: 'str', company: 'str' },
+  'POST /api/ai/section': { sentence: 'str', ask: 'bool', sections: 'arr', heading: 'str', intent: 'str', notebook: 'obj', standards: 'arr' },
+  'POST /api/ai/standard': { name: 'str', category: 'str', firm: 'str', current: 'obj', steer: 'str', quotes: 'arr' },
+  'POST /api/ai/notes': { contractId: 'str', room: 'str', mode: 'str', root: 'str' },
+  'POST /api/ai/request': { contractId: 'str', said: 'str', items: 'arr', shorter: 'obj' },
+  'POST /api/ai/amend-plan': { reword: 'obj', said: 'str' },
+  'POST /api/ai/check': { contractId: 'str', docId: 'str' },
+  'POST /api/ai/outline': { sentence: 'str', kind: 'str', required: 'arr', title: 'bool', notebook: 'obj|arr' },
+  'POST /api/ai/obligations': { text: 'text', ours: 'str', theirs: 'str' },
+  'POST /api/ai/windows': { text: 'text', start: 'str', end: 'str' },
+  'POST /api/ai/breakdown': { $held: { point: 'json' }, delta: 'bool', plan: 'arr', role: 'obj', text: 'text', side: 'str', contractId: 'str' },
+  'POST /api/ai/readplan': { ask: 'str', kind: 'str' },
+  'POST /api/ai/breakdown/point': { text: 'text', side: 'str', point: 'obj' },
+  'POST /api/ai/amend': { mode: 'str', text: 'text', ask: 'str', facts: 'obj', ref: 'str' },
+  'POST /api/ai/brief': { id: 'str', text: 'text', force: 'bool' },
+  'POST /api/ai/readings': { only: 'arr', run: 'str', id: 'str', clauses: 'arr', force: 'bool' },
+  'POST /api/ai/renewal': { id: 'str', force: 'bool' },
+  'POST /api/ai/playbook': { role: 'obj', text: 'text', playbook: 'arr|obj', kind: 'str' },
+  'POST /api/ai/chat': { $held: { q: 'json' }, messages: 'arr', context: 'obj', contractId: 'str' },
+  'POST /api/ai/chat/stream': { messages: 'arr', context: 'obj' },
+  'POST /api/ai/party-brief': { name: 'str', force: 'bool' },
+  'POST /api/ai/settings-why': { q: 'str' },
+  'POST /api/ai/plan': { from: 'str', to: 'str', today: 'str', until: 'str', ask: 'str', dayStart: 'num', dayEnd: 'num', events: 'arr', dates: 'arr' },
+  'POST /api/ai/column-turn': { question: 'str' },
+  'POST /api/ai/column': { ids: 'arr', pack: 'str', texts: 'obj', force: 'bool', stream: 'bool', run: 'obj', question: 'str', questions: 'arr', name: 'str' },
+  'POST /api/jambo/unplaced': { text: 'str', page: 'str', next: 'str', ref: 'str' },
+  'DELETE /api/jambo/unplaced/:id': {},
+  'PUT /api/jambo/lessons': { phrase: 'str', remove: 'bool', place: 'str' },
+  /* ---- Discover's columns ---- */
+  'POST /api/columns/packs': { id: 'str', name: 'str', questions: 'arr' },
+  'PUT /api/columns/packs/:id': { id: 'str', name: 'str', questions: 'arr' },
+  'DELETE /api/columns/packs/:id': {},
+  'POST /api/columns/:askId/keep': { kept: 'bool' },
+  'POST /api/columns/:askId/name': { name: 'str' },
+  'DELETE /api/columns/:askId': {},
+  'POST /api/columns/answers': { askIds: 'arr', askId: 'str', texts: 'obj', ids: 'arr' },
+  'POST /api/columns/reads/:id/stop': {},
+  'DELETE /api/columns/reads/:id': {},
+  'PUT /api/columns/:askId': { rule: 'str', fact: 'bool', name: 'str' },
+  'POST /api/columns/:askId/check': { contractId: 'str', checked: 'bool' },
+  /* ---- requests ---- */
+  'POST /api/intake': { title: 'str', need: 'str', folder: 'str', files: 'arr', answers: 'obj|arr', counterparty: 'str' },
+  'PATCH /api/intake/:id': { $held: { email: 'json', to: 'json' }, status: 'str', contractId: 'str', assignee: 'str', promisedAt: 'str', lane: 'str', note: 'str' },
+  'POST /api/intake/:id/check': { note: 'str' },
+  'POST /api/intake/:id/ask': { question: 'str' },
+  'POST /api/intake/:id/ask/answer': { answer: 'str' },
+  'POST /api/intake/:id/check/answer': { ok: 'bool', note: 'str' },
+  'POST /r/:token': { a: 'str', note: 'str' },
+  /* an inbound email arrives in the sending service's own envelope (each service names its fields its own way) */
+  'POST /api/mailroom': { $open: 'an inbound email arrives in the sending service\'s own envelope; HaTi reads only the fields typed here and stores none of the rest',
+    from: 'str', subject: 'str', attachments: 'arr', headers: 'obj|arr' },
+  /* ---- the map, the board, findings, gifts ---- */
+  'POST /api/board/feedback': { $held: { by_name: 'json', by_id: 'json' }, kind: 'str', q: 'str', after: 'str', recipe: 'json', said: 'str', changed: 'json' },
+  'PATCH /api/board/feedback/:id': { state: 'str' },
+  'POST /api/board/accuracy/run': {},
+  'PUT /api/board/reading': { on: 'bool', at: 'num', max: 'num', limit: 'num' },
+  'POST /api/board/reading/run': {},
+  'POST /api/findings': { title: 'str', recipe: 'obj', parts: 'arr', contracts: 'arr', note: 'str', said: 'str', view: 'num', anchor: 'str' },
+  'DELETE /api/findings/:id': {},
+  'POST /api/findings/:id/notes': { text: 'str' },
+  'POST /api/findings/:id/send': { to: 'str', ask: 'str' },
+  'PATCH /api/findings/sends/:id': { seen: 'bool' },
+  'POST /api/home/gifts': { $held: { value: 'json' }, email: 'json', address: 'json', to: 'str', kind: 'str', lens: 'str', spec: 'str', split: 'bool', note: 'str', pid: 'str' },
+  'POST /api/home/gifts/:id/seen': {},
+  'POST /api/home/gifts/:id/dismiss': {},
+  'DELETE /api/home/gifts/:id': {},
+  'PUT /api/home/kept': { views: 'arr' },
+  'PUT /api/home/moved': { items: 'arr' },
+  'POST /api/calendar/share': { toId: 'str', ids: 'arr', lines: 'arr', note: 'str' },
+  /* ---- import ---- */
+  'POST /api/batches': { id: 'str', rows: 'arr' },
+  'PATCH /api/batches/:id': { rows: 'arr', status: 'str' },
+  'DELETE /api/batches/:id': {},
+  'POST /api/import/read': { items: 'arr' },
+  'POST /api/files': { name: 'str', mime: 'str', dataUrl: 'text' },
+  'DELETE /api/files/orphans': {},
+  /* ---- the overnight runs, pressed by hand ---- */
+  'POST /api/reminders/run': {},
+  'POST /api/daily-brief/run': {},
+  'POST /api/renewal-prep/run': {},
+  'POST /api/playbook-prep/run': {},
+  'POST /api/watches/run': {},
+  'POST /api/reports/monthly/run': { month: 'str' },
+  'PUT /api/reports/monthly/settings': { enabled: 'bool', recipients: 'arr|str' },   // "admins", "all" or a list of addresses
+  /* ---- Jambo's agents ---- */
+  'POST /api/agents/:k/sendback': { note: 'str', contractId: 'str', key: 'str', drawn: 'str' },
+  'POST /api/agents/:k/run': {},
+  'POST /api/agents/outcome': { agent: 'str', outcome: 'str', contractId: 'str', ref: 'str' },
+  'POST /api/agents/prepared': { pieces: 'arr' },
+  'POST /api/agents/rebuild': { undo: 'bool', days: 'num|blank', dry: 'bool' },
+  'PUT /api/settings/agent-points': { saveAll: 'json', agent: 'str', reset: 'bool', cap: 'num', mins: 'num', used: 'num', thrown: 'num', changed: 'num' },
+  'PUT /api/agents/:k/settings': { $held: { levelBy: 'json' }, on: 'bool', level: 'str', at: 'num|str', max: 'num|str', soonDays: 'num|str', secondAfter: 'num|str', limit: 'num|str' },
+  /* ---- my notes, the notebook, watches ---- */
+  'POST /api/me/items': { kind: 'str', item: 'obj' },
+  'PUT /api/me/items/:id': { item: 'obj' },
+  'DELETE /api/me/items/:id': {},
+  'POST /api/notebook': { shelf: 'str', name: 'str', kind: 'str', inForce: 'str', text: 'text', fileName: 'str', cut: 'bool' },
+  'PUT /api/notebook/:id': { name: 'str', kind: 'str', inForce: 'str', text: 'text', fileName: 'str', cut: 'bool' },
+  'POST /api/notebook/:id/checked': {},
+  'POST /api/notebook/:id/unchecked': { was: 'obj' },
+  'DELETE /api/notebook/:id': {},
+  'POST /api/notebook/:id/restore': {},
+  'POST /api/notebook/:id/shelf': { shelf: 'str' },
+  'POST /api/me/watches': { kind: 'str', contractId: 'str', params: 'obj' },
+  'PATCH /api/me/watches/:id': { paused: 'bool', seen: 'bool', when: 'obj', stopped: 'bool', seenHit: 'str' },
+  'DELETE /api/me/watches/:id': {},
+  /* ---- advice ---- */
+  'POST /api/advice/requests': { service: 'str', name: 'str', email: 'str', description: 'str', urgency: 'str', company: 'str', contractName: 'str' },
+  'PUT /api/advice/requests/:id': { status: 'str', assignee: 'str', note: 'str' },
+  /* ---- templates ---- */
+  'POST /api/templates': { $held: { blocks: 'json' }, name: 'str', category: 'str', origin: 'str', folder: 'str', sourceType: 'str', description: 'str' },
+  'PATCH /api/templates/:id': { name: 'str', description: 'str', category: 'str', folder: 'str', status: 'str' },
+  'PUT /api/templates/:id/skipped': { category: 'str', undo: 'bool' },
+  'DELETE /api/templates/:id': {},
+  'PUT /api/templates/:id/versions/:vid': { blocks: 'arr', fields: 'arr' },
+  'POST /api/templates/:id/versions/:vid/publish': { changeNote: 'str', design: 'obj', designId: 'str', logoPosition: 'str', accentColor: 'str', structureId: 'str' },
+  'POST /api/templates/:id/versions': {},
+  'POST /api/templates/:id/contracts': { oneOff: 'bool', folder: 'str', name: 'str', counterparty: 'str', party: 'str', counterpartyEmail: 'str', value: 'num|str',
+    expiry: 'str', effDate: 'str', side: 'str', currency: 'str', fromRequestBy: 'str', termYears: 'str|num', payDays: 'str|num', noticeDays: 'str|num', deliveryTerm: 'str' },
+  'PUT /api/templates/:id/look': {},
+  'POST /api/templates/upload': { $held: { pageCount: 'json', sourceType: 'json' }, dataUrl: 'text', fileName: 'str', name: 'str', folder: 'str', category: 'str' },
+  /* ---- links to the other side ---- */
+  'POST /api/shares': { $held: { text: 'json', recipient: 'str', replyTo: 'json', reply_to: 'json' }, contractId: 'str', partyId: 'str', signerId: 'str', payload: 'obj', recipient: 'obj', channel: 'str', message: 'str', expiryDays: 'num', durable: 'bool|num',
+    purpose: 'str', subject: 'str', file: 'obj', drawnLetter: 'bool' },
+  'POST /api/shares/:token/applied': { responseId: 'num|str' },
+  'PUT /api/shares/:token/payload': { payload: 'obj', silent: 'bool', notify: 'bool|str', letter: 'obj', drawnLetter: 'bool', turn: 'obj' },
+  'POST /api/shares/:token/revoke': {},
+  'POST /api/shares/:token/extend': { days: 'num' },
+  'POST /api/shares/:token/resend': {},
+  'POST /api/shares/:token/ask-new': {},
+  'POST /api/shares/:token/derive-view': { name: 'str' },
+  'POST /api/shares/:token/messages': { $held: { partyId: 'json' }, author: 'str', room: 'str', topic: 'str', topicLabel: 'str', body: 'text', meta: 'obj' },
+  'PATCH /api/shares/:token/messages/:mid': { author: 'str', done: 'bool' },
+  'POST /api/shares/:token/messages/:mid/react': { emoji: 'str' },
+  'POST /api/shares/:token/duties': { key: 'str', answer: 'str' },
+  'POST /api/shares/:token/live/beat': { k: 'str', author: 'str', typing: 'bool' },
+  'POST /api/shares/:token/read': { ids: 'arr' },
+  'POST /api/shares/:token/otp': { $held: { email: 'json' }, for: 'str' },
+  'POST /api/shares/:token/verify-otp': { code: 'str|num' },
+  /* their answer, as their page writes it (js/views/portal.js); what the SERVER stamps on it (who verified, from where,
+     which signer, when) is not taken from the body */
+  'POST /api/shares/:token/respond': { $held: { signature: 'json', signerId: 'json', token: 'json' }, v: 'num', kind: 'str', id: 'str', docHash: 'str', action: 'str', name: 'str', title: 'str', email: 'str', comment: 'str',
+    verify: 'str', at: 'str', negoDecisions: 'arr|obj', negoWithdrawn: 'arr', negoProposed: 'arr', proposedValue: 'num|str', proposedText: 'text', baseText: 'text',
+    templateValues: 'obj', clauseNotes: 'arr', signatureForm: 'str', signatureImage: 'text', signatureImageHash: 'str', signatureTypedName: 'str', signatureFont: 'str' },
+  'POST /api/shares/:token/template-values': { values: 'obj' },
+};
+/* one value against its kind ("a|b"), or a nested shape ({ $kind, ... }) */
+function shapeKindOk(spec, v) {
+  const kinds = String(spec).split('|');
+  return kinds.some(k => SHAPE_KINDS[k] && SHAPE_KINDS[k](v));
+}
+function shapeLongOf(spec, v) {
+  const kinds = String(spec).split('|');
+  if (typeof v === 'string' && !kinds.includes('text') && !kinds.includes('json') && v.length > SHAPE_STR_MAX) return true;
+  if (Array.isArray(v) && v.length > SHAPE_ARR_MAX) return true;
+  return false;
+}
+/* no key that reaches an object's machinery, and no nesting past the ceiling, anywhere in the body */
+function shapeDeepProblem(v, path, depth) {
+  if (depth > SHAPE_DEPTH_MAX) return { say: shapeSay.kind(path), field: path, why: 'too-deep' };
+  if (!v || typeof v !== 'object') return null;
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i++) { const p = shapeDeepProblem(v[i], path, depth + 1); if (p) return p; }
+    return null;
+  }
+  for (const k of Object.keys(v)) {
+    if (SHAPE_POISON.has(k)) return { say: shapeSay.unknown(k), field: k, why: 'unknown' };
+    const p = shapeDeepProblem(v[k], path, depth + 1); if (p) return p;
+  }
+  return null;
+}
+/* ONE checker: the body against its shape. null = it fits; else { say, field, why } */
+function bodyShapeProblem(shape, body, opts = {}) {
+  if (body === undefined || body === null) return null;
+  if (typeof body !== 'object' || Array.isArray(body)) return { say: shapeSay.notObject(), field: '', why: 'not-object' };
+  const open = !!shape.$open, keys = Object.keys(body);
+  if (open && keys.length > SHAPE_OPEN_KEYS) return { say: shapeSay.long(opts.at || 'this request'), field: opts.at || '', why: 'too-many' };
+  for (const k of keys) {
+    const name = opts.at ? opts.at + '.' + k : k;
+    if (SHAPE_POISON.has(k)) return { say: shapeSay.unknown(k), field: name, why: 'unknown' };
+    const own = (o, x) => !!o && Object.prototype.hasOwnProperty.call(o, x);
+    const declared = own(shape, k) && k[0] !== '$' ? shape[k] : null;
+    const held = own(shape.$held, k) ? shape.$held[k] : null;
+    const spec = declared && held && typeof declared === 'string' ? declared + '|' + held
+      : (declared || held || (opts.ticket && k === 't' ? 'str' : null));
+    const v = body[k];
+    if (spec == null) {
+      if (!open || !SHAPE_OPEN_KEY.test(k)) return { say: shapeSay.unknown(k), field: name, why: 'unknown' };
+      const deep = shapeDeepProblem(v, name, 1); if (deep) return deep;
+      continue;
+    }
+    if (v === null || v === undefined) continue;
+    if (typeof spec === 'object') {
+      if (!shapeKindOk(spec.$kind || 'obj', v)) return { say: shapeSay.kind(name), field: name, why: 'kind', expected: spec.$kind || 'obj' };
+      const inner = bodyShapeProblem(spec, v, { at: name }); if (inner) return inner;
+      continue;
+    }
+    if (!shapeKindOk(spec, v)) return { say: shapeSay.kind(name), field: name, why: 'kind', expected: spec };
+    if (shapeLongOf(spec, v)) return { say: shapeSay.long(name), field: name, why: 'long' };
+    const deep = shapeDeepProblem(v, name, 1); if (deep) return deep;
+  }
+  return null;
+}
+/* the gate one route wears: its shape is looked up once, when the route is registered */
+const BODY_SHAPES_USED = new Set();
+/* where in a route's chain the check stands: before the first part that reads the body — the route's own handler, or
+   a middleware that trims or masks what the body carries (capAiInput, scopeAiPortfolio) — and so after every check
+   of WHO is asking (auth, editor, admin, a rate count …), which answer 401 / 403 / 429 first, as they always did */
+/* shareTokenKnown is no reader, but what follows it is the file scan (inlineFilesGate): the shape is checked before the
+   link is looked up, the link before a single byte is scanned (Deep Check of round 2, Rule 12) */
+const SHAPE_BODY_READERS = new Set(['capAiInput', 'scopeAiPortfolio', 'shareTokenKnown']);
+function bodyShapeAt(handlers) {
+  const i = handlers.findIndex(h => typeof h === 'function' && SHAPE_BODY_READERS.has(h.name));
+  return i >= 0 ? i : Math.max(0, handlers.length - 1);
+}
+function bodyShapeGate(verb, route) {
+  const key = verb.toUpperCase() + ' ' + route;
+  const shape = BODY_SHAPES[key];
+  if (!shape) throw new Error(`Rule 6: the write route ${key} has no shape in BODY_SHAPES — name the fields it takes before it can be served.`);
+  BODY_SHAPES_USED.add(key);
+  const ticket = route.startsWith('/api/shares/:token');
+  return function bodyShapeCheck(req, res, next) {
+    const p = bodyShapeProblem(shape, req.body, { ticket });
+    if (!p) return next();
+    /* a door that writes its refusals down (the Mailroom's mailroom_log) is told of this one too */
+    if (typeof req.shapeRefusedSay === 'function') req.shapeRefusedSay(p);
+    return res.status(400).json({ error: p.say, field: p.field || undefined, kind: 'shape' });
+  };
+}
 const app = express();
 /* ---- A ROUTE THAT FAILS ANSWERS; IT NEVER TAKES THE SERVER DOWN (26 Sep 2026,
    the overnight clean-up) ----
@@ -3348,10 +4226,21 @@ const app = express();
    handler at the foot of this file answers in a sentence. A synchronous throw
    was already caught by Express; that path is unchanged. `app.get(name)` with a
    single argument is Express's settings reader and is passed straight through. */
+/* THE ROUTE BOOK (security round 2, Rule 2, 7 Dec 2026): every route as it is registered, with the handlers it was
+   given BEFORE they are wrapped below, so the start-up check (apiRouteBookCheck, at the foot) can ask of every /api
+   route whether the sign-in guard is in its chain or the route is on the open list. */
+const API_ROUTE_BOOK = [];
 for (const verb of ['get', 'post', 'put', 'patch', 'delete', 'all']) {
   const orig = app[verb].bind(app);
   app[verb] = function (route, ...handlers) {
     if (verb === 'get' && arguments.length === 1) return orig(route);
+    API_ROUTE_BOOK.push({ method: verb.toUpperCase(), route, handlers });
+    /* Rule 6: a write route's shape is checked once who may call it is settled (sign-in, role, rate), and before the
+       first part of the route that reads the body (bodyShapeAt) */
+    if (verb !== 'get') {
+      const at = bodyShapeAt(handlers);
+      handlers = [...handlers.slice(0, at), bodyShapeGate(verb, route), ...handlers.slice(at)];
+    }
     return orig(route, ...handlers.map(h => (typeof h === 'function' && h.length < 4)
       ? function (req, res, next) {
           const out = h(req, res, next);
@@ -3397,28 +4286,33 @@ app.use((req, res, next) => {
   next();
 });
 
-// E9-FIX5: Content-Security-Policy. Deliberately permissive-but-useful: the app
-// loads Tailwind (Play CDN, which needs 'unsafe-eval') and Google Fonts, and
-// uses inline styles + inline event handlers ('unsafe-inline'). We still lock
-// down framing, plugins and base-uri, and name the Anthropic API origin for
-// connect-src. Loosen an individual directive rather than dropping the header.
-// OCR needs two more CDN origins: pdf.js (cdnjs) rasterizes scanned PDF pages in
-// the browser, and Tesseract.js (jsDelivr) is the no-key fallback recogniser.
-// Both run in web workers built from blob: URLs, hence worker-src. These are two
-// named origins, not a wildcard — the narrowest change that makes client-side
-// rasterization possible without introducing a build step.
+// E9-FIX5: Content-Security-Policy. We lock down framing, plugins and base-uri,
+// and name the Anthropic API origin for connect-src. The app still uses inline
+// styles + inline event handlers ('unsafe-inline'). Loosen an individual
+// directive rather than dropping the header.
+// NO OUTSIDE HOST FOR CODE, STYLE OR FONTS, AND NO EVAL (security round 2, E10,
+// 7 Dec 2026). Every library the page runs is served by HaTi itself from
+// vendor/ (Chart.js, MiniSearch, pdf.js, Tesseract.js and its engine and
+// English data; fonts from fonts/; the Tailwind sheet is generated into
+// index.html). So script-src names no CDN, and 'unsafe-eval' is gone: pdf.js is
+// told not to compile with eval (js/ocr.js, isEvalSupported:false), and nothing
+// else in HaTi or vendor/ needs it. What stays is 'wasm-unsafe-eval', which lets
+// the browser compile WebAssembly and nothing else (no eval, no new Function):
+// the offline recogniser, Tesseract, is a wasm engine and cannot start without
+// it. blob: in script-src/worker-src: Tesseract's worker starts from a blob: URL
+// that imports our own copy, and pdf.js's worker is ours as well.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",
   "worker-src 'self' blob:",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   "img-src 'self' data: blob:",
   // uploaded documents preview in an iframe. They are framed from a blob: URL
   // built in the browser from bytes we already hold — never a remote origin,
   // and narrower than allowing data: frames.
   "frame-src 'self' blob:",
-  "connect-src 'self' blob: data: https://api.anthropic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com",
+  "connect-src 'self' blob: data: https://api.anthropic.com",
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -3489,24 +4383,24 @@ app.use((req, res, next) => {
       res.removeHeader('Content-Length');
       res.setHeader('Content-Encoding', 'gzip');
       gz = zlib.createGzip();
-      gz.on('data', chunk => { try { _write(chunk); } catch (_) {} });
-      gz.on('end', () => { try { _end(); } catch (_) {} });
+      gz.on('data', chunk => { try { _write(chunk); } catch (_) { hatiQuiet('server:decide (1)', _);} });
+      gz.on('end', () => { try { _end(); } catch (_) { hatiQuiet('server:decide (2)', _);} });
       /* THE ONE THAT HANGS IF IT IS MISSING, and it hung here first: a file is
          PIPED to the response, and pipe pauses its source whenever write()
          answers false, then waits for the RESPONSE to say 'drain'. Once write
          goes to the compressor it is the compressor that drains, so without
          this line the source is paused for ever, the compressor is never
          ended, and the reader gets ten bytes of gzip header and waits. */
-      gz.on('drain', () => { try { res.emit('drain'); } catch (_) {} });
+      gz.on('drain', () => { try { res.emit('drain'); } catch (_) { hatiQuiet('server:decide (3)', _);} });
       /* a compressor that fails mid-answer must still close the response, or the
          reader's browser waits for bytes that are never coming */
-      gz.on('error', () => { try { _end(); } catch (_) {} });
-    } catch (_) { gz = null; }
+      gz.on('error', () => { try { _end(); } catch (_) { hatiQuiet('server:decide (4)', _);} });
+    } catch (_) { hatiQuiet('server:decide (5)', _); gz = null; }
     return gz;
   };
   res.writeHead = function (status, a, b) {
     const hdrs = (a && typeof a === 'object') ? a : (b && typeof b === 'object') ? b : null;
-    if (hdrs) for (const k of Object.keys(hdrs)) { try { res.setHeader(k, hdrs[k]); } catch (_) {} }
+    if (hdrs) for (const k of Object.keys(hdrs)) { try { res.setHeader(k, hdrs[k]); } catch (_) { hatiQuiet('server:writeHead', _);} }
     decide();
     return (typeof a === 'string') ? _writeHead(status, a) : _writeHead(status);
   };
@@ -3526,18 +4420,22 @@ app.use((req, res, next) => {
    single file could be filed or named in `skipped`. Every other route keeps the 15 MB ceiling. */
 const appJson = express.json({ limit: '15mb' });
 app.use((req, res, next) => (req.method === 'POST' && req.path === '/api/mailroom') ? next() : appJson(req, res, next));
+/* WHO IS WRITING (Rule 8): every request is answered inside its own context, entered once its body is read (a body
+   read later loses it), so a contract write anywhere below knows whose it is (histActorNow). The Mailroom reads its own
+   body, and enters it again after (histEnter on its route). */
+const histEnter = (req, res, next) => histCtx.run({ req }, next);
+app.use(histEnter);
 /* C-1: use req.ip, which Express derives from the TRUSTED hop count above — the
    client cannot forge it. We no longer read the left-most X-Forwarded-For value
    by hand (that WAS the spoofable path). Behind zero trusted hops (local/direct)
    req.ip is the socket address, which is also correct. */
 const clientIp = req => (req.ip || null);
 
-// E8-T1: in-memory sliding-window rate limiter (no deps). Keyed by ip+bucket by
+// E8-T1: sliding-window rate limiter (no deps). Keyed by ip+bucket by
 // default; pass opts.keyFn to key by something else (e.g. the signed-in user),
 // and pass a function for `max` to make the cap settings-driven at runtime.
-// NOTE: in-memory + single-instance — this map (and the daily counter below)
-// would need a shared store (Redis/DB) if HaTi is ever run on multiple nodes.
-const rlHits = new Map();
+// THE COUNTS ARE IN THE DATABASE (security round 2, Rule 16, 7 Dec 2026): table rate_hits, so a restart does not
+// hand out a fresh allowance and servers on one database share one count.
 /* ---------- WHO IS LOOKING, RIGHT NOW — REMOVED ----------
    There was a presenceMap here: contract_id → { name, at }, the last
    counterparty read of a live share link, written by GET /api/shares/:token
@@ -3570,11 +4468,17 @@ const rlNoteWindow = (key, windowMs) => {
   const b = String(key).split(':')[0];
   if (!(rlWindows.get(b) >= windowMs)) rlWindows.set(b, windowMs);
 };
+/* THE COUNT LIVES IN THE DATABASE (security round 2, Rule 16, 7 Dec 2026). It used to be a Map in this process's
+   memory: a restart (every deploy) handed every guesser and every heavy Jambo user a fresh allowance, and two servers
+   on one database each kept their own count. One row per counted attempt in rate_hits, read back as a sliding window;
+   the sweep below deletes what no window still needs. */
+const rlCountStmt = db.prepare('SELECT COUNT(*) AS n FROM rate_hits WHERE key = ? AND at > ?');
+const rlAddStmt = db.prepare('INSERT INTO rate_hits (key, at, win) VALUES (?, ?, ?)');
+const rlCount = (key, windowMs, nowMs) => Number(rlCountStmt.get(key, nowMs - windowMs).n) || 0;
+const rlAdd = (key, nowMs) => rlAddStmt.run(key, nowMs, rlWindows.get(String(key).split(':')[0]) || 0);
 function rlRecord(key, windowMs) {
   rlNoteWindow(key, windowMs);
-  const nowMs = Date.now();
-  const arr = (rlHits.get(key) || []).filter(t => nowMs - t < windowMs);
-  arr.push(nowMs); rlHits.set(key, arr);
+  rlAdd(key, Date.now());
 }
 function rateLimit(bucket, max, windowMs, opts = {}) {
   const limitOf = typeof max === 'function' ? max : () => max;
@@ -3590,22 +4494,25 @@ function rateLimit(bucket, max, windowMs, opts = {}) {
        untouched; only the ones an admin can set can be turned off this way. */
     const lim = limitOf(req);
     if (!(lim > 0)) return next();
-    const arr = (rlHits.get(key) || []).filter(t => nowMs - t < windowMs);
-    if (arr.length >= lim) {
+    if (rlCount(key, windowMs, nowMs) >= lim) {
       const retry = Math.ceil(windowMs / 1000);
       res.setHeader('Retry-After', retry);
       return res.status(429).json({ error: message, kind: 'rateLimit', retryAfter: retry });
     }
     /* countFailuresOnly: the middleware still REFUSES on a full bucket, but the
        route records the attempt itself, and only when it failed. */
-    if (!opts.countFailuresOnly) { arr.push(nowMs); rlHits.set(key, arr); }
+    if (!opts.countFailuresOnly) rlAdd(key, nowMs);
     next();
   };
 }
-// periodic cleanup so the map cannot grow unbounded
-setInterval(() => { const nowMs = Date.now(); for (const [k, arr] of rlHits) {
-  const win = Math.max(3600000, rlWindows.get(String(k).split(':')[0]) || 0);
-  const keep = arr.filter(t => nowMs - t < win); if (keep.length) rlHits.set(k, keep); else rlHits.delete(k); } }, 600000).unref?.();
+/* periodic clean-up so the table cannot grow unbounded: a row goes once its own bucket's window has passed (never
+   sooner than an hour, as the old sweep kept) — the day-long share-send bucket keeps its day */
+const rlSweep = () => {
+  try { db.prepare('DELETE FROM rate_hits WHERE at < ? - MAX(win, 3600000)').run(Date.now()); }
+  catch (e) { console.warn('[rate-limit] sweep failed: ' + (e && e.message)); }
+};
+rlSweep();
+setInterval(rlSweep, 600000).unref?.();
 /* A SIGN-IN LIMITER COUNTS WRONG GUESSES, NOT PEOPLE ARRIVING AT WORK
    (audit finding, 2026-08-14 — reproduced before it was touched: with a fresh
    workspace and ten members each typing their CORRECT password once, the tenth
@@ -3922,7 +4829,7 @@ const aiToday = () => srvDayOf(Date.now());
    the decision's "1 day left" came on the deadline itself, and an automatic renewal was recorded on the wrong day.
    Every overnight count reads this day now: srvDayStart() is its midnight as a host-local Date, so
    `new Date(iso + 'T00:00:00') - srvDayStart()` counts whole workspace days whatever the host's zone. */
-function srvDayOf(ms) { const d = new Date(ms); try { return d.toLocaleDateString('en-CA', { timeZone: AI_DAY_TZ }); } catch (_) { return d.toISOString().slice(0, 10); } }
+function srvDayOf(ms) { const d = new Date(ms); try { return d.toLocaleDateString('en-CA', { timeZone: AI_DAY_TZ }); } catch (_) { hatiQuiet('server:srvDayOf', _); return d.toISOString().slice(0, 10); } }
 const srvDayStart = () => new Date(aiToday() + 'T00:00:00');
 
 /* ---------- the spend ledger (persisted) ----------
@@ -4178,7 +5085,7 @@ function recordAiSpend(feature, model, usage, { countRequest = true, allowance =
      runAgent() adds its price to that run, and to no other — the context
      follows the run's own awaits, so two agents running at once each count
      only their own calls. */
-  try { const run = agentRunCtx.getStore(); if (run) run.cost += p.cost; } catch (_) {}
+  try { const run = agentRunCtx.getStore(); if (run) run.cost += p.cost; } catch (_) { hatiQuiet('server:recordAiSpend', _);}
   try {
     upsertSpend.run(aiToday(), f, countRequest ? 1 : 0, 1, p.inT + p.cw + p.cr, p.outT, p.cw, p.cr, p.cost);
   } catch (e) { console.warn('[ai] could not write spend ledger:', e.message); }
@@ -4351,8 +5258,8 @@ async function resendError(r) {
   try {
     const t = (await r.text() || '').slice(0, 2000);
     try { const j = JSON.parse(t); return String(j.message || j.error || t).slice(0, 400); }
-    catch (_) { return t.slice(0, 400); }
-  } catch (_) { return ''; }
+    catch (_) { hatiQuiet('server:resendError (1)', _); return t.slice(0, 400); }
+  } catch (_) { hatiQuiet('server:resendError (2)', _); return ''; }
 }
 /* `opts.attachments` — [{ filename, content }] with content base64-encoded —
    rides through to the provider (Resend accepts exactly that shape). The
@@ -4429,7 +5336,7 @@ function mailReplyAddr(email) {
 }
 function mailReplyToUser(id) {
   if (!id) return null;
-  try { const u = db.prepare('SELECT email FROM users WHERE id=?').get(String(id)); return mailReplyAddr(u && u.email); } catch (_) { return null; }
+  try { const u = db.prepare('SELECT email FROM users WHERE id=?').get(String(id)); return mailReplyAddr(u && u.email); } catch (_) { hatiQuiet('server:mailReplyToUser', _); return null; }
 }
 function mailReplyFor(req, share, c) {
   return mailReplyAddr(req && req.user && req.user.email)
@@ -4464,7 +5371,7 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
       else { provider = 'resend-http-' + r.status; detail = (await resendError(r)) || `Resend rejected this message (${r.status}).`; }
     } catch (e) {
       provider = 'resend-error';
-      detail = `Could not reach Resend: ${String(e && e.message || e).slice(0, 200)}`;
+      detail = `Could not reach Resend. Reference ${srvFailLog('sending mail through Resend', e)}.`;
     }
     // The sending identity is half of most refusals, and it is not otherwise
     // visible anywhere in the product.
@@ -4536,26 +5443,42 @@ function srvOnceTake(rkey) {
   db.prepare('INSERT INTO reminders (rkey,created_at) VALUES (?,?)').run(rkey, now());
   return true;
 }
-function srvOnceGiveBack(rkey) { try { db.prepare('DELETE FROM reminders WHERE rkey=?').run(rkey); } catch (_) { /* the next run asks again */ } }
+function srvOnceGiveBack(rkey) { try { db.prepare('DELETE FROM reminders WHERE rkey=?').run(rkey); } catch (_) { hatiQuiet('server:srvOnceGiveBack', _); /* the next run asks again */ } }
 
 /* ---------- session handling (httpOnly cookie) ---------- */
 const COOKIE = 'hati_session';
-function readSession(req) {
-  const raw = req.headers.cookie || '';
+/* ONE READING OF THE COOKIE, for every door that asks who is signed in (auth, the code-name front door, /api/status, the
+   live stream): the cookie is hashed (srvTokenKey) and only that is looked up; a session past its 30 days
+   (SESSION_TTL_MS) or unused for SESSION_IDLE_MS is DEAD — removed, and read as nobody (security round 2, E1).
+   `token` on the answer is the STORED key, so every later "WHERE token=?" (sign out, the sessions list, a password
+   change ending the others) reads the same column. */
+function sessionDead(s) {
+  if (!s) return true;
+  const t = Date.now();
+  if (s.expires_at && Date.parse(s.expires_at) < t) return true;
+  const seen = Date.parse(s.last_seen || s.created_at || '');
+  return !Number.isFinite(seen) || t - seen > SESSION_IDLE_MS;
+}
+function readSessionAt(req) {
+  const raw = (req && req.headers && req.headers.cookie) || '';
   const m = raw.split(/;\s*/).find(c => c.startsWith(COOKIE + '='));
   if (!m) return null;
-  const token = m.slice(COOKIE.length + 1);
+  const plain = m.slice(COOKIE.length + 1);
+  if (!plain) return null;
+  const token = srvTokenKey(plain);
   const s = db.prepare('SELECT * FROM sessions WHERE token=?').get(token);
   if (!s) return null;
+  if (sessionDead(s)) { db.prepare('DELETE FROM sessions WHERE token=?').run(token); return { dead: true }; }
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(s.user_id);
   return u ? { token, user: u, session: s } : null;
 }
-// E8-T3: create a session with expiry + device info (used on login/setup).
+function readSession(req) { const s = readSessionAt(req); return s && !s.dead ? s : null; }
+// E8-T3: create a session with expiry + device info (used on login/setup). The browser gets the token; the table its hash.
 function createSession(res, req, userId) {
   const token = rid();
   const exp = new Date(Date.now() + SESSION_TTL_MS).toISOString();
   db.prepare('INSERT INTO sessions (token,user_id,created_at,expires_at,last_seen,ip,ua) VALUES (?,?,?,?,?,?,?)')
-    .run(token, userId, now(), exp, now(), clientIp(req), String((req && req.get && req.get('user-agent')) || '').slice(0, 300));
+    .run(srvTokenKey(token), userId, now(), exp, now(), clientIp(req), String((req && req.get && req.get('user-agent')) || '').slice(0, 300));
   setCookie(res, token);
   return token;
 }
@@ -4572,15 +5495,17 @@ const clean = v => String(v == null ? '' : v).trim();
 const cleanEmail = v => clean(v).toLowerCase();
 const validEmail = v => /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(String(v || ''));
 
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // 30 days
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // 30 days at most, however busy
+/* IDLE TIMEOUT (security round 2, E1, 7 Dec 2026): 12 hours with no request ends the session. Long enough that a day's
+   work with a long lunch or meeting never signs anyone out mid-task; short enough that a laptop left signed in
+   overnight, or a cookie copied from an unattended machine, is dead by morning. Every request through `auth` moves
+   last_seen, so only true idleness counts. */
+const SESSION_IDLE_MS = 12 * 60 * 60 * 1000;
 const auth = (req, res, next) => {
-  const s = readSession(req);
+  const s = readSessionAt(req);
+  // E8-T3 + E1: an expired or idle session was removed by the reader; the browser's cookie goes too
+  if (s && s.dead) { clearCookie(res); return res.status(401).json({ error: 'Session expired — please sign in again' }); }
   if (!s) return res.status(401).json({ error: 'Not signed in' });
-  // E8-T3: enforce absolute session expiry
-  if (s.session && s.session.expires_at && Date.parse(s.session.expires_at) < Date.now()) {
-    db.prepare('DELETE FROM sessions WHERE token=?').run(s.token); clearCookie(res);
-    return res.status(401).json({ error: 'Session expired — please sign in again' });
-  }
   db.prepare('UPDATE sessions SET last_seen=? WHERE token=?').run(now(), s.token);
   req.user = s.user; req.token = s.token; next();
 };
@@ -4601,7 +5526,7 @@ const auth = (req, res, next) => {
    started with HATI_TWO_STEP_REQUIRED=on; off, nobody is asked and the People panel draws neither the line nor the
    switch (me.twoStepRule). */
 const srvTwoStepRuleOn = () => String(process.env.HATI_TWO_STEP_REQUIRED || '').toLowerCase() === 'on';
-const srvTwoStepAll = () => { try { return !!(getSetting('appSettings') || {}).twoStepAll; } catch (_) { return false; } };
+const srvTwoStepAll = () => { try { return !!(getSetting('appSettings') || {}).twoStepAll; } catch (_) { hatiQuiet('server:srvTwoStepAll', _); return false; } };
 const srvTwoStepOwed = u => !!u && !u.totp_secret && srvTwoStepRuleOn() && (u.role === 'admin' || srvTwoStepAll());
 const passwordCurrent = (req, res, next) => {
   if (userPrefs(req.user).mustChangePassword)
@@ -4656,7 +5581,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS code_names (contract_id TEXT PRIMARY KEY, co
 db.exec(`CREATE TABLE IF NOT EXISTS code_name_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL,
   by_id TEXT, by_name TEXT, contract_id TEXT, contract_ref TEXT, what TEXT)`);
 const CN_MAX = 60;
-const cnPeople = s => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (_) { return []; } };
+const cnPeople = s => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (_) { hatiQuiet('server:cnPeople', _); return []; } };
 /* ONE READING: every confidential deal and its family — id → { code, people
    (a Set), real (the names to hide), ref, folder, status, root } */
 function cnSpellings(name) {
@@ -4732,7 +5657,7 @@ function cnRequestIds(req) {
   /* a contract named in the path: /contracts/:id, and Discover's two by-contract reads (/columns/facts/:cid,
      /columns/unusual/:cid — Deep Check R24 fresh eyes: they served a confidential deal's answers and quotes to an outsider) */
   const m = /^\/(?:contracts|columns\/(?:facts|unusual))\/([^/?#]+)/.exec(req.path || '');
-  if (m) { try { add(decodeURIComponent(m[1])); } catch (_) { add(m[1]); } }
+  if (m) { try { add(decodeURIComponent(m[1])); } catch (_) { hatiQuiet('server:cnRequestIds', _); add(m[1]); } }
   const b = req.body && typeof req.body === 'object' ? req.body : {}, q = req.query || {};
   [b.id, b.contractId, b.contract && b.contract.id, b.payload && b.payload.contract && b.payload.contract.id, q.id, q.contractId].forEach(add);
   if (Array.isArray(b.ids)) b.ids.forEach(add);
@@ -4749,6 +5674,68 @@ function cnFrontDoor(req, res, next) {
   req.cnOut = out;
   next();
 }
+/* ---- DENY BY DEFAULT (security round 2, Rule 2, 7 Dec 2026) ----
+   Every /api route used to be guarded only by remembering to write `auth` on it. Now the server refuses first: a
+   request to any /api address that is not on this short OPEN LIST needs a live session, or it is answered 401 before
+   any route, any front door or any file is reached — a route somebody adds tomorrow without `auth` included. (An
+   address nothing serves still gets the plain JSON 404, as f1397 #9 pins; see apiServedPath.) Each open route says WHY it is open; the list ONLY SHRINKS (owner: never make it
+   longer to pass a test; audit-tests/rule2-e3-walls.test.js pins its length). At start-up apiRouteBookCheck (foot of
+   this file) refuses to start the server if any /api route is neither on this list nor has `auth` in its chain, or if
+   the list names a route that does not exist. `onlyIf` names the setting a route exists under (off = not open). */
+const SHARE_LINK_WHY = 'the other side of a deal has no account here; the link\'s own token (and its code, where the company asks one) is the proof, checked by the route';
+const API_OPEN = Object.freeze([
+  { method: 'GET', path: '/api/status', why: 'the sign-in screen asks whether this server is set up and whether you are signed in; it names no workspace before sign-in' },
+  { method: 'POST', path: '/api/setup', why: 'the first admin of a new server is made here, once; refused (409) as soon as a workspace exists' },
+  { method: 'POST', path: '/api/login', why: 'signing in (rate limited by wrong guesses)' },
+  { method: 'POST', path: '/api/login/totp', why: 'the second step of signing in, asked right after the password' },
+  { method: 'POST', path: '/api/password/reset-request', why: 'a person who forgot their password asks for a reset link (same answer whether or not the address exists)' },
+  { method: 'POST', path: '/api/password/reset', why: 'the reset link from that email sets a new password; its one-time token is the proof' },
+  { method: 'POST', path: '/api/mailroom', why: 'email-to-HaTi: the mail service posts with the Mailroom key or a signed, time-stamped body; refused 401 without' },
+  { method: 'GET', path: '/api/pulse', why: 'the Mapper\'s read-only counts, behind its own bearer token; exists only when MAPPER_TOKEN is set', onlyIf: 'MAPPER_TOKEN' },
+  { method: 'GET', path: '/api/advice/rates', why: 'the public advice intake page shows the published rate card and feedback dates' },
+  { method: 'POST', path: '/api/advice/requests', why: 'a customer without an account submits an advice request from the public intake page (rate limited)' },
+  { method: 'GET', path: '/api/advice/track/:token', why: 'the customer follows their request by the tracking token they were given' },
+  ...[['GET', '/api/shares/:token'], ['POST', '/api/shares/:token/ask-new'], ['POST', '/api/shares/:token/messages'],
+    ['POST', '/api/shares/:token/duties'], ['GET', '/api/shares/:token/live'], ['POST', '/api/shares/:token/live/beat'],
+    ['POST', '/api/shares/:token/read'], ['POST', '/api/shares/:token/messages/:mid/react'], ['PATCH', '/api/shares/:token/messages/:mid'],
+    ['POST', '/api/shares/:token/derive-view'], ['POST', '/api/shares/:token/otp'], ['POST', '/api/shares/:token/verify-otp'],
+    ['GET', '/api/shares/:token/handover-file'], ['POST', '/api/shares/:token/respond'], ['POST', '/api/shares/:token/template-values']]
+    .map(([method, path]) => ({ method, path, why: SHARE_LINK_WHY })),
+].map(o => Object.freeze(o)));
+const apiOpenLive = o => !o.onlyIf || !!String(process.env[o.onlyIf] || '').trim();
+/* does this request's path match an open route? Literal parts compared as Express compares them (case aside), a
+   ":name" part matching one non-empty part; one trailing slash allowed, as Express allows it */
+function apiOpenFor(method, fullPath) {
+  const m = method === 'HEAD' ? 'GET' : method;
+  const parts = String(fullPath || '').replace(/\/$/, '').split('/');
+  return API_OPEN.find(o => {
+    if (o.method !== m || !apiOpenLive(o)) return false;
+    const want = o.path.split('/');
+    return want.length === parts.length && want.every((w, i) => w.startsWith(':') ? parts[i] !== '' : w.toLowerCase() === parts[i].toLowerCase());
+  }) || null;
+}
+/* does Express serve anything at this path — any route (any method), or a mounted router? Asked of Express's own
+   table, so a route registered any way at all counts. An address nothing serves goes on to the JSON 404 (f1397 #9
+   pins that answer for a signed-out caller; it carries nothing but "Not found"). A path that cannot be read counts
+   as served, and is refused. */
+function apiServedPath(fullPath) {
+  const stack = (app._router && app._router.stack) || [];
+  try { return stack.some(l => (l.route || l.name === 'router') && l.match(fullPath)); }
+  catch (_) { hatiQuiet('server:apiServedPath', _); return true; }
+}
+function apiDenyByDefault(req, res, next) {
+  const full = (req.baseUrl || '') + (req.path || '');
+  if (apiOpenFor(req.method, full)) return next();
+  /* the ONE session reader (E1): past 30 days or idle 12 hours is dead, said the way auth says it */
+  const s = readSessionAt(req);
+  if (s && s.dead) { clearCookie(res); return res.status(401).json({ error: 'Session expired — please sign in again' }); }
+  if (!s && !apiServedPath(full)) return next();
+  if (!s) return res.status(401).json({ error: 'Not signed in' });
+  next();
+}
+app.use('/api', apiDenyByDefault);
+/* the list is readable by the process (the route-table test reads it), never sent over the network */
+app.locals.hatiApiOpen = API_OPEN;
 app.use('/api', cnFrontDoor);
 /* A CLASH IS SEEN WHEN IT IS MADE (owner's answer 12; the gaps' third pass):
    every write that succeeds asks the clash book to look again — soon for a
@@ -4778,7 +5765,7 @@ function srvMailCodeOf(id) {
   const cn = id ? cnOf(id) : null;
   if (!cn || !cn.code) return {};
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(id));
-  let c = {}; try { c = row ? (JSON.parse(row.json) || {}) : {}; } catch (_) { c = {}; }
+  let c = {}; try { c = row ? (JSON.parse(row.json) || {}) : {}; } catch (_) { hatiQuiet('server:srvMailCodeOf', _); c = {}; }
   return { code: cn.code, ref: contractRef(c) || String(id) };
 }
 /* THE NAME A LETTER TO THE OTHER SIDE CALLS THE DEAL (Deep Check R3-7, 29 Nov 2026; owner: "go with your
@@ -4798,11 +5785,11 @@ function srvTheirNameOf(id, real) {
 function mailNameDecoded(name) {
   const s = String(name == null ? '' : name);
   if (!/%[0-9a-f]{2}/i.test(s)) return s;
-  try { return decodeURIComponent(s).replace(/\s+/g, ' ').trim(); } catch (_) { return s; }
+  try { return decodeURIComponent(s).replace(/\s+/g, ' ').trim(); } catch (_) { hatiQuiet('server:mailNameDecoded', _); return s; }
 }
 function mailNamesShown(parts) {
   let rows = [];
-  try { rows = db.prepare("SELECT DISTINCT name FROM contracts WHERE name LIKE '%\\%%' ESCAPE '\\'").all(); } catch (_) { rows = []; }
+  try { rows = db.prepare("SELECT DISTINCT name FROM contracts WHERE name LIKE '%\\%%' ESCAPE '\\'").all(); } catch (_) { hatiQuiet('server:mailNamesShown', _); rows = []; }
   const pairs = rows.map(r => String(r.name || '')).filter(n => n.length >= 3)
     .map(n => [n, mailNameDecoded(n)]).filter(([a, b]) => b && a !== b).sort((x, y) => y[0].length - x[0].length);
   if (!pairs.length) return parts;
@@ -4837,7 +5824,7 @@ function cnMailMask(to, parts) {
 app.put('/api/contracts/:id/code-name', auth, editor, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) {}
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:PUT /api/contracts/:id/code-name', _);}
   if (c.parentId) return res.status(400).json({ error: 'A code name is set on the agreement itself; what is filed under it follows.' });
   const ownerId = String((c.owner && c.owner.id) || '');
   if (!(req.user.role === 'admin' || (ownerId && ownerId === String(req.user.id))))
@@ -4906,11 +5893,12 @@ if (MAPPER_TOKEN) {
     const presented = String(req.headers.authorization || '');
     const bearer = presented.startsWith('Bearer ') ? presented.slice(7).trim() : '';
     if (!safeEq(bearer, MAPPER_TOKEN)) {
-      console.warn(`[pulse] rejected call from ${clientIp(req) || 'unknown'} — bad or missing token.`);
+      /* E13: the host's log carries no address (personal data); the refusal is said, and rlPulse counts it */
+      console.warn('[pulse] rejected a call — bad or missing token.');
       return res.status(401).json({ error: 'Unauthorized' });
     }
     const usage = aiUsageToday();
-    console.log(`[pulse] served to ${clientIp(req) || 'unknown'} at ${now()}.`);
+    console.log(`[pulse] served at ${now()}.`);
     res.json({
       caps: {
         aiRateLight: intSetting('aiRateLight', 'AI_RATE_LIGHT', 0),
@@ -5009,6 +5997,134 @@ app.post('/api/setup', rlSetup, (req, res) => {
   res.json({ ok: true, me: publicUser(u) });
 });
 
+/* ---- A DAILY BACKUP, OFF THE SERVER, AND A RESTORE THAT IS TESTED (security round 2, Rule 7, 7 Dec 2026) ----
+   "Daily automatic backup off the server plus a tested restore." The admin's whole-workspace export stays; this is
+   the copy nobody has to remember to make.
+   - ON ITS OWN SCHEDULE: HATI_BACKUP_FIRST_MS after the start (default five minutes) and every hour after, HaTi asks
+     whether its newest backup is older than HATI_BACKUP_HOURS (default 24); if so it makes one (runDailyBackup). A
+     server that restarts often still backs up once a day, never once a start.
+   - THE COPY: SQLite's own `VACUUM INTO` — one consistent snapshot of the whole database (contracts, files, people,
+     settings, the history), taken while HaTi runs — into HATI_BACKUP_DIR (default <HATI_DATA>/backups), named by its
+     time, written to a .part file and renamed only when whole. The newest HATI_BACKUP_KEEP (default 14) are kept.
+   - OFF THE SERVER: when the host names an S3-compatible store (HATI_BACKUP_S3_ENDPOINT, _BUCKET, _ACCESS_KEY_ID,
+     _SECRET_ACCESS_KEY; _REGION default us-east-1, _PREFIX default "hati/") the backup is gzipped and PUT there,
+     signed with AWS Signature V4 (AWS S3, Cloudflare R2, Backblaze B2, MinIO all take it). A copy that did not
+     arrive is SAID: the backups list carries "failed" and the store's answer, and the server log says it too.
+   - WHAT HAPPENED IS KEPT in the `backups` table and listed for admins (GET /api/backups); POST /api/backups makes
+     one now. scripts/restore-backup.js puts a backup (local file or the off-server .gz) back; the restore drill in
+     audit-tests/rule7-backup-restore.test.js runs it on every test run. */
+const BACKUP_DIR = process.env.HATI_BACKUP_DIR || path.join(DATA_DIR, 'backups');
+const envNum = (k, dflt, ok) => { const raw = process.env[k]; const n = Number(raw); return raw != null && raw !== '' && Number.isFinite(n) && ok(n) ? n : dflt; };
+const backupEveryHours = () => envNum('HATI_BACKUP_HOURS', 24, n => n > 0);
+const backupKeep = () => Math.floor(envNum('HATI_BACKUP_KEEP', 14, n => n >= 1));
+const BACKUP_FIRST_MS = envNum('HATI_BACKUP_FIRST_MS', 5 * 60 * 1000, n => n >= 0);
+const BACKUP_CHECK_MS = 60 * 60 * 1000;
+function backupStore() {
+  const e = process.env;
+  if (!e.HATI_BACKUP_S3_ENDPOINT || !e.HATI_BACKUP_S3_BUCKET || !e.HATI_BACKUP_S3_ACCESS_KEY_ID || !e.HATI_BACKUP_S3_SECRET_ACCESS_KEY) return null;
+  return { endpoint: String(e.HATI_BACKUP_S3_ENDPOINT).replace(/\/+$/, ''), bucket: String(e.HATI_BACKUP_S3_BUCKET),
+    region: e.HATI_BACKUP_S3_REGION || 'us-east-1', keyId: e.HATI_BACKUP_S3_ACCESS_KEY_ID, secret: e.HATI_BACKUP_S3_SECRET_ACCESS_KEY,
+    prefix: e.HATI_BACKUP_S3_PREFIX == null ? 'hati/' : String(e.HATI_BACKUP_S3_PREFIX) };
+}
+db.exec(`CREATE TABLE IF NOT EXISTS backups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, file TEXT NOT NULL, bytes INTEGER, sha256 TEXT,
+  reason TEXT NOT NULL, by_id TEXT, error TEXT, offsite TEXT, offsite_key TEXT, offsite_error TEXT, pruned_at TEXT)`);
+/* AWS Signature V4 for one PUT, path-style (endpoint/bucket/key): checked in the test against AWS's own examples */
+const s3Enc = s => encodeURIComponent(s).replace(/[!'()*]/g, ch => '%' + ch.charCodeAt(0).toString(16).toUpperCase());
+function s3SignedPut(store, key, body, when = new Date()) {
+  const url = new URL(store.endpoint + '/' + s3Enc(store.bucket) + '/' + key.split('/').map(s3Enc).join('/'));
+  const amzDate = when.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const day = amzDate.slice(0, 8);
+  const payloadHash = crypto.createHash('sha256').update(body).digest('hex');
+  const headers = { host: url.host, 'x-amz-content-sha256': payloadHash, 'x-amz-date': amzDate };
+  const signed = Object.keys(headers).sort();
+  const canon = ['PUT', url.pathname, '', signed.map(h => h + ':' + headers[h] + '\n').join(''), signed.join(';'), payloadHash].join('\n');
+  const scope = `${day}/${store.region}/s3/aws4_request`;
+  const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, crypto.createHash('sha256').update(canon).digest('hex')].join('\n');
+  const hm = (k, s) => crypto.createHmac('sha256', k).update(s).digest();
+  const sig = crypto.createHmac('sha256', hm(hm(hm(hm('AWS4' + store.secret, day), store.region), 's3'), 'aws4_request')).update(toSign).digest('hex');
+  return { url: url.href, headers: { 'x-amz-content-sha256': payloadHash, 'x-amz-date': amzDate, 'content-type': 'application/gzip',
+    authorization: `AWS4-HMAC-SHA256 Credential=${store.keyId}/${scope}, SignedHeaders=${signed.join(';')}, Signature=${sig}` } };
+}
+const backupFilesOnDisk = () => { try { return fs.readdirSync(BACKUP_DIR).filter(f => /^hati-[0-9TZ-]+(?:-\d+)?\.db$/.test(f)).sort(); } catch (_) { hatiQuiet('server:backupFilesOnDisk', _); return []; } };
+function backupPrune() {
+  const files = backupFilesOnDisk();
+  const drop = files.slice(0, Math.max(0, files.length - backupKeep()));
+  for (const f of drop) {
+    try { fs.unlinkSync(path.join(BACKUP_DIR, f)); db.prepare('UPDATE backups SET pruned_at=? WHERE file=? AND pruned_at IS NULL').run(now(), f); }
+    catch (e) { console.error('[backup] could not remove an old backup ' + f + ': ' + e.message); }
+  }
+}
+const backupView = r => r && ({ id: r.id, at: r.at, file: r.file, bytes: r.bytes, sha256: r.sha256, reason: r.reason,
+  error: r.error || null, offsite: r.offsite || null, offsiteError: r.offsite_error || null, kept: !r.pruned_at,
+  present: !r.pruned_at && !!r.file && fs.existsSync(path.join(BACKUP_DIR, r.file)) });
+/* ONE BACKUP: the snapshot first (synchronous, whole or not at all), then its copy off the server */
+async function backupNow({ reason = 'schedule', by = null } = {}) {
+  const at = now();
+  const base = 'hati-' + at.replace(/[:.]/g, '-');
+  let file = base + '.db';
+  for (let i = 2; fs.existsSync(path.join(BACKUP_DIR, file)); i++) file = base + '-' + i + '.db';
+  let row;
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const full = path.join(BACKUP_DIR, file), part = full + '.part';
+    try { fs.unlinkSync(part); } catch (_) { hatiQuiet('server:backupNow (1)', _);}
+    db.exec(`VACUUM INTO '${part.replace(/'/g, "''")}'`);
+    fs.renameSync(part, full);
+    const bytes = fs.statSync(full).size;
+    const digest = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+    const id = db.prepare('INSERT INTO backups (at, file, bytes, sha256, reason, by_id) VALUES (?,?,?,?,?,?)').run(at, file, bytes, digest, reason, by).lastInsertRowid;
+    row = db.prepare('SELECT * FROM backups WHERE id=?').get(id);
+  } catch (e) {
+    /* RULE 9: the detail goes to the server log under a reference; the admins' backup list keeps the sentence and it */
+    const said = `The backup could not be made. Reference ${srvFailLog('the backup', e)}.`;
+    const id = db.prepare('INSERT INTO backups (at, file, reason, by_id, error) VALUES (?,?,?,?,?)').run(at, file, reason, by, said).lastInsertRowid;
+    return backupView(db.prepare('SELECT * FROM backups WHERE id=?').get(id));
+  }
+  backupPrune();
+  const store = backupStore();
+  if (store) {
+    const key = store.prefix + file + '.gz';
+    try {
+      const gz = await new Promise((ok, no) => zlib.gzip(fs.readFileSync(path.join(BACKUP_DIR, file)), (e, b) => e ? no(e) : ok(b)));
+      const put = s3SignedPut(store, key, gz);
+      const r = await fetch(put.url, { method: 'PUT', headers: put.headers, body: gz, signal: AbortSignal.timeout(10 * 60 * 1000) });
+      if (!r.ok) { const err = new Error('the store answered ' + r.status + ' ' + String(await r.text().catch((err) => { hatiQuiet('server:backupNow (2)', err); return ''; })).slice(0, 200)); err.status = r.status; throw err; }
+      db.prepare("UPDATE backups SET offsite='sent', offsite_key=? WHERE id=?").run(key, row.id);
+    } catch (e) {
+      /* RULE 9: the store's own words stay in the server log under a reference; the list says the sentence, the
+         store's status number (it tells a refused key from a full store, as the AI routes keep theirs) and the reference */
+      const ref = srvFailLog('the copy off the server', e);
+      const said = `The copy off the server failed${e && e.status ? ` (the store answered ${e.status})` : ''}. Reference ${ref}.`;
+      db.prepare("UPDATE backups SET offsite='failed', offsite_key=?, offsite_error=? WHERE id=?").run(key, said, row.id);
+    }
+  }
+  return backupView(db.prepare('SELECT * FROM backups WHERE id=?').get(row.id));
+}
+function backupDue() {
+  const last = db.prepare('SELECT at FROM backups WHERE error IS NULL ORDER BY id DESC LIMIT 1').get();
+  /* a minute's grace, so an hourly check never slips a whole hour past the day */
+  return !last || Date.now() - Date.parse(last.at) >= backupEveryHours() * 3600000 - 60000;
+}
+let _backupRunning = false;
+async function runDailyBackup() {
+  if (_backupRunning || !backupDue()) return null;
+  _backupRunning = true;
+  try { return await backupNow({ reason: 'schedule' }); }
+  catch (e) { console.error('[backup] ' + e.message); return null; }
+  finally { _backupRunning = false; }
+}
+setTimeout(() => { Promise.resolve(runDailyBackup()).catch(err => hatiQuiet('server:load (12)', err)); setInterval(runDailyBackup, BACKUP_CHECK_MS).unref?.(); }, BACKUP_FIRST_MS).unref?.();
+app.get('/api/backups', auth, admin, (req, res) => {
+  const store = backupStore();
+  res.json({ backups: db.prepare('SELECT * FROM backups ORDER BY id DESC LIMIT 60').all().map(backupView),
+    everyHours: backupEveryHours(), keep: backupKeep(), offsite: store ? store.bucket : null });
+});
+app.post('/api/backups', auth, admin, async (req, res) => {
+  const b = await backupNow({ reason: 'press', by: String(req.user.id) });
+  res.status(b.error ? 500 : 200).json({ backup: b });
+});
+
 /* ---------- TWO-STEP SIGN-IN (WO-6, WORKORDER-gap-map.md) ----------
    Standard authenticator-app TOTP — RFC 6238, HMAC-SHA1, 30-second steps,
    six digits — on node's own crypto, no dependency. Per member, OFF until
@@ -5037,6 +6153,8 @@ const totpCode = (secret, step) => {
   const n = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
   return String(n % 1e6).padStart(6, '0');
 };
+/* the person's two-step secret, opened from its sealed form only to check a code (E11); null where it does not open */
+const totpSecretOf = u => (u && u.totp_secret ? secretOpen(u.totp_secret, TOTP_SECRET_CTX(u.id)) : '') || null;
 // ±1 step: a code typed at second 29 must not die in flight
 const totpOk = (secret, code) => {
   const c = String(code || '').replace(/\D/g, '');
@@ -5047,7 +6165,7 @@ const totpOk = (secret, code) => {
 /* An unused recovery code, consumed on success — single-use is the whole
    point of a recovery code, or a leaked one is a permanent second key. */
 function totpSpendRecovery(u, code) {
-  let hashes; try { hashes = JSON.parse(u.totp_recovery || '[]') || []; } catch (_) { hashes = []; }
+  let hashes; try { hashes = JSON.parse(u.totp_recovery || '[]') || []; } catch (_) { hatiQuiet('server:totpSpendRecovery', _); hashes = []; }
   const want = sha(String(code || '').trim().toUpperCase());
   const hit = hashes.find(hh => typeof hh === 'string' && hh.length === want.length && safeEq(hh, want));
   if (!hit) return false;
@@ -5055,15 +6173,21 @@ function totpSpendRecovery(u, code) {
     .run(JSON.stringify(hashes.filter(hh => hh !== hit)), u.id);
   return true;
 }
-/* In-memory, single-instance, like the rate buckets: a restart costs a
-   retyped password, which is the right price for not persisting half-done
-   sign-ins anywhere. */
-const totpTickets = new Map();
-const totpTicketMint = uid => { const t = rid(18); totpTickets.set(t, { uid, exp: Date.now() + 5 * 60 * 1000 }); return t; };
+/* IN THE DATABASE, NOT IN MEMORY (security round 2, Rule 7, 7 Dec 2026): a ticket minted just before a deploy or a
+   restart still works for its five minutes, and is still spent once. Kept only as its SHA-256 fingerprint, like a
+   session's reset token — the ticket itself is never stored; spent and lapsed ones are deleted. */
+db.exec('CREATE TABLE IF NOT EXISTS totp_tickets (hash TEXT PRIMARY KEY, uid TEXT NOT NULL, exp INTEGER NOT NULL)');
+const totpTicketDrop = t => db.prepare('DELETE FROM totp_tickets WHERE hash=?').run(sha(String(t || '')));
+const totpTicketMint = uid => {
+  const t = rid(18);
+  db.prepare('DELETE FROM totp_tickets WHERE exp < ?').run(Date.now());
+  db.prepare('INSERT INTO totp_tickets (hash, uid, exp) VALUES (?,?,?)').run(sha(t), String(uid), Date.now() + 5 * 60 * 1000);
+  return t;
+};
 const totpTicketRead = t => {
-  const row = totpTickets.get(String(t || ''));
+  const row = db.prepare('SELECT uid, exp FROM totp_tickets WHERE hash=?').get(sha(String(t || '')));
   if (!row) return null;
-  if (row.exp < Date.now()) { totpTickets.delete(String(t)); return null; }
+  if (row.exp < Date.now()) { totpTicketDrop(t); return null; }
   return row;
 };
 app.post('/api/login', rlAuth, (req, res) => {
@@ -5088,10 +6212,10 @@ app.post('/api/login/totp', rlAuth, (req, res) => {
   const t = totpTicketRead(ticket);
   if (!t) return res.status(401).json({ error: 'Sign in again — the code window has closed' });
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(t.uid);
-  if (!u || !u.totp_secret) { totpTickets.delete(String(ticket)); return res.status(401).json({ error: 'Sign in again' }); }
-  const ok = totpOk(u.totp_secret, code) || totpSpendRecovery(u, code);
+  if (!u || !u.totp_secret) { totpTicketDrop(ticket); return res.status(401).json({ error: 'Sign in again' }); }
+  const ok = totpOk(totpSecretOf(u), code) || totpSpendRecovery(u, code);
   if (!ok) { rlNoteAuthFailure(req); return res.status(401).json({ error: 'That code is not right' }); }
-  totpTickets.delete(String(ticket));   // single-use, spent on success
+  totpTicketDrop(ticket);   // single-use, spent on success
   createSession(res, req, u.id);
   res.json({ ok: true, me: publicUser(u) });
 });
@@ -5103,18 +6227,18 @@ app.post('/api/login/totp', rlAuth, (req, res) => {
 app.post('/api/me/totp/start', auth, (req, res) => {
   if (req.user.totp_secret) return res.status(409).json({ error: 'Two-step sign-in is already on' });
   const secret = b32encode(crypto.randomBytes(20));
-  db.prepare('UPDATE users SET totp_pending=? WHERE id=?').run(secret, req.user.id);
+  db.prepare('UPDATE users SET totp_pending=? WHERE id=?').run(secretSeal(secret, TOTP_PENDING_CTX(req.user.id)), req.user.id);
   const label = encodeURIComponent('HaTi:' + (req.user.email || req.user.name || ''));
   res.json({ secret, otpauth: `otpauth://totp/${label}?secret=${secret}&issuer=HaTi` });
 });
 app.post('/api/me/totp/verify', auth, (req, res) => {
-  const pending = req.user.totp_pending;
+  const pending = req.user.totp_pending ? secretOpen(req.user.totp_pending, TOTP_PENDING_CTX(req.user.id)) : '';
   if (!pending) return res.status(400).json({ error: 'Start again — there is nothing to confirm' });
   if (!totpOk(pending, (req.body || {}).code))
     return res.status(400).json({ error: 'That code is not right — check the app and try again' });
   const recovery = Array.from({ length: 10 }, () => b32encode(crypto.randomBytes(5)));
   db.prepare('UPDATE users SET totp_secret=?, totp_pending=NULL, totp_recovery=? WHERE id=?')
-    .run(pending, JSON.stringify(recovery.map(cd => sha(cd))), req.user.id);
+    .run(secretSeal(pending, TOTP_SECRET_CTX(req.user.id)), JSON.stringify(recovery.map(cd => sha(cd))), req.user.id);
   res.json({ ok: true, recovery });
 });
 app.post('/api/me/totp/disable', auth, (req, res) => {
@@ -5123,7 +6247,7 @@ app.post('/api/me/totp/disable', auth, (req, res) => {
   if (srvTwoStepOwed({ ...req.user, totp_secret: null }))
     return res.status(403).json({ error: req.user.role === 'admin' ? 'Every admin uses two-step sign-in, so it stays on.' : 'Your company asks everyone to use two-step sign-in, so it stays on.', twoStepRequired: true });
   const code = (req.body || {}).code;
-  const ok = totpOk(req.user.totp_secret, code) || totpSpendRecovery(req.user, code);
+  const ok = totpOk(totpSecretOf(req.user), code) || totpSpendRecovery(req.user, code);
   if (!ok) return res.status(403).json({ error: 'A current code — or an unused recovery code — is needed to turn this off' });
   db.prepare('UPDATE users SET totp_secret=NULL, totp_pending=NULL, totp_recovery=NULL WHERE id=?').run(req.user.id);
   res.json({ ok: true });
@@ -5136,31 +6260,33 @@ app.post('/api/me/totp/disable', auth, (req, res) => {
    DISABLE keeps: an open session alone must not mint a second key. The old
    codes stop working the moment the new ones are written; the new ones are
    shown once and only their hashes are kept. */
-const totpRecoveryLeft = u => { try { return (JSON.parse(u.totp_recovery || '[]') || []).length; } catch (_) { return 0; } };
+const totpRecoveryLeft = u => { try { return (JSON.parse(u.totp_recovery || '[]') || []).length; } catch (_) { hatiQuiet('server:totpRecoveryLeft', _); return 0; } };
 app.get('/api/me/totp', auth, (req, res) => {
   res.json({ on: !!req.user.totp_secret, recoveryLeft: req.user.totp_secret ? totpRecoveryLeft(req.user) : null });
 });
 app.post('/api/me/totp/recovery', auth, (req, res) => {
   if (!req.user.totp_secret) return res.status(400).json({ error: 'Two-step sign-in is not on' });
   const code = (req.body || {}).code;
-  const ok = totpOk(req.user.totp_secret, code) || totpSpendRecovery(req.user, code);
+  const ok = totpOk(totpSecretOf(req.user), code) || totpSpendRecovery(req.user, code);
   if (!ok) return res.status(403).json({ error: 'A current code — or an unused recovery code — is needed to make new ones' });
   const recovery = Array.from({ length: 10 }, () => b32encode(crypto.randomBytes(5)));
   db.prepare('UPDATE users SET totp_recovery=? WHERE id=?').run(JSON.stringify(recovery.map(cd => sha(cd))), req.user.id);
   res.json({ ok: true, recovery });
 });
-// E8-T3: active sessions list + revoke (the signed-in user's own sessions).
+// E8-T3: active sessions list + revoke (the signed-in user's own sessions). A session is named by the first 8 of its
+// stored HASH (E1) — never a piece of the token the browser holds.
+const sessionShortId = key => String(key || '').replace(/^sha256:/, '').slice(0, 8);
 app.get('/api/sessions', auth, (req, res) => {
   const rows = db.prepare('SELECT token,created_at,last_seen,expires_at,ip,ua FROM sessions WHERE user_id=? ORDER BY last_seen DESC').all(req.user.id);
   res.json({ sessions: rows.map(r => ({
-    id: r.token.slice(0, 8), current: r.token === req.token,
+    id: sessionShortId(r.token), current: r.token === req.token,
     createdAt: r.created_at, lastSeen: r.last_seen, expiresAt: r.expires_at,
     ip: r.ip || null, ua: r.ua || null })) });
 });
 app.delete('/api/sessions/:id', auth, (req, res) => {
   // match by the short id prefix shown to the user, scoped to their own sessions
   const rows = db.prepare('SELECT token FROM sessions WHERE user_id=?').all(req.user.id);
-  const hit = rows.find(r => r.token.slice(0, 8) === req.params.id);
+  const hit = rows.find(r => sessionShortId(r.token) === req.params.id);
   if (!hit) return res.status(404).json({ error: 'Session not found' });
   db.prepare('DELETE FROM sessions WHERE token=?').run(hit.token);
   res.json({ ok: true, wasCurrent: hit.token === req.token });
@@ -5303,6 +6429,8 @@ app.get('/api/bootstrap', auth, (req, res) => {
        codes, the strength of a signature, and now questions between the
        parties. Saying it here lets the app say it on day one instead. */
     emailConfigured: EMAIL_ON(),
+    /* E12: WHETHER A VIRUS SCANNER LOOKS AT THE FILES THAT COME IN — said, never pretended (fileScanHealth) */
+    fileScan: fileScanHealth(),
     /* CONFIGURED IS NOT DELIVERING, and every screen that reported on email
        read only the first. THE FACT travels to everybody — an Editor about to
        press Send on a share needs it exactly as much as an admin does — but the
@@ -5330,13 +6458,13 @@ app.get('/api/stats', auth, (req, res) => {
   const scope = folderScopeFor(req.user);
   const f = scopeFrag(scope);
   const w = whereOf(NOT_ARCH, f.sql);
+  /* NO MONEY IS ADDED IN SQL (Rule 5): a SUM over the REAL column is floating point; the figures are added below,
+     in whole minor units, over the records */
   const g = db.prepare(`SELECT
-      COALESCE(SUM(CASE WHEN status!='Declined' THEN value ELSE 0 END),0) totalValue,
       SUM(status='Under Review') pending, SUM(status='Signed') signed,
       SUM(status='Declined') declined, SUM(status='Draft') drafts, COUNT(*) total
     FROM contracts ${w}`).get(...f.args);
   const byFolder = db.prepare(`SELECT folder, COUNT(*) n,
-      COALESCE(SUM(CASE WHEN status!='Declined' THEN value ELSE 0 END),0) val,
       SUM(status='Under Review') pending FROM contracts ${w} GROUP BY folder`).all(...f.args);
   /* ---- AND THE ONES WHOSE TERM HAS RUN OUT ----
 
@@ -5364,7 +6492,7 @@ app.get('/api/stats', auth, (req, res) => {
      than quietly under-reporting. Read in JS for the same reason the expiry
      loop below already is: the fact lives in the record, not a column. */
   const valued = db.prepare(`SELECT id, folder, status, expiry, value, parent_id, json FROM contracts ${w}`).all(...f.args)
-    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
+    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:GET /api/stats', _);} return { r, c }; });
   /* counted once, at its value as amended (Deep Check R18): the record as the lists read it */
   const dashViews = srvValueViews(valued.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
   const dashOf = r => dashViews.get(r.id);
@@ -5372,8 +6500,8 @@ app.get('/api/stats', auth, (req, res) => {
   for (const { r } of valued) {
     if (r.status === 'Declined') continue;
     const h = fxCounted(dashOf(r));   // a private stream adds nothing; an amendment its agreement carries adds nothing
-    totalHome += h.v;
-    folderHome[r.folder || ''] = (folderHome[r.folder || ''] || 0) + h.v;
+    totalHome = fxPlus(totalHome, h.v);
+    folderHome[r.folder || ''] = fxPlus(folderHome[r.folder || ''] || 0, h.v);
   }
   g.totalValue = totalHome;
   for (const row of byFolder) row.val = folderHome[row.folder || ''] || 0;
@@ -5391,12 +6519,12 @@ app.get('/api/stats', auth, (req, res) => {
   for (const { r, c } of valued) {
     if (r.status !== 'Signed') continue;
     const day = effExpiry(r);
-    if (day && day < today) { expired++; expiredValue += fxCounted(dashOf(r)).v; }
+    if (day && day < today) { expired++; expiredValue = fxPlus(expiredValue, fxCounted(dashOf(r)).v); }
   }
   g.expired = expired;
   g.expiredValue = expiredValue;
   g.fxMissing = fxMissing(valued.map(({ r }) => dashOf(r)));
-  g.totalValue = Math.max(0, (Number(g.totalValue) || 0) - expiredValue);
+  g.totalValue = Math.max(0, fxPlus(g.totalValue, -expiredValue));
   if (!canViewValues(req.user)) {
     delete g.totalValue; delete g.expiredValue; delete g.fxMissing;
     return res.json({ ...g, byFolder: byFolder.map(({ val, ...rest }) => rest), valuesHidden: true });
@@ -5417,7 +6545,7 @@ app.get('/api/analytics', auth, (req, res) => {
      the monthly letter use. A currency with no rate is left out and named in
      `fxMissing`, never silently dropped. */
   const recs0 = db.prepare(`SELECT id, folder, status, counterparty, expiry, value, parent_id, json FROM contracts ${w}`).all(...f.args)
-    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
+    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:GET /api/analytics', _);} return { r, c }; });
   /* counted once, at its value as amended (Deep Check R18) */
   const anViews = srvValueViews(recs0.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
   const recs = recs0.map(({ r, c }) => ({ r, c, home: fxCounted(anViews.get(r.id)).v }));
@@ -5427,7 +6555,7 @@ app.get('/api/analytics', auth, (req, res) => {
       if (liveOnly && x.r.status === 'Declined') continue;
       const k = keyOf(x); if (k == null || k === '') continue;
       const cur = m.get(k) || { n: 0, val: 0 };
-      cur.n++; cur.val += x.home; m.set(k, cur);
+      cur.n++; cur.val = fxPlus(cur.val, x.home); m.set(k, cur);
     }
     return m;
   };
@@ -5446,7 +6574,7 @@ app.get('/api/analytics', auth, (req, res) => {
     const months = (d.getFullYear() - today.getFullYear()) * 12 + (d.getMonth() - today.getMonth());
     if (months >= 0 && months < 12) {
       const k = String(x.r.expiry).slice(0, 7);
-      pipeline[k] = (pipeline[k] || 0) + x.home;
+      pipeline[k] = fxPlus(pipeline[k] || 0, x.home);
       pipelineCount[k] = (pipelineCount[k] || 0) + 1;
     }
   }
@@ -5513,7 +6641,7 @@ function srvListDecorate(dbRows, user) {
        the memo; transport, stripped on save like _brief. Same ONE query. */
     const lite = new Map();
     for (const r of db.prepare('SELECT contract_id, json FROM briefs WHERE contract_id IN ' + inList(pageIds.length)).all(...pageIds)) {
-      let d = null; try { const b = JSON.parse(r.json); d = b && b.data; } catch (_) {}
+      let d = null; try { const b = JSON.parse(r.json); d = b && b.data; } catch (_) { hatiQuiet('server:srvListDecorate (1)', _);}
       lite.set(String(r.contract_id), d ? briefLiteOf(d) : null);
     }
     rows.forEach(c => { const k = String(c.id); if (lite.has(k)) { c._hasBrief = true; const l = lite.get(k); if (l) c._briefLite = l; } });
@@ -5535,7 +6663,7 @@ function srvListDecorate(dbRows, user) {
   if (pageIds.length) {
     const adv = new Map();
     for (const r of db.prepare('SELECT contract_id, json FROM renewal_advice WHERE contract_id IN ' + inList(pageIds.length)).all(...pageIds)) {
-      try { const a = JSON.parse(r.json); if (a && a.data) adv.set(String(r.contract_id), a.overnight ? 'night' : 'you'); } catch (_) {}
+      try { const a = JSON.parse(r.json); if (a && a.data) adv.set(String(r.contract_id), a.overnight ? 'night' : 'you'); } catch (_) { hatiQuiet('server:srvListDecorate (2)', _);}
     }
     rows.forEach(c => { const v = adv.get(String(c.id)); if (v) c._renewalPrep = v; });
   }
@@ -5551,7 +6679,7 @@ function srvListDecorate(dbRows, user) {
   if (pageIds.length) {
     const has = new Set(db.prepare('SELECT DISTINCT contract_id FROM round_prep WHERE contract_id IN ' + inList(pageIds.length))
       .all(...pageIds).map(x => String(x.contract_id)));
-    rows.forEach(c => { if (!has.has(String(c.id))) return; try { const rp = roundPrepFor(c); if (rp) c._roundPrep = rp; } catch (_) {} });
+    rows.forEach(c => { if (!has.has(String(c.id))) return; try { const rp = roundPrepFor(c); if (rp) c._roundPrep = rp; } catch (_) { hatiQuiet('server:srvListDecorate (3)', _);} });
   }
   /* ---- AND WHAT THE WORDING SAYS (Charts That Explain, rec 7) ----
      The overnight reading of the whole book (book_readings): each key term's
@@ -5636,7 +6764,7 @@ app.get('/api/contracts/changed', auth, (req, res) => {
     const bargs = { ...args }; delete bargs.since;
     const live = [];
     for (const r of db.prepare(`SELECT json FROM contracts ${bw}`).all(bargs)) {
-      let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+      let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:GET /api/contracts/changed', _); continue; }
       if (c && srvReachWanted(c)) live.push(c);
     }
     srvReachForRows(live);
@@ -5659,7 +6787,7 @@ app.get('/api/activity', auth, (req, res) => {
   const feed = [];
   const money = canViewValues(req.user);
   for (const r of rows) {
-    let c; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:GET /api/activity', _); continue; }
     const audit = Array.isArray(c.audit) ? (money ? c.audit : auditMasked(c.audit)) : [];
     for (const a of audit.slice(-40)) {
       feed.push({ id: c.id, contractNo: c.contractNo || undefined, name: c.name, action: a.action || '', detail: a.detail || '', at: a.at || '', user: a.user || '' });
@@ -5714,7 +6842,7 @@ app.get('/api/search', auth, (req, res) => {
     try {
       const wr = whereOf("(lower(c.id) = ? OR lower(COALESCE(c.contract_no,'')) = ?)", fs.sql);
       refRows = db.prepare(`SELECT c.id, c.contract_no, c.name, c.counterparty FROM contracts c ${wr} LIMIT 5`).all(refWant, refWant, ...fs.args);
-    } catch (_) { refRows = []; }
+    } catch (_) { hatiQuiet('server:GET /api/search (1)', _); refRows = []; }
   }
   try {
     const w = whereOf('contracts_fts MATCH ?', fs.sql);
@@ -5727,7 +6855,7 @@ app.get('/api/search', auth, (req, res) => {
       const get = db.prepare('SELECT json FROM contracts WHERE id=?');
       for (const r of rows) {
         if (seen.has(r.id)) continue;
-        let c = null; try { c = JSON.parse((get.get(r.id) || {}).json || 'null'); } catch (_) { c = null; }
+        let c = null; try { c = JSON.parse((get.get(r.id) || {}).json || 'null'); } catch (_) { hatiQuiet('server:GET /api/search (2)', _); c = null; }
         if (!c || !srvTextHits(moneyFreeContractText(c, keys), alts)) seen.add(r.id);
       }
     }
@@ -5735,7 +6863,7 @@ app.get('/api/search', auth, (req, res) => {
       .concat(rows.filter(r => !seen.has(r.id)).map(r => ({ id: r.id, contractNo: r.contract_no || undefined, name: r.name, counterparty: r.counterparty, snippet: snippets ? r.snippet : '' })))
       .slice(0, limit);
     res.json({ hits, fts: true, snippets });
-  } catch (e) {
+  } catch (e) { hatiQuiet('server:GET /api/search (3)', e);
     if (refRows.length) return res.json({ hits: refRows.map(r => ({ id: r.id, contractNo: r.contract_no || undefined, name: r.name, counterparty: r.counterparty, snippet: '' })), fts: true, snippets });
     res.status(200).json({ hits: [], fts: true, error: 'search parse' });
   }
@@ -5770,7 +6898,7 @@ app.post('/api/ai/search', auth, passwordCurrent, rlAiLight, aiFeature('search')
   const prompt = `${AI_GOVERNANCE_RULE}\n\nAnswer the question about this contract portfolio using ONLY the provided contracts. Cite each contract that supports the answer with a short verbatim quote.${AI_QUOTE_RULE} Question: "${question}"\n\nCONTRACTS (JSON):\n${JSON.stringify(body)}\n\nReturn via answer_portfolio.`;
   try {
     const out = await anthropicMessages(key, 'fast', { max_tokens: 1500, tools: [tool], tool_choice: { type: 'tool', name: 'answer_portfolio' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'search', who: aiWho(req) });
-    if (!out.ok) return res.status(502).json({ error: 'Jambo provider error (' + out.status + '): ' + String(out.error).slice(0, 300), kind: 'provider' });
+    if (!out.ok) return aiProviderReply(req, res, out);
     const data = out.data;
     const block = (data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
@@ -5779,7 +6907,7 @@ app.post('/api/ai/search', auth, passwordCurrent, rlAiLight, aiFeature('search')
     const matches = (Array.isArray(block.input?.matches) ? block.input.matches : []).filter(m => m && readOf.has(String(m.id)))
       .map(m => ({ ...m, evidence: aiQuoteKeeper(readOf.get(String(m.id)))(m.evidence) }));
     res.json({ answer: block.input?.answer || '', matches, ...aiNotice(req, out) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 app.get('/api/contracts/:id', auth, (req, res) => {
@@ -5820,7 +6948,7 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   if (b) {
     try {
       out._brief = briefSeenBy(JSON.parse(b.json), req.user);
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:GET /api/contracts/:id (1)', _);}
   }
   /* The renewal recommendation rides the same way and under the same rules
      (W2-4): transport, never the record, stripped on PUT. */
@@ -5828,14 +6956,14 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   if (ra) {
     try {
       out._renewalAdvice = adviceSeenBy(JSON.parse(ra.json), req.user);
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:GET /api/contracts/:id (2)', _);}
   }
   /* The plain-English layer rides the same way (idea 7). No masking of its own:
      the prompt forbids a reading from restating an amount, so there is no money
      section here to hide — the figure stays on the paper, where canViewValues
      already governs it. */
   const pe = db.prepare('SELECT json FROM clause_readings WHERE contract_id=?').get(req.params.id);
-  if (pe) { try { out._readings = JSON.parse(pe.json); } catch (_) {} }
+  if (pe) { try { out._readings = JSON.parse(pe.json); } catch (_) { hatiQuiet('server:GET /api/contracts/:id (3)', _);} }
   /* What the wording says, read overnight (rec 7): transport, never record.
      The quotes ride the single record only, and only to a reader with the
      money (a cap's quote names an amount). */
@@ -5843,10 +6971,10 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   if (bk) out._book = canViewValues(req.user) ? bk : bookLite(bk);
   /* Whether the other side can still answer, and their signer still sign —
      the list's own reading, fresh for the one contract (srvReach). */
-  try { out._reach = srvReach(c); } catch (_) {}
+  try { out._reach = srvReach(c); } catch (_) { hatiQuiet('server:GET /api/contracts/:id (4)', _);}
   /* Copilot's prepared answers to their open asks — transport, never the
      record, never to the other side (runRoundPrep). */
-  try { const rp = roundPrepFor(c); if (rp) out._roundPrep = rp; } catch (_) {}
+  try { const rp = roundPrepFor(c); if (rp) out._roundPrep = rp; } catch (_) { hatiQuiet('server:GET /api/contracts/:id (5)', _);}
   res.json(out);
 });
 
@@ -5880,7 +7008,7 @@ app.get('/api/contracts/:id/state', auth, (req, res) => {
      never learned of one. `prepAt` is the newest answer's time — a stamp, not
      the answers; the page fetches the record only when it moves. */
   let prepAt = null;
-  try { prepAt = (db.prepare("SELECT MAX(COALESCE(json_extract(json,'$.at'), created_at)) AS t FROM round_prep WHERE contract_id=?").get(String(req.params.id)) || {}).t || null; } catch (_) { prepAt = null; }
+  try { prepAt = (db.prepare("SELECT MAX(COALESCE(json_extract(json,'$.at'), created_at)) AS t FROM round_prep WHERE contract_id=?").get(String(req.params.id)) || {}).t || null; } catch (_) { hatiQuiet('server:GET /api/contracts/:id/state', _); prepAt = null; }
   res.json({ version: r.version, updatedAt: r.updated_at || null, locks: srvLocksLive(r.json), prepAt });
 });
 
@@ -5913,7 +7041,7 @@ const srvLockAlive = l => !!(l && l.at && (Date.now() - Date.parse(l.at)) < SRV_
    damaged record: a contract whose json will not parse has no locks, which is
    the safe answer — a lock that cannot be read is a clause nobody is holding. */
 function srvLocksLive(json) {
-  let c = {}; try { c = JSON.parse(json) || {}; } catch (_) { return {}; }
+  let c = {}; try { c = JSON.parse(json) || {}; } catch (_) { hatiQuiet('server:srvLocksLive', _); return {}; }
   const out = {};
   Object.keys(c.locks || {}).forEach(k => { if (srvLockAlive(c.locks[k])) out[k] = c.locks[k]; });
   return out;
@@ -5927,7 +7055,7 @@ app.post('/api/contracts/:id/lock', auth, editor, (req, res) => {
   if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(clauseId)) return res.status(400).json({ error: 'That is not a clause of this contract.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/lock', _); return res.status(409).json({ error: 'Contract not readable' }); }
   /* A SEALED RECORD TAKES NO COURTESY WRITE — aiNoteRead's own lesson, one
      field along, and the browser refuses the editor on an executed contract
      anyway. Answering with the live map rather than an error keeps the reading
@@ -6073,7 +7201,7 @@ const srvHereOthers = (map, meId) => Object.keys(map || {})
   .sort((a, b) => String(a.at).localeCompare(String(b.at)));
 /* WHO A DUTY'S REMINDER WENT TO (owner, 21 Nov 2026): written where the reminder is sent, read by the side panel's timeline */
 function obRemindLog(cid, okey, kind, name, side){
-  try { db.prepare('INSERT INTO ob_reminds (cid,okey,kind,to_name,side,at) VALUES (?,?,?,?,?,?)').run(String(cid), String(okey), String(kind), String(name || '').slice(0, 120), side || 'ours', now()); } catch (_) {}
+  try { db.prepare('INSERT INTO ob_reminds (cid,okey,kind,to_name,side,at) VALUES (?,?,?,?,?,?)').run(String(cid), String(okey), String(kind), String(name || '').slice(0, 120), side || 'ours', now()); } catch (_) { hatiQuiet('server:obRemindLog', _);}
 }
 app.get('/api/contracts/:id/ob-reminders', auth, (req, res) => {
   const row = db.prepare('SELECT folder FROM contracts WHERE id=?').get(req.params.id);
@@ -6085,7 +7213,7 @@ app.get('/api/contracts/:id/ob-reminders', auth, (req, res) => {
 app.post('/api/contracts/:id/here', auth, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/here', _); return res.status(409).json({ error: 'Contract not readable' }); }
   const me = { id: req.user.id, name: req.user.name || '' };
   const live = srvHereLiveMap(c);
   if (isExecutedRow(c)) return res.json({ here: srvHereOthers(live, me.id) });
@@ -6209,7 +7337,7 @@ app.post('/api/contracts/:id/here', auth, (req, res) => {
 app.post('/api/contracts/:id/arrival', auth, editor, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/arrival', _); return res.status(409).json({ error: 'Contract not readable' }); }
   if (!c.arrivalOwed || isExecutedRow(c)) return res.json({ claimed: false });
   const next = { ...c }; delete next.arrivalOwed;
   db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(next), req.params.id);
@@ -6236,7 +7364,7 @@ app.post('/api/contracts/:id/points/:key/review', auth, editor, (req, res) => {
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
   const key = String(req.params.key || '');
   if (!PT_REVIEW_KEY_RE.test(key)) return res.status(400).json({ error: 'That point could not be found.' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/points/:key/review', _); return res.status(409).json({ error: 'Contract not readable' }); }
   const b = req.body || {}, undo = b.undo === true;
   const title = String(b.title == null ? '' : b.title).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160) || 'a point';
   const map = (c.pointReviews && typeof c.pointReviews === 'object' && !Array.isArray(c.pointReviews)) ? { ...c.pointReviews } : {};
@@ -6294,14 +7422,14 @@ function srvDutyAnswer(c, key, side, answer, who, o) {
 app.get('/api/contracts/:id/duties', auth, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:GET /api/contracts/:id/duties', _); return res.status(409).json({ error: 'Contract not readable' }); }
   res.json({ dutyTicks: c.dutyTicks || {} });
 });
 app.post('/api/contracts/:id/duties', auth, editor, (req, res) => {
   if (!srvMayAct(req.user)) return res.status(403).json({ error: 'You can read this contract but not answer for your side. Ask an editor or an admin.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/duties', _); return res.status(409).json({ error: 'Contract not readable' }); }
   const b = req.body || {}, key = String(b.key || ''), answer = String(b.answer || '');
   if (!DUTY_KEY_RE.test(key) || !['yes', 'no', 'clear'].includes(answer)) return res.status(400).json({ error: 'That answer could not be read.' });
   const r = srvDutyAnswer(c, key, 'ours', answer, req.user.name || '');
@@ -6315,7 +7443,7 @@ app.post('/api/contracts/:id/rule-remind', auth, editor, async (req, res) => {
   if (!srvMayAct(req.user)) return res.status(403).json({ error: 'You can read this contract but not remind anybody on it. Ask an editor or an admin.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/rule-remind (1)', _); return res.status(409).json({ error: 'Contract not readable' }); }
   if (!c.id) c.id = req.params.id;
   const told0 = Object.assign({}, c, { folder: row.folder });
   const step = ruleStepDueOf(c);
@@ -6345,7 +7473,7 @@ app.post('/api/contracts/:id/rule-remind', auth, editor, async (req, res) => {
   const rec = { ruleId: String(step.ruleId), step: String(rule.name || ''), at: now(), by: { id: String(req.user.id || ''), name: String(req.user.name || '') }, to: names.slice(0, 10), outbox: !rep.emailSent };
   const line = { at: rec.at, user: req.user.name || '', action: 'Reminded', detail: `Reminded ${names.join(', ') || rule.name} of the approval step "${rule.name || ''}"${rep.emailSent ? '' : ' (the email waits in the outbox)'}` };
   const fresh = db.prepare('SELECT json FROM contracts WHERE id=?').get(req.params.id);
-  let cur = c; try { cur = fresh ? JSON.parse(fresh.json) || c : c; } catch (_) { cur = c; }
+  let cur = c; try { cur = fresh ? JSON.parse(fresh.json) || c : c; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/rule-remind (2)', _); cur = c; }
   const list = (Array.isArray(cur.ruleReminds) ? cur.ruleReminds : []).concat([rec]).slice(-RULE_REMIND_MAX);
   const next = { ...cur, ruleReminds: list, audit: (Array.isArray(cur.audit) ? cur.audit : []).concat([line]) };
   db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(next), req.params.id);
@@ -6642,9 +7770,9 @@ function srvRaiserOf(c) {
    not — the one place a signature of theirs comes from. */
 function srvTheirSignAnswers(contractId) {
   const out = [];
-  const take = raw => { try { const r = JSON.parse(raw); if (r && r.action === 'sign') out.push(r); } catch (_) {} };
-  try { for (const r of db.prepare('SELECT response FROM shares WHERE contract_id=? AND response IS NOT NULL').all(String(contractId))) take(r.response); } catch (_) {}
-  try { for (const r of db.prepare('SELECT sr.response FROM share_responses sr JOIN shares s ON s.token=sr.token WHERE s.contract_id=?').all(String(contractId))) take(r.response); } catch (_) {}
+  const take = raw => { try { const r = JSON.parse(raw); if (r && r.action === 'sign') out.push(r); } catch (_) { hatiQuiet('server:take', _);} };
+  try { for (const r of db.prepare('SELECT response FROM shares WHERE contract_id=? AND response IS NOT NULL').all(String(contractId))) take(r.response); } catch (_) { hatiQuiet('server:srvTheirSignAnswers (1)', _);}
+  try { for (const r of db.prepare('SELECT sr.response FROM share_responses sr JOIN shares s ON s.token=sr.token WHERE s.contract_id=?').all(String(contractId))) take(r.response); } catch (_) { hatiQuiet('server:srvTheirSignAnswers (2)', _);}
   return out;
 }
 const srvSigIsTheirs = x => !!x && (x.party === 'counterparty' || x.party === 'external');
@@ -6652,7 +7780,7 @@ const srvSigKey = x => `${(x && x.name) || ''}|${(x && x.email) || ''}|${(x && x
 const srvMailOf = x => String((x && x.email) || '').trim().toLowerCase();
 
 // Save ONE contract with its own optimistic-lock version.
-app.put('/api/contracts/:id', auth, editor, (req, res) => {
+app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (req, res) => {
   const { contract, baseVersion } = req.body || {};
   if (!contract || contract.id !== req.params.id) return res.status(400).json({ error: 'Contract id mismatch' });
   const scope = folderScopeFor(req.user);
@@ -6683,7 +7811,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
   delete c._book;            // what the wording says, read overnight: its own table (runBookReading)
 
   let prev = null;
-  if (existing) { try { prev = JSON.parse(existing.json); } catch (_) { prev = null; } }
+  if (existing) { try { prev = JSON.parse(existing.json); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (1)', _); prev = null; } }
 
   /* ---- A STATUS THE PRODUCT KNOWS (R5-11) ---- asked when the save MOVES it */
   if ((!prev || String(prev.status || '') !== String(c.status || '')) && (prev || (c.status != null && c.status !== '')) && !CONTRACT_STATUSES.includes(String(c.status)))
@@ -6761,7 +7889,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
       const raiser = srvRaiserOf(prev);
       const self = no.id ? String(no.id) === String(req.user.id) : String(no.name || '') === String(req.user.name || '');
       /* the raiser by name, and an id that is theirs (fresh eyes: the raiser's name with one's own id) */
-      const idName = no.id ? ((() => { try { return (db.prepare('SELECT name FROM users WHERE id=?').get(String(no.id)) || {}).name; } catch (_) { return null; } })() || '') : null;
+      const idName = no.id ? ((() => { try { return (db.prepare('SELECT name FROM users WHERE id=?').get(String(no.id)) || {}).name; } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (2)', _); return null; } })() || '') : null;
       const isRaiser = !!raiser && String(no.name || '') === raiser && (idName === null || idName === raiser);
       if (!(isRaiser || (self && !raiser && prev.status !== 'Declined')))
         return res.status(403).json({ ownerMove: true,
@@ -6822,9 +7950,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
         /* only asks that WENT to them (fresh eyes): a draft still on our desk is nothing they could answer */
         const sentIds = new Set();
         try { for (const r of db.prepare('SELECT payload FROM shares WHERE contract_id=?').all(String(req.params.id))) {
-          let pl = null; try { pl = JSON.parse(r.payload); } catch (_) { pl = null; }
+          let pl = null; try { pl = JSON.parse(r.payload); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (3)', _); pl = null; }
           for (const x of ((pl && pl.contract && Array.isArray(pl.contract.changes)) ? pl.contract.changes : [])) if (x && x.id != null) sentIds.add(String(x.id));
-        } } catch (_) {}
+        } } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (4)', _);}
         const waiting = prev ? srvDsLive(prev).filter(x => x && x.status === 'pending' && x.authorSide === 'owner' && sentIds.has(String(x.id))).length : 0;
         if (waiting) return res.status(409).json({ openPoints: waiting,
           error: `${waiting === 1 ? 'One of our asks is' : waiting + ' of our asks are'} still waiting on their answer, so their signature cannot be entered over it. Settle the negotiation first.` });
@@ -7458,7 +8586,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
       const p = db.prepare('SELECT id, json, folder FROM contracts WHERE id=?').get(String(to));
       if (!p || !inScope(scope, p.folder))
         return res.status(404).json({ error: `${to} does not exist, or is not one you can see.` });
-      let pj = null; try { pj = JSON.parse(p.json); } catch (_) { pj = null; }
+      let pj = null; try { pj = JSON.parse(p.json); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (5)', _); pj = null; }
       /* A HELD AGREEMENT TAKES NOTHING NEW UNDER IT (Deep Check R18 fresh eyes, 30 Nov 2026): the hold freezes its
          wording, negotiation and signing, and a signed amendment filed under it changes the deal as surely — the
          page's amendmentShutWhy says so on every Amend door; this is the same refusal for a save that skips the page. */
@@ -8085,7 +9213,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
         if (!open && rule) askRuleFor(tmp, due.ruleId, { approver: rule.approver, keepStep: true, at: now(), stamp: srvApprovalStamp(c) });
         list.splice(0, list.length, ...tmp.asks);
       }
-    } catch (_) { /* the save is the thing that matters */ }
+    } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (6)', _); /* the save is the thing that matters */ }
     if (list.length || Array.isArray(prev && prev.asks)) c.asks = list; else delete c.asks;
   }
 
@@ -8220,30 +9348,30 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
       return nx ? String(nx.id) : '';
     };
     const chainCleared = !!prev && srvApprovalChainOpenOf(prev).length > 0 && !srvApprovalChainOpenOf(c, prev).length;
-    if (turnOf(c) && turnOf(prev) !== turnOf(c)) notifyInternalSignerTurn(req, c.id);
+    if (turnOf(c) && turnOf(prev) !== turnOf(c)) Promise.resolve(notifyInternalSignerTurn(req, c.id)).catch(err => hatiQuiet('server:PUT /api/contracts/:id (7)', err));
     /* ...and when this save GAVE the approval signing was waiting on, the turn
        that notice was holding is announced now (23 Sep 2026). */
-    else if (prev && srvSignApprovalRefusal(prev) && !srvSignApprovalRefusal(c)) notifyInternalSignerTurn(req, c.id);
+    else if (prev && srvSignApprovalRefusal(prev) && !srvSignApprovalRefusal(c)) Promise.resolve(notifyInternalSignerTurn(req, c.id)).catch(err => hatiQuiet('server:PUT /api/contracts/:id (8)', err));
     /* ...and the same when this save CLEARED THE LAST APPROVAL RULE STEP
        (4 Oct 2026, the process review): the internal signer whose notice
        notifyInternalSignerTurn held back for it is told now, and so is the
        contract's owner. Before this nobody was told at all. */
-    else if (chainCleared) notifyInternalSignerTurn(req, c.id);
-    if (chainCleared) ruleChainClearedTell(req, c, req.params.id);
+    else if (chainCleared) Promise.resolve(notifyInternalSignerTurn(req, c.id)).catch(err => hatiQuiet('server:PUT /api/contracts/:id (9)', err));
+    if (chainCleared) Promise.resolve(ruleChainClearedTell(req, c, req.params.id)).catch(err => hatiQuiet('server:PUT /api/contracts/:id (10)', err));
     /* A REFUSED RULE STEP REACHES THE OWNER (B5, 8 Oct 2026): only the
        Signing tab said so before — no mail, no bell, no checklist. Asked as a
        difference: a step this save moved to rejected. */
     if (prev) {
       const was = new Map((Array.isArray(prev.approvalChain) ? prev.approvalChain : []).filter(Boolean).map(s => [String(s.ruleId), s.status]));
       for (const s of (Array.isArray(c.approvalChain) ? c.approvalChain : []))
-        if (s && s.status === 'rejected' && was.get(String(s.ruleId)) !== 'rejected') ruleStepRefusedTell(req, c, s);
+        if (s && s.status === 'rejected' && was.get(String(s.ruleId)) !== 'rejected') Promise.resolve(ruleStepRefusedTell(req, c, s)).catch(err => hatiQuiet('server:PUT /api/contracts/:id (11)', err));
     }
     /* A RULE STEP THAT HAS BECOME SOMEBODY'S TO DECIDE is mailed to them —
        the named-yes rule, now the rule steps' too. See ruleStepDue. */
     const due = prev ? ruleStepDue(prev, c) : null;
-    if (due) ruleStepTell(req, c, due, 'due');
+    if (due) Promise.resolve(ruleStepTell(req, c, due, 'due')).catch(err => hatiQuiet('server:PUT /api/contracts/:id (12)', err));
     looksDone.forEach(a => lookTell(req, c, a, 'done'));
-  } catch (_) { /* the save is the thing that matters */ }
+  } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (13)', _); /* the save is the thing that matters */ }
   /* The save may have moved who is on the route, so the server's reading of
      the approvals it needs rides back with the answer — read with the whole
      roster, which a browser that is not an admin does not have. */
@@ -8256,20 +9384,20 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
       .filter(x => x && x.authorSide === 'counterparty' && x.status === 'pending').map(x => String(x.id)));
     if ((Array.isArray(c.changes) ? c.changes : []).some(x => x && x.authorSide === 'counterparty'
         && x.status === 'pending' && !x.withdrawn && !hadAsk.has(String(x.id)))) roundPrepKick(c.id);
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (14)', _);}
   /* …and a save that DECIDED an ask Jambo had answered says what became of
      his answer (agentRoundSettle): the house's points read it. */
-  try { agentRecordSettle(prev, c, { id: req.user.id, name: req.user.name || req.user.email }); } catch (_) {}
+  try { agentRecordSettle(prev, c, { id: req.user.id, name: req.user.name || req.user.email }); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (15)', _);}
   /* …and every answer this save gave for someone away is the server's own record (piece 9) */
-  try { awayAnswersRecord(prev, c); } catch (_) {}
+  try { awayAnswersRecord(prev, c); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (16)', _);}
   /* A REQUEST DRAFTED AS THIS CONTRACT IS DONE once the contract leaves Drafting. */
-  try { srvIntakeCloseOn(prev, c, req); } catch (_) {}
-  if (sealedNow) srvSendExecutedCopies(c.id, srvAppUrl(req));
+  try { srvIntakeCloseOn(prev, c, req); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (17)', _);}
+  if (sealedNow) Promise.resolve(srvSendExecutedCopies(c.id, srvAppUrl(req))).catch(err => hatiQuiet('server:PUT /api/contracts/:id (18)', err));
   /* LIVE NOTES B: every save pings our side in scope (never a link: our record is read by our side) — 'record' when the
      notes moved, else 'save', so a tab holding this contract takes the new version before its own next save (two people
      in one conversation write seen marks and replies to the same record; without it the second save met a conflict) */
   try { livePing(c.id, 'internal', liveNotesSig(prev, false) !== liveNotesSig(c, false) ? 'record' : 'save');
-    if (liveNotesSig(prev, true) !== liveNotesSig(c, true)) livePing(c.id, 'ours', 'record'); } catch (_) {}
+    if (liveNotesSig(prev, true) !== liveNotesSig(c, true)) livePing(c.id, 'ours', 'record'); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (19)', _);}
   res.json({ ok: true, version: next, signNeeds, ...((sealedNow || filedOutside) ? { sealed: true } : {}),
     /* The one ask record as stored — the browser takes it as given
        (asksTakeServer); money in a stamp masked for whoever may not see it. */
@@ -8293,7 +9421,7 @@ function logActivation(event, contractId, actor) {
   try {
     db.prepare('INSERT INTO activation (event,contract_id,actor,at) VALUES (?,?,?,?)')
       .run(event, contractId || null, actor || null, now());
-  } catch (_) { /* metrics must never break the write they observe */ }
+  } catch (_) { hatiQuiet('server:logActivation', _); /* metrics must never break the write they observe */ }
 }
 /* The pilot's north star, answerable before customers arrive: did this
    workspace send its first contract within seven days of being created?
@@ -8364,7 +9492,7 @@ function forgetContractRecords(id){
 app.delete('/api/contracts/:id', auth, editor, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = null; try { c = JSON.parse(row.json); } catch (_) {}
+  let c = null; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:DELETE /api/contracts/:id', _);}
   /* NOTHING ON LEGAL HOLD IS DELETED (piece 10) */
   if (c && c.hold && c.hold.at)
     return res.status(409).json({ legalHold: true, error: `${contractRef(c)} is on legal hold, so it cannot be deleted until the hold is released.` });
@@ -8855,8 +9983,8 @@ app.post('/api/board/feedback', auth, (req, res) => {
       req.user.id, req.user.name || '', now(), day);
   res.json({ ok: true, id });
 });
-const bfRow = r => ({ id: r.id, kind: r.kind, q: r.q || '', after: r.after || '', recipe: (() => { try { return r.recipe ? JSON.parse(r.recipe) : null; } catch (_) { return null; } })(),
-  said: r.said || '', changed: (() => { try { return r.changed ? JSON.parse(r.changed) : null; } catch (_) { return null; } })(), by: r.by_name || '', at: r.at, state: r.state });
+const bfRow = r => ({ id: r.id, kind: r.kind, q: r.q || '', after: r.after || '', recipe: (() => { try { return r.recipe ? JSON.parse(r.recipe) : null; } catch (_) { hatiQuiet('server:bfRow (1)', _); return null; } })(),
+  said: r.said || '', changed: (() => { try { return r.changed ? JSON.parse(r.changed) : null; } catch (_) { hatiQuiet('server:bfRow (2)', _); return null; } })(), by: r.by_name || '', at: r.at, state: r.state });
 app.get('/api/board/feedback', auth, admin, (req, res) => {
   const kind = BOARD_FEEDBACK_KINDS.includes(req.query.kind) ? req.query.kind : null;
   const rows = kind ? db.prepare('SELECT * FROM board_feedback WHERE kind=? ORDER BY at DESC LIMIT 200').all(kind)
@@ -9127,7 +10255,7 @@ app.post('/api/demo/clear', auth, admin, (req, res) => {
   const rows = db.prepare('SELECT id, json FROM contracts').all();
   const doomed = [];
   for (const r of rows) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:POST /api/demo/clear', _); continue; }
     if (c && c.seeded === true) doomed.push({ id: r.id, fileIds: contractFileIds(c) });
   }
   /* a file a kept contract holds too stays (Deep Check R20-3) */
@@ -9456,7 +10584,7 @@ function brainGitInfo(){
       { cwd: path.join(__dirname, '..'), timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
     const [commit, committedAt, ...subject] = out.split('\t');
     return commit ? { commit, committedAt: committedAt || '', subject: subject.join('\t').slice(0, 200) } : null;
-  } catch (_) { return null; }   // a deploy without git history still reads the code; it just cannot name the commit
+  } catch (_) { hatiQuiet('server:brainGitInfo', _); return null; }   // a deploy without git history still reads the code; it just cannot name the commit
 }
 function brainCodeFiles(){
   const root = path.join(__dirname, '..');
@@ -9559,13 +10687,13 @@ let _brainStack = null;
 function brainStackRead(codeLines){
   if (_brainStack) return _brainStack;
   const root = path.join(__dirname, '..');
-  const txt = rel => { try { return fs.readFileSync(path.join(root, rel), 'utf8'); } catch (_) { return null; } };
-  const count = (rel, re) => { try { return fs.readdirSync(path.join(root, rel)).filter(n => re.test(n)).length; } catch (_) { return null; } };
+  const txt = rel => { try { return fs.readFileSync(path.join(root, rel), 'utf8'); } catch (_) { hatiQuiet('server:txt', _); return null; } };
+  const count = (rel, re) => { try { return fs.readdirSync(path.join(root, rel)).filter(n => re.test(n)).length; } catch (_) { hatiQuiet('server:count', _); return null; } };
   const lineCount = rel => { const t = txt(rel); return t == null ? 0 : t.split('\n').length; };
   const srv = txt('server/server.js') || '';
   const tables = new Set([...srv.matchAll(/CREATE TABLE IF NOT EXISTS\s+([A-Za-z_][\w]*)/g)].map(m => m[1])).size;
   const routes = (srv.match(/\bapp\.(get|post|put|patch|delete)\(/g) || []).length;
-  let pkg = null; try { pkg = JSON.parse(txt('package.json') || 'null'); } catch (_) { pkg = null; }
+  let pkg = null; try { pkg = JSON.parse(txt('package.json') || 'null'); } catch (_) { hatiQuiet('server:brainStackRead', _); pkg = null; }
   const ry = txt('render.yaml');
   const yv = k => { const m = ry && ry.match(new RegExp('^\\s*' + k + ':\\s*([^\\s#]+)', 'm')); return m ? m[1].replace(/^["']|["']$/g, '') : null; };
   /* the .js lines were counted by the brain's reader while it had the files
@@ -9595,8 +10723,7 @@ app.get('/api/brain', auth, async (req, res) => {
     try { stack = { ...brainStackRead(lines), keys: { mail: !!mailKey(), ai: !!aiKey() } }; } catch (e) { console.error('[brain] reading the stack failed:', e && e.message); }
     res.json({ parts: map.parts, edges: map.edges, published: map.published, flowGaps: map.flowGaps, builds, stack });
   } catch (e) {
-    console.error('[brain] reading the code failed:', e && e.message);
-    res.status(500).json({ error: 'HaTi could not read its own code just now.' });
+    srvFailReply(req, res, 500, 'HaTi could not read its own code just now.', e);
   }
 });
 
@@ -9628,6 +10755,7 @@ app.get('/api/ai/config', auth, (req, res) => {
       rateDeep: intSetting('aiRateDeep', 'AI_RATE_DEEP', 0),
       rateOcr: intSetting('aiRateOcr', 'AI_RATE_OCR', 0),
       windowMinutes: Math.round(AI_WINDOW_MS / 60000),
+      logDays: copilotLogDays(),           // E13: days Jambo's log keeps a question and its answer
       dailySpendLimit: aiDailySpendLimit(),   // 0 = disabled — the PRIMARY control
       dailyLimit: aiDailyLimit(),             // 0 = disabled — blunt secondary guard
       estimateConfirmAt: numSetting('aiEstimateConfirmAt', 'AI_ESTIMATE_CONFIRM_AT', 1),
@@ -9728,7 +10856,8 @@ app.put('/api/ai/allowance', auth, admin, (req, res) => {
   if (a.budget <= 0 && a.docs <= 0)
     return res.status(400).json({ error: 'An onboarding allowance needs a money budget, a document count, or both.' });
   setAllowance(a);
-  console.warn(`[ai] onboarding allowance ${open ? 'opened' : 'updated'}: ${money(a.budget)} / ${a.docs || '∞'} docs by ${a.openedBy}`);
+  /* E13: no person's name in the host's log — who opened it is on the allowance record itself */
+  console.warn(`[ai] onboarding allowance ${open ? 'opened' : 'updated'}: ${money(a.budget)} / ${a.docs || '∞'} docs`);
   res.json({ ok: true, allowance: allowanceView() });
 });
 
@@ -9743,7 +10872,7 @@ app.post('/api/ai/allowance/document', auth, editor, (req, res) => {
 app.put('/api/ai/config', auth, admin, (req, res) => {
   const { key, model, modelFast, modelDeep, clear,
     rateLight, rateDeep, rateOcr, dailyLimit, maxChars, docChars, maxContracts,
-    dailySpendLimit, estimateConfirmAt, ocrMaxPages, thoroughExtract, renewalPrep, renewalPrepMax, navigate, rates } = req.body || {};
+    dailySpendLimit, estimateConfirmAt, ocrMaxPages, thoroughExtract, renewalPrep, renewalPrepMax, navigate, rates, logDays } = req.body || {};
   if (clear) { setSetting('aiKey', ''); return res.json({ ok: true, configured: !!process.env.ANTHROPIC_API_KEY }); }
   /* A key is one word starting "sk-ant-" (27 Sep 2026): a browser-filled
      login password must never be stored as the Copilot key. */
@@ -9798,6 +10927,7 @@ app.put('/api/ai/config', auth, admin, (req, res) => {
   if (renewalPrep !== undefined) setSetting('aiRenewalPrep', !!renewalPrep);
   if (navigate !== undefined) setSetting('aiNavigate', !!navigate);
   setNum('aiRenewalPrepMax', renewalPrepMax, 1);
+  setNum('aiLogDays', logDays, 1);   // E13: how long Jambo's log keeps a question and its answer, at least a day
   // Rate table: {model: {in, out}} in USD per million tokens. Sending {} resets
   // it to the built-in defaults so an admin can always get back to a known state.
   if (rates !== undefined) {
@@ -9813,6 +10943,8 @@ app.put('/api/ai/config', auth, admin, (req, res) => {
       if (!badNum.length) setSetting('aiRates', clean);
     }
   }
+  /* a shorter retention, once stored, takes effect now, not at the next twelve-hour sweep */
+  if (logDays !== undefined && logDays !== null && logDays !== '' && !badNum.includes('aiLogDays')) runCopilotLogRetention();
   if (badNum.length) return res.status(400).json({ error: `Invalid value for ${badNum[0]} — must be a non-negative number within range.` });
   res.json({ ok: true, configured: !!aiKey(), models: { fast: aiModelForTier('fast'), deep: aiModelForTier('deep') },
     limits: { dailySpendLimit: aiDailySpendLimit(), dailyLimit: aiDailyLimit() }, rates: aiRates() });
@@ -9892,7 +11024,7 @@ function portfolioFigures(ctx) {
     out.homeCurrency = orgJx().currency;
     /* counted once, at its value as amended (Deep Check R18), the family read over the readable book */
     const pv = srvValueViews(rows);
-    out.valueTotalInHomeCurrency = live.reduce((s, c) => s + fxCounted(pv.get(c.id) || c).v, 0);
+    out.valueTotalInHomeCurrency = live.reduce((s, c) => fxPlus(s, fxCounted(pv.get(c.id) || c).v), 0);
     out.valueLeftOut = fxMissing(live.map(c => pv.get(c.id) || c));
   }
   return out;
@@ -10225,7 +11357,7 @@ ${onBoard ? '' : `- CHANGE ONLY WHAT THE REQUEST ASKS. Everything under "The map
        command carries mixed and vague wording; the Board keeps its tier */
     const resp = await anthropicMessages(key, onBoard ? 'fast' : 'deep', { max_tokens: 2000, tools: [tool], tool_choice: { type: 'tool', name: 'render_graph' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'graph', who: aiWho(req) });
     /* the kind rides with the error so the browser's stand-in names the cause, as the chat route's does (aiFailWhy) */
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const data = resp.data;
     const block = (data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
@@ -10256,7 +11388,7 @@ ${onBoard ? '' : `- CHANGE ONLY WHAT THE REQUEST ASKS. Everything under "The map
       /* the map's answer keeps the chat's rule: a plain question answered in words is no trip to a page to look at */
       goto: (() => { const f = { goto: aiGotoOf(out.goto, copilotCtx(req)), answer: typeof out.answer === 'string' ? out.answer : '' }; copilotQuestionStays(query, f); return f.goto || null; })(),
       ...aiNotice(req, resp) }, onBoard && !graphMapAsked(query)));
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 };
 app.post('/api/ai/graph', auth, passwordCurrent, rlAiLight, aiFeature('graph'), aiBudgetGuard, capAiInput, scopeAiPortfolio, graphAskHandler);
 /* ON THE BOARD THE MAP'S FIELDS DO NOT LEAVE THE SERVER (the one-build work
@@ -10374,7 +11506,7 @@ const boardAnalystHandler = async (req, res) => {
   if (must) messages[messages.length - 1].content.push({ type: 'text', text: 'That was the last step: call finish now.' });
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: story ? 3000 : 1800, tools, tool_choice: must ? { type: 'tool', name: 'finish' } : { type: 'any' }, messages }, { feature: 'graph', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     let name = block.name, input = boardAnalystClean(name, block.input);
@@ -10382,7 +11514,7 @@ const boardAnalystHandler = async (req, res) => {
        turned into a finish with nothing claimed, never run */
     if (!input || (must && name !== 'finish')) { name = 'finish'; input = { summary: '', cards: [], next: [] }; }
     res.json({ step: { name, input }, steps: steps.length, max: maxSteps, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 };
 app.post('/api/board/analyst', auth, passwordCurrent, rlAiLight, aiFeature('graph'), aiBudgetGuard, capAiInput, boardAnalystHandler);
 
@@ -10426,6 +11558,10 @@ app.post('/api/ai/ocr', auth, editor, rlAiOcr, aiFeature('ocr'), aiBudgetGuard, 
     if (!m) return res.status(400).json({ error: 'Each page must be a base64 PNG/JPEG data URL.' });
     const data = m[3].replace(/\s+/g, '');
     if (data.length > 8 * 1024 * 1024) return res.status(413).json({ error: 'A page image is too large — lower the render quality.' });
+    /* E12: the page's BYTES are the image it says (never a program or a page labelled image/png), scanned like every file */
+    const pg = await fileGate(Buffer.from(data, 'base64'), { mime: m[1], allow: FILE_KINDS_IMAGE, max: 6 * 1024 * 1024, label: 'A page image' });
+    if (!pg.ok) return res.status(pg.status).json({ error: pg.error, fileRefused: true });
+    res.setHeader('X-HaTi-File-Scan', pg.scan.state);
     blocks.push({ type: 'image', source: { type: 'base64', media_type: m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase(), data } });
   }
   const tool = {
@@ -10446,7 +11582,7 @@ app.post('/api/ai/ocr', auth, editor, rlAiOcr, aiFeature('ocr'), aiBudgetGuard, 
       max_tokens: 8000, tools: [tool], tool_choice: { type: 'tool', name: 'transcribe_page' },
       messages: [{ role: 'user', content: [...blocks, { type: 'text', text: OCR_PROMPT }] }],
     }, { feature: 'ocr', countRequest: !!first, allowance: req.aiAllowance, who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no transcription' });
     const out = block.input || {};
@@ -10475,7 +11611,7 @@ app.post('/api/ai/ocr', auth, editor, rlAiOcr, aiFeature('ocr'), aiBudgetGuard, 
       cost: resp.spend ? resp.spend.cost : 0,
       ...aiNotice(req, resp),
     });
-  } catch (e) { res.status(502).json({ error: 'OCR request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e, 'OCR request failed: '); }
 });
 
 /* ---------- Copilot template advisor (two-stage) ----------
@@ -10527,7 +11663,7 @@ app.post('/api/ai/template', auth, editor, rlAiLight, aiFeature('template'), aiB
   const prompt = `${AI_GOVERNANCE_RULE}\n\nYou advise which existing contract to use as the TEMPLATE for a new one.\n\nToday's date: ${today}\n\nUser request: "${query}"\n\nCandidate contracts, each with full clause text (JSON):\n${JSON.stringify(body)}\n\nJudge fit on: clause structure and completeness for the requested deal type, quality of terms, whether it was executed (Signed is battle-tested), and how close the counterparty/commercial shape is to the request. Rank the top 3 via the recommend_template tool with a one-line reason each.`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1200, tools: [tool], tool_choice: { type: 'tool', name: 'recommend_template' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'template', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const data = resp.data;
     const block = (data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
@@ -10536,7 +11672,7 @@ app.post('/api/ai/template', auth, editor, rlAiLight, aiFeature('template'), aiB
     const ranked = (Array.isArray(out.ranked) ? out.ranked : []).filter(x => x && ids.has(x.id)).slice(0, 3);
     if (!ranked.length) return res.status(502).json({ error: 'Jambo returned no usable ranking' });
     res.json({ ranked, answer: typeof out.answer === 'string' ? out.answer : '', ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Copilot: draft from a sentence (W-1) ----------------------------
@@ -10660,7 +11796,7 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
   const prompt = `You help somebody start a contract in their own contract system.\n\nToday's date: ${today}\n\nWhat they typed:\n"""\n${said}\n"""\n\nThe templates this workspace has, each with the questions it asks (JSON):\n${JSON.stringify(cands)}\n\nDo two things with the draft_from_sentence tool.\n\nFIRST, pick the ONE template that fits what they described, by the kind of agreement it is. Return its id exactly as written above.\n\nWHICH SHELF TO TAKE IT OFF, when more than one fits. Each template says where it came from in \`from\`:\n- "company standard" is paper this company has approved and published. PREFER IT — but ONLY over templates for the SAME kind of agreement. If a company standard covers the kind of agreement they described, pick that one even where a saved or HaTi template looks like a closer match on wording — approved paper is the point of having it. A company standard for a DIFFERENT kind of agreement (a pallet rental when they asked for a raw material supply) never wins over a template that is the kind they asked for, whatever shelf that one is on.\n- "saved template" is paper somebody in this workspace saved. Take one only when no company standard covers what they asked for.\n- "HaTi template" is the paper this product ships. Take one only when neither of the others covers it.\n- A template with no \`from\` is ranked last.\nTHEY CAN OVERRIDE THIS BY SAYING SO. If their sentence asks for a particular shelf — "use the HaTi template", "one of our saved ones", "not the company standard" — that wins over the order above, and \`why\` says you did as they asked. Only an explicit ask counts; do not read a preference into the kind of agreement they named.\nWhen you take something other than a company standard while one exists, \`why\` says in its one sentence why the standard did not cover it. If none of them is a reasonable fit, return an empty templateId — do not stretch to the nearest one. Then, and only then, NAME the nearest in \`closest\` and use \`why\` to say in one sentence what it does not cover. Naming it is not picking it: it is how the person is told why they got nothing, and nothing in this system will draft from it.\n\nSECOND, answer that template's own questions from their sentence, by key. Rules that matter more than filling boxes:\n- ONLY what they actually said, or what plainly follows from it. "Two-year agreement starting 1 March 2027" gives you both dates; "a two-year agreement" gives you neither, because you do not know when it starts.\n- LEAVE A QUESTION OUT rather than guess. An empty box a person fills in is right; a plausible wrong figure they do not notice is the one thing you must not produce.\n- Never invent a counterparty, a value, a date or a term that is not in what they typed.\n- Answer only the CHOSEN template's keys. Ignore every other template's fields.\n- ${AI_PERIOD_RULE}\n\n${AI_GOVERNANCE_RULE}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1500, tools: [tool], tool_choice: { type: 'tool', name: 'draft_from_sentence' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = ((resp.data || {}).content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const out = block.input || {};
@@ -10719,7 +11855,7 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
       if (at >= 0 && !usedFor && notApplied.length < DRAFT_NOT_APPLIED_MAX) { const t = said.slice(at, at + q.length);
         if (!notApplied.some(x => x.toLowerCase() === t.toLowerCase())) notApplied.push(t); } });
     res.json({ templateId: chosen.id, why: typeof out.why === 'string' ? String(out.why).slice(0, 400) : '', fields, notApplied, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- THE FACTS, READ FROM THEIR WORDS (owner, 3 Dec 2026; the flow as the owner re-drew it the same day) ----------
@@ -10742,7 +11878,7 @@ app.post('/api/ai/scratch', auth, passwordCurrent, paperMaker, rlAiLight, aiFeat
   const said = sxStr(b.sentence, SCRATCH_SENTENCE_MAX);
   const call = async (tool, prompt, tier, maxTokens) => {
     const resp = await anthropicMessages(key, tier, { max_tokens: maxTokens, tools: [tool], tool_choice: { type: 'tool', name: tool.name }, messages: [{ role: 'user', content: prompt }] }, { feature: 'scratch', who: aiWho(req) });
-    if (!resp.ok) return { err: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), resp };
+    if (!resp.ok) { const f = aiFailSaid(srvWhere(req), resp.error, { status: resp.status }); return { err: f.say, ref: f.ref, resp }; }
     const block = ((resp.data || {}).content || []).find(x => x.type === 'tool_use');
     const cut = (resp.data || {}).stop_reason === 'max_tokens';
     return { out: block ? (block.input || {}) : null, cut, resp };
@@ -10768,7 +11904,7 @@ app.post('/api/ai/scratch', auth, passwordCurrent, paperMaker, rlAiLight, aiFeat
         } } };
       const prompt = `${AI_GOVERNANCE_RULE}\n\nSomebody is starting a new contract from nothing. What they typed:\n"""\n${said}\n"""\n\nRead the facts of the deal with the read_deal_facts tool. ONLY what they said or what plainly follows; leave a fact out rather than guess. Every quote is copied character for character from what they typed.\n- ${AI_PERIOD_RULE}`;
       const r = await call(tool, prompt, 'fast', 1200);
-      if (r.err) return res.status(502).json({ error: r.err, kind: 'provider' });
+      if (r.err) return res.status(502).json({ error: r.err, kind: 'provider', ref: r.ref });
       if (!r.out) return res.status(502).json({ error: 'Jambo returned no structured result' });
       const o = r.out, facts = {};
       for (const k of ['title', 'counterparty', 'sites', 'start', 'end', 'season', 'payment', 'service', 'insurance', 'liability']) {
@@ -10790,7 +11926,7 @@ app.post('/api/ai/scratch', auth, passwordCurrent, paperMaker, rlAiLight, aiFeat
       }
       return res.json({ facts, ...aiNotice(req, r.resp) });
     }
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 const SX_NUMS_RE = /\d{1,3}(?:(?:,|\.|\s| | )\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d{1,2})?(?!\d)/g;
 
@@ -10879,7 +12015,7 @@ app.post('/api/ai/fill', auth, editor, rlAiLight, aiFeature('fill'), aiBudgetGua
     + RULES + '\n' + AI_PERIOD_RULE;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1500, tools: [tool], tool_choice: { type: 'tool', name: 'fill_blanks' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'fill', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = ((resp.data || {}).content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const out = block.input || {};
@@ -10908,7 +12044,7 @@ app.post('/api/ai/fill', auth, editor, rlAiLight, aiFeature('fill'), aiBudgetGua
         const at = q && said ? said.toLowerCase().indexOf(q.toLowerCase()) : -1;
         return { key: f.key, value: String(f.value).trim().slice(0, 300), quote: at >= 0 ? said.slice(at, at + q.length) : '' }; });
     res.json({ fields, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Copilot metadata extraction (E1 "file it for me") ----------
@@ -11085,9 +12221,9 @@ app.post('/api/ai/extract', auth, editor, rlAiLight, aiFeature('extract'), aiBud
   try {
     const r = await aiExtractCall(key, { text, thorough, part, parts }, { allowance: req.aiAllowance, who: aiWho(req) });
     if (!r.ok && r.noResult) return res.status(502).json({ error: 'Jambo returned no structured result' });
-    if (!r.ok) return res.status(502).json({ error: 'Jambo provider error (' + r.resp.status + '): ' + String(r.resp.error).slice(0, 300), kind: 'provider' });
+    if (!r.ok) return aiProviderReply(req, res, r.resp);
     res.json({ metadata: r.metadata, sourceSpans: r.sourceSpans, source: 'ai', tier: r.tier, ...aiNotice(req, r.resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Copilot's SMALL QUESTIONS about a copied document (one door, 24 Sep 2026) ----------
@@ -11142,7 +12278,7 @@ async function aiLabelCandidates(req, res, key) {
     + `\n\nReturn via the label_candidates tool.`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 2400, tools: [tool], tool_choice: { type: 'tool', name: 'label_candidates' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'blanks', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const out = block.input || {};
@@ -11157,7 +12293,7 @@ async function aiLabelCandidates(req, res, key) {
         variants: (Array.isArray(x.variants) ? x.variants : []).filter(v => typeof v === 'string' && v.trim().length >= 3).map(v => v.trim().slice(0, 80)).slice(0, 4) }));
     res.json({ items, category: TPL_CATEGORIES.includes(out.category) ? out.category : null,
       answered: items.length, asked: cands.length, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 }
 
 /* ---------- Copilot: suggest the blanks in a customer's template ----------
@@ -11206,7 +12342,7 @@ TEMPLATE:
 ${String(text)}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 3000, tools: [tool], tool_choice: { type: 'tool', name: 'propose_blanks' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'blanks', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const out = block.input || {};
@@ -11219,7 +12355,7 @@ ${String(text)}`;
        quietly, so a list cut short read as "no blanks to propose" unless it is told */
     res.json({ fields, note: typeof out.note === 'string' ? out.note : '',
       dropped: (Array.isArray(out.fields) ? out.fields.length : 0) - fields.length, ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- FROM SCRATCH: ONE SECTION OF A NEW PAPER (the new look, round 6; the owner's pick, 1 Nov 2026) ----------
@@ -11257,7 +12393,7 @@ app.post('/api/ai/section', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
       + `Never ask for a name, an address or a figure (those stay blanks). If nothing needs asking, return an empty list.\n\nReturn via the ask_first tool.`;
     try {
       const resp = await anthropicMessages(key, 'fast', { max_tokens: 900, tools: [askTool], tool_choice: { type: 'tool', name: 'ask_first' }, messages: [{ role: 'user', content: askPrompt }] }, { feature: 'draft', who: aiWho(req) });
-      if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+      if (!resp.ok) return aiProviderReply(req, res, resp);
       const block = (resp.data.content || []).find(x => x.type === 'tool_use');
       const qs = (Array.isArray(block && block.input && block.input.questions) ? block.input.questions : []).slice(0, SECTION_ASK_MAX)
         .map(q => { const options = (Array.isArray(q && q.options) ? q.options : []).map(o => clean(o).slice(0, 80)).filter(Boolean).slice(0, 4);
@@ -11265,7 +12401,7 @@ app.post('/api/ai/section', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
           return { question: clean(q && q.question).slice(0, 200), options, usual: u }; })
         .filter(q => q.question && q.options.length >= 2);
       return res.json({ questions: qs, ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
-    } catch (e) { return res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+    } catch (e) { return aiThrewReply(req, res, e); }
   }
   const heading = clean(b.heading).slice(0, 120);
   if (!said || !heading) return res.status(400).json({ error: 'A sentence and a heading are required' });
@@ -11303,7 +12439,7 @@ app.post('/api/ai/section', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
     + `\nReturn via the write_section tool.`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 1200, tools: [tool], tool_choice: { type: 'tool', name: 'write_section' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const out = (block && block.input) || {};
     const text = String(out.text || '').trim().slice(0, SECTION_TEXT_MAX);
@@ -11316,7 +12452,7 @@ app.post('/api/ai/section', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
          claimed as the section's source */
       ...(nbw.docs.length && nbw.docs[0].text ? { notebook: { id: nbw.docs[0].id, name: nbw.docs[0].name, ...(nbw.docs[0].cut ? { cut: true } : {}) } } : {}),
       ...(nbs && !(nbw.docs.length && nbw.docs[0].text) ? { nbUnseen: true } : {}), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Jambo writes a standard (the Ladder, owner, 17 Nov 2026) ----------
@@ -11356,7 +12492,7 @@ app.post('/api/ai/standard', auth, editor, rlAiLight, aiFeature('draft'), aiBudg
     + `\nRules:\n- Contract wording only in "ask" and the fallbacks: third person, no heading, no number, no commentary.\n- A figure (days, months, an amount) comes from what you were given above; where nothing gives it, use a common market position and say so in "said".\n- Fallbacks go from best for us to least good, each a real step down. A "Must have" standard usually has none; a "Never accept" standard puts the forbidden words in "never".\n- Keep each part short.\n\nReturn via the write_standard tool.`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 1400, tools: [tool], tool_choice: { type: 'tool', name: 'write_standard' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const out = (block && block.input) || {};
     const ask = String(out.ask || '').trim().slice(0, STD_AI_FIELD_MAX);
@@ -11364,7 +12500,7 @@ app.post('/api/ai/standard', auth, editor, rlAiLight, aiFeature('draft'), aiBudg
     const fallbacks = (Array.isArray(out.fallbacks) ? out.fallbacks : []).map(x => String(x || '').trim().slice(0, 600)).filter(Boolean).slice(0, 3);
     res.json({ ask, fallbacks, never: String(out.never || '').trim().slice(0, 600), why: String(out.why || '').trim().slice(0, 600),
       said: String(out.said || '').trim().slice(0, 300), quotes: quotes.length, ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- JAMBO ON A NOTES CONVERSATION (live notes B, owner 25 Nov 2026) ----------
@@ -11376,7 +12512,7 @@ const NOTES_AI_MSGS_MAX = 60, NOTES_AI_MSG_CHARS = 1200;
 function srvNotesConversation(cid, room, root) {
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(cid);
   if (!row) return null;
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return null; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:srvNotesConversation', _); return null; }
   const sc = srvMsgScope(cid, null);
   const key = String(root || '');
   const inConv = (id, replyTo) => String(id || '') === key || String(replyTo || '') === key;
@@ -11427,12 +12563,12 @@ app.post('/api/ai/notes', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
     + '\n\nReturn via the notes_answer tool.';
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 600, tools: [tool], tool_choice: { type: 'tool', name: 'notes_answer' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const text = String(((block && block.input) || {}).text || '').trim().slice(0, 1500);
     if (!text) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before answering. Try again.' : 'Jambo wrote nothing. Try again.', kind: resp.truncated ? 'cut' : 'empty' });
     res.json({ mode, text, read: msgs.length, ...(cut ? { cut: true } : {}), ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Jambo drafts an EMAIL REQUEST to the other side (owner, 28 Nov 2026: "go with your recommendations") ----------
@@ -11457,7 +12593,7 @@ app.post('/api/ai/request', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(cid);
-  let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { hatiQuiet('server:POST /api/ai/request', _); c = {}; }
   const all = Array.isArray(b.items) ? b.items : [];
   const items = all.slice(0, REQ_ITEMS_MAX).map(x => ({ what: clean(x && x.what).slice(0, REQ_ITEM_CHARS), where: clean(x && x.where).slice(0, REQ_ITEM_CHARS) })).filter(x => x.what);
   const them = String(c.counterparty || '').trim();
@@ -11478,14 +12614,14 @@ app.post('/api/ai/request', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
     + '\n\nReturn via the request_email tool.';
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 900, tools: [tool], tool_choice: { type: 'tool', name: 'request_email' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const out = (block && block.input) || {};
     const subject = clean(out.subject).slice(0, 200), body = String(out.body || '').trim().slice(0, REQ_BODY_MAX);
     if (!body) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before answering. Try again.' : 'Jambo wrote nothing. Try again.', kind: resp.truncated ? 'cut' : 'empty' });
     const used = (Array.isArray(out.used) ? out.used : []).map(n => Number(n) - 1).filter(n => Number.isInteger(n) && n >= 0 && n < items.length);
     res.json({ subject, body, used: [...new Set(used)], to: contact, ...(all.length > items.length ? { more: all.length - items.length } : {}), ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- AMEND MANY: THE PLAN FROM ONE SENTENCE (owner, 28 Nov 2026: "go with your recommendations") ----------
@@ -11515,13 +12651,13 @@ app.post('/api/ai/amend-plan', auth, editor, rlAiLight, aiFeature('draft'), aiBu
   const prompt = `${AI_GOVERNANCE_RULE}\n\nThe person wants the same amendment made to many signed agreements. Their words: "${said}"\n\nSay how to find the agreements it is for (one yes-or-no question about each contract's own wording), and draft the one wording for all of them. Invent no figure, date or name the person did not give.\n\nReturn via the amend_plan tool.`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1200, tools: [tool], tool_choice: { type: 'tool', name: 'amend_plan' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const o = (block && block.input) || {};
     const question = clean(o.question).slice(0, 280), wording = String(o.wording || '').trim().slice(0, 4000);
     if (question.length < 3 || !wording) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before answering. Try again.' : 'Jambo could not make a plan from that. Say it another way.', kind: resp.truncated ? 'cut' : 'empty' });
     res.json({ question, needs: o.needs === 'yes' ? 'yes' : 'no', heading: clean(o.heading).slice(0, 80), wording, found: clean(o.found).slice(0, 120), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 async function amendReword(req, res, rw){
@@ -11538,14 +12674,14 @@ async function amendReword(req, res, rw){
   const prompt = `${AI_GOVERNANCE_RULE}\n\nThe same clause${heading ? ` ("${heading}")` : ''} will be added to many signed agreements${said ? `, found from the person's words "${said}"` : ''}. Its wording now:\n"""\n${was}\n"""\n\nThe person asks: "${ask}"\n\nRewrite the wording as they ask and keep everything they did not ask to change. Invent no figure, date or name the person did not give. If the ask is about which agreements get the clause rather than its words, set changesWhich and return the wording unchanged.\n\nReturn via the amend_reword tool.`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1200, tools: [tool], tool_choice: { type: 'tool', name: 'amend_reword' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const o = (block && block.input) || {};
     if (o.changesWhich === true) return res.json({ scope: true, ...aiNotice(req, resp) });
     const wording = String(o.wording || '').trim().slice(0, 4000);
     if (!wording) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before answering. Try again.' : 'Jambo could not change the wording. Say it another way.', kind: resp.truncated ? 'cut' : 'empty' });
     res.json({ wording, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 }
 
 /* ---------- CHECK A CONTRACT AGAINST A NOTEBOOK DOCUMENT (owner, 28 Nov 2026: "go with your recommendations") ----------
@@ -11564,7 +12700,7 @@ app.post('/api/ai/check', auth, editor, rlAiDeep, aiFeature('check'), aiBudgetGu
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(cid);
-  let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { hatiQuiet('server:POST /api/ai/check', _); c = {}; }
   const seen = canViewValues(req.user) ? c : maskContractValues(c, moneyFieldKeys());
   const full = String(contractFullBody(seen) || '');
   const ccut = full.length > CHECK_TEXT_MAX, ctext = full.slice(0, CHECK_TEXT_MAX);
@@ -11588,7 +12724,7 @@ app.post('/api/ai/check', auth, editor, rlAiDeep, aiFeature('check'), aiBudgetGu
     + `\nThe contract "${String(seen.name || '').slice(0, 200)}"${ccut ? ' (only its start is shown)' : ''}:\n"""\n${ctext}\n"""\n\nReturn via the check_against tool.`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 4000, tools: [tool], tool_choice: { type: 'tool', name: 'check_against' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'check', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const out = (block && block.input) || {};
     const flat = t => String(t || '').replace(/\s+/g, ' ').trim();
@@ -11605,7 +12741,7 @@ app.post('/api/ai/check', auth, editor, rlAiDeep, aiFeature('check'), aiBudgetGu
     if (!rows.length) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before answering. Try again.' : 'Jambo found nothing to check. Try again.', kind: resp.truncated ? 'cut' : 'empty' });
     res.json({ kind: flat(out.kind).slice(0, 80), rows, doc: { id: d.id, name: d.name }, ...(ccut ? { contractCut: true } : {}), ...(d.cut ? { docCut: true } : {}),
       ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Copilot: the section list for a template being written ----------
@@ -11725,7 +12861,7 @@ app.post('/api/ai/outline', auth, editor, rlAiLight, aiFeature('outline'), aiBud
     + `\nReturn via the propose_sections tool.`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1600, tools: [tool], tool_choice: { type: 'tool', name: 'propose_sections' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'outline', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const out = block.input || {};
@@ -11750,7 +12886,7 @@ app.post('/api/ai/outline', auth, editor, rlAiLight, aiFeature('outline'), aiBud
     if (nb.docs.length || nb.unseen) extra.notebook = { docs: nb.docs.map(d => ({ id: d.id, name: d.name, used: sections.filter(x => x.nb && x.nb.id === d.id).length, ...(d.cut ? { cut: true } : {}) })),
       ...(nb.unseen ? { unseen: nb.unseen } : {}) };
     res.json({ sections, note: typeof out.note === 'string' ? out.note : '', ...extra, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 /* a section's Notebook source, kept only where the document was linked AND read, and only labels it really prints */
 function nbFromOf(nb, f) {
@@ -11854,7 +12990,7 @@ Quote the clause each came from. For each, say its kind (dated, on an event, or 
        replaced. Output is billed as used, so headroom that is not needed
        costs nothing; an answer cut off costs the whole answer. */
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 8000, tools: [tool], tool_choice: { type: 'tool', name: 'list_obligations' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'obligations', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const data = resp.data;
     const block = (data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
@@ -11863,7 +12999,7 @@ Quote the clause each came from. For each, say its kind (dated, on an event, or 
        screen prints the first as a fact about the contract. */
     if (!list.length && resp.truncated) return res.status(502).json({ error: 'Jambo ran out of room before it could list the obligations. Try again.' });
     res.json({ obligations: list, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- DRAFTING AN AMENDMENT FROM A SENTENCE (7 Oct 2026, O-12) ----------
@@ -11906,7 +13042,7 @@ app.post('/api/ai/windows', auth, editor, rlAiDeep, aiFeature('windows'), aiBudg
   const prompt = `List the dated periods this contract sets: prices fixed, an exit fee or early-termination fee, a lock-in or minimum term, probation, no-hire or non-solicit, confidentiality that continues after the end, and any similar window with a start and an end.${day(start) ? ` The contract starts on ${day(start)}.` : ''}${day(end) ? ` It ends on ${day(end)}.` : ''} Give real calendar dates; leave a window out rather than guess its dates. Quote the words that set each one. Return via list_windows.\n\nDOCUMENT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 4000, tools: [tool], tool_choice: { type: 'tool', name: 'list_windows' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'windows', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const hay = amendNorm(text);
@@ -11920,7 +13056,7 @@ app.post('/api/ai/windows', auth, editor, rlAiDeep, aiFeature('windows'), aiBudg
     }).filter(Boolean);
     if (!windows.length && resp.truncated) return res.status(502).json({ error: 'Jambo ran out of room before it could list the windows. Try again.' });
     res.json({ windows, dropped, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---- HOME'S BREAKDOWN: THE WHOLE CONTRACT IN REGIONS (owner picked the SAP
@@ -11979,7 +13115,7 @@ function srvReadSigOf(c) {
 }
 function srvContractJson(cid) {
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(cid));
-  try { return row ? JSON.parse(row.json) : null; } catch (_) { return null; }
+  try { return row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:srvContractJson', _); return null; }
 }
 const srvReadSigned = c => !!(c && (c.status === 'Signed' || c.hash || (c.execution && c.execution.at)));
 /* may a person send without a read: Jambo cannot read now (no key, the ceiling), or its last read of this one failed */
@@ -11987,8 +13123,8 @@ function srvReadSkipOk(cid) {
   if (!aiKey()) return true;
   /* a paper with too little wording for a read (under 200 characters, the read's own floor) can never be read, so it may
      go with a reason (fresh-eyes check, 3 Dec 2026: the browser offered it; this refused it, "Jambo can read this now") */
-  try { const c = srvContractJson(cid); if (c && srvReadParas(c).join(' ').replace(/\s+/g, ' ').trim().length < 200) return true; } catch (_) { /* read on */ }
-  try { if (aiCeilingNow()) return true; } catch (_) { /* read on */ }
+  try { const c = srvContractJson(cid); if (c && srvReadParas(c).join(' ').replace(/\s+/g, ' ').trim().length < 200) return true; } catch (_) { hatiQuiet('server:srvReadSkipOk (1)', _); /* read on */ }
+  try { if (aiCeilingNow()) return true; } catch (_) { hatiQuiet('server:srvReadSkipOk (2)', _); /* read on */ }
   const r = db.prepare('SELECT * FROM contract_reads WHERE cid=?').get(String(cid));
   return !!(r && r.tried_at && (!r.at || String(r.tried_at) > String(r.at)));
 }
@@ -12000,7 +13136,7 @@ function srvReadState(cid, o) {
   const S = srvReadSigOf(c);
   const r = db.prepare('SELECT * FROM contract_reads WHERE cid=?').get(String(cid));
   if (r && r.sig === S.sig) return { state: r.kind === 'skip' ? 'skipped' : 'read', gate: true, at: r.at };
-  let had = []; try { had = r ? JSON.parse(r.paras || '[]') : []; } catch (_) { had = []; }
+  let had = []; try { had = r ? JSON.parse(r.paras || '[]') : []; } catch (_) { hatiQuiet('server:srvReadState', _); had = []; }
   const known = new Set(had);
   const changed = r ? S.paras.filter((p, i) => !known.has(S.marks[i])) : [];
   return { state: r && r.sig ? 'stale' : 'none', gate: true, changed, fillsChanged: !!(r && r.sig) && !changed.length, canSkip: srvReadSkipOk(cid) };
@@ -12103,11 +13239,11 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
      no model) is named, so the read cannot pass it by — weighed from our side like every other point */
   let priceFact = '';
   try { const PR = require('../js/pricerise.js').priceRiseRead({ text: String(text || ''), fields: {}, metadata: {} });
-    if (PR) priceFact = `\n\nHaTi READ THIS OFF THE PAPER (no guessing; include it as a point and weigh it from ${mine}): ${PR.sec ? '§' + PR.sec + ' ' : ''}"${PR.quote}" — ${PR.kind === 'notice' ? `a price rise one side may make on ${PR.noticeDays || 'short'} days' notice, with no cap or figure` : PR.kind === 'pct' ? `a price rise of ${PR.pct}%` : 'a price rise in line with an index'}.`; } catch (_) { priceFact = ''; }
+    if (PR) priceFact = `\n\nHaTi READ THIS OFF THE PAPER (no guessing; include it as a point and weigh it from ${mine}): ${PR.sec ? '§' + PR.sec + ' ' : ''}"${PR.quote}" — ${PR.kind === 'notice' ? `a price rise one side may make on ${PR.noticeDays || 'short'} days' notice, with no cap or figure` : PR.kind === 'pct' ? `a price rise of ${PR.pct}%` : 'a price rise in line with an index'}.`; } catch (_) { hatiQuiet('server:POST /api/ai/breakdown', _); priceFact = ''; }
   const prompt = `Read this whole contract from ${mine} and cut it into at most ten sections — groups of clauses that do one job (price, payment, term and exit, service levels, data, liability, law and general…). Every clause and schedule must sit in exactly one section; list each one's clause numbers. Say whether each section NEEDS the reader, is WORTH A LOOK, or is FINE. Then, as ONE company view (the legal risk and the money together, never split by department), list the points that matter most, worst first: where this wording leaves us exposed or hands the other side an edge, and anything a careful company would expect that is MISSING. Where a NUMBERED CLAUSE IS IN THE CONTRACT BUT LEFT EMPTY, give its number in clause and set blank — it is not a missing point. For each point give only its title, one line on what is at stake, its section and the key words verbatim — keep it short; the detail is asked for separately. Do not invent facts or numbers the text does not state.\n\n${side === 'theirs' ? '' : readRoleSays(role)}${plan.length ? `\n\nTHE READER ASKED this read to look for the following, numbered. For EACH one the contract speaks to, add a point that answers it and set plan to its number (it may also be one of the points above); where the contract says nothing about it, add a missing point with that plan number. Never answer one from outside the text.\n${plan.map((t, i) => (i + 1) + '. ' + t).join('\n')}\n\n${AI_GOVERNANCE_RULE}` : ''} Return via break_down.\n\n${stakesWriteRule(req)}${priceFact}\n\nCONTRACT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 6000, tools: [tool], tool_choice: { type: 'tool', name: 'break_down' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'breakdown', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const hay = amendNorm(text);
@@ -12159,7 +13295,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
     /* THE READ LANDED: its contract's stored version is stamped read (the read gate) */
     if (readOf) srvReadStamp(readOf, 'read', req.user.name, null, readSigAt);
     res.json({ head: str(block.input.head, 60), sub: str(block.input.sub, 240), regions, links, points, dropped, truncated: !!resp.truncated, lang: readLangOf(req), plan, role, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---- PLAN THE READ (the Dossier L+S, step 2; owner 23 Nov 2026: "adding a plan should be a pop up where you add a summary of
@@ -12207,12 +13343,12 @@ app.post('/api/ai/readplan', auth, editor, rlAiLight, aiFeature('breakdown'), ai
   const prompt = `${AI_GOVERNANCE_RULE}\n\nA person is about to have a contract${kind ? ' (' + kind + ')' : ''} read for them. In their own words they want this from the read:\n<their_words>${ask}</their_words>\n\nBreak what they said into at most ${READ_PLAN_MAX} separate things to look for in the contract, each one short and plain, in the order they matter to them. Keep only what they asked for; add nothing of your own and no legal advice. Return via plan_read.\n\n${stakesWriteRule(req)}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 800, tools: [tool], tool_choice: { type: 'tool', name: 'plan_read' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'breakdown', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     const items = readPlanClean(block && block.input && block.input.items);
     if (!items.length) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before the plan was finished. Try again.' : 'Jambo could not make a plan from those words this time.' });
     res.json({ items, truncated: !!resp.truncated, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ONE POINT'S DEEP DIVE (owner, 13 Oct 2026, "Two steps"): asked on the
@@ -12249,7 +13385,7 @@ app.post('/api/ai/breakdown/point', auth, editor, rlAiDeep, aiFeature('breakdown
   const prompt = `Read this contract from ${mine} and give the deep dive on ONE point, as one company view (the legal risk and the money together). Say what could happen, what this contract says, what a careful company would normally get, the money at stake (only from figures the wording states), where the other side will push back, our edge, what we could trade, and the wording we would ask for. Keep each part short. Do not invent facts or numbers the text does not state. Return via dive_point.\n\n${stakesWriteRule(req)}\n\n${about}\n\nCONTRACT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 2000, tools: [tool], tool_choice: { type: 'tool', name: 'dive_point' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'breakdown', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block || !block.input) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const d = block.input;
@@ -12260,7 +13396,7 @@ app.post('/api/ai/breakdown/point', auth, editor, rlAiDeep, aiFeature('breakdown
       edge: (Array.isArray(d.edge) ? d.edge : []).map(e => str(e, 400)).filter(Boolean).slice(0, 3),
       trade: (Array.isArray(d.trade) ? d.trade : []).filter(t => t && t.give && t.get).slice(0, 3).map(t => ({ give: str(t.give, 240), get: str(t.get, 240) })),
       ask: str(d.ask, 2000), truncated: !!resp.truncated, lang: readLangOf(req), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 app.post('/api/ai/amend', auth, editor, rlAiDeep, aiFeature('amend'), aiBudgetGuard, capAiInput, async (req, res) => {
@@ -12320,7 +13456,7 @@ Current record facts: end date ${String(f.expiry || 'unknown')}, value ${Number(
 Return via draft_amendment.\n\n${AI_GOVERNANCE_RULE}\n\nAGREEMENT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 6000, tools: [tool], tool_choice: { type: 'tool', name: 'draft_amendment' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'amend', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const inp = block.input || {};
@@ -12346,7 +13482,7 @@ Return via draft_amendment.\n\n${AI_GOVERNANCE_RULE}\n\nAGREEMENT:\n${aiDocText(
       /* WHAT NO CLAUSE COVERS IS SAID, NEVER INVENTED (the owner's "Tell Jambo the change", 23 Nov 2026) */
       notFound: (Array.isArray(inp.notFound) ? inp.notFound : []).slice(0, 6).map(m => ({ what: String((m && m.what) || '').replace(/\s+/g, ' ').trim().slice(0, 160) })).filter(m => m.what),
       ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- the Contract Brief (WO-2, WORKORDER-gap-map.md) ----------
@@ -12397,7 +13533,7 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(String(id));
   // out of scope reads exactly like "does not exist", as on every contract route
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) {}
+  let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/ai/brief (1)', _);}
   /* ONE BRIEF A CONTRACT, ONE FINGERPRINT (fresh eyes on Deep Check R4-1): the cache is keyed on the whole record's
      text whoever presses; a presser without money rights has the model read the record with its money taken out, so
      the two readers no longer overwrite each other's brief */
@@ -12416,7 +13552,7 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
     try {
       const b = JSON.parse(prev.json);
       if (b.inputHash === inputHash) return res.json({ brief: briefSeenBy(b, req.user), cached: true });
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:POST /api/ai/brief (2)', _);}
   }
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
@@ -12490,7 +13626,7 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
        reason — see f280, which pins this one to the two maxItems above rather
        than to the number, so the two cannot drift. */
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 6000, tools: [tool], tool_choice: { type: 'tool', name: 'contract_brief' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'brief', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     /* ---- A CUT-SHORT BRIEF IS KEPT, MARKED — REVERSED IN PLACE 10 Sep 2026 ----
@@ -12521,7 +13657,7 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
     db.prepare('INSERT INTO briefs (contract_id,json,created_at) VALUES (?,?,?) ON CONFLICT(contract_id) DO UPDATE SET json=excluded.json, created_at=excluded.created_at')
       .run(String(id), JSON.stringify(brief), now());
     res.json({ brief: briefSeenBy(brief, req.user), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ===================== ASK A COLUMN (owner picked "In Jambo's panel",
@@ -12564,13 +13700,13 @@ function colMayUnkeep(req, r) {
 /* Does a kept answer state a figure the money-free text it would be read from does not hold? (its words or its quote
    carry an amount, and the quote is not in that text) */
 function colAnswerOwesMoney(r, sent) {
-  let a = {}; try { a = JSON.parse(r.json) || {}; } catch (_) { return false; }
+  let a = {}; try { a = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:colAnswerOwesMoney', _); return false; }
   const said = [a.answer, a.quote].filter(x => typeof x === 'string' && x).join(' ');
   if (!said || historyLineMoneyless(said) === said.trim() && !/\d{5,}/.test(said)) return false;
   return !(typeof a.quote === 'string' && a.quote.length >= 12 && String(sent || '').includes(a.quote));
 }
 function colAnswerOut(r) {
-  let a = {}; try { a = JSON.parse(r.json) || {}; } catch (_) {}
+  let a = {}; try { a = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:colAnswerOut', _);}
   return { ...a, checked: r.checked_at ? { by: r.checked_name || '', id: r.checked_by || '', at: r.checked_at } : null };
 }
 /* THE WORDING AN ANSWER IS READ FROM, as the brief reads it: the stored body
@@ -12598,8 +13734,8 @@ function colContract(req, id) {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(String(id));
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return null;
   /* a confidential deal this reader is outside of reads as not found here too (Deep Check R24 fresh eyes) */
-  try { if (cnOutsideFor(req.user).has(String(id))) return null; } catch (_) {}
-  try { return JSON.parse(row.json) || {}; } catch (_) { return null; }
+  try { if (cnOutsideFor(req.user).has(String(id))) return null; } catch (_) { hatiQuiet('server:colContract (1)', _);}
+  try { return JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:colContract (2)', _); return null; }
 }
 const colIds = v => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && x).map(String))];
 
@@ -12616,7 +13752,7 @@ const COLUMN_PACK_DD = { id: 'pk_due_diligence', name: 'Due diligence', question
 db.prepare('INSERT OR IGNORE INTO column_packs (id,name,questions,builtin,created_by,created_at) VALUES (?,?,?,1,NULL,?)')
   .run(COLUMN_PACK_DD.id, COLUMN_PACK_DD.name, JSON.stringify(COLUMN_PACK_DD.questions), now());
 function colPackOut(r) {
-  let qs = []; try { qs = JSON.parse(r.questions) || []; } catch (_) { qs = []; }
+  let qs = []; try { qs = JSON.parse(r.questions) || []; } catch (_) { hatiQuiet('server:colPackOut', _); qs = []; }
   return { id: r.id, name: r.name, questions: qs, builtin: !!r.builtin, by: r.created_by || '', byName: r.created_by_name || '', at: r.created_at || '' };
 }
 /* BUILD A PACK (owner, 15 Nov 2026: "you curate your bundle of due diligence questions coming from your standards …
@@ -12700,7 +13836,7 @@ app.get('/api/columns/summary', auth, (req, res) => {
     let read = 0, found = 0, risk = 0, last = '';
     for (const r of db.prepare('SELECT contract_id, json, created_at FROM column_answers WHERE ask_id=?').all(a.id)) {
       if (!folders.has(r.contract_id) || !inScope(scope, folders.get(r.contract_id))) continue;
-      let x = {}; try { x = JSON.parse(r.json) || {}; } catch (_) { x = {}; }
+      let x = {}; try { x = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:GET /api/columns/summary', _); x = {}; }
       if (x.noWording) continue;
       read++; if (x.found) found++;
       if (x.found && (x.verdict === 'out' || ((!x.verdict || x.verdict === 'norule') && x.tone === 'concern'))) risk++;
@@ -12915,7 +14051,7 @@ app.post('/api/ai/column-turn', auth, editor, rlAiDeep, aiFeature('column'), aiB
   /* the company's rules gone through, never around — this door acts on the person's own words (Deep Check R23-5) */
   const prompt = `${AI_GOVERNANCE_RULE}\n\nA contract manager typed a question about many contracts at once. Their tool asks EACH contract one question and counts the answers. Turn their words into that one yes-or-no question about a single contract, and the few words a yes means, via column_turn. Write in ${lang}. Keep their meaning; never widen or narrow it. If counting yeses would not answer them (they ask for a total, a sum, a ranking or something no single contract's wording says), leave both empty.\n\nTYPED: ${typed}`;
   const resp = await anthropicMessages(key, 'fast', { max_tokens: 300, tools: [COLUMN_TURN_TOOL], tool_choice: { type: 'tool', name: 'column_turn' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'column', who: aiWho(req) });
-  if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error || resp.status).slice(0, 200), kind: 'provider', calls: 1 });
+  if (!resp.ok) return aiProviderReply(req, res, resp, { calls: 1 });
   const block = (resp.data.content || []).find(x => x.type === 'tool_use');
   const d = (block && block.input) || {};
   /* a question cut short is not a question (Deep Check R23-4): never counted, and the cut said */
@@ -12939,7 +14075,7 @@ async function colReadContract(t, key, who, J) {
     : 'QUESTIONS (answer every one, by its number):\n' + t.asks.map((a, i) => `${i + 1}. ${a.question}${a.rule ? `\n   OUR RULE: ${a.rule}` : ''}`).join('\n');
   const prompt = `You are reading ONE contract for a contract manager at ${ours} (OUR SIDE), under ${J.adjective} law, to fill cells of a table. Each question is asked of every contract in their list. Answer ${one ? 'it' : 'each one'} for this DOCUMENT only, via column_answers${one ? ' (q is 1)' : ''}. Say only what the wording says: never invent, never guess, never propose new wording. If the document does not answer a question, set found to false and leave its answer empty. Where a question gives OUR RULE, say whether the answer keeps it ("in") or breaks it ("out"); where it gives none, leave the verdict empty.\n\n${COLUMN_READ_RULE}\n\n${qs}\n\nDOCUMENT:\n${t.sent}`;
   const resp = out.resp = await anthropicMessages(key, 'deep', { max_tokens: 500 + 400 * t.asks.length, tools: [COLUMN_TOOL], tool_choice: { type: 'tool', name: 'column_answers' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'column', who: who });  /* forwards the who its caller asked aiWho for (f203) */
-  if (!resp.ok) { for (const a of t.asks) failed.push({ askId: a.id, why: 'provider', error: String(resp.error || resp.status).slice(0, 200) }); return out; }
+  if (!resp.ok) { const f = aiFailSaid('a column read', resp.error, { status: resp.status }); for (const a of t.asks) failed.push({ askId: a.id, why: 'provider', error: f.say, ref: f.ref }); return out; }
   const block = (resp.data.content || []).find(x => x.type === 'tool_use');
   const list = block && block.input && Array.isArray(block.input.answers) ? block.input.answers : null;
   if (!list) { for (const a of t.asks) failed.push({ askId: a.id, why: 'empty' }); return out; }
@@ -13015,7 +14151,7 @@ app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudget
   /* STOP MEANS STOP (the owner, 28 Oct 2026: "when it is running and I press stop it does not work"): a reader
      who presses Stop or goes away ends the stream and NO FURTHER read is started. The few already with Jambo
      finish here and are kept per wording — paid for once, free on Carry on — rather than cancelled half-spent */
-  const send = (event, data) => { if (!stream) return; try { res.write(`event: ${event}\ndata: ${JSON.stringify(cnStreamMasked(req, data))}\n\n`); } catch (_) {} };
+  const send = (event, data) => { if (!stream) return; try { res.write(`event: ${event}\ndata: ${JSON.stringify(cnStreamMasked(req, data))}\n\n`); } catch (_) { hatiQuiet('server:send (1)', _);} };
   const answersOf = id => Object.fromEntries(asks.filter(a => byAsk[a.id][id]).map(a => [a.id, byAsk[a.id][id]]));
   if (stream) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
@@ -13034,7 +14170,7 @@ app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudget
     const k = [t.id, t.hash, t.asks.map(a => a.id).join(',')].join('|');
     const already = COLUMN_INFLIGHT.get(k);
     if (already) {
-      await already.catch(() => {});
+      await already.catch((err) => { hatiQuiet('server:readOne', err);});
       for (const a of t.asks) {
         const prev = db.prepare('SELECT * FROM column_answers WHERE ask_id=? AND contract_id=?').get(a.id, t.id);
         if (prev && prev.input_hash === t.hash) { byAsk[a.id][t.id] = colAnswerOut(prev); cached++; }
@@ -13054,12 +14190,12 @@ app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudget
   try {
     const queue = todo.slice();
     await Promise.all(Array.from({ length: Math.min(COLUMN_AT_ONCE, queue.length) }, async () => {
-      while (queue.length && !clientGone) { const t = queue.shift(); try { await readOne(t); } catch (e) { for (const a of t.asks) failed.push({ id: t.id, askId: a.id, why: 'provider', error: String(e.message || e).slice(0, 200) }); }
+      while (queue.length && !clientGone) { const t = queue.shift(); try { await readOne(t); } catch (e) { const f = aiFailSaid(srvWhere(req), e); for (const a of t.asks) failed.push({ id: t.id, askId: a.id, why: 'provider', error: f.say, ref: f.ref }); }
         const m = answersOf(t.id); if (Object.keys(m).length) send('answer', { id: t.id, byAsk: m, calls: t.called ? 1 : 0 }); }
     }));
   } catch (e) {
-    if (stream) { send('error', { message: 'Jambo request failed: ' + e.message }); return res.end(); }
-    return res.status(502).json({ error: 'Jambo request failed: ' + e.message });
+    if (stream) { const f = aiFailSaid(srvWhere(req), e); send('error', { message: f.say, ref: f.ref }); return res.end(); }
+    return aiThrewReply(req, res, e);
   }
   const first = asks[0];
   /* EVERY ACT LEAVES A RECORD THE SERVER WRITES (flow rule 8; The thread, 28 Oct 2026): the press, by
@@ -13095,7 +14231,7 @@ function colRunRecord(req, run, asks, packId, ids, calls, cached, startedAt) {
      this person's answers with it */
   if (prev && String(prev.by_id || '') !== String(req.user.id)) { id = 'cr_' + crypto.randomBytes(8).toString('hex'); prev = null; }
   if (prev) {
-    let had = []; try { had = JSON.parse(prev.ids) || []; } catch (_) { had = []; }
+    let had = []; try { had = JSON.parse(prev.ids) || []; } catch (_) { hatiQuiet('server:colRunRecord', _); had = []; }
     const all = [...new Set(had.concat(ids))];
     const from = [prev.from_no, num(r.from)].filter(x => x != null), to = [prev.to_no, num(r.to)].filter(x => x != null);
     db.prepare('UPDATE column_reads SET last_at=?, ids=?, n=?, from_no=?, to_no=?, calls=calls+?, cached=cached+?, stopped=?, where_f=COALESCE(where_f,?), of_n=COALESCE(of_n,?) WHERE id=?')
@@ -13133,7 +14269,7 @@ app.delete('/api/columns/reads/:id', auth, editor, (req, res) => {
   const t = Date.now(); for (const [k, v] of COLUMN_RUNS_DROPPED) if (t - v.t > 3600000) COLUMN_RUNS_DROPPED.delete(k);
   COLUMN_RUNS_DROPPED.set(id, { t, by: String(r ? (r.by_id || '') : req.user.id) });
   if (!r) return res.json({ ok: true, answers: 0, asks: [] });
-  let askIds = [], ids = []; try { askIds = JSON.parse(r.ask_ids) || []; } catch (_) { askIds = []; } try { ids = JSON.parse(r.ids) || []; } catch (_) { ids = []; }
+  let askIds = [], ids = []; try { askIds = JSON.parse(r.ask_ids) || []; } catch (_) { hatiQuiet('server:DELETE /api/columns/reads/:id (1)', _); askIds = []; } try { ids = JSON.parse(r.ids) || []; } catch (_) { hatiQuiet('server:DELETE /api/columns/reads/:id (2)', _); ids = []; }
   const out = colThrowAway(askIds, ids, r.started_at, id);
   res.json({ ok: true, answers: out.n, asks: out.gone });
 });
@@ -13168,10 +14304,10 @@ app.get('/api/columns/reads', auth, (req, res) => {
   const rows = db.prepare('SELECT * FROM column_reads ORDER BY started_at DESC LIMIT 400').all();
   const reads = [], arrivals = {};
   for (const r of rows) {
-    let askIds = [], ids = []; try { askIds = JSON.parse(r.ask_ids) || []; } catch (_) { askIds = []; } try { ids = JSON.parse(r.ids) || []; } catch (_) { ids = []; }
+    let askIds = [], ids = []; try { askIds = JSON.parse(r.ask_ids) || []; } catch (_) { hatiQuiet('server:GET /api/columns/reads (1)', _); askIds = []; } try { ids = JSON.parse(r.ids) || []; } catch (_) { hatiQuiet('server:GET /api/columns/reads (2)', _); ids = []; }
     const mine = ids.filter(seen), n = mine.length;
     /* where it was asked, inside what THIS PERSON may see: a folder outside their scope is never named */
-    let where = null; try { where = r.where_f ? (JSON.parse(r.where_f) || []).filter(w => w === 'all' || inScope(scope, w)) : null; } catch (_) { where = null; }
+    let where = null; try { where = r.where_f ? (JSON.parse(r.where_f) || []).filter(w => w === 'all' || inScope(scope, w)) : null; } catch (_) { hatiQuiet('server:GET /api/columns/reads (3)', _); where = null; }
     if (r.kind === 'arrival') { for (const a of askIds) { const x = arrivals[a] || (arrivals[a] = { n: 0, calls: 0, last: '' }); x.n += n; x.calls += r.calls; if (r.last_at > x.last) x.last = r.last_at; } continue; }
     if (!n && !r.calls) continue;
     reads.push({ id: r.id, askIds, names: askIds.map(a => askName.get(a) || '').filter(Boolean), packId: r.pack_id || '', packName: r.pack_id ? (packName.get(r.pack_id) || '') : '',
@@ -13252,11 +14388,11 @@ app.get('/api/columns/unusual/:cid', auth, (req, res) => {
   const facts = db.prepare('SELECT * FROM column_asks WHERE fact=1 ORDER BY name').all();
   if (!kind || !facts.length) return res.json({ kind: full.category || full.type || '', lines: [] });
   const scope = folderScopeFor(req.user);
-  let outside = new Set(); try { outside = cnOutsideFor(req.user); } catch (_) { outside = new Set(); }
+  let outside = new Set(); try { outside = cnOutsideFor(req.user); } catch (_) { hatiQuiet('server:GET /api/columns/unusual/:cid (1)', _); outside = new Set(); }
   const peers = new Set();
   for (const r of db.prepare('SELECT id, folder, json FROM contracts').all()) {
     if (r.id === id || !inScope(scope, r.folder) || outside.has(r.id)) continue;
-    let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { f = {}; }
+    let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:GET /api/columns/unusual/:cid (2)', _); f = {}; }
     if (f.archived || colNorm(f.category || f.type) !== kind) continue;
     peers.add(r.id);
   }
@@ -13295,7 +14431,7 @@ const ptyKey = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
 function partyFactsFor(req, name) {
   const key = ptyKey(name); if (!key) return null;
   const scope = folderScopeFor(req.user);
-  let outside = new Set(); try { outside = cnOutsideFor(req.user); } catch (_) { outside = new Set(); }
+  let outside = new Set(); try { outside = cnOutsideFor(req.user); } catch (_) { hatiQuiet('server:partyFactsFor (1)', _); outside = new Set(); }
   const money = canViewValues(req.user), today = aiToday();
   /* AN AGREEMENT IS COUNTED AS THE PARTIES PAGE COUNTS IT, AND READ AS AMENDED (Deep Check R27-2, 30 Nov 2026): the
      agreements with this party (an amendment folds into its agreement, cuBook's rule), their family read through the
@@ -13305,7 +14441,7 @@ function partyFactsFor(req, name) {
   const seen = [], parsed = new Map();
   for (const r of db.prepare('SELECT id, parent_id, folder, status, expiry, json FROM contracts').all()) {
     if (!inScope(scope, r.folder) || outside.has(r.id)) continue;
-    let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { f = {}; }
+    let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:partyFactsFor (2)', _); f = {}; }
     if (f.archived) continue;
     seen.push(r); parsed.set(r.id, f);
   }
@@ -13327,7 +14463,7 @@ function partyFactsFor(req, name) {
   /* counted once, at its value as amended (Deep Check R18): an amendment its agreement carries adds nothing */
   const pbViews = money ? srvValueViews(items) : new Map();
   if (money) for (const f0 of live) { const f = pbViews.get(f0.id) || f0; const hc = fxCounted(f); if (hc.pay || hc.private || hc.amendment) continue;
-    const v = Number(f.value) || 0; if (v > 0) { const cur = String((f.metadata && f.metadata.currency) || f.currency || 'KES'); value[cur] = (value[cur] || 0) + v; } }
+    const v = Number(f.value) || 0; if (v > 0) { const cur = String((f.metadata && f.metadata.currency) || f.currency || 'KES'); value[cur] = moneyPlus(value[cur] || 0, v, cur); } }
   let dutiesOurs = 0, dutiesTheirs = 0;
   for (const f of items) for (const ob of (Array.isArray(f.obligations) ? f.obligations : [])) {
     if (!ob || ob.status === 'done') continue;
@@ -13377,17 +14513,17 @@ app.post('/api/ai/party-brief', auth, editor, rlAiDeep, aiFeature('partybrief'),
   const prompt = `Write a two-minute brief on the counterparty ${F.name} for a colleague walking into a meeting with them, via party_brief. Use ONLY the FACTS below (counted from our own records); never invent, never guess, never give legal advice, and copy every figure exactly as the FACTS give it. Plain, everyday sentences.\n\nFACTS:\n${facts}`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 700, tools: [tool], tool_choice: { type: 'tool', name: 'party_brief' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'partybrief', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error || resp.status).slice(0, 200), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const text = String((block && block.input && block.input.brief) || '').trim().slice(0, 2000);
     if (!text) return res.status(502).json({ error: 'Jambo gave no brief' });
     /* EVERY FIGURE CHECKED: a number not in the facts is said beside the brief, never passed off as checked */
-    let unchecked = []; try { const { numbersOutside } = require('./boardjudge.js'); unchecked = numbersOutside(text, [facts, aiToday()].join(' ')) || []; } catch (_) { unchecked = []; }
+    let unchecked = []; try { const { numbersOutside } = require('./boardjudge.js'); unchecked = numbersOutside(text, [facts, aiToday()].join(' ')) || []; } catch (_) { hatiQuiet('server:POST /api/ai/party-brief', _); unchecked = []; }
     const brief = { text, at: now(), by: req.user.name || '', unchecked, truncated: !!resp.truncated };
     db.prepare('INSERT INTO party_briefs (key,input_hash,json,created_at) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET input_hash=excluded.input_hash, json=excluded.json, created_at=excluded.created_at')
       .run(bkey, hash, JSON.stringify(brief), brief.at);
     res.json({ brief, calls: 1, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* A PERSON'S TICK: who checked this answer, and when. Anyone who may ask may
@@ -13521,7 +14657,7 @@ function readRowsGet(contractId, hashes){
     const part = want.slice(at, at + 400);
     const rows = db.prepare(`SELECT hash, json FROM clause_reading_rows WHERE contract_id=? AND hash IN (${part.map(() => '?').join(',')})`)
       .all(String(contractId), ...part);
-    rows.forEach(r => { try { const j = JSON.parse(r.json); out.set(r.hash, { plain: String(j.plain || ''), head: String(j.head || '') }); } catch (_) {} });
+    rows.forEach(r => { try { const j = JSON.parse(r.json); out.set(r.hash, { plain: String(j.plain || ''), head: String(j.head || '') }); } catch (_) { hatiQuiet('server:readRowsGet', _);} });
   }
   return out;
 }
@@ -13546,7 +14682,7 @@ function readRowsKeep(contractId, rows){
     try {
       if (String(r.plain || '').trim()) heal.run(json, at, String(contractId), r.hash);
       ins.run(String(contractId), r.hash, json, at);
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:readRowsKeep', _);}
   }
 }
 /* A KEPT CLAUSE WITH NO READING IS NO ANSWER: dropped from what the table
@@ -13860,7 +14996,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
           .map(it => ({ hash: hashes[it.i], plain: it.plain, head: it.head })));
         return res.json({ readings: r, cached: true });
       }
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:POST /api/ai/readings (1)', _);}
   }
 
   /* ---- ONE READING OF ONE WORDING AT A TIME (fix 6) ----
@@ -13872,7 +15008,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
   const run = readRunName(req.body && req.body.run);
   const jobKey = readJobKey(id, lang);
   const send = out => {
-    if (out.error) return res.status(out.status || 502).json({ error: out.error });
+    if (out.error) return res.status(out.status || 502).json({ error: out.error, ...(out.ref ? { ref: out.ref } : {}) });
     return res.json({ readings: out.readings, ...aiNotice(req, out.flags) });
   };
   for (let other = _readJobs.get(jobKey); other && other.running; other = _readJobs.get(jobKey)) {
@@ -13880,7 +15016,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
       if (run) { other.runs.add(run); _readRuns.set(run, other); }
       return send(await other.promise);
     }
-    try { await other.promise; } catch (_) {}
+    try { await other.promise; } catch (_) { hatiQuiet('server:POST /api/ai/readings (2)', _);}
   }
 
   /* ---- EVERYTHING ALREADY READ IS KEPT (fix 6) ----
@@ -13940,7 +15076,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
        asked again. */
     const askPage = async pg => {
       const resp = await anthropicMessages(key, 'deep', { max_tokens: 8000, tools: [tool], tool_choice: { type: 'tool', name: 'clause_readings' }, messages: [{ role: 'user', content: promptFor(pg.body) }] }, { feature: 'readings', who: aiWho(req) });
-      if (!resp.ok) return { err: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300) };
+      if (!resp.ok) { const f = aiFailSaid(srvWhere(req), resp.error, { status: resp.status }); return { err: f.say, ref: f.ref }; }
       const block = (resp.data.content || []).find(b => b.type === 'tool_use' && b.name === 'clause_readings');
       if (!block) return { err: 'Jambo returned no structured result' };
       return { resp, block };
@@ -14238,8 +15374,9 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
        missing one, and cached it would be served for the life of the wording.
        Below that line a dropped entry is still counted and said. */
     const partial = entriesN > 0 && unmatched * 4 > entriesN;
+    /* E13: the keys and counts only — the echoed and wanted headings are the contract's own words, never the host's log */
     if (unmatched) console.warn(`[readings] ${id}: ${unmatched} of ${entriesN} entries refused${partial ? ' — PARTIAL, not cached' : ''}: ` +
-      failed.slice(0, 8).map(f => `${f.key} echoed "${f.echo}" wanted "${f.want}"`).join(' | '));
+      failed.slice(0, 8).map(f => f.key || '?').join(' | '));
     /* A PAGE THAT NEVER ANSWERED IS NOT A WHOLE EDITION EITHER, so it is not
        cached: the next press asks for the pages that are missing rather than
        serving a document with a hole in it for the life of the wording. */
@@ -14257,7 +15394,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
      reads is kept as it lands. Kept in the map a minute after it ends, so a
      poll that lands just after the end still gets its answer. */
   job.promise = readAll()
-    .catch(e => ({ status: 502, error: 'Jambo request failed: ' + e.message }))
+    .catch(e => { const f = aiFailSaid(srvWhere(req), e); return { status: 502, error: f.say, ref: f.ref }; })
     .finally(() => {
       job.running = false;
       const t = setTimeout(() => {
@@ -14303,6 +15440,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
 const WEBHOOK_EVENTS = ['contract.signed', 'round.received', 'obligation.due', 'intake.requested'];
 const WEBHOOK_TIMEOUT_MS = 4000;
 const WEBHOOK_FAIL_OFF = 20;      // stop trying an endpoint that never answers
+const WEBHOOK_TRIES = 4;          // one delivery: tried this many times from the queue before it is listed as failed (Rule 14)
 const WEBHOOK_MAX = 20;           // a ceiling on how much pending work one event can start
 /* A literal IP that must never be reached from this server. Checked against
    the RESOLVED address, not the hostname, which is what makes it a real
@@ -14343,7 +15481,7 @@ function ipIsPrivate(ip) {
 const IP_LITERAL = hn => /^\d{1,3}(\.\d{1,3}){3}$/.test(hn) || hn.includes(':');
 const PRIVATE_MSG = 'That address is inside a private network and cannot be reached from here';
 function webhookUrlRefusal(raw) {
-  let u; try { u = new URL(String(raw || '')); } catch (_) { return 'That is not a URL'; }
+  let u; try { u = new URL(String(raw || '')); } catch (_) { hatiQuiet('server:webhookUrlRefusal', _); return 'That is not a URL'; }
   if (u.protocol !== 'https:') return 'The address must start with https:// — a signed delivery over plain http is readable on the way';
   if (u.username || u.password) return 'Take the username and password out of the address — the signature is what proves it came from HaTi';
   /* NORMALISED BEFORE MATCHING. new URL keeps the trailing dot on a NAME (the
@@ -14391,7 +15529,7 @@ function webhookGuardedLookup(hostname, options, cb) {
    covers the WHOLE exchange rather than just the headers. */
 function webhookPost(url, body, headers) {
   return new Promise(resolve => {
-    let u; try { u = new URL(url); } catch (_) { return resolve({ ok: false, status: 'bad url' }); }
+    let u; try { u = new URL(url); } catch (_) { hatiQuiet('server:webhookPost', _); return resolve({ ok: false, status: 'bad url' }); }
     let settled = false;
     const finish = r => { if (!settled) { settled = true; resolve(r); } };
     let req;
@@ -14406,9 +15544,9 @@ function webhookPost(url, body, headers) {
         res.on('end', () => finish({ ok: res.statusCode >= 200 && res.statusCode < 300, status: 'HTTP ' + res.statusCode }));
         res.on('error', () => finish({ ok: false, status: 'HTTP ' + res.statusCode }));
       });
-    } catch (e) { return finish({ ok: false, status: String((e && e.message) || e).slice(0, 120) }); }
+    } catch (e) { return finish({ ok: false, status: 'not delivered (reference ' + srvFailLog('a webhook delivery', e) + ')' }); }
     req.setTimeout(WEBHOOK_TIMEOUT_MS, () => { req.destroy(new Error('timed out')); });
-    req.on('error', e => finish({ ok: false, status: String((e && e.message) || e).slice(0, 120) }));
+    req.on('error', e => finish({ ok: false, status: 'not delivered (reference ' + srvFailLog('a webhook delivery', e) + ')' }));
     req.end(body);
   });
 }
@@ -14420,47 +15558,74 @@ function webhookTargetOk(url) { return !webhookUrlRefusal(url); }
 async function webhookFire(kind, factsFn) {
   if (!WEBHOOK_EVENTS.includes(kind)) return;
   let rows = [];
-  try { rows = db.prepare('SELECT * FROM webhooks WHERE active=1').all(); } catch (_) { return; }
+  try { rows = db.prepare('SELECT * FROM webhooks WHERE active=1').all(); } catch (_) { hatiQuiet('server:webhookFire (1)', _); return; }
   /* FAIL CLOSED. An endpoint subscribes to the events it NAMED; an empty
      list is "nothing yet", not "everything". The opposite reading meant a
      row created without a list quietly received every event in the product
      — which is how a webhook surface leaks by default. */
-  rows = rows.filter(r => { try { return JSON.parse(r.events || '[]').includes(kind); } catch (_) { return false; } });
+  rows = rows.filter(r => { try { return JSON.parse(r.events || '[]').includes(kind); } catch (_) { hatiQuiet('server:webhookFire (2)', _); return false; } });
   if (!rows.length) return;
-  let facts; try { facts = factsFn(); } catch (_) { return; }
+  let facts; try { facts = factsFn(); } catch (_) { hatiQuiet('server:webhookFire (3)', _); return; }
   if (!facts) return;
-  const bump = (id, ok, status) => {
+  /* EACH DELIVERY IS A STORED JOB (security round 2, Rule 14, 7 Dec 2026): saved first, then sent from the queue and
+     tried again when the address does not answer (WEBHOOK_TRIES, with growing waits) — it was one try, and a moment's
+     outage lost the event for good. Its own lane per address, so one dead endpoint never holds another's events. The
+     same delivery id rides every try, so a receiver can drop a repeat. */
+  for (const row of rows) {
+    let host = ''; try { host = new URL(row.url).host; } catch (_) { hatiQuiet('server:webhookFire', _); host = ''; }
+    jobAdd('webhook', { payload: Buffer.from(JSON.stringify({ hookId: row.id, kind, facts, delivery: 'dl_' + rid(8) }), 'utf8'),
+      about: `Event ${kind} to ${host || 'an address'}`, tries: WEBHOOK_TRIES, lane: 'webhook:' + row.id });
+  }
+  jobsPump();
+}
+/* ONE TRY OF ONE DELIVERY, run from the queue. A refusal no retry can change (the address refused, no secret) fails at
+   once; a delivery that did not land throws, and the queue tries again until its tries are spent. */
+async function webhookDeliver(job) {
+  const pl = db.prepare('SELECT payload FROM job_payloads WHERE id=?').get(job.id);
+  let p = {}; try { p = JSON.parse(Buffer.from(pl.payload).toString('utf8')) || {}; } catch (_) { throw jobRefusal('The delivery could not be read.'); }
+  const row = db.prepare('SELECT * FROM webhooks WHERE id=?').get(String(p.hookId || ''));
+  if (!row) return { gone: true };       // the address was removed since: nothing to send
+  if (!row.active) return { off: true }; // switched off since
+  const final = job.tries >= job.max_tries;
+  const bump = (id, ok, status, last) => {
     /* ATOMIC, and the cutoff applies on EVERY failing path — computing
        fails+1 in JS from a row read at the top lets concurrent fires clobber
        each other, and the refused-address branch used to skip the cutoff
-       entirely, so a permanently unreachable endpoint was retried for ever. */
+       entirely, so a permanently unreachable endpoint was retried for ever.
+       A try that will be tried again is said (last_status) but counts once,
+       when the delivery is given up — one lost event, one count. */
     if (ok) db.prepare('UPDATE webhooks SET last_at=?, last_ok=1, last_status=?, fails=0 WHERE id=?').run(now(), status, id);
+    else if (!last) db.prepare('UPDATE webhooks SET last_at=?, last_ok=0, last_status=? WHERE id=?').run(now(), status, id);
     else db.prepare(`UPDATE webhooks SET last_at=?, last_ok=0, last_status=?, fails=fails+1,
       active=CASE WHEN fails+1 >= ${WEBHOOK_FAIL_OFF} THEN 0 ELSE active END WHERE id=?`).run(now(), status, id);
   };
-  for (const r of rows) {
-    // an empty key would sign with nothing and any observer could forge it
-    if (!r.secret) { bump(r.id, false, 'no signing secret'); continue; }
-    if (!webhookTargetOk(r.url)) { bump(r.id, false, 'address refused'); continue; }
-    const at = now(), delivery = 'dl_' + rid(8);
-    const body = JSON.stringify({ kind, at, delivery, workspace: (getSetting('org') || {}).name || '', data: facts });
-    /* Signed as timestamp.body, the shape GitHub and Stripe use: a receiver
-       can check freshness from the HEADER without parsing untrusted JSON
-       first, and a captured delivery cannot be replayed outside the window.
-       The delivery id lets a receiver drop a duplicate. */
-    const sig = crypto.createHmac('sha256', r.secret).update(at + '.' + body).digest('hex');
-    const out = await webhookPost(r.url, body, {
-      'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body),
-      'X-HaTi-Event': kind, 'X-HaTi-Timestamp': at, 'X-HaTi-Delivery': delivery,
-      'X-HaTi-Signature': 'sha256=' + sig,
-    });
-    bump(r.id, out.ok, out.status);
-  }
+  if (!webhookTargetOk(row.url)) { bump(row.id, false, 'address refused', true); throw jobRefusal('The address was refused.'); }
+  /* the signing secret is sealed at rest (E11) and opened here, for this delivery only; one that does not open
+     (changed, moved, planted unsealed) signs nothing */
+  const r = { ...row, secret: secretOpen(row.secret, WEBHOOK_SECRET_CTX(row.id)) || '' };
+  // an empty key would sign with nothing and any observer could forge it
+  if (!r.secret) { bump(r.id, false, row.secret ? 'signing secret could not be opened' : 'no signing secret', true); throw jobRefusal('There is no signing secret to sign it with.'); }
+  const kind = String(p.kind || ''), at = now(), delivery = String(p.delivery || ('dl_' + rid(8)));
+  const body = JSON.stringify({ kind, at, delivery, workspace: (getSetting('org') || {}).name || '', data: p.facts });
+  /* Signed as timestamp.body, the shape GitHub and Stripe use: a receiver
+     can check freshness from the HEADER without parsing untrusted JSON
+     first, and a captured delivery cannot be replayed outside the window.
+     The delivery id lets a receiver drop a duplicate. Signed afresh on each
+     try, so a retry is inside the receiver's window too. */
+  const sig = crypto.createHmac('sha256', r.secret).update(at + '.' + body).digest('hex');
+  const out = await webhookPost(r.url, body, {
+    'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body),
+    'X-HaTi-Event': kind, 'X-HaTi-Timestamp': at, 'X-HaTi-Delivery': delivery,
+    'X-HaTi-Signature': 'sha256=' + sig,
+  });
+  bump(r.id, out.ok, out.status, final);
+  if (!out.ok) { const e = new Error('webhook delivery not accepted: ' + out.status); e.say = 'The address did not accept it.'; throw e; }
+  return { status: out.status };
 }
 /* Fire-and-forget by design: a customer's dead endpoint must never slow, fail
    or roll back the act that triggered it. */
 const webhookQueue = (kind, factsFn) => { Promise.resolve().then(() => webhookFire(kind, factsFn)).catch(() => {}); };
-const webhookPublic = r => ({ id: r.id, url: r.url, events: (() => { try { return JSON.parse(r.events || '[]'); } catch (_) { return []; } })(),
+const webhookPublic = r => ({ id: r.id, url: r.url, events: (() => { try { return JSON.parse(r.events || '[]'); } catch (_) { hatiQuiet('server:webhookPublic', _); return []; } })(),
   active: !!r.active, createdAt: r.created_at, createdBy: r.created_by || '',
   lastAt: r.last_at || null, lastOk: r.last_ok == null ? null : !!r.last_ok, lastStatus: r.last_status || '', fails: r.fails || 0 });
 app.get('/api/webhooks', auth, admin, (req, res) => {
@@ -14480,7 +15645,7 @@ app.post('/api/webhooks', auth, admin, rlHookAdd, (req, res) => {
   if (!events.length) return res.status(400).json({ error: 'Name at least one event to send' });
   const id = 'wh_' + rid(6), secret = rid(24);
   db.prepare('INSERT INTO webhooks (id,url,secret,events,active,created_by,created_at) VALUES (?,?,?,?,1,?,?)')
-    .run(id, String(b.url), secret, JSON.stringify(events), req.user.name || '', now());
+    .run(id, String(b.url), secretSeal(secret, WEBHOOK_SECRET_CTX(id)), JSON.stringify(events), req.user.name || '', now());
   // the secret is shown ONCE, here, and never returned by any other route
   res.json({ ok: true, secret, webhook: webhookPublic(db.prepare('SELECT * FROM webhooks WHERE id=?').get(id)) });
 });
@@ -14557,7 +15722,7 @@ const intakeRow = r => ({ id: r.id, title: r.title, need: r.need, counterparty: 
 /* Names and sizes only — never the bytes (see intake_files). */
 function intakeFilesOf(id) {
   try { return db.prepare('SELECT id, name, mime, size FROM intake_files WHERE request_id=? ORDER BY created_at').all(id); }
-  catch (_) { return []; }
+  catch (_) { hatiQuiet('server:intakeFilesOf', _); return []; }
 }
 const IK_FILES_MAX = 3, IK_FILE_MAX_MB = 5;
 /* The attachments a POST carried, checked before anything is written: at most
@@ -14579,10 +15744,10 @@ function intakeFilesRead(list) {
   return { files: out };
 }
 function intakeAnswersOf(r) {
-  let a = null; try { a = r && r.answers ? JSON.parse(r.answers) : null; } catch (_) { a = null; }
+  let a = null; try { a = r && r.answers ? JSON.parse(r.answers) : null; } catch (_) { hatiQuiet('server:intakeAnswersOf', _); a = null; }
   return intakeAnswersClean(a);
 }
-app.post('/api/intake', auth, passwordCurrent, rlIntake, (req, res) => {   // a trigger path, so rationed
+app.post('/api/intake', auth, passwordCurrent, rlIntake, async (req, res) => {   // a trigger path, so rationed
   const b = req.body || {};
   const title = clean(b.title).slice(0, 200);
   const need = clean(b.need).slice(0, 4000);
@@ -14595,6 +15760,15 @@ app.post('/api/intake', auth, passwordCurrent, rlIntake, (req, res) => {   // a 
     return res.status(403).json({ error: 'You do not have access to that value stream' });
   const attached = intakeFilesRead(b.files);
   if (attached.error) return res.status(400).json({ error: attached.error });
+  /* E12: every attachment through the one gate (its bytes, not its name; scanned) before anything is written; after
+     this nothing waits, so the request and its files are written in one step */
+  let scan = null;
+  for (const f of attached.files) {
+    const g = await fileGate(f.buf, { name: f.name, mime: f.mime, allow: FILE_KINDS_INTAKE, max: IK_FILE_MAX_MB * 1024 * 1024 });
+    if (!g.ok) return res.status(g.status).json({ error: g.error, fileRefused: true });
+    scan = g.scan;
+  }
+  if (scan) res.setHeader('X-HaTi-File-Scan', scan.state);
   /* THE ONE STORAGE CEILING HOLDS FOR A REQUEST'S FILES (Deep Check R22-4): the same words POST /api/files says */
   { const add = attached.files.reduce((n, f) => n + f.buf.length, 0);
     if (add && STORAGE_MAX_BYTES > 0 && storedBytes() + add > STORAGE_MAX_BYTES) {
@@ -14611,9 +15785,11 @@ app.post('/api/intake', auth, passwordCurrent, rlIntake, (req, res) => {   // a 
     VALUES (?,?,?,?,?,'open',?,?,?,?,?)`)
     .run(id, title, need, clean(b.counterparty).slice(0, 200), folder, req.user.id, req.user.name || '', now(), track,
       Object.keys(answers).length ? JSON.stringify(answers) : null);
-  for (const f of attached.files)
+  for (const f of attached.files) {
+    const fid = 'IKF-' + rid(8);   /* the bytes sealed at rest, bound to this row (E2) */
     db.prepare('INSERT INTO intake_files (id,request_id,name,mime,size,data,created_at) VALUES (?,?,?,?,?,?,?)')
-      .run('IKF-' + rid(8), id, f.name, f.mime, f.buf.length, f.buf, now());
+      .run(fid, id, f.name, f.mime, f.buf.length, fileSealBytes(f.buf, INTAKE_FILE_CTX(fid)), now());
+  }
   if (attached.files.length && _storedBytes != null) _storedBytes += attached.files.reduce((n, f) => n + f.buf.length, 0);
   /* The TITLE is arbitrary text any signed-in person — a Viewer included —
      can type, so carrying it would be a small data-egress primitive handed to
@@ -14624,11 +15800,11 @@ app.post('/api/intake', auth, passwordCurrent, rlIntake, (req, res) => {   // a 
      people who draft told: a request a rule drafted in the same breath is not
      waiting on anybody. */
   let laned = null;
-  try { laned = runIntakeLanes({ only: id, req }).cleared[0] || null; } catch (_) { laned = null; }
+  try { laned = runIntakeLanes({ only: id, req }).cleared[0] || null; } catch (_) { hatiQuiet('server:POST /api/intake (1)', _); laned = null; }
   let told = null;
-  if (!laned) { try { told = notifyIntakeRaised(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(id), req); } catch (_) { told = null; } }
+  if (!laned) { try { told = notifyIntakeRaised(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(id), req); } catch (_) { hatiQuiet('server:POST /api/intake (2)', _); told = null; } }
   res.json({ ok: true, request: intakeRow(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(id)),
-    ...(told ? { told: told.n } : {}) });
+    ...(told ? { told: told.n } : {}), ...(scan ? { scan } : {}) });
 });
 app.get('/api/intake', auth, (req, res) => {
   const mine = String(req.query.mine || '') === '1';
@@ -14682,7 +15858,7 @@ function notifyIntakeDecision(row, actor, req) {
     + (row.note ? `\n${tFor(L, 'mail_ik_reason', { note: row.note })}\n` : '')
     + (link ? `\n${link}\n` : '')
     + `\n${tFor(L, 'mail_ik_where')}\n\n${tFor(L, 'mail_automated_notice')}`;
-  sendEmail(u.email, tFor(L, 'mail_ik_subject_' + k, { title: row.title }), body, 'intake decision');
+  Promise.resolve(sendEmail(u.email, tFor(L, 'mail_ik_subject_' + k, { title: row.title }), body, 'intake decision')).catch(err => hatiQuiet('server:notifyIntakeDecision', err));
   return true;
 }
 /* An editor moves a request along; the requester may only WITHDRAW their own.
@@ -14697,10 +15873,12 @@ app.get('/api/intake/:id/files/:fid', auth, (req, res) => {
   if (!mayRead) return res.status(404).json({ error: 'Request not found' });
   const f = db.prepare('SELECT * FROM intake_files WHERE id=? AND request_id=?').get(req.params.fid, r.id);
   if (!f) return res.status(404).json({ error: 'File not found' });
+  const opened = f.data == null ? { buf: Buffer.alloc(0) } : fileOpenBytes(f.data, INTAKE_FILE_CTX(f.id));
+  if (!opened) return res.status(500).json({ error: 'HaTi could not open this stored file — it was changed outside HaTi, or the server\'s secret key is not the one it was kept with.' });
   res.setHeader('Content-Type', f.mime || 'application/octet-stream');
   res.setHeader('Content-Disposition', 'attachment; filename="' + String(f.name || 'file').replace(/[^\w.\- ]/g, '_') + '"');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.end(f.data);
+  res.end(opened.buf);
 });
 app.patch('/api/intake/:id', auth, passwordCurrent, (req, res) => {
   const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
@@ -14968,11 +16146,11 @@ function ikCheckPageFor(req, r, said) {
   const O = intakeCheckOpenable(r);
   if (O.ok) {
     const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(r.contract_id));
-    let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { c = {}; }
+    let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { hatiQuiet('server:ikCheckPageFor (1)', _); c = {}; }
     /* the server's one reader of the wording (srvReadParas: the working text, else the upload's, else a drawn paper's) */
     const text = srvReadParas(c).join('\n\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').slice(0, 200000);
     /* a private stream's contract read through the link is an open, kept like any other (opens logged) */
-    try { psRecordOpen(O.ct.folder, O.ct.id, O.asker); } catch (_) { /* the page still shows */ }
+    try { psRecordOpen(O.ct.folder, O.ct.id, O.asker); } catch (_) { hatiQuiet('server:ikCheckPageFor (2)', _); /* the page still shows */ }
     if (!text.trim()) draft = `<p style="color:#6E6E73">${E(tFor(L, 'ik_page_no_draft'))}</p>`;
     else draft = `<div style="background:#fff;border:1px solid #E3E3E8;border-radius:10px;padding:20px;margin:16px 0;font:15px/1.6 'Source Serif 4','Iowan Old Style',Georgia,serif;white-space:pre-wrap">${E(text)}</div>`;
   } else draft = `<p style="color:#6E6E73">${E(tFor(L, 'ik_page_no_draft'))}</p>`;
@@ -15046,7 +16224,7 @@ function notifyIntakeRaised(row, req) {
       /* a cap is a fact, never a silent trim (Deep Check R22-10): the cut is marked; the whole ask is behind the link */
       + `${tFor(L, 'mail_ik_new_need')}\n${mailQuoteCut(row.need)}\n\n`
       + `${tFor(L, 'mail_ik_new_where')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}`;
-    sendEmail(u.email, tFor(L, 'mail_ik_new_subject', { title: row.title }), body, 'intake raised');
+    Promise.resolve(sendEmail(u.email, tFor(L, 'mail_ik_new_subject', { title: row.title }), body, 'intake raised')).catch(err => hatiQuiet('server:notifyIntakeRaised', err));
   }
   return { n: to.length };
 }
@@ -15070,7 +16248,7 @@ function notifyLaneDrafted(row, c, laneName, req) {
     + tFor(L, 'mail_ik_lane_lead', { lane: laneName, id: c.id, who: row.by_name || tFor(L, 'cl_a_colleague'), title: row.title }) + '\n\n'
     + `${tFor(L, 'mail_ik_new_need')}\n${mailQuoteCut(row.need)}\n\n`
     + `${tFor(L, 'mail_ik_lane_where')}\n${contractUrl(req || null, c.id)}\n\n${tFor(L, 'mail_automated_notice')}`;
-  sendEmail(u.email, tFor(L, 'mail_ik_lane_subject', { title: row.title }), body, 'intake lane draft');
+  Promise.resolve(sendEmail(u.email, tFor(L, 'mail_ik_lane_subject', { title: row.title }), body, 'intake lane draft')).catch(err => hatiQuiet('server:notifyLaneDrafted', err));
   return true;
 }
 
@@ -15106,7 +16284,7 @@ const SRV_TEMPLATES = (() => {
     const lit = src.slice(i + head.length - 1, j + 2);
     const out = require('vm').runInNewContext('(' + lit + ')', {}, { timeout: 200 });
     return (out && typeof out === 'object') ? out : {};
-  } catch (_) { return {}; }
+  } catch (_) { hatiQuiet('server:load (13)', _); return {}; }
 })();
 /* Ten minutes. HATI_LANE_SWEEP_MS shortens it for a test that must watch the
    sweep (not only the request's own POST) clear a request — never below a
@@ -15203,12 +16381,12 @@ function runIntakeLanes(opts = {}) {
       db.prepare("UPDATE intake_requests SET status='drafted', contract_id=?, lane=?, decided_by=?, decided_at=?, updated_at=?, assignee_id=COALESCE(?, assignee_id), assignee_name=CASE WHEN ? IS NULL THEN assignee_name ELSE ? END WHERE id=? AND status='open' AND contract_id IS NULL")
         .run(c.id, laneName, '', at, at, own ? own.id : null, own ? own.id : null, own ? own.name : null, r.id);
       out.cleared.push(r.id);
-      try { notifyLaneDrafted(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id), c, laneName, opts.req); } catch (_) {}
-    } catch (e) { out.skipped.push({ id: r.id, why: String((e && e.message) || e).slice(0, 200) }); break; }
+      try { notifyLaneDrafted(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id), c, laneName, opts.req); } catch (_) { hatiQuiet('server:runIntakeLanes', _);}
+    } catch (e) { out.skipped.push({ id: r.id, why: srvFailSaid('a request lane', e).say }); break; }
   }
   return out;
 }
-setInterval(() => { try { runIntakeLanes(); } catch (_) {} }, IK_LANE_SWEEP_MS).unref?.();
+setInterval(() => { try { runIntakeLanes(); } catch (_) { hatiQuiet('server:load (14)', _);} }, IK_LANE_SWEEP_MS).unref?.();
 
 /* ---- A REQUEST CLOSES WHEN ITS CONTRACT LEAVES DRAFTING (4 Oct 2026) ----
    Asked on the save, as a DIFFERENCE against the stored record: only the save
@@ -15226,6 +16404,194 @@ function srvIntakeCloseOn(prev, c, req) {
   }
   return rows.length;
 }
+
+/* ═══ THE STORED JOB QUEUE (security round 2, Rules 14 and 15, 7 Dec 2026) ═══════════════════════════════════════
+   Work that ARRIVES (an email at the Mailroom) or LEAVES (a webhook delivery) is saved in the jobs table first and
+   done from there, one job at a time per lane, so:
+     · the sender is answered at once — the email is safe on disk before anything heavy starts;
+     · a failure part-way is tried again later (JOB_RETRY_MS, then four times longer each time), never lost;
+     · a job whose tries are spent stops, and waits on the admin's list (GET /api/jobs) with a plain sentence and a
+       reference — never the library's words (Rule 9) — and Try again (POST /api/jobs/:id/retry);
+     · a server that stops with work waiting, or half-done, picks it up when it starts again (jobsBoot).
+   A job's own work keeps its writes all-or-nothing, so running it again never files twice. The heavy part of a job
+   runs on the heavy-work thread (server/heavy.js), off the request line (Rule 15). One server owns its queue: a job
+   found "running" at start was being run by this server when it stopped. */
+const JOB_RETRY_MS = (() => { const n = Number(process.env.HATI_JOB_RETRY_MS); return Number.isFinite(n) && n >= 50 ? Math.round(n) : 2000; })();
+const JOB_RETRY_CAP_MS = 30 * 60 * 1000;
+const JOB_KEEP_DAYS = 30;          // a finished job's row (never its payload, dropped when done) is kept this long
+const JOB_TICK_MS = 1000;
+const JOB_LIST_MAX = 200;
+const JOB_STATES = ['queued', 'running', 'done', 'failed'];
+const JOB_FAIL_SAY = 'It could not be finished, and HaTi has stopped trying.';
+/* how long before try n+1 (n tries so far) */
+const jobBackoff = n => Math.min(JOB_RETRY_CAP_MS, JOB_RETRY_MS * Math.pow(4, Math.max(0, n - 1)));
+/* the kinds of work, each with what it runs and (for the trail, Rule 8) the door it came in by */
+const JOB_KINDS = {
+  mailroom: { run: job => mailroomJobRun(job), via: { method: 'POST', path: '/api/mailroom', params: {} } },
+  webhook: { run: job => webhookDeliver(job), via: null },
+  export: { run: null, via: null },   // run while its admin waits (jobRunNow); recorded here so a failure is listed
+};
+/* a refusal that no retry can change (an email that is not JSON, an address refused): failed at once, said plainly */
+function jobRefusal(say) { const e = new Error(say); e.permanent = true; e.say = say; return e; }
+const jobRow = id => db.prepare('SELECT * FROM jobs WHERE id=?').get(String(id || ''));
+const jobPublic = r => ({ id: r.id, kind: r.kind, status: r.status, tries: r.tries, maxTries: r.max_tries, about: r.about || '',
+  error: r.error || '', at: r.created_at, updatedAt: r.updated_at, ...(r.status === 'queued' ? { nextAt: r.next_at } : {}),
+  ...(r.retried_at ? { retriedBy: r.retried_by || '', retriedAt: r.retried_at } : {}) });
+/* THE ONE WRITER of a new job */
+function jobAdd(kind, { id, payload = null, about = '', tries = 1, status = 'queued', lane = '' } = {}) {
+  const jid = id || ('jb_' + rid(8));
+  const at = now();
+  txn(() => {
+    db.prepare('INSERT INTO jobs (id, kind, status, tries, max_tries, next_at, about, lane, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(jid, kind, status, status === 'running' ? 1 : 0, Math.max(1, tries | 0), at, String(about || '').slice(0, 300), String(lane || kind), at, at);
+    if (payload) db.prepare('INSERT INTO job_payloads (id, payload) VALUES (?,?)').run(jid, payload);
+  });
+  return jid;
+}
+const jobAbout = (id, about) => db.prepare('UPDATE jobs SET about=? WHERE id=?').run(String(about || '').slice(0, 300), id);
+/* someone waiting for a job's end (the Mailroom's reply, an export's download) is told once it is done or failed */
+const _jobWaiters = new Map();
+function jobSettled(row) {
+  const ws = _jobWaiters.get(row.id); if (!ws) return;
+  const end = row.status === 'done' || row.status === 'failed';
+  const told = ws.filter(f => end || f.tried), left = ws.filter(f => !told.includes(f));
+  if (left.length) _jobWaiters.set(row.id, left); else _jobWaiters.delete(row.id);
+  told.forEach(f => f(row));
+}
+/* → the finished row, or null when `ms` passed first (the job carries on; nothing is cancelled). With { tried: true }
+   a try that ends in "tried again later" answers too: the row as it was put back, with what stopped it (lastErr, in
+   memory only — the stored row keeps its plain sentence and reference) */
+function jobWait(id, ms, opts = {}) {
+  return new Promise(resolve => {
+    const r = jobRow(id);
+    if (r && (r.status === 'done' || r.status === 'failed')) { resolve(r); return; }
+    let timer = null;
+    const f = row => { if (timer) clearTimeout(timer); resolve(row); };
+    f.tried = !!opts.tried;
+    _jobWaiters.set(id, (_jobWaiters.get(id) || []).concat([f]));
+    if (ms != null) timer = setTimeout(() => {
+      const left = (_jobWaiters.get(id) || []).filter(x => x !== f);
+      if (left.length) _jobWaiters.set(id, left); else _jobWaiters.delete(id);
+      resolve(null);
+    }, ms);
+  });
+}
+/* THE ONE WRITER OF A JOB'S "DONE": called inside the transaction that does a job's work where it has one (the
+   Mailroom's filing — Deep Check of round 2, Rule 13: the filing committed and only then was the job marked done, so a
+   crash between the two filed an email with no Message-ID again on the restart), else just after the work. Only a
+   running job becomes done, so a second call changes nothing. */
+function jobDoneIn(id, result) {
+  return db.prepare("UPDATE jobs SET status='done', result=?, error=NULL, updated_at=? WHERE id=? AND status='running'")
+    .run(JSON.stringify(result == null ? null : result), now(), id).changes === 1;
+}
+/* one try of one job: claimed (so it runs once), run in its door's context, then done — or back in the queue with a
+   later time, or failed once its tries are spent */
+async function jobRunOne(id) {
+  const claim = db.prepare("UPDATE jobs SET status='running', tries=tries+1, updated_at=? WHERE id=? AND status='queued'").run(now(), id);
+  if (!claim.changes) return;
+  const job = jobRow(id);
+  const def = JOB_KINDS[job.kind];
+  let lastErr = null;
+  try {
+    const result = await histCtx.run({ req: def.via }, () => def.run(job));
+    /* a job whose work wrote its own "done" in the same transaction as the work (the Mailroom's filing, jobDoneIn) is
+       already done: nothing is written twice */
+    jobDoneIn(id, result);
+    /* what it carried goes once it is done — overwritten on disk, so on the heavy-work thread — and whoever waits is
+       told only after (so nothing of the job is still being written when the sender's answer goes) */
+    await heavyWork.heavyRun('jobDrop', { id }).catch(e => srvFailLog('dropping a finished job\'s payload', e));
+  } catch (e) {
+    const ref = srvFailLog(`a queued ${job.kind} job (${id}, try ${job.tries} of ${job.max_tries})`, e);
+    const last = !!(e && e.permanent) || job.tries >= job.max_tries;
+    const say = `${(e && e.say) || (last ? JOB_FAIL_SAY : 'It will be tried again.')} Reference ${ref}.`;
+    if (last) db.prepare("UPDATE jobs SET status='failed', error=?, updated_at=? WHERE id=?").run(say, now(), id);
+    else db.prepare("UPDATE jobs SET status='queued', error=?, next_at=?, updated_at=? WHERE id=?")
+      .run(say, new Date(Date.now() + jobBackoff(job.tries)).toISOString(), now(), id);
+    /* what stopped it, for whoever waits on this try (the Mailroom's reply): our own sentence, never the library's */
+    lastErr = { say, notJson: !!(e && e.notJson), scanFailed: !!(e && e.scanFailed), shape: (e && e.shape) || null };
+  }
+  const row = jobRow(id);
+  if (row) jobSettled(lastErr ? { ...row, lastErr } : row);
+}
+/* every lane with work due runs its oldest job; a lane runs one job at a time (the Mailroom's, so two copies of one
+   email are filed one after the other and the second finds the first; each webhook address its own) */
+const _jobLanes = new Set();
+function jobsPump() {
+  let rows = [];
+  try {
+    rows = db.prepare("SELECT id, kind, lane FROM jobs WHERE status='queued' AND next_at <= ? ORDER BY created_at, rowid LIMIT 500").all(now());
+  } catch (e) { srvFailLog('the job queue', e); return; }
+  for (const r of rows) {
+    const lane = r.lane || r.kind;
+    if (_jobLanes.has(lane) || !JOB_KINDS[r.kind] || !JOB_KINDS[r.kind].run) continue;
+    _jobLanes.add(lane);
+    jobRunOne(r.id).catch(e => srvFailLog('the job queue', e))
+      .finally(() => { _jobLanes.delete(lane); setImmediate(jobsPump); });
+  }
+}
+/* work a person waits for (the workspace export): recorded as a job while it runs, so a failure is on the list too;
+   tried again once if the heavy-work thread itself fell over */
+async function jobRunNow(kind, about, fn, tries = 2) {
+  const id = jobAdd(kind, { about, tries, status: 'running' });
+  for (let n = 1; ; n++) {
+    try {
+      const out = await fn();
+      db.prepare("UPDATE jobs SET status='done', tries=?, error=NULL, updated_at=? WHERE id=?").run(n, now(), id);
+      return out;
+    } catch (e) {
+      const ref = srvFailLog(`a ${kind} job (${id}, try ${n} of ${tries})`, e);
+      if (n >= tries) {
+        db.prepare("UPDATE jobs SET status='failed', tries=?, error=?, updated_at=? WHERE id=?").run(n, `${JOB_FAIL_SAY} Reference ${ref}.`, now(), id);
+        e.jobRef = ref; throw e;
+      }
+    }
+  }
+}
+/* AT START: a job this server was running when it stopped runs again (its writes are all-or-nothing, so nothing is
+   filed twice); an export nobody is waiting for any more is ended, said; finished rows past their time go */
+function jobsBoot() {
+  /* the heavy-work thread is made now, not by the first email: that email's reply would otherwise wait for it */
+  heavyWork.heavyRun('ready', {}).catch(e => srvFailLog('starting the heavy-work thread', e));
+  try {
+    db.prepare("UPDATE jobs SET status='failed', error=?, updated_at=? WHERE kind='export' AND status IN ('queued','running')")
+      .run('The server restarted while this export was being made. Press Download again.', now());
+    const back = db.prepare("UPDATE jobs SET status='queued', next_at=?, updated_at=? WHERE status='running'").run(now(), now());
+    if (back.changes) console.warn(`[jobs] ${back.changes} job(s) the server was running when it stopped are queued again`);
+    /* what waited for a later try is tried now: a restart is the moment something that stopped it may have changed */
+    db.prepare("UPDATE jobs SET next_at=? WHERE status='queued' AND next_at > ?").run(now(), now());
+    db.prepare("DELETE FROM jobs WHERE status='done' AND updated_at < ? AND id NOT IN (SELECT id FROM job_payloads)").run(new Date(Date.now() - JOB_KEEP_DAYS * 864e5).toISOString());
+    /* a job finished just before the stop may still carry its payload: it goes now */
+    for (const r of db.prepare("SELECT p.id FROM job_payloads p JOIN jobs j ON j.id=p.id WHERE j.status='done'").all())
+      heavyWork.heavyRun('jobDrop', { id: r.id }).catch(e => srvFailLog('dropping a finished job\'s payload', e));
+  } catch (e) { srvFailLog('the job queue at start', e); }
+  jobsPump();
+}
+setImmediate(jobsBoot);
+setInterval(jobsPump, JOB_TICK_MS).unref();
+/* THE LIST (admins): what failed, what waits — newest first, a cut said (`more`), never silent */
+app.get('/api/jobs', auth, admin, (req, res) => {
+  const want = JOB_STATES.includes(String(req.query.status || '')) ? String(req.query.status) : null;
+  const cols = 'id, kind, status, tries, max_tries, next_at, about, error, retried_by, retried_at, created_at, updated_at';
+  const rows = want
+    ? db.prepare(`SELECT ${cols} FROM jobs WHERE status=? ORDER BY updated_at DESC LIMIT ?`).all(want, JOB_LIST_MAX + 1)
+    : db.prepare(`SELECT ${cols} FROM jobs ORDER BY updated_at DESC LIMIT ?`).all(JOB_LIST_MAX + 1);
+  const counts = {};
+  for (const s of JOB_STATES) counts[s] = 0;
+  for (const r of db.prepare('SELECT status, COUNT(*) n FROM jobs GROUP BY status').all()) counts[r.status] = r.n;
+  res.json({ jobs: rows.slice(0, JOB_LIST_MAX).map(jobPublic), more: rows.length > JOB_LIST_MAX, counts });
+});
+/* TRY AGAIN (admins): a failed job back in the queue with its tries afresh; the work itself refuses to file twice */
+app.post('/api/jobs/:id/retry', auth, admin, (req, res) => {
+  const r = jobRow(req.params.id);
+  if (!r) return res.status(404).json({ error: 'Not found' });
+  if (r.status !== 'failed') return res.status(409).json({ error: 'That job is not on the failed list.', job: jobPublic(r) });
+  if (!JOB_KINDS[r.kind] || !JOB_KINDS[r.kind].run) return res.status(409).json({ error: 'This one is started again by doing it again (an export: press Download).', job: jobPublic(r) });
+  /* who pressed it, and when, stays on the row (the act's record) */
+  db.prepare("UPDATE jobs SET status='queued', tries=0, next_at=?, updated_at=?, retried_by=?, retried_at=? WHERE id=?")
+    .run(now(), now(), String(req.user.name || req.user.email || req.user.id), now(), r.id);
+  jobsPump();
+  res.json({ ok: true, job: jobPublic(jobRow(r.id)) });
+});
 
 /* ═══ THE MAILROOM (S1, 16 Sep 2026) ══════════════════════════════════════
    *"Forwarded contracts land in the queue HaTi already has."*
@@ -15268,17 +16634,9 @@ const MAILROOM_TYPES = {
 /* ---- A FILE IS JUDGED BY ITS BYTES, NOT BY THE LABEL THE MAIL GAVE IT (Deep Check R22-5) ----
    The mail's content type was the whole test: an old .doc (refused at every other door, because nothing reads it) was
    filed as a contract nobody can read, bytes that only CLAIMED to be a PDF were filed, and a real PDF the provider
-   labelled "application/octet-stream" was turned away. The bytes say what the file is; the label is not asked. */
-const MAILROOM_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-function mailroomKindOf(bytes) {
-  if (!bytes || !bytes.length) return { why: 'empty' };
-  const head = bytes.subarray(0, 1024).toString('latin1');
-  if (head.includes('%PDF-')) return { type: 'application/pdf' };
-  if (bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0)
-    return { why: 'an old Word file (.doc), which HaTi cannot read — save it as .docx or PDF and send it again' };
-  if (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes.includes('word/document')) return { type: MAILROOM_DOCX };
-  return { why: 'not a document HaTi reads' };
-}
+   labelled "application/octet-stream" was turned away. The bytes say what the file is; the label is not asked.
+   The reading (mailroomKindOf) lives in server/heavy.js, where the heavy-work thread asks it of each attachment as it
+   decodes it (Rule 15); this file decides from its answer. */
 /* HaTi keeps only the key's fingerprint (mailroomSeal), so the key a post carries is fingerprinted and the two
    fingerprints compared in constant time */
 const mailroomKeyHash = () => { const h = String(((getSetting('appSettings') || {}).mailroom || {}).keyHash || '');
@@ -15291,8 +16649,8 @@ function mailroomKeyOk(given) {
   if (!want || !given) return false;
   const a = Buffer.from(mailroomFp(given), 'utf8');
   const b = Buffer.from(want, 'utf8');
-  if (a.length !== b.length) { try { crypto.timingSafeEqual(b, b); } catch (_) {} return false; }
-  try { return crypto.timingSafeEqual(a, b); } catch (_) { return false; }
+  if (a.length !== b.length) { try { crypto.timingSafeEqual(b, b); } catch (_) { hatiQuiet('server:mailroomKeyOk (1)', _);} return false; }
+  try { return crypto.timingSafeEqual(a, b); } catch (_) { hatiQuiet('server:mailroomKeyOk (2)', _); return false; }
 }
 /* A name for the document, in the order that gives a person the most to go on:
    the attachment's own filename, then the subject, then the day. Never a
@@ -15303,7 +16661,7 @@ function srvFileTitleOf(name) {
   const whole = String(name || '');
   let s = whole.replace(/\.[^.\/\\]+$/, '');
   if (!s.replace(/[_\s]+/g, '')) s = whole;   /* only an extension (".pdf") keeps itself, never nothing (FE20-4) */
-  if (/%[0-9a-f]{2}/i.test(s)) { try { s = decodeURIComponent(s); } catch (_) { /* not an encoded name: keep it */ } }
+  if (/%[0-9a-f]{2}/i.test(s)) { try { s = decodeURIComponent(s); } catch (_) { hatiQuiet('server:srvFileTitleOf', _); /* not an encoded name: keep it */ } }
   return s.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 function mailroomName(filename, subject) {
@@ -15356,10 +16714,37 @@ function mailroomSignatureWhy(req) {
   const expect = crypto.createHmac('sha256', want.slice(7)).update(at + '.').update(req.rawBody).digest();
   return crypto.timingSafeEqual(expect, Buffer.from(m[1], 'hex')) ? null : 'wrong signature';
 }
+/* A SIGNATURE IS TAKEN ONCE (Rules 12/13, security round 2, 8 Dec 2026). Inside the five-minute window the very same
+   signed post could be sent again and was taken again (an email with no Message-ID filed twice). A checked signature is
+   CLAIMED here: its hash goes into mailroom_signatures under a "must be unique" rule, with the second its time stamp
+   runs out (the stamp plus the window, so the row lives exactly as long as the post could be accepted). The claim is
+   one INSERT — the database decides, so six copies at once still make one claim. Answers true when this post is the
+   first with that signature; false = a replay. Rows past their time are swept on the way. Called only after
+   mailroomSignatureWhy has passed, so the stamp is readable. A sender that re-signs (a new time stamp) is a new
+   delivery; the Message-ID check (Rule 13) still keeps it from filing the same email twice. */
+const mailroomSigHash = req => crypto.createHash('sha256')
+  .update(String(req.get('x-hati-signature') || '').trim().toLowerCase()).digest('hex');
+function mailroomSignatureClaim(req) {
+  const at = String(req.get('x-hati-timestamp') || '').trim();
+  const secs = /^\d{9,11}$/.test(at) ? Number(at) : Math.floor(Date.parse(at) / 1000);
+  const nowS = Math.floor(Date.now() / 1000);
+  db.prepare('DELETE FROM mailroom_signatures WHERE expires < ?').run(nowS);
+  const r = db.prepare('INSERT OR IGNORE INTO mailroom_signatures (sig_hash, expires) VALUES (?,?)')
+    .run(mailroomSigHash(req), secs + MAILROOM_SIG_WINDOW_S + 1);
+  return r.changes === 1;
+}
+/* the claim given back when the post was never saved, so the sender's retry of the same post is not called a replay */
+function mailroomSignatureUnclaim(req) {
+  try { db.prepare('DELETE FROM mailroom_signatures WHERE sig_hash=?').run(mailroomSigHash(req)); }
+  catch (e) { console.warn('[mailroom] could not give back a signature: ' + e.message); }
+}
 /* every refusal is said in the server's log and kept in mailroom_log (never the key, never the body) */
+/* a shape refusal in the log's words: which field and why, never its value */
+const mailroomShapeWhy = p => 'odd body (shape): ' + (p && p.field ? '"' + String(p.field).slice(0, 60) + '" ' : '') + ((p && p.why) || 'not the shape the Mailroom reads');
 function mailroomRefused(req, why) {
-  const ip = String(req.ip || '').slice(0, 64);
-  console.warn('[mailroom] refused: ' + why + (ip ? ' (from ' + ip + ')' : ''));
+  const ip = String((req && req.ip) || '').slice(0, 64);
+  /* E13: the address is kept in mailroom_log (admins, 90 days), never in the host's log */
+  console.warn('[mailroom] refused: ' + why);
   try {
     db.prepare('INSERT INTO mailroom_log (at, why, ip) VALUES (?,?,?)').run(now(), why, ip);
     db.prepare('DELETE FROM mailroom_log WHERE at < ?').run(new Date(Date.now() - 90 * 864e5).toISOString());
@@ -15386,63 +16771,146 @@ function mailroomMessageIdOf(b) {
   return id || null;
 }
 const rlMailroom = rateLimit('mailroom', 120, 60 * 60 * 1000);
-app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req, _res, buf) => { req.rawBody = buf; } }), (req, res) => {
-  if (!mailroomOn()) return res.status(404).json({ error: 'Not found' });
-  const signedWay = req.get('x-hati-signature') != null;
-  const refused = signedWay ? mailroomSignatureWhy(req)
-    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
-  if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
-  const b = req.body || {};
+/* ---- CHECK IT, SAVE IT, ANSWER, THEN FILE IT FROM THE QUEUE (security round 2, Rules 14 and 15, 7 Dec 2026) ----
+   The route used to decode, seal, hash and file up to ten 12 MB attachments INSIDE the request: the sender waited
+   while HaTi worked (a sender that gives up resends — duplicates), a failure part-way answered 500 and kept nothing,
+   and the decoding held the request line for everyone else. Now the post is checked (key or signature, as before),
+   SAVED as it came — sealed, in the jobs table — and the filing runs from the queue: the heavy part on the heavy-work
+   thread (mailroomRead in server/heavy.js), the writes here, all or nothing. The reply waits for the filing at most
+   MAILROOM_REPLY_MS: a small email is answered with what was filed, exactly as before; a big one is answered 202 with
+   the job it was saved as, and is filed moments later. An email whose filing fails is tried again
+   (MAILROOM_TRIES), then waits on the admin's failed list — never lost. The body is read as bytes (the signature is
+   over the exact bytes; the JSON is read on the worker) and only a JSON post is read at all, as before. */
+const MAILROOM_REPLY_MS = 750;   // from the moment the email has arrived: saving it counts, so the sender is answered within a second
+const MAILROOM_TRIES = 5;
+const MAILROOM_JOB_CTX = id => 'jobs.payload:' + id;
+/* RULE 6 AT THE DOOR TOO: a post small enough to read here without holding the line (MAILROOM_SHAPE_HERE) is read
+   into req.body, so the route's shape gate (bodyShapeGate, worn by every write route) refuses an odd body at once, as
+   it always did; a bigger one is read on the heavy-work thread and its job runs the same check (mailroomJobRun). */
+const MAILROOM_SHAPE_HERE = 256 * 1024;
+const mailroomBody = [express.raw({ type: 'application/json', limit: '32mb' }),
+  (req, _res, next) => {
+    req.rawBody = Buffer.isBuffer(req.body) ? req.body : undefined;
+    req.body = {};
+    if (req.rawBody && req.rawBody.length && req.rawBody.length <= MAILROOM_SHAPE_HERE) {
+      try { req.body = JSON.parse(req.rawBody.toString('utf8')); } catch (_) { hatiQuiet('server:load', _); req.body = {}; /* not JSON: its job says so, in words */ }
+    }
+    next();
+  }];
+/* SAVED: the email as it came, sealed as a stored file is (E2) and written to the jobs table — both on the heavy-work
+   thread, so thirty megabytes reaching the disk never holds the request line — before anything is read from it */
+async function mailroomSave(raw) {
+  const id = 'jb_' + rid(8);
+  /* the bytes are HANDED to the thread, not copied, when they are a whole buffer of their own (nothing reads them here
+     after this) */
+  const own = raw.byteOffset === 0 && raw.buffer.byteLength === raw.length && raw.length > 4096;
+  await heavyWork.heavyRun('jobSave', { id, kind: 'mailroom', raw, ctx: MAILROOM_JOB_CTX(id), tries: MAILROOM_TRIES,
+    about: 'An email, not read yet', at: now() }, own ? [raw.buffer] : []);
+  return id;
+}
+/* ONE TRY OF ONE SAVED EMAIL: read on the heavy-work thread, then filed — everything or nothing */
+async function mailroomJobRun(job) {
+  const read = await heavyWork.heavyRun('mailroomRead', { jobId: job.id, ctx: MAILROOM_JOB_CTX(job.id),
+    max: MAILROOM_MAX_FILES, maxBytes: MAILROOM_MAX_BYTES, fileCtx: FILE_CTX('') });
+  if (read.bad === 'unopened') throw jobRefusal('The saved email does not open with this server\'s key.');
+  /* a body refused here (one too big to read on the request line) is written to mailroom_log as every refusal at the
+     door is — the sender was already let in by its key or signature (Deep Check of round 2) */
+  if (read.bad) { mailroomRefused(null, 'odd body: not a JSON object'); const e = jobRefusal('The email could not be read: its body is not a JSON object.'); e.notJson = true; throw e; }
+  const b = read.meta || {};
+  /* RULE 6 ON EVERY EMAIL, whatever its size: the body (each attachment's content left on the heavy-work thread) is
+     checked against the route's own shape by the one checker, as every other write route's body is */
+  const odd = bodyShapeProblem(BODY_SHAPES['POST /api/mailroom'], b);
+  if (odd) { mailroomRefused(null, mailroomShapeWhy(odd)); const e = jobRefusal(odd.say); e.shape = odd; throw e; }
   const from = clean(b.from).slice(0, 200);
   const subject = clean(b.subject).slice(0, 300);
-  const files = Array.isArray(b.attachments) ? b.attachments : [];
+  jobAbout(job.id, `An email from ${from || 'an unnamed sender'}` + (subject ? ` — "${subject}"` : ''));
   const messageId = mailroomMessageIdOf(b);
-  const once = messageId ? { messageId, repeatChecked: true }
-    : { repeatChecked: false, note: 'This email carried no Message-ID, so HaTi could not check whether it was already filed.' };
-  /* every answer from here on says whether a repeat could be checked (its Message-ID, or the note that it had none) */
-  const answer = res.json.bind(res);
-  res.json = body => answer({ ...body, ...once, ...(body && body.note ? { note: body.note } : {}) });
-  /* the handler runs start to end without waiting, so this look and the write below cannot interleave with a twin */
+  return { ...(await mailroomFile(job.id, b, read.files || [], from, subject, messageId)), messageId };
+}
+const mailroomSeen = messageId => {
   const seen = messageId ? db.prepare('SELECT ids FROM mailroom_messages WHERE message_id=?').get(messageId) : null;
-  if (seen) {
-    let ids = []; try { ids = JSON.parse(seen.ids) || []; } catch (_) { ids = []; }
-    return res.json({ ok: true, filed: 0, duplicate: true, ids, skipped: [], note: 'This email was already received; nothing was filed again.' });
-  }
-  if (!files.length) return res.json({ ok: true, filed: 0, skipped: [{ why: 'no attachment' }] });
-  const filed = [], skipped = [];
+  if (!seen) return null;
+  let ids = []; try { ids = JSON.parse(seen.ids) || []; } catch (_) { hatiQuiet('server:mailroomSeen', _); ids = []; }
+  return { ids, skipped: [], duplicate: true, note: 'This email was already received; nothing was filed again.' };
+};
+async function mailroomFile(jobId, b, got, from, subject, messageId) {
+  const files = Array.isArray(b.attachments) ? b.attachments : [];
+  const forget = () => heavyWork.heavyRun('mailroomForget', { jobId }).catch(e => srvFailLog('the Mailroom', e));
+  /* ONE EMAIL, ONE FILING (Rule 13): the Mailroom's lane files one email at a time, and the look is made again inside
+     the transaction that files, so two copies of one email can never both file */
+  const seen = mailroomSeen(messageId);
+  if (seen) { forget(); return seen; }
+  if (!files.length) { forget(); return { ids: [], skipped: [{ why: 'no attachment' }] }; }
+  const filed = [], skipped = [], keep = [];
   const folder = clean(((getSetting('appSettings') || {}).mailroom || {}).folder) || '';
   const owner = mailroomOwnerFor(from, folder);
   /* A CAP IS A FACT, NEVER A SILENT TRIM (Deep Check R22-6): every attachment past the tenth is named in `skipped` */
   for (const f of files.slice(MAILROOM_MAX_FILES))
     skipped.push({ name: clean(f && f.filename).slice(0, 200), why: `more than ${MAILROOM_MAX_FILES} attachments in one email — send the rest in another` });
-  /* ALL OR NOTHING (Deep Check of the fix round): the drafts and the email's Message-ID are written in one transaction,
-     so a failure part-way leaves neither — never drafts with no record of the email, so a retry cannot file twice */
-  txn(() => {
-  for (const f of files.slice(0, MAILROOM_MAX_FILES)) {
+  /* E12: EVERY ATTACHMENT THROUGH THE ONE GATE FIRST (the byte check for programs, scripts and macros, then the virus
+     scan), here on the server's line — fileGate's scanner is the server's — with the bytes the heavy-work thread decoded
+     and handed back. A scanner that cannot answer files NOTHING of the email: the job goes back in the queue and is
+     tried again later (MAILROOM_TRIES, then the admin's failed list) — never filed unscanned, never dropped. Each
+     attachment lets the request line breathe before the next (setImmediate), so ten of them never hold it at once. */
+  let scan = null;
+  for (let i = 0; i < Math.min(files.length, MAILROOM_MAX_FILES); i++) {
+    const f = files[i], one = got[i] || {};
+    if (!one.bytes) continue;
+    const bytes = heavyWork.toBuf(one.bytes); delete one.bytes;
     const name = clean(f && f.filename).slice(0, 200);
-    let bytes = null;
-    try { bytes = Buffer.from(String((f && f.content) || ''), 'base64'); } catch (_) { bytes = null; }
-    if (!bytes || !bytes.length) { skipped.push({ name, why: 'empty' }); continue; }
-    if (bytes.length > MAILROOM_MAX_BYTES) { skipped.push({ name, why: 'over ' + Math.round(MAILROOM_MAX_BYTES / 1048576) + ' MB' }); continue; }
-    const kind = mailroomKindOf(bytes);
+    const kind = one.kind || {};
+    const g = await fileGate(bytes, { name, mime: kind.type || (f && f.contentType) || '', allow: FILE_KINDS_PAPER, max: MAILROOM_MAX_BYTES });
+    if (!g.ok && g.scanFailed) {
+      forget();
+      const e = new Error(g.error);
+      e.say = g.error + ' HaTi has kept the email and will try it again by itself.';
+      e.scanFailed = true;
+      throw e;
+    }
+    if (!g.ok) one.refused = g.refusedKind === 'ole' && kind.why ? kind.why : g.error;
+    else scan = g.scan;
+    await new Promise(r => setImmediate(r));
+  }
+  /* WHICH DOCUMENTS ARE FILED, decided before anything is written: each judged by its bytes, its size and the room left */
+  let room = STORAGE_MAX_BYTES > 0 ? STORAGE_MAX_BYTES - storedBytes() : Infinity;
+  for (let i = 0; i < Math.min(files.length, MAILROOM_MAX_FILES); i++) {
+    const f = files[i];
+    const name = clean(f && f.filename).slice(0, 200);
+    const one = got[i] || {};
+    if (one.empty) { skipped.push({ name, why: 'empty' }); continue; }
+    if (one.over) { skipped.push({ name, why: 'over ' + Math.round(MAILROOM_MAX_BYTES / 1048576) + ' MB' }); continue; }
+    if (one.refused) { skipped.push({ name, why: one.refused }); continue; }
+    const kind = one.kind || {};
     if (!kind.type || !MAILROOM_TYPES[kind.type]) { skipped.push({ name, why: kind.why || 'not a document HaTi reads' }); continue; }
-    const type = kind.type;
-    const dataUrl = `data:${type || 'application/octet-stream'};base64,${bytes.toString('base64')}`;
     /* THE STORAGE CEILING HOLDS FOR MAIL TOO: POST /api/files refuses past it,
        and a document that arrives by email is stored in the same table. Said,
        never silent — it rides `skipped` with every other refusal. */
-    if (STORAGE_MAX_BYTES > 0 && storedBytes() + dataUrl.length > STORAGE_MAX_BYTES) {
+    if (one.dataUrlLength > room) {
       skipped.push({ name, why: 'document storage is full' }); continue; }
+    room -= one.dataUrlLength;
+    keep.push({ i, fileId: one.fileId, name: name || 'document', type: kind.type, one, fname: name });
+  }
+  if (!keep.length) { forget(); return { ids: [], skipped, ...(scan ? { scan } : {}) }; }
+  /* the documents' bytes (sealed on the heavy-work thread under each file's own id) are written there too, in one
+     transaction; the drafts that hold them are written here, in another. A failure in the second takes the first back,
+     so a failure part-way files nothing — and a retry cannot file twice (the Message-ID is written with the drafts). */
+  await heavyWork.heavyRun('mailroomWrite', { jobId, keep: keep.map(k => ({ i: k.i, fileId: k.fileId, name: k.name })) });
+  /* ALL OR NOTHING (Deep Check of the fix round): the drafts and the email's Message-ID are written in one transaction,
+     so a failure part-way leaves neither — never drafts with no record of the email, so a retry cannot file twice */
+  let twin = null;
+  try {
+  txn(() => {
+  twin = mailroomSeen(messageId);
+  if (twin) return;
+  for (const k of keep) {
+    const { name, one, fileId } = k;
+    const type = k.type;
     /* THE SAME COUNTER EVERY OTHER SERVER-MINTED REFERENCE USES, so a
        mailroom document takes its place in the book's own numbering and
        nothing can collide with it. */
     /* never a number a record already has (Deep Check R21-3): the one counter's own reader */
     const id = srvNextContractNo();
     const at = now();
-    const fileId = 'f_' + rid(10);
-    db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
-      .run(fileId, name || 'document', type || '', dataUrl, at);
-    if (_storedBytes != null) _storedBytes += dataUrl.length;
     /* ---- AND NO CLAIM ABOUT MONEY EITHER (Young's go, 23 Sep 2026) ----
        This carried valueType 'none', which is not "nobody has said" but "no
        money passes under this paper" — a claim about a document nobody has
@@ -15450,7 +16918,7 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
        the Sign button for good. Absent is the honest shape, and isMonetary
        already reads an upload's silence as money. */
     const c = {
-      id, name: mailroomName(name, subject), counterparty: '', value: 0,
+      id, name: mailroomName(k.fname, subject), counterparty: '', value: 0,
       ...(owner ? { owner: { id: owner.id, name: owner.name } } : {}),
       status: 'Draft', template: null, source: 'upload', folder, lastAction: at.slice(0, 10),
       expiry: null, hash: null, signedAt: null, signatory: null, compliance: {},
@@ -15464,8 +16932,8 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
          storage ceiling), and `fileHash` is taken the way the browser takes
          it — over the data URL — so a seal made later binds the same value
          either way. */
-      upload: { fileName: name || 'document', mime: type || '', size: bytes.length,
-        fileHash: crypto.createHash('sha256').update(dataUrl, 'utf8').digest('hex'),
+      upload: { fileName: name, mime: type || '', size: one.size,
+        fileHash: one.fileHash,
         fileId, uploadedAt: at, uploadedBy: 'Mailroom', extractedText: '', textChars: 0, textSource: '' },
       /* THE QUEUE'S OWN SHAPE, so the migration page needs to learn nothing
          new: it is a document that needs review and has not been read. */
@@ -15475,7 +16943,7 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
         mailroom: { from, subject, at } },
       audit: [{ at, user: 'Mailroom', action: 'Received',
         detail: `Arrived by email from ${from || 'an unnamed sender'}`
-          + (subject ? ` — "${subject}"` : '') + `, as "${name || 'document'}" (${Math.round(bytes.length / 1024)} KB). Nothing has been read yet.`
+          + (subject ? ` — "${subject}"` : '') + `, as "${name}" (${Math.round(one.size / 1024)} KB). Nothing has been read yet.`
           + (owner ? ` Given to ${owner.name || 'a colleague'} — ${MAILROOM_OWNER_WHY[owner.how] || 'the Mailroom\'s person'}.` : '') }],
     };
     upsertContract(c, 1);
@@ -15485,7 +16953,78 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
   /* remembered only once something was filed: an email turned away whole (storage full, nothing readable) may come
      again; one partly filed is remembered, and its reply names what was skipped */
   if (messageId && filed.length) db.prepare('INSERT INTO mailroom_messages (message_id, at, ids) VALUES (?,?,?)').run(messageId, now(), JSON.stringify(filed));
+  /* AND THE JOB IS DONE IN THE SAME TRANSACTION (Rule 13): the filing and its job's end commit together, so no crash can
+     leave a filed email whose job is still "running" — to be filed again on the restart. The answer is the one
+     mailroomJobRun gives. */
+  if (filed.length) jobDoneIn(jobId, { ids: filed, skipped, ...(scan ? { scan } : {}), messageId });
   });
+  } catch (e) {
+    /* rolled back: the documents written for it are taken back, and nothing was counted */
+    await heavyWork.heavyRun('filesDrop', { ids: keep.map(k => k.fileId) }).catch(x => srvFailLog('taking back a failed filing\'s documents', x));
+    throw e;
+  }
+  if (twin) { await heavyWork.heavyRun('filesDrop', { ids: keep.map(k => k.fileId) }).catch(x => srvFailLog('the Mailroom', x)); return twin; }
+  if (_storedBytes != null) _storedBytes += keep.reduce((n, k) => n + k.one.dataUrlLength, 0);
+  return { ids: filed, skipped, ...(scan ? { scan } : {}) };
+}
+/* WHO IS SENDING, BEFORE THE BODY'S SHAPE (Deep Check of round 2, Rules 6 + 12): with the Mailroom ON, the key or the
+   signature is checked here, in front of the route's shape gate — a stranger's post is refused 401 and written to
+   mailroom_log, whatever its body — and a shape refusal of a post let in is written to mailroom_log too
+   (req.shapeRefusedSay, which the gate calls). With the Mailroom OFF this door stands aside: the shape gate answers an
+   odd body 400 and the route answers everything else 404. Answering an odd body 404 as well (so an off route gives
+   nothing away) waits for the owner: audit-tests/rule6-input-shapes 6.2–6.5 pin a 400 from every write route. The
+   route's own check below stays as it was. */
+function mailroomDoor(req, res, next) {
+  if (!mailroomOn()) return next();
+  const signedWay = req.get('x-hati-signature') != null;
+  const refused = signedWay ? mailroomSignatureWhy(req)
+    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
+  if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
+  req.shapeRefusedSay = p => mailroomRefused(req, mailroomShapeWhy(p));
+  next();
+}
+app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, mailroomDoor, async (req, res) => {
+  if (!mailroomOn()) return res.status(404).json({ error: 'Not found' });
+  const arrived = Date.now();
+  const signedWay = req.get('x-hati-signature') != null;
+  const refused = signedWay ? mailroomSignatureWhy(req)
+    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
+  if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
+  /* the same signed post a second time is a replay: refused, said, written down (mailroomSignatureClaim) */
+  if (signedWay && !mailroomSignatureClaim(req)) {
+    mailroomRefused(req, 'signature already used (a replay)');
+    return res.status(409).json({ error: 'This signed post was already received. Sign it again with a new time stamp to send it again.' });
+  }
+  /* a post with no JSON body is an email with nothing in it, as it always read */
+  const raw = Buffer.isBuffer(req.rawBody) && req.rawBody.length ? req.rawBody : Buffer.from('{}');
+  let jobId;
+  try { jobId = await mailroomSave(raw); }
+  catch (e) { if (signedWay) mailroomSignatureUnclaim(req); throw e; }
+  jobsPump();
+  let row = await jobWait(jobId, Math.max(0, MAILROOM_REPLY_MS - (Date.now() - arrived)), { tried: true });
+  /* filed in time, its saved email still being taken off the disk (waiters are told after that): answered as filed */
+  if (!row) { const now1 = jobRow(jobId); if (now1 && now1.status === 'done') row = now1; }
+  if (!row || row.status !== 'done') {
+    const why = (row && row.lastErr) || {};
+    if (row && row.status === 'failed' && why.notJson) return res.status(400).json({ error: 'The email could not be read: its body is not a JSON object.', job: jobId });
+    if (row && row.status === 'failed' && why.shape) return res.status(400).json({ error: why.shape.say, field: why.shape.field || undefined, kind: 'shape', job: jobId });
+    /* E12: the virus scanner could not answer — KEPT, nothing filed unscanned; the queue tries it again by itself */
+    if (row && row.status === 'queued' && why.scanFailed)
+      return res.status(202).json({ ok: true, queued: true, job: jobId, filed: 0, ids: [], skipped: [], scanFailed: true, error: why.say });
+    /* KEPT, NOT LOST: still being filed, or waiting to be tried again (on the admin's list if it never can be) */
+    return res.status(202).json({ ok: true, queued: true, job: jobId, filed: 0, ids: [], skipped: [],
+      note: 'Saved. HaTi is filing it now; a repeat of this email is still recognised.' });
+  }
+  let r = {}; try { r = JSON.parse(row.result) || {}; } catch (_) { hatiQuiet('server:POST /api/mailroom', _); r = {}; }
+  const messageId = r.messageId || null;
+  const once = messageId ? { messageId, repeatChecked: true }
+    : { repeatChecked: false, note: 'This email carried no Message-ID, so HaTi could not check whether it was already filed.' };
+  /* every answer from here on says whether a repeat could be checked (its Message-ID, or the note that it had none),
+     and the job it was saved as */
+  const answer = res.json.bind(res);
+  res.json = body => answer({ ...body, ...once, job: jobId, ...(body && body.note ? { note: body.note } : {}), ...(r.scan ? { scan: r.scan } : {}) });
+  if (r.duplicate) return res.json({ ok: true, filed: 0, duplicate: true, ids: r.ids || [], skipped: [], note: r.note });
+  const filed = Array.isArray(r.ids) ? r.ids : [], skipped = Array.isArray(r.skipped) ? r.skipped : [];
   res.json({ ok: true, filed: filed.length, ids: filed, skipped });
 });
 
@@ -15528,7 +17067,7 @@ function dealPageHtml(D, org, opts) {
      the same four stops and the same reading; only the clothes change */
   const out = !!(opts && opts.out);
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
-  const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return String(d).slice(0, 10); } };
+  const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { hatiQuiet('server:day (1)', _); return String(d).slice(0, 10); } };
   const evText = x => x.kind === 'round' ? `Round ${x.round} closed`
     : x.kind === 'signed' ? `${x.party || 'A party'} signed`
       : x.kind === 'settled' ? `${clauseOf(x)} settled`
@@ -15637,12 +17176,12 @@ app.get('/deal/:token', (req, res) => {
   if (shareExpired(s)) return gone('This status page has expired. Ask the company that shared it for a new link.');
   const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
   if (!row) return gone('This contract is no longer available.');
-  let c; try { c = JSON.parse(row.json); } catch (_) { return gone('This contract could not be read.'); }
-  let D = null; try { D = srvDealStands(c); } catch (_) { D = null; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:GET /deal/:token (1)', _); return gone('This contract could not be read.'); }
+  let D = null; try { D = srvDealStands(c); } catch (_) { hatiQuiet('server:GET /deal/:token (2)', _); D = null; }
   if (!D) return gone('This contract could not be read.');
   /* a public page names a code-named deal by its code and number only (R3-7) */
   D.name = srvTheirNameOf(c.id, D.name);
-  let org = ''; try { org = ((getSetting('org') || {}).name) || ''; } catch (_) { org = ''; }
+  let org = ''; try { org = ((getSetting('org') || {}).name) || ''; } catch (_) { hatiQuiet('server:GET /deal/:token (3)', _); org = ''; }
   res.type('html').send(process.env.NEW_LOOK_PUBLIC === '1' ? dealPageDrawnHtml(c, D, org) : dealPageHtml(D, org, { out: outsideLookOn() }));
 });
 /* THE STATUS PAGE AS DRAWN (the new look; owner, 31 Oct 2026: "Both pages as drawn"): the same page the owner's tab
@@ -15651,7 +17190,7 @@ app.get('/deal/:token', (req, res) => {
 const DEAL_STAGE_WORDS = { arrive: 'Arrive', read: 'Read', fill: 'Fill', nego: 'Negotiate', sign: 'Sign', live: 'Live' };
 function dealPageDrawnHtml(c, D, org) {
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
-  const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return String(d).slice(0, 10); } };
+  const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { hatiQuiet('server:day (2)', _); return String(d).slice(0, 10); } };
   const P = dpPage(c, D, { shared: true });
   const dot = st => st.state === 'done' ? 'background:#1D1D1F;border:1.5px solid #1D1D1F' : st.state === 'now' ? 'background:#fff;border:2px solid #8A5A0A' : 'background:#fff;border:1.5px solid #C7C7CC';
   const sub = st => st.k === 'arrive' ? day(st.at) : st.k === 'nego' && st.state === 'now' ? ['round ' + st.round, st.move ? st.move + '’s move' : ''].filter(Boolean).join(' · ') : st.state === 'done' && st.k !== 'read' ? 'done' : '';
@@ -15740,7 +17279,8 @@ function renewalSignalsOf(id, full, kids0, parsed) {
   const money = fxHome({ value: full.value, metadata: meta });
   return {
     name: full.name || String(id), counterparty: full.counterparty || '', status: full.status || '',
-    expiry, noticePeriodDays: notice, decideBy, daysToDecision: daysTo(decideBy),
+    /* an absence is stated (null), never 0 days (Rule 4): noticeOf answers 0 where the paper states no notice */
+    expiry, noticePeriodDays: notice > 0 ? notice : null, decideBy, daysToDecision: daysTo(decideBy),
     daysToExpiry: daysTo(expiry), renewalType: meta.renewalType || 'unknown',
     // money in ONE currency (W2-1), and said to be so, with the original beside it
     valueInWorkspaceCurrency: money.missing ? null : money.v,
@@ -15825,16 +17365,16 @@ app.post('/api/ai/renewal', auth, editor, rlAiDeep, aiFeature('renewal'), aiBudg
   if (!id) return res.status(400).json({ error: 'id is required' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(String(id));
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) {}
+  let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/ai/renewal (1)', _);}
   // the family-aware term, read the same way both sweeps read it
   const kids = db.prepare('SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE parent_id=? OR id=?').all(String(id), String(id));
   const parsed = new Map();
-  for (const r of kids) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+  for (const r of kids) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:POST /api/ai/renewal (2)', _);} parsed.set(r.id, f); }
   const signals = renewalSignalsOf(String(id), full, kids, parsed);
   const inputHash = sha(JSON.stringify(signals));
   const prev = db.prepare('SELECT json FROM renewal_advice WHERE contract_id=?').get(String(id));
   if (prev && !force) {
-    try { const a = JSON.parse(prev.json); if (a.inputHash === inputHash) return res.json({ advice: adviceSeenBy(a, req.user), cached: true }); } catch (_) {}
+    try { const a = JSON.parse(prev.json); if (a.inputHash === inputHash) return res.json({ advice: adviceSeenBy(a, req.user), cached: true }); } catch (_) { hatiQuiet('server:POST /api/ai/renewal (3)', _);}
   }
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
@@ -15843,9 +17383,9 @@ app.post('/api/ai/renewal', auth, editor, rlAiDeep, aiFeature('renewal'), aiBudg
     const r = await aiRenewalAdvice(key, { id: String(id), signals, doc: aiDocText(req, contractFullBodyFor(full, money)),
       by: (req.user && req.user.name) || '', money }, { who: aiWho(req) });
     if (!r.ok && r.noResult) return res.status(502).json({ error: 'Jambo returned no structured result' });
-    if (!r.ok) return res.status(502).json({ error: 'Jambo provider error (' + r.resp.status + '): ' + String(r.resp.error).slice(0, 300), kind: 'provider' });
+    if (!r.ok) return aiProviderReply(req, res, r.resp);
     res.json({ advice: adviceSeenBy(r.advice, req.user), ...aiNotice(req, r.resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Copilot playbook review (E4) ----------
@@ -15933,13 +17473,13 @@ app.post('/api/ai/playbook', auth, editor, rlAiDeep, aiFeature('playbook'), aiBu
     const r = await aiPlaybookVerdicts(key, { text, playbook, kind, role }, { feature: 'playbook', who: aiWho(req) });
     if (!r.ok) {
       if (r.noResult) return res.status(502).json({ error: 'Jambo returned no structured result' });
-      return res.status(502).json({ error: 'Jambo provider error (' + r.resp.status + '): ' + String(r.resp.error).slice(0, 300), kind: 'provider' });
+      return aiProviderReply(req, res, r.resp);
     }
     /* `truncated` is the FACT beside the notice's sentence: the browser saves
        no check that was cut short (fix 3), so it has to be told, not left to
        read a notice. */
     res.json({ verdicts: r.verdicts, role, truncated: !!(r.resp && r.resp.truncated), ...aiNotice(req, r.resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ============================================================
@@ -15997,7 +17537,7 @@ function copilotGetJson(ctx, id) {
   // everywhere else — the model is told the contract was not found, so it
   // cannot report its existence back to the user.
   if (!r || !inScope(ctx.scope, r.folder)) return null;
-  try { return JSON.parse(r.json); } catch (_) { return null; }
+  try { return JSON.parse(r.json); } catch (_) { hatiQuiet('server:copilotGetJson', _); return null; }
 }
 const copilotDaysUntil = iso => { const t = Date.parse(String(iso) + 'T00:00:00'); return Number.isFinite(t) ? Math.ceil((t - Date.now()) / 86400000) : null; };
 // A compact card the client renders (matches what aiContractCard needs).
@@ -16215,13 +17755,13 @@ function copilotSearch(ctx, query, limit = 8) {
   const moneyless = !ctx.money;
   const keys = moneyless ? moneyFieldKeys() : null, alts = moneyless ? q.replace(/["]/g, ' ').split(/\s+/).filter(Boolean).map(t => [t]) : null;
   const full = moneyless ? db.prepare('SELECT json FROM contracts WHERE id=?') : null;
-  const standsWithoutMoney = id => { let c = null; try { c = JSON.parse((full.get(id) || {}).json || 'null'); } catch (_) { c = null; }
+  const standsWithoutMoney = id => { let c = null; try { c = JSON.parse((full.get(id) || {}).json || 'null'); } catch (_) { hatiQuiet('server:standsWithoutMoney', _); c = null; }
     return !!c && srvTextHits(moneyFreeContractText(c, keys), alts); };
   const out = [];
   let total = 0, scanned = 0, off = 0, more = true;
   while (more && scanned < COPILOT_SEARCH_SCAN) {
     let rows = [];
-    try { rows = page.all(match, COPILOT_SEARCH_PAGE, off); } catch (_) { return none; }
+    try { rows = page.all(match, COPILOT_SEARCH_PAGE, off); } catch (_) { hatiQuiet('server:copilotSearch', _); return none; }
     for (const r of rows) {
       const owned = own.get(r.id, ctx.org);
       if (!owned || !inScope(ctx.scope, owned.folder)) continue;
@@ -16245,7 +17785,7 @@ function copilotRows(ctx) {
   const fs = scopeFrag(ctx.scope);
   const out = (ctx && ctx.cnOut) || new Map();
   return db.prepare(`SELECT json FROM contracts ${whereOf('org_id=?', fs.sql)} ORDER BY seq`)
-    .all(ctx.org, ...fs.args).map(r => { try { return JSON.parse(r.json); } catch (_) { return null; } }).filter(Boolean)
+    .all(ctx.org, ...fs.args).map(r => { try { return JSON.parse(r.json); } catch (_) { hatiQuiet('server:copilotRows', _); return null; } }).filter(Boolean)
     .map(c => out.has(String(c.id)) ? cnStub(String(c.id), out.get(String(c.id))) : c);
 }
 function copilotList(ctx, filter = {}) {
@@ -16280,7 +17820,7 @@ function copilotList(ctx, filter = {}) {
     if (fxIsPay(c)) return false;
     const h = fxHome({ value: Number(c.value) || 0, metadata: c.metadata || {} });
     if (h.missing) { minLeftOut++; return false; }
-    return h.v >= Number(filter.minValue);
+    return fxCmp(h.v, filter.minValue) >= 0;
   });
   if (Number(filter.expiringWithinDays) > 0) {
     const h = Number(filter.expiringWithinDays);
@@ -16313,7 +17853,7 @@ function copilotList(ctx, filter = {}) {
     out.homeCurrency = orgJx().currency;
     /* counted once, at its value as amended (Deep Check R18), the family read over the whole readable book */
     const lv = srvValueViews(rows);
-    out.valueTotalInHomeCurrency = cs.reduce((s, c) => s + fxCounted(lv.get(c.id) || c).v, 0);
+    out.valueTotalInHomeCurrency = cs.reduce((s, c) => fxPlus(s, fxCounted(lv.get(c.id) || c).v), 0);
     out.valueLeftOut = fxMissing(cs.map(c => lv.get(c.id) || c));
   }
   return out;
@@ -16326,7 +17866,7 @@ function copilotList(ctx, filter = {}) {
    standard from the stored review, read from the briefs table / review /
    scan). Folder is the ID here (the server holds no names). */
 function copilotBriefIds(ctx) {
-  try { return new Set(db.prepare('SELECT contract_id FROM briefs').all().map(x => String(x.contract_id))); } catch (_) { return new Set(); }
+  try { return new Set(db.prepare('SELECT contract_id FROM briefs').all().map(x => String(x.contract_id))); } catch (_) { hatiQuiet('server:copilotBriefIds', _); return new Set(); }
 }
 function copilotObState(o) {
   if (!o) return 'open';
@@ -16355,7 +17895,7 @@ function copilotCardOf(c, briefIds, effOf) {
   const offStandard = rv ? rv.filter(v => v && (v.status === 'deviation' || v.status === 'missing')).length : null;
   const read = !!((briefIds && briefIds.has(String(c.id))) || rv || (c.scan && Array.isArray(c.scan.findings)));
   let move = null;
-  try { const n = copilotNegotiation(c); if (n && n.active) move = n.turn === 'counterparty' ? 'them' : 'you'; } catch (_) {}
+  try { const n = copilotNegotiation(c); if (n && n.active) move = n.turn === 'counterparty' ? 'them' : 'you'; } catch (_) { hatiQuiet('server:copilotCardOf', _);}
   return { id: c.id, contractNo: c.contractNo || undefined, name: c.name || c.id, counterparty: c.counterparty || '', folder: c.folder || '', kind: copilotContractKind(c),
     /* a salary carries no deal value, so it never matches a money cut (fxIsPay) */
     status: srvStatusOf(c), value: fxIsPay(c) ? null : (Number(c.value) || 0), expiry: (effOf && effOf(c)) || c.expiry || '', signedAt: contractSignedOn(c) || '',
@@ -16397,7 +17937,7 @@ function copilotObligations(ctx, filter = {}) {
   let cs;
   if (filter.id) { const one = copilotGetJson(ctx, filter.id); if (!one) return { id: filter.id, found: false, note: COPILOT_NOT_SEEN }; cs = [one]; }
   else cs = db.prepare(`SELECT json FROM contracts ${whereOf('org_id=?', fs.sql)} ORDER BY seq`).all(ctx.org, ...fs.args)
-    .map(r => { try { return JSON.parse(r.json); } catch (_) { return null; } }).filter(c => c && !c.archived && c.status !== 'Declined');
+    .map(r => { try { return JSON.parse(r.json); } catch (_) { hatiQuiet('server:copilotObligations', _); return null; } }).filter(c => c && !c.archived && c.status !== 'Declined');
   let rows = [];
   for (const c of cs) for (const o of (Array.isArray(c.obligations) ? c.obligations : [])) rows.push(copilotObligationRow(c, o, ctx));
   /* a duty on hold answers "overdue" by its band only: it is not late (both hosts alike) */
@@ -16719,7 +18259,7 @@ function copilotInsightsPanel(clientCtx, name) {
   try {
     if (JSON.stringify(d).length > COPILOT_PANEL_BYTES)
       return { panel: key, found: false, note: 'That panel came back too large to read from here — answer from the summary in the brief instead.' };
-  } catch (_) {
+  } catch (_) { hatiQuiet('server:copilotInsightsPanel', _);
     return { panel: key, found: false, note: 'That panel could not be read.' };
   }
   return Object.assign({ found: true }, d);
@@ -16745,7 +18285,7 @@ const COPILOT_HISTORY_DESC = 'The audit trail of one contract, newest first: who
    nothing, sends nothing. An admin's task is never offered to anybody else
    here, and never run for them there. Absent setting = ON; off, the field is
    not in the tool at all and the model is told to name the page in words. */
-const JM_TASKS_SRC = (() => { try { return fs.readFileSync(path.join(__dirname, '..', 'js', 'jambomap.js'), 'utf8'); } catch (_) { return ''; } })();
+const JM_TASKS_SRC = (() => { try { return fs.readFileSync(path.join(__dirname, '..', 'js', 'jambomap.js'), 'utf8'); } catch (_) { hatiQuiet('server:load (15)', _); return ''; } })();
 const JM_TASKS_BODY = (() => { const i = JM_TASKS_SRC.indexOf('const JM_TASKS = ['); return i < 0 ? '' : JM_TASKS_SRC.slice(i, JM_TASKS_SRC.indexOf('\n];', i)); })();
 const JM_TASK_KEYS = [...JM_TASKS_BODY.matchAll(/\{ k: '([a-z]+)'/g)].map(m => m[1]);
 const JM_TASK_ADMIN = [...JM_TASKS_BODY.matchAll(/\{ k: '([a-z]+)', admin: true/g)].map(m => m[1]);
@@ -16808,7 +18348,7 @@ function aiDoorOf(d, cx) {
           const lead = /^\s*(?:clause|section|article|§|klausul|artikel)?\s*(\d{1,3})(?:[.)]|\s)/i.exec(p.head || '');
           if (lead) num = lead[1];
         }
-      } catch (_) {}
+      } catch (_) { hatiQuiet('server:aiDoorOf (1)', _);}
     }
     return (num || quote || head) ? Object.assign({ kind: k, contractId: cid }, num ? { num } : {}, quote ? { quote } : {}, head ? { head } : {}) : null;
   }
@@ -16844,7 +18384,7 @@ function aiDoorOf(d, cx) {
     /* one of HaTi's own: its key, as its card on the shelf is keyed ("builtin:ND" → ND) */
     const bk = txt(d.templateId, 60).replace(/^builtin:/, '');
     if (/^[A-Z]{2,4}$/.test(bk) && SRV_TEMPLATES[bk]) return { kind: k, templateId: bk };
-    let t = null; try { t = db.prepare('SELECT * FROM templates WHERE id=?').get(txt(d.templateId, 60)); } catch (_) {}
+    let t = null; try { t = db.prepare('SELECT * FROM templates WHERE id=?').get(txt(d.templateId, 60)); } catch (_) { hatiQuiet('server:aiDoorOf (2)', _);}
     return t && tplVisibleTo(t, cx && cx.user) ? { kind: k, templateId: String(t.id) } : null;
   }
   if (k === 'obligation') { const cid = cidOf(d.contractId), oid = txt(d.obligationId, 60); return cid && oid ? { kind: k, contractId: cid, obligationId: oid } : null; }
@@ -17122,7 +18662,7 @@ async function runCopilotTool(ctx, name, input, aux) {
         const o = hatiSearch(ctx, a.query, { kinds: ['request', 'person', 'note', 'template', 'standard'], limit: 4 });
         if (o && o.hits && o.hits.length) r.alsoFound = { note: 'Not contracts, found by the same words: requests (asks still waiting on legal), people, notes, templates, standards. When the question is about someone who asked for, wants or needs something, the answer is usually one of these; search_hati reads more.',
           hits: o.hits.map(h => ({ kind: h.kind, ref: h.ref, title: h.title, snippet: h.snippet, ...(h.status ? { status: h.status } : {}) })) };
-      } catch (_) { /* the contract hits stand alone */ }
+      } catch (_) { hatiQuiet('server:runCopilotTool', _); /* the contract hits stand alone */ }
       return r;
     }
     if (name === 'search_hati') {
@@ -17141,7 +18681,7 @@ async function runCopilotTool(ctx, name, input, aux) {
     if (name === 'get_insights_panel') return copilotInsightsPanel(aux && aux.clientCtx, a.panel);
     if (name === 'get_dependents') return copilotDependents(aux && aux.clientCtx, a.id);
     if (name === 'get_counterparty') return copilotCounterparty(aux && aux.clientCtx, a.name);
-  } catch (e) { return { error: 'tool failed: ' + e.message }; }
+  } catch (e) { return { error: 'tool failed: ' + srvFailSaid('the Jambo tool ' + name, e).say }; }
   return { error: 'unknown tool' };
 }
 
@@ -17422,7 +18962,7 @@ function copilotTextAnswer(txt) {
   const t = String(txt || '').trim();
   if (!/"answer"\s*:\s*"/.test(t) && !/"citations"\s*:\s*\[/.test(t)) return t;
   const at = t.indexOf('{');
-  if (at >= 0) { try { const j = JSON.parse(t.slice(at)); if (j && typeof j.answer === 'string') return j.answer.trim(); } catch (_) { /* salvage below */ } }
+  if (at >= 0) { try { const j = JSON.parse(t.slice(at)); if (j && typeof j.answer === 'string') return j.answer.trim(); } catch (_) { hatiQuiet('server:copilotTextAnswer', _); /* salvage below */ } }
   let s = t;
   const a = s.search(/"answer"\s*:\s*"/);
   if (a >= 0) s = s.slice(s.indexOf('"', s.indexOf(':', a)) + 1);
@@ -17441,7 +18981,7 @@ function copilotTextDeliver(txt) {
     const k = m[1]; if (out[k] != null) continue;
     const v = m[2].trim();
     if (k === 'answer') { out.answer = v.replace(/<\/?(?:parameter|invoke|deliver_answer|function_calls|antml:[a-z_]+)\b[^>]*>/g, '').trim(); continue; }
-    try { out[k] = JSON.parse(v); } catch (_) { out[k] = v; }
+    try { out[k] = JSON.parse(v); } catch (_) { hatiQuiet('server:copilotTextDeliver', _); out[k] = v; }
   }
   return out.answer ? out : null;
 }
@@ -17637,7 +19177,7 @@ function copilotTurnNote(turn, name, out) {
     if (name === 'get_contract') keep(out);
     if (name === 'compare_contracts' && Array.isArray(out.contracts)) out.contracts.forEach(keep);
     if (name === 'list_portfolio' && Array.isArray(out.contracts)) turn.list = { ids: out.contracts.map(r => String(r.id)), total: out.total, truncated: !!out.truncated };
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:copilotTurnNote', _);}
   return out;
 }
 /* AN ANSWER NAMES ITS SOURCE (stage 3b): an answer that names a contract Jambo read this turn, by its number or
@@ -17704,7 +19244,7 @@ function copilotTemplateDoor(cx, final) {
   const g = final && final.goto; if (!g || g.task !== 'ourpaper' || g.door) return;
   const said = String(final.answer || '').toLowerCase(); if (!said) return;
   const names = Object.entries(SRV_TEMPLATES || {}).map(([k, t]) => ({ id: 'builtin:' + k, name: String((t && t.name) || '') }));
-  try { db.prepare('SELECT id, name FROM templates').all().forEach(t => names.push({ id: String(t.id), name: String(t.name || '') })); } catch (_) {}
+  try { db.prepare('SELECT id, name FROM templates').all().forEach(t => names.push({ id: String(t.id), name: String(t.name || '') })); } catch (_) { hatiQuiet('server:copilotTemplateDoor', _);}
   const hit = names.filter(x => x.name.length >= 6 && said.includes(x.name.toLowerCase())).sort((a, b) => said.indexOf(a.name.toLowerCase()) - said.indexOf(b.name.toLowerCase()))[0];
   const door = hit ? aiDoorOf({ kind: 'template', templateId: hit.id }, cx) : null;
   if (door) g.door = door;
@@ -17760,7 +19300,7 @@ const COPILOT_WHY = {
 };
 function copilotWayForward(cx, question, why) {
   let hits = [];
-  try { hits = (hatiSearch(cx, question, { limit: 8 }).hits || []); } catch (_) { hits = []; }
+  try { hits = (hatiSearch(cx, question, { limit: 8 }).hits || []); } catch (_) { hatiQuiet('server:copilotWayForward (1)', _); hits = []; }
   const choices = [], seen = new Set();
   for (const h of hits) {
     const door = aiDoorOf(hsDoorOf(h), cx);
@@ -17768,7 +19308,7 @@ function copilotWayForward(cx, question, why) {
     /* a chapter is named in the reader's language only: its search title carries both books ("Parties … · Parter …"),
        which drew one long chip that ran out of the panel (owner, 16 Nov 2026) */
     let title = h.title || h.contractName || '';
-    if (h.kind === 'guide') { try { const ch = HBK.hbkChapterOf(h.ref); if (ch) title = HBK.hbkPlainOf(ch.title, cx && cx.user && cx.user.lang === 'sv' ? 'sv' : 'en', srvHbkWord); } catch (_) { /* the search title stands */ } }
+    if (h.kind === 'guide') { try { const ch = HBK.hbkChapterOf(h.ref); if (ch) title = HBK.hbkPlainOf(ch.title, cx && cx.user && cx.user.lang === 'sv' ? 'sv' : 'en', srvHbkWord); } catch (_) { hatiQuiet('server:copilotWayForward (2)', _); /* the search title stands */ } }
     const label = [title, h.contractId && h.kind !== 'contract' ? (h.contractNo || h.contractId) : ''].filter(Boolean).join(' · ').slice(0, 80);
     if (!label || seen.has(label)) continue;
     seen.add(label); choices.push({ label, door });
@@ -17801,7 +19341,7 @@ function copilotParamsSalvage(inp) {
   const js = a.search(/\\?"\s*,\s*\\?"(citations|goto|choices|compare)\\?"\s*:/);
   if (js >= 0){
     for (const end of ['', '}', '}}', ']}']){
-      try { const o = JSON.parse('{"answer":"' + a + end); if (o && typeof o.answer === 'string') return { ...inp, ...o, answer: o.answer.trim() }; } catch (_) {}
+      try { const o = JSON.parse('{"answer":"' + a + end); if (o && typeof o.answer === 'string') return { ...inp, ...o, answer: o.answer.trim() }; } catch (_) { hatiQuiet('server:copilotParamsSalvage (1)', _);}
     }
     return { ...inp, answer: a.slice(0, js).replace(/\\n/g, '\n').replace(/\\"/g, '"').trim() };
   }
@@ -17811,7 +19351,7 @@ function copilotParamsSalvage(inp) {
   for (const m of a.slice(at).matchAll(/<parameter name="(\w+)">([\s\S]*?)(?=<parameter name="|<\/invoke>|$)/g)) {
     const k = m[1]; if (k === 'answer' || out[k] != null) continue;
     const v = m[2].replace(/<\/parameter>\s*$/, '').trim();
-    try { out[k] = JSON.parse(v); } catch (_) { out[k] = v; }
+    try { out[k] = JSON.parse(v); } catch (_) { hatiQuiet('server:copilotParamsSalvage (2)', _); out[k] = v; }
   }
   return out;
 }
@@ -17878,9 +19418,14 @@ function normalizeDeliver(input, cx) {
   }
   let compare = null;
   if (inp.compare && Array.isArray(inp.compare.columns) && Array.isArray(inp.compare.rows) && inp.compare.columns.length) {
+    /* A COMPARE COLUMN IS A CONTRACT ID ECHOED BACK, RE-CHECKED LIKE A CITATION (E9, security round 2, 7 Dec 2026): a
+       contract's planted words could make the model name a contract outside the asker's walls as a column; that column
+       is dropped, and each row keeps only the cells of the columns that stand, so a cell never moves under another
+       contract's name. */
+    const keep = inp.compare.columns.map(c => !!(c && c.id && idInScope(cx.scope, String(c.id))));
     compare = {
-      columns: inp.compare.columns.filter(c => c && c.id).map(c => ({ id: String(c.id), label: String(c.label || c.id) })),
-      rows: inp.compare.rows.filter(r => r && r.label && Array.isArray(r.cells)).map(r => ({ label: String(r.label), cells: r.cells.map(x => String(x == null ? '' : x)) })),
+      columns: inp.compare.columns.filter((c, i) => keep[i]).map(c => ({ id: String(c.id), label: String(c.label || c.id) })),
+      rows: inp.compare.rows.filter(r => r && r.label && Array.isArray(r.cells)).map(r => ({ label: String(r.label), cells: r.cells.filter((x, i) => keep[i]).map(x => String(x == null ? '' : x)) })),
       verdict: typeof inp.compare.verdict === 'string' ? inp.compare.verdict : '',
     };
     if (!compare.columns.length) compare = null;
@@ -17923,6 +19468,22 @@ function logCopilotTurn(req, row) {
       Number(row.quoteDrops) || 0, String(row.model || ''), Number(row.steps) || 0, req && req._jamboReadPrivate ? 1 : 0);
   } catch (e) { console.warn('[copilot-log] failed to record a chat turn: ' + e.message); }
 }
+/* JAMBO'S LOG IS KEPT FOR A SET TIME, THEN REMOVED (security round 2, E13, 7 Dec 2026). copilot_log holds every
+   question a person asked Jambo and every answer, and was kept for ever. It is now kept for aiLogDays days — 90 by
+   default: three months covers a quarter's look back at "what did Jambo tell us before we signed?" without keeping a
+   person's every question indefinitely. An admin sets it in Settings › Jambo's limits (at least 1 day; AI_LOG_DAYS on
+   the host). The clean-up runs when the server starts, every twelve hours, and at once when an admin shortens it. */
+const COPILOT_LOG_DAYS_DEFAULT = 90;
+const COPILOT_LOG_SWEEP_MS = 12 * 60 * 60 * 1000;
+const copilotLogDays = () => Math.max(1, intSetting('aiLogDays', 'AI_LOG_DAYS', COPILOT_LOG_DAYS_DEFAULT) || COPILOT_LOG_DAYS_DEFAULT);
+function runCopilotLogRetention() {
+  try {
+    const cutoff = new Date(Date.now() - copilotLogDays() * 864e5).toISOString();
+    return Number(db.prepare('DELETE FROM copilot_log WHERE at < ?').run(cutoff).changes) || 0;
+  } catch (e) { console.warn('[copilot-log] the retention clean-up failed: ' + (e && e.message)); return 0; }
+}
+runCopilotLogRetention();
+setInterval(runCopilotLogRetention, COPILOT_LOG_SWEEP_MS).unref?.();
 
 app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), aiBudgetGuard, capAiInput, async (req, res) => {
   const key = aiKey();
@@ -18002,9 +19563,10 @@ app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), ai
       steps = step + 1;
       const resp = await copilotStepCall(async room => await anthropicMessages(key, (compared || judge) ? 'deep' : 'fast', { max_tokens: room, system, tools: copilotToolsFor(context, typeof question === 'string' ? question : ''), messages: working, ...copilotLastStep(step) }, { feature: 'chat', who: aiWho(req) }), compared || judge);
       if (!resp.ok) {
-        const err = 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300);
+        const f = aiFailSaid(srvWhere(req), resp.error, { status: resp.status });
+        const err = f.say;   // the fixed sentence and its reference (Rule 9), never the provider's words
         logCopilotTurn(req, { question, answer: err, toolsUsed, model: resp.model || usedModel, steps });
-        return res.status(502).json({ error: err, kind: 'provider' });
+        return res.status(502).json({ error: err, kind: 'provider', ref: f.ref });
       }
       usedModel = resp.model || usedModel;
       turnCost += Number((resp.spend && resp.spend.cost) || 0) + Number(resp.cutCost || 0);
@@ -18078,8 +19640,9 @@ app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), ai
       quoteDrops: final.quoteDrops || 0, model: usedModel, steps });
     res.json({ ...(req._jamboReadPrivate ? { privateRead: true } : {}), answer: final.answer, citations: final.citations, compare: final.compare, wholeBook: !!final.wholeBook, cards, ruleDoor: final.ruleDoor || null, goto: final.goto || null, ...(final.doors ? { doors: final.doors } : {}), ...(final.next ? { next: final.next } : {}), ...(final.offered ? { offered: true } : {}), ...(final.lesson ? { lesson: final.lesson } : {}), ...(final.note && context && context.page && context.page.sending ? { note: final.note } : {}), ...(final.board && copilotDrawsBoard(context) ? { board: final.board, boardTotal: final.boardTotal } : {}), ...(() => { const pg = pageActionsClean(final.pageAsked, pageControlsClean(context && context.controls)); return pg ? { page: pg } : {}; })(), ...(final.choices && final.choices.length ? { choices: final.choices } : {}), ...(final.teach ? { teach: true } : {}), ...(final.retry ? { retry: true } : {}), ...(final.unfinished ? { unfinished: true } : {}), ...(truncated ? { truncated: true } : {}), ...(final.empty || final.answer === COPILOT_EMPTY_ANSWER ? { empty: true } : {}), ...(wentDeep ? { deep: copilotDeepOf(req, turnCost) } : {}), ...notice });
   } catch (e) {
-    logCopilotTurn(req, { question, answer: 'Jambo request failed: ' + e.message, toolsUsed, model: usedModel, steps });
-    res.status(502).json({ error: 'Jambo request failed: ' + e.message });
+    const f = aiFailSaid(srvWhere(req), e);
+    logCopilotTurn(req, { question, answer: f.say, toolsUsed, model: usedModel, steps });
+    res.status(502).json({ error: f.say, ref: f.ref });
   }
 });
 
@@ -18090,14 +19653,14 @@ app.get('/api/ai/log', auth, admin, (req, res) => {
   const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
   const org = (req.user && req.user.org_id) || WORKSPACE_ID;
   const all = db.prepare('SELECT * FROM copilot_log WHERE org_id=? ORDER BY id DESC LIMIT ?').all(org, limit);
-  const arr = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
+  const arr = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch (_) { hatiQuiet('server:arr', _); return []; } };
   /* the stream wall, as on the outbox (R2-5): a turn citing or naming a contract this admin may not open is left out */
   const marks = outsideMarksFor(req.user), scope = folderScopeFor(req.user);
   const rows = all.filter(r => !namesOutside(marks, r.question, r.answer)
     && !arr(r.cited_ids).some(id => db.prepare('SELECT 1 FROM contracts WHERE id=?').get(String(id)) && !idInScope(scope, String(id))));
   /* a turn that read the asker's private words shows its words only to that person (owner, 30 Nov 2026) */
   const shut = r => !!r.private_read && String(r.user_id) !== String(req.user.id);
-  res.json({ hidden: all.length - rows.length, withheld: rows.filter(shut).length, entries: rows.map(r => ({
+  res.json({ hidden: all.length - rows.length, withheld: rows.filter(shut).length, retentionDays: copilotLogDays(), entries: rows.map(r => ({
     id: r.id, at: r.at, userId: r.user_id, userEmail: r.user_email,
     question: shut(r) ? null : r.question, answer: shut(r) ? null : r.answer,
     ...(r.private_read ? { privateRead: true } : {}),
@@ -18253,13 +19816,13 @@ async function anthropicMessagesStream(key, tier, payload, meter = {}, { onToken
       }
     } catch (e) {
       // Book what we know before surfacing the abort/parse failure.
-      try { spend = book(); } catch (_) {}
+      try { spend = book(); } catch (_) { hatiQuiet('server:attempt (1)', _);}
       throw e;
     }
     spend = book();
     const content = blocks.filter(Boolean).map(b => {
       if (b.type !== 'tool_use') return b;
-      let input = {}; try { input = b._json ? JSON.parse(b._json) : {}; } catch (_) {}
+      let input = {}; try { input = b._json ? JSON.parse(b._json) : {}; } catch (_) { hatiQuiet('server:attempt (2)', _);}
       return { type: 'tool_use', id: b.id, name: b.name, input };
     });
     return { ok: true, data: { content, usage, stop_reason: stopReason || null }, model, truncated: stopReason === 'max_tokens', spend };
@@ -18337,7 +19900,7 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
   // From here on the response is an event stream — errors travel as events.
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
   if (typeof res.flushHeaders === 'function') res.flushHeaders();
-  const send = (event, data) => { try { res.write(`event: ${event}\ndata: ${JSON.stringify(cnStreamMasked(req, data))}\n\n`); } catch (_) {} };
+  const send = (event, data) => { try { res.write(`event: ${event}\ndata: ${JSON.stringify(cnStreamMasked(req, data))}\n\n`); } catch (_) { hatiQuiet('server:send (2)', _);} };
   /* The user closing the panel or navigating away aborts the in-flight
      provider call; whatever usage was received (or a conservative estimate)
      is booked by the stream reader, and the turn is still logged. */
@@ -18348,7 +19911,7 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
      answer said nothing — the browser then fell back to a second, unstreamed
      ask that could be paid for twice. An SSE comment line every 15 seconds
      keeps the line open; the reader skips frames that carry no data. */
-  const beat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch (_) {} }, 15000);
+  const beat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch (_) { hatiQuiet('server:POST /api/ai/chat/stream (1)', _);} }, 15000);
   if (typeof beat.unref === 'function') beat.unref();
   res.on('close', () => { clearInterval(beat); if (!res.writableEnded) { clientGone = true; ac.abort(); } });
   res.on('finish', () => clearInterval(beat));
@@ -18385,9 +19948,9 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
         { feature: 'chat', who: aiWho(req) },
         { signal: ac.signal }), compared || judge);
       if (!resp.ok) {
-        const err = 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300);
-        logCopilotTurn(req, { question, answer: err, toolsUsed, model: resp.model || usedModel, steps });
-        send('error', { message: err });
+        const f = aiFailSaid(srvWhere(req), resp.error, { status: resp.status });
+        logCopilotTurn(req, { question, answer: f.say, toolsUsed, model: resp.model || usedModel, steps });
+        send('error', { message: f.say, ref: f.ref });
         return res.end();
       }
       usedModel = resp.model || usedModel;
@@ -18464,11 +20027,12 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
     if (clientGone || e.name === 'AbortError') {
       // The user left; usage was booked by the stream reader. Record the turn.
       logCopilotTurn(req, { question, answer: '[stream aborted by client]', toolsUsed, model: usedModel, steps });
-      try { res.end(); } catch (_) {}
+      try { res.end(); } catch (_) { hatiQuiet('server:POST /api/ai/chat/stream (2)', _);}
       return;
     }
-    logCopilotTurn(req, { question, answer: 'Jambo request failed: ' + e.message, toolsUsed, model: usedModel, steps });
-    send('error', { message: 'Jambo request failed: ' + e.message });
+    const f = aiFailSaid(srvWhere(req), e);
+    logCopilotTurn(req, { question, answer: f.say, toolsUsed, model: usedModel, steps });
+    send('error', { message: f.say, ref: f.ref });
     res.end();
   }
 });
@@ -18476,7 +20040,11 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
 // E8-T4: full workspace export as a zip (contracts incl. versions/audit,
 // uploaded files, settings, users without password hashes). Restore is
 // documented in DEPLOYMENT.md.
-app.get('/api/export/workspace.zip', auth, admin, (req, res) => {
+/* OFF THE REQUEST LINE (security round 2, Rule 15, 7 Dec 2026): the stored files are read, opened and zipped — the
+   checksum and deflate over every byte that held a sign-in three seconds behind it — on the heavy-work thread
+   (server/heavy.js, zipWorkspace); this route decides only WHAT goes. Recorded as a job while it runs, so an export
+   that fails is on the admin's list (GET /api/jobs) with its reference. The answer is the same file. */
+app.get('/api/export/workspace.zip', auth, admin, async (req, res) => {
   const org = getSetting('org');
   // Admin-only, and an admin is always unrestricted — so the scope filter is a
   // no-op here today. It is applied anyway so that the day this route's
@@ -18502,7 +20070,7 @@ app.get('/api/export/workspace.zip', auth, admin, (req, res) => {
   if (!scopeIsAll(scope)) {
     const seen = new Set(contracts.map(c => String(c.id)));
     for (const r of db.prepare('SELECT json FROM contracts').all()) {
-      let c = null; try { c = JSON.parse(r.json); } catch (_) { c = null; }
+      let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:GET /api/export/workspace.zip', _); c = null; }
       if (c && !seen.has(String(c.id)) && !cnOut.has(String(c.id))) fileIdsOf(c);
     }
   }
@@ -18517,14 +20085,16 @@ app.get('/api/export/workspace.zip', auth, admin, (req, res) => {
     { name: 'contracts.json', data: Buffer.from(JSON.stringify(contracts, null, 2)) },
     { name: 'users.json', data: Buffer.from(JSON.stringify(users, null, 2)) },
   ];
-  // uploaded file bytes (the files table stores a data: URL in `data`)
-  const fileRows = db.prepare('SELECT id, name, data FROM files').all();
-  for (const fr of fileRows) {
-    if (cnFiles.has(fr.id)) continue;
-    const m = String(fr.data || '').match(/^data:([^;]*);base64,(.*)$/);
-    if (m) files.push({ name: 'files/' + fr.id + '__' + String(fr.name || 'file').replace(/[^\w.\-]/g, '_'), data: Buffer.from(m[2], 'base64') });
+  // uploaded file bytes (the files table stores a data: URL in `data`): every file but those kept out above, each read
+  // and opened from its sealed form (E2) on the heavy-work thread — one that does not open stays out
+  const fileIds = db.prepare('SELECT id FROM files').all().map(r => r.id).filter(fid => !cnFiles.has(fid));
+  let zip;
+  try {
+    zip = await jobRunNow('export', `Workspace export for ${req.user.name || req.user.email || 'an admin'}`,
+      async () => heavyWork.toBuf(await heavyWork.heavyRun('zipWorkspace', { head: files, fileIds, fileCtx: FILE_CTX('') })));
+  } catch (e) {
+    return res.status(500).json({ error: `${SRV_FAIL_SAY} Reference ${e.jobRef || srvFailLog('the workspace export', e)}.` });
   }
-  const zip = makeZip(files);
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="hati-workspace-${new Date().toISOString().slice(0, 10)}.zip"`);
   res.send(zip);
@@ -18663,7 +20233,7 @@ function arUse(people) {
   for (const r of db.prepare('SELECT user_id, MAX(COALESCE(last_seen, created_at)) AS t FROM sessions GROUP BY user_id').all())
     if (out[r.user_id]) out[r.user_id].seen = trailIso(r.t) || '';
   for (const r of db.prepare('SELECT json FROM contracts').all()) {
-    let c; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:arUse', _); continue; }
     if (!c) continue;
     const f = String(c.folder || '');
     for (const a of (Array.isArray(c.audit) ? c.audit : [])) {
@@ -18749,7 +20319,7 @@ function clashSeenSoon(urgent) {
   _clashDue = Date.now() + wait;
   _clashTimer = setTimeout(() => {
     _clashTimer = null; _clashAt = Date.now();
-    try { clashSeenRefresh(); } catch (_) { /* the database may be closing: the next write asks again */ }
+    try { clashSeenRefresh(); } catch (_) { hatiQuiet('server:clashSeenSoon', _); /* the database may be closing: the next write asks again */ }
   }, wait);
   if (_clashTimer && typeof _clashTimer.unref === 'function') _clashTimer.unref();
 }
@@ -18854,7 +20424,7 @@ const awayEveryone = () => db.prepare(`SELECT * FROM away_rules WHERE ended_at I
 function meRoleFacts(u) {
   if (!u || !u.id) return {};
   let bizRole = null, by = u.role_by || null;
-  try { const book = bzBook(); bizRole = bzName(book, book.of[String(u.id)]) || null; } catch (_) { bizRole = null; }
+  try { const book = bzBook(); bizRole = bzName(book, book.of[String(u.id)]) || null; } catch (_) { hatiQuiet('server:meRoleFacts', _); bizRole = null; }
   if (!by) { const r = db.prepare('SELECT by_name FROM role_changes WHERE user_id=? ORDER BY id DESC LIMIT 1').get(String(u.id)); by = (r && r.by_name) || null; }
   return { bizRole, roleBy: by };
 }
@@ -19035,7 +20605,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS party_lookups (pkey TEXT PRIMARY KEY, name T
   by_id TEXT, by_name TEXT, at TEXT)`);
 const PL_MAX_SEARCHES = 5, PL_KEEP_DAYS = 30, PL_FACTS_MAX = 8;
 function plShape(w) {
-  let facts = []; try { facts = JSON.parse(w.facts || '[]') || []; } catch (_) { facts = []; }
+  let facts = []; try { facts = JSON.parse(w.facts || '[]') || []; } catch (_) { hatiQuiet('server:plShape', _); facts = []; }
   return { name: w.name || '', facts, missing: w.missing || '', uncited: Number(w.uncited || 0), searches: Number(w.searches || 0),
     by: w.by_name || '', at: w.at || '', lang: w.lang || 'en' };
 }
@@ -19108,7 +20678,7 @@ app.post('/api/party-records/lookup', auth, editor, rlAiDeep, aiFeature('lookup'
     for (let i = 0; i < 3; i++) {
       out = await anthropicMessages(k, 'deep', { max_tokens: 2000, system, messages, tools: [plSearchTool(model)] },
         { feature: 'lookup', model, who: aiWho(req) });
-      if (!out.ok) return res.status(502).json({ error: 'Jambo provider error (' + out.status + '): ' + String(out.error).slice(0, 300), kind: 'provider' });
+      if (!out.ok) return aiProviderReply(req, res, out);
       content = content.concat(out.data.content || []);
       if (out.data.stop_reason !== 'pause_turn') break;
       messages.push({ role: 'assistant', content: out.data.content });
@@ -19123,7 +20693,7 @@ app.post('/api/party-records/lookup', auth, editor, rlAiDeep, aiFeature('lookup'
     db.prepare('INSERT INTO party_record_log (at, by_id, by_name, pkey, name, what) VALUES (?,?,?,?,?,?)')
       .run(at, String(req.user.id || ''), by, key, name, `Jambo looked them up on the web: ${read.facts.length} facts with sources, ${searches} searches`);
     res.json({ lookup: plShape(db.prepare('SELECT * FROM party_lookups WHERE pkey=?').get(key)), kept: false, ...aiNotice(req, out) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ============================================================
@@ -19170,7 +20740,7 @@ function kpBook(user, onlyFid, scopeOver) {
   const rows = db.prepare(`SELECT id, folder, status, expiry, parent_id, seq, version, json FROM contracts ${whereOf(f.sql)}`).all(...f.args)
     .filter(r => !onlyFid || String(r.folder || '') === onlyFid || r.parent_id);
   const parsed = new Map();
-  for (const r of rows) { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { c = {}; } parsed.set(r.id, c); }
+  for (const r of rows) { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:kpBook', _); c = {}; } parsed.set(r.id, c); }
   const { eff, kidsOf } = effExpiryReader(rows, parsed);
   const familyOf = id => { const out = [], seen = new Set(), walk = x => { for (const k of (kidsOf.get(x) || [])) if (!seen.has(k.id)) { seen.add(k.id); out.push(k); walk(k.id); } }; walk(id); return out; };
   const streams = {};
@@ -19280,7 +20850,7 @@ app.post('/api/keeping/:fid/run', auth, admin, (req, res) => {
           forgetContractRecords(mid);
           for (const x of fileIds) db.prepare('DELETE FROM files WHERE id=?').run(x);
           db.prepare('DELETE FROM contracts WHERE id=?').run(mid);
-          try { if (ftsOk) db.prepare('DELETE FROM contracts_fts WHERE id=?').run(mid); } catch (_) {}
+          try { if (ftsOk) db.prepare('DELETE FROM contracts_fts WHERE id=?').run(mid); } catch (_) { hatiQuiet('server:POST /api/keeping/:fid/run', _);}
         }
       });
       _storedBytes = null;
@@ -19369,7 +20939,7 @@ app.get('/api/me/copy', auth, (req, res) => {
   const f = scopeFrag(folderScopeFor(req.user));
   const contracts = [];
   for (const r of db.prepare(`SELECT id, folder, json FROM contracts ${whereOf(f.sql)} ORDER BY seq`).all(...f.args)) {
-    let c; try { c = dropSittingKeys(JSON.parse(r.json)); } catch (_) { continue; }
+    let c; try { c = dropSittingKeys(JSON.parse(r.json)); } catch (_) { hatiQuiet('server:GET /api/me/copy', _); continue; }
     if (!c) continue;
     psRecordOpen(r.folder, r.id, req.user);   // a private stream's contract taken is an open, kept
     contracts.push(visibleContract(c, req.user));
@@ -19414,7 +20984,7 @@ function trailAsk(req) {
   /* the names the reader's own screen gives its streams (the built-in six live
      in the browser's FOLDERS, not here): labels for the file, nothing more */
   let names = {};
-  try { const n = JSON.parse(String(q.names || '{}')); if (n && typeof n === 'object' && !Array.isArray(n)) names = n; } catch (_) { names = {}; }
+  try { const n = JSON.parse(String(q.names || '{}')); if (n && typeof n === 'object' && !Array.isArray(n)) names = n; } catch (_) { hatiQuiet('server:trailAsk', _); names = {}; }
   const clean = {};
   for (const [k, v] of Object.entries(names).slice(0, TRAIL_STREAMS_MAX)) {
     const name = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
@@ -19429,7 +20999,7 @@ function trailRows(ask) {
   const f = scopeFrag(ask.scope);
   const byId = new Map();
   for (const r of db.prepare(`SELECT json FROM contracts ${whereOf(f.sql)} ORDER BY seq`).all(...f.args)) {
-    let c; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:trailRows', _); continue; }
     if (!c || (ask.streams.length && !ask.streams.includes(String(c.folder || '')))) continue;
     byId.set(String(c.id), c);
   }
@@ -19619,7 +21189,7 @@ app.get('/api/export/contracts.csv', auth, (req, res) => {
   if (fs.sql) { where.push(fs.sql); Object.assign(args, fs.args); }
   if (req.query.status) { where.push('status=@status'); args.status = String(req.query.status); }
   const rows = db.prepare(`SELECT json FROM contracts ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY seq DESC`).all(args)
-    .map(r => { try { return JSON.parse(r.json); } catch (_) { return null; } }).filter(Boolean);
+    .map(r => { try { return JSON.parse(r.json); } catch (_) { hatiQuiet('server:GET /api/export/contracts.csv', _); return null; } }).filter(Boolean);
   /* MONEY IN ITS OWN CURRENCY, AND ONLY FOR WHO MAY SEE IT (Deep Check R4-11): each figure as written with its own
      currency beside it (a EUR deal was printed under "Value (KES)"); a salary is not deal value (fxIsPay — the
      browser's own cell is empty); a reader without money gets no money columns at all, not an empty one. */
@@ -19724,7 +21294,7 @@ function docBodyDesignCss() {
        data-doc-structure carries the page architecture. Scraped rather than
        duplicated so the executed copy can never drift from the screen. */
     _docBodyCssCache = (page.match(/[^{}]+\[data-doc-(?:body|structure)[^{}]*\{[^}]*\}/g) || []).join('\n');
-  } catch (_) { _docBodyCssCache = ''; }
+  } catch (_) { hatiQuiet('server:docBodyDesignCss', _); _docBodyCssCache = ''; }
   return _docBodyCssCache;
 }
 
@@ -19816,7 +21386,7 @@ function pdfPngImage(dataUrl) {
     } else if (ctype === 2) rgb.set(out);
     else for (let i = 0; i < w * h; i++) { rgb[i * 3] = rgb[i * 3 + 1] = rgb[i * 3 + 2] = out[i]; }
     return { w, h, rgb: zlib.deflateSync(rgb), alpha: alpha ? zlib.deflateSync(alpha) : null };
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:pdfPngImage', _); return null; }
 }
 /* JPEG logos embed as-is (/DCTDecode); only the pixel size must be read from
    the SOF marker. PNGs go through pdfPngImage. Anything else is skipped. */
@@ -19835,7 +21405,7 @@ function pdfJpegImage(dataUrl) {
       pos += 2 + buf.readUInt16BE(pos + 2);
     }
     return null;
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:pdfJpegImage', _); return null; }
 }
 const pdfImageFromDataUrl = u => pdfPngImage(u) || pdfJpegImage(u);
 // A circle as four beziers — PDF has no circle primitive.
@@ -19916,7 +21486,7 @@ function pdfSigTime(iso, c) {
       offMin = Math.round((walls - base) / 60000 / 15) * 15;
       label = sm[6] || '';
     }
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:pdfSigTime', _);}
   const d = new Date(t + offMin * 60000);
   const mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()];
   return `${d.getUTCDate()} ${mon} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}${label ? ' ' + label : ''}`;
@@ -20357,7 +21927,7 @@ ${footerHtml}
 app.post('/api/contracts/:id/distribute', auth, editor, async (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c; try { c = JSON.parse(row.json); } catch (_) { return res.status(500).json({ error: 'Contract record unreadable' }); }
+  let c; try { c = JSON.parse(row.json); } catch (e) { return srvFailReply(req, res, 500, 'Contract record unreadable', e); }
   if (c.status !== 'Signed') return res.status(400).json({ error: 'Contract is not executed yet' });
   /* WHO GETS IT, ON WHICH SIDE, AND THE ADDRESS THEIR LINK POINTS AT ARE THE RECORD'S AND THIS SERVER'S (Deep Check R8-3,
      R8-11): the request named all three — a link host of anybody's choosing with their live token in it, an address on
@@ -20560,7 +22130,7 @@ function srvUploadFileWords(c) {
   const data = String((row && row.data) || u.dataUrl || '');
   const m = data.match(/^data:([^;,]*)(?:;[^,]*)?,(.*)$/s);
   if (!m) return null;
-  if (/^text\//i.test(m[1])) { try { return Buffer.from(m[2], /;base64/i.test(data.slice(0, data.indexOf(','))) ? 'base64' : 'utf8').toString('utf8'); } catch (_) { return null; } }
+  if (/^text\//i.test(m[1])) { try { return Buffer.from(m[2], /;base64/i.test(data.slice(0, data.indexOf(','))) ? 'base64' : 'utf8').toString('utf8'); } catch (_) { hatiQuiet('server:srvUploadFileWords', _); return null; } }
   if (row && /wordprocessingml|msword|\.docx$/i.test(String(m[1]) + ' ' + String(row.name || ''))) return srvFileWords(u.fileId);
   return null;
 }
@@ -20631,7 +22201,7 @@ function srvDrawSealPrep(c) {
   const was = (c.sealPrep && typeof c.sealPrep === 'object') ? c.sealPrep : {};
   let look = was.branding && was.branding.designId ? { ...was.branding } : null;
   if (!look && !(c.branding && c.branding.designId)) {
-    try { const lk = srvLookOf(db.prepare('SELECT * FROM org_branding WHERE org_id=?').get(WORKSPACE_ID), null, c.folder); if (lk && lk.designId) look = lk; } catch (_) { look = null; }
+    try { const lk = srvLookOf(db.prepare('SELECT * FROM org_branding WHERE org_id=?').get(WORKSPACE_ID), null, c.folder); if (lk && lk.designId) look = lk; } catch (_) { hatiQuiet('server:srvDrawSealPrep', _); look = null; }
   }
   c.sealPrep = { html, format: rich ? 'rich' : 'text', hashMode: SEAL_HASH_PLAIN, textHash: srvSha256(text),
     firstParty: String(c.party || ((getSetting('org') || {}).name) || ''), esignature: orgJx().esignatureShort || '',
@@ -20792,12 +22362,12 @@ function srvSignResponsesWaiting(contractId) {
   const out = [];
   for (const r of db.prepare(`SELECT token, response, responded_at AS at FROM shares
       WHERE contract_id=? AND durable=0 AND response IS NOT NULL AND applied=0 AND revoked_at IS NULL`).all(String(contractId))) {
-    let resp = null; try { resp = JSON.parse(r.response); } catch (_) { continue; }
+    let resp = null; try { resp = JSON.parse(r.response); } catch (_) { hatiQuiet('server:srvSignResponsesWaiting (1)', _); continue; }
     if (resp && resp.action === 'sign') out.push({ token: r.token, id: null, at: r.at, resp });
   }
   for (const r of db.prepare(`SELECT sr.id, sr.token, sr.response, sr.at FROM share_responses sr JOIN shares s ON s.token=sr.token
       WHERE s.contract_id=? AND sr.applied=0`).all(String(contractId))) {
-    let resp = null; try { resp = JSON.parse(r.response); } catch (_) { continue; }
+    let resp = null; try { resp = JSON.parse(r.response); } catch (_) { hatiQuiet('server:srvSignResponsesWaiting (2)', _); continue; }
     if (resp && resp.action === 'sign') out.push({ token: r.token, id: r.id, at: r.at, resp });
   }
   return out.sort((a, b) => String(a.at).localeCompare(String(b.at)));
@@ -20864,10 +22434,10 @@ const srvSealRouteDone = c => {
 };
 function runSealCatchUp(appUrl) {
   let rows = [];
-  try { rows = db.prepare(`SELECT id, json, version, seq FROM contracts WHERE status!='Signed' AND status!='Declined' AND (json LIKE '%Seal waiting%' OR json LIKE '%"signerPlan"%')`).all(); } catch (_) { rows = []; }
+  try { rows = db.prepare(`SELECT id, json, version, seq FROM contracts WHERE status!='Signed' AND status!='Declined' AND (json LIKE '%Seal waiting%' OR json LIKE '%"signerPlan"%')`).all(); } catch (_) { hatiQuiet('server:runSealCatchUp (1)', _); rows = []; }
   let sealed = 0;
   for (const row of rows) {
-    let c; try { c = JSON.parse(row.json); } catch (_) { continue; }
+    let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:runSealCatchUp (2)', _); continue; }
     if (!c || isExecutedRow(c) || (c.hold && c.hold.at) || !srvSealWanted(c)) continue;
     const noted = (Array.isArray(c.audit) ? c.audit : []).some(a => a && a.action === 'Seal waiting');
     if (!noted && !srvSealRouteDone(c)) continue;
@@ -20878,14 +22448,14 @@ function runSealCatchUp(appUrl) {
     sealed++;
     logActivation('signed', c.id, 'HaTi');
     webhookQueue('contract.signed', () => ({ contractId: c.id, status: 'Signed' }));
-    srvSendExecutedCopies(c.id, appUrl || srvAppUrl(null));
+    Promise.resolve(srvSendExecutedCopies(c.id, appUrl || srvAppUrl(null))).catch(err => hatiQuiet('server:runSealCatchUp (3)', err));
   }
   return { checked: rows.length, sealed };
 }
 function srvSealAfterTheirSignature(req, contractId) {
   const row = db.prepare('SELECT json, version, seq FROM contracts WHERE id=?').get(String(contractId));
   if (!row) return null;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return null; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:srvSealAfterTheirSignature (1)', _); return null; }
   if (isExecutedRow(c) || (c.hold && c.hold.at)) return null;
   const waiting = srvSignResponsesWaiting(contractId);
   if (!waiting.length) return null;
@@ -20910,7 +22480,7 @@ function srvSealAfterTheirSignature(req, contractId) {
   if (sealed) {
     logActivation('signed', c.id, 'HaTi');
     webhookQueue('contract.signed', () => ({ contractId: c.id, status: 'Signed' }));
-    srvSendExecutedCopies(c.id, srvAppUrl(req));
+    Promise.resolve(srvSendExecutedCopies(c.id, srvAppUrl(req))).catch(err => hatiQuiet('server:srvSealAfterTheirSignature (2)', err));
   }
   const after = sealed ? null : turnOf(c);
   return { sealed, ourTurn: !!(after && after.party !== 'counterparty' && (!before || String(before.id) !== String(after.id))) };
@@ -21000,11 +22570,24 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
   const b = req.body || {};
   const act = String(b.act || '');
   if (!HO_ACTS.includes(act)) return res.status(400).json({ error: 'Which act on the handover?' });
+  /* E12: THE AGREED WORD FILE THROUGH THE ONE GATE, before anything is read, so the scan's wait sits in front of the
+     whole act (a file that is no Word document at all is refused below, in that check's own words) */
+  let hoScan = null;
+  if (act === 'hand' && b.file && typeof b.file.content === 'string' && b.file.content) {
+    let hb = null; try { hb = Buffer.from(b.file.content.replace(/\s+/g, ''), 'base64'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (1)', _); hb = null; }
+    let isWord = false; try { isWord = !!(hb && tplZipEntry(hb, 'word/document.xml')); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (2)', _); isWord = false; }
+    if (isWord) {
+      const g = await fileGate(hb, { name: clean(b.file.filename).slice(0, 120), mime: HO_DOCX_MIME, allow: FILE_KINDS_WORD, max: FILE_MAX_BYTES });
+      if (!g.ok) return res.status(g.status).json({ error: g.error, fileRefused: true });
+      hoScan = g.scan;
+      res.setHeader('X-HaTi-File-Scan', g.scan.state);
+    }
+  }
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
   /* HANDING THE PAPER OUT TO BE SIGNED ELSEWHERE IS A SEND (brief 2 Dec 2026, "Send for signature"): asked like a link */
   if (act === 'hand' || act === 'send') { const g = srvReadGate(req.params.id); if (g) return res.status(409).json(g); }
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (3)', _); return res.status(409).json({ error: 'Contract not readable' }); }
   const me = { id: req.user.id, name: req.user.name || '' };
   const at = now();
   const lines = [];
@@ -21018,7 +22601,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
     res.json({ ok: true, handover: c.handover || null, handoverHistory: c.handoverHistory || null,
       signApprovals: c.signApprovals || null, approvalChain: c.approvalChain || null,
       ...(Array.isArray(c.asks) ? { asks: canViewValues(req.user) ? c.asks : asksMasked(c.asks) } : {}),
-      audit: lines, ...(extra || {}) });
+      audit: lines, ...(hoScan ? { scan: hoScan } : {}), ...(extra || {}) });
   };
   const ref = contractRef(c);
 
@@ -21108,7 +22691,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
        first, and this is the wall behind it (tplZipEntry, the server's own
        minimal Word reader; a paragraph end is kept as a line so a blank can
        never be stitched across two paragraphs). */
-    const docXml = (() => { try { return tplZipEntry(Buffer.from(b64, 'base64'), 'word/document.xml'); } catch (_) { return null; } })();
+    const docXml = (() => { try { return tplZipEntry(Buffer.from(b64, 'base64'), 'word/document.xml'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (4)', _); return null; } })();
     if (!docXml) return res.status(400).json({ error: 'The agreed file is not a Word document, so nothing was handed over.' });
     const blanks = outsideBlanksIn(tplXmlText(String(docXml).replace(/<\/w:p>/g, '\n')));
     if (blanks.length) return res.status(409).json({ error: `The agreed words still carry ${blanks.length === 1 ? 'a blank' : blanks.length + ' blanks'}: ${blanks.slice(0, 4).join(', ')}${blanks.length > 4 ? ', …' : ''}. Fill ${blanks.length === 1 ? 'it' : 'them'} in through the negotiation before handing over.`, blanks });
@@ -21119,8 +22702,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
       return res.status(400).json({ error: 'A valid email address is needed to email it from HaTi.' });
     const fname = (clean(f.filename) || `${ref}-agreed.docx`).slice(0, 120);
     const fileId = 'f_' + rid(10);
-    db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
-      .run(fileId, fname, HO_DOCX_MIME, `data:${HO_DOCX_MIME};base64,${b64}`, at);
+    fileInsert(fileId, fname, HO_DOCX_MIME, `data:${HO_DOCX_MIME};base64,${b64}`, at);
     /* OUR SIGNATORY, off the signing order — the row the lead chose, else the
        first of ours. May be absent: the lead was told what skipping costs. */
     const ours = (Array.isArray(c.signerPlan) ? c.signerPlan : []).filter(s => s && s.party === 'internal');
@@ -21377,7 +22959,7 @@ function srvChaseShutWhy(c) {
 /* A NOTE WRITTEN ON THE SEND SCREEN rides the letter as its own paragraph, under the greeting (600 characters, the
    share note's own ceiling, never a silent cut: the screen counts them) */
 const CHASE_NOTE_MAX = 600;
-const srvRemindTheirsOn = () => { try { return !!((getSetting('appSettings') || {}).remindTheirs || {}).on; } catch (_) { return false; } };
+const srvRemindTheirsOn = () => { try { return !!((getSetting('appSettings') || {}).remindTheirs || {}).on; } catch (_) { hatiQuiet('server:srvRemindTheirsOn', _); return false; } };
 function srvChaseNoteIn(body, note) {
   const n = String(note || '').replace(/\r/g, '').trim();
   if (!n) return body;
@@ -21431,7 +23013,7 @@ function srvChaseMail(req, c, o, to, { firm = false } = {}) {
      the person pressing, for our company on this agreement (c.party, else the
      workspace) — the caller is looked up, never read from the body. */
   let party = String(c.party || '').trim();
-  if (!party) { try { party = String(((getSetting('org') || {}).name) || '').trim(); } catch (_) { party = ''; } }
+  if (!party) { try { party = String(((getSetting('org') || {}).name) || '').trim(); } catch (_) { hatiQuiet('server:srvChaseMail', _); party = ''; } }
   const m = chaseMailOf({ t: (k, v) => tFor(L, k, v), firm, dated: !!o.due, soon, vars, link: link || null,
     sender: (req && req.user && req.user.name) || '', party });
   return { ...m, link: !!link };
@@ -21445,7 +23027,7 @@ function srvChaseMail(req, c, o, to, { firm = false } = {}) {
 app.get('/api/contracts/:id/chase-preview', auth, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:GET /api/contracts/:id/chase-preview', _); c = {}; }
   const q = req.query || {};
   const o = (c.obligations || []).find(x => x && String(x.id) === String(q.obligationId || ''));
   if (!o) return res.status(404).json({ error: 'That obligation is no longer on the contract.' });
@@ -21454,7 +23036,12 @@ app.get('/api/contracts/:id/chase-preview', auth, (req, res) => {
   if (o.status === 'done') return res.status(409).json({ error: 'That obligation is already complete.', reason: 'done' });
   const who = srvChaseTo(c, q.contactId);
   const to = who ? who.to : '';
-  if (!/.+@.+\..+/.test(to)) return res.json({ ok: false, reason: q.contactId ? 'contact' : 'no-address', to: null });
+  /* NOBODY TO WRITE TO IS A REFUSAL, SAID WITH ITS CODE (Rule 11, security round 2): it answered 200 with ok:false,
+     so a monitor read a failure as a success. A 409 with the reason and a sentence; the two pages that read this
+     (the Send screen's reminder, Jambo's chase card) show the letter only when one comes back, as before. */
+  if (!/.+@.+\..+/.test(to)) return res.status(409).json({ ok: false, reason: q.contactId ? 'contact' : 'no-address', to: null,
+    error: q.contactId ? 'That person is no longer one of their contacts on this contract, or has no email address. Choose them again on the Send screen.'
+      : 'There is no email address on file for the counterparty, so there is no letter to show. Add one on Key terms.' });
   /* the letter shown is the letter the chase sends: firmer only after a first that left (R9-15) */
   const firm = !!o.chaseMailedAt;
   const m = srvChaseMail(req, c, o, to, { firm });
@@ -21466,7 +23053,7 @@ app.post('/api/contracts/:id/chase', auth, editor, async (req, res) => {
     return res.status(400).json({ error: 'This route resolves the counterparty’s address from the contract’s own record. Send obligationId, not an email address.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/chase (1)', _); c = {}; }
   const o = (c.obligations || []).find(x => x && String(x.id) === String(b.obligationId || ''));
   if (!o) return res.status(404).json({ error: 'That obligation is no longer on the contract.' });
   { const shut = srvChaseShutWhy(c); if (shut) return res.status(409).json({ error: shut, reason: 'shut' }); }
@@ -21512,7 +23099,7 @@ app.post('/api/contracts/:id/chase', auth, editor, async (req, res) => {
         cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([{ at: now(), user: by || 'System', ...trailLine }]);
         db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), req.params.id);
       }
-    } catch (_) { stamp = null; trailLine = null; }
+    } catch (_) { hatiQuiet('server:POST /api/contracts/:id/chase (2)', _); stamp = null; trailLine = null; }
   } else {
     /* a chase that did not go is said in History, and the duty is not marked Chased (owner, 30 Nov 2026) */
     const why = mailReport(r).emailError || 'the email did not go';
@@ -21559,7 +23146,7 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
     return res.status(400).json({ error: 'This route resolves each person’s address from the workspace’s own records. Send ids, not email addresses.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/mention', _); c = {}; }
   /* PEOPLE, NOT ADDRESSES. Each entry is an id and/or the name the note
      visibly carries — both are KEYS this server resolves against its own
      records, exactly as the chase route resolves an obligationId. The name is
@@ -21659,7 +23246,7 @@ app.post('/api/contracts/:id/escalate', auth, editor, async (req, res) => {
     return res.status(400).json({ error: 'This route resolves the colleague’s address from the workspace’s own records. Send a member id, not an email address.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/escalate', _); c = {}; }
   const memberId = String(b.memberId || '').trim();
   if (!memberId) return res.status(400).json({ error: 'memberId is required' });
   if (memberId === String(req.user.id)) return res.status(400).json({ error: 'An escalation goes to somebody else' });
@@ -21708,7 +23295,7 @@ app.post('/api/contracts/:id/pass', auth, editor, async (req, res) => {
     return res.status(400).json({ error: 'This route resolves the colleague’s address from the workspace’s own records. Send a member id, not an email address.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/pass (1)', _); c = {}; }
   const memberId = String(b.memberId || '').trim();
   if (!memberId) return res.status(400).json({ error: 'memberId is required' });
   if (memberId === String(req.user.id)) return res.status(400).json({ error: 'A contract is passed to somebody else' });
@@ -21758,7 +23345,7 @@ app.post('/api/contracts/:id/pass', auth, editor, async (req, res) => {
     cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([line]);
     asks = cj.asks;
     db.prepare('UPDATE contracts SET json=?, updated_at=? WHERE id=?').run(JSON.stringify(cj), now(), req.params.id);
-  } catch (_) { /* the email is said either way; a lost trail line is the one thing this cannot undo */ }
+  } catch (_) { hatiQuiet('server:POST /api/contracts/:id/pass (2)', _); /* the email is said either way; a lost trail line is the one thing this cannot undo */ }
   res.json({ ok: true, told: !!r3, why: r3 ? undefined : 'no-address', name: u.name, to: r3 ? to : undefined,
     ...mail, emailConfigured: EMAIL_ON(), asked: !!ask, askId: ask ? ask.id : null, asks: asks || undefined, audit: line || undefined });
 });
@@ -21785,7 +23372,7 @@ function saMailFacts(c, u) {
   const bits = [];
   if (c.counterparty) bits.push(String(c.counterparty));
   if (canViewValues(u) && c.valueType !== 'none' && Number(c.value) > 0) {
-    let cur = ''; try { cur = contractCurrency(c) || ''; } catch (_) { cur = ''; }
+    let cur = ''; try { cur = contractCurrency(c) || ''; } catch (_) { hatiQuiet('server:saMailFacts', _); cur = ''; }
     bits.push(`${cur ? cur + ' ' : ''}${Number(c.value).toLocaleString('en-GB')}`);
   }
   const f = c.fields || {}, m = c.metadata || {};
@@ -21855,7 +23442,7 @@ app.post('/api/contracts/:id/sign-approval-notify', auth, editor, async (req, re
   if (!['ask', 'remind', 'decided'].includes(kind)) return res.status(400).json({ error: 'That is not a notice this route sends.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/sign-approval-notify', _); c = {}; }
   const r = (Array.isArray(c.signApprovals) ? c.signApprovals : []).find(x => x && String(x.id) === String(b.reqId || ''));
   if (!r) return res.status(404).json({ error: 'That approval request is not on this contract.' });
   const all = db.prepare('SELECT * FROM users').all();
@@ -21896,15 +23483,15 @@ async function runSignApprovalReminders() {
      admin "run it now", their own count beside the named yes's. */
   const named = await runNamedYesReminders();
   let ruleSteps = null;
-  try { ruleSteps = await runRuleStepReminders(); } catch (e) { ruleSteps = { error: (e && e.message) || String(e) }; }
+  try { ruleSteps = await runRuleStepReminders(); } catch (e) { ruleSteps = { error: srvFailSaid('runRuleStepReminders', e).say }; }
   let looks = null;
-  try { looks = await runLookReminders(); } catch (e) { looks = { error: (e && e.message) || String(e) }; }
+  try { looks = await runLookReminders(); } catch (e) { looks = { error: srvFailSaid('runLookReminders', e).say }; }
   /* ASK AN ADMIN rides here too (16 Oct 2026): an ask nobody has answered */
   let asks = null;
-  try { asks = await runSettingsAskReminders(); } catch (e) { asks = { error: (e && e.message) || String(e) }; }
+  try { asks = await runSettingsAskReminders(); } catch (e) { asks = { error: srvFailSaid('runSettingsAskReminders', e).say }; }
   /* …and a question put on a finding on the map (Explorer stage 4) */
   let findings = null;
-  try { findings = await runFindingAskReminders(); } catch (e) { findings = { error: (e && e.message) || String(e) }; }
+  try { findings = await runFindingAskReminders(); } catch (e) { findings = { error: srvFailSaid('runFindingAskReminders', e).say }; }
   return { ...named, sent: (named.sent || 0) + ((ruleSteps && ruleSteps.sent) || 0) + ((looks && looks.sent) || 0) + ((asks && asks.sent) || 0) + ((findings && findings.sent) || 0), ruleSteps, looks, asks, findings };
 }
 async function runNamedYesReminders() {
@@ -21919,8 +23506,8 @@ async function runNamedYesReminders() {
     return true;
   };
   for (const row of rows) {
-    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { continue; }
-    let st; try { st = saState(c, srvSignNeeds(c, shaped), { responded: srvSaResponded(c.id) }); } catch (_) { continue; }
+    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:runNamedYesReminders (1)', _); continue; }
+    let st; try { st = saState(c, srvSignNeeds(c, shaped), { responded: srvSaResponded(c.id) }); } catch (_) { hatiQuiet('server:runNamedYesReminders (2)', _); continue; }
     if (st.started) continue;
     for (const r of st.rows) {
       if (r.status !== 'pending' || !r.req) continue;
@@ -22020,7 +23607,7 @@ async function ruleStepTell(req, c, step, kind, extra) {
       if (sent && sent.sent) n++;
     }
     return { n, first, to: to.length };
-  } catch (e) { return { n: 0, error: String((e && e.message) || e).slice(0, 200) }; }
+  } catch (e) { return { n: 0, error: srvFailSaid('a rule step notice', e).say }; }
 }
 /* The last step cleared: the owner hears it (the signer's own turn notice is
    notifyInternalSignerTurn's, sent beside this). Nobody hears it twice — the
@@ -22036,7 +23623,7 @@ async function ruleChainClearedTell(req, c, id) {
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const sent = await sendEmail(own.email, tFor(L, 'mail_ar_clear_subject', { name: cName }), body, `approval rules cleared: ${id} -> ${own.email}`);
     return { n: sent && sent.sent ? 1 : 0, ...mailReport(sent) };
-  } catch (_) { return { n: 0 }; }
+  } catch (_) { hatiQuiet('server:ruleChainClearedTell', _); return { n: 0 }; }
 }
 /* A rule step refused: the owner hears it, with the reason, and what to do —
    revise and send it back (B5). Never the person who refused it; "sent"
@@ -22053,7 +23640,7 @@ async function ruleStepRefusedTell(req, c, step) {
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const sent = await sendEmail(own.email, tFor(L, 'mail_ar_refused_subject', v), body, `approval step refused: ${c.id} -> ${own.email}`);
     return { n: sent && sent.sent ? 1 : 0, ...mailReport(sent) };
-  } catch (_) { return { n: 0 }; }
+  } catch (_) { hatiQuiet('server:ruleStepRefusedTell', _); return { n: 0 }; }
 }
 /* ---- A COLLEAGUE ASKED TO LOOK (8 Oct 2026, the nine flow rules) ----
    The `look` questions the pass route opens. A save that moved one from open
@@ -22082,7 +23669,7 @@ async function lookTell(req, c, a, kind) {
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const sent = await sendEmail(u.email, tFor(L, `mail_look_${kind}_subject`, v), body, `look ${kind}: ${c.id} -> ${u.email}`);
     return { n: sent && sent.sent ? 1 : 0, ...mailReport(sent) };
-  } catch (_) { return { n: 0 }; }
+  } catch (_) { hatiQuiet('server:lookTell', _); return { n: 0 }; }
 }
 async function runLookReminders() {
   const rows = db.prepare(`SELECT id, folder, json FROM contracts WHERE status!='Declined' AND json LIKE '%"look"%'`).all();
@@ -22093,7 +23680,7 @@ async function runLookReminders() {
     return true;
   };
   for (const row of rows) {
-    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { continue; }
+    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:runLookReminders', _); continue; }
     if (!c.id) c.id = row.id;
     if (c.archived) continue;
     for (const a of asksDerive(c).filter(x => x.kind === 'look' && x.state === 'open' && x.at)) {
@@ -22127,7 +23714,7 @@ async function runRuleStepReminders() {
   };
   let sent = 0, checked = 0;
   for (const row of rows) {
-    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { continue; }
+    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:runRuleStepReminders (1)', _); continue; }
     if (!c.id) c.id = row.id;
     if (saStarted(c, { responded: srvSaResponded(c.id) })) continue;
     const step = ruleStepDueOf(c);
@@ -22153,7 +23740,7 @@ async function runRuleStepReminders() {
           askRuleFor(cj, step.ruleId, { approver: rule.approver, keepStep: true, at: now(), stamp: srvApprovalStamp(cj) });
           db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), String(c.id));
         }
-      } catch (_) { /* the mail is the thing that matters */ }
+      } catch (_) { hatiQuiet('server:runRuleStepReminders (2)', _); /* the mail is the thing that matters */ }
       const t = await ruleStepTell(null, c, step, 'due');
       sent += t.n || 0;
       /* "SENT" MEANS SENT (Deep Check R19-2): the question now stands on the record (it is the clock), so a first
@@ -22202,7 +23789,7 @@ async function runHandoverReminders(nowMs) {
     return true;
   };
   for (const row of rows) {
-    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { continue; }
+    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:runHandoverReminders', _); continue; }
     const ho = handoverOf(c);
     if (!ho || !handoverActive(c) || c.archived || (c.hold && c.hold.at)) continue;
     const lead = hoLeadOf(c, users);
@@ -22272,7 +23859,7 @@ app.post('/api/contracts/:id/memo', auth, editor, async (req, res) => {
     return res.status(400).json({ error: 'This route resolves the colleague’s address from the workspace’s own records. Send toId, not an email address.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/memo', _); c = {}; }
   const u = b.toId ? db.prepare('SELECT * FROM users WHERE id=?').get(String(b.toId)) : null;
   if (!u) return res.status(404).json({ error: 'That colleague is not a member of this workspace' });
   if (!inScope(folderScopeFor(u), row.folder))
@@ -22364,7 +23951,7 @@ app.post('/api/contracts/:id/review-request', auth, editor, async (req, res) => 
      thing where it can see their scope; this refuses it for everyone. */
   if (!inScope(folderScopeFor(u), row.folder))
     return res.status(400).json({ error: `${u.name} does not have access to this contract's value stream, so they could never open it` });
-  const cName = (() => { try { return JSON.parse(row.json).name; } catch (_) { return req.params.id; } })();
+  const cName = (() => { try { return JSON.parse(row.json).name; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/review-request', _); return req.params.id; } })();
   /* ---- THE LINK LANDS ON THE CONTRACT, ON ITS NEGOTIATION ----
      It used to be the site root: somebody told that a NAMED set of changes on a
      NAMED agreement needs them, and then asked to go and find it. The internal
@@ -22383,7 +23970,9 @@ app.post('/api/contracts/:id/review-request', auth, editor, async (req, res) => 
      flag changes the WORDS and nothing else. `days` is the browser's own count
      of how long they have had it, printed only when it is a real number. */
   const reminder = b.reminder === true;
-  const days = Number.isFinite(Number(b.days)) ? Math.max(0, Math.round(Number(b.days))) : null;
+  /* 0 is a count; blank, null and a count never given say nothing (Rule 4: Number(null) and Number('') are 0) */
+  const days = (b.days == null || (typeof b.days === 'string' && !b.days.trim()) || !Number.isFinite(Number(b.days))) ? null
+    : Math.max(0, Math.round(Number(b.days)));
   const held = reminder && days != null
     ? (days === 1 ? ' It has been with you for a day.' : ` It has been with you for ${days} days.`)
     : '';
@@ -22608,7 +24197,7 @@ function srvHoldingsOf(target, reader) {
   const id = String(target.id), out = [], scope = folderScopeFor(reader), cnm = cnMap();
   let hidden = 0;
   for (const r of db.prepare("SELECT json FROM contracts").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:srvHoldingsOf', _); continue; }
     if (!c || c.archived || c.status === 'Declined') continue;
     const d = c.desk || {}, open = c.status !== 'Signed';
     const mine = [];
@@ -22670,7 +24259,7 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
     const u = p.to === 'queue' ? null : users.get(p.to);
     if (p.it.cid) {
       const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(p.it.cid);
-      let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+      let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:POST /api/users/:id/handover (1)', _); c = null; }
       if (!c) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: 'That contract is gone' }); continue; }
       if (!inScope(folderScopeFor(u), c.folder)) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: `${u.name || u.email} cannot see that contract's stream` }); continue; }
       if (cnOutsideFor(u, cnm).has(String(c.id))) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: `${u.name || u.email} is not named on that confidential deal` }); continue; }
@@ -22717,13 +24306,13 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
      one, rather than putting the old holder back without a word; the tabs on it are told at once (livePing) */
   for (const [cid, c] of byContract) {
     db.prepare('UPDATE contracts SET json=?, version=version+1, updated_at=? WHERE id=?').run(JSON.stringify(c), at, cid);
-    try { livePing(cid, 'internal', 'save'); } catch (_) {}
+    try { livePing(cid, 'internal', 'save'); } catch (_) { hatiQuiet('server:POST /api/users/:id/handover (2)', _);}
   }
   if (rulesMoved) setSetting('appSettings', st);
   if (moved.length) {
     const counts = {}; for (const m of moved) counts[m.kind] = (counts[m.kind] || 0) + 1;
     const said = Object.entries(counts).map(([k, n]) => `${n} ${k}${n === 1 ? '' : 's'}`).join(', ');
-    try { acctRecord(req.user, t, 'handover', `${said} handed over`); } catch (_) {}
+    try { acctRecord(req.user, t, 'handover', `${said} handed over`); } catch (_) { hatiQuiet('server:POST /api/users/:id/handover (3)', _);}
     /* BOTH ARE TOLD: each who takes over, what came to them; the person handing over, where it went */
     const told = [];
     const byTaker = new Map(); for (const m of moved) if (m.toId) byTaker.set(m.toId, (byTaker.get(m.toId) || 0) + 1);
@@ -22732,12 +24321,12 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
       const u = users.get(uid); if (!u || !u.email) continue;
       const L = langForEmail(u.email), vars = { n, from: t.name || t.email, by };
       try { const r = await sendEmail(u.email, tFor(L, 'mail_wh_to_subject', vars), `${tFor(L, 'mail_hello')} ${u.name || ''},\n\n${tFor(L, 'mail_wh_to_line', vars)}\n\n${link}\n\n${tFor(L, 'mail_automated_notice')}`, 'handover');
-        if (mailReport(r).emailSent) told.push(u.name || u.email); } catch (_) {}
+        if (mailReport(r).emailSent) told.push(u.name || u.email); } catch (_) { hatiQuiet('server:POST /api/users/:id/handover (4)', _);}
     }
     if (t.email) {
       const L = langForEmail(t.email), vars = { n: moved.length, by };
       try { const r = await sendEmail(t.email, tFor(L, 'mail_wh_from_subject', vars), `${tFor(L, 'mail_hello')} ${t.name || ''},\n\n${tFor(L, 'mail_wh_from_line', vars)}\n\n${tFor(L, 'mail_automated_notice')}`, 'handover');
-        if (mailReport(r).emailSent) told.push(t.name || t.email); } catch (_) {}
+        if (mailReport(r).emailSent) told.push(t.name || t.email); } catch (_) { hatiQuiet('server:POST /api/users/:id/handover (5)', _);}
     }
     return res.json({ ok: true, moved, refused, hidden: H.hidden, told });
   }
@@ -22901,7 +24490,7 @@ function settingsAskSend(row, req, again){
       `${tFor(L, 'mail_hello')}${a.name ? ' ' + a.name : ''},\n\n`
       + tFor(L, again ? 'mail_ska_ask_lead_again' : 'mail_ska_ask_lead', { who: row.by_name || '', what: row.what }) + '\n'
       + (row.why ? `\n"${row.why}"\n` : '') + (url ? `\n${url}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`,
-      again ? 'settings ask reminder' : 'settings ask').catch(() => null);
+      again ? 'settings ask reminder' : 'settings ask').catch((err) => { hatiQuiet('server:settingsAskSend', err); return null; });
   });
   return { n: admins.length, went: Promise.all(sends).then(rs => rs.filter(srvMailWent).length) };
 }
@@ -22948,10 +24537,10 @@ app.patch('/api/settings-asks/:id', auth, passwordCurrent, (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(r.by_id);
   if (u && validEmail(u.email)) {
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
-    sendEmail(u.email, tFor(L, 'mail_ska_answer_subject_' + status, { what: r.what }),
+    Promise.resolve(sendEmail(u.email, tFor(L, 'mail_ska_answer_subject_' + status, { what: r.what }),
       `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
       + tFor(L, 'mail_ska_answer_lead_' + status, { what: r.what, who: req.user.name || '' }) + '\n'
-      + (note ? `\n"${note}"\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'settings ask answered');
+      + (note ? `\n"${note}"\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'settings ask answered')).catch(err => hatiQuiet('server:PATCH /api/settings-asks/:id', err));
   }
   res.json({ ok: true, ask: settingsAskRow(after) });
 });
@@ -23006,7 +24595,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS map_finding_sends (
   created_at TEXT NOT NULL, reminded_at TEXT)`);
 const FINDING_IDS_MAX = 5000, FINDING_PARTS_MAX = 60, FINDING_RECIPE_MAX = 200000, FINDING_ASK_REMIND_DAYS = 3;
 const fdIds = v => [...new Set((Array.isArray(v) ? v : []).map(x => String(x == null ? '' : x).slice(0, 80)).filter(Boolean))].slice(0, FINDING_IDS_MAX);
-const fdJson = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (_) { return d; } };
+const fdJson = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (_) { hatiQuiet('server:fdJson', _); return d; } };
 /* the contract ids this reader may see, out of a list: inside their scope and still on the book */
 function fdVisible(user, ids) {
   if (!ids.length) return new Set();
@@ -23043,7 +24632,7 @@ function fdMailSend(u, key, vars, req) {
   const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
   const url = (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : '')) + '/#intel';
   return sendEmail(u.email, tFor(L, key + '_subject', vars), `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
-    + tFor(L, key + '_lead', vars) + '\n' + (vars.ask ? `\n"${vars.ask}"\n` : '') + (url ? `\n${url}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'map finding').catch(() => null);
+    + tFor(L, key + '_lead', vars) + '\n' + (vars.ask ? `\n"${vars.ask}"\n` : '') + (url ? `\n${url}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'map finding').catch((err) => { hatiQuiet('server:fdMailSend', err); return null; });
 }
 function fdMailTo(u, key, vars, req) { return !!fdMailSend(u, key, vars, req); }
 app.get('/api/findings', auth, (req, res) => {
@@ -23417,16 +25006,589 @@ app.delete('/api/users/:id', auth, admin, (req, res) => {
      (approver/backup/reviewer links, rules to the admins, stand-in rules ended, requests back to the queue, held
      contracts counted), in one transaction with the removal; the admin is told what moved (handedOn) */
   let handedOn = null;
-  txn(() => {
-    handedOn = srvViewerHandOn(target, req.user, { removed: true });
-    db.prepare('DELETE FROM users WHERE id=?').run(req.params.id);
-    db.prepare('DELETE FROM sessions WHERE user_id=?').run(req.params.id);
-    srvRetireResetLinks(req.params.id);
-    ikCheckLinksRetire('user', req.params.id);
-  });
+  txn(() => { handedOn = srvMemberRemove(target, req.user); });
   res.json({ ok: true, ...srvHandedOnBody(handedOn) });
 });
+/* ONE REMOVAL, TWO DOORS: Remove (above) and Erase on request (below) end a member's account the same way — what they
+   held handed on (srvViewerHandOn), the row, their sessions and reset links gone. Called inside the caller's txn. */
+function srvMemberRemove(target, by) {
+  const handedOn = srvViewerHandOn(target, by, { removed: true });
+  db.prepare('DELETE FROM users WHERE id=?').run(String(target.id));
+  db.prepare('DELETE FROM sessions WHERE user_id=?').run(String(target.id));
+  srvRetireResetLinks(target.id);
+  ikCheckLinksRetire('user', target.id);
+  return handedOn;
+}
 
+/* ============================================================================
+   ERASE A PERSON ON REQUEST, KEEPING THE HISTORY (E7, security round 2, 7 Dec 2026; the checklist's "Add person-level
+   erasure that keeps the history"). Retention per stream and legal hold already existed; nothing could take ONE
+   PERSON's details out when they asked. An admin now can — for a member (from their sheet: the account ends as Remove
+   ends it, then their details go) or for anyone no longer here, a former member or an outside contact, named by email.
+
+   WHAT GOES: the person's name, email and phone, replaced by a neutral placeholder wherever HaTi stores them — every
+   table (copilot_log, the outbox, notes and their authors, links, the trail tables…) and every contract record
+   (participants, contacts, the address book, notes, presence, the trail's lines). A member's own private rows (their
+   notes, alerts, phone devices, sessions) are deleted. The history stays readable: a line that named them now names
+   "A former member" (or "An outside contact"), with the same act, time and words around it.
+   WHAT STAYS, AND WHY: the legal content of an agreement is not personal data to take out of it —
+   · the WORDING of any contract (body, uploads, fill-ins, the paper's form values) is the agreement and is never edited
+     here; nor is a copy of it as sent (share_payload_history.doc_text) nor a stored file;
+   · a SIGNED or part-signed contract keeps its signatures, its signing route and every field frozen at signature
+     (EXECUTED_IMMUTABLE) exactly as signed — a signature record is evidence of who signed and is NEVER silently altered;
+   · the negotiation's change chain keeps each change's author, because each change's fingerprint is computed over it
+     (negoHashInput) and editing it would break the chain's proof;
+   · a contract on LEGAL HOLD is not touched at all until the hold is released.
+   Each of those is said in the answer (kept.signed, kept.held) and on the contract's own trail, so nothing is silent.
+   THE ERASURE ITSELF IS RECORDED: a line on each contract it touched or kept, and one trail row (account_acts 'erased')
+   naming only the placeholder and the counts — never the details it took out.
+   ============================================================================ */
+const ERASE_NAME = { member: 'A former member', contact: 'An outside contact' };
+const ERASE_KINDS = ['former', 'contact'];
+/* keys that hold an agreement's wording or its signing evidence, at any depth of any stored JSON */
+const ERASE_KEEP_ANYWHERE = new Set(['body', 'redlineText', 'bodyHtml', 'html', 'upload', 'extractedText', 'fills', 'templateForm', 'fields',
+  'execution', 'signedCopy', 'signatures', 'hash', 'sealVersion', 'signSpots']);
+/* the fields a negotiation change's fingerprint is computed over (negoHashInput): kept on any object that carries a chain */
+const ERASE_CHAIN_FIELDS = new Set(['author', 'oldText', 'newText', 'bodyHtml', 'ops', 'headingText', 'clauseId', 'createdAt', 'changeType', 'prevChangeHash', 'hash']);
+/* where one object names a person by address beside their name and phone */
+const ERASE_PAIRS = [['email', 'name'], ['counterpartyEmail', 'counterpartyName'], ['recipientEmail', 'recipientName'], ['recipient_email', 'recipient_name'], ['to', 'toName']];
+const ERASE_PHONE_KEYS = ['phone', 'mobile', 'tel', 'counterpartyPhone', 'recipientPhone', 'recipient_phone'];
+/* where one object names a person by their member id beside their name or address */
+const ERASE_ID_KEYS = ['id', 'userId', 'authorId', 'byId', 'memberId', 'uid'];
+const ERASE_ID_NAMED = ['name', 'author', 'by', 'byName', 'userName', 'authorName', 'email'];
+/* tables this sweep never reads: contracts are walked one by one below; the search index is rebuilt whole after;
+   users is the members' own table (a member erased is removed first; a namesake is someone else) */
+const ERASE_SKIP_TABLES = new Set(['contracts', 'users', 'hs_docs', 'hs_dirty', 'sqlite_sequence', 'history_permit', 'history_redactions', 'history_actor']);
+/* columns that hold the paper itself or file bytes */
+const ERASE_SKIP_COLUMNS = new Set(['files.data', 'intake_files.data', 'share_payload_history.doc_text']);
+const eraseRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const eraseFold = s => String(s == null ? '' : s).trim().toLowerCase();
+const eraseDigits = s => String(s == null ? '' : s).replace(/\D/g, '');
+/* The one scrubber: which values are this person, and what takes their place. */
+function eraseScrubber(who) {
+  const emails = who.emails.map(eraseFold).filter(Boolean);
+  const names = who.names.filter(n => eraseFold(n).length >= 3);
+  const phones = who.phones.filter(p => eraseDigits(p).length >= 6);
+  const nameRes = names.map(n => new RegExp('(?<![\\p{L}\\p{N}])' + eraseRe(n.trim()).replace(/\s+/g, '\\s+') + '(?![\\p{L}\\p{N}])', 'giu'));
+  const emailRes = emails.map(e => new RegExp(eraseRe(e), 'gi'));
+  const phoneRes = phones.map(p => new RegExp(eraseRe(p.trim()), 'g'));
+  const isEmail = v => emails.includes(eraseFold(v));
+  const isPhone = v => { const d = eraseDigits(v); return d.length >= 6 && phones.some(p => eraseDigits(p) === d) && /^[\s\d()+\-./]+$/.test(String(v)); };
+  const isName = v => names.some(n => eraseFold(n) === eraseFold(v));
+  const text = s => {
+    let t = String(s);
+    for (const re of emailRes) t = t.replace(re, who.ph.email);
+    for (const re of phoneRes) t = t.replace(re, '');
+    for (const re of nameRes) t = t.replace(re, who.ph.name);
+    return t;
+  };
+  const value = v => (isEmail(v) ? who.ph.email : isPhone(v) ? '' : isName(v) ? who.ph.name : text(v));
+  /* a quick test before a row or a record is walked at all */
+  const needles = emails.concat(names.map(eraseFold)).concat(phones);
+  const touches = s => { const t = String(s || '').toLowerCase(); return needles.some(n => n && t.includes(String(n).toLowerCase())); };
+  return { isEmail, value, touches, needles };
+}
+/* Walk one stored JSON value, scrubbing every string outside the kept keys; returns the number of strings changed.
+   `rootKeep` is a record's own frozen keys (a signed contract's EXECUTED_IMMUTABLE), read at its top level only. */
+function eraseWalk(x, S, who, rootKeep) {
+  let n = 0;
+  const one = (o, k) => { const v = o[k]; if (typeof v !== 'string' || !v) return; const w = S.value(v); if (w !== v) { o[k] = w; n++; } };
+  const go = (node, isRoot) => {
+    if (Array.isArray(node)) { for (let i = 0; i < node.length; i++) { if (typeof node[i] === 'string') one(node, i); else if (node[i] && typeof node[i] === 'object') go(node[i], false); } return; }
+    if (!node || typeof node !== 'object') return;
+    const kept = k => (isRoot && rootKeep && rootKeep.has(k)) || ERASE_KEEP_ANYWHERE.has(k) || (chained && ERASE_CHAIN_FIELDS.has(k));
+    const chained = Object.prototype.hasOwnProperty.call(node, 'prevChangeHash') || Object.prototype.hasOwnProperty.call(node, 'hashV');
+    /* the person's own object: named by address, or by their member id — its name and phone go with the address */
+    const theirs = ERASE_PAIRS.some(([ek]) => typeof node[ek] === 'string' && S.isEmail(node[ek]))
+      || (who.memberId && ERASE_ID_KEYS.some(k => node[k] != null && String(node[k]) === who.memberId));
+    if (theirs) {
+      for (const [, nk] of ERASE_PAIRS) if (!kept(nk) && typeof node[nk] === 'string' && node[nk] && node[nk] !== who.ph.name) { node[nk] = who.ph.name; n++; }
+      if (who.memberId && ERASE_ID_KEYS.some(k => node[k] != null && String(node[k]) === who.memberId))
+        for (const nk of ERASE_ID_NAMED) if (!kept(nk) && typeof node[nk] === 'string' && node[nk]) { const w = nk === 'email' ? who.ph.email : who.ph.name; if (node[nk] !== w) { node[nk] = w; n++; } }
+      for (const pk of ERASE_PHONE_KEYS) if (!kept(pk) && typeof node[pk] === 'string' && node[pk]) { node[pk] = ''; n++; }
+    }
+    for (const k of Object.keys(node)) {
+      if (kept(k)) continue;
+      if (typeof node[k] === 'string') one(node, k); else if (node[k] && typeof node[k] === 'object') go(node[k], false);
+    }
+  };
+  go(x, true);
+  return n;
+}
+/* the person's details as HaTi holds them: the names and phones stored beside their address (or their member id) */
+function eraseDiscover(who) {
+  const names = new Set(who.names), phones = new Set(who.phones);
+  const look = node => {
+    if (Array.isArray(node)) { node.forEach(look); return; }
+    if (!node || typeof node !== 'object') return;
+    const byMail = ERASE_PAIRS.filter(([ek]) => typeof node[ek] === 'string' && who.emails.includes(eraseFold(node[ek])));
+    for (const [, nk] of byMail) if (typeof node[nk] === 'string' && node[nk].trim()) names.add(node[nk].trim());
+    const byId = who.memberId && ERASE_ID_KEYS.some(k => node[k] != null && String(node[k]) === who.memberId);
+    if (byMail.length || byId) for (const pk of ERASE_PHONE_KEYS) if (typeof node[pk] === 'string' && node[pk].trim()) phones.add(node[pk].trim());
+    Object.values(node).forEach(v => { if (v && typeof v === 'object') look(v); });
+  };
+  for (const e of who.emails) {
+    const like = '%' + e.replace(/[\\%_]/g, '\\$&') + '%';
+    for (const r of db.prepare("SELECT json FROM contracts WHERE LOWER(json) LIKE ? ESCAPE '\\'").all(like)) { try { look(JSON.parse(r.json)); } catch (_) { hatiQuiet('server:eraseDiscover', _); /* a row that is not JSON names nobody */ } }
+    for (const r of db.prepare("SELECT recipient_name FROM shares WHERE LOWER(recipient_email)=?").all(e)) if (r.recipient_name) names.add(String(r.recipient_name).trim());
+  }
+  return { names: [...names].filter(Boolean), phones: [...phones].filter(Boolean) };
+}
+/* every plain table the sweep reads, with its text columns: virtual tables and their shadow tables left out */
+function eraseTables() {
+  const all = db.prepare("SELECT name, sql FROM sqlite_master WHERE type='table'").all();
+  const virt = all.filter(t => /^CREATE VIRTUAL TABLE/i.test(String(t.sql || ''))).map(t => t.name);
+  return all.filter(t => !virt.includes(t.name) && !virt.some(v => t.name.startsWith(v + '_')) && !ERASE_SKIP_TABLES.has(t.name))
+    .map(t => ({ name: t.name, cols: db.prepare(`PRAGMA table_info("${t.name}")`).all() }))
+    .map(t => ({ name: t.name, cols: t.cols.filter(c => !/BLOB|INT|REAL|NUM/i.test(String(c.type || '')) && !ERASE_SKIP_COLUMNS.has(t.name + '.' + c.name)).map(c => c.name), all: t.cols.map(c => c.name) }))
+    .filter(t => t.cols.length);
+}
+function srvErasePerson(who, by) {
+  const S = eraseScrubber(who);
+  const out = { rows: 0, contracts: [], tables: {}, kept: { signed: [], held: [] } };
+  const heldIds = new Set();
+  /* 1. EVERY CONTRACT RECORD, one by one, under the agreement's own protections */
+  for (const r of db.prepare('SELECT id, json, version, seq FROM contracts').all()) {
+    if (!S.touches(r.json)) continue;
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:srvErasePerson (1)', _); continue; }
+    const ref = contractRef(c) || r.id;
+    if (kpHeld(c)) { out.kept.held.push(ref); heldIds.add(r.id); continue; }
+    const rootKeep = isExecutedRow(c) ? new Set([...EXECUTED_IMMUTABLE, 'signerPlan']) : anySignatureRow(c) ? new Set(['signatures', 'signerPlan', ...SIGNED_WORDING_FROZEN]) : null;
+    const n = eraseWalk(c, S, who, rootKeep);
+    /* what is still theirs on this record after the walk is what the record keeps for the law: said, never silent */
+    const left = S.touches(JSON.stringify(c));
+    if (!n && !left) continue;
+    const signed = left && (isExecutedRow(c) || anySignatureRow(c));
+    if (signed) out.kept.signed.push(ref);
+    c.audit = (Array.isArray(c.audit) ? c.audit : []).concat([{ at: now(), user: String(by.name || by.email || 'Admin'), userId: String(by.id || ''),
+      action: 'Personal details erased', detail: `${who.ph.name}'s name, email and phone were erased on request.`
+        + (signed ? ' Their signature and what was signed are kept exactly as signed: they are the legal record of this agreement.'
+          : left ? ' The agreement\'s own wording and its negotiation record are kept as written.' : '') }]);
+    c._seq = r.seq;
+    upsertContract(c, (r.version || 0) + 1);
+    out.contracts.push(ref);
+  }
+  /* 2a. A MEMBER'S OWN PRIVATE ROWS go whole: their notes and events, alerts, phone devices */
+  if (who.memberId) for (const tb of ['my_items', 'watches', 'push_subs']) {
+    const n = db.prepare(`DELETE FROM ${tb} WHERE user_id=?`).run(who.memberId).changes;
+    if (n) { out.rows += n; out.tables[tb] = (out.tables[tb] || 0) + n; }
+  }
+  /* 2. EVERY OTHER TABLE, every text column: a row that names them is scrubbed; JSON is walked like a record.
+     contract_history among them, under the erasure's permit (its rows' before/after hold the same details); the
+     permit is taken here and given back below, inside the route's one transaction, so it never outlives the erasure */
+  db.prepare("INSERT OR REPLACE INTO history_permit (id, reason) VALUES (1, 'erase')").run();
+  _histActorSet.run(JSON.stringify(histActorNow()));   /* who rewrote: the admin whose request this is */
+  /* the name column beside an id column: by_id → by_name, user_id → user_name, created_by → created_by_name */
+  const nameColOf = ic => /_id$/i.test(ic) ? ic.replace(/_id$/i, '_name') : ic + '_name';
+  for (const t of eraseTables()) {
+    const where = t.cols.map(c => `LOWER("${c}") LIKE ? ESCAPE '\\'`).join(' OR ');
+    const idCols = who.memberId ? t.all.filter(c => /(^|_)id$|^created_by$/i.test(c)) : [];
+    const seen = new Map();
+    for (const nd of S.needles) {
+      const like = '%' + String(nd).toLowerCase().replace(/[\\%_]/g, '\\$&') + '%';
+      for (const row of db.prepare(`SELECT rowid AS _r, * FROM "${t.name}" WHERE ${where}`).all(...t.cols.map(() => like))) seen.set(row._r, row);
+    }
+    if (idCols.length) for (const row of db.prepare(`SELECT rowid AS _r, * FROM "${t.name}" WHERE ${idCols.map(c => `"${c}" = ?`).join(' OR ')}`)
+      .all(...idCols.map(() => who.memberId))) seen.set(row._r, row);
+    /* a contract on legal hold keeps its rows in every table, as it keeps its record */
+    if (heldIds.size && t.all.includes('contract_id')) for (const [k, row] of seen) if (heldIds.has(String(row.contract_id))) seen.delete(k);
+    for (const row of seen.values()) {
+      /* the row's own linked columns: every name column of a row that holds their address, the name beside their id */
+      const linked = new Set();
+      if (t.cols.some(c => typeof row[c] === 'string' && S.isEmail(row[c]))) t.cols.filter(c => /(^|_)name$/i.test(c)).forEach(c => linked.add(c));
+      for (const ic of idCols) if (String(row[ic]) === who.memberId) linked.add(nameColOf(ic));
+      const set = {};
+      for (const c of t.cols) {
+        const v = row[c]; if (typeof v !== 'string' || !v) continue;
+        let w = v;
+        if (/^\s*[[{]/.test(v)) {
+          let j; try { j = JSON.parse(v); } catch (_) { hatiQuiet('server:srvErasePerson (2)', _); j = undefined; }
+          w = j === undefined ? S.value(v) : (eraseWalk(j, S, who, null) ? JSON.stringify(j) : v);
+        } else w = S.value(v);
+        if (linked.has(c) && w === v) w = who.ph.name;
+        if (w !== v) set[c] = w;
+      }
+      const cols = Object.keys(set);
+      if (!cols.length) continue;
+      db.prepare(`UPDATE "${t.name}" SET ${cols.map(c => `"${c}"=?`).join(', ')} WHERE rowid=?`).run(...cols.map(c => set[c]), row._r);
+      out.rows++; out.tables[t.name] = (out.tables[t.name] || 0) + 1;
+    }
+  }
+  db.prepare('DELETE FROM history_permit').run();
+  _histActorClear.run();
+  /* 4. THE ONE SEARCH IS A READING: emptied and read again whole at its next use, so no old passage keeps them */
+  if (hsOk) { hsDrop('1=1'); db.prepare("DELETE FROM settings WHERE key='hsBuilt'").run(); }
+  return out;
+}
+ACCT_KINDS.erased = 'Personal details erased on request';
+app.post('/api/people/erase', auth, admin, (req, res) => {
+  const b = req.body || {};
+  /* a user id that is there but is not a name of one (0, null, a list…) is a malformed ask, never "no member named" */
+  if (b.userId !== undefined && !(typeof b.userId === 'string' && b.userId.trim())) return res.status(400).json({ error: 'That is not a member\'s id.' });
+  const userId = typeof b.userId === 'string' ? b.userId.trim() : '';
+  if (userId && b.email !== undefined) return res.status(400).json({ error: 'Name the member or give an email, not both.' });
+  const email = typeof b.email === 'string' ? b.email.trim().toLowerCase().slice(0, 200) : '';
+  let target = null, kind = 'contact';
+  if (userId) {
+    if (userId === req.user.id) return res.status(400).json({ error: 'You cannot erase your own details. Ask another admin.' });
+    target = db.prepare('SELECT * FROM users WHERE id=?').get(userId);
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    kind = 'member';
+  } else {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Give the email address of the person to erase.' });
+    if (!ERASE_KINDS.includes(b.kind)) return res.status(400).json({ error: 'Say whether they were a member here before, or an outside contact.' });
+    const member = db.prepare('SELECT id FROM users WHERE LOWER(email)=?').get(email);
+    if (member) return res.status(409).json({ error: 'This address belongs to a member. Erase them from their own sheet in Settings › People, so their account ends first.', memberId: member.id });
+    kind = b.kind === 'former' ? 'member' : 'contact';
+  }
+  const ref = rid(4);
+  const ph = { name: ERASE_NAME[kind], email: `erased-${ref}@erased.invalid` };
+  const given = typeof b.name === 'string' ? b.name.trim().slice(0, 120) : '';
+  const phone = typeof b.phone === 'string' ? b.phone.trim().slice(0, 40) : '';
+  const who = { memberId: target ? String(target.id) : '', emails: [target ? eraseFold(target.email) : email], names: [], phones: phone ? [phone] : [], ph };
+  if (target && target.name) who.names.push(String(target.name).trim());
+  if (given) who.names.push(given);
+  let handedOn = null, out = null, nameShared = [];
+  txn(() => {
+    if (target) handedOn = srvMemberRemove(target, req.user);
+    const found = eraseDiscover(who);
+    /* a name another member still wears is that member's too: it is taken out only where it stands beside the
+       person's own address or member id, never on its own */
+    const members = new Set(db.prepare('SELECT name FROM users').all().map(r => eraseFold(r.name)));
+    nameShared = found.names.filter(n => members.has(eraseFold(n)));
+    who.names = found.names.filter(n => !members.has(eraseFold(n)));
+    who.phones = found.phones;
+    out = srvErasePerson(who, req.user);
+    acctRecord(req.user, { id: who.memberId, name: ph.name }, 'erased',
+      `${out.rows} entries and ${out.contracts.length} contracts cleared` + (out.kept.signed.length ? `; ${out.kept.signed.length} signed kept as signed` : '')
+        + (out.kept.held.length ? `; ${out.kept.held.length} on legal hold left until released` : ''));
+  });
+  res.json({ ok: true, found: !!(target || out.rows || out.contracts.length || out.kept.signed.length || out.kept.held.length), placeholder: ph,
+    removed: !!target, contracts: out.contracts, rows: out.rows, tables: out.tables, kept: out.kept, nameShared: nameShared.length > 0,
+    ...(target ? srvHandedOnBody(handedOn) : {}) });
+});
+
+/* ---------- E12: ONE BYTE CHECK AND ONE VIRUS-SCAN HOOK AT EVERY DOOR A FILE COMES IN (security round 2, 7 Dec 2026) ----------
+   THE FAULT: each door judged a file its own way — the Mailroom read the bytes, the template converter its magic number,
+   the handover its Word part, and the upload store (POST /api/files), a request's attachments, a record's inline bytes,
+   a link's copy, a signature image, a logo and a scanned page took whatever label the sender gave. A Windows program
+   named contract.pdf, a Word file carrying macros, an HTML page or SVG carrying script were stored and served back to
+   colleagues and the other side. And nothing was ever scanned for viruses.
+   THE ONE CHECK (fileBytesCheck): the bytes say what the file is (fileSniff — first bytes, a zip's own part names, a
+   text's own markup), never the name or the type it was sent as; a size cap per door; a program, a script, a web page,
+   a scripted SVG or PDF, and anything carrying macros (a VBA project, ActiveX, a macro-enabled type) is refused; a label
+   that says something else than the bytes ("named .pdf, but it is a program") is refused; and each door takes only the
+   kinds it reads (FILE_KINDS_*).
+   THE ONE SCAN (fileScanBytes): a ClamAV daemon (CLAMAV_HOST + CLAMAV_PORT, or CLAMAV_SOCKET; clamd's INSTREAM) or an
+   HTTP scanner (FILE_SCAN_URL: POSTed the bytes, answers JSON { clean: true } or { clean: false, threat }), chosen by
+   the environment. A scanner set up but not answering REFUSES the file (503) — never waved through. With NO scanner set
+   up the file is taken and every answer SAYS so (`scan: { state: 'off', said }`, header X-HaTi-File-Scan), the admin's
+   bootstrap says so (`fileScan`), and the server says so once at start — never pretended.
+   THE ONE GATE (fileGate = check, then scan) runs at every door; a door whose bytes ride inside a record (a contract's
+   upload, a link's copy, a signature image, a logo) runs it as middleware (inlineFilesGate / logoGate) before the
+   handler, so the handler stays one synchronous run. audit-tests/e12-file-intake.test.js holds the inventory. */
+const FILE_KIND_WORDS = { pdf: 'a PDF', docx: 'a Word file (.docx)', xlsx: 'an Excel file (.xlsx)', ooxml: 'a Word or Excel file',
+  ole: 'an old Office file (.doc or .xls)', png: 'a PNG image', jpeg: 'a JPEG image', webp: 'a WebP image', gif: 'a GIF image',
+  svg: 'an SVG image', text: 'a text file', html: 'a web page (HTML)', exe: 'a program (an executable)', script: 'a script',
+  macro: 'a file carrying macros', zip: 'a zip archive', pptx: 'a PowerPoint file', unknown: 'a kind of file HaTi does not read' };
+const FILE_KINDS_DOCS = ['pdf', 'docx', 'text', 'png', 'jpeg'];                       // uploads, imports, signed copies (PD_DROP_ACCEPT)
+const FILE_KINDS_INTAKE = ['pdf', 'docx', 'xlsx', 'ole', 'text', 'png', 'jpeg'];      // a request's attachments (its accept list)
+const FILE_KINDS_PAPER = ['pdf', 'docx'];                                              // the Mailroom, the template converter
+const FILE_KINDS_WORD = ['docx'];                                                      // the agreed Word file handed over
+const FILE_KINDS_IMAGE = ['png', 'jpeg', 'webp'];                                      // a signature, a scanned page
+const FILE_KINDS_LOGO = ['png', 'jpeg', 'webp', 'svg'];                                // a company logo
+const FILE_MAX_BYTES = 10 * 1024 * 1024;   // the browser's own server-mode ceiling (UPLOAD_MAX_API in js/core.js)
+/* what a NAME claims */
+const FILE_EXT_KIND = { pdf: 'pdf', docx: 'docx', dotx: 'docx', xlsx: 'xlsx', xltx: 'xlsx', doc: 'ole', dot: 'ole', xls: 'ole',
+  txt: 'text', text: 'text', md: 'text', markdown: 'text', csv: 'text', png: 'png', jpg: 'jpeg', jpeg: 'jpeg', jpe: 'jpeg',
+  webp: 'webp', gif: 'gif', svg: 'svg', svgz: 'svg', html: 'html', htm: 'html', xhtml: 'html', mht: 'html', mhtml: 'html', hta: 'html',
+  exe: 'exe', dll: 'exe', com: 'exe', scr: 'exe', msi: 'exe', msp: 'exe', cpl: 'exe', sys: 'exe', elf: 'exe', bin: 'exe', app: 'exe',
+  dmg: 'exe', apk: 'exe', jar: 'exe', lnk: 'exe', iso: 'exe',
+  js: 'script', mjs: 'script', jse: 'script', vbs: 'script', vbe: 'script', wsf: 'script', wsh: 'script', ps1: 'script', psm1: 'script',
+  bat: 'script', cmd: 'script', sh: 'script', bash: 'script', py: 'script', pl: 'script', rb: 'script', php: 'script',
+  docm: 'macro', dotm: 'macro', xlsm: 'macro', xltm: 'macro', xlam: 'macro', pptm: 'macro', potm: 'macro', ppsm: 'macro' };
+/* what a TYPE claims (an empty or octet-stream type claims nothing) */
+function fileMimeKind(mime) {
+  const m = String(mime || '').toLowerCase().split(';')[0].trim();
+  if (!m || m === 'application/octet-stream' || m === 'binary/octet-stream') return null;
+  if (m === 'application/pdf') return 'pdf';
+  if (/macroenabled/.test(m)) return 'macro';
+  if (m === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || /wordprocessingml\.template$/.test(m)) return 'docx';
+  if (m === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' || /spreadsheetml\.template$/.test(m)) return 'xlsx';
+  if (m === 'application/msword' || m === 'application/vnd.ms-excel') return 'ole';
+  if (m === 'text/html' || m === 'application/xhtml+xml') return 'html';
+  if (/^(application|text)\/(x-)?(javascript|ecmascript|vbscript|x-sh|x-python|x-php|x-perl|x-ruby)$/.test(m)
+    || m === 'application/x-sh' || m === 'application/x-bat' || m === 'application/x-msdos-program') return 'script';
+  if (m === 'application/x-msdownload' || m === 'application/x-dosexec' || m === 'application/x-executable'
+    || m === 'application/vnd.microsoft.portable-executable' || m === 'application/x-mach-binary' || m === 'application/java-archive') return 'exe';
+  if (m === 'image/svg+xml') return 'svg';
+  if (m === 'image/png') return 'png';
+  if (m === 'image/jpeg' || m === 'image/jpg' || m === 'image/pjpeg') return 'jpeg';
+  if (m === 'image/webp') return 'webp';
+  if (m === 'image/gif') return 'gif';
+  if (/^text\//.test(m)) return 'text';
+  return null;   // a type HaTi has no word for claims nothing; the bytes still decide
+}
+const fileExtKind = name => { const m = /\.([a-z0-9]{1,10})$/i.exec(String(name || '').trim()); return m ? (FILE_EXT_KIND[m[1].toLowerCase()] || null) : null; };
+/* A zip's part names, read off both its local headers and its central directory (no inflating) */
+function fileZipNames(bytes) {
+  const names = new Set();
+  const take = (at, lenAt, nameAt) => {
+    if (at + nameAt > bytes.length) return;
+    const n = bytes.readUInt16LE(at + lenAt);
+    if (n > 0 && at + nameAt + n <= bytes.length) names.add(bytes.slice(at + nameAt, at + nameAt + n).toString('utf8'));
+  };
+  const LOCAL = Buffer.from([0x50, 0x4B, 0x03, 0x04]), CENTRAL = Buffer.from([0x50, 0x4B, 0x01, 0x02]);
+  for (let i = bytes.indexOf(LOCAL); i >= 0 && names.size < 5000; i = bytes.indexOf(LOCAL, i + 4)) take(i, 26, 30);
+  for (let i = bytes.indexOf(CENTRAL); i >= 0 && names.size < 5000; i = bytes.indexOf(CENTRAL, i + 4)) take(i, 28, 46);
+  return [...names];
+}
+/* one part of a zip, inflated with a ceiling (a zip bomb stops at 1 MB) */
+function fileZipPart(bytes, wanted) {
+  try {
+    const eocd = bytes.lastIndexOf(Buffer.from([0x50, 0x4B, 0x05, 0x06]));
+    if (eocd < 0 || eocd + 20 > bytes.length) return null;
+    const count = bytes.readUInt16LE(eocd + 10);
+    let off = bytes.readUInt32LE(eocd + 16);
+    for (let i = 0; i < count && off + 46 <= bytes.length; i++) {
+      if (bytes.readUInt32LE(off) !== 0x02014b50) return null;
+      const method = bytes.readUInt16LE(off + 10), csize = bytes.readUInt32LE(off + 20);
+      const nl = bytes.readUInt16LE(off + 28), xl = bytes.readUInt16LE(off + 30), cl = bytes.readUInt16LE(off + 32);
+      const local = bytes.readUInt32LE(off + 42);
+      if (bytes.slice(off + 46, off + 46 + nl).toString('utf8') === wanted) {
+        const start = local + 30 + bytes.readUInt16LE(local + 26) + bytes.readUInt16LE(local + 28);
+        const raw = bytes.slice(start, start + csize);
+        return method === 0 ? raw : zlib.inflateRawSync(raw, { maxOutputLength: 1024 * 1024 });
+      }
+      off += 46 + nl + xl + cl;
+    }
+  } catch (_) { hatiQuiet('server:fileZipPart', _); return null; }
+  return null;
+}
+const FILE_ACTIVE_SVG = /<script[\s>/]|\son[a-z]+\s*=|javascript:|<foreignObject[\s>/]|<iframe[\s>/]|<embed[\s>/]|<object[\s>/]|(?:xlink:)?href\s*=\s*["']?\s*(?:https?:|\/\/|data:(?!image\/(?:png|jpeg|jpg|webp|gif)[;,]))|<!ENTITY/i;
+const FILE_HTML = /<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]|<script[\s>]|<iframe[\s>]|<object[\s>]|<embed[\s>]|<meta\s[^>]*http-equiv|<form[\s>]|<img\s[^>]*\son[a-z]+\s*=|javascript:\s*[a-z(]/i;
+/* WHAT THE BYTES ARE: { kind, why? } — `why` names what made a file dangerous */
+function fileSniff(bytes) {
+  if (!bytes || !bytes.length) return { kind: 'unknown', why: 'empty' };
+  const b = bytes, at = (i, ...v) => v.every((x, k) => b[i + k] === x);
+  if (at(0, 0x4D, 0x5A)) return { kind: 'exe', why: 'a Windows program' };
+  if (at(0, 0x7F, 0x45, 0x4C, 0x46)) return { kind: 'exe', why: 'a Linux program' };
+  if (at(0, 0xFE, 0xED, 0xFA, 0xCE) || at(0, 0xFE, 0xED, 0xFA, 0xCF) || at(0, 0xCE, 0xFA, 0xED, 0xFE) || at(0, 0xCF, 0xFA, 0xED, 0xFE)
+    || at(0, 0xCA, 0xFE, 0xBA, 0xBE)) return { kind: 'exe', why: 'a Mac or Java program' };
+  if (at(0, 0x23, 0x21)) return { kind: 'script', why: 'a script ("#!")' };
+  const head = b.subarray(0, 1024).toString('latin1');
+  if (head.includes('%PDF-')) {
+    const all = b.toString('latin1');
+    if (/\/(JavaScript|JS|Launch|RichMedia)\b/.test(all)) return { kind: 'pdf', active: true, why: 'a PDF that runs script or opens programs' };
+    return { kind: 'pdf' };
+  }
+  if (at(0, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) return { kind: 'png' };
+  if (at(0, 0xFF, 0xD8, 0xFF)) return { kind: 'jpeg' };
+  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return { kind: 'webp' };
+  if (at(0, 0x47, 0x49, 0x46, 0x38)) return { kind: 'gif' };
+  if (at(0, 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)) {
+    const u16 = s => Buffer.from(s, 'utf16le');
+    if (b.includes(u16('_VBA_PROJECT')) || b.includes(Buffer.concat([u16('Macros'), Buffer.from([0, 0])])))
+      return { kind: 'macro', why: 'an Office file carrying macros (a VBA project)' };
+    return { kind: 'ole' };
+  }
+  if (at(0, 0x50, 0x4B, 0x03, 0x04) || at(0, 0x50, 0x4B, 0x05, 0x06)) {
+    const names = fileZipNames(b);
+    const bad = names.find(n => /(^|\/)vbaProject\.bin$|(^|\/)vbaData\.xml$|(^|\/)activeX\//i.test(n));
+    if (bad) return { kind: 'macro', why: 'a file carrying macros or ActiveX code' };
+    const ct = fileZipPart(b, '[Content_Types].xml');
+    if (ct && /macroEnabled/i.test(ct.toString('utf8'))) return { kind: 'macro', why: 'a macro-enabled Office file' };
+    const prog = names.find(n => { const k = fileExtKind(n); return k === 'exe' || k === 'script' || k === 'macro' || k === 'html'; });
+    if (prog) return { kind: 'exe', why: 'an archive carrying a program or script' };
+    if (names.some(n => n.startsWith('word/'))) return { kind: 'docx' };
+    if (names.some(n => n.startsWith('xl/'))) return { kind: 'xlsx' };
+    if (names.some(n => n.startsWith('ppt/'))) return { kind: 'pptx' };
+    /* a zip whose parts cannot be read at all (a stub) carries nothing to open: it is typed by what it claims */
+    return { kind: names.length ? 'zip' : 'ooxml' };
+  }
+  /* text: no NUL, few control characters; then what the text IS */
+  const sample = b.subarray(0, Math.min(b.length, 256 * 1024));
+  let ctl = 0;
+  for (const c of sample) { if (c === 0) return { kind: 'unknown' }; if (c < 9 || (c > 13 && c < 32 && c !== 27)) ctl++; }
+  if (ctl > sample.length / 100) return { kind: 'unknown' };
+  const t = b.toString('utf8').replace(/^﻿/, '');
+  const lead = t.slice(0, 2048).replace(/<!--[\s\S]*?-->/g, '').trimStart();
+  if (/^(<\?xml[^>]*>\s*)?(<!DOCTYPE\s+svg[^>]*>\s*)?<svg[\s>]/i.test(lead)) return FILE_ACTIVE_SVG.test(t) ? { kind: 'svg', active: true, why: 'an SVG image carrying script' } : { kind: 'svg' };
+  if (/^<\?php/i.test(lead)) return { kind: 'script', why: 'a PHP script' };
+  if (FILE_HTML.test(t)) return { kind: 'html', why: 'a web page (HTML) that a browser would run' };
+  return { kind: 'text' };
+}
+const fileKindSay = k => FILE_KIND_WORDS[k] || FILE_KIND_WORDS.unknown;
+const fileMb = n => n >= 1024 * 1024 ? Math.round(n / 1048576 * 10) / 10 + ' MB' : Math.round(n / 1024) + ' KB';
+/* a claim the bytes answer: a .docx or .xlsx claim is met by a zip whose parts could not be read (fileSniff 'ooxml') */
+const fileClaimMet = (claim, kind) => claim === kind || (kind === 'ooxml' && (claim === 'docx' || claim === 'xlsx'));
+/* THE ONE BYTE CHECK. opts: { name, mime, allow: [kinds], max: bytes, label, unreadOk }. Answers { ok, kind } or
+   { ok: false, status, error }. `unreadOk` (the logo door only — see MAP-HISTORY, E12): bytes the check cannot type
+   (no known header, plain text) pass untyped, while every DANGEROUS kind is still refused; owner's ruling pending. */
+function fileBytesCheck(bytes, opts = {}) {
+  const label = opts.label || 'The file';
+  const nm = String(opts.name || '').trim();
+  const who = nm ? `“${nm.slice(0, 120)}”` : label;
+  if (!bytes || !bytes.length) return { ok: false, status: 400, error: `${who} is empty (0 bytes). Attach the file again.` };
+  if (opts.max && bytes.length > opts.max)
+    return { ok: false, status: 413, error: `${who} is ${fileMb(bytes.length)} — the limit here is ${fileMb(opts.max)}.` };
+  const s = fileSniff(bytes);
+  const claims = [fileExtKind(nm), fileMimeKind(opts.mime)].filter(Boolean);
+  const claimBad = claims.find(c => c === 'exe' || c === 'script' || c === 'macro' || c === 'html');
+  if (s.kind === 'exe' || s.kind === 'script' || s.kind === 'macro' || s.kind === 'html' || s.active)
+    return { ok: false, status: 400, refusedKind: s.kind, error: `${who} was not taken: it is ${s.why || fileKindSay(s.kind)}. HaTi never stores programs, scripts or files carrying macros.` };
+  if (claimBad)
+    return { ok: false, status: 400, refusedKind: claimBad, error: `${who} was not taken: it is named or typed as ${fileKindSay(claimBad)}. HaTi never stores programs, scripts or files carrying macros.` };
+  const allow = Array.isArray(opts.allow) ? opts.allow : FILE_KINDS_DOCS;
+  if (opts.unreadOk && (s.kind === 'unknown' || s.kind === 'text')) return { ok: true, kind: 'unread' };
+  if (s.kind === 'svg' && !allow.includes('svg'))
+    return { ok: false, status: 400, refusedKind: 'svg', error: `${who} was not taken: it is an SVG image, which can carry script. Send it as PNG or JPEG.` };
+  const lie = claims.find(c => !fileClaimMet(c, s.kind));
+  if (lie) return { ok: false, status: 400, refusedKind: s.kind, error: `${who} was not taken: it is named or typed as ${fileKindSay(lie)}, but its bytes are ${fileKindSay(s.kind)}.` };
+  const kind = s.kind === 'ooxml' ? (claims.find(c => c === 'docx' || c === 'xlsx') || 'ooxml') : s.kind;
+  if (!allow.includes(kind))
+    return { ok: false, status: 400, refusedKind: kind, error: `${who} was not taken: it is ${fileKindSay(kind)}. Here HaTi takes ${allow.map(fileKindSay).join(', ')}.` };
+  return { ok: true, kind };
+}
+/* ---- THE SCANNER, CHOSEN BY THE ENVIRONMENT ---- */
+function fileScanConfig() {
+  const host = String(process.env.CLAMAV_HOST || '').trim(), sock = String(process.env.CLAMAV_SOCKET || '').trim();
+  const url = String(process.env.FILE_SCAN_URL || '').trim();
+  const timeoutMs = Math.max(1000, Number(process.env.FILE_SCAN_TIMEOUT_MS) || 30000);
+  if (host || sock) return { by: 'clamav', host, port: Number(process.env.CLAMAV_PORT) || 3310, socket: sock, timeoutMs };
+  if (url) return { by: 'http', url, timeoutMs };
+  return { by: null };
+}
+const FILE_SCAN_OFF_SAID = 'No virus scanner is set up on this server (CLAMAV_HOST or FILE_SCAN_URL), so this file was checked for its type but not scanned for viruses.';
+function fileScanHealth() {
+  const c = fileScanConfig();
+  return c.by ? { configured: true, by: c.by, said: c.by === 'clamav' ? 'Every file that comes in is scanned by the ClamAV virus scanner.' : 'Every file that comes in is scanned by the virus scanner at FILE_SCAN_URL.' }
+    : { configured: false, by: null, said: 'No virus scanner is set up on this server: files are checked for their type, never scanned for viruses. Set CLAMAV_HOST (a ClamAV daemon) or FILE_SCAN_URL (an HTTP scanner) to turn scanning on.' };
+}
+/* clamd's INSTREAM: "zINSTREAM\0", then <4-byte big-endian length><bytes> chunks, ended by a zero length */
+function fileClamdScan(bytes, c) {
+  return new Promise(resolve => {
+    const net = require('net');
+    let out = Buffer.alloc(0), done = false;
+    const s = c.socket ? net.createConnection(c.socket) : net.createConnection({ host: c.host, port: c.port });
+    const finish = r => { if (done) return; done = true; try { s.destroy(); } catch (_) { hatiQuiet('server:finish', _); /* gone already */ } resolve(r); };
+    const read = () => {
+      const t = out.toString('utf8').split('\0')[0].trim();
+      if (/:\s*OK$/.test(t)) return finish({ state: 'clean' });
+      const f = /:\s*(.+?)\s+FOUND$/.exec(t);
+      if (f) return finish({ state: 'infected', threat: f[1].slice(0, 120) });
+      return finish({ state: 'error', why: 'the virus scanner answered something HaTi could not read' });
+    };
+    s.setTimeout(c.timeoutMs, () => finish({ state: 'error', why: 'the virus scanner did not answer in time' }));
+    s.on('error', () => finish({ state: 'error', why: 'the virus scanner could not be reached' }));
+    s.on('data', d => { out = Buffer.concat([out, d]); if (out.includes(0)) read(); });
+    s.on('end', () => read());
+    s.on('connect', () => {
+      s.write('zINSTREAM\0');
+      for (let i = 0; i < bytes.length; i += 64 * 1024) {
+        const part = bytes.subarray(i, i + 64 * 1024), len = Buffer.alloc(4);
+        len.writeUInt32BE(part.length, 0); s.write(len); s.write(part);
+      }
+      s.write(Buffer.alloc(4));
+    });
+  });
+}
+async function fileHttpScan(bytes, c) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), c.timeoutMs);
+  try {
+    const r = await fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes, signal: ac.signal });
+    let j = null; try { j = await r.json(); } catch (_) { hatiQuiet('server:fileHttpScan (1)', _); j = null; }
+    if (!r.ok || !j || typeof j.clean !== 'boolean') return { state: 'error', why: 'the virus scanner answered something HaTi could not read' };
+    return j.clean ? { state: 'clean' } : { state: 'infected', threat: String(j.threat || 'a virus').slice(0, 120) };
+  } catch (_) { hatiQuiet('server:fileHttpScan (2)', _); return { state: 'error', why: ac.signal.aborted ? 'the virus scanner did not answer in time' : 'the virus scanner could not be reached' };
+  } finally { clearTimeout(t); }
+}
+/* bytes already scanned clean (by their fingerprint) are not sent again for an hour: a link's copy is re-sent with
+   every round. Only CLEAN is remembered, and only for FILE_SCAN_KEEP_MS (so a scanner's newer signatures get their
+   look); a finding or an error never is. */
+const _fileScanClean = new Map();
+const FILE_SCAN_KEEP_MS = 60 * 60 * 1000;
+async function fileScanBytes(bytes) {
+  const c = fileScanConfig();
+  if (!c.by) return { state: 'off', by: null };
+  const fp = crypto.createHash('sha256').update(bytes).digest('hex') + ':' + c.by;
+  const kept = _fileScanClean.get(fp);
+  if (kept && Date.now() - kept < FILE_SCAN_KEEP_MS) return { state: 'clean', by: c.by };
+  const r = c.by === 'clamav' ? await fileClamdScan(bytes, c) : await fileHttpScan(bytes, c);
+  if (r.state === 'clean') { _fileScanClean.set(fp, Date.now()); if (_fileScanClean.size > 2000) _fileScanClean.delete(_fileScanClean.keys().next().value); }
+  return { ...r, by: c.by };
+}
+const fileScanSaid = sc => sc.state === 'off' ? { state: 'off', by: null, said: FILE_SCAN_OFF_SAID }
+  : { state: sc.state, by: sc.by, said: sc.state === 'clean' ? 'Scanned for viruses: nothing found.' : '' };
+/* THE ONE GATE: the byte check, then the scan. { ok, kind, scan } or { ok: false, status, error } */
+async function fileGate(bytes, opts = {}) {
+  const ck = fileBytesCheck(bytes, opts);
+  if (!ck.ok) return ck;
+  const sc = await fileScanBytes(bytes);
+  const nm = String(opts.name || '').trim(), who = nm ? `“${nm.slice(0, 120)}”` : (opts.label || 'The file');
+  if (sc.state === 'infected') return { ok: false, status: 422, infected: true, error: `${who} was not taken: the virus scanner found ${sc.threat || 'a virus'} in it.` };
+  if (sc.state === 'error') return { ok: false, status: 503, scanFailed: true, error: `${who} was not taken: ${sc.why}, so it could not be checked for viruses. Try again in a minute; if it keeps happening, tell an admin.` };
+  return { ok: true, kind: ck.kind, scan: fileScanSaid(sc) };
+}
+/* a base64 data URL read whole: { mime, bytes } or null */
+function fileDataUrlBytes(v) {
+  const m = /^data:([^;,]*)((?:;[^;,=]+=[^;,]*)*);base64,([A-Za-z0-9+/=\s]*)$/s.exec(String(v || ''));
+  if (!m) return null;
+  try { return { mime: m[1], bytes: Buffer.from(m[3].replace(/\s+/g, ''), 'base64') }; } catch (_) { hatiQuiet('server:fileDataUrlBytes', _); return null; }
+}
+const FILE_IMAGE_KEYS = new Set(['image', 'signatureImage']);
+const FILE_LOGO_KEYS = new Set(['logoUrl', 'logoBlackUrl']);
+/* every base64 data URL a body carries, with the name and type sitting beside it (bounded walk) */
+function fileInlineOf(obj, out = [], depth = 0, key = '') {
+  if (!obj || depth > 12 || out.length > 200) return out;
+  if (Array.isArray(obj)) { for (const x of obj.slice(0, 2000)) fileInlineOf(x, out, depth + 1, key); return out; }
+  if (typeof obj !== 'object') return out;
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === 'string') {
+      if (v.length > 16 && /^data:[^,]{0,200};base64,/i.test(v.slice(0, 220)))
+        /* a file's own name and type sit beside its bytes; an image (a signature) or a logo has none of its own —
+           a respondent's name beside a signature is no file name */
+        out.push({ key: k, value: v, ...(FILE_IMAGE_KEYS.has(k) || FILE_LOGO_KEYS.has(k) ? { name: '', mime: '' }
+          : { name: obj.fileName || obj.name || obj.filename || '', mime: obj.mime || '' }) });
+    } else if (v && typeof v === 'object') fileInlineOf(v, out, depth + 1, k);
+  }
+  return out;
+}
+const fileInlineRule = key => FILE_IMAGE_KEYS.has(key) ? { allow: FILE_KINDS_IMAGE, max: 600000, label: 'The signature image' }
+  /* a logo's size is said by its own route in its own words (srvBrandingSave: 500 KB); the gate's cap here is the
+     transport's, so that refusal comes first */
+  : FILE_LOGO_KEYS.has(key) ? { allow: FILE_KINDS_LOGO, max: 700000, label: 'The logo', unreadOk: true }
+  : { allow: FILE_KINDS_DOCS, max: FILE_MAX_BYTES, label: 'The file' };
+/* THE GATE AS MIDDLEWARE, for doors whose bytes ride inside a record: only bytes the stored record does not already
+   hold are checked (`prevOf` reads it), so an old record is never refused for what it already had. */
+function inlineFilesGate(prevOf) {
+  return async (req, res, next) => {
+    try {
+      let had = new Set();
+      try { const prev = prevOf ? prevOf(req) : null; if (prev) had = new Set(fileInlineOf(prev).map(x => x.value)); } catch (_) { hatiQuiet('server:inlineFilesGate', _); had = new Set(); }
+      const fresh = fileInlineOf(req.body || {}).filter(x => !had.has(x.value));
+      let scan = null;
+      for (const x of fresh) {
+        const d = fileDataUrlBytes(x.value);
+        const rule = fileInlineRule(x.key);
+        if (!d) return res.status(400).json({ error: 'A file in this save could not be read. Choose it again.', fileRefused: true });
+        const g = await fileGate(d.bytes, { ...rule, name: x.name, mime: x.mime || d.mime });
+        if (!g.ok) return res.status(g.status).json({ error: g.error, fileRefused: true, ...(g.infected ? { infected: true } : {}), ...(g.scanFailed ? { scanFailed: true } : {}) });
+        scan = g.scan;
+      }
+      if (scan) res.setHeader('X-HaTi-File-Scan', scan.state);
+      next();
+    } catch (e) { next(e); }
+  };
+}
+function filePrevContract(req) { const r = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(req.params.id || '')); return r ? JSON.parse(r.json) : null; }
+function filePrevShare(req) {
+  const s = db.prepare('SELECT payload FROM shares WHERE token=?').get(String(req.params.token || ''));
+  return s && s.payload ? JSON.parse(s.payload) : null;
+}
+function filePrevShareContract(req) { const id = req.body && req.body.payload && req.body.payload.contract && req.body.payload.contract.id;
+  const r = id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(String(id)) : null; return r ? JSON.parse(r.json) : null; }
+function filePrevBranding() { const r = db.prepare('SELECT logo_url, logo_black_url FROM org_branding WHERE org_id=?').get(WORKSPACE_ID); return r ? { logoUrl: r.logo_url, logoBlackUrl: r.logo_black_url } : null; }
 /* ---------- uploaded-file storage (keeps big files out of the synced blob) ----------
    H-8: files are stored as base64 text in SQLite (≈33% larger than the bytes)
    and there was no ceiling — a steady stream of large uploads grows the one
@@ -23442,23 +25604,29 @@ function storedBytes() {
   if (_storedBytes == null) {
     const r = db.prepare('SELECT COALESCE(SUM(LENGTH(data)),0) n FROM files').get();
     /* A REQUEST'S ATTACHMENTS ARE STORED FILES TOO (Deep Check R22-4): counted in the one total the ceiling asks */
-    let ik = 0; try { const q = db.prepare('SELECT COALESCE(SUM(LENGTH(data)),0) n FROM intake_files').get(); ik = Number(q && q.n) || 0; } catch (_) { ik = 0; }
+    let ik = 0; try { const q = db.prepare('SELECT COALESCE(SUM(LENGTH(data)),0) n FROM intake_files').get(); ik = Number(q && q.n) || 0; } catch (_) { hatiQuiet('server:storedBytes', _); ik = 0; }
     _storedBytes = (Number(r && r.n) || 0) + ik;
   }
   return _storedBytes;
 }
-app.post('/api/files', auth, editor, (req, res) => {
+app.post('/api/files', auth, editor, async (req, res) => {
   const { name, mime, dataUrl } = req.body || {};
   if (!dataUrl || typeof dataUrl !== 'string') return res.status(400).json({ error: 'dataUrl required' });
+  /* E12: the one gate — the bytes are read (the name and type are only a claim) and scanned before anything is kept */
+  const d = fileDataUrlBytes(dataUrl);
+  if (!d) return res.status(400).json({ error: 'The file could not be read: send it as a base64 data URL.' });
+  const g = await fileGate(d.bytes, { name, mime: mime || d.mime, allow: FILE_KINDS_DOCS, max: FILE_MAX_BYTES });
+  if (!g.ok) return res.status(g.status).json({ error: g.error, fileRefused: true });
+  res.setHeader('X-HaTi-File-Scan', g.scan.state);
+  /* from here on nothing waits, so the ceiling read and the write below are one step */
   if (STORAGE_MAX_BYTES > 0 && storedBytes() + dataUrl.length > STORAGE_MAX_BYTES) {
     const mb = n => (n / (1024 * 1024)).toFixed(0);
     return res.status(413).json({ error: `Document storage is full (${mb(storedBytes())} MB of ${mb(STORAGE_MAX_BYTES)} MB used). Ask an admin to clear out uploads nothing uses any more, or to raise the limit, before uploading more.`, storageFull: true });
   }
   const id = 'f_' + rid(10);
-  db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
-    .run(id, name || '', mime || '', dataUrl, now());
+  fileInsert(id, name || '', mime || '', dataUrl, now());
   if (_storedBytes != null) _storedBytes += dataUrl.length;
-  res.json({ ok: true, id });
+  res.json({ ok: true, id, scan: g.scan });
 });
 /* A file's bytes ARE the contract, for an uploaded document — so this route is
    scoped like the contract that references it. A file id is unguessable
@@ -23488,7 +25656,7 @@ function fileHeldElsewhere(fileId, exceptIds) {
     : db.prepare('SELECT id, json FROM contracts').all();
   for (const r of rows) {
     if (skip.has(String(r.id))) continue;
-    let c; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:fileHeldElsewhere', _); continue; }
     if (contractFileIds(c).includes(String(fileId))) return true;
   }
   return false;
@@ -23509,7 +25677,7 @@ function fileInScope(scope, fileId, exceptId) {
     : db.prepare('SELECT id, json, folder FROM contracts').all();
   for (const r of rows) {
     if (exceptId != null && String(r.id) === String(exceptId)) continue;   // the record being saved does not vouch for itself
-    let c; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:fileInScope', _); continue; }
     if (!contractFileIds(c).includes(String(fileId))) continue;
     referenced = true;
     if (inScope(scope, r.folder)) { allowed = true; break; }
@@ -23529,12 +25697,12 @@ function fileInScope(scope, fileId, exceptId) {
    template's original is never swept while its template stands. */
 function filesTemplatesHold() {
   try { return db.prepare("SELECT id, source_file_id FROM templates WHERE source_file_id IS NOT NULL AND source_file_id<>''").all(); }
-  catch (_) { return []; }
+  catch (_) { hatiQuiet('server:filesTemplatesHold', _); return []; }
 }
 function filesReferenced() {
   const referenced = new Set();
   for (const r of db.prepare('SELECT json FROM contracts').all()) {
-    try { contractFileIds(JSON.parse(r.json)).forEach(id => referenced.add(id)); } catch (_) {}
+    try { contractFileIds(JSON.parse(r.json)).forEach(id => referenced.add(id)); } catch (_) { hatiQuiet('server:filesReferenced', _);}
   }
   for (const t of filesTemplatesHold()) referenced.add(String(t.source_file_id));
   return referenced;
@@ -23546,14 +25714,17 @@ app.get('/api/files/orphans', auth, admin, (req, res) => {
   res.json({ orphans: rows, bytes: rows.reduce((a, f) => a + (f.bytes || 0), 0) });
 });
 app.get('/api/files/:id', auth, (req, res) => {
-  const f = db.prepare('SELECT name,mime,data FROM files WHERE id=?').get(req.params.id);
-  if (!f || !fileInScope(folderScopeFor(req.user), req.params.id)) return res.status(404).json({ error: 'File not found' });
+  const f0 = db.prepare('SELECT id FROM files WHERE id=?').get(req.params.id);
+  if (!f0 || !fileInScope(folderScopeFor(req.user), req.params.id)) return res.status(404).json({ error: 'File not found' });
   /* A CONVERTED TEMPLATE'S ORIGINAL IS WALLED LIKE ITS TEMPLATE (Deep Check R21-1): no contract names it, so the
      contract wall above lets it by; a reader who may not see any template keeping it is answered as for no file. */
   const tplHolders = filesTemplatesHold().filter(t => String(t.source_file_id) === String(req.params.id));
   if (tplHolders.length && !tplHolders.some(t => tplVisibleTo(tplGet(t.id), req.user))
       && !db.prepare('SELECT 1 FROM contracts WHERE json LIKE ?').get('%' + req.params.id + '%'))
     return res.status(404).json({ error: 'File not found' });
+  /* opened from its sealed form here, after every wall (E2); a file that does not open is refused, never served */
+  const f = hoFileRow(req.params.id);
+  if (!f) return res.status(500).json({ error: 'HaTi could not open this stored file — it was changed outside HaTi, or the server\'s secret key is not the one it was kept with.' });
   res.json({ name: f.name, mime: f.mime, dataUrl: f.data });
 });
 app.delete('/api/files/orphans', auth, admin, (req, res) => {
@@ -23612,7 +25783,7 @@ function srvTheirLinkFor(contractId, email) {
       AND LOWER(COALESCE(recipient_email,''))=? ORDER BY durable DESC, created_at DESC LIMIT 20`).all(String(contractId), em);
   /* …nor a signing link still held for its turn: that one goes out by itself when the turn comes (R9-3) */
   const heldForTurn = s => sharePurposeOf(s) === 'sign' && s.signer_id && !s.response
-    && (() => { try { const t = signerTurn(s.contract_id, s.signer_id); return !t.ok && t.reason === 'awaiting'; } catch (_) { return false; } })();
+    && (() => { try { const t = signerTurn(s.contract_id, s.signer_id); return !t.ok && t.reason === 'awaiting'; } catch (_) { hatiQuiet('server:heldForTurn', _); return false; } })();
   const live = rows.filter(s => !shareExpired(s) && !shareIsStatus(s) && !heldForTurn(s));
   /* one they can answer through first (negotiate, sign, advise); a read-only copy only where it is all they hold */
   return live.find(s => !shareIsReadOnly(s)) || live[0] || null;
@@ -23626,7 +25797,7 @@ function shareState(s) {
     if (last) {
       try { const a = JSON.parse(last.response).action;
         return a === 'sign' ? 'signed' : a === 'decline' ? 'declined' : a === 'accept' ? 'accepted' : 'changes'; }
-      catch (_) { return 'changes'; }
+      catch (_) { hatiQuiet('server:shareState (1)', _); return 'changes'; }
     }
     if (shareExpired(s)) return 'expired';
     return s.first_opened_at ? 'opened' : shareNotSentState(s) || 'sent';
@@ -23634,7 +25805,7 @@ function shareState(s) {
   if (s.response) {
     try { const a = JSON.parse(s.response).action;
       return a === 'sign' ? 'signed' : a === 'decline' ? 'declined' : a === 'accept' ? 'accepted' : 'changes'; }
-    catch (_) { return 'changes'; }
+    catch (_) { hatiQuiet('server:shareState (2)', _); return 'changes'; }
   }
   if (shareExpired(s)) return 'expired';
   if (s.first_opened_at) return 'opened';
@@ -23647,12 +25818,12 @@ function shareNotSentState(s) {
   if (!s || s.sent_at || !['email', 'word'].includes(s.channel || 'link')) return null;
   if (s.send_error) return 'unsent';
   if (sharePurposeOf(s) === 'sign' && s.signer_id) {
-    try { const t = signerTurn(s.contract_id, s.signer_id); if (!t.ok && t.reason === 'awaiting') return 'held'; } catch (_) { return null; }
+    try { const t = signerTurn(s.contract_id, s.signer_id); if (!t.ok && t.reason === 'awaiting') return 'held'; } catch (_) { hatiQuiet('server:shareNotSentState', _); return null; }
   }
   return null;
 }
 function shareInfo(s) {
-  let r = null; try { r = s.response ? JSON.parse(s.response) : null; } catch (_) {}
+  let r = null; try { r = s.response ? JSON.parse(s.response) : null; } catch (_) { hatiQuiet('server:shareInfo', _);}
   return {
     /* Both sides of the merge belong here: main's shareStateResolved upgrades a
        decided changes-share to 'reviewed' (it wraps shareState, so a durable
@@ -23721,7 +25892,7 @@ function srvStoredContract(contractId) {
   if (!contractId) return null;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(contractId));
   if (!row) return null;
-  try { return JSON.parse(row.json); } catch (_) { return null; }
+  try { return JSON.parse(row.json); } catch (_) { hatiQuiet('server:srvStoredContract', _); return null; }
 }
 const SRV_PARTY_INVOLVEMENT = ['negotiate', 'sign', 'none'];
 function srvPartyRow(p, i) {
@@ -23787,7 +25958,7 @@ function srvThreadsForShare(p, s) {
          contract with one outside party has one room */
       x.thread = x.thread.filter(m => !(m && m.partyId) || roomOf(m) === sc.partyId).map(m => { const { partyId, ...rest } = m; void partyId; return rest; });
     }
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:srvThreadsForShare', _);}
   return p;
 }
 function srvPartiesOnPayload(p, s) {
@@ -23802,7 +25973,7 @@ function srvPartiesOnPayload(p, s) {
     p.party = { id: mine ? mine.id : theirs[0].id, role: (mine && mine.role) || (p.party && p.party.role) || '',
       others: theirs.length - 1 };
     return p;
-  } catch (_) { return p; }
+  } catch (_) { hatiQuiet('server:srvPartiesOnPayload', _); return p; }
 }
 
 /* ============================================================
@@ -23851,7 +26022,7 @@ function srvDealStands(c) {
      between. Measured: the public page drew one party and said "A party asked
      about 9. Liability Cap" where the owner's tab said Highland. */
   let ourName = '';
-  try { ourName = ((getSetting('org') || {}).name) || ''; } catch (_) { ourName = ''; }
+  try { ourName = ((getSetting('org') || {}).name) || ''; } catch (_) { hatiQuiet('server:srvDealStands', _); ourName = ''; }
   const all = (srvContractParties(c) || []).map(p =>
     (p && p.side === 'ours' && !String(p.name || '').trim()) ? { ...p, name: ourName } : p);
   const parties = all.filter(p => p && p.name).map(p => ({
@@ -23936,7 +26107,7 @@ function signerRouteFor(contractId) {
   if (!contractId) return null;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return null;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return null; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:signerRouteFor (1)', _); return null; }
   const plan = (Array.isArray(c.signerPlan) ? c.signerPlan : [])
     .filter(s => s && s.id != null)
     .slice().sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -23946,7 +26117,7 @@ function signerRouteFor(contractId) {
     `SELECT signer_id, response FROM shares
       WHERE contract_id=? AND signer_id IS NOT NULL AND response IS NOT NULL AND revoked_at IS NULL`)
     .all(contractId)) {
-    try { if (JSON.parse(r.response).action === 'sign') responded.add(String(r.signer_id)); } catch (_) {}
+    try { if (JSON.parse(r.response).action === 'sign') responded.add(String(r.signer_id)); } catch (_) { hatiQuiet('server:signerRouteFor (2)', _);}
   }
   return { contract: c, plan, signedRow: s => !!s.signed || responded.has(String(s.id)) };
 }
@@ -23968,7 +26139,7 @@ function signingRouteOpen(contractId) {
   if (!contractId) return false;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return false;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return false; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:signingRouteOpen', _); return false; }
   /* BOTH SIDES, matching signingRouteOpen in js/approvals.js: an agreement is
      signed by two parties, and a route naming only one describes a document
      that executes with one signature on it. */
@@ -23980,7 +26151,7 @@ const contractIsExecuted = contractId => {
   if (!contractId) return false;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return false;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return false; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:contractIsExecuted', _); return false; }
   return c.status === 'Signed' || !!c.hash || !!(c.execution && c.execution.at);
 };
 /* Is it this signer's moment? Order-based rather than a special internal/
@@ -24004,7 +26175,7 @@ const srvSignerWas = (row, sentTo) => row ? JSON.stringify({ name: String(row.na
   email: String(row.email || sentTo || '').trim().toLowerCase() }) : null;
 function srvSignerStillNamed(s, row) {
   if (!s || !s.signer_was || !row) return true;   /* a link issued before this was kept: its id is the whole binding */
-  let was = null; try { was = JSON.parse(s.signer_was); } catch (_) { return true; }
+  let was = null; try { was = JSON.parse(s.signer_was); } catch (_) { hatiQuiet('server:srvSignerStillNamed', _); return true; }
   const fold = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
   /* a step that carries no address keeps the link that went to the typed one; one that gains the very address the link
      went to is still the same person (fresh eyes) */
@@ -24119,7 +26290,7 @@ function signerNoticesFor(contractId) {
          the sentence this file itself writes for exactly that case. */
       .map(n => ({ ...n, outbox: !n.sent && (n.provider === 'outbox'
         || (!n.provider && /in the outbox/i.test(String(n.detail || '')))) }));
-  } catch (_) { return []; }
+  } catch (_) { hatiQuiet('server:signerNoticesFor', _); return []; }
 }
 /* WHERE A COLLEAGUE'S POST GOES. The row is off the stored contract; the member
    record is the workspace's own answer and outranks it, because a route saved
@@ -24133,7 +26304,7 @@ function internalSignerRecipient(row) {
     if (row.memberId) u = db.prepare('SELECT * FROM users WHERE id=?').get(String(row.memberId));
     if (!u && row.email) u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?')
       .get(String(row.email).trim().toLowerCase());
-  } catch (_) { u = null; }
+  } catch (_) { hatiQuiet('server:internalSignerRecipient', _); u = null; }
   if (u && !srvMayAct(u)) return null;   // a Viewer signs nothing, so is never told it is their turn (Round A)
   if (u && /.+@.+\..+/.test(String(u.email || '')))
     return { email: u.email, name: row.name || u.name, lang: u.lang || null, from: 'member record' };
@@ -24239,7 +26410,7 @@ async function notifyInternalSignerTurn(req, contractId, opts = {}) {
       signer: row.name || null, email: to.email, addressFrom: to.from };
   } catch (e) {
     /* Whatever triggered this — a signature, a saved route — is already stored. */
-    return { ok: false, reason: 'error', detail: String((e && e.message) || e).slice(0, 200) };
+    return { ok: false, reason: 'error', detail: srvFailSaid('a signer notice', e).say };
   }
 }
 
@@ -24266,7 +26437,7 @@ async function releaseNextSignerLink(req, contractId) {
     const stepNow = Math.min(...open.map(srvSignStep));
     const due = open.filter(s => srvSignStep(s) === stepNow);
     for (const next of due) await releaseOneSignerLink(req, contractId, rt, next);
-  } catch (_) { /* the signature that triggered this is safe regardless */ }
+  } catch (_) { hatiQuiet('server:releaseNextSignerLink', _); /* the signature that triggered this is safe regardless */ }
 }
 
 async function releaseOneSignerLink(req, contractId, rt, next) {
@@ -24288,9 +26459,9 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
     /* a link made earlier goes only while one person still signs for one side (f1365): the route may have moved since —
        held, and SAID on the signing card as not sent with the way forward (sent means sent) */
     if (srvSidesClashOf(srvStoredContract(contractId))) {
-      try { db.prepare('UPDATE shares SET send_error=? WHERE token=?').run('One person signs for one side only — fix the signing route, then send again.', ns.token); } catch (_) {}
+      try { db.prepare('UPDATE shares SET send_error=? WHERE token=?').run('One person signs for one side only — fix the signing route, then send again.', ns.token); } catch (_) { hatiQuiet('server:releaseOneSignerLink (1)', _);}
       return; }
-    let p = {}; try { p = JSON.parse(ns.payload) || {}; } catch (_) {}
+    let p = {}; try { p = JSON.parse(ns.payload) || {}; } catch (_) { hatiQuiet('server:releaseOneSignerLink (2)', _);}
     const mail = signerTurnEmail({ signer: next, plan: rt.plan, payload: p,
       link: shareUrl(req, ns.token), expiresAt: ns.expires_at,
       /* ---- THE COUNTERPARTY'S EMAIL FOLLOWS THE SENDER'S LANGUAGE ----
@@ -24304,7 +26475,7 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
     if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), ns.token);
     else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
       .run(String(r.detail || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), ns.token);
-  } catch (_) { /* the signature that triggered this is safe regardless */ }
+  } catch (_) { hatiQuiet('server:releaseOneSignerLink (3)', _); /* the signature that triggered this is safe regardless */ }
 }
 
 /* ============================================================
@@ -24452,7 +26623,7 @@ function srvSidesClashOf(stored) {
   const same = (a, b) => (!!a.email && !!b.email) ? norm(a.email) === norm(b.email) : (!ph(a.name) && norm(a.name) === norm(b.name));
   const both = theirs.find(t => ours.some(o => same(o, t)));
   if (both) return { kind: 'person', who: String(both.name) };
-  let users = []; try { users = db.prepare('SELECT name, email FROM users').all(); } catch (_) { users = []; }
+  let users = []; try { users = db.prepare('SELECT name, email FROM users').all(); } catch (_) { hatiQuiet('server:srvSidesClashOf', _); users = []; }
   const member = theirs.find(t => users.some(u => same(u, t)));
   if (member) return { kind: 'member', who: String(member.name) };
   const us = norm(stored.party || ((getSetting('org') || {}).name) || '');
@@ -24463,7 +26634,7 @@ function srvOurSideAddressOf(stored, email) {
   const e = String(email || '').trim().toLowerCase();
   if (!/.+@.+\..+/.test(e)) return null;
   let u = null;
-  try { u = db.prepare('SELECT name, email FROM users WHERE LOWER(TRIM(email))=?').get(e); } catch (_) { u = null; }
+  try { u = db.prepare('SELECT name, email FROM users WHERE LOWER(TRIM(email))=?').get(e); } catch (_) { hatiQuiet('server:srvOurSideAddressOf', _); u = null; }
   if (u) return String(u.name || u.email || e);
   const plan = Array.isArray(stored && stored.signerPlan) ? stored.signerPlan : [];
   const s = plan.find(x => x && x.party !== 'counterparty' && String(x.email || '').trim().toLowerCase() === e);
@@ -24607,7 +26778,7 @@ function srvShareEnvelope(payload, stored) {
   out.contract = c;
   return out;
 }
-app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
+app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShareContract), async (req, res) => {
   const { payload, recipient, channel, message, expiryDays, durable, purpose, subject } = req.body || {};
   if (!payload || payload.kind !== 'hati-share') return res.status(400).json({ error: 'Invalid share payload' });
   const shareId = (payload.contract && payload.contract.id) || null;
@@ -24652,7 +26823,7 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
      thing under suspicion. */
   const rvRow = shareId ? db.prepare('SELECT json FROM contracts WHERE id=?').get(shareId) : null;
   let rvStored = null;
-  if (rvRow) { try { rvStored = JSON.parse(rvRow.json); } catch (_) { rvStored = null; } }
+  if (rvRow) { try { rvStored = JSON.parse(rvRow.json); } catch (_) { hatiQuiet('server:POST /api/shares (1)', _); rvStored = null; } }
   /* The body may state it; the payload the reader will actually be served
      always does. They are the same value, and the payload is the one the page
      obeys, so it is the one that wins here — a row that disagreed with the
@@ -24773,7 +26944,7 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
      executed contract is exempt for the reason the check above gives. */
   if (purp === 'sign' && !contractIsExecuted(shareId)) {
     const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(shareId);
-    let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { stored = null; }
+    let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:POST /api/shares (2)', _); stored = null; }
     const held = stored ? srvSignApprovalRefusal(stored) : null;
     if (held) return res.status(409).json({ error: held, signApproval: true });
     /* AND THE APPROVAL RULES (27 Sep 2026): a signing link would let the other
@@ -25076,7 +27247,7 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
         cj.audit = trail.concat([trailLine]);
         db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), shareId);
       }
-    } catch (_) { trailLine = null; /* the share is made; a missing line must never fail the send */ }
+    } catch (_) { hatiQuiet('server:POST /api/shares (3)', _); trailLine = null; /* the share is made; a missing line must never fail the send */ }
   }
   res.json({ ok: true, token, link, expiresAt: expires, channel: ch, durable: !!isDurable,
     signerId: signerId || undefined, heldForTurn: signerId ? heldForTurn : undefined,
@@ -25160,7 +27331,7 @@ function shareStateResolved(s, cache) {
     try {
       const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
       full = row ? (JSON.parse(row.json) || null) : null;
-    } catch (_) { full = null; }
+    } catch (_) { hatiQuiet('server:shareStateResolved (1)', _); full = null; }
     if (cache) cache.set(s.contract_id, full);
   }
   if (!full) return st;
@@ -25172,7 +27343,7 @@ function shareStateResolved(s, cache) {
   const rounds = full.rounds || [];
   // the round this response created carries the response's own timestamp
   let mine = null;
-  try { const r = JSON.parse(s.response); mine = rounds.find(x => x.at === r.at) || null; } catch (_) {}
+  try { const r = JSON.parse(s.response); mine = rounds.find(x => x.at === r.at) || null; } catch (_) { hatiQuiet('server:shareStateResolved (2)', _);}
   if (mine && mine.status === 'open') return st;
   /* THE OTHER HALF OF THE NEGOTIATION, which this could not see at all.
 
@@ -25252,7 +27423,7 @@ function shareHandoverFact(contractId) {
   if (!contractId) return null;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return null;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return null; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:shareHandoverFact', _); return null; }
   const ho = handoverOf(c);
   if (ho) return { at: ho.at, fileName: (ho.file && ho.file.name) || '', live: handoverActive(c) };
   const past = Array.isArray(c.handoverHistory) ? c.handoverHistory : [];
@@ -25351,12 +27522,12 @@ function srvLinkOpenAsks(c) {
 }
 function srvSignOpenAsks(s) {
   if (!s || !s.contract_id) return [];
-  let p = null; try { p = JSON.parse(s.payload); } catch (_) { p = null; }
+  let p = null; try { p = JSON.parse(s.payload); } catch (_) { hatiQuiet('server:srvSignOpenAsks (1)', _); p = null; }
   const sent = new Set(((p && p.contract && Array.isArray(p.contract.changes)) ? p.contract.changes : [])
     .filter(Boolean).map(x => String(x.id)));
   if (!sent.size) return [];
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:srvSignOpenAsks (2)', _); c = null; }
   if (!c) return [];
   return srvDsLive(c).filter(x => x && x.status === 'pending' && x.authorSide === 'owner' && sent.has(String(x.id)));
 }
@@ -25364,7 +27535,7 @@ function shareLiveSignatures(s, lastR) {
   if (!s || !s.contract_id) return null;
   if ((s.purpose || '') !== 'sign' && !shareRetiredBySigning(s)) return null;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:shareLiveSignatures (1)', _); c = null; }
   if (!c) return null;
   const parties = srvContractParties(c);
   const ours = parties.find(p => p.side === 'ours');
@@ -25381,7 +27552,7 @@ function shareLiveSignatures(s, lastR) {
       verified: x.verified !== false };
   });
   if (lastR && lastR.applied !== 1 && lastR.applied !== true) {
-    let r = null; try { r = JSON.parse(lastR.response); } catch (_) { r = null; }
+    let r = null; try { r = JSON.parse(lastR.response); } catch (_) { hatiQuiet('server:shareLiveSignatures (2)', _); r = null; }
     if (r && r.action === 'sign' && !out.some(x => x.side === 'theirs' && x.name === r.name && x.at === r.at)) {
       let partyId = null;
       if (s.signer_id) {
@@ -25402,7 +27573,7 @@ function contractExecution(contractId) {
   if (!contractId) return null;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return null;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return null; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:contractExecution', _); return null; }
   const at = (c.execution && c.execution.at) || null;
   if (!(c.status === 'Signed' || c.hash || at)) return null;
   /* WHEN, and nothing else. This is served on a public no-login endpoint, so
@@ -25532,14 +27703,14 @@ const LINK_ASKS_MAX = 10;
 const rlLinkAsk = rateLimit('linkask', 5, 15 * 60 * 1000, { message: 'Too many requests. Try again in a few minutes.' });
 function shareLinkAsked(s) {
   try { const row = s && s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(String(s.contract_id)) : null;
-    const c = row ? JSON.parse(row.json) || {} : {}; return (Array.isArray(c.linkAsks) ? c.linkAsks : []).some(a => a && a.token === s.token); } catch (_) { return false; }
+    const c = row ? JSON.parse(row.json) || {} : {}; return (Array.isArray(c.linkAsks) ? c.linkAsks : []).some(a => a && a.token === s.token); } catch (_) { hatiQuiet('server:shareLinkAsked', _); return false; }
 }
 app.post('/api/shares/:token/ask-new', rlLinkAsk, async (req, res) => {
   const s = db.prepare('SELECT * FROM shares WHERE token=?').get(req.params.token);
   if (!s || s.revoked_at || !shareExpired(s) || !s.contract_id) return res.status(404).json({ error: 'This link cannot ask for a new one.' });
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(s.contract_id));
   if (!row) return res.status(404).json({ error: 'This link cannot ask for a new one.' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/shares/:token/ask-new', _); return res.status(409).json({ error: 'Not readable' }); }
   const asks = Array.isArray(c.linkAsks) ? c.linkAsks.filter(a => a && typeof a === 'object') : [];
   if (asks.some(a => a.token === s.token)) return res.json({ ok: true, already: true });
   const at = now(), who = String(s.recipient_name || s.recipient_email || '').slice(0, 120);
@@ -25562,7 +27733,7 @@ function shareGoneWho(s) {
     const p = JSON.parse((s && s.payload) || 'null') || {};
     return { contractName: String((p.contract && p.contract.name) || '').slice(0, 200),
       sender: String(p.sharedBy || '').slice(0, 120), org: String(p.org || '').slice(0, 160) };
-  } catch (_) { return {}; }
+  } catch (_) { hatiQuiet('server:shareGoneWho', _); return {}; }
 }
 app.get('/api/shares/:token', (req, res) => {                // public: counterparty portal
   /* every answer says whether the company shows people outside the new look (round 8): a boolean, nothing else */
@@ -25597,7 +27768,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
       /* With email off the code waits in the sender's outbox, so the page
          says who to ask (8 Oct 2026): whether mail goes, and the sender's
          name — nothing else about the deal. */
-      emailConfigured: EMAIL_ON(), sharedBy: (() => { try { return String((JSON.parse(s.payload) || {}).sharedBy || '').slice(0, 120); } catch (_) { return ''; } })() });
+      emailConfigured: EMAIL_ON(), sharedBy: (() => { try { return String((JSON.parse(s.payload) || {}).sharedBy || '').slice(0, 120); } catch (_) { hatiQuiet('server:GET /api/shares/:token (1)', _); return ''; } })() });
   /* WP-1.6: a derived view link dies with its parent — checked live, on every
      open, because a cascade WRITE at revoke time would miss a parent that
      merely expired. A derived ticket is strictly weaker than its source, and
@@ -25629,7 +27800,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
     if (turn.reason === 'already-signed')
       return res.status(410).json({ error: 'This signing step has already been completed — nothing on this link is left to do.', gone: 'revoked', ...shareGoneWho(s) });
     if (turn.reason === 'awaiting') {
-      let p = null; try { p = JSON.parse(s.payload); } catch (_) {}
+      let p = null; try { p = JSON.parse(s.payload); } catch (_) { hatiQuiet('server:GET /api/shares/:token (2)', _);}
       const w = turn.waitingOn;
       return res.json({ dormant: {
         /* An internal holdup is named as the organisation's, not as a
@@ -25675,7 +27846,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
       db.prepare('UPDATE shares SET first_opened_at=? WHERE token=?').run(at, s.token);
       s.first_opened_at = at;   /* this very answer says it was opened (their History's "Opened the link") */
     }
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:GET /api/shares/:token (3)', _);}
   /* A durable link is never superseded — it IS the current copy, refreshed in
      place — and answering it once does not shut it: the next round comes back
      through the same link. What it does report is the last answer this reader
@@ -25690,8 +27861,8 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
      link expired, was it withdrawn) were already answered above, which is why
      this sits here rather than at the top of the route. */
   if (shareIsViewOnly(s)){
-    let vp = null; try { vp = viewerPayload(JSON.parse(s.payload), s); } catch (_) {}
-    if (!vp) return res.status(500).json({ error: 'This link’s copy could not be read' });
+    let vp = null, vpErr = null; try { vp = viewerPayload(JSON.parse(s.payload), s); } catch (e) { vpErr = e; }
+    if (!vp) return srvFailReply(req, res, 500, 'This link’s copy could not be read', vpErr || 'the link payload read as empty');
     return res.json({ payload: vp, viewOnly: true, purpose: 'view',
       executed: contractExecution(s.contract_id),
       share: { recipientName: s.recipient_name || '', expiresAt: s.expires_at || null } });
@@ -25703,8 +27874,8 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
      an adviser's copy as an allow-list; this is the wall behind it, and it
      also narrows every adviser link stored before that. */
   if (shareIsAdvice(s)){
-    let ap = null; try { ap = advicePayload(JSON.parse(s.payload)); } catch (_) {}
-    if (!ap) return res.status(500).json({ error: 'This link’s copy could not be read' });
+    let ap = null, apErr = null; try { ap = advicePayload(JSON.parse(s.payload)); } catch (e) { apErr = e; }
+    if (!ap) return srvFailReply(req, res, 500, 'This link’s copy could not be read', apErr || 'the link payload read as empty');
     return res.json({ payload: ap, purpose: 'advise', durable: !!s.durable, lastResponse: null,
       messages: s.contract_id ? contractMessages(s.contract_id, { adviserToken: s.token }) : [],
       share: { recipientName: s.recipient_name || '', expiresAt: s.expires_at || null } });
@@ -25715,8 +27886,8 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
      assembling the full one. No executed state either — a history link is
      about what was argued, not about whether the paper is signed. */
   if (shareIsHistory(s)){
-    let hp = null; try { hp = historyPayload(JSON.parse(s.payload), s); } catch (_) {}
-    if (!hp) return res.status(500).json({ error: 'This link’s copy could not be read' });
+    let hp = null, hpErr = null; try { hp = historyPayload(JSON.parse(s.payload), s); } catch (e) { hpErr = e; }
+    if (!hp) return srvFailReply(req, res, 500, 'This link’s copy could not be read', hpErr || 'the link payload read as empty');
     return res.json({ payload: hp, historyOnly: true, purpose: 'history',
       share: { recipientName: s.recipient_name || '', expiresAt: s.expires_at || null } });
   }
@@ -25750,7 +27921,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
     lastResponse = { action: r.action, at: lastR.at, name: r.name,
       title: r.title ? String(r.title).slice(0, 120) : null,
       verified: r.action === 'sign' ? !!(r.verify || r.verified === true) : null,
-      applied: lastR.applied == null ? null : (lastR.applied === 1 || lastR.applied === 2) }; } catch (_) {} }   // 2: filed by the server (D4)
+      applied: lastR.applied == null ? null : (lastR.applied === 1 || lastR.applied === 2) }; } catch (_) { hatiQuiet('server:GET /api/shares/:token (4)', _);} }   // 2: filed by the server (D4)
   res.json({
     payload: srvThreadsForShare(srvPartiesOnPayload(JSON.parse(s.payload), s), s),
     // whether this server can send a verification code at all — the portal
@@ -25861,7 +28032,7 @@ function shareSuperseded(s) {
   const retired = shareRetiredBySigning(s);
   if (retired) return retired;
   let mine = '';
-  try { mine = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) {}
+  try { mine = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) { hatiQuiet('server:shareSuperseded (1)', _);}
   if (!mine.trim()) return null;        // nothing recorded to compare — do not guess at it
   const rows = db.prepare(
     `SELECT payload, created_at FROM shares
@@ -25869,7 +28040,7 @@ function shareSuperseded(s) {
       ORDER BY created_at DESC LIMIT 12`).all(s.contract_id, s.token, s.created_at);
   for (const r of rows) {
     let t = '';
-    try { t = String((JSON.parse(r.payload).contract || {}).docText || ''); } catch (_) {}
+    try { t = String((JSON.parse(r.payload).contract || {}).docText || ''); } catch (_) { hatiQuiet('server:shareSuperseded (2)', _);}
     if (t.trim() && !sameWording(t, mine)) return { at: r.created_at };
   }
   return null;
@@ -25953,7 +28124,7 @@ function shareFate(s) {
 const shareAnswersBack = s => !!s && sharePurposeOf(s) === 'negotiate' && shareFate(s).how === 'open';
 const reachUserName = id => {
   if (!id) return '';
-  try { const u = db.prepare('SELECT name FROM users WHERE id=?').get(id); return (u && u.name) || ''; } catch (_) { return ''; }
+  try { const u = db.prepare('SELECT name FROM users WHERE id=?').get(id); return (u && u.name) || ''; } catch (_) { hatiQuiet('server:reachUserName', _); return ''; }
 };
 const reachWho = s => ({ to: String((s && (s.recipient_name || s.recipient_email)) || ''),
   email: String((s && s.recipient_email) || '') });
@@ -26038,7 +28209,7 @@ function srvReach(c, opts = {}) {
      working is named here, and the agent lists it. A party that was never
      sent a copy is the send screen's business, not a stuck link. */
   let negParties = [];
-  try { negParties = srvPartiesNegotiating(c); } catch (_) { negParties = []; }
+  try { negParties = srvPartiesNegotiating(c); } catch (_) { hatiQuiet('server:srvReach (1)', _); negParties = []; }
   if (out.reply === 'live' && negParties.length > 1) {
     const stuckP = [];
     for (const p of negParties) {
@@ -26075,7 +28246,7 @@ function srvReach(c, opts = {}) {
     const stuck = [];
     if (signs.length) for (const row of theirs) {
       let turn = null;
-      try { turn = signerTurn(c.id, row.id); } catch (_) { turn = null; }
+      try { turn = signerTurn(c.id, row.id); } catch (_) { hatiQuiet('server:srvReach (2)', _); turn = null; }
       if (!turn || !turn.ok) continue;
       const mail = String(row.email || '').trim().toLowerCase();
       const mine = signs.filter(s => String(s.signer_id || '') === String(row.id)
@@ -26123,12 +28294,12 @@ function srvReachForRows(rows) {
     by.get(k).push(s);
   }
   for (const c of want) {
-    try { c._reach = srvReach(c, { rows: by.get(String(c.id)) || [] }); } catch (_) {}
+    try { c._reach = srvReach(c, { rows: by.get(String(c.id)) || [] }); } catch (_) { hatiQuiet('server:srvReachForRows', _);}
   }
 }
 /* One contract, off the stored record — what a send's answer carries back. */
 function srvReachOf(contractId) {
-  try { const c = srvStoredContract(contractId); return c ? srvReach(c) : null; } catch (_) { return null; }
+  try { const c = srvStoredContract(contractId); return c ? srvReach(c) : null; } catch (_) { hatiQuiet('server:srvReachOf', _); return null; }
 }
 
 /* A durable link is refreshed in place, so its earlier copies are not other
@@ -26137,7 +28308,7 @@ function srvReachOf(contractId) {
    what they are looking at now. Same rule as priorCopySeenBy, different store. */
 function priorCopyOfDurable(s) {
   let mine = '';
-  try { mine = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) {}
+  try { mine = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) { hatiQuiet('server:priorCopyOfDurable', _);}
   const rows = db.prepare(
     `SELECT at, doc_text, opened_at FROM share_payload_history
       WHERE token=? AND opened_at IS NOT NULL ORDER BY id DESC LIMIT 12`).all(s.token);
@@ -26169,7 +28340,7 @@ function priorCopySeenBy(s) {
       : String(r.recipient_name || '').toLowerCase() === name;
     if (!sameReader) continue;
     let text = '';
-    try { text = String((JSON.parse(r.payload).contract || {}).docText || ''); } catch (_) {}
+    try { text = String((JSON.parse(r.payload).contract || {}).docText || ''); } catch (_) { hatiQuiet('server:priorCopySeenBy', _);}
     if (!text.trim()) continue;   // sent before the wording was recorded — nothing to compare
     return { at: r.created_at, openedAt: r.first_opened_at, text };
   }
@@ -26277,7 +28448,7 @@ function srvKeepNoteReactions(prev, next) {
     if (r) m.reactions = r; else delete m.reactions;
   }
 }
-const msgMetaRead = s => { if (!s) return null; try { return msgMeta(JSON.parse(s), true); } catch (_) { return null; } };
+const msgMetaRead = s => { if (!s) return null; try { return msgMeta(JSON.parse(s), true); } catch (_) { hatiQuiet('server:msgMetaRead', _); return null; } };
 /* ---- A NOTE IS ITS WRITER'S, AND ONCE IT HAS GONE IT IS NOBODY'S (Deep Check R15-1, 30 Nov 2026) ----
    The page's own walls (negoEditNote, negoDeleteNote: "your own words only … an admin gets no exception"; "a note that
    has gone is not yours any more") asked as a DIFFERENCE against the stored record, so a save cannot do what the page
@@ -26305,7 +28476,7 @@ function srvNoteWordsRefusal(prev, next, user) {
   const onChannel = m => {
     if (!m || !m.id) return false;
     if (!chanIds) { chanIds = new Set(); try { for (const r of db.prepare('SELECT side, meta FROM share_messages WHERE contract_id=?').all(String(prev.id || next.id || ''))) {
-      const id = r.side === 'owner' ? (msgMetaRead(r.meta) || {}).id : null; if (id) chanIds.add(String(id)); } } catch (_) {} }
+      const id = r.side === 'owner' ? (msgMetaRead(r.meta) || {}).id : null; if (id) chanIds.add(String(id)); } } catch (_) { hatiQuiet('server:onChannel', _);} }
     return chanIds.has(String(m.id));
   };
   const said = m => `“${String((m && m.text) || '').replace(/\s+/g, ' ').trim().slice(0, 60)}”`;
@@ -26329,7 +28500,7 @@ function srvNoteWordsRefusal(prev, next, user) {
     for (const m of (Array.isArray(list) ? list : [])) {
       if (!m || typeof m !== 'object' || was.has(srvNoteKey(m)) || (m.side || 'owner') !== 'owner') continue;
       /* another member's id, or (with no id) another member's name: a colleague's name is never borrowed */
-      const otherMember = () => { try { return !!db.prepare('SELECT 1 FROM users WHERE lower(name)=lower(?) AND id<>?').get(String(m.who || '').trim(), String((user && user.id) || '')); } catch (_) { return false; } };
+      const otherMember = () => { try { return !!db.prepare('SELECT 1 FROM users WHERE lower(name)=lower(?) AND id<>?').get(String(m.who || '').trim(), String((user && user.id) || '')); } catch (_) { hatiQuiet('server:otherMember', _); return false; } };
       if ((m.byId && String(m.byId) !== String(user && user.id)) || (!m.byId && m.who && !srvNoteAuthoredBy(m, user) && otherMember()))
         return `A new note is filed in your own name, not ${m.who || 'a colleague'}'s.`;
     }
@@ -26372,7 +28543,7 @@ function srvMsgScope(contractId, shareRow) {
   if (!contractId) return none;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return none;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return none; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:srvMsgScope', _); return none; }
   const list = srvContractParties(c).filter(p => p.side !== 'ours');
   const first = list.length ? String(list[0].id) : '';
   const p = srvPartyOfShare(c, shareRow);
@@ -26388,7 +28559,7 @@ function srvPartyIdOn(contractId, want) {
   if (!contractId || !id) return null;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return null;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return null; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:srvPartyIdOn', _); return null; }
   const hit = srvContractParties(c).filter(p => p.side !== 'ours').find(p => String(p.id) === id);
   return hit ? String(hit.id) : null;
 }
@@ -26481,20 +28652,21 @@ function liveOpen(req, res, conn) {
   conn.id = id; conn.res = res;
   LIVE_CONNS.set(id, conn);
   liveSend(conn, 'hello', { sid: id });
-  const ka = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch (_) {} }, LIVE_KEEPALIVE_MS);
+  const ka = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch (_) { hatiQuiet('server:liveOpen', _);} }, LIVE_KEEPALIVE_MS);
   if (typeof ka.unref === 'function') ka.unref();
   req.on('close', () => { clearInterval(ka); LIVE_CONNS.delete(id); });
 }
-function liveSend(conn, event, data) { try { conn.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch (_) {} }
+function liveSend(conn, event, data) { try { conn.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch (_) { hatiQuiet('server:liveSend', _);} }
 function liveUserMay(conn, cid) {
   if (!conn || conn.kind !== 'user' || !conn.user) return false;
-  const s = db.prepare('SELECT expires_at FROM sessions WHERE token=?').get(conn.token);
-  if (!s || (s.expires_at && Date.parse(s.expires_at) < Date.now())) return false;
+  /* the stream asks the one session rule (E1): expired or idle, it hears nothing more */
+  const s = db.prepare('SELECT expires_at, last_seen, created_at FROM sessions WHERE token=?').get(conn.token);
+  if (!s || sessionDead(s)) return false;
   /* WHO THEY ARE NOW, not as the stream opened (Deep Check round 15, fresh eyes FE15-4): a role or access changed
      while the tab stayed open is asked at every ping, as every request asks it */
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(conn.user.id);
   if (!u) return false;
-  try { return idInScope(folderScopeFor(u), cid); } catch (_) { return false; }
+  try { return idInScope(folderScopeFor(u), cid); } catch (_) { hatiQuiet('server:liveUserMay', _); return false; }
 }
 /* a link's stream hears only while the link still opens (FE15-5): withdrawn or run out, it hears nothing more */
 function liveShareMay(conn) {
@@ -26565,7 +28737,7 @@ app.post('/api/shares/:token/messages', rlShare, (req, res) => {
     partyId: scope ? scope.partyId : null,
     author, topic: b.topic, topicLabel: b.topicLabel, body: b.body.trim(), meta: b.meta });
   if (!team) notifyMessage(s, m);
-  try { livePing(s.contract_id, team ? 'team:' + String(m.partyId || '') : liveRoomOfRow(s.contract_id, m), 'note'); } catch (_) {}
+  try { livePing(s.contract_id, team ? 'team:' + String(m.partyId || '') : liveRoomOfRow(s.contract_id, m), 'note'); } catch (_) { hatiQuiet('server:POST /api/shares/:token/messages', _);}
   res.json({ ok: true, message: m,
     messages: contractMessages(s.contract_id, adviser ? { adviserToken: s.token } : srvMsgScope(s.contract_id, s)) });
 });
@@ -26585,7 +28757,7 @@ function srvDutyViewOf(c, s) {
   const p = srvPartyOfShare(c, s);
   const theirs = p && list.length && String(p.id) !== String(list[0].id) ? 'theirs:' + String(p.id).slice(0, 40) : 'theirs';
   let sent = new Set();
-  try { const pl = JSON.parse(s.payload); sent = new Set(((pl && pl.contract && Array.isArray(pl.contract.changes)) ? pl.contract.changes : []).filter(Boolean).map(x => String(x.id))); } catch (_) {}
+  try { const pl = JSON.parse(s.payload); sent = new Set(((pl && pl.contract && Array.isArray(pl.contract.changes)) ? pl.contract.changes : []).filter(Boolean).map(x => String(x.id))); } catch (_) { hatiQuiet('server:srvDutyViewOf', _);}
   return { theirs: DUTY_THEIRS_RE.test(theirs) ? theirs : 'theirs', sent };
 }
 function srvDutiesForShare(s) {
@@ -26604,7 +28776,7 @@ app.post('/api/shares/:token/duties', rlShare, (req, res) => {
   if (!s.contract_id) return res.status(409).json({ error: 'This link carries no contract to answer on' });
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
   if (!row) return res.status(410).json({ error: 'This contract is no longer available' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/shares/:token/duties', _); return res.status(409).json({ error: 'Contract not readable' }); }
   const key = String(b.key || ''), answer = String(b.answer || '');
   if (!DUTY_KEY_RE.test(key) || !['yes', 'no', 'clear'].includes(answer)) return res.status(400).json({ error: 'That answer could not be read.' });
   const who = String(s.recipient_name || '').trim().slice(0, 120) || 'The other side';
@@ -26685,7 +28857,7 @@ app.post('/api/contracts/:id/messages', auth, editor, async (req, res) => {
     partyId: srvPartyIdOn(req.params.id, b.partyId),
     topic: b.topic, topicLabel: b.topicLabel, body: b.body.trim(), meta: b.meta });
   const sent = await notifyCounterpartyMessage(req.params.id, m);
-  try { livePing(req.params.id, liveRoomOfRow(req.params.id, m), 'note'); } catch (_) {}
+  try { livePing(req.params.id, liveRoomOfRow(req.params.id, m), 'note'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/messages', _);}
   res.json({ ok: true, message: m, messages: contractMessages(req.params.id, { adviser: true }),
     emailSent: sent.sent, emailConfigured: EMAIL_ON(), to: sent.to || null });
 });
@@ -26695,7 +28867,7 @@ app.patch('/api/contracts/:id/messages/:mid', auth, editor, (req, res) => {
   const b = req.body || {};
   const m = setMessageDone(req.params.id, req.params.mid, b.done !== false, req.user.name);
   if (!m) return res.status(404).json({ error: 'Message not found' });
-  try { livePing(req.params.id, liveRoomOfRow(req.params.id, m), 'done'); } catch (_) {}
+  try { livePing(req.params.id, liveRoomOfRow(req.params.id, m), 'done'); } catch (_) { hatiQuiet('server:PATCH /api/contracts/:id/messages/:mid', _);}
   res.json({ ok: true, message: m, messages: contractMessages(req.params.id, { adviser: true }) });
 });
 /* ---- A LIKE, FROM OUR SEAT (live notes A) ----
@@ -26726,7 +28898,7 @@ app.post('/api/contracts/:id/notes/react', auth, editor, (req, res) => {
      note's id, so the page sends that id as the key; a key that is not one of our notes is looked for on the channel */
   let chanId = (b.channelId != null && b.channelId !== '') ? b.channelId : null;
   if (chanId == null && b.key) {
-    const ours = (() => { const r0 = db.prepare('SELECT json FROM contracts WHERE id=?').get(req.params.id); try { return r0 ? srvNotesOf(JSON.parse(r0.json) || {}) : []; } catch (_) { return []; } })();
+    const ours = (() => { const r0 = db.prepare('SELECT json FROM contracts WHERE id=?').get(req.params.id); try { return r0 ? srvNotesOf(JSON.parse(r0.json) || {}) : []; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/notes/react (1)', _); return []; } })();
     if (!ours.some(x => String(x.m.id || '') === String(b.key))) {
       const r1 = db.prepare('SELECT id, meta, side FROM share_messages WHERE contract_id=?').all(req.params.id)
         .find(r => r.side !== MSG_SIDE_THEIR_TEAM && r.side !== MSG_SIDE_ADVISER && String((msgMetaRead(r.meta) || {}).id || '') === String(b.key));
@@ -26741,12 +28913,12 @@ app.post('/api/contracts/:id/notes/react', auth, editor, (req, res) => {
     if (rx) meta.reactions = rx; else delete meta.reactions;
     const clean = msgMeta(meta, true);
     db.prepare('UPDATE share_messages SET meta=? WHERE id=?').run(clean ? JSON.stringify(clean) : null, row.id);
-    try { livePing(req.params.id, liveRoomOfRow(req.params.id, row), 'like'); } catch (_) {}
+    try { livePing(req.params.id, liveRoomOfRow(req.params.id, row), 'like'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/notes/react (2)', _);}
     return res.json({ ok: true, reactions: rx || {}, messages: contractMessages(req.params.id, { adviser: true }) });
   }
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/notes/react (3)', _); return res.status(409).json({ error: 'Contract not readable' }); }
   const key = String(b.key || '');
   const hit = key ? srvNotesOf(c).find(x => String(x.m.id || '') === key) : null;
   if (!hit) return res.status(404).json({ error: 'Note not found' });
@@ -26755,7 +28927,7 @@ app.post('/api/contracts/:id/notes/react', auth, editor, (req, res) => {
   db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(c), req.params.id);
   /* the wall: only a note that crossed carries its likes onto the channel */
   if (hit.m.visibility === 'shared') mirror(req.params.id, key, rx);
-  try { livePing(req.params.id, hit.m.visibility === 'shared' ? liveRoomOfRow(req.params.id, { party_id: hit.m.partyId }) : 'internal', 'like'); } catch (_) {}
+  try { livePing(req.params.id, hit.m.visibility === 'shared' ? liveRoomOfRow(req.params.id, { party_id: hit.m.partyId }) : 'internal', 'like'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/notes/react (4)', _);}
   res.json({ ok: true, reactions: rx || {} });
 });
 /* ---- LIVE NOTES B: THE STREAMS, THE BEATS, THE READ STAMP, THEIR LIKE ---- */
@@ -26820,7 +28992,7 @@ app.post('/api/shares/:token/read', rlShareLive, (req, res) => {
     db.prepare('UPDATE share_messages SET meta=? WHERE id=?').run(clean ? JSON.stringify(clean) : null, row.id);
     n++;
   }
-  if (n) try { livePing(s.contract_id, 'p:' + sc.partyId, 'read'); } catch (_) {}
+  if (n) try { livePing(s.contract_id, 'p:' + sc.partyId, 'read'); } catch (_) { hatiQuiet('server:POST /api/shares/:token/read', _);}
   res.json({ ok: true, stamped: n });
 });
 /* THEIR LIKE: on a message of their own room, the six faces, pressed again to take back — the link's own key */
@@ -26838,7 +29010,7 @@ app.post('/api/shares/:token/messages/:mid/react', rlShareLive, (req, res) => {
   if (rx) meta.reactions = rx; else delete meta.reactions;
   const clean = msgMeta(meta, true);
   db.prepare('UPDATE share_messages SET meta=? WHERE id=?').run(clean ? JSON.stringify(clean) : null, row.id);
-  try { livePing(s.contract_id, 'p:' + sc.partyId, 'like'); } catch (_) {}
+  try { livePing(s.contract_id, 'p:' + sc.partyId, 'like'); } catch (_) { hatiQuiet('server:POST /api/shares/:token/messages/:mid/react', _);}
   res.json({ ok: true, me: who, reactions: rx || {}, messages: contractMessages(s.contract_id, sc) });
 });
 /* Done, from theirs: the same checks as their post, on the same link. */
@@ -26853,7 +29025,7 @@ app.patch('/api/shares/:token/messages/:mid', rlShare, (req, res) => {
   const by = String(b.author || s.recipient_name || 'Counterparty').trim();
   const m = setMessageDone(s.contract_id, req.params.mid, b.done !== false, by, shareIsAdvice(s) ? { adviserToken: s.token } : srvMsgScope(s.contract_id, s));
   if (!m) return res.status(404).json({ error: 'Message not found' });
-  try { livePing(s.contract_id, liveRoomOfRow(s.contract_id, m), 'done'); } catch (_) {}
+  try { livePing(s.contract_id, liveRoomOfRow(s.contract_id, m), 'done'); } catch (_) { hatiQuiet('server:PATCH /api/shares/:token/messages/:mid', _);}
   res.json({ ok: true, message: m, messages: contractMessages(s.contract_id, shareIsAdvice(s) ? { adviserToken: s.token } : srvMsgScope(s.contract_id, s)) });
 });
 
@@ -26891,7 +29063,7 @@ function srvTurnMovedLine(changes, notes) {
   const part = (n, one, many) => (n ? `${n} ${n === 1 ? one : many}` : '');
   return [part(changes, 'change', 'changes'), part(notes, 'note', 'notes')].filter(Boolean).join(' and ');
 }
-app.put('/api/shares/:token/payload', auth, editor, async (req, res) => {
+app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShare), async (req, res) => {
   const s = db.prepare('SELECT * FROM shares WHERE token=?').get(req.params.token);
   if (!s || (s.contract_id && !idInScope(folderScopeFor(req.user), s.contract_id)))
     return res.status(404).json({ error: 'Share not found' });
@@ -26981,7 +29153,7 @@ app.put('/api/shares/:token/payload', auth, editor, async (req, res) => {
     const no = srvLinkRefusal(req, linkStored, sharePurposeOf(s), { payload, contractId: s.contract_id });
     if (no && !silent) return res.status(no.status).json(no.body);
     let holds = [];
-    try { const was = JSON.parse(s.payload || '{}'); holds = (was && was.contract && Array.isArray(was.contract.changes)) ? was.contract.changes : []; } catch (_) { holds = []; }
+    try { const was = JSON.parse(s.payload || '{}'); holds = (was && was.contract && Array.isArray(was.contract.changes)) ? was.contract.changes : []; } catch (_) { hatiQuiet('server:PUT /api/shares/:token/payload (1)', _); holds = []; }
     /* A QUIET CATCH-UP CARRIES NO UNREAD WORDING EITHER (fresh-eyes check, 3 Dec 2026: `silent` stepped round the read
        gate): where the read gate would refuse a send, the catch-up still goes, as for a table refusal, without our asks
        they have not seen */
@@ -26991,7 +29163,7 @@ app.put('/api/shares/:token/payload', auth, editor, async (req, res) => {
   /* THE ROUND SEND KEEPS WHAT THE FIRST SEND KEEPS (R3-5): the one allow-list, never a shorter list of its own */
   { const env = srvShareEnvelope(payload, linkStored); for (const k of Object.keys(payload)) delete payload[k]; Object.assign(payload, env); }
   let oldText = '';
-  try { oldText = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) {}
+  try { oldText = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) { hatiQuiet('server:PUT /api/shares/:token/payload (2)', _);}
   if (!silent)
     db.prepare('INSERT INTO share_payload_history (token,at,doc_text,opened_at) VALUES (?,?,?,?)')
       .run(s.token, s.created_at, oldText || null, s.first_opened_at || null);
@@ -27171,7 +29343,7 @@ function srvShareExtend(s, daysAsked, who) {
         action: 'Shared', detail: `Link for ${s.recipient_name || s.recipient_email || 'the other side'} kept open until ${until.slice(0, 10)}` }]);
       db.prepare('UPDATE contracts SET json=?, updated_at=? WHERE id=?').run(JSON.stringify(cj), now(), s.contract_id);
     }
-  } catch (_) { /* the link is extended; a missing trail line must never undo it */ }
+  } catch (_) { hatiQuiet('server:srvShareExtend', _); /* the link is extended; a missing trail line must never undo it */ }
   return until;
 }
 
@@ -27192,7 +29364,7 @@ app.post('/api/shares/:token/resend', auth, editor, rlShareSend, async (req, res
   const link = shareUrl(req, s.token);
   let emailSent = false, emailError = null;
   if ((s.channel || 'link') === 'email' && s.recipient_email) {
-    let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) {}
+    let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) { hatiQuiet('server:POST /api/shares/:token/resend', _);}
     const cName = (p.contract && p.contract.name) || s.contract_id || 'a contract';
     const L = outsideLookOn() ? srvReminderMail(s, p, req.user.name, req.user.title || '', !s.first_opened_at) : null;
     const r = L ? await sendEmail(s.recipient_email, L.subject, L.body, `share resend: ${link}`, { replyTo: mailReplyFor(req, s), html: L.html })
@@ -27278,7 +29450,7 @@ function srvTrailAdd(contractId, who, action, detail) {
     cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([{ at: now(), user: who || 'System', action, detail }]);
     db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), String(contractId));
     return { action, detail };
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:srvTrailAdd', _); return null; }
 }
 
 // E5-T4: engagement timeline for a contract (owner side)
@@ -27358,7 +29530,7 @@ app.post('/api/shares/:token/otp', rlOtp, rlOtpToken, async (req, res) => {     
      (mailReportPublic); what crosses is that it did not arrive. */
   /* THE CODE SAYS WHAT IT IS FOR (owner, 8 Nov 2026: the opening code said "to sign this contract"): the code
      screen asks with { for: 'open' } where the link must prove its inbox before it opens; otherwise it signs. */
-  let otpP = {}; try { otpP = JSON.parse(s.payload) || {}; } catch (_) {}
+  let otpP = {}; try { otpP = JSON.parse(s.payload) || {}; } catch (_) { hatiQuiet('server:POST /api/shares/:token/otp', _);}
   const cm = codeMailOf({ code, open: (req.body || {}).for === 'open' && shareNeedsCode(s), minutes: 10,
     cName: srvMailCodeOf(s.contract_id).code ? shareMailNameOf(srvMailCodeOf(s.contract_id)) : ((otpP.contract && otpP.contract.name) || ''),
     sender: otpP.sharedBy || '', drawn: outsideLookOn() });
@@ -27424,7 +29596,7 @@ app.get('/api/shares/:token/handover-file', rlShare, (req, res) => {
   /* AND BEHIND THE SAME CODE THE CONTRACT ITSELF ASKS (GET /api/shares/:token): the file is every word of it */
   if (refuseIfCodeOwed(s, req, res)) return;
   const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:GET /api/shares/:token/handover-file', _); c = null; }
   const ho = c ? handoverOf(c) : null;
   const f = ho ? hoFileRow(ho.file && ho.file.fileId) : null;
   if (!f) return res.status(404).json({ error: 'There is no agreed Word file on this link.' });
@@ -27445,10 +29617,21 @@ app.get('/api/shares/:token/handover-file', rlShare, (req, res) => {
    the pad's own three words. The screens escape it as well: two walls. */
 const SIG_IMAGE_MAX = 600000;
 const SIG_IMAGE_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+/* E12: and its BYTES are that image (fileBytesCheck) — a program or a script labelled image/png is no signature */
 const sigImageOk = v => v == null || v === ''
-  || (typeof v === 'string' && v.length <= SIG_IMAGE_MAX && SIG_IMAGE_RE.test(v));
+  || (typeof v === 'string' && v.length <= SIG_IMAGE_MAX && SIG_IMAGE_RE.test(v)
+    && (d => !!d && fileBytesCheck(d.bytes, { mime: d.mime, allow: FILE_KINDS_IMAGE, max: SIG_IMAGE_MAX }).ok)(fileDataUrlBytes(v)));
 const SIG_FORMS = ['draw', 'type', 'upload'];
-app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: counterparty responds
+/* THE LINK BEFORE ITS FILES (Deep Check of round 2, Rule 12): a public door that carries files in its body asks
+   whether the link exists before a single byte is checked or sent to the virus scanner — a made-up token costs a
+   lookup, never a scan. The body's shape is checked just before this (SHAPE_BODY_READERS). The same answer as the
+   route's own for a link that is not there. */
+function shareTokenKnown(req, res, next) {
+  const t = String(req.params.token || '');
+  if (!t || !db.prepare('SELECT 1 FROM shares WHERE token=?').get(t)) return res.status(404).json({ error: 'Share link not found or expired' });
+  next();
+}
+app.post('/api/shares/:token/respond', rlShare, shareTokenKnown, inlineFilesGate(null), (req, res) => {   // public: counterparty responds
   const s = db.prepare('SELECT * FROM shares WHERE token=?').get(req.params.token);
   if (!s) return res.status(404).json({ error: 'Share link not found or expired' });
   if (refuseIfViewOnly(s, res)) return;
@@ -27505,7 +29688,7 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
      taken from the body. Our browser files an answer on getContract(response.id) and names its party by
      response.token, and a signature is dated by response.at: a page naming another contract, another link's token or
      its own date would otherwise answer on a deal it was never sent, as a party it is not, on a day it chose. */
-  { let pc = null; try { pc = (JSON.parse(s.payload) || {}).contract || null; } catch (_) { pc = null; }
+  { let pc = null; try { pc = (JSON.parse(s.payload) || {}).contract || null; } catch (_) { hatiQuiet('server:POST /api/shares/:token/respond (1)', _); pc = null; }
     r.id = String(s.contract_id || (pc && pc.id) || ''); r.token = s.token; r.at = now(); }
   /* ---- ONCE ANYBODY HAS SIGNED, THE LINK TAKES NO NEW WORDING AND NO DECISION (Deep Check R12, fresh eyes,
      30 Nov 2026) ---- the funnel refuses to file or decide a change once a signature stands (negoWordingFrozen) and
@@ -27514,7 +29697,7 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
      turned every one away in silence. Asked of the STORED contract; a restart of the signing lifts it. A signature, an
      acceptance, a decline and a withdrawal are not changes to the wording and stay open. */
   { const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
-    let st = null; try { st = row ? JSON.parse(row.json) : null; } catch (_) { st = null; }
+    let st = null; try { st = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:POST /api/shares/:token/respond (2)', _); st = null; }
     const many = x => Array.isArray(x) && x.length > 0;
     const moves = r.action === 'changes' || many(r.negoProposed) || many(r.negoDecisions)
       || (typeof r.proposedText === 'string' && r.proposedText.trim() !== '');
@@ -27575,7 +29758,7 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
       const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(s.contract_id));
       const j = row ? JSON.parse(row.json) : null;
       return !!(j && j.hold && j.hold.at);
-    } catch (_) { return false; } })();
+    } catch (_) { hatiQuiet('server:POST /api/shares/:token/respond (3)', _); return false; } })();
     if (held) return res.status(409).json({
       error: 'This contract has been put on hold while a dispute is dealt with, so it cannot be signed. The sender will be in touch when it is released.',
       heldFreeze: true });
@@ -27596,7 +29779,7 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
      the sender's fix, not theirs. */
   if (r.action === 'sign') {
     const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
-    let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { stored = null; }
+    let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:POST /api/shares/:token/respond (4)', _); stored = null; }
     /* a link minted before the value was owed (or before this rule): the same "not ready" (Deep Check R6-7, fresh eyes) */
     if (stored && srvValueOwed(stored)) {
       scRecordHeldSignature(s.contract_id, 'the contract\'s value is not filled in yet');
@@ -27607,7 +29790,7 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
        link's form (their autosave, POST …/template-values), the answers this signature carries, and either paper's
        fill-ins. They fill the boxes on the same page, so they are told which. */
     if (stored) {
-      let pk = null; try { pk = JSON.parse(s.payload); } catch (_) { pk = null; }
+      let pk = null; try { pk = JSON.parse(s.payload); } catch (_) { hatiQuiet('server:POST /api/shares/:token/respond (5)', _); pk = null; }
       const lk = (pk && pk.contract) || {};
       const tv = r.templateValues && typeof r.templateValues === 'object' && !Array.isArray(r.templateValues) ? r.templateValues : {};
       const owed = srvFormOwed(stored, { values: Object.assign({}, (lk.templateForm && lk.templateForm.values) || {}, tv), fills: lk.fills });
@@ -27634,7 +29817,7 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
      contract is not ready to be signed yet — never who has to approve it. */
   if (r.action === 'sign') {
     const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
-    let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { stored = null; }
+    let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:POST /api/shares/:token/respond (6)', _); stored = null; }
     /* The approval RULES too (27 Sep 2026), in the same neutral words: an open
        step is the sender's business. Asked only while signing has not begun. */
     if (stored && (srvSignApprovalRefusal(stored)
@@ -27767,7 +29950,7 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
       /* A bound link's next turn is announced by releaseNextSignerLink below;
          an unbound one's was announced by the owner's save, which no longer
          carries it — so it is announced here. */
-      if (out && out.ourTurn && !s.signer_id) notifyInternalSignerTurn(req, s.contract_id);
+      if (out && out.ourTurn && !s.signer_id) Promise.resolve(notifyInternalSignerTurn(req, s.contract_id)).catch(err => hatiQuiet('server:POST /api/shares/:token/respond (7)', err));
     }
     catch (e) { console.warn('[hati] filing a signature on the server failed: ' + (e && e.message)); }
   }
@@ -27783,7 +29966,7 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
      dormant link is waiting on. Fired from here — the moment the signature is
      STORED — so the route runs unattended whether or not the owner's browser
      ever opens. */
-  if (r.action === 'sign' && s.signer_id) releaseNextSignerLink(req, s.contract_id);
+  if (r.action === 'sign' && s.signer_id) Promise.resolve(releaseNextSignerLink(req, s.contract_id)).catch(err => hatiQuiet('server:POST /api/shares/:token/respond (8)', err));
   res.json({ ok: true });
 });
 
@@ -27838,7 +30021,7 @@ function responseIsWorthEmail(r) {
 function notifyShareResponse(s, r) {
   try {
     if (!responseIsWorthEmail(r)) return;
-    let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) {}
+    let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) { hatiQuiet('server:notifyShareResponse (1)', _);}
     const cName = (p.contract && p.contract.name) || s.contract_id || 'a contract';
     const who = r.name + (r.title ? `, ${r.title}` : '');
     /* Three subjects, because there are three events left. The "Decisions
@@ -27865,8 +30048,8 @@ function notifyShareResponse(s, r) {
           + `${(n || np) ? `\n\nThey ${answered} in the same step.` : ''}`
           + `\n\nNothing has been signed. Open the contract in HaTi and issue a signing link to take it forward.`;
     for (const to of shareOwnerEmails(s))
-      sendEmail(to, subject, `${detail}\n\nThe response has been recorded on the contract in HaTi.`, `share response: ${r.action}`);
-  } catch (_) {}
+      Promise.resolve(sendEmail(to, subject, `${detail}\n\nThe response has been recorded on the contract in HaTi.`, `share response: ${r.action}`)).catch(err => hatiQuiet('server:notifyShareResponse (2)', err));
+  } catch (_) { hatiQuiet('server:notifyShareResponse (3)', _);}
 }
 
 /* ---------- per-user notification preferences ----------
@@ -28113,7 +30296,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS home_gifts (
 /* a KEPT CHART is given by its name too (kind 'view', 11 Oct 2026, the
    board as drawn): its key, its title and how it is drawn travel in spec —
    never a figure; the colleague's own Home counts it over what they may see */
-try { db.exec("ALTER TABLE home_gifts ADD COLUMN spec TEXT NOT NULL DEFAULT ''"); } catch (_){}
+try { db.exec("ALTER TABLE home_gifts ADD COLUMN spec TEXT NOT NULL DEFAULT ''"); } catch (_){ hatiQuiet('server:load (16)', _);}
 function homeGiftSpec(b){
   const v = b && typeof b === 'object' ? b : null;
   const key = v && typeof v.key === 'string' ? v.key.trim().slice(0, 200) : '';
@@ -28148,7 +30331,7 @@ const HOME_GIFT_LENSES = ['all', 'suppliers', 'customers'];
 const HOME_GIFT_OPEN_MAX = 20;
 function homeGiftShape(g){
   const who = id => { const u = db.prepare('SELECT name FROM users WHERE id=?').get(id); return u ? u.name : ''; };
-  let spec = null; if (g.spec) try { spec = JSON.parse(g.spec); } catch (_){}
+  let spec = null; if (g.spec) try { spec = JSON.parse(g.spec); } catch (_){ hatiQuiet('server:homeGiftShape', _);}
   return { id: g.id, kind: g.kind, lens: g.lens, split: !!g.split, note: g.note || '', pid: g.pid || '', ...(spec ? { spec } : {}),
     fromId: g.from_id, fromName: who(g.from_id), toId: g.to_id, toName: who(g.to_id),
     at: g.created_at, seenAt: g.seen_at || null };
@@ -28261,7 +30444,7 @@ function bookSnapshotTake(now) {
   /* an empty book is not a picture: a new workspace waits for its contracts */
   if (!rows.length) return false;
   const byFolder = {};
-  const recs = rows.map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
+  const recs = rows.map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:bookSnapshotTake', _);} return { r, c }; });
   /* counted once, at its value as amended (Deep Check R18) */
   const views = srvValueViews(recs.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
   const { eff: effOfSnap } = effExpiryReader(rows, new Map(recs.map(({ r, c }) => [r.id, c])));
@@ -28270,7 +30453,7 @@ function bookSnapshotTake(now) {
     if (c.archived || r.status === 'Declined') continue;
     const f = String(r.folder || ''); const h = fxCounted(views.get(r.id));
     const row = byFolder[f] || (byFolder[f] = { live: 0, value: 0, inForce: 0 });
-    row.live++; row.value += h.missing ? 0 : (Number(h.v) || 0);
+    row.live++; row.value = fxPlus(row.value, h.missing ? 0 : h.v);
     /* signed and in force, the ONE reading of live (owner, 1 Dec 2026); a picture taken before has none, and is never
        read as if it had (the route says null) */
     if (srvContractIsLive({ ...c, status: r.status, parentId: c.parentId || r.parent_id || null }, effOfSnap(r), snapDay)) row.inForce++;
@@ -28286,14 +30469,14 @@ app.get('/api/book/snapshots', auth, (req, res) => {
   const scope = folderScopeFor(req.user), money = canViewValues(req.user);
   const rows = db.prepare('SELECT * FROM book_snapshots ORDER BY month DESC LIMIT ?').all(BOOK_SNAPSHOTS_SHOWN).reverse();
   res.json({ snapshots: rows.map(r => {
-    let f = {}; try { f = JSON.parse(r.by_folder) || {}; } catch (_) {}
+    let f = {}; try { f = JSON.parse(r.by_folder) || {}; } catch (_) { hatiQuiet('server:GET /api/book/snapshots', _);}
     /* LIVE IS SIGNED AND IN FORCE (owner, 1 Dec 2026): a picture taken before that count was kept has none, so it says
        null rather than its old count (drafts counted) under the new word */
     const kept = !Object.keys(f).length || Object.values(f).some(x => x && Object.prototype.hasOwnProperty.call(x, 'inForce'));   // an empty picture counts nothing either way
     let live = kept ? 0 : null, value = 0; const byFolder = {};
     for (const [folder, x0] of Object.entries(f)) { if (!inScope(scope, folder)) continue;
       const x = { live: kept ? (Number(x0.inForce) || 0) : null, value: Number(x0.value) || 0 };
-      if (kept) live += x.live; value += x.value;
+      if (kept) live += x.live; value = fxPlus(value, x.value);   /* in whole cents (Rule 5) */
       /* THEN AND NOW (owner, 28 Nov 2026): each stream this person may open, as the picture kept it — never another's */
       byFolder[folder] = money ? { live: x.live, value: x.value } : { live: x.live }; }
     const out = { month: r.month, takenAt: r.taken_at, live, byFolder };
@@ -28405,7 +30588,7 @@ app.patch('/api/batches/:id', auth, editor, (req, res) => {
 // Batches that never reported a finish — the tab was closed or the page reloaded. The reader's own only.
 app.get('/api/batches/unfinished', auth, (req, res) => {
   const rows = db.prepare("SELECT * FROM batches WHERE status='running' AND by_id=? ORDER BY started_at DESC LIMIT 5").all(String(req.user.id))
-    .map(b => { let r = []; try { r = JSON.parse(b.rows_json) || []; } catch (_) {}
+    .map(b => { let r = []; try { r = JSON.parse(b.rows_json) || []; } catch (_) { hatiQuiet('server:GET /api/batches/unfinished', _);}
       return { id: b.id, startedAt: b.started_at, startedBy: b.started_by, rows: r }; });
   res.json({ batches: rows });
 });
@@ -28518,9 +30701,9 @@ function runShareNudges() {
     try {
       const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(s.contract_id));
       cur = row ? JSON.parse(row.json) : null;
-    } catch (_) { cur = null; }
+    } catch (_) { hatiQuiet('server:runShareNudges (1)', _); cur = null; }
     if (!cur || srvNudgeRefusal(s, cur)) continue;
-    let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) {}
+    let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) { hatiQuiet('server:runShareNudges (2)', _);}
     const cName = (p.contract && p.contract.name) || s.contract_id || 'a contract';
     const L = outsideLookOn() ? srvReminderMail(s, p, p.sharedBy || '', '', true) : null;
     const went = L ? sendEmail(s.recipient_email, L.subject, L.body, 'share nudge', { replyTo: mailReplyFor(null, s), html: L.html })
@@ -28531,7 +30714,7 @@ function runShareNudges() {
        of a server with no provider (honest delivery); a refused one is not stamped, so the next sweep tries again. */
     Promise.resolve(went).then(r => {
       if (r && (r.sent || r.provider === 'outbox')) db.prepare('UPDATE shares SET reminded_at=? WHERE token=?').run(now(), s.token);
-    }).catch(() => {});
+    }).catch((err) => { hatiQuiet('server:runShareNudges (3)', err);});
     queued++;
   }
   return queued;
@@ -28588,7 +30771,7 @@ function obligationRecipient(assignee, folder) {
   try {
     u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(q);
     if (!u) u = db.prepare('SELECT * FROM users WHERE LOWER(name)=?').get(q);
-  } catch (_) { u = null; }
+  } catch (_) { hatiQuiet('server:obligationRecipient', _); u = null; }
   if (u && folder !== undefined && !inScope(folderScopeFor(u), folder)) return null;
   /* WORK GOES ONLY TO WHO CAN DO IT (owner, 20 Nov 2026): a Viewer may do no duty, so no reminder names one —
      the caller's own fallback (the owner, else the admins) is told instead */
@@ -28662,7 +30845,7 @@ function srvAutoRenewTell(id, from) {
         const to = ent.to || '';
         const v = { name: c0.name || contractRef(c0), ref: contractRef(c0), end: from, to };
         const body = `${tFor(L, 'mail_hello')} ${u.name || ''},\n\n${tFor(L, to ? 'mail_autorenew_line' : 'mail_autorenew_unknown_line', v)}\n\n${tFor(L, 'mail_at_open')}\n${contractUrl(null, id, 'terms')}\n\n${tFor(L, 'mail_automated_notice')}`;
-        const r = await sendEmail(u.email, tFor(L, to ? 'mail_autorenew_subject' : 'mail_autorenew_unknown_subject', v), body, `auto-renewed: ${id} -> ${u.email}`).catch(() => null);
+        const r = await sendEmail(u.email, tFor(L, to ? 'mail_autorenew_subject' : 'mail_autorenew_unknown_subject', v), body, `auto-renewed: ${id} -> ${u.email}`).catch((err) => { hatiQuiet('server:srvAutoRenewTell (1)', err); return null; });
         const rep = mailReport(r);
         done = srvMailWent(r);
         detail = rep.emailSent ? `${u.name || 'The owner'} was emailed about it.` : rep.outbox
@@ -28676,7 +30859,7 @@ function srvAutoRenewTell(id, from) {
         ? (done ? (() => { const y = { ...x }; delete y.told; delete y.tries; return y; })() : { ...x, told: false, tries: (Number(x.tries) || 0) + 1 }) : x);
       if (detail) cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([{ at: now(), user: 'HaTi', action: 'Renewed', detail }]);
       db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), id);
-    } catch (_) { /* the trail already says it renewed; the next run asks again */ }
+    } catch (_) { hatiQuiet('server:srvAutoRenewTell (2)', _); /* the trail already says it renewed; the next run asks again */ }
     finally { if (!done) srvOnceGiveBack(rk); }
   })();
 }
@@ -28689,7 +30872,7 @@ function runAutoRenewals(nowMs) {
   if (!rows.length) return { checked: 0, renewed: 0 };
   const all = db.prepare("SELECT id, name, counterparty, expiry, status, parent_id, folder, json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
-  for (const r of all) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+  for (const r of all) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runAutoRenewals', _);} parsed.set(r.id, f); }
   const { eff } = effExpiryReader(all, parsed);
   let renewed = 0;
   for (const row of rows) {
@@ -28814,7 +30997,7 @@ function contractOwnerRecipient(full, folder) {
   const o = full && full.owner;
   if (!o) return null;
   let u = null;
-  try { if (o.id != null) u = db.prepare('SELECT * FROM users WHERE id=?').get(o.id); } catch (_) { u = null; }
+  try { if (o.id != null) u = db.prepare('SELECT * FROM users WHERE id=?').get(o.id); } catch (_) { hatiQuiet('server:contractOwnerRecipient (1)', _); u = null; }
   const who = (u && /.+@.+\..+/.test(String(u.email || '')))
     ? { email: u.email, name: u.name || o.name || '', lang: u.lang || null, row: u }
     : null;
@@ -28822,7 +31005,7 @@ function contractOwnerRecipient(full, folder) {
     const r = obligationRecipient(o.name || '');
     if (!r) return null;
     let row = null;
-    try { row = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(String(r.email).toLowerCase()); } catch (_) { row = null; }
+    try { row = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(String(r.email).toLowerCase()); } catch (_) { hatiQuiet('server:contractOwnerRecipient (2)', _); row = null; }
     return row ? { ...r, row } : null;
   })();
   if (!fallback || !fallback.row) return null;
@@ -28853,7 +31036,7 @@ async function runReminders() {
      beside this one already makes. */
   const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
-  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runReminders (1)', _);} parsed.set(r.id, f); }
   const { eff: effExpiry, noticeOf } = effExpiryReader(rows, parsed);
   const adminsAll = db.prepare("SELECT email FROM users WHERE role='admin'").all().map(u => u.email);
   if (!adminsAll.length) return { checked: 0, queued: nudged };
@@ -28878,7 +31061,7 @@ async function runReminders() {
   const fireTo = (rkey, addrs, mk, tag, went) => {
     if (!addrs.length) return false;
     if (!srvOnceTake(rkey)) return false;
-    pending.push(Promise.all(addrs.map(a => { const m = mk(a); return sendEmail(a, m.subject, m.body, tag).catch(() => null); }))
+    pending.push(Promise.all(addrs.map(a => { const m = mk(a); return sendEmail(a, m.subject, m.body, tag).catch((err) => { hatiQuiet('server:fireTo', err); return null; }); }))
       .then(rs => {
         if (!rs.some(srvMailWent)) { srvOnceGiveBack(rkey); return; }
         queued++;
@@ -29054,7 +31237,7 @@ async function runReminders() {
              mail always fell to the admins. The stored id first, the name second. */
           const ownerRec = full.owner || {};
           let ownerRow = null;
-          try { if (ownerRec.id != null) ownerRow = db.prepare('SELECT email FROM users WHERE id=?').get(ownerRec.id); } catch (_) {}
+          try { if (ownerRec.id != null) ownerRow = db.prepare('SELECT email FROM users WHERE id=?').get(ownerRec.id); } catch (_) { hatiQuiet('server:runReminders (2)', _);}
           const to = obligationRecipient((ownerRow && ownerRow.email) || ownerRec.name || '', c.folder || null);
           const vars = { desc: o.desc, name: c.name, id: contractRef(full.id ? full : c), due, step: (prev && prev.desc) || '' };
           const link = contractUrl(null, c.id);
@@ -29132,13 +31315,13 @@ async function runReminders() {
 app.post('/api/reminders/run', auth, admin, async (req, res) => {
   const out = await runReminders();
   let signApproval = null;
-  try { signApproval = await runSignApprovalReminders(); } catch (e) { signApproval = { error: (e && e.message) || String(e) }; }
+  try { signApproval = await runSignApprovalReminders(); } catch (e) { signApproval = { error: srvFailSaid('runSignApprovalReminders', e).say }; }
   let handover = null;
-  try { handover = await runHandoverReminders(); } catch (e) { handover = { error: (e && e.message) || String(e) }; }
+  try { handover = await runHandoverReminders(); } catch (e) { handover = { error: srvFailSaid('runHandoverReminders', e).say }; }
   /* OUR PROMISES left this sweep for their own agent (27 Sep 2026); an admin's
      "run the reminders" still runs them, logged on the agent as a Run now. */
   let ours = null;
-  try { ours = await runAgent('ours', 'now', req.user, () => runOurPromises()); } catch (e) { ours = { error: (e && e.message) || String(e) }; }
+  try { ours = await runAgent('ours', 'now', req.user, () => runOurPromises()); } catch (e) { ours = { error: srvFailSaid('runOurPromises', e).say }; }
   res.json({ ...(out || {}), signApproval, handover, ours });
 });
 /* ---------- THE DAILY BRIEF (WO-3, WORKORDER-gap-map.md) ----------
@@ -29193,7 +31376,7 @@ const pushB64u = b => Buffer.from(b).toString('base64url');
 const pushUnB64u = s => Buffer.from(String(s || ''), 'base64url');
 /* tests point at a stand-in push service: an explicit prefix, never in production */
 function pushEndpointOk(endpoint) {
-  let u; try { u = new URL(String(endpoint || '')); } catch (_) { return false; }
+  let u; try { u = new URL(String(endpoint || '')); } catch (_) { hatiQuiet('server:pushEndpointOk', _); return false; }
   const test = String(process.env.PUSH_ENDPOINT_TEST_PREFIX || '');
   if (test && process.env.NODE_ENV !== 'production' && String(endpoint).startsWith(test)) return true;
   return u.protocol === 'https:' && !u.port && PUSH_HOSTS.some(re => re.test(u.hostname));
@@ -29202,6 +31385,9 @@ function pushKeys() {
   const ep = process.env.VAPID_PUBLIC_KEY, ek = process.env.VAPID_PRIVATE_KEY;
   if (ep && ek) return { pub: ep, priv: ek };
   let k = getSetting('pushVapid');
+  /* a private half that is stored but does not open (changed, or sealed under another key) is REFUSED: nothing is
+     signed with it, and it is never replaced by a new pair behind the admin's back (E11; said once by secretRefused) */
+  if (k && k.pub && k.priv === null) return null;
   if (!k || !k.pub || !k.priv) {
     const ec = crypto.createECDH('prime256v1'); ec.generateKeys();
     k = { pub: pushB64u(ec.getPublicKey()), priv: pushB64u(ec.getPrivateKey()) };
@@ -29241,6 +31427,7 @@ async function pushSendOne(sub, msg) {
   if (!pushEndpointOk(sub.endpoint)) return { ok: false, why: 'endpoint' };
   try {
     const k = pushKeys();
+    if (!k) return { ok: false, why: 'key' };
     const r = await fetch(sub.endpoint, { method: 'POST',
       headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(PUSH_TTL_S),
         Urgency: msg.urgent ? 'high' : 'normal', Authorization: `vapid t=${pushJwt(new URL(sub.endpoint).origin, k)}, k=${k.pub}` },
@@ -29256,7 +31443,7 @@ async function pushSendOne(sub, msg) {
     db.prepare('UPDATE push_subs SET last_ok=?, last_err=NULL WHERE endpoint=?').run(now(), sub.endpoint);
     return { ok: true };
   } catch (e) {
-    try { db.prepare('UPDATE push_subs SET last_err=? WHERE endpoint=?').run(`${now()} ${String((e && e.message) || e).slice(0, 120)}`, sub.endpoint); } catch (_) {}
+    try { db.prepare('UPDATE push_subs SET last_err=? WHERE endpoint=?').run(`${now()} reference ${srvFailLog('a phone alert', e)}`, sub.endpoint); } catch (_) { hatiQuiet('server:pushSendOne', _);}
     return { ok: false, why: 'error' };
   }
 }
@@ -29272,7 +31459,7 @@ async function pushTell(user, make) {
     let sent = 0;
     for (const s of subs) if ((await pushSendOne(s, msg)).ok) sent++;
     return { sent };
-  } catch (_) { return { sent: 0 }; }
+  } catch (_) { hatiQuiet('server:pushTell', _); return { sent: 0 }; }
 }
 const pushUserByEmail = email => email ? db.prepare('SELECT * FROM users WHERE lower(email)=lower(?)').get(String(email)) : null;
 /* the contract as an alert names it: its printed ref and its name, nothing of its wording */
@@ -29282,7 +31469,11 @@ function pushUrgent(user, kind, c, url) {
   return pushTell(user, L => ({ kind, urgent: true, cid: c && c.id, tag: `${kind}:${c && c.id}`, url,
     title: tFor(L, `push_${kind}_title`), body: pushAbout(c) }));
 }
-app.get('/api/push/key', auth, (req, res) => res.json({ key: pushKeys().pub, devices: pushDevicesOf(req.user.id).length }));
+app.get('/api/push/key', auth, (req, res) => {
+  const k = pushKeys();
+  if (!k) { const f = srvFailSaid('the phone-alert key', 'the stored private key does not open with this server\'s key'); return res.status(503).json({ error: f.say }); }
+  res.json({ key: k.pub, devices: pushDevicesOf(req.user.id).length });
+});
 app.post('/api/push/subscribe', auth, async (req, res) => {
   const b = req.body || {}, keys = b.keys || {};
   const endpoint = String(b.endpoint || '').slice(0, 1000);
@@ -29316,9 +31507,9 @@ function pushMorning(u, S, day) {
   if (!parts.length) return false;
   db.prepare('INSERT INTO reminders (rkey,created_at) VALUES (?,?)').run(rkey, now());
   const total = parts.reduce((n, [, x]) => n + x, 0);
-  pushTell(u, L => ({ kind: 'morning', tag: 'morning', url: (APP_URL() || `http://localhost:${PORT}`) + '/',
+  Promise.resolve(pushTell(u, L => ({ kind: 'morning', tag: 'morning', url: (APP_URL() || `http://localhost:${PORT}`) + '/',
     title: tFor(L, 'push_morning_title', { n: total }),
-    body: parts.map(([k, x]) => tFor(L, `push_m_${k}`, { n: x })).join(' · ') }));
+    body: parts.map(([k, x]) => tFor(L, `push_m_${k}`, { n: x })).join(' · ') }))).catch(err => hatiQuiet('server:pushMorning', err));
   return true;
 }
 
@@ -29372,7 +31563,7 @@ async function runDailyBriefs() {
   if (!members.length) return { day, sent: 0 };
   const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
-  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runDailyBriefs (1)', _);} parsed.set(r.id, f); }
   const { eff: effExpiry, ownExp, kidsOf, noticeOf } = effExpiryReader(rows, parsed);
   const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
@@ -29391,7 +31582,7 @@ async function runDailyBriefs() {
       if (!next || String(next.party || '') === 'counterparty') continue;
       const to = internalSignerRecipient(next);
       if (to) nextSignerEmail.set(r.id, String(to.email).toLowerCase());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:runDailyBriefs (2)', _);}
   }
   /* NO LINK TO SIGN rides the brief too (27 Sep 2026): each owner's stuck
      deals, read once for the whole book (linkStuckBook — the agent's own
@@ -29404,7 +31595,7 @@ async function runDailyBriefs() {
       if (!stuckByOwner.has(k)) stuckByOwner.set(k, []);
       for (const it of items) stuckByOwner.get(k).push({ c, it });
     }
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:runDailyBriefs (3)', _);}
   let sent = 0;
   for (const u of members) {
     /* WORK GOES ONLY TO WHO CAN DO IT (owner, 20 Nov 2026): every line of the brief is work owed, and a Viewer
@@ -29498,7 +31689,7 @@ async function runDailyBriefs() {
     /* "SENT" MEANS SENT (Deep Check R19-3): counted once it went; a brief the provider refused gives its day back,
        so the next sweep that day sends it */
     pending.push(sendEmail(u.email, tFor(L, K.subject, { n: total }), body, every === 'weekly' ? 'weekly brief' : 'daily brief')
-      .catch(() => null).then(r => { if (srvMailWent(r)) sent++; else srvOnceGiveBack(rkey); }));
+      .catch((err) => { hatiQuiet('server:runDailyBriefs (4)', err); return null; }).then(r => { if (srvMailWent(r)) sent++; else srvOnceGiveBack(rkey); }));
   }
   return Promise.all(pending).then(() => ({ day, sent }));
 }
@@ -29562,7 +31753,7 @@ async function runRenewalPrep() {
   const cap = renewalPrepMax();
   const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
-  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runRenewalPrep (1)', _);} parsed.set(r.id, f); }
   const { eff, noticeOf } = effExpiryReader(rows, parsed);
   const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => (iso ? Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000) : null);
@@ -29614,7 +31805,7 @@ async function runRenewalPrep() {
         out.prepared++; streak = 0;
         agentPieceAdd('renew', c.id, decideBy);
       } else { bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
-    } catch (e) { bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
+    } catch (e) { hatiQuiet('server:runRenewalPrep (2)', e); bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
   }
   return out;
 }
@@ -29672,7 +31863,7 @@ async function runPlaybookPrep() {
   const bump = k => { out.skipped[k] = (out.skipped[k] || 0) + 1; };
   for (const r of rows) {
     if (out.prepared >= cap) { out.cap = true; break; }
-    let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { continue; }
+    let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runPlaybookPrep (1)', _); continue; }
     if (psFolderPrivate(c.folder)) { bump('private'); continue; }   // waits for a press
     if (c.source !== 'upload' || !String(c.counterparty || '').trim()) continue;
     if (c.archived) continue;
@@ -29699,7 +31890,7 @@ async function runPlaybookPrep() {
          while the model was thinking is not overwritten. */
       const fresh = db.prepare('SELECT json FROM contracts WHERE id=?').get(r.id);
       if (!fresh) { bump('failed'); continue; }
-      let cur = {}; try { cur = JSON.parse(fresh.json) || {}; } catch (_) { bump('failed'); continue; }
+      let cur = {}; try { cur = JSON.parse(fresh.json) || {}; } catch (_) { hatiQuiet('server:runPlaybookPrep (2)', _); bump('failed'); continue; }
       if (isExecutedRow(cur)) { bump('executed'); continue; }
       /* A CHECK A PERSON KEPT WHILE THE MODEL WAS THINKING STANDS (Deep Check R16-1; the book reader's own rule) */
       if (cur.playbook && Array.isArray(cur.playbook.verdicts) && cur.playbook.verdicts.length) { bump('done'); continue; }
@@ -29709,7 +31900,7 @@ async function runPlaybookPrep() {
       db.prepare('UPDATE contracts SET json=?, updated_at=? WHERE id=?').run(JSON.stringify(cur), now(), r.id);
       out.prepared++;
       agentPieceAdd('paper', r.id);
-    } catch (e) { bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
+    } catch (e) { hatiQuiet('server:runPlaybookPrep (3)', e); bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
   }
   return out;
 }
@@ -29760,9 +31951,9 @@ function linkStuckLine(L, name, it) {
 function linkStuckBook() {
   const list = [];
   for (const r of db.prepare("SELECT id,json FROM contracts WHERE status!='Declined'").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:linkStuckBook (1)', _); continue; }
     if (!c || !srvReachWanted(c)) continue;
-    let R = null; try { R = srvReach(c); } catch (_) { R = null; }
+    let R = null; try { R = srvReach(c); } catch (_) { hatiQuiet('server:linkStuckBook (2)', _); R = null; }
     const items = linkStuckOf(c, R);
     list.push({ c, items });
   }
@@ -29858,7 +32049,7 @@ async function runLateChases() {
     return u && /.+@.+\..+/.test(String(u.email || '')) ? { email: u.email, name: u.name || '', lang: u.lang || null } : null;
   };
   for (const r of db.prepare("SELECT id,json,folder FROM contracts WHERE status!='Declined'").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:runLateChases', _); continue; }
     if (!c || c.archived || (c.hold && c.hold.at)) continue;
     for (const o of (Array.isArray(c.obligations) ? c.obligations : [])) {
       if (!o || String(o.party) !== 'theirs' || o.status === 'done') continue;
@@ -29960,7 +32151,7 @@ async function runOurPromises() {
     return true;
   };
   for (const r of db.prepare("SELECT id,name,folder,json FROM contracts WHERE status!='Declined'").all()) {
-    let full = null; try { full = JSON.parse(r.json); } catch (_) { continue; }
+    let full = null; try { full = JSON.parse(r.json); } catch (_) { hatiQuiet('server:runOurPromises', _); continue; }
     /* …nor a deal on hold, in dispute (FE17-2: the chase, the late promises and their reminders already stop) */
     if (!full || full.archived || (full.hold && full.hold.at)) continue;
     const c = { id: r.id, name: r.name || full.name || '', folder: r.folder || null };
@@ -30072,14 +32263,14 @@ function roundAsksOf(c) {
       .concat(db.prepare(`SELECT sr.response FROM share_responses sr JOIN shares s ON s.token=sr.token
         WHERE s.contract_id=? AND sr.applied=0`).all(String(c.id)));
     for (const r of waiting) {
-      let resp = null; try { resp = JSON.parse(r.response); } catch (_) { continue; }
+      let resp = null; try { resp = JSON.parse(r.response); } catch (_) { hatiQuiet('server:roundAsksOf (1)', _); continue; }
       for (const p of (Array.isArray(resp && resp.negoProposed) ? resp.negoProposed.slice(0, 200) : [])) {
         if (!p || !p.clauseId) continue;
         add({ clauseId: String(p.clauseId), clauseLabel: p.clauseLabel || '', oldText: String(p.oldText || ''),
           newText: String(p.newText == null ? '' : p.newText), why: p.why || '', type: p.changeType || 'modify' });
       }
     }
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:roundAsksOf (2)', _);}
   return [...out.values()];
 }
 /* The answers that belong to asks STILL on the table — the transport. */
@@ -30089,7 +32280,7 @@ function roundPrepFor(c) {
   if (!rows.length) return null;
   const want = new Set(roundAsksOf(c).map(a => a.pkey));
   const out = {};
-  for (const r of rows) { if (!want.has(r.pkey)) continue; try { out[r.pkey] = JSON.parse(r.json); } catch (_) {} }
+  for (const r of rows) { if (!want.has(r.pkey)) continue; try { out[r.pkey] = JSON.parse(r.json); } catch (_) { hatiQuiet('server:roundPrepFor', _);} }
   return Object.keys(out).length ? out : null;
 }
 async function aiRoundAnswers(key, { asks, playbook, kind, party, counterparty, note, before }, meter) {
@@ -30130,7 +32321,7 @@ async function runRoundPrep(cid, { force = false } = {}) {
   const key = aiKey();
   if (!key) return { ...out, noKey: true };
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(cid));
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:runRoundPrep (1)', _); c = null; }
   if (!c || c.archived || reachExecuted(c)) { bump('notLive'); return out; }
   if (psFolderPrivate(c.folder)) { bump('private'); return out; }   // waits for a press
   const have = new Set(db.prepare('SELECT pkey FROM round_prep WHERE contract_id=?').all(String(c.id)).map(r => r.pkey));
@@ -30149,7 +32340,7 @@ async function runRoundPrep(cid, { force = false } = {}) {
   const pb = workspacePlaybook();
   const resolved = pb ? copilotResolvePlaybook(pb, copilotPlaybookKey(pb, c)) : null;
   let party = '';
-  try { party = (srvContractParties(c).find(p => p.side === 'ours') || {}).name || ''; } catch (_) {}
+  try { party = (srvContractParties(c).find(p => p.side === 'ours') || {}).name || ''; } catch (_) { hatiQuiet('server:runRoundPrep (2)', _);}
   for (let i = 0; i < todo.length; i += ROUND_PREP_PER_CALL) {
     const stop = agentMaySpend('round');
     if (stop) { out[stop] = true; break; }
@@ -30159,7 +32350,7 @@ async function runRoundPrep(cid, { force = false } = {}) {
     try {
       r = await aiRoundAnswers(key, { asks: part, playbook: resolved, kind: copilotContractKind(c), party, counterparty: c.counterparty || '' },
         { who: { id: String(owner.id), name: owner.name || String(owner.id) } });
-    } catch (e) { r = null; }
+    } catch (e) { hatiQuiet('server:runRoundPrep (3)', e); r = null; }
     if (!r || !r.ok || r.resp.truncated) { bump(r && r.resp && r.resp.truncated ? 'cutShort' : 'failed'); continue; }
     for (const ans of r.answers) {
       const a = part[(Number(ans && ans.ask) || 0) - 1];
@@ -30177,7 +32368,7 @@ async function runRoundPrep(cid, { force = false } = {}) {
       agentPieceAdd('round', c.id, a.pkey);
     }
   }
-  if (out.prepared) try { db.prepare('UPDATE contracts SET updated_at=? WHERE id=?').run(now(), String(c.id)); } catch (_) {}
+  if (out.prepared) try { db.prepare('UPDATE contracts SET updated_at=? WHERE id=?').run(now(), String(c.id)); } catch (_) { hatiQuiet('server:runRoundPrep (4)', _);}
   return out;
 }
 /* RUN NOW: every live deal with an ask of theirs and no answer ready. */
@@ -30186,7 +32377,7 @@ async function runRoundPrepAll() {
   if (!agentCfg('round').on) return { ...out, off: true };
   if (!aiKey()) return { ...out, noKey: true };
   for (const r of db.prepare("SELECT id,json FROM contracts WHERE status!='Declined'").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:runRoundPrepAll', _); continue; }
     if (!c || c.archived || reachExecuted(c) || !roundAsksOf(c).length) continue;
     if (psFolderPrivate(c.folder)) { out.skipped.private = (out.skipped.private || 0) + 1; continue; }
     const one = await runRoundPrep(c.id);
@@ -30202,7 +32393,7 @@ async function runRoundPrepAll() {
    and left to finish — the request that caused it never waits on Copilot. */
 function roundPrepNeeded(cid) {
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(cid));
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { return false; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:roundPrepNeeded', _); return false; }
   if (!c || c.archived || reachExecuted(c)) return false;
   const have = new Set(db.prepare('SELECT pkey FROM round_prep WHERE contract_id=?').all(String(c.id)).map(r => r.pkey));
   const day = aiToday();
@@ -30211,10 +32402,10 @@ function roundPrepNeeded(cid) {
 }
 function roundPrepKick(cid) {
   if (!cid || !agentsAuto()) return;
-  try { if (!agentCfg('round').on || !aiKey() || !roundPrepNeeded(cid)) return; } catch (_) { return; }
+  try { if (!agentCfg('round').on || !aiKey() || !roundPrepNeeded(cid)) return; } catch (_) { hatiQuiet('server:roundPrepKick (1)', _); return; }
   /* a private folder's answer waits for a press, and leaves no run naming it */
-  try { const r = db.prepare('SELECT folder FROM contracts WHERE id=?').get(String(cid)); if (r && psFolderPrivate(r.folder)) return; } catch (_) { return; }
-  setImmediate(() => { runAgent('round', 'event', null, () => runRoundPrep(String(cid)), { subject: String(cid) }).catch(() => {}); });
+  try { const r = db.prepare('SELECT folder FROM contracts WHERE id=?').get(String(cid)); if (r && psFolderPrivate(r.folder)) return; } catch (_) { hatiQuiet('server:roundPrepKick (2)', _); return; }
+  setImmediate(() => { runAgent('round', 'event', null, () => runRoundPrep(String(cid)), { subject: String(cid) }).catch((err) => { hatiQuiet('server:roundPrepKick (3)', err);}); });
 }
 /* ============================================================================
    ARCHIVE IMPORT READS ON THE SERVER (27 Sep 2026: "move the reading to the
@@ -30316,7 +32507,7 @@ app.post('/api/import/read', auth, editor, (req, res) => {
     /* ONLY AN IMPORT IS READ HERE (Deep Check R2-2): the reading overwrites the record's details and may choose its
        stream, which is an import's first filing — never a way to rewrite or re-file a contract that is not one. */
     let stored = null;
-    try { const cr = db.prepare('SELECT json FROM contracts WHERE id=?').get(id); stored = cr ? JSON.parse(cr.json) : null; } catch (_) { stored = null; }
+    try { const cr = db.prepare('SELECT json FROM contracts WHERE id=?').get(id); stored = cr ? JSON.parse(cr.json) : null; } catch (_) { hatiQuiet('server:POST /api/import/read (1)', _); stored = null; }
     if (!stored || !stored.migration) continue;
     /* ONCE, ITS OWN WORDS (Deep Check R22 fresh eyes, FE22-2): only an import the page filed for the server to read
        (`migration.reading` 'queued', written by migBuildAndSave and cleared by the reading), not one already waiting in
@@ -30335,7 +32526,7 @@ app.post('/api/import/read', auth, editor, (req, res) => {
   }
   if (queued.length) {
     const who = { id: String(req.user.id), name: req.user.name || req.user.email || String(req.user.id) };
-    setImmediate(() => { runAgent('import', 'start', who, () => runImportQueue()).catch(() => {}); });
+    setImmediate(() => { runAgent('import', 'start', who, () => runImportQueue()).catch((err) => { hatiQuiet('server:POST /api/import/read (2)', err);}); });
   }
   res.json({ ok: true, queued });
 });
@@ -30376,10 +32567,10 @@ async function runImportQueue() {
     let r = null;
     /* aiDocText is the ONE ceiling for one contract, and it says so in the
        text where it cuts (A CAP IS A FACT). */
-    try { r = await aiExtractCall(key, { text: aiDocText(null, q.text) }, { allowance: useAllowance, who }); } catch (e) { r = null; }
-    if (useAllowance) try { drawAllowance(0, 1); } catch (_) {}
-    if (!r || !r.ok) { out.failed++; finish('failed', r && r.resp ? String(r.resp.error || r.resp.status || '').slice(0, 200) : 'no answer'); continue; }
-    let seed = null; try { seed = q.seed ? JSON.parse(q.seed) : null; } catch (_) { seed = null; }
+    try { r = await aiExtractCall(key, { text: aiDocText(null, q.text) }, { allowance: useAllowance, who }); } catch (e) { r = { ok: false, resp: { error: e } }; }
+    if (useAllowance) try { drawAllowance(0, 1); } catch (_) { hatiQuiet('server:runImportQueue (1)', _);}
+    if (!r || !r.ok) { out.failed++; finish('failed', aiFailSaid('an import read', r && r.resp ? r.resp.error : 'no answer', { status: r && r.resp ? r.resp.status : undefined }).say); continue; }
+    let seed = null; try { seed = q.seed ? JSON.parse(q.seed) : null; } catch (_) { hatiQuiet('server:runImportQueue (2)', _); seed = null; }
     const meta = r.metadata || {};
     if (r.sourceSpans) meta.sourceSpans = r.sourceSpans;
     if (q.ocr) srvCapForOcr(meta);
@@ -30390,7 +32581,7 @@ async function runImportQueue() {
        in one synchronous step onto the copy as it stands at that moment and
        no save made while Copilot was thinking can be lost. */
     let peek = null;
-    try { const pr = db.prepare('SELECT json FROM contracts WHERE id=?').get(q.contract_id); peek = pr ? JSON.parse(pr.json) : null; } catch (_) { peek = null; }
+    try { const pr = db.prepare('SELECT json FROM contracts WHERE id=?').get(q.contract_id); peek = pr ? JSON.parse(pr.json) : null; } catch (_) { hatiQuiet('server:runImportQueue (3)', _); peek = null; }
     if (!peek) { bump('gone'); finish('failed', 'the contract is no longer there'); continue; }
     let standards = null;
     if (pb && !(peek.playbook && Array.isArray(peek.playbook.verdicts) && peek.playbook.verdicts.length)) {
@@ -30405,11 +32596,11 @@ async function runImportQueue() {
           if (v.ok && !v.resp.truncated && Array.isArray(v.verdicts))
             standards = { key: pkey, label: resolved.label, verdicts: v.verdicts, source: 'ai', overnight: true, at: now() };
           else bump('standardsFailed');
-        } catch (_) { bump('standardsFailed'); }
+        } catch (_) { hatiQuiet('server:runImportQueue (4)', _); bump('standardsFailed'); }
       } else if (!resolved) bump('noStandards');
     }
     const row = db.prepare('SELECT json, version FROM contracts WHERE id=?').get(q.contract_id);
-    let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+    let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:runImportQueue (5)', _); c = null; }
     if (!c) { bump('gone'); finish('failed', 'the contract is no longer there'); continue; }
     /* A PERSON'S CONFIRMATION WINS. Where somebody already checked this
        contract's details while it waited, their answers stand. */
@@ -30458,7 +32649,7 @@ async function runImportQueue() {
     let check = 0;
     for (const x of rows) {
       const cr = db.prepare('SELECT json FROM contracts WHERE id=?').get(x.contract_id);
-      try { const cj = cr ? JSON.parse(cr.json) : null; if (cj && cj.migration && cj.migration.needsReview) check++; } catch (_) {}
+      try { const cj = cr ? JSON.parse(cr.json) : null; if (cj && cj.migration && cj.migration.needsReview) check++; } catch (_) { hatiQuiet('server:runImportQueue (6)', _);}
     }
     const read = rows.filter(x => x.status === 'done').length, failed = rows.filter(x => x.status === 'failed').length;
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
@@ -30478,8 +32669,8 @@ setTimeout(() => {
   try {
     db.prepare("UPDATE import_queue SET status='queued' WHERE status='reading'").run();
     if (agentsAuto() && db.prepare("SELECT 1 FROM import_queue WHERE status='queued' LIMIT 1").get())
-      runAgent('import', 'start', null, () => runImportQueue()).catch(() => {});
-  } catch (_) {}
+      runAgent('import', 'start', null, () => runImportQueue()).catch((err) => { hatiQuiet('server:load (17)', err);});
+  } catch (_) { hatiQuiet('server:load (18)', _);}
 }, 20 * 1000).unref?.();
 /* ============================================================================
    SEND BACK WITH A NOTE (27 Sep 2026, from the "Work Board Options" drawing:
@@ -30497,16 +32688,16 @@ async function roundRedo(cid, pkey, note, who) {
   const out = { prepared: 0, skipped: {} };
   const key = aiKey(); if (!key) return { ...out, noKey: true };
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(cid));
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:roundRedo (1)', _); c = null; }
   if (!c) return { ...out, gone: true };
   const ask = roundAsksOf(c).find(a => a.pkey === pkey);
   if (!ask) return { ...out, gone: true };
   const stop = agentMaySpend('round'); if (stop) return { ...out, [stop]: true };
   const prevRow = db.prepare('SELECT json FROM round_prep WHERE contract_id=? AND pkey=?').get(String(c.id), pkey);
-  let before = null; try { before = prevRow ? JSON.parse(prevRow.json) : null; } catch (_) { before = null; }
+  let before = null; try { before = prevRow ? JSON.parse(prevRow.json) : null; } catch (_) { hatiQuiet('server:roundRedo (2)', _); before = null; }
   const pb = workspacePlaybook();
   const resolved = pb ? copilotResolvePlaybook(pb, copilotPlaybookKey(pb, c)) : null;
-  let party = ''; try { party = (srvContractParties(c).find(p => p.side === 'ours') || {}).name || ''; } catch (_) {}
+  let party = ''; try { party = (srvContractParties(c).find(p => p.side === 'ours') || {}).name || ''; } catch (_) { hatiQuiet('server:roundRedo (3)', _);}
   const r = await aiRoundAnswers(key, { asks: [ask], playbook: resolved, kind: copilotContractKind(c), party,
     counterparty: c.counterparty || '', note, before: before ? { verdict: before.verdict, why: before.why, wording: before.wording } : null }, { who });
   if (!r.ok || r.resp.truncated) return { ...out, failed: true };
@@ -30527,12 +32718,12 @@ async function renewRedo(cid, note, who) {
   const stop = agentMaySpend('renew'); if (stop) return { [stop]: true };
   const kids = db.prepare('SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE parent_id=? OR id=?').all(String(cid), String(cid));
   const parsed = new Map();
-  for (const r of kids) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+  for (const r of kids) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:renewRedo (1)', _);} parsed.set(r.id, f); }
   const full = parsed.get(String(cid));
   if (!full) return { gone: true };
   const signals = renewalSignalsOf(String(cid), full, kids, parsed);
   const prev = db.prepare('SELECT json FROM renewal_advice WHERE contract_id=?').get(String(cid));
-  let before = null; try { before = prev ? (JSON.parse(prev.json) || {}).data : null; } catch (_) { before = null; }
+  let before = null; try { before = prev ? (JSON.parse(prev.json) || {}).data : null; } catch (_) { hatiQuiet('server:renewRedo (2)', _); before = null; }
   const asker = who && who.id ? db.prepare('SELECT * FROM users WHERE id=?').get(String(who.id)) : null;
   const money = asker ? canViewValues(asker) : true;
   const r = await aiRenewalAdvice(key, { id: String(cid), signals, doc: aiDocText(null, contractFullBodyFor(full, money)),
@@ -30546,7 +32737,7 @@ async function paperRedo(cid, note, who, drawn) {
   const stop = agentMaySpend('paper'); if (stop) return { [stop]: true };
   const pb = workspacePlaybook();
   const row0 = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(cid));
-  let c0 = null; try { c0 = row0 ? JSON.parse(row0.json) : null; } catch (_) { c0 = null; }
+  let c0 = null; try { c0 = row0 ? JSON.parse(row0.json) : null; } catch (_) { hatiQuiet('server:paperRedo (1)', _); c0 = null; }
   if (!c0) return { gone: true };
   if (isExecutedRow(c0)) return { executed: true };
   const pkey = pb ? copilotPlaybookKey(pb, c0) : null;
@@ -30566,7 +32757,7 @@ async function paperRedo(cid, note, who, drawn) {
   /* Read back and written in one synchronous step, as a new version — the
      import reading's rule. */
   const row = db.prepare('SELECT json, version FROM contracts WHERE id=?').get(String(cid));
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:paperRedo (2)', _); c = null; }
   if (!c || isExecutedRow(c)) return { gone: true };
   c.playbook = { key: pkey, label: resolved.label, verdicts: srvInParentVerdicts(c, v.verdicts), source: 'ai', at: now(),
     sentBack: { note: String(note).slice(0, SENDBACK_NOTE_MAX), by: (who && who.name) || '' } };
@@ -30590,7 +32781,7 @@ app.post('/api/agents/:k/sendback', auth, editor, async (req, res) => {
     : k === 'renew' ? () => renewRedo(cid, note, who) : () => paperRedo(cid, note, who, typeof b.drawn === 'string' ? b.drawn : '');
   const out = await runAgent(k, 'sendback', who, go, { subject: cid });
   /* SENT BACK WITH A NOTE: a person changed what Jambo had prepared. */
-  if (out && out.prepared) try { agentPieceDecide(k, cid, 'changed', who, k === 'round' ? String(b.key || '') : ''); } catch (_) {}
+  if (out && out.prepared) try { agentPieceDecide(k, cid, 'changed', who, k === 'round' ? String(b.key || '') : ''); } catch (_) { hatiQuiet('server:POST /api/agents/:k/sendback', _);}
   if (out.busy) return res.status(409).json({ error: 'Jambo is already working on this one. Try again in a moment.', busy: true });
   if (out.ceiling || out.agentLimit) return res.status(429).json({ error: out.ceiling
     ? 'Today’s Jambo budget is used up, so Jambo did not redo it. An admin can raise it in Settings.'
@@ -30697,7 +32888,7 @@ const AGENT_AWAY_MAX = 300;
 function agentLevelFor(k, u) {
   const co = agentLevel(k);
   let mine = null;
-  try { const p = u ? userPrefs(u) : null; mine = p && p.agentLevels ? p.agentLevels[k] : null; } catch (_) { mine = null; }
+  try { const p = u ? userPrefs(u) : null; mine = p && p.agentLevels ? p.agentLevels[k] : null; } catch (_) { hatiQuiet('server:agentLevelFor', _); mine = null; }
   if (!AGENT_PERSON_LEVELS.includes(mine)) return co;
   return co === 'mine' ? 'mine' : mine;
 }
@@ -30757,7 +32948,7 @@ async function runAgent(k, trigger, who, fn, { subject = '' } = {}) {
     db.prepare('UPDATE agent_runs SET finished_at=?, result=?, cost=? WHERE id=?').run(now(), JSON.stringify(out), cost, id);
     return { ...out, runId: id, cost };
   } catch (e) {
-    const msg = (e && e.message) || String(e);
+    const msg = srvFailSaid('the agent run', e).say;
     const cost = Math.round(run.cost * 1e6) / 1e6;
     console.warn(`[agent:${k}] run failed:`, msg);
     db.prepare('UPDATE agent_runs SET finished_at=?, error=?, cost=? WHERE id=?').run(now(), msg.slice(0, 500), cost, id);
@@ -30766,7 +32957,7 @@ async function runAgent(k, trigger, who, fn, { subject = '' } = {}) {
         .run('ag_' + rid(6), 'admin', `A Jambo agent did not finish: ${AGENT_NAME_EN[k] || k}`,
           `The "${AGENT_NAME_EN[k] || k}" agent stopped part-way through this run, so some of its work was not done.\n\nReason: ${msg}`,
           'system', 'agent run failure', now());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:runAgent', _);}
     return { error: msg, runId: id, cost };
   } finally { _agentBusy.delete(busyKey); }
 }
@@ -30817,7 +33008,7 @@ function agentPieceAdd(k, contractId, ref) {
     db.prepare('INSERT INTO agent_pieces (id,agent,contract_id,ref,run_id,prepared_at) VALUES (?,?,?,?,?,?)')
       .run(id, k, contractId ? String(contractId) : null, String(ref || '').slice(0, 160), (run && run.k === k && run.id) || null, now());
     return id;
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:agentPieceAdd', _); return null; }
 }
 /* The newest OPEN piece of this agent on this contract (and this ref, where
    one is given) is decided; where there is none — a reading agent, or work
@@ -30857,7 +33048,7 @@ function agentRoundSettle(prev, c, who) {
     if (!before || before.status !== 'pending' || ch.status === 'pending') continue;
     const row = db.prepare('SELECT json FROM round_prep WHERE contract_id=? AND pkey=?').get(String(c.id), roundPrepKey(ch.clauseId, ch.newText));
     if (!row) continue;
-    let a = null; try { a = JSON.parse(row.json); } catch (_) { a = null; }
+    let a = null; try { a = JSON.parse(row.json); } catch (_) { hatiQuiet('server:agentRoundSettle', _); a = null; }
     if (!a || a.verdict === 'escalate') continue;
     const ours = now2.find(x => x && x.authorSide !== 'counterparty' && (String(x.counterOf || '') === String(ch.id) || String(ch.supersededBy || '') === String(x.id)));
     const decided = ch.status === 'accepted' ? 'accept' : ch.status === 'rejected' ? 'reject' : (ch.status === 'countered' || ch.status === 'superseded') && ours ? 'counter' : '';
@@ -30913,7 +33104,7 @@ function agentRunner(k) {
 /* THE CLOCK, IN THE WORKSPACE'S OWN HOURS (AI_DAY_TZ, the ledger's day). */
 function agentLocalHour() {
   try { return Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: AI_DAY_TZ }).format(new Date())) % 24; }
-  catch (_) { return new Date().getHours(); }
+  catch (_) { hatiQuiet('server:agentLocalHour', _); return new Date().getHours(); }
 }
 const agentRanOnScheduleToday = k => !!db.prepare("SELECT 1 FROM agent_runs WHERE agent=? AND trigger='schedule' AND day=? LIMIT 1").get(k, aiToday());
 function agentScheduleTick() {
@@ -30926,7 +33117,7 @@ function agentScheduleTick() {
     if (!cfg.on) continue;
     if (hour < (Number(cfg.at) || 0) || agentRanOnScheduleToday(k)) continue;
     const go = agentRunner(k);
-    if (go) runAgent(k, 'schedule', null, go).catch(() => {});
+    if (go) runAgent(k, 'schedule', null, go).catch((err) => { hatiQuiet('server:agentScheduleTick', err);});
   }
 }
 /* ============================================================
@@ -30947,7 +33138,7 @@ function boardAccuracyBook() {
   try {
     const bp = require('../test/board-precision.js');
     return { book: bp.readBook(), contracts: bp.bookContracts() };
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:boardAccuracyBook', _); return null; }
 }
 const boardAccCard = c => ({ id: c.id, name: c.name, counterparty: c.counterparty, status: c.status, value: c.value, folder: c.folder,
   expiry: c.expiry || null, signedAt: c.signedAt || null, category: (c.metadata && c.metadata.category) || null, paymentTerms: (c.metadata && c.metadata.paymentTerms) || null });
@@ -30994,7 +33185,7 @@ async function runBoardAccuracy(who) {
   let keptHits = 0, keptAsked = 0;
   for (const k of kept) {
     if (stopped || agentMaySpend('board')) { stopped = stopped || agentMaySpend('board'); break; }
-    const wrong = (() => { try { return k.recipe ? JSON.parse(k.recipe) : null; } catch (_) { return null; } })();
+    const wrong = (() => { try { return k.recipe ? JSON.parse(k.recipe) : null; } catch (_) { hatiQuiet('server:runBoardAccuracy', _); return null; } })();
     const res = await boardAccuracyAsk(user, k.q, k.after || null, cards); keptAsked++;
     const a = res && Array.isArray(res.actions) ? res.actions.find(x => x && (x.do === 'add_card' || x.do === 'change_card')) : null;
     const same = a && wrong ? !recipeMisses(a.recipe || {}, Object.fromEntries(['split', 'pic', 'measure'].filter(x => wrong[x] != null).map(x => [x, wrong[x]]))).length : false;
@@ -31008,8 +33199,8 @@ function boardAccuracyTick() {
   try {
     const d = new Date(aiToday() + 'T00:00:00Z').getUTCDay();
     if (d !== BOARD_ACC_DAY || agentLocalHour() < BOARD_ACC_HOUR || boardAccRanThisWeek()) return;
-    runAgent('board', 'schedule', null, () => runBoardAccuracy(null)).catch(() => {});
-  } catch (_) { /* the clock never stops the others */ }
+    runAgent('board', 'schedule', null, () => runBoardAccuracy(null)).catch((err) => { hatiQuiet('server:boardAccuracyTick (1)', err);});
+  } catch (_) { hatiQuiet('server:boardAccuracyTick (2)', _); /* the clock never stops the others */ }
 }
 /* the same run on an admin's word (no button on the page; for the record
    and the tests) */
@@ -31024,7 +33215,7 @@ app.get('/api/board/accuracy', auth, admin, (req, res) => {
   const B = boardAccuracyBook();
   const free = B ? { total: B.book.requests.filter(r => r.road === 'free').length, passMark: (B.book.passMark || {}).free || null } : null;
   const last = db.prepare("SELECT * FROM agent_runs WHERE agent='board' AND finished_at IS NOT NULL ORDER BY started_at DESC LIMIT 1").get();
-  let run = null; if (last) { try { run = { at: last.started_at, result: last.result ? JSON.parse(last.result) : null, error: last.error || null, cost: last.cost }; } catch (_) { run = null; } }
+  let run = null; if (last) { try { run = { at: last.started_at, result: last.result ? JSON.parse(last.result) : null, error: last.error || null, cost: last.cost }; } catch (_) { hatiQuiet('server:GET /api/board/accuracy', _); run = null; } }
   const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
   const disconnects = db.prepare("SELECT COUNT(*) AS n FROM board_feedback WHERE kind='disconnect' AND day>=?").get(since).n;
   const rows = db.prepare("SELECT * FROM board_feedback WHERE kind IN ('wrong','fix') AND state='open' ORDER BY at DESC LIMIT 50").all().map(bfRow);
@@ -31119,8 +33310,8 @@ function bookLite(b) {
 }
 function bookReadingRow(r) {
   let terms = null, pb = null;
-  try { terms = r.terms ? JSON.parse(r.terms) : null; } catch (_) {}
-  try { pb = r.pb ? JSON.parse(r.pb) : null; } catch (_) {}
+  try { terms = r.terms ? JSON.parse(r.terms) : null; } catch (_) { hatiQuiet('server:bookReadingRow (1)', _);}
+  try { pb = r.pb ? JSON.parse(r.pb) : null; } catch (_) { hatiQuiet('server:bookReadingRow (2)', _);}
   if (!terms && !pb) return null;
   return { ...(terms ? { terms, at: r.at } : {}), ...(pb ? { pb } : {}) };
 }
@@ -31137,7 +33328,7 @@ async function runBookReading() {
   let streak = 0, done = 0;
   for (const r of rows) {
     if (done >= cap) { out.cap = true; break; }
-    let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { continue; }
+    let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runBookReading (1)', _); continue; }
     if (c.archived) continue;
     if (psFolderPrivate(c.folder)) { bump('private'); continue; }   // waits for a press
     const wording = copilotRecordWording(c);
@@ -31167,7 +33358,7 @@ async function runBookReading() {
             ON CONFLICT(contract_id) DO UPDATE SET hash=excluded.hash, at=excluded.at, terms=excluded.terms`).run(String(r.id), hash, now(), JSON.stringify(terms));
           out.read++;
         }
-      } catch (e) { bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
+      } catch (e) { hatiQuiet('server:runBookReading (2)', e); bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
     }
     if (needCheck) {
       const stop = agentMaySpend('book'); if (stop) { out[stop] = true; break; }
@@ -31176,7 +33367,7 @@ async function runBookReading() {
         if (!res.ok || res.resp.truncated || !Array.isArray(res.verdicts)) { bump('failed'); if (!res.ok && ++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } continue; }
         streak = 0;
         const fresh = db.prepare('SELECT json FROM contracts WHERE id=?').get(r.id);
-        let cur = {}; try { cur = JSON.parse((fresh && fresh.json) || '{}') || {}; } catch (_) { bump('failed'); continue; }
+        let cur = {}; try { cur = JSON.parse((fresh && fresh.json) || '{}') || {}; } catch (_) { hatiQuiet('server:runBookReading (3)', _); bump('failed'); continue; }
         const rec = { key: pkey, label: resolved.label, verdicts: srvInParentVerdicts(cur, res.verdicts), source: 'ai', overnight: true, at: now() };
         if (isExecutedRow(cur)) {
           /* a sealed record is never written: the check is kept beside it */
@@ -31190,7 +33381,7 @@ async function runBookReading() {
           db.prepare('UPDATE contracts SET json=?, updated_at=? WHERE id=?').run(JSON.stringify(cur), now(), r.id);
         }
         out.checked++;
-      } catch (e) { bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
+      } catch (e) { hatiQuiet('server:runBookReading (4)', e); bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
     }
   }
   return out;
@@ -31200,8 +33391,8 @@ function bookReadingTick() {
   try {
     const cfg = agentCfg('book');
     if (!cfg.on || agentLocalHour() < (Number(cfg.at) || 0) || bookRanToday()) return;
-    runAgent('book', 'schedule', null, () => runBookReading()).catch(() => {});
-  } catch (_) { /* the clock never stops the others */ }
+    runAgent('book', 'schedule', null, () => runBookReading()).catch((err) => { hatiQuiet('server:bookReadingTick (1)', err);});
+  } catch (_) { hatiQuiet('server:bookReadingTick (2)', _); /* the clock never stops the others */ }
 }
 /* THE DRAWER (admins): the switch, the hour, how many a night, this
    reading's own daily money limit, how much of the book is read, the last run */
@@ -31217,7 +33408,7 @@ app.get('/api/board/reading', auth, admin, (req, res) => {
   const checked = db.prepare(`SELECT COUNT(*) AS n FROM book_readings b LEFT JOIN contracts c ON c.id=b.contract_id WHERE b.pb IS NOT NULL${notPf('c.folder')}`).get(...pf).n
     + db.prepare(`SELECT COUNT(*) AS n FROM contracts WHERE status!='Declined' AND json_extract(json,'$.playbook.verdicts[0]') IS NOT NULL${notPf('folder')}`).get(...pf).n;
   const last = db.prepare("SELECT * FROM agent_runs WHERE agent='book' AND finished_at IS NOT NULL ORDER BY started_at DESC LIMIT 1").get();
-  let run = null; if (last) { try { run = { at: last.started_at, result: last.result ? JSON.parse(last.result) : null, error: last.error || null, cost: last.cost }; } catch (_) { run = null; } }
+  let run = null; if (last) { try { run = { at: last.started_at, result: last.result ? JSON.parse(last.result) : null, error: last.error || null, cost: last.cost }; } catch (_) { hatiQuiet('server:GET /api/board/reading', _); run = null; } }
   res.json({ on: !!cfg.on, at: Number(cfg.at) || 0, max: Number(cfg.max) || 50, limit: Number(cfg.limit) || 0, total, read, checked: Math.min(checked, total), noKey: !aiKey(), run });
 });
 app.put('/api/board/reading', auth, admin, (req, res) => {
@@ -31258,7 +33449,7 @@ function agentRunCounts(result) {
   return out;
 }
 function agentRunRow(r, money, scope) {
-  let result = null; try { result = r.result ? JSON.parse(r.result) : null; } catch (_) {}
+  let result = null; try { result = r.result ? JSON.parse(r.result) : null; } catch (_) { hatiQuiet('server:agentRunRow', _);}
   result = agentRunCounts(result);
   const sub = String(r.subject || '');
   const outside = !!(sub && scope && !scopeIsAll(scope) && db.prepare('SELECT 1 FROM contracts WHERE id=?').get(sub) && !idInScope(scope, sub));
@@ -31318,7 +33509,7 @@ app.post('/api/agents/:k/run', auth, admin, async (req, res) => {
 });
 /* JAMBO'S PIECES — the house's replay (GET /api/agents/pieces?days=30). */
 app.get('/api/agents/pieces', auth, (req, res) => {
-  const days = Math.max(1, Math.min(AGENT_PIECES_DAYS_MAX, Math.floor(Number(req.query.days) || 30)));
+  const days = Math.max(1, Math.min(AGENT_PIECES_DAYS_MAX, Math.floor(srvDaysParam(req.query.days, 30))));
   const from = new Date(Date.now() - days * 86400000).toISOString();
   const rows = db.prepare('SELECT * FROM agent_pieces WHERE prepared_at>=? OR decided_at>=? ORDER BY prepared_at DESC LIMIT ?').all(from, from, AGENT_PIECES_MAX + 1);
   const cut = rows.length > AGENT_PIECES_MAX;
@@ -31328,7 +33519,7 @@ app.get('/api/agents/pieces', auth, (req, res) => {
   const names = new Map();
   if (mayIds.size) {
     const q = db.prepare('SELECT id, name, counterparty, json FROM contracts WHERE id=?');
-    for (const id of mayIds) { const r = q.get(id); if (!r) continue; let no = ''; try { no = (JSON.parse(r.json) || {}).contractNo || ''; } catch (_) {}
+    for (const id of mayIds) { const r = q.get(id); if (!r) continue; let no = ''; try { no = (JSON.parse(r.json) || {}).contractNo || ''; } catch (_) { hatiQuiet('server:GET /api/agents/pieces', _);}
       names.set(id, { no: no || id, name: r.name || '', cp: r.counterparty || '' }); }
   }
   const pieces = rows.slice(0, AGENT_PIECES_MAX).filter(r => !r.contract_id || mayIds.has(r.contract_id)).map(r => ({
@@ -31403,13 +33594,20 @@ app.post('/api/agents/prepared', auth, editor, (req, res) => {
    ledger (agent, contract, ref) is skipped, and nothing at or after an agent's
    first live piece is rebuilt. Undo removes every rebuilt piece. */
 const AGENT_REBUILD_DAYS = 60;
+/* A DAY COUNT FROM A REQUEST, READ ONCE (Security round 2, Rule 4 — zero is not missing): blank, null or never given
+   is the caller's default; a number is itself, 0 included (the caller clamps); anything else is the default. */
+function srvDaysParam(v, d) {
+  if (v == null || (typeof v === 'string' && !v.trim())) return d;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : d;
+}
 function agentRebuild(days, write) {
-  const from = new Date(Date.now() - Math.max(1, Math.min(AGENT_PIECES_DAYS_MAX, days || AGENT_REBUILD_DAYS)) * 86400000).toISOString();
+  const from = new Date(Date.now() - Math.max(1, Math.min(AGENT_PIECES_DAYS_MAX, srvDaysParam(days, AGENT_REBUILD_DAYS))) * 86400000).toISOString();
   const firstLive = {};
   for (const r of db.prepare('SELECT agent, MIN(prepared_at) AS t FROM agent_pieces WHERE rebuilt=0 GROUP BY agent').all()) firstLive[r.agent] = r.t;
   const out = {}, all = [];
   const C = new Map(), cOf = id => { if (!id) return null; if (C.has(id)) return C.get(id); let v = null; const r = db.prepare('SELECT json, status FROM contracts WHERE id=?').get(id);
-    if (r) { try { v = JSON.parse(r.json) || null; } catch (_) { v = null; } if (v && !v.status) v.status = r.status; } C.set(id, v); return v; };
+    if (r) { try { v = JSON.parse(r.json) || null; } catch (_) { hatiQuiet('server:cOf', _); v = null; } if (v && !v.status) v.status = r.status; } C.set(id, v); return v; };
   const exists = db.prepare('SELECT 1 FROM agent_pieces WHERE agent=? AND contract_id IS ? AND ref=? LIMIT 1');
   const add = (k, cid, ref, at, outcome, decidedAt, byName) => {
     if (!at || at < from || (firstLive[k] && at >= firstLive[k]) || at > now()) return;
@@ -31422,7 +33620,7 @@ function agentRebuild(days, write) {
   // round
   for (const r of db.prepare('SELECT contract_id, pkey, json, created_at FROM round_prep WHERE created_at>=?').all(from)) {
     const c = cOf(r.contract_id); if (!c) continue;
-    let a = null; try { a = JSON.parse(r.json); } catch (_) { a = null; } if (!a) continue;
+    let a = null; try { a = JSON.parse(r.json); } catch (_) { hatiQuiet('server:agentRebuild', _); a = null; } if (!a) continue;
     const ch = (Array.isArray(c.changes) ? c.changes : []).find(x => x && x.authorSide === 'counterparty' && roundPrepKey(x.clauseId, x.newText) === r.pkey);
     if (!ch) continue;
     if (ch.status === 'pending') { add('round', c.id, r.pkey, r.created_at); continue; }
@@ -31493,7 +33691,7 @@ function agentRebuild(days, write) {
 app.post('/api/agents/rebuild', auth, admin, (req, res) => {
   const b = req.body || {};
   if (b.undo) { const r = db.prepare('DELETE FROM agent_pieces WHERE rebuilt=1').run(); return res.json({ ok: true, removed: r.changes }); }
-  res.json({ ok: true, ...agentRebuild(Number(b.days) || AGENT_REBUILD_DAYS, !b.dry) });
+  res.json({ ok: true, ...agentRebuild(srvDaysParam(b.days, AGENT_REBUILD_DAYS), !b.dry) });
 });
 /* THE COMPANY'S POINT VALUES — an admin's, per agent, validated whole.
    Body {agent, mins, used, changed, thrown, cap} sets one agent; {agent,
@@ -31582,7 +33780,7 @@ function recordReminderRun(ok, errMsg) {
 function reminderSweep() {
   /* async since Deep Check R19-1 (it waits for each email's answer): the same catch and note, on its promise */
   Promise.resolve().then(runReminders).then(() => recordReminderRun(true)).catch(e => {
-    const msg = (e && e.message) || String(e);
+    const msg = srvFailSaid('the reminder sweep', e).say;
     console.warn('[reminders] sweep failed, no reminders went out this cycle:', msg);
     recordReminderRun(false, msg);
     try {
@@ -31590,34 +33788,34 @@ function reminderSweep() {
         .run('rem_' + rid(6), 'admin', 'Renewal reminders did not run',
           `The automatic renewal-reminder sweep failed and no reminders went out this cycle.\n\nReason: ${msg}\n\nRenewal, notice and expiry alerts are paused until this is resolved. Check the most recently edited contract's dates.`,
           'system', 'reminder sweep failure', now());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:reminderSweep (1)', _);}
   });
   /* APPROVAL BEFORE SIGNING's own reminders ride the same timer, under their
      OWN catch and their own admin-visible note — the M-6 lesson again. Async
      (it sends mail), started and left to finish; its dedupe rows make a
      second run the same day a no-op. */
   Promise.resolve().then(runSignApprovalReminders).catch(e => {
-    const msg = (e && e.message) || String(e);
+    const msg = srvFailSaid('the sign-approval reminder sweep', e).say;
     console.warn('[sign-approval] reminder sweep failed:', msg);
     try {
       db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
         .run('sa_' + rid(6), 'admin', 'Approval reminders did not run',
           `HaTi could not send this cycle's reminders about contracts waiting on an approval before signing.\n\nReason: ${msg}`,
           'system', 'sign approval reminder failure', now());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:reminderSweep (2)', _);}
   });
   /* THE HANDOVER'S OWN REMINDERS (26 Sep 2026) ride the same timer under
      their OWN catch and note — the M-6 lesson once more. Async, started and
      left to finish; its dedupe rows make a second run the same day silent. */
   Promise.resolve().then(() => runHandoverReminders()).catch(e => {
-    const msg = (e && e.message) || String(e);
+    const msg = srvFailSaid('the handover reminder sweep', e).say;
     console.warn('[handover] reminder sweep failed:', msg);
     try {
       db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
         .run('ho_' + rid(6), 'admin', 'Handover reminders did not run',
           `HaTi could not send this cycle's reminders about contracts out with the other side for signature.\n\nReason: ${msg}`,
           'system', 'handover reminder failure', now());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:reminderSweep (3)', _);}
   });
   /* The daily brief rides the same timer under its OWN catch: neither sweep
      may take the other down, and its failure is recorded where an admin can
@@ -31625,14 +33823,14 @@ function reminderSweep() {
      silent month. */
   /* async since Deep Check R19-3 (it waits for each brief's answer): the same catch and note, on its promise */
   Promise.resolve().then(runDailyBriefs).catch(e => {
-    const msg = (e && e.message) || String(e);
+    const msg = srvFailSaid('the daily-brief sweep', e).say;
     console.warn('[daily-brief] sweep failed, no briefs went out this cycle:', msg);
     try {
       db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
         .run('db_' + rid(6), 'admin', 'The daily brief did not run',
           `The daily-brief sweep failed and no briefs went out this cycle.\n\nReason: ${msg}`,
           'system', 'daily brief failure', now());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:reminderSweep (4)', _);}
   });
   /* THE RENEWAL PREPARATION AND THE STANDARDS REVIEW ON INCOMING PAPER NO
      LONGER RIDE THIS TIMER (27 Sep 2026). They are two of Copilot's agents
@@ -31699,7 +33897,7 @@ function buildMonthlyReport(month, reader) {
   const priv = privateStreamsAll();
   const parsedAll = db.prepare('SELECT id,name,counterparty,status,expiry,value,folder,parent_id,json FROM contracts').all()
     .filter(r => !psOn(priv[String(r.folder || '')]) && (!rScope || inScope(rScope, r.folder)))
-    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
+    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:buildMonthlyReport', _);} return { r, c }; });
   // the archive shelf stays out of the monthly letter (WO-5) — filed away
   // means off every figure an admin acts on
   const parsed = parsedAll.filter(x => !x.c.archived);
@@ -31715,7 +33913,7 @@ function buildMonthlyReport(month, reader) {
   /* counted once, at its value as amended (Deep Check R18) */
   const letterViews = srvValueViews(parsed.map(x => ({ ...x.c, id: x.r.id, parentId: x.c.parentId || null, status: x.r.status, value: x.r.value, folder: x.r.folder })));
   const homeOf = r => fxCounted(letterViews.get(r.id));
-  const totalValue = active.reduce((s, r) => s + homeOf(r).v, 0);
+  const totalValue = active.reduce((s, r) => fxPlus(s, homeOf(r).v), 0);
   const fxLeftOut = fxMissing(active.map(r => letterViews.get(r.id)));
   const byStatus = {};
   for (const r of active) byStatus[r.status] = (byStatus[r.status] || 0) + 1;
@@ -31852,7 +34050,7 @@ async function monthlyReportSweep() {
     if (!monthlyReportSettings().enabled) return;
     await runMonthlyReport(mrPrevMonth());   /* awaited now: it reports what really went */
   } catch (e) {
-    const msg = (e && e.message) || String(e);
+    const msg = srvFailSaid('the monthly report sweep', e).say;
     console.warn('[monthly-report] sweep failed, the report did not go out this cycle:', msg);
     recordMonthlyReportRun({ lastError: msg, lastErrorAt: now() });
     try {
@@ -31860,7 +34058,7 @@ async function monthlyReportSweep() {
         .run('mr_' + rid(6), 'admin', 'The monthly report did not go out',
           `Building or sending the monthly report failed this cycle.\n\nReason: ${msg}\n\nIt will be retried on the next sweep; nothing else is affected.`,
           'system', 'monthly report failure', now());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:monthlyReportSweep', _);}
   }
 }
 // Shortly after boot (so a restart never skips a month-close), then every 6h.
@@ -31895,7 +34093,7 @@ app.put('/api/reports/monthly/settings', auth, admin, (req, res) => {
 app.post('/api/reports/monthly/run', auth, admin, async (req, res) => {
   const month = /^\d{4}-\d{2}$/.test(String((req.body || {}).month || '')) ? req.body.month : mrPrevMonth();
   try { res.json(await runMonthlyReport(month, { force: true })); }
-  catch (e) { res.status(502).json({ error: 'The monthly report could not be sent: ' + ((e && e.message) || e) }); }
+  catch (e) { const f = srvFailSaid(srvWhere(req), e, 'The monthly report could not be sent: '); res.status(502).json({ error: f.say, ref: f.ref }); }
 });
 
 app.post('/api/shares/:token/applied', auth, editor, (req, res) => {
@@ -31967,7 +34165,7 @@ function myItemClean(kind, b, user, prev){
   }
   return { error: 'Unknown kind.' };
 }
-const myRow = r => { let j = {}; try { j = JSON.parse(r.json) || {}; } catch (_) { j = {}; } return { ...j, id: r.id, kind: r.kind, updatedAt: r.updated_at }; };
+const myRow = r => { let j = {}; try { j = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:myRow', _); j = {}; } return { ...j, id: r.id, kind: r.kind, updatedAt: r.updated_at }; };
 app.get('/api/me/items', auth, (req, res) => {
   const kind = String(req.query.kind || '');
   const rows = MY_KINDS.includes(kind)
@@ -32015,9 +34213,9 @@ db.exec(`
     id TEXT PRIMARY KEY, shelf TEXT NOT NULL, owner_id TEXT, json TEXT NOT NULL, updated_at TEXT);
   CREATE INDEX IF NOT EXISTS idx_notebook_owner ON notebook_docs(shelf, owner_id);
 `);
-const nbDocOf = r => { let j = {}; try { j = JSON.parse(r.json) || {}; } catch (_) { j = {}; } return { ...j, id: r.id, shelf: r.shelf, ownerId: r.owner_id || null, updatedAt: r.updated_at }; };
+const nbDocOf = r => { let j = {}; try { j = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:nbDocOf', _); j = {}; } return { ...j, id: r.id, shelf: r.shelf, ownerId: r.owner_id || null, updatedAt: r.updated_at }; };
 /* may this reader see this row (the wall) */
-const nbGone = r => { try { return !!(JSON.parse(r.json) || {}).deletedAt; } catch (_) { return false; } };
+const nbGone = r => { try { return !!(JSON.parse(r.json) || {}).deletedAt; } catch (_) { hatiQuiet('server:nbGone', _); return false; } };
 const nbSees = (u, r) => !!u && !nbGone(r) && (r.shelf === 'company' || String(r.owner_id) === String(u.id));
 /* may this reader change it: the company's by an admin, theirs by its writer */
 const nbMayWrite = (u, r) => !!u && (r.shelf === 'company' ? u.role === 'admin' : String(r.owner_id) === String(u.id));
@@ -32189,7 +34387,7 @@ function nbCitedRecord(cx, answer) {
       db.prepare('UPDATE notebook_docs SET json=? WHERE id=?').run(JSON.stringify({ ...keep, quoted: (Number(keep.quoted) || 0) + 1, bySec,
         last: { n: nb.n, words: h.quote || '', cid: cx._nbCid || null, at: now() } }), r.id);
     }
-  } catch (_) { /* counting never fails an answer */ }
+  } catch (_) { hatiQuiet('server:nbCitedRecord', _); /* counting never fails an answer */ }
 }
 /* "OPEN s. 48" UNDER THE ANSWER (owner, 24 Nov 2026, "build all three"): each section the answer quoted waits under
    it as one press that opens the document at that section, through the same door buttons a chapter uses
@@ -32201,7 +34399,7 @@ function copilotNotebookButton(cx, final) {
     const add = cited.map(h => ({ label: ((lang === 'sv' ? 'Öppna ' : 'Open ') + h.notebook.n + ' · ' + (h.notebook.name || '')).slice(0, 80),
       door: { kind: 'notebook', doc: h.notebook.doc, n: h.notebook.n } }));
     final.choices = (Array.isArray(final.choices) ? final.choices : []).concat(add);
-  } catch (_) { /* a button never fails an answer */ }
+  } catch (_) { hatiQuiet('server:copilotNotebookButton', _); /* a button never fails an answer */ }
 }
 /* ============================================================
    JAMBO'S STANDING WATCHES (owner, 21 Oct 2026: "build the chatbot as
@@ -32240,13 +34438,13 @@ const WATCH_HITS_MAX = 400;           // the standing kinds remember what they a
 const WATCH_SWEEP_MS = 5 * 60 * 1000;
 ACCT_KINDS.watch_on = 'Started a Jambo watch';
 ACCT_KINDS.watch_off = 'Stopped a Jambo watch';
-const watchJson = s => { try { const j = JSON.parse(s || '{}'); return j && typeof j === 'object' ? j : {}; } catch (_) { return {}; } };
+const watchJson = s => { try { const j = JSON.parse(s || '{}'); return j && typeof j === 'object' ? j : {}; } catch (_) { hatiQuiet('server:watchJson', _); return {}; } };
 /* a contract this person may watch: in their streams, and not a confidential deal they are outside of */
 function watchContractOk(user, id) {
   if (!id) return '';
   const ok = myContractOk(user, id);
   if (!ok) return null;
-  try { if (cnOutsideFor(user).has(ok)) return null; } catch (_) {}
+  try { if (cnOutsideFor(user).has(ok)) return null; } catch (_) { hatiQuiet('server:watchContractOk', _);}
   return ok;
 }
 function watchClean(b, user) {
@@ -32255,7 +34453,10 @@ function watchClean(b, user) {
   if (!WATCH_KINDS.includes(kind)) return { error: 'A watch is one of: ' + WATCH_KINDS.join(', ') + '.' };
   const cid = watchContractOk(user, o.contractId);
   if (cid === null) return { error: 'Not found', status: 404 };
-  const days = (v, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= WATCH_DAYS_MAX ? n : d; };
+  /* 0 days is a window of 0 (the day itself); blank, null or never given is the default (Rule 4: Number('') and
+     Number(null) are 0, so a blank obligation window was 0 and a 0-day renewal window became 60) */
+  const days = (v, d) => { if (v == null || (typeof v === 'string' && !v.trim())) return d;
+    const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= WATCH_DAYS_MAX ? n : d; };
   if (kind === 'reply') {
     if (!cid) return { error: 'Say which contract to watch for their reply.' };
     return { kind, cid, params: {} };
@@ -32276,7 +34477,7 @@ function watchClean(b, user) {
     const top = db.prepare('SELECT MAX(seq) AS m FROM contracts').get();
     return { kind, cid: '', params: { askId: ask.id, ...wh.when, upto: Number((top && top.m) || 0), found: [], unread: [], dropped: 0 } };
   }
-  if (kind === 'renewal') return { kind, cid, params: { days: days(p.days, 60) || 60 } };
+  if (kind === 'renewal') return { kind, cid, params: { days: days(p.days, 60) } };
   if (kind === 'obligation') return { kind, cid, params: { days: days(p.days, 7) } };
   const on = myDay(p.on);
   if (!on) return { error: 'A reminder needs a day (yyyy-mm-dd).' };
@@ -32294,7 +34495,7 @@ function watchRow(r, user) {
      left their streams is not shown at all (watchesOf) */
   if (user && f && f.cid) {
     let may = false;
-    try { may = idInScope(folderScopeFor(user), f.cid) && !cnOutsideFor(user).has(String(f.cid)); } catch (_) { may = false; }
+    try { may = idInScope(folderScopeFor(user), f.cid) && !cnOutsideFor(user).has(String(f.cid)); } catch (_) { hatiQuiet('server:watchRow', _); may = false; }
     if (!may) { out.fired = null; out.unseen = false; }
   }
   return out;
@@ -32421,7 +34622,7 @@ function watchQuestionOut(w, user) {
   const p = w.params || {};
   const ask = db.prepare('SELECT * FROM column_asks WHERE id=?').get(String(p.askId || ''));
   let scope = null, outside = new Set();
-  try { scope = user ? folderScopeFor(user) : null; outside = user ? cnOutsideFor(user) : new Set(); } catch (_) { outside = new Set(); }
+  try { scope = user ? folderScopeFor(user) : null; outside = user ? cnOutsideFor(user) : new Set(); } catch (_) { hatiQuiet('server:watchQuestionOut', _); outside = new Set(); }
   const may = cid => !!scope && idInScope(scope, cid) && !outside.has(String(cid));
   const found = (Array.isArray(p.found) ? p.found : []).filter(h => h && may(h.cid)).slice().reverse();
   const unread = (Array.isArray(p.unread) ? p.unread : []).filter(x => x && may(x.cid));
@@ -32468,7 +34669,7 @@ async function questionAlertsOnce() {
     const ask = db.prepare('SELECT * FROM column_asks WHERE id=?').get(String(p.askId || ''));
     if (!ask) continue;
     const scope = folderScopeFor(u);
-    let outside = new Set(); try { outside = cnOutsideFor(u); } catch (_) { outside = new Set(); }
+    let outside = new Set(); try { outside = cnOutsideFor(u); } catch (_) { hatiQuiet('server:questionAlertsOnce (1)', _); outside = new Set(); }
     const upto = Number(p.upto) || 0;
     const again = [...new Set((Array.isArray(p.unread) ? p.unread : []).map(x => String(x.cid)))];
     const fresh = db.prepare('SELECT id, folder, seq, json FROM contracts WHERE seq > ? ORDER BY seq').all(upto);
@@ -32483,7 +34684,7 @@ async function questionAlertsOnce() {
       if (!inScope(scope, row.folder) || outside.has(String(row.id))) continue;
       if (p.folders && p.folders.length && !p.folders.includes(String(row.folder || ''))) continue;
       if (found.some(h => String(h.cid) === String(row.id))) continue;
-      let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) { full = {}; }
+      let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:questionAlertsOnce (2)', _); full = {}; }
       if (full.archived || full.status === 'Declined') continue;
       const miss = why => { unread.push({ cid: row.id, why, at: now() }); res.unread++; };
       if (psFolderPrivate(row.folder)) { miss('private'); continue; }
@@ -32500,12 +34701,12 @@ async function questionAlertsOnce() {
         const at = now();
         let R = null;
         try { R = await colReadContract({ id: row.id, full, sent: wd.sent, hash, capped: wd.capped, asks: [ask] }, key, { id: String(u.id), name: u.name || u.email || String(u.id) }, orgJx()); }
-        catch (_) { R = null; }
+        catch (_) { hatiQuiet('server:questionAlertsOnce (3)', _); R = null; }
         res.read++;
         a = R && R.answers[ask.id];
         if (!a) { miss('provider'); continue; }
         /* the read is on Discover's own record of reads, as a contract read on arrival */
-        try { colRunRecord({ user: u }, null, [ask], null, [row.id], 1, 0, at); } catch (_) {}
+        try { colRunRecord({ user: u }, null, [ask], null, [row.id], 1, 0, at); } catch (_) { hatiQuiet('server:questionAlertsOnce (4)', _);}
       }
       if (!watchQuestionHits(p, a)) continue;
       found.push({ cid: row.id, answer: a.found ? String(a.answer || '').slice(0, 60) : '', found: !!a.found, verdict: a.verdict || '',
@@ -32545,7 +34746,7 @@ function runWatches(opts) {
     if (book) return book;
     const cs = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
     const parsed = new Map();
-    for (const r of cs) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+    for (const r of cs) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:readBook', _);} parsed.set(r.id, f); }
     const { eff, ownExp, kidsOf, noticeOf } = effExpiryReader(cs, parsed);
     return (book = { cs, parsed, eff, ownExp, kidsOf, noticeOf });
   };
@@ -32574,7 +34775,7 @@ function runWatches(opts) {
       const rowsA = db.prepare('SELECT a.contract_id, a.json, a.created_at, c.folder FROM column_answers a JOIN contracts c ON c.id=a.contract_id WHERE a.ask_id=? AND a.created_at > ? ORDER BY a.created_at').all(ask.id, w.created_at);
       for (const r of rowsA) {
         if (!inScope(scope, r.folder)) continue;
-        try { if (cnOutsideFor(u).has(r.contract_id)) continue; } catch (_) {}
+        try { if (cnOutsideFor(u).has(r.contract_id)) continue; } catch (_) { hatiQuiet('server:runWatches (1)', _);}
         const x = watchJson(r.json);
         const risk = x.found && (x.verdict === 'out' || ((!x.verdict || x.verdict === 'norule') && x.tone === 'concern'));
         const k = `${r.contract_id}:${r.created_at}`;
@@ -32585,13 +34786,13 @@ function runWatches(opts) {
       }
     } else if (w.kind === 'renewal' || w.kind === 'obligation') {
       const B = readBook();
-      const n = Number(p.days) || 0;
+      const n = srvDaysParam(p.days, w.kind === 'renewal' ? 60 : 7);   /* the window as watchClean stored it; an old row without one, the default */
       for (const r of B.cs) {
         if (hit) break;
         if (w.contract_id ? r.id !== w.contract_id : !inScope(scope, r.folder)) continue;
         const f = B.parsed.get(r.id) || {};
         if (f.archived) continue;
-        try { if (cnOutsideFor(u).has(r.id)) continue; } catch (_) {}
+        try { if (cnOutsideFor(u).has(r.id)) continue; } catch (_) { hatiQuiet('server:runWatches (2)', _);}
         if (w.kind === 'renewal') {
           if (r.parent_id) continue;
           /* only the amendments this person may open set the term they are alerted to (R2-1) */
@@ -32623,14 +34824,14 @@ function runWatches(opts) {
     if (/.+@.+\..+/.test(String(u.email || '')) && briefCadence(u) !== 'off') {
       const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
       const cr = hit.cid ? db.prepare('SELECT id,name,counterparty,json FROM contracts WHERE id=?').get(hit.cid) : null;
-      let full = {}; try { full = cr ? (JSON.parse(cr.json) || {}) : {}; } catch (_) { full = {}; }
+      let full = {}; try { full = cr ? (JSON.parse(cr.json) || {}) : {}; } catch (_) { hatiQuiet('server:runWatches (3)', _); full = {}; }
       const vars = { ref: cr ? contractRef(full.id ? full : cr) : '', name: cr ? (cr.name || '') : '', who: cr ? (cr.counterparty || tFor(L, 'wt_mail_them')) : '',
         day: hit.day || hit.due || hit.on || '', what: p.what || '', n: hit.days == null ? '' : hit.days, fact: hit.fact || '', answer: hit.answer || '' };
       const line = tFor(L, 'wt_mail_' + hit.what + (hit.what === 'remind' && !cr ? '_bare' : '') + (hit.what === 'obligation' && hit.late ? '_late' : ''), vars);
       const link = cr ? contractUrl(null, cr.id) : (APP_URL() || `http://localhost:${PORT}`) + '/';
       sendEmail(u.email, tFor(L, 'wt_mail_subject', { line: line.length > 90 ? line.slice(0, 89) + '…' : line }),
         `${tFor(L, 'mail_hello')},\n\n${line}\n\n${link}\n\n${tFor(L, 'wt_mail_why')}\n\n${tFor(L, 'mail_automated_notice')}`, 'jambo watch')
-        .catch(() => {});
+        .catch((err) => { hatiQuiet('server:runWatches (4)', err);});
       mailed++;   // handed to the one mail path; its outbox row says whether it went
     }
   }
@@ -32639,7 +34840,7 @@ function runWatches(opts) {
 app.post('/api/watches/run', auth, admin, async (req, res) => {
   const out = runWatches();
   /* the alerts on a question read the new contracts too (Alert me when); their own counts ride beside */
-  let questions = null; try { questions = await runQuestionAlerts(); } catch (e) { questions = { error: String((e && e.message) || e).slice(0, 200) }; }
+  let questions = null; try { questions = await runQuestionAlerts(); } catch (e) { questions = { error: srvFailSaid('runQuestionAlerts', e).say }; }
   res.json({ ...out, questions });
 });
 setInterval(() => {
@@ -32687,7 +34888,7 @@ function settingsWhyContract(user, q){
   }
   if (!best) return null;
   const row = db.prepare('SELECT * FROM contracts WHERE id=?').get(best.id);
-  let c = {}; try { c = JSON.parse(row.json || '{}') || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json || '{}') || {}; } catch (_) { hatiQuiet('server:settingsWhyContract', _); c = {}; }
   const money = canViewValues(user) && row.value != null ? `${c.currency || ''} ${Number(row.value).toLocaleString('en')}`.trim() : 'not shown to this person';
   const signers = (Array.isArray(c.signerPlan) ? c.signerPlan : []).map(x => x && (x.name || x.email)).filter(Boolean).slice(0, 6);
   return { name: row.name, text: `"${row.name}" with ${row.counterparty || 'the other party'}: status ${row.status || 'unknown'}; value ${money}; stream ${row.folder || 'none'}; signers named: ${signers.length ? signers.join(', ') : 'none yet'}.` };
@@ -32736,7 +34937,7 @@ You were given settings, rules and people ONLY. A question that is not about the
 The person asks: ${q}`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 900, tools: [tool, elsewhere], tool_choice: { type: 'any' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'settings', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no answer' });
     if (block.name === 'elsewhere') return res.json({ kind: 'elsewhere', say: '', points: [], doors: [], read: [], ...aiNotice(req, resp) });
@@ -32752,7 +34953,7 @@ The person asks: ${q}`;
       : (Array.isArray(a.doors) ? a.doors : []).map(d => d && SETTINGS_WHY_PANELS.includes(d.panel) ? { ask: d.panel } : null).filter(Boolean).slice(0, 1);
     res.json({ title: myText(a.title, 60), say, points: (Array.isArray(a.points) ? a.points : []).map(x => myText(x, 200)).filter(Boolean).slice(0, 4),
       doors, read, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 /* THE CALENDAR'S JAMBO FOLLOWS THE ASK (owner, 18 Oct 2026: "why is it when
    i ask jambo questions regarding the calendar it schedules appointments not
@@ -32774,7 +34975,7 @@ function myCalLevel(userId){
     const row = db.prepare("SELECT json FROM my_items WHERE user_id=? AND kind='pref'").get(String(userId));
     const j = row ? JSON.parse(row.json || '{}') : {};
     return MY_CAL_LEVELS.includes(j.copilotLevel) ? j.copilotLevel : 'ask';
-  } catch (_) { return 'ask'; }
+  } catch (_) { hatiQuiet('server:myCalLevel', _); return 'ask'; }
 }
 app.post('/api/ai/plan', auth, passwordCurrent, rlAiDeep, aiFeature('plan'), aiBudgetGuard, capAiInput, async (req, res) => {
   const key = aiKey();
@@ -32840,7 +35041,7 @@ DO WHAT THEY ASK, NOTHING ELSE:
 - Dates after ${until}: you cannot see them. Say so.`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 2000, tools: useTools, tool_choice: { type: 'any' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'plan', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const inp = block.input || {};
@@ -32854,7 +35055,7 @@ DO WHAT THEY ASK, NOTHING ELSE:
     const out = planBlocksCheck(inp.blocks, { from, to: until, hs, he, events, user: req.user });
     if (!out.blocks.length && resp.truncated) return res.status(502).json({ error: 'Jambo ran out of room before he could plan. Try again.' });
     res.json({ kind: 'plan', say: myText(inp.say, 400), blocks: out.blocks, dropped: out.dropped, left: out.left, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 /* THE ONE CHECK of a proposed block (also run by tests). A block the person
    ASKED for at a named day and time (`asked`) keeps that time even outside
@@ -32999,7 +35200,9 @@ app.post('/api/advice/requests', rlAdvice, (req, res) => {
   if (!/.+@.+\..+/.test(email)) return res.status(400).json({ error: 'A valid email is required' });
   const urgency = b.urgency === 'priority' ? 'priority' : 'standard';
   const base = adviceRateFor(b.service);
-  const rate = urgency === 'priority' ? Math.round(base.rate * 1.25) : base.rate;
+  /* the fee in whole minor units (Rule 5): a priority rate is the exact 1.25× rounded to a whole unit as before, the
+     range the exact rate × hours, in the workspace currency */
+  const rate = urgency === 'priority' ? Math.round(moneyTimes(base.rate, 1.25)) : base.rate;
   const days = (urgency === 'priority' ? Math.max(1, Math.ceil(base.days / 2)) : base.days)
     + Math.min(5, Math.floor(adviceActiveCount() / 3));
   const submittedAt = now();
@@ -33011,7 +35214,7 @@ app.post('/api/advice/requests', rlAdvice, (req, res) => {
     contractName: String(b.contractName || '').trim().slice(0, 200), description,
     submittedAt, eta: adviceAddBusinessDays(submittedAt, days),
     quote: { rate, hoursMin: base.hoursMin, hoursMax: base.hoursMax,
-      feeMin: rate * base.hoursMin, feeMax: rate * base.hoursMax, days },
+      feeMin: moneyTimes(rate, base.hoursMin), feeMax: moneyTimes(rate, base.hoursMax), days },
     assignee: null, notes: [], history: [{ at: submittedAt, to: 'Submitted' }],
   };
   saveAdviceRequest(r);
@@ -33169,7 +35372,7 @@ let hsOk = true;
 try {
   /* an index built before the kind words (stage 1's) is rebuilt whole: it is a reading, never a record */
   try { const cols = db.prepare('PRAGMA table_info(hs_docs)').all().map(c => c.name);
-    if (cols.length && !cols.includes('tags')) { db.exec('DROP TABLE IF EXISTS hati_search_v; DROP TABLE IF EXISTS hati_search; DROP TABLE IF EXISTS hs_docs;'); db.prepare("DELETE FROM settings WHERE key='hsBuilt'").run(); } } catch (_) {}
+    if (cols.length && !cols.includes('tags')) { db.exec('DROP TABLE IF EXISTS hati_search_v; DROP TABLE IF EXISTS hati_search; DROP TABLE IF EXISTS hs_docs;'); db.prepare("DELETE FROM settings WHERE key='hsBuilt'").run(); } } catch (_) { hatiQuiet('server:load (19)', _);}
   db.exec(`CREATE TABLE IF NOT EXISTS hs_docs (rowid INTEGER PRIMARY KEY, kind TEXT NOT NULL, ref TEXT NOT NULL,
       cid TEXT, owner TEXT, title TEXT, body TEXT, meta TEXT, tags TEXT);
     CREATE INDEX IF NOT EXISTS idx_hs_docs_cid ON hs_docs(cid);
@@ -33199,7 +35402,7 @@ try {
   db.exec(hsMarkSql("'k:template'"));
   /* …and the Handbook rides with the code too: read again once each start, so a chapter written today is found today */
   db.exec(hsMarkSql("'k:guide'"));
-} catch (e) { hsOk = false; }
+} catch (e) { hatiQuiet('server:load (20)', e); hsOk = false; }
 const hsText = (v, n) => String(v == null ? '' : v).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, ' ').trim().slice(0, n || 20000);
 /* A THING IS ALSO FOUND BY WHAT IT IS ("open requests", "our duties", "the templates"): the kind's own words,
@@ -33235,7 +35438,7 @@ function hsIndexContract(id) {
   hsDrop('cid = ?', id);
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(id);
   if (!row) return;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:hsIndexContract', _); return; }
   const ref = c.contractNo || c.id;
   /* THE NAME AS A PERSON SEES IT (new-changes check G1, 1 Dec 2026): a link-spelled name is indexed and said as words
      (mailNameDecoded, the page's contractNameShow rule); the stored spelling rides in the body, so either finds it */
@@ -33276,19 +35479,19 @@ function hsIndexKind(k) {
   } else if (k === 'mine') {
     hsDrop("kind = 'mine'");
     for (const r of db.prepare("SELECT id, user_id, json FROM my_items WHERE kind = 'note'").all()) {
-      let n; try { n = JSON.parse(r.json); } catch (_) { continue; }
+      let n; try { n = JSON.parse(r.json); } catch (_) { hatiQuiet('server:hsIndexKind (1)', _); continue; }
       hsPut('mine', r.id, null, r.user_id, n.title || '', [n.title, n.text, n.body].filter(Boolean).join('  '), { contractId: n.contractId || null });
     }
   } else if (k === 'template') {
     hsDrop("kind = 'template'");
     let tpls = [];
-    try { tpls = db.prepare('SELECT id, name, description, category FROM templates').all(); } catch (_) {}
+    try { tpls = db.prepare('SELECT id, name, description, category FROM templates').all(); } catch (_) { hatiQuiet('server:hsIndexKind (2)', _);}
     for (const t of tpls) {
       let words = '';
       try {
         const v = db.prepare('SELECT id FROM template_versions WHERE template_id=? ORDER BY version_number DESC LIMIT 1').get(t.id);
         if (v) words = db.prepare('SELECT content FROM template_blocks WHERE template_version_id=? ORDER BY order_index').all(v.id).map(b => b.content || '').join('\n');
-      } catch (_) {}
+      } catch (_) { hatiQuiet('server:hsIndexKind (3)', _);}
       hsPut('template', t.id, null, null, t.name || '', [t.description, t.category, words].filter(Boolean).join('\n'));
     }
     /* HaTi'S OWN TEMPLATES (the built-in shelf, js/templates.js read as SRV_TEMPLATES): found like a saved one —
@@ -33377,7 +35580,7 @@ function hatiSearch(ctx, q, opts) {
   const user = ctx.user || null, out = ctx.cnOut || new Map();
   const folders = new Map(db.prepare('SELECT id, folder, contract_no, name FROM contracts WHERE org_id=?').all(ctx.org).map(r => [r.id, r]));
   const reqs = new Map(db.prepare('SELECT id, by_id, folder, status, assignee_id FROM intake_requests').all().map(r => [r.id, r]));
-  let tplOf = new Map(); try { tplOf = new Map(db.prepare('SELECT id, status, folder FROM templates').all().map(t => [t.id, t])); } catch (_) {}
+  let tplOf = new Map(); try { tplOf = new Map(db.prepare('SELECT id, status, folder FROM templates').all().map(t => [t.id, t])); } catch (_) { hatiQuiet('server:hatiSearch (1)', _);}
   let nbMemo = null;
   const nbDocs = () => nbMemo || (nbMemo = new Map(db.prepare('SELECT * FROM notebook_docs').all().map(r => [r.id, nbDocOf(r)])));
   const partyKeys = (kinds.length === 0 || kinds.includes('party')) && user ? prVisibleKeys(user) : new Set();
@@ -33402,7 +35605,7 @@ function hatiSearch(ctx, q, opts) {
     } else rows = db.prepare(`SELECT d.rowid, d.kind, d.ref, d.cid, d.owner, d.title, d.meta,
         snippet(hati_search, 1, '[', ']', '…', 14) AS snip, bm25(hati_search, 4.0, 1.0, 0.5) AS rank
       FROM hati_search JOIN hs_docs d ON d.rowid = hati_search.rowid WHERE hati_search MATCH ? ORDER BY rank LIMIT ?`).all(match, HS_SCAN + 1);
-  } catch (e) { return { ...none, searched: terms, error: 'search parse' }; }
+  } catch (e) { hatiQuiet('server:hatiSearch (2)', e); return { ...none, searched: terms, error: 'search parse' }; }
   const scanCapped = rows.length > HS_SCAN;
   /* without money rights a contract's own hit, or its history's, must stand on its text without the figures
      (srvTextHits): every spelling the match asked for, the root and any word it was read as */
@@ -33412,7 +35615,7 @@ function hatiSearch(ctx, q, opts) {
     const keys = moneyFieldKeys(), get = db.prepare('SELECT json FROM contracts WHERE id=?'), memo = new Map();
     moneyHides = r => {
       if (!r.cid || (r.kind !== 'contract' && r.kind !== 'history')) return false;
-      if (!memo.has(r.cid)) { let c = null; try { c = JSON.parse((get.get(r.cid) || {}).json || 'null'); } catch (_) { c = null; }
+      if (!memo.has(r.cid)) { let c = null; try { c = JSON.parse((get.get(r.cid) || {}).json || 'null'); } catch (_) { hatiQuiet('server:moneyHides', _); c = null; }
         memo.set(r.cid, !c || !srvTextHits(moneyFreeContractText(c, keys), alts)); }
       return memo.get(r.cid);
     };
@@ -33429,7 +35632,7 @@ function hatiSearch(ctx, q, opts) {
     if (seen.has(key)) continue;
     seen.add(key); total++;
     if (hits.length >= want) continue;
-    const meta = (() => { try { return r.meta ? JSON.parse(r.meta) : {}; } catch (_) { return {}; } })();
+    const meta = (() => { try { return r.meta ? JSON.parse(r.meta) : {}; } catch (_) { hatiQuiet('server:hatiSearch (3)', _); return {}; } })();
     const f = r.cid ? folders.get(r.cid) : null;
     const hidden = !!r.cid && !ctx.money && kind !== 'party';
     const h = { kind, ref: r.ref, title: hidden && kind === 'obligation' ? 'An obligation' : (r.title || ''), snippet: hidden ? '' : (r.snip || '') };
@@ -33575,7 +35778,7 @@ const { DOC_DESIGNS, DESIGN_LOGO_POSITIONS, normalizeDesignBranding, pageMarksCl
    question — fieldLibValidate answers it first and separately. */
 const tplParseOptions = raw => {
   if (Array.isArray(raw)) return raw.map(String);
-  try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch (_) { return []; }
+  try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch (_) { hatiQuiet('server:tplParseOptions', _); return []; }
 };
 const TPL_KEY_RE = /^[a-z][a-z0-9_]{0,63}$/;
 const tplSlugKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^([0-9])/, 'f$1').slice(0, 64) || 'field';
@@ -33685,7 +35888,7 @@ function tplListView(t) {
   };
 }
 function tplSkippedOf(t) {
-  let a = []; try { a = JSON.parse((t && t.skipped_standards) || '[]'); } catch (_) { a = []; }
+  let a = []; try { a = JSON.parse((t && t.skipped_standards) || '[]'); } catch (_) { hatiQuiet('server:tplSkippedOf', _); a = []; }
   return Array.isArray(a) ? a.map(x => String(x)).filter(Boolean).slice(0, 50) : [];
 }
 function tplTouch(id) { db.prepare('UPDATE templates SET updated_at=? WHERE id=?').run(now(), id); }
@@ -34142,7 +36345,7 @@ const TPL_SIG_PARA = /<p><strong>Signed for ([^<]{1,160})<\/strong><br>Name: <sp
 app.post('/api/contracts/:id/save-as-template', auth, paperMaker, passwordCurrent, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c; try { c = JSON.parse(row.json); } catch (_) { return res.status(500).json({ error: 'The contract record could not be read' }); }
+  let c; try { c = JSON.parse(row.json); } catch (e) { return srvFailReply(req, res, 500, 'The contract record could not be read', e); }
 
   const fields = [];
   const taken = new Map();   /* key → { key, label, value, places } */
@@ -34283,7 +36486,7 @@ function tplOrgValues() {
      label ("between Our company (the Client)"). The workspace's name is the
      same fact the app already prints as us everywhere else (FIRST_PARTY). */
   if (!String(base.company_name || '').trim()) {
-    let ws = ''; try { ws = String(((getSetting('org') || {}).name) || '').trim(); } catch (_) { ws = ''; }
+    let ws = ''; try { ws = String(((getSetting('org') || {}).name) || '').trim(); } catch (_) { hatiQuiet('server:tplOrgValues', _); ws = ''; }
     if (ws) base.company_name = ws;
   }
   return base;
@@ -34474,7 +36677,7 @@ app.post('/api/shares/:token/template-values', rlShare, (req, res) => {
   if (refuseIfAdvice(s, res)) return;
   if (s.revoked_at || shareExpired(s)) return res.status(410).json({ error: 'This share link is no longer active' });
   if (refuseIfCodeOwed(s, req, res, { answer: true })) return;   /* R10-4 */
-  let payload; try { payload = JSON.parse(s.payload); } catch (_) { return res.status(500).json({ error: 'This link’s copy could not be read' }); }
+  let payload; try { payload = JSON.parse(s.payload); } catch (e) { return srvFailReply(req, res, 500, 'This link’s copy could not be read', e); }
   const c = payload && payload.contract;
   const form = c && c.templateForm;
   if (!form) return res.status(409).json({ error: 'This contract has no form to fill' });
@@ -34483,7 +36686,7 @@ app.post('/api/shares/:token/template-values', rlShare, (req, res) => {
   /* ONCE ONE PARTY HAS SIGNED, THE BLANKS ARE WHAT WAS SIGNED (Deep Check R21-2): read off the STORED contract, as
      the owner's save is refused the same move (the first-signature freeze, templateForm) */
   { const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
-    let live = null; try { live = row ? JSON.parse(row.json) : null; } catch (_) { live = null; }
+    let live = null; try { live = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:POST /api/shares/:token/template-values', _); live = null; }
     if (live && anySignatureRow(live))
       return res.status(409).json({ error: 'This contract has already been signed by one party, so its blanks can no longer change. Ask the person who sent it if something needs correcting.', signedFrozen: true }); }
   const incoming = (req.body || {}).values;
@@ -34665,7 +36868,7 @@ function tplPdfInflatedChunks(bytes) {
     try {
       const inflated = zlib.inflateSync(hay.subarray(start, end));
       out.push(inflated.toString('latin1'));
-    } catch (_) { /* not Flate, or truncated — nothing to read here */ }
+    } catch (_) { hatiQuiet('server:tplPdfInflatedChunks', _); /* not Flate, or truncated — nothing to read here */ }
     re.lastIndex = end;
   }
   return out;
@@ -34904,7 +37107,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
   const m = /^data:([\w.+-]+\/[\w.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
   if (!m) return res.status(400).json({ error: 'Send the document as a base64 data URL' });
   let bytes;
-  try { bytes = Buffer.from(m[2], 'base64'); } catch (_) { return res.status(400).json({ error: 'The file could not be decoded' }); }
+  try { bytes = Buffer.from(m[2], 'base64'); } catch (_) { hatiQuiet('server:POST /api/templates/upload', _); return res.status(400).json({ error: 'The file could not be decoded' }); }
   if (bytes.length > TPL_UPLOAD_MAX) return res.status(400).json({ error: `Keep the document under ${Math.round(TPL_UPLOAD_MAX / 1024 / 1024)} MB` });
   /* The real file signature, not the extension. Two doors now: a .docx is a PK
      zip carrying word/document.xml, a PDF starts %PDF-. Anything else is
@@ -34924,6 +37127,11 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
     if (!structure) return res.status(400).json({ error: 'The file has a zip wrapper but no Word document inside (word/document.xml is missing)' });
     if (!structure.length) return res.status(400).json({ error: 'No readable text found in the document' });
   }
+  /* E12: the one gate — macros, script in a PDF, a name that says another kind, and the virus scan — before the file
+     is kept or the model is asked anything */
+  const gate = await fileGate(bytes, { name: clean(b.fileName).slice(0, 200), mime: m[1], allow: FILE_KINDS_PAPER, max: TPL_UPLOAD_MAX });
+  if (!gate.ok) return res.status(gate.status).json({ error: gate.error, fileRefused: true });
+  res.setHeader('X-HaTi-File-Scan', gate.scan.state);
   const key = aiKey();
   if (!key) return res.status(409).json({ error: 'The converter needs Jambo engine — an admin adds the Anthropic API key under Team & Settings', needsKey: true });
 
@@ -34939,8 +37147,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
   }
   // store the original before anything can fail; the template names it (source_file_id), so it is kept while it stands
   const fileId = 'f_' + rid(10);
-  db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
-    .run(fileId, fileName, isPdf ? 'application/pdf'
+  fileInsert(fileId, fileName, isPdf ? 'application/pdf'
       : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', dataUrl, now());
   if (_storedBytes != null) _storedBytes += dataUrl.length;
 
@@ -34966,14 +37173,14 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
       messages: [{ role: 'user', content: userContent }],
     }, { feature: 'template_convert', model: TPL_CONVERT_MODEL, who: aiWho(req) });
     if (!out.ok) {
-      errorNote = `The converter could not reach the model (HTTP ${out.status}) — the original file is stored with this template; convert the document again to retry`;
-      console.error('[template-convert] model call failed:', out.status, String(out.error).slice(0, 500));
+      errorNote = `The converter could not reach the model (HTTP ${out.status}, reference ${srvFailLog('the template converter', out.error)}) — the original file is stored with this template; convert the document again to retry`;
     } else {
       const block = (out.data.content || []).find(x => x.type === 'tool_use');
       const cleaned = tplConvertClean(block && block.input);
       if (!cleaned.blocks || !cleaned.blocks.length) {
         errorNote = 'The model returned nothing usable — the original file is stored with this template; convert the document again to retry';
-        console.error('[template-convert] unusable response:', JSON.stringify(out.data.content || []).slice(0, 2000));
+        /* E13: what the model wrote is the document's own wording — the host's log says only that it was unusable */
+        console.error('[template-convert] unusable response: no usable template blocks in the reply');
       } else {
         converted = cleaned;
         if (out.truncated) converted._cut = true;
@@ -34992,8 +37199,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
       }
     }
   } catch (e) {
-    errorNote = 'The conversion failed: ' + e.message + ' — the original file is stored with this template; convert the document again to retry';
-    console.error('[template-convert] threw:', e);
+    errorNote = 'The conversion failed (reference ' + srvFailLog('the template converter', e) + ') — the original file is stored with this template; convert the document again to retry';
   }
 
   const tid = 'tpl_' + rid(8);
@@ -35036,7 +37242,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
     converted: !!converted, errorNote, notice, ...(converted && converted._cut ? { truncated: true } : {}),
     fieldsDetected: converted ? converted.fields.length : 0,
     blocksDetected: converted ? converted.blocks.length : 0,
-    sourceType, pageCount: isPdf ? pdf.pageCount : null,
+    sourceType, pageCount: isPdf ? pdf.pageCount : null, scan: gate.scan,
     scanned: TPL_IS_SCANNED(sourceType),
   });
 });
@@ -35045,7 +37251,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
 /* the stored looks by stream, read once; a broken store reads as none (never guessed) */
 function srvStreamLooksOf(r){
   if (!r || !r.stream_looks) return {};
-  try { const m = JSON.parse(r.stream_looks); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; } catch (_) { return {}; }
+  try { const m = JSON.parse(r.stream_looks); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; } catch (_) { hatiQuiet('server:srvStreamLooksOf', _); return {}; }
 }
 /* WHICH LOOK A NEW OR MOVED CONTRACT WEARS (owner, 14 Nov 2026): the paper's own look (published with "Design it now"),
    else its stream's look, else the company look. `lookFrom` says which, so a move to another stream before signing can
@@ -35053,12 +37259,12 @@ function srvStreamLooksOf(r){
 /* the stored colours, cleaned again; a broken store reads as none */
 function srvPaletteOf(r){
   if (!r || !r.brand_palette) return null;
-  try { return brPaletteClean(JSON.parse(r.brand_palette)).palette; } catch (_) { return null; }
+  try { return brPaletteClean(JSON.parse(r.brand_palette)).palette; } catch (_) { hatiQuiet('server:srvPaletteOf', _); return null; }
 }
 /* the stored page marks, read once and cleaned again; a broken store reads as none */
 function srvPageMarksOf(r){
   if (!r || !r.page_marks) return null;
-  try { return pageMarksClean(JSON.parse(r.page_marks)).marks; } catch (_) { return null; }
+  try { return pageMarksClean(JSON.parse(r.page_marks)).marks; } catch (_) { hatiQuiet('server:srvPageMarksOf', _); return null; }
 }
 function srvLookOf(branding, tplDesign, folder){
   const b = branding || {}, t = tplDesign || {};
@@ -35158,7 +37364,7 @@ function lkPropose(body, user, opts = {}){
   return { status: 200, body: { ok: true, change: ch, lookChanges: list } };
 }
 app.get('/api/look/changes', auth, (req, res) => res.json({ lookChanges: lkChangesOf(getSetting('appSettings') || {}) }));
-app.post('/api/look/changes', auth, passwordCurrent, (req, res) => { const r = lkPropose(req.body || {}, req.user); res.status(r.status).json(r.body); });
+app.post('/api/look/changes', auth, passwordCurrent, inlineFilesGate(filePrevBranding), (req, res) => { const r = lkPropose(req.body || {}, req.user); res.status(r.status).json(r.body); });
 app.post('/api/look/changes/:id/decide', auth, passwordCurrent, (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Only an admin may decide a change to how our contracts look.' });
   const all = lkChangesOf(getSetting('appSettings') || {});
@@ -35303,6 +37509,14 @@ function srvBrandingSave(b0, user, opts = {}) {
     : (b.logoBlackUrl == null ? null : String(b.logoBlackUrl));
   if (logoBlack && !/^data:image\/(png|jpe?g|webp|svg\+xml);base64,/.test(logoBlack)) return res.status(400).json({ error: 'The black logo must be a PNG, JPEG, WebP or SVG image' });
   if (logoBlack && logoBlack.length > 700000) return res.status(400).json({ error: 'Keep the black logo under 500 KB' });
+  /* E12: the logo's BYTES are an image (a script-carrying SVG, a program or a page is refused, whatever its label) —
+     the same check every door runs; a save, a decided proposal and a revert all pass here */
+  for (const [k, v, was] of [['The logo', logo, stored.logo_url], ['The black logo', logoBlack, stored.logo_black_url]]) {
+    if (!v || v === was) continue;   // only a logo this save brings; the stored one was checked when it came
+    const d = fileDataUrlBytes(v);
+    const ck = d ? fileBytesCheck(d.bytes, { mime: d.mime, allow: FILE_KINDS_LOGO, max: 500 * 1024, label: k, unreadOk: true }) : { ok: false, error: 'The logo could not be read. Choose the image again.' };
+    if (!ck.ok) return res.status(400).json({ error: ck.error, fileRefused: true });
+  }
   /* the named colours: at most four, each a name, a hex and a use; a bad one is a 400 */
   let palette = srvPaletteOf(stored);
   if (sent('palette')) {
@@ -35364,7 +37578,7 @@ function srvBrandingSave(b0, user, opts = {}) {
       logoBlack, palette ? JSON.stringify(palette) : null, req.user.name, now(), now());
   return out;
 }
-app.put('/api/org/branding', auth, templateManager, passwordCurrent, (req, res) => {
+app.put('/api/org/branding', auth, templateManager, passwordCurrent, inlineFilesGate(filePrevBranding), (req, res) => {
   /* ROUND 6 (owner, 24 Nov 2026): A LOOK CHANGE WAITS FOR A SECOND ADMIN. Asked as a DIFFERENCE against the stored row
      after every check has run (a dry save): moving any look column while another admin exists is refused with the way
      forward (send it for approval); with ONE admin the save applies at once and is recorded in the look's history.
@@ -35476,6 +37690,33 @@ app.use('/handbook', express.static(path.join(__dirname, '..', 'handbook'), { ma
    "Cannot GET /signup") ----
    Registered after every route and file tree: an address nobody serves. A program asking /api gets JSON; a person
    gets a calm page with one way home. Nothing about the workspace is on it (it is shown before sign-in). */
+/* ---- THE START-UP CHECK OF DENY BY DEFAULT (security round 2, Rule 2, 7 Dec 2026) ----
+   Every route is registered by now. An /api route that is neither on the open list nor carries `auth` in its chain is
+   a door somebody forgot to guard: the run-time wall above already answers it 401 signed out, and here the server
+   refuses to start, naming it, so the mistake is seen the first time it is run. An open-list entry naming no route is
+   refused too, so the list cannot carry dead entries that would open an address later. */
+function apiRouteBookCheck() {
+  const loose = [], named = new Set();
+  for (const r of API_ROUTE_BOOK) {
+    const p = typeof r.route === 'string' ? r.route : null;
+    if (p == null) { if (/api/i.test(String(r.route))) loose.push(`${r.method} ${String(r.route)} (not a plain path, so it cannot be checked)`); continue; }
+    if (!/^\/api(\/|$)/i.test(p)) continue;
+    const open = API_OPEN.find(o => o.method === r.method && o.path === p);
+    if (open) { named.add(open); continue; }
+    if (!r.handlers.includes(auth)) loose.push(`${r.method} ${p}`);
+  }
+  const dead = API_OPEN.filter(o => apiOpenLive(o) && !named.has(o)).map(o => `${o.method} ${o.path}`);
+  if (loose.length || dead.length) throw new Error('HaTi will not start: '
+    + (loose.length ? 'these /api routes neither ask for sign-in (auth) nor are on the open list (API_OPEN): ' + loose.join(', ') + '. ' : '')
+    + (dead.length ? 'the open list names routes that do not exist: ' + dead.join(', ') + '.' : ''));
+}
+apiRouteBookCheck();
+/* and the shape book's own start-up check (Rule 6): a shape naming no route is refused, so the table cannot carry a
+   dead entry that would quietly fit a route added later under that name */
+(function bodyShapeBookCheck() {
+  const dead = Object.keys(BODY_SHAPES).filter(k => !BODY_SHAPES_USED.has(k));
+  if (dead.length) throw new Error('HaTi will not start: BODY_SHAPES names write routes that do not exist: ' + dead.join(', ') + '.');
+})();
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
   res.status(404).set('Cache-Control', 'no-store').type('html').send(
@@ -35495,15 +37736,21 @@ app.use((req, res) => {
    api() could only say "Request failed (413)". Registered LAST, after every
    route and static tree, which is what makes it the error handler. The detail
    goes to the server log; the reader gets a sentence. */
+/* E13 (security round 2, 7 Dec 2026): what the host's log may say about a request — its path with any long
+   token-like segment (a share link's token, a reset token) masked, and no query string */
+const logPathOf = req => String((req && req.path) || '').split('/')
+  .map(s => (s.length >= 16 && /^[A-Za-z0-9_.~%-]+$/.test(s)) ? ':token' : s).join('/').slice(0, 200);
 app.use((err, req, res, next) => {
   const status = Number(err && (err.status || err.statusCode)) || 500;
-  if (status >= 500) console.error(`[server] ${req.method} ${req.originalUrl}:`, (err && err.stack) || err);
+  /* E13: the route's path only, never the query string or a link's token. RULE 9 (security round 2): a server failure is logged whole under a reference and the reader gets the sentence
+     and that reference; a refusal of the request itself (4xx) gets a fixed sentence too — never the library's words */
+  const ref = status >= 500 ? srvFailLog(`${req.method} ${logPathOf(req)}`, err || 'unknown error') : null;
   if (res.headersSent) return next(err);
   const say = status === 413 ? 'That is too large to send in one go.'
     : (err && err.type === 'entity.parse.failed') ? 'The request could not be read — please try again.'
-    : status >= 500 ? 'Something went wrong on the server. Please try again in a moment.'
-    : ((err && err.expose && err.message) ? String(err.message) : 'The request could not be completed.');
-  res.status(status).json({ error: say });
+    : status >= 500 ? `Something went wrong on the server. Please try again in a moment. Reference ${ref}.`
+    : 'The request could not be completed.';
+  res.status(status).json({ error: say, ...(ref ? { ref } : {}) });
 });
 /* AND A PROMISE NOBODY WAITED ON IS LOGGED, NOT FATAL. The wrapper above covers
    every route; this is the last line for anything else (a timer's sweep, a
@@ -35517,4 +37764,6 @@ process.on('unhandledRejection', e => {
 const server = app.listen(PORT, () => {
   console.log(`HaTi CLM server running → http://localhost:${server.address().port}`);
   appUrlWarn();
+  /* E12: the scanner fact, said once at start (and in every file door's answer) */
+  console.log(`[files] ${fileScanHealth().said}`);
 });

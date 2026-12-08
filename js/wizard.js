@@ -346,7 +346,7 @@ function openWizard(preTid, prefill){
       document.getElementById('wz-industry')?.addEventListener('change',e=>{
         state.settings=state.settings||{};
         state.settings.industry=e.target.value||undefined;
-        if(typeof saveSettings==='function') saveSettings();
+        if(typeof saveSettings==='function') Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('wizard:renderStep', err));
         renderStep();
       });
       return;
@@ -416,7 +416,7 @@ function openWizard(preTid, prefill){
   if(typeof tplLibReady==='function' && typeof tplLibPublished==='function'){
     const before=tplLibPublished().length;
     tplLibReady().then(()=>{ if(!tid && tplLibPublished().length!==before) renderStep(); })
-      .catch(()=>{});
+      .catch((err)=>{ globalThis.hatiQuiet?.('wizard:openWizard', err);});
   }
 }
 /* The line a refusal is printed on, under the boxes — dressed as the
@@ -465,7 +465,7 @@ function createFromWizard(tid, vars, opts){
   const errLine=document.getElementById('wz-err');
   if(errs.length){
     const msg=errs.length===1?errs[0]:`${errs.length} things need fixing:\n• ${errs.join('\n• ')}`;
-    if(errLine){ errLine.textContent=msg; try{ errLine.scrollIntoView({ block:'nearest' }); }catch(_){} }
+    if(errLine){ errLine.textContent=msg; try{ errLine.scrollIntoView({ block:'nearest' }); }catch(_){ globalThis.hatiQuiet?.('wizard:createFromWizard', _);} }
     else toast(msg,'err');
     return;
   }
@@ -695,11 +695,11 @@ function naSayFit(el){
     /* ONE LINE IS A PILL, MORE IS A BOX (owner, 16 Nov 2026: a long pasted text ran into the pill's round ends): the
        frame is told how tall its words stand, and the sheet draws the rounded rectangle for several lines */
     const box=el.closest&&el.closest('.na-askbox'); if(box) box.classList.toggle('is-many', !one);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('wizard:naSayFit', _);}
 }
 /* the words of a paste with their line breaks joined; null where the paste carries none (the browser's own paste stands) */
 function naPasteJoined(e){
-  let t=''; try{ t=(e&&e.clipboardData&&e.clipboardData.getData('text/plain'))||''; }catch(_){ t=''; }
+  let t=''; try{ t=(e&&e.clipboardData&&e.clipboardData.getData('text/plain'))||''; }catch(_){ globalThis.hatiQuiet?.('wizard:naPasteJoined', _); t=''; }
   if(!/[\r\n]/.test(t)) return null;
   return t.replace(/\s*[\r\n]+\s*/g,' ').trim();
 }
@@ -870,12 +870,12 @@ function naNewPaperShow(root,on){
   if(hc) hc.style.display=on?'':'none';
   const pf=pane.querySelector('.na-np-foot'); if(pf) pf.style.display=(on&&hc)?'none':'';
   /* the panel says the start chosen as it changes */
-  if(on&&!pane._na6Wired){ pane._na6Wired=true; pane.addEventListener('change',()=>{ if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ } }); }
+  if(on&&!pane._na6Wired){ pane._na6Wired=true; pane.addEventListener('change',()=>{ if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('wizard:naNewPaperShow (1)', _); } }); }
   const t=root.querySelector('[data-na-newpaper]'); if(t) t.setAttribute('aria-selected',String(!!on));
   if(on) root.querySelectorAll('[data-na-paper]').forEach(b=>b.setAttribute('aria-selected','false'));
   else { const cur=root.getAttribute('data-paper'); root.querySelectorAll('[data-na-paper]').forEach(b=>b.setAttribute('aria-selected',String(b.getAttribute('data-na-paper')===cur))); }
   /* the panel follows the tab at once (it read the tab left behind until something else redrew it) */
-  if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ }
+  if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('wizard:naNewPaperShow (2)', _); }
 }
 function naNewPaperGo(k,x){
   if(!naNewPaperOk()) return;
@@ -919,7 +919,7 @@ function naFromReqTableHtml(q, late){
       :`<p class="na-fr-none">${esc(i18t('na_fr_none'))}</p>`);
 }
 let _naFr=null;
-function naFromReqClose(){ if(!_naFr) return false; const f=_naFr; _naFr=null; try{ f.pop.remove(); }catch(_){}
+function naFromReqClose(){ if(!_naFr) return false; const f=_naFr; _naFr=null; try{ f.pop.remove(); }catch(_){ globalThis.hatiQuiet?.('wizard:naFromReqClose', _);}
   f.btn.setAttribute('aria-expanded','false'); f.btn.classList.remove('is-open');
   document.removeEventListener('pointerdown',f.out,true); document.removeEventListener('keydown',f.key,true); document.removeEventListener('input',f.typed,true);
   return true; }
@@ -939,7 +939,7 @@ function naFromReqToggle(btn, opts){
     if(onPick){ onPick(id); return; }
     if(typeof intakeDraft!=='function') return; closeModal(); setTimeout(()=>intakeDraft(id),0); });
   pop.addEventListener('input',e=>{ if(e.target&&e.target.id==='na-fr-q'){ st.q=e.target.value; const at=e.target.selectionStart; paint();
-    const q=pop.querySelector('#na-fr-q'); if(q){ q.focus(); try{ q.setSelectionRange(at,at); }catch(_){} } } });
+    const q=pop.querySelector('#na-fr-q'); if(q){ q.focus(); try{ q.setSelectionRange(at,at); }catch(_){ globalThis.hatiQuiet?.('wizard:naFromReqToggle', _);} } } });
   const out=e=>{ if(pop.contains(e.target)||btn.contains(e.target)) return; naFromReqClose(); };
   const key=e=>{ if(e.key==='Escape'){ e.stopPropagation(); naFromReqClose(); btn.focus({ preventScroll:true }); } };
   const typed=e=>{ if(!pop.contains(e.target)) naFromReqClose(); };
@@ -1109,13 +1109,13 @@ function openNewAgreement(o){
   const _naOpens={};
   const naOpensOf=r=>{ const k=r.kind+':'+r.id; if(k in _naOpens) return _naOpens[k]; let h='';
     try{ if(r.kind==='tid'&&typeof fillPreviewHtml==='function') h=fillPreviewHtml('builtin',{ tid:r.id });
-      else if(r.kind==='mine'&&typeof fillPreviewHtml==='function'){ const t=(typeof customTemplates==='function'?customTemplates():[]).find(x=>String(x.id)===String(r.id)); if(t) h=fillPreviewHtml('saved',{ t }); } }catch(_){ h=''; }
+      else if(r.kind==='mine'&&typeof fillPreviewHtml==='function'){ const t=(typeof customTemplates==='function'?customTemplates():[]).find(x=>String(x.id)===String(r.id)); if(t) h=fillPreviewHtml('saved',{ t }); } }catch(_){ globalThis.hatiQuiet?.('wizard:naOpensOf', _); h=''; }
     let q=''; if(h&&typeof document!=='undefined'){ const d=(typeof htmlHost === 'function' ? htmlHost(h) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(h == null ? '' : h); return d; })()); const p=[...d.querySelectorAll('p, li')].map(e=>String(e.textContent||'').replace(/\s+/g,' ').trim()).find(x=>x.length>24); q=p?p.slice(0,160):''; }
     return (_naOpens[k]=q); };
-  const naUsedMax=()=>{ let m=1; try{ closestBase().forEach(r=>{ m=Math.max(m, usedOf(r)); }); }catch(_){ } return m; };
+  const naUsedMax=()=>{ let m=1; try{ closestBase().forEach(r=>{ m=Math.max(m, usedOf(r)); }); }catch(_){ globalThis.hatiQuiet?.('wizard:naUsedMax', _); } return m; };
   const usedOf=r=>{ let n=0; try{ n=r.kind==='lib'?(Number((libOf().find(t=>t.id===r.id)||{}).contractsCreated)||0)
     :r.kind==='mine'?(Number((typeof templateUsage==='function'?templateUsage(r.id):{}).count)||0)
-    :(typeof builtinUsageCount==='function'?builtinUsageCount(r.id):0); }catch(_){ n=0; } return n; };
+    :(typeof builtinUsageCount==='function'?builtinUsageCount(r.id):0); }catch(_){ globalThis.hatiQuiet?.('wizard:usedOf', _); n=0; } return n; };
   /* ONE QUESTION DECIDES (owner picked "One question", 22 Oct 2026): where two
      papers easily confused both stand among the closest (caDraftPairOf), the
      answer moves its paper first and marks it the closest. Nothing is picked:
@@ -1381,7 +1381,7 @@ function openNewAgreement(o){
   }
   /* the questions' card grows with the template picked: the choices follow */
   try{ const card=document.getElementById('na-card');
-    if(card && typeof ResizeObserver==='function'){ const ro=new ResizeObserver(()=>{ if(!root.isConnected){ ro.disconnect(); return; } fitRows(); }); ro.observe(card); } }catch(_){}
+    if(card && typeof ResizeObserver==='function'){ const ro=new ResizeObserver(()=>{ if(!root.isConnected){ ro.disconnect(); return; } fitRows(); }); ro.observe(card); } }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (1)', _);}
   const light=()=>{ root.querySelectorAll('.na-pick.on').forEach(b=>b.classList.remove('on'));
     if(sel) root.querySelectorAll(`[data-wz-${sel.kind}="${String(sel.id).replace(/["\\]/g,'\\$&')}"]`).forEach(b=>b.classList.add('on'));
     root.querySelectorAll('.na-close').forEach(b=>b.setAttribute('aria-checked', String(b.classList.contains('on'))));
@@ -1417,7 +1417,7 @@ function openNewAgreement(o){
       /* Their paper's panel says the file and the stream as they stand: a change to either draws it again (the dock
          writes nothing where nothing moved, igDockSame) */
       const tk=tp==='theirs'?[paper,theirFile?theirFile.name:'',streamPicked].join('|'):'';
-      if(tk!==root._naTheirKey){ const was=root._naTheirKey; root._naTheirKey=tk; if(tk&&was!==undefined&&typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ } } }
+      if(tk!==root._naTheirKey){ const was=root._naTheirKey; root._naTheirKey=tk; if(tk&&was!==undefined&&typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('wizard:light (1)', _); } } }
     /* WHILE THE SERVER MAKES IT, NOTHING UN-GREYS THE PAIR (22 Nov 2026, create-lands-clean 3a): a late light() — the
        form's debounced input, a stream box settling — ran during the wait and gave Create back mid-press */
     if(!root._naBusy) ['na-create','na-skip'].forEach(id=>{ const b=document.getElementById(id); if(!b) return;
@@ -1429,8 +1429,8 @@ function openNewAgreement(o){
     naForPaint();
     /* P-36: THE PANEL FOLLOWS THE SCREEN — a paper chosen, a stream picked, a needed box filled draws it again (the fault
        of 20 Nov 2026: the panel did not change when a paper was chosen); the dock writes nothing where nothing moved */
-    if(one&&paper==='ours'){ let nk=''; try{ nk=[sel?sel.kind+':'+sel.id:'',naNeedRows().map(x=>x.done?1:0).join('')].join('|'); }catch(_){ nk=''; }
-      if(nk!==root._naOursKey){ const was=root._naOursKey; root._naOursKey=nk; if(was!==undefined&&typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ } } } };
+    if(one&&paper==='ours'){ let nk=''; try{ nk=[sel?sel.kind+':'+sel.id:'',naNeedRows().map(x=>x.done?1:0).join('')].join('|'); }catch(_){ globalThis.hatiQuiet?.('wizard:light (2)', _); nk=''; }
+      if(nk!==root._naOursKey){ const was=root._naOursKey; root._naOursKey=nk; if(was!==undefined&&typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('wizard:light (3)', _); } } } };
   /* WHAT IT IS FOR, mirrored from the paper's own question while it is answered (never read without AI) */
   const naForPaint=()=>{ const el=document.getElementById('na-w-for'); if(!el) return;
     const host=document.getElementById('na-form');
@@ -1487,7 +1487,7 @@ function openNewAgreement(o){
     jbStream=draftStreamFor(sentence,{ streams, party, lastWith:(typeof draftStreamLastWith==='function')?draftStreamLastWith(party):'', paper:naTplStream });
     if(jbStream&&jbStream.pick&&!jbStreamUsed&&!streamPicked){
       jbStreamUsed=true; streamPicked=jbStream.pick;
-      if(sb&&boxHas(streamPicked)){ sb.value=streamPicked; try{ sb.dispatchEvent(new Event('change',{ bubbles:true })); }catch(_){} }
+      if(sb&&boxHas(streamPicked)){ sb.value=streamPicked; try{ sb.dispatchEvent(new Event('change',{ bubbles:true })); }catch(_){ globalThis.hatiQuiet?.('wizard:naJbStreamRead', _);} }
     }
   };
   const naStreamNameOf=id=>(((typeof FOLDERS==='object'&&FOLDERS)||{})[id]||{}).name||String(id||'');
@@ -1519,7 +1519,7 @@ function openNewAgreement(o){
         ph.textContent=i18t('na_stream_choose'); sb.insertBefore(ph, sb.firstChild); }
     }
     sb.value=(streamPicked && has(streamPicked))?streamPicked:'';
-    try{ sb.dispatchEvent(new Event('change',{ bubbles:true })); }catch(_){}
+    try{ sb.dispatchEvent(new Event('change',{ bubbles:true })); }catch(_){ globalThis.hatiQuiet?.('wizard:naStreamAsk', _);}
   };
   /* STEP 3 ON THE SHEET: the stream as buttons — a MIRROR of the form's own
      stream box (naStreamBox, the one writer at Create): its options drawn as
@@ -1772,10 +1772,10 @@ function openNewAgreement(o){
     const here=()=>tok===naJb.tok&&document.body.contains(root);
     const repaint=()=>{ const host=document.getElementById('na-form'); if(host){ naSrcPaint(host); naCountPaint(host); } light();
       /* the panel beside the sheet says his part too (the dock writes nothing where nothing moved, igDockSame) */
-      if(typeof window.renderIntelDock==='function') try{ window.renderIntelDock(); }catch(_){ } };
+      if(typeof window.renderIntelDock==='function') try{ window.renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('wizard:repaint', _); } };
     line(`<span class="na-jb-dots" aria-hidden="true"><i></i><i></i><i></i></span>${esc(i18t('na_jb_reading'))}`, 'busy'); repaint();
     let cands=[];
-    try{ if(typeof tplLibReady==='function') await tplLibReady(); cands=(typeof draftCandidates==='function'?draftCandidates():[])||[]; }catch(_){ cands=[]; }
+    try{ if(typeof tplLibReady==='function') await tplLibReady(); cands=(typeof draftCandidates==='function'?draftCandidates():[])||[]; }catch(_){ globalThis.hatiQuiet?.('wizard:naJamboFill', _); cands=[]; }
     const kOf=c=>c.kind==='builtin'?'tid':c.kind;
     const was=sel?{ kind:sel.kind, id:String(sel.id) }:null;
     /* HE CHOOSES ONLY AMONG THE CLOSEST BY THE WORDS (user testing, 2 Dec 2026: "Raw material supply…" got Pallet Pool
@@ -1900,12 +1900,12 @@ function openNewAgreement(o){
         /* left without a draft (Cancel, the crumb's ‹, ✕, Esc): back to the page it was started on */
         /* …unless a door inside it already took the reader on (From scratch's start opening the builder moves the view
            off Home before the sheet closes): going "back" then would draw the old page over where they were sent */
-        if(!_naClaimed && naFrom && !(typeof state==='object'&&state&&state.view&&state.view!=='dashboard')) try{ naBackFrom(naFrom); }catch(_){ }
+        if(!_naClaimed && naFrom && !(typeof state==='object'&&state&&state.view&&state.view!=='dashboard')) try{ naBackFrom(naFrom); }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (2)', _); }
         dropHeld();
       });
       ob.observe(mr,{childList:true,subtree:true});
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (3)', _);}
   const leave=async()=>{ if(!(await naAskLeave())) return; dropHeld(); closeModal(); };
   document.getElementById('wz-pick-cancel')?.addEventListener('click', leave);
   document.getElementById('na-x')?.addEventListener('click', leave);
@@ -1934,7 +1934,7 @@ function openNewAgreement(o){
     /* THE CONTRACT IS BORN IN THE CURRENCY SAID (user testing, 2 Dec 2026: "Fill-in shows SEK 3 500 000; the normal view
        shows KES"): handed to the creation itself, so the paper it opens on (straight in Fill in) is drawn in it; the
        stamp after stays as the net for a door that does not read it */
-    let saidAmt=null; try{ const f=(typeof draftWordsRead==='function'?draftWordsRead(asked):[]).find(x=>x.k==='value'); saidAmt=f&&f.put?Number(f.put.value):null; }catch(_){ saidAmt=null; }
+    let saidAmt=null; try{ const f=(typeof draftWordsRead==='function'?draftWordsRead(asked):[]).find(x=>x.k==='value'); saidAmt=f&&f.put?Number(f.put.value):null; }catch(_){ globalThis.hatiQuiet?.('wizard:goCreate', _); saidAmt=null; }
     contractCurrencyNext(sentCur, saidAmt);
     try{ await fn(); }catch(_){ /* the act says its own refusal */ }
     contractCurrencyNext('');
@@ -1959,7 +1959,7 @@ function openNewAgreement(o){
     if(!sentCur||typeof state==='undefined'||!state||state.activeId===before) return;
     /* ONLY WHILE THE AMOUNT IS STILL THE ONE SAID (fresh-eyes check, 3 Dec 2026): a value cleared or typed again in the
        home currency before Create is not stamped with the sentence's currency */
-    let said=null; try{ const f=(typeof draftWordsRead==='function'?draftWordsRead(asked):[]).find(x=>x.k==='value'); said=f&&f.put?Number(f.put.value):null; }catch(_){ said=null; }
+    let said=null; try{ const f=(typeof draftWordsRead==='function'?draftWordsRead(asked):[]).find(x=>x.k==='value'); said=f&&f.put?Number(f.put.value):null; }catch(_){ globalThis.hatiQuiet?.('wizard:naCurStamp', _); said=null; }
     const made=(typeof getContract==='function')?getContract(state.activeId):null;
     if(said!=null && made && Number(made.value)!==said) return;
     contractCurrencySaid(state.activeId, sentCur);
@@ -1971,8 +1971,8 @@ function openNewAgreement(o){
     if(!theirFile||!streamPicked) return;
     /* your words, if any, still name the other company (as drawn, 24 Oct 2026) */
     const f=theirFile, who=String((o.words&&o.words.who)||'').trim(); _naClaimed=true; closeModal();
-    if(typeof pdDropTake==='function') pdDropTake(f, { folder:streamPicked, counterparty:who });
-    else if(typeof uploadFromDrop==='function') uploadFromDrop(f, { folder:streamPicked, counterparty:who }); });
+    if(typeof pdDropTake==='function') Promise.resolve(pdDropTake(f, { folder:streamPicked, counterparty:who })).catch(err => globalThis.hatiQuiet?.('wizard:openNewAgreement (4)', err));
+    else if(typeof uploadFromDrop==='function') Promise.resolve(uploadFromDrop(f, { folder:streamPicked, counterparty:who })).catch(err => globalThis.hatiQuiet?.('wizard:openNewAgreement (5)', err)); });
   document.getElementById('na-skip')?.addEventListener('click', goCreate(()=>api.skip()));
   document.getElementById('na-fromreq-btn')?.addEventListener('click',e=>{ e.preventDefault(); naFromReqToggle(e.currentTarget); });
   root.querySelector('#wz-pick')?.addEventListener('click',e=>{
@@ -1985,26 +1985,26 @@ function openNewAgreement(o){
        in its head, its box asking "Ask for a number, a list or a contract…"): pdHeadHtml
        and igAskPlaceholder read the sheet being up, so the panel is drawn again when it
        comes and when it goes (the modal root losing #na-root, by any way out) */
-    if(typeof renderIntelDock==='function') setTimeout(()=>{ try{ renderIntelDock(); }catch(_){ } },0);
+    if(typeof renderIntelDock==='function') setTimeout(()=>{ try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (6)', _); } },0);
     const mroot=document.getElementById('modal-root');
     if(mroot&&typeof MutationObserver==='function'){
       const mo=new MutationObserver(()=>{ if(document.getElementById('na-root')) return; mo.disconnect(); _naBack=null; _naOurs=null; _naTheirs=null; _naNew=null;
-        if(typeof renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ }
+        if(typeof renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (7)', _); }
         /* the bar names the page in front again */
-        if(typeof deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ } });
+        if(typeof deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (8)', _); } });
       mo.observe(mroot,{ childList:true, subtree:true }); }
     /* THE BAR'S ‹ WHILE THE SHEET IS UP: asked first, as Cancel asks; then the
        page the reader asked from (deskSheetFrom, noted as the sheet opened) */
     const from=(typeof deskSheetFrom==='function')?deskSheetFrom():null;
     _naBack=async()=>{ if(!(await naAskLeave())) return false; dropHeld(); closeModal();
       if(typeof deskSheetBackTo==='function') deskSheetBackTo(from); return true; };
-    if(typeof deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ }
+    if(typeof deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (9)', _); }
     /* NOTHING ARRIVES WEARING A RING (the gaps, round 4, the second check): the
        dialog's trap readies its first button (Cancel, here), and a sheet opened
        from a box by Enter drew it ringed; the sheet's title takes the focus
        instead, so Tab starts at its top and no button is lit */
     setTimeout(()=>{ const t=document.querySelector('[data-dlg-page] .dlg-pg-title'); if(!t||!naSheetUp()) return;
-      t.setAttribute('tabindex','-1'); try{ t.focus({ preventScroll:true }); }catch(_){ } },0);
+      t.setAttribute('tabindex','-1'); try{ t.focus({ preventScroll:true }); }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (10)', _); } },0);
     /* what it is for, and the counterparty's mark, follow the reader's typing */
     document.getElementById('na-form')?.addEventListener('input',e=>{ const k=naCarryKey(e.target&&e.target.id);
       if(k==='purpose') naForPaint(); if(k==='counterparty') naFromWordsMark(document.getElementById('na-form'));
@@ -2012,7 +2012,7 @@ function openNewAgreement(o){
     document.getElementById('na-form')?.addEventListener('change',()=>{ const h=document.getElementById('na-form'); naTermFill(h); naSrcPaint(h); naCountPaint(h); });
     /* CHANGE PAPER: the list again, the answers kept for the next paper (naCarryRead at the next pick) */
     document.getElementById('na-change-paper')?.addEventListener('click',()=>{ root.classList.remove('is-picked');
-      const l=document.getElementById('na-closest'); if(l) try{ l.scrollIntoView({ block:'nearest' }); }catch(_){} });
+      const l=document.getElementById('na-closest'); if(l) try{ l.scrollIntoView({ block:'nearest' }); }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (11)', _);} });
     /* OUR PAPER · THEIR PAPER: the tab is whose paper it is */
     root.querySelector('.na-ptabs')?.addEventListener('click',e=>{
       /* FROM SCRATCH, THE ONE DOOR TO NEW PAPER (owner, 14 Nov 2026): the four starts open over this page; Cancel comes back here */
@@ -2020,8 +2020,8 @@ function openNewAgreement(o){
       const b=e.target.closest('[data-na-paper]'); if(!b) return;
       naNewPaperShow(root,false);
       if(paper==='kept'){ sel=null; api=null; root.classList.remove('is-picked'); }
-      paper=b.getAttribute('data-na-paper'); naKeptPaint(); light(); naFilePaint(); if(typeof renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ }
-      if(paper==='theirs'){ const d=document.getElementById('na-drop'); if(d) try{ d.scrollIntoView({ block:'nearest' }); }catch(_){} } });
+      paper=b.getAttribute('data-na-paper'); naKeptPaint(); light(); naFilePaint(); if(typeof renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (12)', _); }
+      if(paper==='theirs'){ const d=document.getElementById('na-drop'); if(d) try{ d.scrollIntoView({ block:'nearest' }); }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (13)', _);} } });
     /* FROM SCRATCH'S CONTINUE: the chosen start, through the one door to new paper */
     /* delegated: Back from a start puts the four starts back, a fresh Continue with them */
     root.addEventListener('click',e=>{ if(!e.target.closest||!e.target.closest('#na-np-go')) return; const k=(root.querySelector('input[name="na-np"]:checked')||{}).value; naNewPaperGo(k); });
@@ -2032,7 +2032,7 @@ function openNewAgreement(o){
       const k=e.target.closest&&e.target.closest('[data-na-kept]');
       if(k){ naKeptPick(k.getAttribute('data-na-kept')); return; }
       if(e.target.closest&&e.target.closest('[data-na-kept-new]')){ paper='theirs'; sel=null; api=null; root.classList.remove('is-picked'); naKeptPaint(); light();
-        const d=document.getElementById('na-drop'); if(d) try{ d.scrollIntoView({ block:'nearest' }); }catch(_){} } });
+        const d=document.getElementById('na-drop'); if(d) try{ d.scrollIntoView({ block:'nearest' }); }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (14)', _);} } });
     /* Our paper's own words for the panel (the new look): the closest papers, the one chosen, the lines filled from the words */
     /* FROM SCRATCH IS UP, NO PAPER IS (18 Nov 2026, the panel-from-visit-to-visit bug): while the third tab shows,
        neither paper's hand answers, so Jambo's panel says the sheet's own words every time, never the tab left behind */
@@ -2071,7 +2071,7 @@ function openNewAgreement(o){
     root._naTheirSet=tSet;
     /* READ MY WORDS AGAIN (the arrow, or Enter): the sentence is read afresh, still without AI */
     const reask=async()=>{ const sayEl=document.getElementById('dr-say'); const t=String((sayEl&&sayEl.value)||'').trim();
-      if(!t){ if(sayEl) try{ sayEl.focus(); }catch(_){} return; }
+      if(!t){ if(sayEl) try{ sayEl.focus(); }catch(_){ globalThis.hatiQuiet?.('wizard:reask', _);} return; }
       if(!(await naAskLeave(true))) return;
       dropHeld(); _naClaimed=true; closeModal();
       /* THE CHOSEN PAPER STAYS CHOSEN (MK-527 fix 6: re-reading "…from scratch" looped back to Create a template) */
@@ -2086,7 +2086,7 @@ function openNewAgreement(o){
     /* the whole search list, one press away (pressed again it folds) */
     document.getElementById('na-all')?.addEventListener('click',e=>{ const box=document.getElementById('na-search'); if(!box) return;
       box.hidden=!box.hidden; e.currentTarget.setAttribute('aria-expanded',String(!box.hidden));
-      if(!box.hidden){ paintLists(); light(); const q=document.getElementById('na-q'); if(q) try{ q.focus({ preventScroll:true }); }catch(_){} } });
+      if(!box.hidden){ paintLists(); light(); const q=document.getElementById('na-q'); if(q) try{ q.focus({ preventScroll:true }); }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (15)', _);} } });
     /* NONE FITS: the sentence goes to Legal as a request, its own record */
     /* ASK LEGAL OPENS OVER THE SHEET (layers, owner, 28 Nov 2026: "it moves me to another page"): the sheet is not left,
        so nothing is asked and nothing dropped; the request's Cancel, ✕ or Send brings the sheet back as it was */
@@ -2100,17 +2100,17 @@ function openNewAgreement(o){
         /* ONE HOME FOR A HALF-TYPED QUESTION (13 Nov 2026): words PUT in the box are the draft now — told here
            because this is a set, not a keystroke, and the panel draws its box again on the way */
         if(typeof window.jamboDraftSet==='function') jamboDraftSet(asked,[asked.length,asked.length]);
-        try{ el.focus({ preventScroll:true }); el.setSelectionRange(el.value.length, el.value.length); }catch(_){} };
+        try{ el.focus({ preventScroll:true }); el.setSelectionRange(el.value.length, el.value.length); }catch(_){ globalThis.hatiQuiet?.('wizard:put', _);} };
       put(inp);
       /* LAND ON IT (owner, 18 Oct 2026): on Jambo's box, lit by the one lander —
          by its name, since the panel draws its box again once the sheet goes */
-      if(typeof landOn==='function') landOn('#igd-input',{ focus:false }).then(put); });
+      if(typeof landOn==='function') landOn('#igd-input',{ focus:false }).then(put).catch(err => globalThis.hatiQuiet?.('wizard:openNewAgreement (16)', err)); });
     document.getElementById('na-file')?.addEventListener('click',e=>{
       /* ASK AN ADMIN for the stream Jambo read it belongs in (the one ask record, stAskDirect; the admin's answer
          opens this person's sheet, where their streams are set) */
       const ask=e.target.closest('[data-na-stream-ask]');
       if(ask){ const id=ask.getAttribute('data-na-stream-ask'); ask.disabled=true;
-        if(typeof stAskDirect==='function') Promise.resolve(stAskDirect('me:stream:'+id, i18t('na_jb_stream_ask_what',{ name:naStreamNameOf(id) }), String(o.asked||''))).then(()=>naFilePaint());
+        if(typeof stAskDirect==='function') Promise.resolve(stAskDirect('me:stream:'+id, i18t('na_jb_stream_ask_what',{ name:naStreamNameOf(id) }), String(o.asked||''))).then(()=>naFilePaint()).catch(err => globalThis.hatiQuiet?.('wizard:openNewAgreement (17)', err));
         return; }
       const b=e.target.closest('[data-na-stream]'); if(!b) return;
       const v=b.getAttribute('data-na-stream'), sb=api?naStreamBox(document.getElementById('na-form')):null;
@@ -2133,7 +2133,7 @@ function openNewAgreement(o){
   say?.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault();
     if(one&&typeof root._naReask==='function'){ root._naReask(); return; }
     if(read&&!read.disabled) read.click(); } });
-  if(read && ready) read.addEventListener('click',()=>{ if(typeof draftRead==='function') draftRead(); });
+  if(read && ready) read.addEventListener('click',()=>{ if(typeof draftRead==='function') Promise.resolve(draftRead()).catch(err => globalThis.hatiQuiet?.('wizard:openNewAgreement (18)', err)); });
   paintLists();
   /* NOTHING IS CHOSEN FOR THE READER (the Search list, 12 Oct 2026; this
      reverses "the first door is lit on arrival"): the card waits, and Create
@@ -2154,7 +2154,7 @@ function openNewAgreement(o){
      dialog closes): repaint the LISTS when they land, never the card. */
   if(typeof tplLibReady==='function' && typeof tplLibPublished==='function'){
     const before=libOf().length;
-    tplLibReady().then(()=>{ if(document.getElementById('na-root')===root && libOf().length!==before) paintLists(); }).catch(()=>{});
+    tplLibReady().then(()=>{ if(document.getElementById('na-root')===root && libOf().length!==before) paintLists(); }).catch((err)=>{ globalThis.hatiQuiet?.('wizard:openNewAgreement (19)', err);});
   }
 }
 /* ---- THE CARD'S TYPED ANSWERS, BY KEY (9 Oct 2026) ----
@@ -2172,10 +2172,10 @@ function openNewAgreement(o){
    way out without a draft lands again (naBackFrom). The phone keeps its own screens. Returns that page, or null. */
 /* Our paper's hand to the panel beside it (paperdesk) */
 let _naOurs=null;
-function naOursNow(){ try { return _naOurs && _naOurs.up() ? _naOurs : null; } catch (_){ return null; } }
+function naOursNow(){ try { return _naOurs && _naOurs.up() ? _naOurs : null; } catch (_){ globalThis.hatiQuiet?.('wizard:naOursNow', _); return null; } }
 let _naTheirs=null;
 let _naNew=null;
-function naNewNow(){ try { return _naNew && _naNew.up() ? _naNew : null; } catch (_){ return null; } }
+function naNewNow(){ try { return _naNew && _naNew.up() ? _naNew : null; } catch (_){ globalThis.hatiQuiet?.('wizard:naNewNow', _); return null; } }
 /* P-36, THE PANEL FOLLOWS THE SCREEN, THE SAME ON EVERY TAB (owner's pick 20 Nov 2026: New agreement the Legora + Stripe
    way; no cards): a badge ("N of M ready", green "Ready to create"); a headline ("Raw Material Supply, for Nandi Dairy");
    "Needed before Create" as a small bar of segments and a dot list (green done with its value, amber still needed); on
@@ -2234,7 +2234,7 @@ function naSheetFive(){
   return { ring:all?Math.round(100*done/all):0, ringBare:true, title:ready?i18t('na6_ready'):i18t('na6_n_ready',{ n:done, m:all }),
     sub:O&&!O.paper()?[sub, noai].filter(Boolean).join(' \u00b7 '):[title, noai].filter(Boolean).join(' \u00b7 '), groups };
 }
-function naTheirsNow(){ try { return _naTheirs && _naTheirs.up() ? _naTheirs : null; } catch (_){ return null; } }
+function naTheirsNow(){ try { return _naTheirs && _naTheirs.up() ? _naTheirs : null; } catch (_){ globalThis.hatiQuiet?.('wizard:naTheirsNow', _); return null; } }
 function naHomeFirst(){
   if(typeof document==='undefined'||typeof setView!=='function') return null;
   if(typeof mPhone==='function'&&mPhone()) return null;
@@ -2243,7 +2243,7 @@ function naHomeFirst(){
   if(dock&&(typeof dock.getClientRects!=='function'||dock.getClientRects().length)) return null;
   /* the view it stands on, and the desk's own key for the page */
   const from={ key:(typeof deskSheetFrom==='function')?deskSheetFrom():null, view:(typeof state==='object'&&state)?state.view:'' };
-  try{ setView('dashboard'); }catch(_){ return null; }
+  try{ setView('dashboard'); }catch(_){ globalThis.hatiQuiet?.('wizard:naHomeFirst', _); return null; }
   return from;
 }
 /* a way out without a draft lands on the page the form was started on */
@@ -2277,7 +2277,7 @@ function naCarryWrite(host, kept){
     const k=naCarryKey(el.id); if(!k || !Object.prototype.hasOwnProperty.call(kept,k)) return;
     if(String(el.value||'')!==String(el.defaultValue||'')) return;
     el.value=kept[k]; n++;
-    try{ el.dispatchEvent(new Event('input',{ bubbles:true })); }catch(_){}
+    try{ el.dispatchEvent(new Event('input',{ bubbles:true })); }catch(_){ globalThis.hatiQuiet?.('wizard:naCarryWrite', _);}
   });
   return n;
 }
@@ -2299,7 +2299,7 @@ function naNoTeam(){
   try{ const me=(typeof currentUser==='function'&&currentUser())||{};
     const others=((typeof getUsers==='function'&&getUsers())||[]).filter(u=>u&&u.id!==me.id&&u.role!=='viewer');
     return others.length>0 && others.every(u=>u.role==='admin');
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('wizard:naNoTeam', _); return false; }
 }
 function naStreamBox(host){
   if(!host||typeof host.querySelectorAll!=='function') return null;

@@ -65,7 +65,7 @@ const pfWeight = c => {
   if(typeof isMonetary==='function' && !isMonetary(c)) return 0;
   return (window.fxHomeValue?fxHomeValue(c):Number(c.value||0));
 };
-const pfSum = cs => cs.reduce((a,c)=>a+pfWeight(c),0);
+const pfSum = cs => cs.reduce((a, c) => fxPlus(a, pfWeight(c)),0);
 const pfMoney = n => pfMoneyOk()
   ? (typeof fmtMoneyShort==='function' ? fmtMoneyShort(n) : String(n))
   : String(n);
@@ -249,9 +249,9 @@ function pfCatData(){
   const rs=pfRows('cat');
   const per=new Map();
   rs.forEach(c=>{ const k=pfCategoryOf(c);
-    const e=per.get(k)||{k, v:0, n:0}; e.v+=pfWeight(c); e.n++; per.set(k,e); });
+    const e=per.get(k)||{k, v:0, n:0}; e.v = fxPlus(e.v, pfWeight(c)); e.n++; per.set(k,e); });
   const rows=[...per.values()].sort((a,b)=>b.v-a.v);
-  return { rows, total:rows.reduce((a,r)=>a+r.v,0), max:rows.length?rows[0].v:0, money:pfMoneyOk() };
+  return { rows, total:rows.reduce((a,r)=>fxPlus(a, r.v),0), max:rows.length?rows[0].v:0, money:pfMoneyOk() };
 }
 const pfRowFigure = (d, r) => d.money ? pfEsc(pfMoney(r.v)) : String(r.n);
 /* The row list of a Portfolio card: it scrolls inside the card (`.igx-scroll`),
@@ -297,11 +297,11 @@ function pfStageData(){
   const rs=pfRows('stage');
   const per=new Map();
   rs.forEach(c=>{ const k=c.status||'';
-    const e=per.get(k)||{k, v:0, n:0}; e.v+=pfWeight(c); e.n++; per.set(k,e); });
+    const e=per.get(k)||{k, v:0, n:0}; e.v = fxPlus(e.v, pfWeight(c)); e.n++; per.set(k,e); });
   const rank=k=>{ const i=PF_STAGE_ORDER.indexOf(k); return i<0?PF_STAGE_ORDER.length:i; };
   const rows=[...per.values()].sort((a,b)=>rank(a.k)-rank(b.k) || b.v-a.v)
     .map(r=>Object.assign(r,{ label:pfStageLabel(r.k), tone:pfStageTone(r.k) }));
-  return { rows, total:rows.reduce((a,r)=>a+r.v,0), money:pfMoneyOk() };
+  return { rows, total:rows.reduce((a,r)=>fxPlus(a, r.v),0), money:pfMoneyOk() };
 }
 function pfValueByStage(){
   const d=pfStageData(), F=pfState();
@@ -353,7 +353,7 @@ function pfRiskData(){
   const pts=on.map(c=>({ c, v:pfWeight(c), r:pfRounds(c), find:pfFindState(c) }));
   const hi=pts.filter(p=>p.find==='high');
   return { pts, off:all.length-on.length, money:pfMoneyOk(),
-    high:{ contracts:hi.length, value:hi.reduce((a,p)=>a+p.v,0) },
+    high:{ contracts:hi.length, value:hi.reduce((a,p)=>fxPlus(a, p.v),0) },
     unread:pts.filter(p=>!p.find).length };
 }
 function pfRiskSay(d){
@@ -608,7 +608,7 @@ function pfRiskRoom(host, grows){
   if(row.style.minHeight!==want) row.style.minHeight=want;
 }
 function pfRiskFit(again){
-  if(_pfRiskRO){ try{ _pfRiskRO.disconnect(); }catch(_){} _pfRiskRO=null; }
+  if(_pfRiskRO){ try{ _pfRiskRO.disconnect(); }catch(_){ globalThis.hatiQuiet?.('views/portfolio:pfRiskFit', _);} _pfRiskRO=null; }
   const host=document.getElementById('pf-risk-plot');
   if(!host) return;
   const draw=bind=>{
@@ -674,7 +674,7 @@ function wirePortfolioFrame(rerender){
     F[el.getAttribute('data-pf-unfilter')]=null; again(); }));
   document.querySelector('[data-pf-clear]')?.addEventListener('click',()=>{ F.cat=null; F.cp=null; F.stage=null; again(); });
   document.querySelector('[data-pf-fixcats]')?.addEventListener('click',()=>{
-    if(typeof runMetaBackfill==='function') runMetaBackfill({missingCategory:true});
+    if(typeof runMetaBackfill==='function') Promise.resolve(runMetaBackfill({missingCategory:true})).catch(err => globalThis.hatiQuiet?.('views/portfolio:wirePortfolioFrame', err));
   });
   document.querySelectorAll('[data-pf-open]').forEach(el=>el.addEventListener('click',()=>{
     pfOpenContract(el.getAttribute('data-pf-open'), el.getAttribute('data-pf-find')||''); }));
@@ -710,10 +710,10 @@ function pfOpenContract(id, findingId){
   const open=()=>{ if(typeof openWorkspace==='function') openWorkspace(id);
     else { state.activeId=id; if(typeof setView==='function') setView('workspace'); } };
   if(!findingId || !c || typeof openCheckPanel!=='function'){ open(); return; }
-  try{ if(window.scanUI && scanUI.expanded && scanUI.expanded.add) scanUI.expanded.add(findingId); }catch(_){}
+  try{ if(window.scanUI && scanUI.expanded && scanUI.expanded.add) scanUI.expanded.add(findingId); }catch(_){ globalThis.hatiQuiet?.('views/portfolio:pfOpenContract (1)', _);}
   open();
-  try{ if(typeof roomGoTab==='function') roomGoTab(c,'docs'); }catch(_){}
-  try{ openCheckPanel(c,'scan'); }catch(_){ return; }
+  try{ if(typeof roomGoTab==='function') roomGoTab(c,'docs'); }catch(_){ globalThis.hatiQuiet?.('views/portfolio:pfOpenContract (2)', _);}
+  try{ openCheckPanel(c,'scan'); }catch(_){ globalThis.hatiQuiet?.('views/portfolio:pfOpenContract (3)', _); return; }
   pfMarkFinding(findingId);
 }
 /* ---- LIGHT RED, THREE TIMES, THEN IT STOPS ----
@@ -769,14 +769,14 @@ function pfMonthOf(iso){
 function pfMonthLabel(off){
   const abs=pfMonth0()+off, d=new Date(Math.floor(abs/12), abs%12, 1);
   try{ return d.toLocaleDateString(langLocale(),{month:'short',year:'numeric'}); }
-  catch(e){ return String(abs%12+1)+'/'+Math.floor(abs/12); }
+  catch(e){ globalThis.hatiQuiet?.('views/portfolio:pfMonthLabel', e); return String(abs%12+1)+'/'+Math.floor(abs/12); }
 }
 /* A date the way this reader writes dates. A raw 2026-02-12 in the middle of a
    sentence is the machine's format leaking onto the screen. */
 function pfDate(iso){
   const t=Date.parse(String(iso||'')+'T00:00:00'); if(isNaN(t)) return String(iso||'');
   try{ return new Date(t).toLocaleDateString(langLocale(),{day:'2-digit',month:'short',year:'numeric'}); }
-  catch(e){ return String(iso); }
+  catch(e){ globalThis.hatiQuiet?.('views/portfolio:pfDate', e); return String(iso); }
 }
 const pfAddDays = (iso,n) => { const t=Date.parse(String(iso||'')+'T00:00:00');
   if(isNaN(t)) return null; return new Date(t+n*864e5).toISOString().slice(0,10); };
@@ -1000,7 +1000,7 @@ function pfWorkloadRunway(){
 
 /* ------------------------------------------------------- MONEY HELD BACK --- */
 const pfRetVal = c => { const p=Number((c.metadata||{}).retentionPct)||0;
-  return p>0 ? pfWeight(c)*p/100 : 0; };
+  return p>0 ? moneyTimes(moneyTimes(pfWeight(c), p), 0.01) : 0; };   /* the exact percentage, to the cent (Rule 5) */
 const pfRetDue = c => { const d=Number((c.metadata||{}).retentionReleaseDays);
   const end=_wsEnd(c); if(!end) return null;
   return Number.isFinite(d)&&d>0 ? pfAddDays(end,d) : end; };
@@ -1025,8 +1025,8 @@ function pfMoneyHeldData(){
     money:{ visible:pfMoneyOk(), currency:(typeof jxCurrency==='function'?jxCurrency():'') },
     method:'retention is the contract value times the retention percentage on its record; it falls due the stated number of days after the end date, or on the end date where no delay is recorded',
     scope:pfScopeOf(),
-    totals:{ contracts:rows.length, held:rows.reduce((a,c)=>a+pfRetVal(c),0), overdue:late.length,
-      overdueValue:late.reduce((a,c)=>a+pfRetVal(c),0) },
+    totals:{ contracts:rows.length, held:rows.reduce((a,c)=>fxPlus(a, pfRetVal(c)),0), overdue:late.length,
+      overdueValue:late.reduce((a,c)=>fxPlus(a, pfRetVal(c)),0) },
     /* The panel shows five and says how many more; the data hands over every
        row, and says which of them the reader can actually see. */
     contracts:capped.rows, contractsShown:capped.shown, contractsTruncated:capped.truncated,
@@ -1089,7 +1089,7 @@ function pfPromisesLiveData(){
     method:'the promise runs for the recorded number of warranty months after the end date; a contract counts here only once its end date has passed and while the promise has not',
     scope:pfScopeOf(),
     window:t0!=null?{ fromMonth:t0, fromLabel:pfMonthLabel(t0), toMonth:t1, toLabel:pfMonthLabel(t1) }:null,
-    totals:{ contracts:live.length, value:live.reduce((a,c)=>a+pfWeight(c),0) },
+    totals:{ contracts:live.length, value:live.reduce((a, c) => fxPlus(a, pfWeight(c)),0) },
     contracts:live.map(c=>pfWho(c,{ endDate:_wsEnd(c), promiseEnds:pfWarrantyEnd(c),
       warrantyMonths:Number((c.metadata||{}).warrantyMonths)||0,
       daysLeft:pfDaysTo(pfWarrantyEnd(c)), contractValue:pfWeight(c),
@@ -1254,13 +1254,13 @@ function pfRenewalRunwayData(opts){
     buckets, peakTotal,
     peak:buckets.find(p=>p.total===peakTotal&&p.total>0)||null,
     totals:{ contracts:rs.length-openEnded.length,
-      nextSixMonths:buckets.slice(0,6).reduce((a,p)=>a+p.total,0),
+      nextSixMonths:buckets.slice(0,6).reduce((a,p)=>fxPlus(a, p.total),0),
       decided:buckets.reduce((a,p)=>a+p.decided,0),
       undecided:buckets.reduce((a,p)=>a+p.undecided,0),
       /* THE CARD'S ANSWER, counted here so the renderer counts nothing: what
          ends in the next six months, across how many, and how much of it has
          nothing filed — and how many end anywhere on the chart. */
-      sixMonths:{ value:buckets.slice(0,6).reduce((a,p)=>a+p.total,0),
+      sixMonths:{ value:buckets.slice(0,6).reduce((a,p)=>fxPlus(a, p.total),0),
         contracts:buckets.slice(0,6).reduce((a,p)=>a+p.contracts,0),
         undecided:buckets.slice(0,6).reduce((a,p)=>a+p.undecided,0),
         undecidedContracts:buckets.slice(0,6).reduce((a,p)=>a+p.why.nothingFiledContracts,0) },
@@ -1382,7 +1382,7 @@ function pfPanelData(name){
    a round trip through a tool the model has to think of calling. */
 function pfPanelsData(){
   const out={};
-  pfPanelsForShape().forEach(k=>{ try{ out[k]=PF_PANEL_DATA[k](); }catch(e){} });
+  pfPanelsForShape().forEach(k=>{ try{ out[k]=PF_PANEL_DATA[k](); }catch(e){ globalThis.hatiQuiet?.('views/portfolio:pfPanelsData', e);} });
   return out;
 }
 

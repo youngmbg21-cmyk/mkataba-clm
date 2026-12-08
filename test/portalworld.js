@@ -26,6 +26,7 @@ const ROOT = path.join(__dirname, '..');
    because buildSharePayload — the thing that decides what Erik is allowed to
    see — must be the real one, not a copy kept in a test. */
 const MODULES = [
+  'js/quiet.js',        // first of all, as js/app.js loads it: every catch says what it caught (Rule 10)
   'js/i18n.js',         // first, as js/app.js loads it: every label reads through i18t()
   'vendor/marks-fluent-flat-1.js', // THE BOOK OF MARKS' pictures, then the book (owner, 2 Dec 2026), as index.html loads them
   'js/marks.js',

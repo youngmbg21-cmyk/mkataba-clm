@@ -16,8 +16,8 @@ const SIG_FONTS = [
   { id:'formal',  get label(){ return i18t('si_formal'); },    css:"'Snell Roundhand','Apple Chancery','Segoe Script',cursive" },
 ];
 
-function getSavedSignature(){ try{ return JSON.parse(localStorage.getItem(SIG_LS_KEY)||'null'); }catch(e){ return null; } }
-function setSavedSignature(sig){ try{ if(sig) localStorage.setItem(SIG_LS_KEY, JSON.stringify(sig)); else localStorage.removeItem(SIG_LS_KEY); }catch(e){} }
+function getSavedSignature(){ try{ return JSON.parse(localStorage.getItem(SIG_LS_KEY)||'null'); }catch(e){ globalThis.hatiQuiet?.('signature:getSavedSignature', e); return null; } }
+function setSavedSignature(sig){ try{ if(sig) localStorage.setItem(SIG_LS_KEY, JSON.stringify(sig)); else localStorage.removeItem(SIG_LS_KEY); }catch(e){ globalThis.hatiQuiet?.('signature:setSavedSignature', e);} }
 
 // Render typed text onto a transparent canvas in the chosen style → PNG.
 function renderTypedSignature(name, fontCss){
@@ -121,7 +121,7 @@ function openSignaturePad(opts={}){
     const undrag = window.dragDialog ? window.dragDialog(ov.querySelector('.modal-in')) : null;
     let tab='draw', fontId=SIG_FONTS[0].id;
     const q=s=>ov.querySelector(s);
-    const done=val=>{ if(undrag){ try{ undrag(); }catch(e){} }
+    const done=val=>{ if(undrag){ try{ undrag(); }catch(e){ globalThis.hatiQuiet?.('signature:done', e);} }
       document.removeEventListener('keydown',onKey,true); ov.remove(); resolve(val); };
     function onKey(e){ if(e.key==='Escape'){ e.preventDefault(); done(null); } }
     document.addEventListener('keydown',onKey,true);

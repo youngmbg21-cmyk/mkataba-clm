@@ -52,7 +52,7 @@ const JH_DAYS_MAX = 120;
    follows them to any computer and the house opens on it next time. Without a
    server (static mode) the browser's place store keeps it instead. */
 const JH_LOOKS = ['plan', 'drawing'];
-function jhLookPref(){ try { const v = window.REMOTE && REMOTE.me && REMOTE.me.prefs && REMOTE.me.prefs.agentsLook; const i = JH_LOOKS.indexOf(v); return i < 0 ? null : i; } catch (_) { return null; } }
+function jhLookPref(){ try { const v = window.REMOTE && REMOTE.me && REMOTE.me.prefs && REMOTE.me.prefs.agentsLook; const i = JH_LOOKS.indexOf(v); return i < 0 ? null : i; } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhLookPref', _); return null; } }
 const jhServerKeeps = () => typeof API_MODE === 'function' && API_MODE() && typeof api === 'function';
 const jhDaysOk = d => Number.isInteger(d) && d >= 1 && d <= JH_DAYS_MAX;
 const jhRangeLabel = r => JH_RANGES.includes(r) ? _jhT('jh_r_' + r) : _jhTn('jh_r_days', r, { n: r });
@@ -92,10 +92,10 @@ const _jhTn = (k, n, v) => (typeof i18tn === 'function') ? i18tn(k, n, v || {}) 
 function jhHoursWords(hrs, digits){
   const h = Math.max(0, Number(hrs) || 0), d = digits != null ? digits : (h < 1 ? 1 : 0), n = +h.toFixed(d);
   let shown = String(n);
-  try { shown = n.toLocaleString((typeof langLocale === 'function') ? langLocale() : undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); } catch (_) {}
+  try { shown = n.toLocaleString((typeof langLocale === 'function') ? langLocale() : undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhHoursWords', _);}
   return _jhTn('jh_hrs', n, { n: n === 1 ? '1' : shown });
 }
-const _jhFmt = n => { const v = Math.round(Number(n) || 0); try { return v.toLocaleString((typeof jxLocale === 'function') ? jxLocale() : undefined); } catch (_) { return String(v); } };
+const _jhFmt = n => { const v = Math.round(Number(n) || 0); try { return v.toLocaleString((typeof jxLocale === 'function') ? jxLocale() : undefined); } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:_jhFmt', _); return String(v); } };
 
 /* ---------------- THE POINTS: one reading, one sum ---------------- */
 function agPointsKeys(){
@@ -103,9 +103,9 @@ function agPointsKeys(){
   return JH_ORDER.filter(k => list.includes(k)).concat(list.filter(k => !JH_ORDER.includes(k)));
 }
 function agPointsStart(k){ return { mins: AG_POINTS_START_MINS[k] != null ? AG_POINTS_START_MINS[k] : AG_POINTS_NEW_MINS, ...AG_POINTS_SHARES }; }
-function _agPtsStore(){ try { return (typeof state !== 'undefined' && state && state.settings && state.settings.agentPoints) || null; } catch (_) { return null; } }
+function _agPtsStore(){ try { return (typeof state !== 'undefined' && state && state.settings && state.settings.agentPoints) || null; } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:_agPtsStore', _); return null; } }
 function agPointsCompany(k){ const s = _agPtsStore(); const v = s && s[k]; return v && typeof v === 'object' ? { ...agPointsStart(k), ...v } : agPointsStart(k); }
-function _agPtsMineStore(){ try { const p = window.REMOTE && REMOTE.me && REMOTE.me.prefs; return (p && p.agentPoints && typeof p.agentPoints === 'object') ? p.agentPoints : null; } catch (_) { return null; } }
+function _agPtsMineStore(){ try { const p = window.REMOTE && REMOTE.me && REMOTE.me.prefs; return (p && p.agentPoints && typeof p.agentPoints === 'object') ? p.agentPoints : null; } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:_agPtsMineStore', _); return null; } }
 function agPointsMine(k){ const m = _agPtsMineStore(); return m && m[k] ? { ...agPointsStart(k), ...m[k] } : null; }
 /* THE VALUES THIS READER COUNTS WITH: their own where they set some, else the company's. */
 function agPointsOf(k){ return agPointsMine(k) || agPointsCompany(k); }
@@ -150,8 +150,8 @@ function agPieceSay(agent, contractId, outcome, ref){
   try {
     if (!(typeof API_MODE === 'function' && API_MODE()) || typeof api !== 'function') return;
     if (!agPointsKeys().includes(agent) || !['used', 'changed', 'thrown'].includes(outcome)) return;
-    api('agents/outcome', 'POST', { agent, contractId: contractId || '', outcome, ref: ref || '' }).then(() => { _jh.data = null; }).catch(() => {});
-  } catch (_) {}
+    api('agents/outcome', 'POST', { agent, contractId: contractId || '', outcome, ref: ref || '' }).then(() => { _jh.data = null; }).catch((err) => { globalThis.hatiQuiet?.('views/jambohouse:agPieceSay (1)', err);});
+  } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:agPieceSay (2)', _);}
 }
 
 /* ---------------- THE PAGE'S STATE (per sitting) ---------------- */
@@ -171,7 +171,7 @@ const jhRangeWords = () => _jh.range === 1 ? _jhT('jh_r_1') : _jhT('jh_last_n', 
    the Not signed in message"): with a server and nobody signed in yet the read
    is not sent at all (null = not yet); a read that failed is kept only to say
    so, and the next drawing of the page asks again (renderJamboHouse). */
-const jhSignedIn = () => { try { return !!(window.REMOTE && REMOTE.me); } catch (_) { return false; } };
+const jhSignedIn = () => { try { return !!(window.REMOTE && REMOTE.me); } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhSignedIn', _); return false; } };
 async function jhFetch(days){
   if (!(typeof API_MODE === 'function' && API_MODE()) || typeof api !== 'function') return { pieces: [], contracts: {}, static: true, days };
   if (!jhSignedIn()) return null;
@@ -179,7 +179,7 @@ async function jhFetch(days){
      asked here so the house shows it, waited for a moment, never blocked on. */
   try { if (typeof agentsData === 'function') agentsData();
     const st = (typeof agentsStatus === 'function' && !agentsStatus() && typeof agentsStatusLoad === 'function') ? agentsStatusLoad() : null;
-    await Promise.race([Promise.all([typeof agPreparedSettled === 'function' ? agPreparedSettled() : null, st]), new Promise(r => setTimeout(r, 1500))]); } catch (_) {}
+    await Promise.race([Promise.all([typeof agPreparedSettled === 'function' ? agPreparedSettled() : null, st]), new Promise(r => setTimeout(r, 1500))]); } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhFetch', _);}
   try { const r = await api('agents/pieces?days=' + days); return { pieces: (r && r.pieces) || [], contracts: (r && r.contracts) || {}, cut: !!(r && r.cut), max: r && r.max, days, from: r && r.from }; }
   catch (e){ return { pieces: [], contracts: {}, error: (e && e.message) || String(e), days }; }
 }
@@ -452,7 +452,7 @@ function jhLogStep(s0, s1){
 function jhLogWhen(ms){
   try { const d = new Date(ms), loc = (typeof langLocale === 'function') ? langLocale() : undefined;
     return _jh.range === 1 ? d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }); }
-  catch (_) { return ''; }
+  catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhLogWhen', _); return ''; }
 }
 function jhLogPaint(){
   const box = document.getElementById('jh-log'); if (!box) return;
@@ -467,11 +467,11 @@ function jhColors(){
     Object.assign(_jhC, { card: g('--color-surface') || '#fff', fg: g('--color-text') || '#111', muted: g('--color-neutral-600') || '#667', line: g('--color-divider') || '#dde',
       soft: g('--color-neutral-100') || '#f5f6f8', accent: g('--color-accent') || '#264c9e', accentSoft: g('--color-accent-50') || '#eef2fb', amber: g('--st-amber-fg') || '#b45309',
       ruby: g('--st-ruby-fg') || '#b42318', ok: g('--st-green-fg') || '#15803d', gold: g('--st-amber-dot') || '#d99a18' });
-  } catch (_) {}
+  } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhColors', _);}
 }
 /* Jambo, in this agent's hat. */
 let _jhFace = null;
-function jhFaceImg(){ if (_jhFace) return _jhFace; try { _jhFace = new Image(); _jhFace.src = (typeof JAMBO_FACE !== 'undefined' && JAMBO_FACE.hello) || ''; } catch (_) {} return _jhFace; }
+function jhFaceImg(){ if (_jhFace) return _jhFace; try { _jhFace = new Image(); _jhFace.src = (typeof JAMBO_FACE !== 'undefined' && JAMBO_FACE.hello) || ''; } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhFaceImg', _);} return _jhFace; }
 function jhHat(ctx, kind, x, y, r){
   ctx.save(); ctx.translate(x, y - r * .78); const w = r * 1.25;
   const fill = c => { ctx.fillStyle = c; ctx.fill(); };
@@ -509,7 +509,7 @@ function jhRoundRect(ctx, x, y, w, h, r){ ctx.beginPath(); if (ctx.roundRect) ct
    the agent's setting stands in small type in the room's lower left (Ask me
    first · Do it for me · Leave it to me · Reads only · Switched off), read off
    the status the agents' page already loads (agentsStatus). */
-function jhAgentOff(k){ try { const s = (typeof agentsStatus === 'function') ? agentsStatus() : null; const a = s && s.agents && s.agents[k]; return !!(a && a.on === false); } catch (_) { return false; } }
+function jhAgentOff(k){ try { const s = (typeof agentsStatus === 'function') ? agentsStatus() : null; const a = s && s.agents && s.agents[k]; return !!(a && a.on === false); } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhAgentOff', _); return false; } }
 /* "1 approval laid out", never "1 approvals" (owner, 13 Oct 2026): the
    count and its unit agree, through the plural keys jh_unit_<agent>_one/_other
    (the plain jh_unit_<agent> keys are inert). */
@@ -555,7 +555,7 @@ function jhWaitStack(ctx, r, n, mono){
    and the pointer, and a press LANDS ON the Board's card (LAND ON IT, owner
    18 Oct 2026: "it should take you to the jambos work card in the board") —
    that agent's work below it where a room was pressed (hbOpenAgent). */
-function jhWaitNow(){ try { return (typeof counterWorkByAgent === 'function') ? counterWorkByAgent() : null; } catch (_) { return null; } }
+function jhWaitNow(){ try { return (typeof counterWorkByAgent === 'function') ? counterWorkByAgent() : null; } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhWaitNow', _); return null; } }
 let _jhLinks = [];
 function jhLinkText(ctx, txt, x, y, col, k){
   const w = ctx.measureText(txt).width, a = ctx.textAlign, x0 = a === 'right' ? x - w : a === 'center' ? x - w / 2 : x;
@@ -787,7 +787,7 @@ function jhDateCard(ctx){
   let txt = '';
   try { txt = _jh.range === 1 ? _jhT('jh_r_1') + ' · ' + cur.toLocaleTimeString((typeof langLocale === 'function') ? langLocale() : undefined, { hour: '2-digit', minute: '2-digit' })
     : cur.toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + '  ·  ' + _jhT('jh_day_of', { d: Math.max(1, Math.ceil(_jh.t * _jh.range)), n: _jh.range }); }
-  catch (_) { txt = ''; }
+  catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhDateCard', _); txt = ''; }
   if (!txt) return;
   ctx.font = '600 13px Geist, sans-serif'; const w = ctx.measureText(txt).width + 22, x = _jhW - w - 16, y = 18;
   ctx.fillStyle = _jhC.soft; ctx.strokeStyle = _jhC.line; jhRoundRect(ctx, x, y, w, 28, 14); ctx.fill(); ctx.stroke();
@@ -1143,7 +1143,7 @@ function jhHowHtml(){
    beside the page — his window at the right edge, the one Copilot door's own
    act (openAI); nothing else. The house is not on the phone, nor is this. */
 function jhJamboDoorHtml(){
-  let n = 0; try { n = (typeof counterNeedsCount === 'function') ? Number(counterNeedsCount()) || 0 : 0; } catch (_) { n = 0; }
+  let n = 0; try { n = (typeof counterNeedsCount === 'function') ? Number(counterNeedsCount()) || 0 : 0; } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhJamboDoorHtml', _); n = 0; }
   const face = (typeof jamboFaceHtml === 'function') ? jamboFaceHtml('hello', 28, 'igd-door-face').replace('<img', '<img data-ink-exempt') : '';
   const name = _jhT('pd_tab_copilot'), open = _jhT('int_open_panel');
   return `<aside class="jh-jambo" id="jh-jambo" aria-label="${_jhE(name)}"><button type="button" class="igd-door" data-jh-jambo title="${_jhE(open)}" aria-label="${_jhE(n ? _jhT('pd_tab_n', { name, n }) : open)}"><span class="igd-door-i">${face}${n ? `<span class="pd-tab-n is-warn" data-jh-jambo-n>${n > 99 ? '99+' : n}</span>` : ''}</span><span class="igd-door-w">${_jhE(name)}</span><svg class="igd-door-o" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><use href="#i-left"/></svg></button></aside>`;
@@ -1158,7 +1158,7 @@ function renderJamboHouse(opts){
   const stale = !_jh.data || _jh.data.days !== _jh.range || (_jh.data.error && !(opts && opts.fromLoad));
   if (stale && !_jh.loading && (jhSignedIn() || !(typeof API_MODE === 'function' && API_MODE()))){
     if (_jh.data && _jh.data.error) _jh.data = null;
-    jhLoad().then(() => { if (typeof state !== 'undefined' && state.view === 'jambo') renderJamboHouse({ fromLoad: true }); });
+    jhLoad().then(() => { if (typeof state !== 'undefined' && state.view === 'jambo') renderJamboHouse({ fromLoad: true }); }).catch(err => globalThis.hatiQuiet?.('views/jambohouse:renderJamboHouse (1)', err));
   }
   const nl = jhnOn();
   if (!nl && _jh.tab === 'agents') _jh.tab = 'house';
@@ -1189,7 +1189,7 @@ function renderJamboHouse(opts){
   if (typeof setActiveNav === 'function') setActiveNav('jambo');
   if (_jh.tab === 'house' && document.getElementById('jh-cv')){
     jhFitCanvas(); _jhFitW = document.getElementById('jh-stage').clientWidth;
-    try { if (typeof ResizeObserver === 'function'){ const st = document.getElementById('jh-stage'); if (!st.dataset.jhRo){ st.dataset.jhRo = '1'; new ResizeObserver(() => jhRefit()).observe(st); } } } catch (_) {}
+    try { if (typeof ResizeObserver === 'function'){ const st = document.getElementById('jh-stage'); if (!st.dataset.jhRo){ st.dataset.jhRo = '1'; new ResizeObserver(() => jhRefit()).observe(st); } } } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:renderJamboHouse (2)', _);}
     jhPaintFaces(host); jhOneShow(); jhFeedFill(); _jhScKey = '';
     const face = jhFaceImg(); if (face && !face.complete) face.onload = () => { jhPaintFaces(); jhKick(); };
     jhFrame(typeof performance !== 'undefined' ? performance.now() : 0);
@@ -1204,7 +1204,7 @@ const JH_XF_MS = 450;
 let _jhRangeAsk = 0;
 const jhXfEase = k => 1 - Math.pow(1 - k, 3);
 function jhXfK(){ const x = _jh.xf; if (!x) return 1; const k = Math.min(1, ((typeof performance !== 'undefined' ? performance.now() : Date.now()) - x.at) / JH_XF_MS); if (k >= 1){ _jh.xf = null; return 1; } return jhXfEase(k); }
-function jhReduced(){ try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } }
+function jhReduced(){ try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhReduced', _); return false; } }
 async function jhSetRange(d){
   if (!jhDaysOk(d)) return;
   const cv = document.getElementById('jh-cv');
@@ -1218,7 +1218,7 @@ async function jhSetRange(d){
   if (!data){ if (sel) sel.value = String(_jh.range); return; }
   /* the picture and the numbers as they stand, before anything moves */
   let img = null;
-  if (!jhReduced()){ try { img = document.createElement('canvas'); img.width = cv.width; img.height = cv.height; img.getContext('2d').drawImage(cv, 0, 0); } catch (_) { img = null; } }
+  if (!jhReduced()){ try { img = document.createElement('canvas'); img.width = cv.width; img.height = cv.height; img.getContext('2d').drawImage(cv, 0, 0); } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhSetRange', _); img = null; } }
   const oldPts = {}, upto0 = jhUpto(); let oldTotal = 0;
   _jhRooms.forEach(r => { const v = agPointsTally(r.k, jhPieces(), upto0).pts; oldPts[r.k] = v; oldTotal += v; });
   _jh.range = d; _jh.data = data; _jh.one = ''; _jh.sel = null; jhReplayFromStart(false);
@@ -1251,7 +1251,7 @@ function jhSetLook(v){
 }
 function jhDaysClose(){ const box = document.getElementById('jh-days'); if (box) box.hidden = true; }
 function jhDaysOpen(){ const box = document.getElementById('jh-days'); if (!box) return; box.hidden = false;
-  const i = document.getElementById('jh-days-n'); if (i){ i.value = String(_jh.range); i.focus(); try { i.select(); } catch (_) {} } }
+  const i = document.getElementById('jh-days-n'); if (i){ i.value = String(_jh.range); i.focus(); try { i.select(); } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhDaysOpen', _);} } }
 /* THE END CARD CLOSES (owner, 13 Oct 2026: "an x exit button … so that you can
    remove it from screen"): the ×, Esc, or a press beside the card; it comes
    back only when the next replay ends. */
@@ -1264,7 +1264,7 @@ function jhDaysGo(){
   const i = document.getElementById('jh-days-n'), bad = document.getElementById('jh-days-bad'); if (!i) return;
   const d = Number(String(i.value).trim()), ok = jhDaysOk(d);
   i.setAttribute('aria-invalid', String(!ok)); if (bad) bad.hidden = ok; if (!ok) return;
-  jhDaysClose(); jhSetRange(d);
+  jhDaysClose(); Promise.resolve(jhSetRange(d)).catch(err => globalThis.hatiQuiet?.('views/jambohouse:jhDaysGo', err));
 }
 function jhRepaint(){ if (typeof state !== 'undefined' && state.view === 'jambo') renderJamboHouse(); }
 function jhReplayFromStart(play){
@@ -1298,7 +1298,7 @@ function jhWire(host){
     if (t.closest('#jh-one-x')){ const i = document.getElementById('jh-one'); if (i) i.value = ''; jhOnePick(''); return; }
   });
   host.addEventListener('pointerdown', e => { const b = e.target && e.target.closest && e.target.closest('[data-jh-one]'); if (b){ e.preventDefault(); jhOnePick(b.getAttribute('data-jh-one')); } });
-  host.addEventListener('focusin', e => { if (e.target && e.target.id === 'jh-one'){ try { e.target.select(); } catch (_) {} _jhOneAct = 0; jhOnePaintList(); } });
+  host.addEventListener('focusin', e => { if (e.target && e.target.id === 'jh-one'){ try { e.target.select(); } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhWire (1)', _);} _jhOneAct = 0; jhOnePaintList(); } });
   host.addEventListener('focusout', e => { if (e.target && e.target.id === 'jh-one') setTimeout(jhOneShow, 0); });
   host.addEventListener('change', e => { const id = e.target && e.target.id;
     const lvk = e.target && e.target.getAttribute && e.target.getAttribute('data-jh-lv');
@@ -1313,7 +1313,7 @@ function jhWire(host){
     else if (id === 'jh-speed'){ const v = Number(e.target.value); if (JH_SPEEDS.includes(v)){ _jh.speed = v; if (typeof placeSave === 'function') placeSave(); } }
     else if (id === 'jh-range'){ const v = e.target.value;
       if (v === 'custom'){ e.target.value = String(_jh.range); jhDaysOpen(); return; }
-      jhDaysClose(); jhSetRange(Number(v) || 30); } });
+      jhDaysClose(); Promise.resolve(jhSetRange(Number(v) || 30)).catch(err => globalThis.hatiQuiet?.('views/jambohouse:jhWire (2)', err)); } });
   host.addEventListener('input', e => { if (e.target && e.target.id === 'jh-one'){ _jhOneAct = 0; jhOnePaintList(); } });
   host.addEventListener('keydown', e => {
     if (e.target && e.target.id === 'jh-days-n'){ if (e.key === 'Enter'){ e.preventDefault(); jhDaysGo(); } else if (e.key === 'Escape'){ e.preventDefault(); jhDaysClose(); } return; }
@@ -1343,7 +1343,7 @@ function jhWire(host){
     if (e.target && e.target.id === 'jh-cv' && String(_jh.hover || '').startsWith('wait:')){ const k = _jh.hover.slice(5);
       if (typeof hbOpenAgent === 'function') hbOpenAgent(k === 'desk' ? null : k); return; }
     if (e.target && e.target.id === 'jh-cv' && _jh.hover && _jhRooms.some(r => r.k === _jh.hover)){
-    const b = document.querySelector(`[data-jh-agent="${_jh.hover}"]`); if (b){ b.click(); try { b.scrollIntoView({ block: 'nearest' }); } catch (_) {} } } });
+    const b = document.querySelector(`[data-jh-agent="${_jh.hover}"]`); if (b){ b.click(); try { b.scrollIntoView({ block: 'nearest' }); } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhWire (3)', _);} } } });
 }
 /* A still house is drawn again once after a hover moved, then waits. */
 function jhKickOnce(){ if (!_jh.playing && !_jh.raf) jhFrame(typeof performance !== 'undefined' ? performance.now() : 0); }
@@ -1373,7 +1373,7 @@ function jhOpenPoints(){
   const adm = (typeof isAdmin === 'function') && isAdmin();
   if (adm && typeof openSettingsAt === 'function'){ openSettingsAt('platform', 'agents'); return; }
   if (typeof setView === 'function') setView('team');
-  setTimeout(() => { const el = document.getElementById('ag-pts-mine'); if (el) try { el.scrollIntoView({ block: 'start' }); } catch (_) {} }, 60);
+  setTimeout(() => { const el = document.getElementById('ag-pts-mine'); if (el) try { el.scrollIntoView({ block: 'start' }); } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhOpenPoints', _);} }, 60);
 }
 
 /* ---------------- THE POINTS TABLE: one builder, two seats ----------------
@@ -1415,7 +1415,7 @@ async function jhRebuildAsk(btn){
   catch (e){ say((e && e.message) || String(e), 'err'); return; }
   finally { btn.textContent = _jhT('jh_rb_btn'); }
   if (!pre || !pre.total){ say(_jhT('jh_rb_none'), 'warn'); return; }
-  let from = String(pre.from || '').slice(0, 10); try { from = new Date(pre.from).toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) {}
+  let from = String(pre.from || '').slice(0, 10); try { from = new Date(pre.from).toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhRebuildAsk', _);}
   const rows = Object.keys(pre.byAgent || {}).map(k => { const o = pre.byAgent[k]; return '• ' + _jhT('jh_rb_row', { name: _jhT('ag_' + k), n: o.found, used: o.used, changed: o.changed, thrown: o.thrown, waiting: o.waiting }); }).join('\n');
   const ok = (typeof confirmDialog === 'function') ? await confirmDialog({ title: _jhT('jh_rb_title'), message: _jhT('jh_rb_lead', { from }) + '\n\n' + rows, multiline: true, confirmLabel: _jhT('jh_rb_go') }) : true;
   if (!ok) return;
@@ -1424,7 +1424,7 @@ async function jhRebuildAsk(btn){
 }
 async function jhRebuildUndoAsk(){
   const say = (m, k) => { if (typeof toast === 'function') toast(m, k || 'ok'); };
-  let n = 0; try { const pre = await api('agents/rebuild', 'POST', { dry: true }); n = (pre && pre.already) || 0; } catch (_) { n = 0; }
+  let n = 0; try { const pre = await api('agents/rebuild', 'POST', { dry: true }); n = (pre && pre.already) || 0; } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:jhRebuildUndoAsk', _); n = 0; }
   if (!n){ say(_jhT('jh_rb_undone', { n: 0 }), 'warn'); return; }
   const ok = (typeof confirmDialog === 'function') ? await confirmDialog({ title: _jhT('jh_rb_undo_title'), message: _jhT('jh_rb_undo_lead', { n }), confirmLabel: _jhT('jh_rb_undo_go'), danger: true }) : true;
   if (!ok) return;
@@ -1458,19 +1458,19 @@ function agPointsWire(host){
     const i = e.target && e.target.closest && e.target.closest('[data-ag-pt]'); if (!i) return;
     const k = i.getAttribute('data-ag-pt'), mode = (i.closest('.ag-pt') || host).getAttribute('data-ag-pt-mode');
     const v = rowVals(k);
-    if (mode === 'company') putCompany({ agent: k, ...v }, _jhT('jh_pt_saved', { name: _jhT('ag_' + k) }));
-    else putMine({ [k]: v }, _jhT('jh_pt_saved_mine', { name: _jhT('ag_' + k) }));
+    if (mode === 'company') Promise.resolve(putCompany({ agent: k, ...v }, _jhT('jh_pt_saved', { name: _jhT('ag_' + k) }))).catch(err => globalThis.hatiQuiet?.('views/jambohouse:agPointsWire (1)', err));
+    else Promise.resolve(putMine({ [k]: v }, _jhT('jh_pt_saved_mine', { name: _jhT('ag_' + k) }))).catch(err => globalThis.hatiQuiet?.('views/jambohouse:agPointsWire (2)', err));
   });
   host.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null; if (!t) return;
     let el;
-    if ((el = t.closest('[data-ag-pt-reset]'))){ const k = el.getAttribute('data-ag-pt-reset'); putCompany({ agent: k, reset: true }, _jhT('jh_pt_reset_done', { name: _jhT('ag_' + k) })); return; }
-    if (t.closest('[data-ag-pt-saveall]')){ putCompany({ saveAll: true }, _jhT('jh_pt_saved_all')); return; }
-    if ((el = t.closest('[data-ag-pt-own]'))){ const k = el.getAttribute('data-ag-pt-own'); putMine({ [k]: agPointsCompany(k) }, ''); return; }
-    if ((el = t.closest('[data-ag-pt-undo]'))){ const k = el.getAttribute('data-ag-pt-undo'); putMine({ [k]: null }, _jhT('jh_pt_undone', { name: _jhT('ag_' + k) })); return; }
-    if (t.closest('[data-ag-pt-allback]')){ putMine(null, _jhT('jh_pt_all_back_done')); return; }
-    if ((el = t.closest('[data-ag-rebuild]'))){ jhRebuildAsk(el); return; }
-    if ((el = t.closest('[data-ag-rebuild-undo]'))){ jhRebuildUndoAsk(el); return; }
+    if ((el = t.closest('[data-ag-pt-reset]'))){ const k = el.getAttribute('data-ag-pt-reset'); Promise.resolve(putCompany({ agent: k, reset: true }, _jhT('jh_pt_reset_done', { name: _jhT('ag_' + k) }))).catch(err => globalThis.hatiQuiet?.('views/jambohouse:agPointsWire (3)', err)); return; }
+    if (t.closest('[data-ag-pt-saveall]')){ Promise.resolve(putCompany({ saveAll: true }, _jhT('jh_pt_saved_all'))).catch(err => globalThis.hatiQuiet?.('views/jambohouse:agPointsWire (4)', err)); return; }
+    if ((el = t.closest('[data-ag-pt-own]'))){ const k = el.getAttribute('data-ag-pt-own'); Promise.resolve(putMine({ [k]: agPointsCompany(k) }, '')).catch(err => globalThis.hatiQuiet?.('views/jambohouse:agPointsWire (5)', err)); return; }
+    if ((el = t.closest('[data-ag-pt-undo]'))){ const k = el.getAttribute('data-ag-pt-undo'); Promise.resolve(putMine({ [k]: null }, _jhT('jh_pt_undone', { name: _jhT('ag_' + k) }))).catch(err => globalThis.hatiQuiet?.('views/jambohouse:agPointsWire (6)', err)); return; }
+    if (t.closest('[data-ag-pt-allback]')){ Promise.resolve(putMine(null, _jhT('jh_pt_all_back_done'))).catch(err => globalThis.hatiQuiet?.('views/jambohouse:agPointsWire (7)', err)); return; }
+    if ((el = t.closest('[data-ag-rebuild]'))){ Promise.resolve(jhRebuildAsk(el)).catch(err => globalThis.hatiQuiet?.('views/jambohouse:agPointsWire (8)', err)); return; }
+    if ((el = t.closest('[data-ag-rebuild-undo]'))){ Promise.resolve(jhRebuildUndoAsk(el)).catch(err => globalThis.hatiQuiet?.('views/jambohouse:agPointsWire (9)', err)); return; }
   });
 }
 
@@ -1636,7 +1636,7 @@ const JH_CSS = `
 `;
 
 /* The menu's face for Jambo's agents takes its picture at load. */
-try { if (typeof jamboFacePaint === 'function') jamboFacePaint(); } catch (_) {}
+try { if (typeof jamboFacePaint === 'function') jamboFacePaint(); } catch (_) { globalThis.hatiQuiet?.('views/jambohouse:load (1)', _);}
 
 Object.assign(window, { jhAgentColour, jhLevelPickHtml, jhWaitNow, jhLinkAt, jhLinks: () => _jhLinks.slice(), jhJamboDoorHtml, AG_POINTS_LAUNCH, AG_POINTS_START_MINS, AG_POINTS_NEW_MINS, AG_POINTS_FIELDS, agPointsKeys, agPointsStart, agPointsCompany, agPointsMine, agPointsOf,
   agPointsIsNew, agPointsEach, agPointsTally, agPointsSumLine, agPieceSay, agPointsTableHtml, agPointsWire, renderJamboHouse, jhRepaint, jhPlace, jhPlacePut, jhLayout, jhRoomAt, jhFloorCounts, jhGeom, jhFinish, jhUptoFor, jhHoursWords, jhPopsSoft: () => _jh.pops.filter(p => p.soft).length, jhMotionOf: (k, t) => { const r = _jhRooms.find(x => x.k === k); return r ? jhPosAt(r, t) : null; }, jhPopRef, jhRoomQuietWhy, jhRoomStateWords, jhResults, jhUnitWords, jhSheetsIn, JH_ROUTE, _jhPlaying: () => _jh.playing, jhOverlapAudit,
@@ -1738,7 +1738,7 @@ async function jhnMaySet(k, v){
 if (typeof document !== 'undefined' && !document._jhnWired){ document._jhnWired = true;
   document.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null; if (!t || typeof state === 'undefined' || state.view !== 'jambo') return; let el;
-    if ((el = t.closest('[data-jhn-may]'))){ e.preventDefault(); if (!el.disabled) jhnMaySet(el.getAttribute('data-jhn-may'), el.getAttribute('data-jhn-lv')); return; }
+    if ((el = t.closest('[data-jhn-may]'))){ e.preventDefault(); if (!el.disabled) Promise.resolve(jhnMaySet(el.getAttribute('data-jhn-may'), el.getAttribute('data-jhn-lv'))).catch(err => globalThis.hatiQuiet?.('views/jambohouse:load (2)', err)); return; }
     if (t.closest('[data-jhn-board]')){ e.preventDefault(); if (typeof caGo === 'function') caGo({ kind: 'go', place: 'board' }); }
   });
 }

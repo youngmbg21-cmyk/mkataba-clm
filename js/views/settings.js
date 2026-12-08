@@ -430,7 +430,7 @@ function stWireDrawerOnce(){
       stHoldLeaveThen(()=>{ stDrawerClose(); t.click(); }); return; }
     if(t.closest('#st-scrim')){ stDrawerLeave(); return; }
     /* P-43: Save lets what the sheet holds leave once; Cancel throws it away; ✕ and the veil ask while anything is held */
-    const hs=t.closest('[data-st-hsave]'); if(hs){ stHoldSave(hs); return; }
+    const hs=t.closest('[data-st-hsave]'); if(hs){ Promise.resolve(stHoldSave(hs)).catch(err => globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (1)', err)); return; }
     if(t.closest('[data-st-dcancel]')){ stHoldDrop(); stDrawerClose(); return; }
     if(t.closest('[data-st-dclose]')){ stDrawerLeave(); return; }
     /* THE CONTROL ROOM'S DOORS (16 Oct 2026) — each one opens, shows or
@@ -440,13 +440,13 @@ function stWireDrawerOnce(){
     const ask=t.closest('[data-st-jb-ask]');
     if(ask){ stSideSet('jambo'); stJbAsk(ask.getAttribute('data-st-jb-ask')); return; }
     const askA=t.closest('[data-st-ask-admin]');
-    if(askA){ stAskSend(askA.getAttribute('data-st-ask-admin'), askA.getAttribute('data-st-ask-panel')||''); return; }
+    if(askA){ Promise.resolve(stAskSend(askA.getAttribute('data-st-ask-admin'), askA.getAttribute('data-st-ask-panel')||'')).catch(err => globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (2)', err)); return; }
     const ansA=t.closest('[data-st-ask-answer]');
-    if(ansA){ stAskAnswer(ansA.getAttribute('data-st-ask-answer'), ansA.getAttribute('data-st-ask-to')); return; }
+    if(ansA){ Promise.resolve(stAskAnswer(ansA.getAttribute('data-st-ask-answer'), ansA.getAttribute('data-st-ask-to'))).catch(err => globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (3)', err)); return; }
     const askf=t.closest('[data-st-jb-askfor]');
     if(askf){ const qt=stJbLog().find(x=>String(x.id)===askf.getAttribute('data-st-jb-q-id')); stAskFrom(askf.getAttribute('data-st-jb-askfor'), qt?qt.q:''); return; }
     const why=t.closest('[data-st-jb-why]');
-    if(why){ stJbWhyRun(why.getAttribute('data-st-jb-why')); return; }
+    if(why){ Promise.resolve(stJbWhyRun(why.getAttribute('data-st-jb-why'))).catch(err => globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (4)', err)); return; }
     const drop=t.closest('[data-st-jb-drop]');
     if(drop){ stJbDrop(drop.getAttribute('data-st-jb-drop')); return; }
     const side=t.closest('[data-st-side]');
@@ -472,13 +472,15 @@ function stWireDrawerOnce(){
     const vw=t.closest('[data-st-view]');
     if(vw){ if(typeof setView==='function') setView(vw.getAttribute('data-st-view')); return; }
     const rs=t.closest('[data-st-resend]');
-    if(rs){ stResendInvite(rs.getAttribute('data-st-resend'), rs); return; }
+    if(rs){ Promise.resolve(stResendInvite(rs.getAttribute('data-st-resend'), rs)).catch(err => globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (5)', err)); return; }
+    /* the People page's door for someone no longer here (E7): one sheet, one route */
+    if(t.closest('[data-st-erase-other]')){ settingsEraseOther(); return; }
     if(t.closest('[data-st-needs-all]')){ _stNeedsAll=!_stNeedsAll;
       const host=document.getElementById('st-att'); if(host){ const d=document.createElement('div'); d.innerHTML=stNeedsHtml(); if(d.firstElementChild) host.replaceWith(d.firstElementChild); }
       return; }
     if(t.closest('[data-st-sheet-csv]')){ stSheetCsv(); return; }
     if(t.closest('[data-st-backup]')){ settingsExportBackup(); return; }
-    if(t.closest('[data-st-away-end]')){ stAwayEnd(); return; }
+    if(t.closest('[data-st-away-end]')){ Promise.resolve(stAwayEnd()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (6)', err)); return; }
     /* ROUND 24 AS DRAWN (the gaps, 18 Oct 2026): a form opens in its row,
        your own copy is taken (and recorded), Ask an admin from the head or a
        row, and the stand-in's "Open it" — the worklist they answer */
@@ -486,13 +488,13 @@ function stWireDrawerOnce(){
     if(rf){ stRowFormOpen(rf.getAttribute('data-st-rform')); return; }
     if(t.closest('[data-st-rform-close]')){ stRowFormClose(); return; }
     const mc=t.closest('[data-st-mycopy]');
-    if(mc){ stMyCopyDownload(mc); return; }
+    if(mc){ Promise.resolve(stMyCopyDownload(mc)).catch(err => globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (7)', err)); return; }
     const ah=t.closest('[data-st-ask-head]');
     if(ah){ stAskGeneral(ah.getAttribute('data-st-ask-head')||''); return; }
     /* the stand-in's Open it: the worklist, ON the approval that waits (LAND ON IT) */
     const ao=t.closest('[data-st-away-open]');
     if(ao){ const id=ao.getAttribute('data-st-away-open')||'';
-      if(id){ if(typeof apSetTab==='function') try{ apSetTab('approvals'); }catch(_){} if(typeof apShowRow==='function') try{ apShowRow(id); }catch(_){} if(typeof insSelect==='function') insSelect('approvals', id); }
+      if(id){ if(typeof apSetTab==='function') try{ apSetTab('approvals'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (8)', _);} if(typeof apShowRow==='function') try{ apShowRow(id); }catch(_){ globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (9)', _);} if(typeof insSelect==='function') insSelect('approvals', id); }
       if(typeof setView==='function') setView('approvals');
       if(id && typeof landOn==='function') landOn(`[data-ap-row="${String(id).replace(/["\\]/g,'')}"][data-ap-kind="approval"]`,{ block:'nearest' });
       return; }
@@ -500,7 +502,7 @@ function stWireDrawerOnce(){
     /* A SETTINGS ANSWER PRESSED AWAY FROM SETTINGS (the one conversation follows you; #762): the finder's card goes to
        Settings first, then opens there, as a Settings-born turn always did */
     if(row && row.closest('.st-jb-cards') && !document.querySelector('.stn-page, #set-page') && typeof setView==='function'){
-      const k0=row.getAttribute('data-st-panel'); setView('team'); setTimeout(()=>{ try{ stDrawerOpen(k0); }catch(_){ /* the page is there */ } },0); return; }
+      const k0=row.getAttribute('data-st-panel'); setView('team'); setTimeout(()=>{ try{ stDrawerOpen(k0); }catch(_){ globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (10)', _); /* the page is there */ } },0); return; }
     if(row){ const k=row.getAttribute('data-st-panel');
       /* a card's door (and its facts, and the ladder's) opens the panel as
          its page; Needs your attention and the sheet keep the drawer */
@@ -562,7 +564,7 @@ function stDrawerClose(){
      on the row that opened it, and this drawer is dismissed by hiding rather
      than by tearing out — so releasing after the hide would move focus into an
      element the browser has just stopped drawing. */
-  if(_stTrap){ try{ _stTrap(); }catch(e){} _stTrap=null; }
+  if(_stTrap){ try{ _stTrap(); }catch(e){ globalThis.hatiQuiet?.('views/settings:stDrawerClose', e);} _stTrap=null; }
   if(d){ d.classList.remove('open'); d.setAttribute('hidden',''); }
   if(s){ s.classList.remove('open'); s.setAttribute('hidden',''); }
 }
@@ -578,15 +580,15 @@ function stDrawerClose(){
    the one Save says it once. */
 const ST_HOLD_ROUTES=[/^me\/prefs$/, /^reports\/monthly\/settings$/, /^settings\/folder-access$/, /^org\/jurisdiction$/, /^org\/workshape$/];
 let _stHold=null;
-const _stHoldClone=v=>{ try{ return v===undefined?undefined:JSON.parse(JSON.stringify(v)); }catch(_){ return undefined; } };
-const _stHoldSame=(a,b)=>{ try{ return JSON.stringify(a)===JSON.stringify(b); }catch(_){ return a===b; } };
+const _stHoldClone=v=>{ try{ return v===undefined?undefined:JSON.parse(JSON.stringify(v)); }catch(_){ globalThis.hatiQuiet?.('views/settings:_stHoldClone', _); return undefined; } };
+const _stHoldSame=(a,b)=>{ try{ return JSON.stringify(a)===JSON.stringify(b); }catch(_){ globalThis.hatiQuiet?.('views/settings:_stHoldSame', _); return a===b; } };
 function stHoldDirty(){ return !!(_stHold && (_stHold.keys.size || _stHold.api.size)); }
 function stHoldBegin(key){
   if(_stHold && _stHold.key===key) return;      /* the same sheet drawn again keeps what it holds */
   if(_stHold) stHoldDrop();
   const me=(typeof currentUser==='function')?currentUser():null;
   /* the market and the work shape live on the company's record, not in the settings: their old values are kept too */
-  let mkt=null, ws=null; try{ mkt=(typeof jxId==='function')?jxId():null; }catch(_){ mkt=null; } try{ ws=(typeof wsCfg==='function')?_stHoldClone(wsCfg()):null; }catch(_){ ws=null; }
+  let mkt=null, ws=null; try{ mkt=(typeof jxId==='function')?jxId():null; }catch(_){ globalThis.hatiQuiet?.('views/settings:stHoldBegin (1)', _); mkt=null; } try{ ws=(typeof wsCfg==='function')?_stHoldClone(wsCfg()):null; }catch(_){ globalThis.hatiQuiet?.('views/settings:stHoldBegin (2)', _); ws=null; }
   _stHold={ key, keys:new Set(), api:new Map(), snap:_stHoldClone((state&&state.settings)||{})||{}, me, prefs:me?_stHoldClone(me.prefs):undefined, mkt, ws, toast:null };
   stHoldToastQuiet();
 }
@@ -625,8 +627,8 @@ function stHoldDrop(){
   /* the market and the work shape go back through their own setters WHILE the sheet still holds, so the writes those
      setters send are caught here and thrown away with the rest — nothing reaches the server */
   const held=k=>[...h.api.keys()].some(x=>x.endsWith(' '+k));
-  try{ if(held('org/jurisdiction') && h.mkt && typeof jxSet==='function'){ jxSet(h.mkt); if(typeof setRegion==='function' && typeof regionCodeFor==='function') setRegion(regionCodeFor(h.mkt),{ silent:true }); } }catch(_){ /* the page redraws from the record */ }
-  try{ if(held('org/workshape') && h.ws && typeof wsSet==='function') wsSet(h.ws.shapes, h.ws.word); }catch(_){ /* the page redraws from the record */ }
+  try{ if(held('org/jurisdiction') && h.mkt && typeof jxSet==='function'){ jxSet(h.mkt); if(typeof setRegion==='function' && typeof regionCodeFor==='function') setRegion(regionCodeFor(h.mkt),{ silent:true }); } }catch(_){ globalThis.hatiQuiet?.('views/settings:stHoldDrop (1)', _); /* the page redraws from the record */ }
+  try{ if(held('org/workshape') && h.ws && typeof wsSet==='function') wsSet(h.ws.shapes, h.ws.word); }catch(_){ globalThis.hatiQuiet?.('views/settings:stHoldDrop (2)', _); /* the page redraws from the record */ }
   stHoldMark(); _stHold=null; if(h.toast){ window.toast=h.toast; h.toast=null; }
   if(!h.keys.size && !h.api.size) return;
   const cur=state.settings=state.settings||{};
@@ -647,7 +649,7 @@ async function stHoldCommit(){
   return true;
 }
 function stHoldRepaint(){
-  try{ if(typeof document!=='undefined' && document.querySelector('.sdd-page')) sddRepaint(); }catch(_){ /* the page redraws on its next paint */ }
+  try{ if(typeof document!=='undefined' && document.querySelector('.sdd-page')) sddRepaint(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stHoldRepaint', _); /* the page redraws on its next paint */ }
 }
 /* A SAVE BUTTON INSIDE A SHEET IS A SAVE (the lanes' Save, the mailroom's key, the pay days, the address book's import
    and Clear): it writes now, everything the sheet holds with it (the settings go as one record), and the sheet's
@@ -666,7 +668,7 @@ function stHoldLeaveThen(go){
   const ask=(typeof confirmDialog==='function')
     ? confirmDialog({ title:i18t('st_leave_q'), message:i18t('st_leave_body'), confirmLabel:i18t('st_leave_go'), cancelLabel:i18t('st_leave_stay'), danger:true, leave:true })
     : true;
-  Promise.resolve(ask).then(ok=>{ if(!ok) return; stHoldDrop(); go(); }).catch(()=>{});
+  Promise.resolve(ask).then(ok=>{ if(!ok) return; stHoldDrop(); go(); }).catch((err)=>{ globalThis.hatiQuiet?.('views/settings:stHoldLeaveThen', err);});
 }
 /* the sheet's ✕, Esc and the veil: a way out, asked while something is held */
 function stDrawerLeave(){ stHoldLeaveThen(()=>stDrawerClose()); }
@@ -761,7 +763,7 @@ function stDrawerPaint(d){
   const dock=stDockHost();
   if(dock){
     _stDock=_stOpen||_stDock;
-    if(_stTrap){ try{ _stTrap(); }catch(_){ /* nothing held */ } _stTrap=null; }
+    if(_stTrap){ try{ _stTrap(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stDrawerPaint (1)', _); /* nothing held */ } _stTrap=null; }
     el.classList.add('is-docked','open'); el.setAttribute('role','region'); el.removeAttribute('aria-modal');
     dock.appendChild(el); el.removeAttribute('hidden');
     if(scrim){ scrim.classList.remove('open'); scrim.setAttribute('hidden',''); }
@@ -783,14 +785,14 @@ function stDrawerPaint(d){
      through window because this is a module and a bare cross-module read
      throws rather than falling through. */
   if(!dock){
-    if(_stTrap){ try{ _stTrap(); }catch(e){} _stTrap=null; }
+    if(_stTrap){ try{ _stTrap(); }catch(e){ globalThis.hatiQuiet?.('views/settings:stDrawerPaint (2)', e);} _stTrap=null; }
     if(typeof window.trapFocus==='function') _stTrap=window.trapFocus(el);
   }
   if(typeof d.wire==='function') d.wire();
   if(typeof window.popupControlsDress==='function') popupControlsDress(el);   /* SAP pop-ups: HaTi's dropdowns and dates */
   if(d.foot==='save' && typeof d.save==='function')
     document.getElementById('st-dsave')?.addEventListener('click',()=>d.save());
-  if(!dock) try{ el.focus&&el.focus(); }catch(_){}
+  if(!dock) try{ el.focus&&el.focus(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stDrawerPaint (3)', _);}
 }
 /* A REFUSAL IS SHOWN IN THE DRAWER, in words, beside the thing it refuses —
    never as a toast that appears over the page behind it and never silently. */
@@ -941,7 +943,7 @@ function stPanelPlace(key){
    business. READING MUST NOT WRITE: every state() in SET_PANELS is a reader. */
 function stStateOf(key){
   const p=SET_PANELS[key]; if(!p||!p.state) return null;
-  try{ return p.state()||null; }catch(e){ return null; }
+  try{ return p.state()||null; }catch(e){ globalThis.hatiQuiet?.('views/settings:stStateOf', e); return null; }
 }
 /* WHAT WANTS A DECISION, ACROSS EVERY TAB — a panel asking for something (its
    own reading says 'warn'), or one that must be answered and has not been. It
@@ -1197,7 +1199,7 @@ function stFacesHtml(face){
    with ‹ Settings to come back; everything else opens the one drawer.
    EVERY READING HERE IS BORROWED: a panel's own state(), signCapOf,
    saRuleOf, the member list — nothing is worked out a second way. */
-const stUsers=()=>{ try{ return (typeof getUsers==='function'&&getUsers())||[]; }catch(_){ return []; } };
+const stUsers=()=>{ try{ return (typeof getUsers==='function'&&getUsers())||[]; }catch(_){ globalThis.hatiQuiet?.('views/settings:stUsers', _); return []; } };
 const stNameOf=u=>String((u&&(u.name||u.email))||'');
 /* who signs and can be capped: everyone but a viewer (never signs) and an
    admin (never capped) — signCapBlocker's own two exceptions */
@@ -1206,13 +1208,13 @@ const stCapOn=()=>(typeof signCapEnforced==='function')&&!!signCapEnforced();
 function stRuleOf(u){
   try{ return (typeof saRuleOf==='function')
     ? saRuleOf(u,(typeof signApprovalLegacyOn==='function')?signApprovalLegacyOn():false) : { on:false };
-  }catch(_){ return { on:false }; }
+  }catch(_){ globalThis.hatiQuiet?.('views/settings:stRuleOf', _); return { on:false }; }
 }
 /* WHO CAN SIGN ANY AMOUNT: the rule is on and nobody has answered for them —
    signCapBlocker refuses nothing for an unanswered limit, so this is a real
    gap, not a missing nicety. With the rule off nobody is capped and nobody
    is singled out. */
-const stCapUnset=()=>stCapOn()?stSigners().filter(u=>{ try{ return !signCapOf(u).answered; }catch(_){ return false; } }):[];
+const stCapUnset=()=>stCapOn()?stSigners().filter(u=>{ try{ return !signCapOf(u).answered; }catch(_){ globalThis.hatiQuiet?.('views/settings:stCapUnset', _); return false; } }):[];
 /* an approval rule that is on with nobody to stand in (saNeeds then falls to
    the admins the day the approver is away) */
 const stNoBackup=()=>stUsers().filter(u=>{ const r=stRuleOf(u); return !!r.on && !r.backupId; });
@@ -1227,7 +1229,7 @@ function stNamesSaid(list){
   return names.length>3 ? i18t('st_names_more',{names:names.slice(0,3).join(', '),n:names.length-3}) : names.join(', ');
 }
 const stDay=iso=>{ const t=Date.parse(iso||''); if(!t) return '';
-  try{ return new Date(t).toLocaleDateString((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short' }); }catch(_){ return String(iso).slice(0,10); } };
+  try{ return new Date(t).toLocaleDateString((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short' }); }catch(_){ globalThis.hatiQuiet?.('views/settings:stDay', _); return String(iso).slice(0,10); } };
 /* A STATE LINE, SHORT: the first clause of what the panel says about itself
    (its dot carries the rest), whole in the title */
 function stShortState(text){
@@ -1265,7 +1267,7 @@ function stClashes(){
      only says them in words, with their doors */
   const rules=(typeof approvalRules==='function')?approvalRules():[];
   const found=(typeof clashFind==='function')?clashFind({ users, capOn:stCapOn(), ruleOf:stRuleOf,
-    capOf:u=>{ try{ return signCapOf(u); }catch(_){ return { answered:false, limit:null }; } },
+    capOf:u=>{ try{ return signCapOf(u); }catch(_){ globalThis.hatiQuiet?.('views/settings:capOf', _); return { answered:false, limit:null }; } },
     rules, canOpen:(f,u)=>(typeof canAccessFolder!=='function')||canAccessFolder(f,u),
     openStreams:(typeof clashOpenStreams==='function')?clashOpenStreams((typeof state!=='undefined'&&state.contracts)||[]):[],
     isStream:f=>!!FOLDERS[f] }):[];
@@ -1300,7 +1302,7 @@ function stClashes(){
    day yet. Reading the list never writes. */
 const stClashSeenDay=key=>{
   const iso=String(((state&&state.clashSeen)||{})[key]||''); const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); if(!m) return '';
-  try{ return new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short' }); }catch(_){ return iso; } };
+  try{ return new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short' }); }catch(_){ globalThis.hatiQuiet?.('views/settings:stClashSeenDay', _); return iso; } };
 let _stClashTelling=false, _stClashAsked='';
 function stClashSeenSync(){
   if(_stClashTelling||!stIsAdmin()||!(typeof API_MODE==='function'&&API_MODE())) return;
@@ -1312,7 +1314,7 @@ function stClashSeenSync(){
   Promise.resolve(api('clashes/seen','POST',{})).then(r=>{
     if(r&&r.seen&&typeof r.seen==='object') state.clashSeen=r.seen;
     stClashRowsRepaint();
-  },()=>{ /* not told: the rows say what they are, without a day */ }).then(()=>{ _stClashTelling=false; });
+  },()=>{ /* not told: the rows say what they are, without a day */ }).then(()=>{ _stClashTelling=false; }).catch(err => globalThis.hatiQuiet?.('views/settings:stClashSeenSync (chain)', err));
 }
 /* the clash rows drawn again where they stand, now that their day is known */
 function stClashRowsRepaint(){
@@ -1349,7 +1351,7 @@ function stNeedGo(key){
   const first=rows[0], fe=stNeedDoorEl(first);
   if(fe&&typeof landOn==='function'){
     const sel=[...fe.attributes].filter(a=>a.name!=='type').map(a=>`[${a.name}="${String(a.value).replace(/["\\]/g,'')}"]`).join('');
-    if(sel) setTimeout(()=>{ try{ landOn(`#ins-panel ${sel}, #st-att ${sel}, #set-page ${sel}`,{ block:'nearest' }); }catch(_){} },60);
+    if(sel) setTimeout(()=>{ try{ landOn(`#ins-panel ${sel}, #st-att ${sel}, #set-page ${sel}`,{ block:'nearest' }); }catch(_){ globalThis.hatiQuiet?.('views/settings:stNeedGo', _);} },60);
   }
   return true;
 }
@@ -1482,7 +1484,7 @@ function stFactHtml(k){
   /* A PANEL MAY SAY ITS OWN FACT (round 25 as drawn: "Highland Corporate Ltd
      · Kenya · KES", "6 streams · 1 private", "Jambo · On · $5 a day at most",
      "Jambo's agents · 7 of 7 on, all Ask me first") — a reading of its own */
-  let f=null; if(typeof p.fact==='function') try{ f=p.fact(); }catch(_){ f=null; }
+  let f=null; if(typeof p.fact==='function') try{ f=p.fact(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stFactHtml', _); f=null; }
   if(f) return `<button type="button" class="st-fact${f.bare?' st-fact-plain':''}" data-st-panel="${k}" data-st-dock${full?` title="${esc(full)}"`:''}>
     <span class="st-dot" style="background:${ST_DOT[f.dot||st.dot]||ST_DOT.off}"></span>
     ${f.bare?`<span class="st-fact-n">${esc(f.s)}</span>`:`<span class="st-fact-n">${esc(f.n||p.title())}</span><span class="st-fact-s">${esc(f.s)}</span>`}</button>`;
@@ -1616,7 +1618,7 @@ function stSheetCells(u){
      red and says what the role gives */
   if(admin) cap=`${esc(i18t('st_sh_any_amount'))}<span class="st-sh-sub">${esc(i18t('st_sh_admins_never'))}</span>`;
   else if(!viewer){
-    const c=(()=>{ try{ return signCapOf(u); }catch(_){ return { answered:false, limit:null }; } })();
+    const c=(()=>{ try{ return signCapOf(u); }catch(_){ globalThis.hatiQuiet?.('views/settings:stSheetCells (1)', _); return { answered:false, limit:null }; } })();
     if(!c.answered) cap=stCapOn()?`<button type="button" class="st-amber st-amber-btn" data-st-panel="limits">${esc(i18t('st_sh_any'))}</button>`:esc(i18t('st_sh_unset'));
     else {
       /* short money, the one shortener (round 25 as drawn: "SEK 10 M · role
@@ -1642,7 +1644,7 @@ function stSheetCells(u){
     :`${esc(i18t('st_sh_n_of',{ n:acc.n||0, of:total }))}${shut.length?`<span class="st-sh-sub">${esc(i18t('st_sh_not_named',{ names:stListJoin(shut) }))}</span>`:''}`;
   return { cap, yes, checked, streams,
     refile:stReFileOn(u)?esc(i18t('st_sh_yes')):'—', paper:stNewPaperOn(u)?esc(i18t('st_sh_yes')):'—', hold:stHoldOn(u)?esc(i18t('st_sh_yes')):'—',
-    gap:(!admin&&!viewer&&stCapOn()&&!(()=>{ try{ return signCapOf(u).answered; }catch(_){ return true; } })())||(r.on&&!r.backupId) };
+    gap:(!admin&&!viewer&&stCapOn()&&!(()=>{ try{ return signCapOf(u).answered; }catch(_){ globalThis.hatiQuiet?.('views/settings:stSheetCells (2)', _); return true; } })())||(r.on&&!r.backupId) };
 }
 function stSheetRow(u, full){
   const c=stSheetCells(u);
@@ -1741,7 +1743,7 @@ function stDockLeave(){
   const from=_stDockFrom, key=_stDock;
   const d=(typeof document!=='undefined')&&document.getElementById('st-drawer');
   if(d && d.classList.contains('is-docked')){
-    if(_stTrap){ try{ _stTrap(); }catch(_){ /* nothing held */ } _stTrap=null; }
+    if(_stTrap){ try{ _stTrap(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stDockLeave', _); /* nothing held */ } _stTrap=null; }
     d.classList.remove('is-docked','open'); d.setAttribute('hidden','');
     d.setAttribute('role','dialog'); d.setAttribute('aria-modal','true');
     document.body.appendChild(d);
@@ -1764,7 +1766,7 @@ function stDockBack(){
 }
 /* THE WAY BACK GOES TO THE PAGE'S AREA (P-11): People & roles, Who holds what, Roles, Streams and How our contracts look
    say "‹ Company", Trail & backup "‹ Set-up and records" (sddPageArea); the press lands on the row that opened it */
-const sddPageArea=()=>{ if(!(typeof newLookOn==='function'&&newLookOn())) return null; if(_stPage==='panel'&&_stDock){ try{ return sddAreaOfRow(sddRows(stIsAdmin()),_stDock); }catch(_){ return null; } } return SDD_PAGE_AREA[_stPage]||null; };
+const sddPageArea=()=>{ if(!(typeof newLookOn==='function'&&newLookOn())) return null; if(_stPage==='panel'&&_stDock){ try{ return sddAreaOfRow(sddRows(stIsAdmin()),_stDock); }catch(_){ globalThis.hatiQuiet?.('views/settings:sddPageArea', _); return null; } } return SDD_PAGE_AREA[_stPage]||null; };
 const SDD_PAGE_ROW={ team:'people', sheet:'sheet', roles:'roles', streams:'streams', look:'look', data:'trail' };
 function sddPeopleTabsHtml(){
   if(!(typeof newLookOn==='function'&&newLookOn())||!['team','sheet','roles'].includes(_stPage)) return '';
@@ -1952,7 +1954,7 @@ if(typeof document!=='undefined' && !window._stSwWired){
     const row=t.closest('#set-page .st-sw-row[data-st-sw-pick]');
     if(row){ const fid=row.getAttribute('data-st-sw-pick'); stSwPickSet(_stSwPick===fid?null:fid); return; }
     if(t.closest('[data-st-swp-close]')){ stSwPickSet(null); return; }
-    const run=t.closest('[data-st-swp-run]'); if(run){ stSwRun(run.getAttribute('data-st-swp-run')); return; }
+    const run=t.closest('[data-st-swp-run]'); if(run){ Promise.resolve(stSwRun(run.getAttribute('data-st-swp-run'))).catch(err => globalThis.hatiQuiet?.('views/settings:load (1)', err)); return; }
     const op=t.closest('[data-st-swp-open]'); if(op){ stHeldOpen(op.getAttribute('data-st-swp-open')); return; }
   });
   document.addEventListener('dblclick',e=>{ const row=e.target&&e.target.closest&&e.target.closest('#set-page .st-sw-row[data-st-sw-pick]'); if(!row) return;
@@ -1981,7 +1983,7 @@ function stHeldOpen(id){
       const pop='#pd-acts-pop [data-pd-acts-go="#ws-hold"]';
       if(typeof landOn==='function') landOn(()=>{ let r=document.querySelector(pop); if(r) return r;
         /* the pop-up opens once the paper's line (its anchor) is drawn */
-        if(!document.getElementById('pd-acts-pop')&&document.getElementById('ig-actions')) try{ pdActsToggle(id); }catch(_){ /* not yet */ }
+        if(!document.getElementById('pd-acts-pop')&&document.getElementById('ig-actions')) try{ pdActsToggle(id); }catch(_){ globalThis.hatiQuiet?.('views/settings:stHeldOpen', _); /* not yet */ }
         r=document.querySelector(pop); return r; },{ focus:false, block:'nearest', missing:i18t('st_swp_hold_missing') });
       return; }
     if(typeof landOn==='function') landOn(()=>{ const r=document.querySelector(sel); if(r){ const d=r.closest('details'); if(d&&!d.open) d.open=true; } return r; },
@@ -2050,7 +2052,7 @@ async function stArLoadUse(force){
   _stAr.busy=true;
   try{ const r=await api('access-review'); _stAr.use=r.use||{}; _stAr.idle=r.idleDays||90; _stAr.now=r.now||'';
     state.accessReview={ quarter:r.quarter, people:r.people, marks:r.marks, done:r.done, last:r.last }; }
-  catch(_){ _stAr.use=_stAr.use||{}; }
+  catch(_){ globalThis.hatiQuiet?.('views/settings:stArLoadUse', _); _stAr.use=_stAr.use||{}; }
   _stAr.busy=false;
   stArRepaint();
 }
@@ -2067,7 +2069,7 @@ function stArUsedHtml(u){
   const amber=t=>`<span class="st-ar-used st-amber" data-st-ar-idle="1">${esc(t)}</span>`;
   const seen=stArDays(x.seen);
   if(old&&(seen==null||seen>=idle)) return amber(seen==null?i18t('st_ar_no_signin'):i18t('st_ar_signin_old',{n:seen}));
-  const cap=(()=>{ try{ return signCapOf(u); }catch(_){ return { answered:false, limit:null }; } })();
+  const cap=(()=>{ try{ return signCapOf(u); }catch(_){ globalThis.hatiQuiet?.('views/settings:stArUsedHtml', _); return { answered:false, limit:null }; } })();
   if(old&&u.role==='legal'&&cap.answered){ const s=stArDays(x.sign); if(s==null||s>=idle) return amber(s==null?i18t('st_ar_sign_never'):i18t('st_ar_sign_old',{n:s})); }
   const fa=(((state.settings||{}).folderAccess)||{})[u.id];
   if(old&&u.role!=='admin'&&Array.isArray(fa)&&fa.length){
@@ -2101,7 +2103,7 @@ async function stArDone(){
    person, and only their saved drawer marks them changed */
 function stArPress(el){
   const uid=el.getAttribute('data-st-ar-who'), k=el.getAttribute('data-st-ar');
-  if(k==='keep'){ stArMark(uid,'keep'); return; }
+  if(k==='keep'){ Promise.resolve(stArMark(uid,'keep')).catch(err => globalThis.hatiQuiet?.('views/settings:stArPress', err)); return; }
   _stAr.changing=uid; stDrawerOpen('person:'+uid);
 }
 async function stArAfterSave(uid){
@@ -2123,7 +2125,7 @@ if(typeof document!=='undefined') document.addEventListener('click',e=>{
   const t=e.target; if(!t||!t.closest) return;
   const b=t.closest('[data-st-ar]');
   if(b){ e.stopPropagation(); e.preventDefault(); stArPress(b); return; }
-  if(t.closest('#st-ar-done')){ e.stopPropagation(); stArDone(); }
+  if(t.closest('#st-ar-done')){ e.stopPropagation(); Promise.resolve(stArDone()).catch(err => globalThis.hatiQuiet?.('views/settings:load (2)', err)); }
 },true);
 
 /* THE SHEET, AS A FILE: the same cells, words only, for the quarterly look */
@@ -2178,7 +2180,7 @@ function settingsGoPage(k){
 function stLimitsDrawer(){
   const on=stCapOn(), cur=(typeof jxCurrency==='function')?jxCurrency():'';
   const rows=stSigners();
-  const row=u=>{ const c=(()=>{ try{ return signCapOf(u); }catch(_){ return { answered:false, limit:null }; } })();
+  const row=u=>{ const c=(()=>{ try{ return signCapOf(u); }catch(_){ globalThis.hatiQuiet?.('views/settings:row', _); return { answered:false, limit:null }; } })();
     const none=c.answered&&c.limit==null, owed=on&&!c.answered;
     const need=(owed&&typeof needAttrs==='function')?needAttrs({ key:'signCap', type:'num' },''):'';
     return `<div class="st-lim-row" data-st-lim-row="${PB_ATTR(u.id)}">
@@ -2241,9 +2243,9 @@ function stDrawerFocus(sel){
      every arrival is lit and readies it (a select through fieldFocus) */
   if(typeof landOn==='function'){ landOn('#st-dbody '+sel,{ block:'center' }); return; }
   const go=()=>{ const el=document.querySelector('#st-dbody '+sel); if(!el) return;
-    try{ el.scrollIntoView({block:'center'}); }catch(_){}
+    try{ el.scrollIntoView({block:'center'}); }catch(_){ globalThis.hatiQuiet?.('views/settings:go (1)', _);}
     if(el.tagName==='SELECT'){ if(typeof fieldFocus==='function') fieldFocus(el); }
-    else try{ el.focus({preventScroll:true}); }catch(_){} };
+    else try{ el.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/settings:go (2)', _);} };
   if(typeof requestAnimationFrame==='function') requestAnimationFrame(go); else go();
 }
 /* ---- SEND THE WELCOME AGAIN (piece 8) ----
@@ -2367,8 +2369,8 @@ function stLsTeamTableHtml(){
   const all=stLsTeamRows(), chip=stLsChip('team'), bz=stBzOn();
   const rows=all.filter(r=>stLsTeamFits(r,chip)&&stLsQFits('team',r.hay));
   const body=rows.map(({ u, me, gap })=>{
-    let cap=''; try{ cap=signCapText(u); }catch(_){ cap=''; }
-    const capOwed=(()=>{ try{ return u.role!=='admin'&&u.role!=='viewer'&&!signCapOf(u).answered; }catch(_){ return false; } })();
+    let cap=''; try{ cap=signCapText(u); }catch(_){ globalThis.hatiQuiet?.('views/settings:stLsTeamTableHtml (1)', _); cap=''; }
+    const capOwed=(()=>{ try{ return u.role!=='admin'&&u.role!=='viewer'&&!signCapOf(u).answered; }catch(_){ globalThis.hatiQuiet?.('views/settings:stLsTeamTableHtml (2)', _); return false; } })();
     const sa=stApprovalRowText(u);
     const two=u.twoStep===true?stLsBadge(i18t('st_sh_on'),'green'):u.twoStep===false?stLsBadge(i18t('st_sh_off'),'grey'):'<span class="st-ls-dash">—</span>';
     return `<tr class="st-person st-ls-row" data-st-panel="person:${PB_ATTR(u.id)}" data-st-hay="${esc(stLsHay(u.name,u.email,u.title,roleName(u.role)))}" tabindex="0">
@@ -2386,7 +2388,7 @@ function stLsTeamTableHtml(){
 function stLsTeamHtml(){
   const rows=stLsTeamRows();
   return stLsHeadHtml({ page:'team', title:stLsPeopleTitle(), sub:stLsPeopleSub(), tabs:stLsPeopleTabsHtml(),
-      acts:`<button type="button" id="st-add-person" class="ui-btn ui-btn-primary" data-st-panel="person:new">${typeof icon==='function'?icon('plus','w-3.5 h-3.5'):''}${esc(i18t('st_ls_add_person'))}</button>`,
+      acts:(API_MODE()&&isAdmin()?`<button type="button" id="st-erase-other" class="ui-btn" data-st-erase-other>${esc(i18t('st_erase_else'))}</button>`:'')+`<button type="button" id="st-add-person" class="ui-btn ui-btn-primary" data-st-panel="person:new">${typeof icon==='function'?icon('plus','w-3.5 h-3.5'):''}${esc(i18t('st_ls_add_person'))}</button>`,
       ask:{ id:'st-people-q', ph:i18t('lh_filter_ph'), value:stLsQ('team') }, chips:stLsTeamChips(rows), chip:stLsChip('team') })
     +`<div class="st-ls-body" data-st-pg="team" id="st-ls-list">${stLsTeamTableHtml()}</div>`;
 }
@@ -2697,7 +2699,7 @@ function stLsDataPanel(){
 /* going live, as the landing's ring says it (Set-up and records' one thing that needs you) */
 function stLsGoLiveGroups(){
   if(!SET_PANELS.golive||typeof stGoLive!=='function') return [];
-  let gl=[]; try{ gl=stGoLive()||[]; }catch(_){ gl=[]; }
+  let gl=[]; try{ gl=stGoLive()||[]; }catch(_){ globalThis.hatiQuiet?.('views/settings:stLsGoLiveGroups', _); gl=[]; }
   if(!gl.length) return [];
   const done=gl.filter(x=>x.ok).length;
   return [{ label:i18t('sdd5_needs'), rows:[], html:`<div class="sdd5-today">${sdd5RingHtml(done,gl.length,'green',i18t('sdd5_live'))}<div><b>${esc(sddTxt(SET_PANELS.golive.title()))}</b><span>${esc(i18t('sdd5_done_of',{ n:done, m:gl.length }))}</span>${done<gl.length?`<button type="button" class="jov-lnk" data-st-panel="golive">${esc(i18t('sdd5_see_left'))}</button>`:''}</div></div>` }];
@@ -2765,15 +2767,15 @@ function stLsPaint(admin){
   stWireDrawerOnce();
   stLsPanelPaint();
   if(_stPage==='data') stBkWirePane();
-  if(_stPage==='data'&&_stBkTab==='trail'){ stTrailCount(); stTrailList(); }
+  if(_stPage==='data'&&_stBkTab==='trail'){ stTrailCount(); Promise.resolve(stTrailList()).catch(err => globalThis.hatiQuiet?.('views/settings:stLsPaint (1)', err)); }
   if(_stPage==='streams') stSwLoad();
   if(_stPage==='guard') acLoad();
   stDressPage();
-  if(_stAsks===null&&typeof stAsksLoad==='function') stAsksLoad();
+  if(_stAsks===null&&typeof stAsksLoad==='function') Promise.resolve(stAsksLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:stLsPaint (2)', err));
   if(typeof insWatchWidth==='function') insWatchWidth();
   if(typeof setActiveNav==='function') setActiveNav('team');
-  if(typeof syncViewHeight==='function') try{ syncViewHeight(); }catch(_){ /* the page stands */ }
-  if(admin&&typeof stLoadAiCfgOnce==='function') stLoadAiCfgOnce();
+  if(typeof syncViewHeight==='function') try{ syncViewHeight(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stLsPaint (3)', _); /* the page stands */ }
+  if(admin&&typeof stLoadAiCfgOnce==='function') Promise.resolve(stLoadAiCfgOnce()).catch(err => globalThis.hatiQuiet?.('views/settings:stLsPaint (4)', err));
 }
 /* the list alone (a chip, the ask box, a row chosen): the head, the box with its words and caret, and the panel stand */
 function stLsListPaint(){
@@ -2789,7 +2791,7 @@ function stLsRepaint(){
   m.innerHTML=stLsBodyHtml();
   if(_stPage==='data') stBkWirePane();
   stDressPage();
-  if(id){ const n=document.getElementById(id); if(n){ n.focus({ preventScroll:true }); try{ n.setSelectionRange(pos,pos); }catch(_){ /* a date */ } } }
+  if(id){ const n=document.getElementById(id); if(n){ n.focus({ preventScroll:true }); try{ n.setSelectionRange(pos,pos); }catch(_){ globalThis.hatiQuiet?.('views/settings:stLsRepaint', _); /* a date */ } } }
   stLsPanelPaint();
   if(_stPage==='look'&&typeof window.clAfterPaint==='function') window.clAfterPaint();
 }
@@ -2801,8 +2803,8 @@ if(typeof document!=='undefined' && !window._stLsWired){ window._stLsWired=true;
     const ch=t.closest('[data-st-ls-chip]');
     if(ch){ const [pg,k]=String(ch.getAttribute('data-st-ls-chip')).split(':'); stLsChipSet(pg,k); return; }
     const bk=t.closest('[data-st-ls-bk]');
-    if(bk){ _stBkTab=bk.getAttribute('data-st-ls-bk')==='trail'?'trail':'backup'; stLsRepaint(); if(_stBkTab==='trail'){ stTrailCount(); stTrailList(); } else if(stTrailOn()) stTrailCount(); return; }
-    if(t.closest('#st-ls-trbtn #st-tr-download')){ stTrailDownload(); return; }
+    if(bk){ _stBkTab=bk.getAttribute('data-st-ls-bk')==='trail'?'trail':'backup'; stLsRepaint(); if(_stBkTab==='trail'){ stTrailCount(); Promise.resolve(stTrailList()).catch(err => globalThis.hatiQuiet?.('views/settings:load (3)', err)); } else if(stTrailOn()) stTrailCount(); return; }
+    if(t.closest('#st-ls-trbtn #st-tr-download')){ Promise.resolve(stTrailDownload()).catch(err => globalThis.hatiQuiet?.('views/settings:load (4)', err)); return; }
     const cl=t.closest('[data-st-ls-cl]');
     if(cl){ if(typeof window.clModeGo==='function') window.clModeGo(cl.getAttribute('data-st-ls-cl')); return; }
     /* a row of Who holds what or Roles: the first press chooses, the second opens its sheet (a door inside the row goes on) */
@@ -2859,17 +2861,17 @@ function acFacts(){
   const us=stUsers(), me=(typeof currentUser==='function'&&currentUser())||{};
   const non=us.filter(u=>u.role!=='admin'), eds=non.filter(u=>u.role!=='viewer'), admins=us.length-non.length;
   const known=us.filter(u=>typeof u.twoStep==='boolean'), off=known.filter(u=>u.twoStep!==true);
-  const capOff=eds.filter(u=>{ try{ return !signCapOf(u).answered; }catch(_){ return false; } });
-  const acc=u=>{ try{ return stAccessOf(u)||{}; }catch(_){ return {}; } };
+  const capOff=eds.filter(u=>{ try{ return !signCapOf(u).answered; }catch(_){ globalThis.hatiQuiet?.('views/settings:acFacts (1)', _); return false; } });
+  const acc=u=>{ try{ return stAccessOf(u)||{}; }catch(_){ globalThis.hatiQuiet?.('views/settings:acc', _); return {}; } };
   const all=non.filter(u=>{ const a=acc(u); return a.all&&!a.but; }), lim=non.filter(u=>acc(u).all===false);
-  let rows=[]; try{ rows=stSwRows().filter(r=>!r.shut); }catch(_){ rows=[]; }
+  let rows=[]; try{ rows=stSwRows().filter(r=>!r.shut); }catch(_){ globalThis.hatiQuiet?.('views/settings:acFacts (2)', _); rows=[]; }
   const kpOn=stKpOn(), kpRead=!!(_stKp.data&&_stKp.data.streams);
   const noKeep=kpOn?rows.filter(r=>r.years==null).length:null, due=kpRead?rows.reduce((a,r)=>a+(Number(r.due)||0),0):null;
   const a=stAr(), ar=stArOn()&&a, cnt=ar?stArCount():null;
   const lc=(typeof window.linkCodeCfg==='function')?!!(window.linkCodeCfg()||{}).on:null;
   const invited=stApiOnly()?us.filter(u=>u.prefs&&u.prefs.mustChangePassword&&u.id!==me.id).length:null;
-  let capWord=''; try{ capWord=capOff.length?signCapText(capOff[0]):''; }catch(_){ capWord=''; }
-  let lcName=''; try{ lcName=sddTxt(SET_PANELS.linkcode.title()); }catch(_){ lcName=''; }
+  let capWord=''; try{ capWord=capOff.length?signCapText(capOff[0]):''; }catch(_){ globalThis.hatiQuiet?.('views/settings:acFacts (3)', _); capWord=''; }
+  let lcName=''; try{ lcName=sddTxt(SET_PANELS.linkcode.title()); }catch(_){ globalThis.hatiQuiet?.('views/settings:acFacts (4)', _); lcName=''; }
   return { people:us.length, admins, nonAdmins:non.length, editors:eds.length, twoKnown:known.length, twoOff:off.length, twoOffAdmins:off.filter(u=>u.role==='admin').length,
     twoMine:off.some(u=>u.id===me.id), noCap:capOff.length, streams:rows.length, noKeep, due,
     reviewLeft:ar?(a.done?0:cnt.total-cnt.done):null, reviewTotal:cnt?cnt.total:0, allStreams:all.length, limited:lim.length, linkCode:lc, invited, server:stApiOnly(),
@@ -2989,10 +2991,10 @@ function acRun(){
   _stLs.chip.guard='all'; _stLs.pick.guard=null; _ac.area=''; _ac.areaOpen=false; _ac.err='';
   if(_stPage!=='guard') settingsGoPage('guard'); else stLsRepaint();
   if(!stApiOnly()){ _ac.local=true; stLsPanelPaint(); return; }
-  const ready=(stKpOn()&&!_stKp.data)?Promise.resolve(stKpLoad()).catch(()=>{}):Promise.resolve();
+  const ready=(stKpOn()&&!_stKp.data)?Promise.resolve(stKpLoad()).catch((err)=>{ globalThis.hatiQuiet?.('views/settings:acRun', err);}):Promise.resolve();
   ready.then(()=>{ const list=acNow(), c=list.filter(x=>!x.ok).length; return api('access-check','POST',{ concerns:c, inPlace:list.length-c }); })
     .then(r=>{ _ac.last=(r&&r.last)||null; _ac.asked=true; },e=>{ _ac.err=(e&&e.message)||'?'; if(typeof toast==='function') toast(i18t('ac_not_rec',{ why:_ac.err }),'warn'); })
-    .then(()=>{ if(_stPage==='guard') stLsRepaint(); });
+    .then(()=>{ if(_stPage==='guard') stLsRepaint(); }).catch(err => globalThis.hatiQuiet?.('views/settings:acRun (chain)', err));
 }
 /* A FIX IS A DOOR to the setting that already exists; it presses nothing there */
 function acFixGo(k){
@@ -3031,8 +3033,8 @@ async function stYouLoad(){
   _stYouAsking=true;
   try{
     const [ss,ts]=await Promise.all([
-      api('sessions').catch(()=>null),
-      api('me/totp').catch(()=>null)]);
+      api('sessions').catch((err)=> { globalThis.hatiQuiet?.('views/settings:stYouLoad (1)', err); return null; }),
+      api('me/totp').catch((err)=> { globalThis.hatiQuiet?.('views/settings:stYouLoad (2)', err); return null; })]);
     if(ss&&Array.isArray(ss.sessions)){ _stYouFacts.devices=ss.sessions.length; _stYouFacts.sessions=ss.sessions; }
     if(ts&&typeof ts.recoveryLeft==='number') _stYouFacts.codes=ts.recoveryLeft;
     _stYouFacts.loaded=true;
@@ -3110,7 +3112,7 @@ function stPushPaint(){ document.querySelectorAll('#set-page [data-st-push]').fo
   if(document.querySelector('.sdd-page')&&typeof sddRepaint==='function') sddRepaint(); }
 function stPushRefresh(){
   if(typeof pushState!=='function') return;
-  pushState().then(st=>{ if(st!==_stPush){ _stPush=st; stPushPaint(); } }).catch(()=>{});
+  pushState().then(st=>{ if(st!==_stPush){ _stPush=st; stPushPaint(); } }).catch((err)=>{ globalThis.hatiQuiet?.('views/settings:stPushRefresh', err);});
 }
 const stSwHtml=(key,on,label)=>`<button type="button" role="switch" class="st-swt${on?' on':''}" aria-checked="${on?'true':'false'}" aria-label="${esc(label)}" data-st-sw="${key}"><i aria-hidden="true"></i></button>`;
 /* THE DEVICES ROW IN WORDS (round 24: "2 signed in — this laptop and an
@@ -3134,7 +3136,7 @@ function stDevicesSaid(list){
     ?i18tn('st_dev_other_'+k,n[k],{ n:n[k] })
     :(n[k]===1?i18t('st_dev_a_'+k):i18tn('st_dev_n_'+k,n[k],{ n:n[k] }))));
   let joined=words.join(', ');
-  try{ if(typeof Intl!=='undefined'&&Intl.ListFormat) joined=new Intl.ListFormat((typeof langLocale==='function')?langLocale():undefined,{ type:'conjunction' }).format(words); }catch(_){}
+  try{ if(typeof Intl!=='undefined'&&Intl.ListFormat) joined=new Intl.ListFormat((typeof langLocale==='function')?langLocale():undefined,{ type:'conjunction' }).format(words); }catch(_){ globalThis.hatiQuiet?.('views/settings:stDevicesSaid', _);}
   return i18tn('st_you_devices_on',ss.length,{ n:ss.length, list:joined });
 }
 /* "Dates and money": the market's own name and money, said */
@@ -3151,7 +3153,7 @@ const ST_PERSON_SVG='<svg class="st-aw-ic" viewBox="0 0 16 16" width="15" height
 function stAwayWaiting(r){
   if(!r||typeof apApprovalRows!=='function') return [];
   const who=String(r.userName||'').trim(); if(!who) return [];
-  try{ return apApprovalRows().filter(x=>x&&x.mine&&String(x.waitsOn||'').trim()===who); }catch(_){ return []; }
+  try{ return apApprovalRows().filter(x=>x&&x.mine&&String(x.waitsOn||'').trim()===who); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAwayWaiting', _); return []; }
 }
 function stYouCardHtml(it){
   if(!it) return '';
@@ -3211,7 +3213,7 @@ function stYouCardHtml(it){
     rows=stSrHtml(esc(i18t('st_acct_design')), sub(esc(i18t('st_acct_design_note'))), door(d('me:design'),i18t('set_edit_design')));
   } else if(it.key==='points'){
     const keys=(typeof agPointsKeys==='function')?agPointsKeys():[];
-    const own=keys.filter(k=>{ try{ return !!agPointsMine(k); }catch(_){ return false; } }).length;
+    const own=keys.filter(k=>{ try{ return !!agPointsMine(k); }catch(_){ globalThis.hatiQuiet?.('views/settings:stYouCardHtml', _); return false; } }).length;
     rows=stSrHtml(esc(i18t('st_you_points_row')), `${esc(i18tn('st_you_points_of',own,{ n:own, of:keys.length }))} ${sub(esc(i18t('st_you_points_rest')))}`, rdoor('me:points',i18t('st_you_points_door')), '', 'me:points');
   } else if(it.key==='away'){
     const a=state.away||{}, m=a.mine, me=stFirstOf(u.name)||u.email||'';
@@ -3267,9 +3269,9 @@ async function stChipsSet(on){
 async function stNewLookSet(on){
   if(await stPrefSet('newLook', on)){ if(typeof newLookApply==='function') newLookApply();
     /* the frame's own measures (the panels' widths, the slider) read the page again */
-    try{ globalThis.dispatchEvent(new Event('resize')); }catch(_){}
+    try{ globalThis.dispatchEvent(new Event('resize')); }catch(_){ globalThis.hatiQuiet?.('views/settings:stNewLookSet (1)', _);}
     /* the doors above Jambo's box and Home's new parts follow at once */
-    if(typeof jamboWaysSync==='function') try{ jamboWaysSync(); }catch(_){}
+    if(typeof jamboWaysSync==='function') try{ jamboWaysSync(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stNewLookSet (2)', _);}
     toast(i18t(on?'st_you_newlook_on':'st_you_newlook_off'),'ok'); stYouCardRepaint('work'); return true; }
   stYouCardRepaint('work'); return false;
 }
@@ -3338,22 +3340,22 @@ if(typeof document!=='undefined' && !window._stSheetWired){
          reader's scrolling again after it */
       _stTocHold=Date.now()+900;
       if(sec){ if(typeof landOn==='function') landOn(sec,{ block:'start', focus:false });
-        else try{ sec.scrollIntoView({block:'start'}); }catch(_){ /* nothing to scroll */ } }
+        else try{ sec.scrollIntoView({block:'start'}); }catch(_){ globalThis.hatiQuiet?.('views/settings:load (5)', _); /* nothing to scroll */ } }
       return; }
     if((el=t.closest('[data-st-lang]'))){ const id=el.getAttribute('data-st-lang');
       if(id && id!==((typeof langId==='function')?langId():'') && typeof langSet==='function'){ langSet(id); toast(i18t('st_you_lang_saved',{name:el.textContent.trim()}),'ok'); }
       return; }
     if((el=t.closest('[data-st-sw]'))){ const k=el.getAttribute('data-st-sw'), on=el.getAttribute('aria-checked')!=='true';
       el.setAttribute('aria-checked',String(on)); el.classList.toggle('on',on);
-      if(k==='chips') stChipsSet(on);
+      if(k==='chips') Promise.resolve(stChipsSet(on)).catch(err => globalThis.hatiQuiet?.('views/settings:load (6)', err));
       if(k==='push' && typeof pushToggle==='function'){ el.disabled=true;
-        pushToggle(on).then(r=>{ _stPush=r.state; stPushPaint(); }); }
+        pushToggle(on).then(r=>{ _stPush=r.state; stPushPaint(); }).catch(err => globalThis.hatiQuiet?.('views/settings:load (7)', err)); }
       return; }
   });
   document.addEventListener('change',e=>{
     const t=e.target; if(!t||!t.closest||!t.closest('#set-page')) return;
-    if(t.hasAttribute('data-st-brief')){ stBriefSet(t.value); return; }
-    if(t.hasAttribute('data-st-opens')){ stOpensSet(t.value); return; }
+    if(t.hasAttribute('data-st-brief')){ Promise.resolve(stBriefSet(t.value)).catch(err => globalThis.hatiQuiet?.('views/settings:load (8)', err)); return; }
+    if(t.hasAttribute('data-st-opens')){ Promise.resolve(stOpensSet(t.value)).catch(err => globalThis.hatiQuiet?.('views/settings:load (9)', err)); return; }
   });
 }
 /* SHOW ME: the You tab, that card, lit, and its form open with the reader's
@@ -3378,7 +3380,7 @@ function stYouGo(key, focusSel){
   const f=sel?document.querySelector(sel):null;
   const ctl=f&&f.matches&&f.matches('button,input,a')?null:'button:not([aria-pressed="true"]),button,input';
   if(card && typeof landOn==='function') landOn(card,{ block:'nearest', focus:ctl||false });
-  if(f && !ctl) try{ f.focus({preventScroll:true}); }catch(_){}
+  if(f && !ctl) try{ f.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/settings:stYouGo', _);}
   /* THE NEW LOOK'S LIST IS DRAWN AGAIN A MOMENT AFTER IT OPENS (#762: the light went with the old row): the row is asked
      for again, bounded, and the landing put on the one that stands */
   const stn=STN_OF[it.key]; if(!stn||typeof landOn!=='function') return;
@@ -3429,7 +3431,7 @@ function stMeDrawer(key){
   const head=key==='who'?`<div class="st-me-who"><span class="st-me-n">${esc(u.name||u.email||'')}</span><span class="st-note">${esc([u.email,(typeof roleName==='function')?roleName(u.role):''].filter(Boolean).join(' · '))}</span></div>`:'';
   return { title:i18t(key==='twostep'?'ts_title':key==='sessions'?'st_acct_sessions':(it?it.t:'st_acct_menu')), foot:'done',
     body:head+stAccountBodyHtml({ only:sections[key] }),
-    wire:()=>{ stAccountWire(); if((key==='safety'||key==='twostep') && !_stYouFacts.loaded) stYouLoad(); } };
+    wire:()=>{ stAccountWire(); if((key==='safety'||key==='twostep') && !_stYouFacts.loaded) Promise.resolve(stYouLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:wire (1)', err)); } };
 }
 /* ---- A FORM OPENS IN ITS ROW (round 24 "One sheet" as drawn, the gaps of
    18 Oct 2026: "Two-step sign-in and When you're away open inside their row";
@@ -3464,24 +3466,24 @@ function stRowFormOpen(key){
   row.classList.add('is-open');
   document.querySelectorAll(`#set-page [data-st-rform="${key}"]`).forEach(b=>b.setAttribute('aria-expanded','true'));
   _stRow={ key, d };
-  if(typeof d.wire==='function') try{ d.wire(); }catch(_){}
-  if(typeof window.popupControlsDress==='function') try{ popupControlsDress(host); }catch(_){}
-  if(typeof datePickDress==='function') try{ datePickDress(host); }catch(_){}
+  if(typeof d.wire==='function') try{ d.wire(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stRowFormOpen (1)', _);}
+  if(typeof window.popupControlsDress==='function') try{ popupControlsDress(host); }catch(_){ globalThis.hatiQuiet?.('views/settings:stRowFormOpen (2)', _);}
+  if(typeof datePickDress==='function') try{ datePickDress(host); }catch(_){ globalThis.hatiQuiet?.('views/settings:stRowFormOpen (3)', _);}
   if(d.foot==='save' && typeof d.save==='function') host.querySelector('#st-rform-save')?.addEventListener('click',()=>d.save());
   /* A SAVE THAT CANNOT ACT IS GREY, WITH ITS REASON BESIDE IT (round 24's
      check: "Away's Save is grey until she chooses a colleague and the days,
      and says so") — asked again as the boxes change */
   if(typeof d.ready==='function'){
     const sync=()=>{ const b=host.querySelector('#st-rform-save'); if(!b) return;
-      let why=''; try{ why=d.ready()||''; }catch(_){ why=''; }
+      let why=''; try{ why=d.ready()||''; }catch(_){ globalThis.hatiQuiet?.('views/settings:sync', _); why=''; }
       b.disabled=!!why; if(why){ b.setAttribute('aria-disabled','true'); b.title=why; } else { b.removeAttribute('aria-disabled'); b.removeAttribute('title'); }
       const w=host.querySelector('.st-rform-why'); if(w) w.textContent=why; };
     host.querySelector('.st-rform-acts')?.insertAdjacentHTML('beforeend','<span class="st-note st-rform-why" aria-live="polite"></span>');
     host.addEventListener('change',sync); host.addEventListener('input',sync); sync();
   }
   const first=host.querySelector('input:not([type="hidden"]):not([disabled]),textarea');
-  if(first) try{ first.focus({preventScroll:true}); }catch(_){}
-  try{ host.scrollIntoView({block:'nearest'}); }catch(_){}
+  if(first) try{ first.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/settings:stRowFormOpen (4)', _);}
+  try{ host.scrollIntoView({block:'nearest'}); }catch(_){ globalThis.hatiQuiet?.('views/settings:stRowFormOpen (5)', _);}
 }
 function stRowFormClose(){
   const was=_stRow; _stRow=null;
@@ -3496,7 +3498,7 @@ function stRowFormFocus(sel){
   if(typeof landOn==='function'){ landOn('#st-rform '+sel,{ block:'nearest' }); return; }
   const el=document.querySelector('#st-rform '+sel); if(!el) return;
   if(el.tagName==='SELECT'){ if(typeof fieldFocus==='function') fieldFocus(el); }
-  else try{ el.focus({preventScroll:true}); }catch(_){}
+  else try{ el.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/settings:stRowFormFocus', _);}
 }
 /* ---- YOUR NAME AND JOB TITLE, CHANGED BY YOU (round 24 as drawn: "Name ·
    Change"; owner's yes to the gaps, 18 Oct 2026) ----
@@ -3528,7 +3530,7 @@ async function stNameSave(){
       if(r&&r.user){ Object.assign(u,r.user); if(!u.roleBy&&keep.roleBy) u.roleBy=keep.roleBy; if(keep.bizRole) u.bizRole=keep.bizRole; } else Object.assign(u,body); }
     catch(e){ return stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
   } else { Object.assign(u,body); if(typeof saveUsers==='function'&&typeof getUsers==='function') saveUsers(getUsers()); }
-  if(typeof settingsMirrorDirectory==='function') try{ settingsMirrorDirectory(u.name,u.email,u.title||''); }catch(_){}
+  if(typeof settingsMirrorDirectory==='function') try{ settingsMirrorDirectory(u.name,u.email,u.title||''); }catch(_){ globalThis.hatiQuiet?.('views/settings:stNameSave', _);}
   toast(i18t('st_you_name_saved'),'ok');
   stDrawerClose(); stYouCardRepaint('who');
 }
@@ -3560,7 +3562,7 @@ async function stEmailSave(){
   try{ r=await api('me/email','POST',{ email, current }); }
   catch(e){ return stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
   if(r&&r.user){ const keep={ bizRole:u.bizRole, roleBy:u.roleBy }; Object.assign(u,r.user); if(!u.roleBy&&keep.roleBy) u.roleBy=keep.roleBy; if(keep.bizRole) u.bizRole=keep.bizRole; } else u.email=email;
-  if(typeof settingsMirrorDirectory==='function') try{ settingsMirrorDirectory(u.name,u.email,u.title||''); }catch(_){}
+  if(typeof settingsMirrorDirectory==='function') try{ settingsMirrorDirectory(u.name,u.email,u.title||''); }catch(_){ globalThis.hatiQuiet?.('views/settings:stEmailSave', _);}
   toast(i18t('st_you_email_saved',{ email:u.email }),'ok');
   stDrawerClose(); stYouCardRepaint('who');
 }
@@ -3578,7 +3580,7 @@ async function stMyCopyDownload(btn){
   if(btn){ btn.disabled=true; if(typeof busySet==='function') busySet(btn,i18t('st_you_copy_busy')); }
   try{
     const res=await fetch('api/me/copy',{ credentials:'same-origin' });
-    if(!res.ok){ let why=res.statusText; try{ why=(await res.json()).error||why; }catch(_){ } throw new Error(why); }
+    if(!res.ok){ let why=res.statusText; try{ why=(await res.json()).error||why; }catch(_){ globalThis.hatiQuiet?.('views/settings:stMyCopyDownload', _); } throw new Error(why); }
     const blob=await res.blob();
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
     a.download=`hati-my-copy-${(typeof todayISO==='function')?todayISO():new Date().toISOString().slice(0,10)}.json`;
@@ -3611,7 +3613,7 @@ async function stPasswordSave(){
   /* the day the Signing in row says, now (the server stamped the same) */
   const me=(typeof currentUser==='function')&&currentUser(); if(me) me.pwAt=new Date().toISOString();
   toast(i18t('st_pw_done'),'ok'); stDrawerClose();
-  _stYouFacts.devices=null; _stYouFacts.sessions=null; _stYouFacts.loaded=false; stYouCardRepaint('safety'); stYouLoad();
+  _stYouFacts.devices=null; _stYouFacts.sessions=null; _stYouFacts.loaded=false; stYouCardRepaint('safety'); Promise.resolve(stYouLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:stPasswordSave', err));
 }
 /* ---- WHEN YOU'RE AWAY (owner picked "An Away card on You — the SAP way",
    17 Oct 2026; piece 9 of the sensitive contracts and governance plan) ----
@@ -3623,7 +3625,7 @@ async function stPasswordSave(){
    says whom it was for. state.away is the bootstrap's copy for this person. */
 let _stAw=null;
 const stAwayDay=iso=>{ const t=Date.parse(iso||''); if(!t) return '';
-  try{ return new Date(t).toLocaleDateString((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short', year:'numeric' }); }catch(_){ return String(iso).slice(0,10); } };
+  try{ return new Date(t).toLocaleDateString((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short', year:'numeric' }); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAwayDay', _); return String(iso).slice(0,10); } };
 /* AN AWAY DAY AS DRAWN (round 24: "from Mon 12 Oct to Fri 23 Oct"; the gaps'
    third pass): its weekday, day and month — the year only where it is not
    this one. A bare day is read as that day wherever the reader is. */
@@ -3635,7 +3637,7 @@ const stAwayWeekDay=iso=>{ const t=Date.parse(iso||''); if(!t) return '';
   try{ return new Intl.DateTimeFormat((typeof langLocale==='function')?langLocale():undefined,
     Object.assign({ weekday:'short', day:'numeric', month:'short' }, thisYear?{}:{ year:'numeric' }, bare?{ timeZone:'UTC' }:{}))
     .formatToParts(new Date(t)).filter(p=>p.type!=='literal').map(p=>p.value).join(' ').replace(/\.$/,''); }
-  catch(_){ return String(iso).slice(0,10); } };
+  catch(_){ globalThis.hatiQuiet?.('views/settings:stAwayWeekDay', _); return String(iso).slice(0,10); } };
 /* a person's first name, as the drawings say a colleague in a sentence */
 const stFirstOf=name=>String(name||'').trim().split(/\s+/)[0]||'';
 /* the card's short state: running, coming, or not set */
@@ -3673,9 +3675,9 @@ function stAwayDrawer(){
       const on=(id,fn)=>{ const el=document.getElementById(id); if(el) el.addEventListener('change',fn); };
       on('st-aw-from',e=>{ _stAw.from=e.target.value; });
       on('st-aw-to',e=>{ _stAw.to=e.target.value; });
-      on('st-aw-who',e=>{ _stAw.deputyId=e.target.value||''; stAwayReach(); });
-      if(typeof datePickDress==='function') try{ datePickDress(document.getElementById('st-drawer')); }catch(_){}
-      stAwayReach();
+      on('st-aw-who',e=>{ _stAw.deputyId=e.target.value||''; Promise.resolve(stAwayReach()).catch(err => globalThis.hatiQuiet?.('views/settings:wire (2)', err)); });
+      if(typeof datePickDress==='function') try{ datePickDress(document.getElementById('st-drawer')); }catch(_){ globalThis.hatiQuiet?.('views/settings:wire (3)', _);}
+      Promise.resolve(stAwayReach()).catch(err => globalThis.hatiQuiet?.('views/settings:wire (4)', err));
     },
     ready:()=>{ const d=_stAw||{}; return !d.deputyId?i18t('st_aw_need_who'):(!d.from||!d.to)?i18t('st_aw_need_days'):d.to<d.from?i18t('st_aw_backwards'):''; },
     save:()=>stAwaySave() };
@@ -3690,7 +3692,7 @@ async function stAwayReach(){
   const all=(typeof stTrailStreams==='function')?stTrailStreams():[];
   host.innerHTML=(typeof busyHtml==='function')?busyHtml(i18t('st_aw_reach_busy')):esc(i18t('st_aw_reach_busy'));
   let r=null;
-  try{ r=await api('me/away/reach?'+new URLSearchParams({ deputyId:id, streams:all.map(f=>f.id).join(',') }).toString()); }catch(_){ r=null; }
+  try{ r=await api('me/away/reach?'+new URLSearchParams({ deputyId:id, streams:all.map(f=>f.id).join(',') }).toString()); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAwayReach', _); r=null; }
   if(!_stAw||_stAw.deputyId!==id||!document.getElementById('st-aw-reach')) return;
   if(!r||!Array.isArray(r.cannot)){ host.textContent=i18t('st_aw_reach_unknown',{who}); return; }
   const names=r.cannot.map(f=>(all.find(x=>x.id===f)||{}).name||f);
@@ -3923,7 +3925,7 @@ function stJbAmount(q){
 }
 function stJbPeopleHit(toks){
   if(!stIsAdmin()) return [];
-  let users=[]; try{ users=getUsers()||[]; }catch(_){ users=[]; }
+  let users=[]; try{ users=getUsers()||[]; }catch(_){ globalThis.hatiQuiet?.('views/settings:stJbPeopleHit', _); users=[]; }
   return users.filter(u=>{
     const parts=String(u.name||'').toLowerCase().split(/\s+/).filter(p=>p.length>=3)
       .concat(String(u.email||'').toLowerCase().split('@')[0].split(/[._-]+/).filter(p=>p.length>=3));
@@ -4072,13 +4074,13 @@ function stJbCardHtml(c, t){
   }
   if(c.k==='stream'){
     const f=(typeof FOLDERS==='object'&&FOLDERS)?FOLDERS[c.fid]:null; if(!f) return '';
-    let users=[]; try{ users=getUsers()||[]; }catch(_){ users=[]; }
+    let users=[]; try{ users=getUsers()||[]; }catch(_){ globalThis.hatiQuiet?.('views/settings:stJbCardHtml (1)', _); users=[]; }
     const can=users.filter(u=>(typeof canAccessFolder==='function')?canAccessFolder(c.fid,u):(stAccessOf(u).all));
     return card(esc(i18t('st_jb_stream_h',{name:f.name})),
       `<p>${esc(i18tn('st_jb_stream_n',can.length,{n:can.length}))}</p><div class="st-jb-names">${can.map(u=>`<button type="button" class="st-jb-name" data-st-panel="person:${PB_ATTR(u.id)}">${esc(u.name||u.email)}</button>`).join('')}</div>`, '');
   }
   if(c.k==='whosign'){
-    let users=[]; try{ users=getUsers()||[]; }catch(_){ users=[]; }
+    let users=[]; try{ users=getUsers()||[]; }catch(_){ globalThis.hatiQuiet?.('views/settings:stJbCardHtml (2)', _); users=[]; }
     const signers=users.filter(u=>u.role!=='viewer');
     return card(esc(i18t('st_jb_whosign_h')),
       `<ul class="st-jb-list">${signers.map(u=>`<li><button type="button" class="st-jb-name" data-st-panel="person:${PB_ATTR(u.id)}">${esc(u.name||u.email)}</button><span>${esc((typeof signCapText==='function')?signCapText(u):'')}</span></li>`).join('')}</ul>`,
@@ -4108,10 +4110,10 @@ async function stAsksLoad(){
   if(_stAsksAsking || !(typeof API_MODE==='function'&&API_MODE())) return;
   _stAsksAsking=true;
   try{ const r=await api('settings-asks'); _stAsks=(r&&Array.isArray(r.asks))?r.asks:[];
-    if(typeof renderContextPanel==='function' && typeof state!=='undefined' && state.panelOpen) try{ renderContextPanel(); }catch(_){}
-    if(typeof updateAlertBadge==='function') try{ updateAlertBadge(); }catch(_){}
+    if(typeof renderContextPanel==='function' && typeof state!=='undefined' && state.panelOpen) try{ renderContextPanel(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAsksLoad (1)', _);}
+    if(typeof updateAlertBadge==='function') try{ updateAlertBadge(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAsksLoad (2)', _);}
     if(document.getElementById('set-page')) stSyncAttention();
-  }catch(_){ /* the list stays as it was; nothing is claimed */ }
+  }catch(_){ globalThis.hatiQuiet?.('views/settings:stAsksLoad (3)', _); /* the list stays as it was; nothing is claimed */ }
   finally{ _stAsksAsking=false; }
 }
 /* an admin's open asks (Needs you, the bell) */
@@ -4132,10 +4134,10 @@ function stAskCardNl(t){
   if(!document.querySelector('.stn-page')) return false;
   jlTalkOpen();
   aiPush('assistant',{ text:'', cards:`<div class="st-jb-turn" data-st-jb-turn="${t.id}">${stAskCardHtml(t.force.cards[0], t)}</div>`, free:true });
-  try{ const H=(typeof ai!=='undefined'&&ai&&Array.isArray(ai.history))?ai.history:[]; t._aiMsg=H[H.length-1]||null; }catch(_){ t._aiMsg=null; }
+  try{ const H=(typeof ai!=='undefined'&&ai&&Array.isArray(ai.history))?ai.history:[]; t._aiMsg=H[H.length-1]||null; }catch(_){ globalThis.hatiQuiet?.('views/settings:stAskCardNl (1)', _); t._aiMsg=null; }
   renderAIFeed();
   const box=document.getElementById('st-ask-why-'+t.id)||document.getElementById('st-ask-what-'+t.id);
-  if(box) try{ box.focus({preventScroll:true}); }catch(_){ /* the card is there */ }
+  if(box) try{ box.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAskCardNl (2)', _); /* the card is there */ }
   return true;
 }
 function stAskFrom(panel, words){
@@ -4147,7 +4149,7 @@ function stAskFrom(panel, words){
   if(feed && typeof state!=='undefined' && state.view==='team'){ stSideSet('jambo'); stJbTurnAdd(t); }
   else if(typeof setView==='function'){ setView('team'); stJbTurnAdd(t); }
   const go=()=>{ const f=document.getElementById('st-jb-feed'); stJbLand(f);
-    const box=document.getElementById('st-ask-why-'+t.id); if(box) try{ box.focus({preventScroll:true}); }catch(_){} };
+    const box=document.getElementById('st-ask-why-'+t.id); if(box) try{ box.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/settings:go (3)', _);} };
   if(typeof requestAnimationFrame==='function') requestAnimationFrame(go); else go();
 }
 /* JAMBO'S CARD FOR A NON-ADMIN: the rule is a company one; an admin decides;
@@ -4191,7 +4193,7 @@ async function stAskSend(turnId, panel){
     const r=await api('settings-asks','POST',{ what:t.q, why:wbox?'':why, panel });
     t.ask={ state:'sent', ask:(r&&r.ask)||{}, again:!!(r&&r.again) };
     toast(i18t('st_ask_toast',{who:stAdminsSaid()}),'ok');
-    stAsksLoad();
+    Promise.resolve(stAsksLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:stAskSend', err));
   }catch(e){ t.ask={ state:'err', error:(e&&e.message)||'' }; }
   /* the new look's card stands in the list panel's talk: written again in place */
   if(t.force&&t.force.cards&&t.force.cards[0]){
@@ -4261,8 +4263,8 @@ async function stAskAnswer(id, to){
 async function stAskSeen(id){
   const a=(_stAsks||[]).find(x=>String(x.id)===String(id)); if(!a||a.seenAt) return;
   a.seenAt=new Date().toISOString();
-  try{ await api('settings-asks/'+encodeURIComponent(id),'PATCH',{ seen:true }); }catch(_){}
-  if(typeof updateAlertBadge==='function') try{ updateAlertBadge(); }catch(_){}
+  try{ await api('settings-asks/'+encodeURIComponent(id),'PATCH',{ seen:true }); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAskSeen (1)', _);}
+  if(typeof updateAlertBadge==='function') try{ updateAlertBadge(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAskSeen (2)', _);}
 }
 /* JAMBO TELLS THE ASKER, ON SETTINGS: what is still waiting, and any answer */
 /* the same asks as plain sentences, for the Overview's quiet lines (stJbLandHtml) */
@@ -4312,7 +4314,7 @@ async function stJbWhyRun(id){
   try{
     const r=await api('ai/settings-why','POST',{ q:t.q });
     /* not about settings at all (owner, 11 Nov 2026): the chat answers it in the one conversation, with the whole book */
-    if(r&&r.kind==='elsewhere'&&typeof aiAskWords==='function'){ t.ai={ state:'handed' }; stJbTurnRepaint(t); stJbAskJambo(t.q); return; }
+    if(r&&r.kind==='elsewhere'&&typeof aiAskWords==='function'){ t.ai={ state:'handed' }; stJbTurnRepaint(t); Promise.resolve(stJbAskJambo(t.q)).catch(err => globalThis.hatiQuiet?.('views/settings:stJbWhyRun', err)); return; }
     t.ai={ state:'done', answer:r||{} };
   }catch(e){ t.ai={ state:'err', error:(e&&e.message)||i18t('st_jb_why_failed') }; }
   stJbTurnRepaint(t);
@@ -4354,16 +4356,16 @@ function stJbBoxAsk(q,opts){
   /* ONE PANEL, TWO FACES (owner, 28 Oct 2026, "Door above the box"): a page's one name moves you free; every other
      word typed is the brain's, on the landing too (it takes them to the exact setting through goto) */
   if(opts&&opts.typed&&typeof jamboPageGo==='function'&&jamboPageGo(q)) return;
-  if(opts&&opts.typed&&typeof caAiFirst==='function'&&caAiFirst()&&typeof aiAskWords==='function'){ stJbAskJambo(q,{ controls:true }); return; }
+  if(opts&&opts.typed&&typeof caAiFirst==='function'&&caAiFirst()&&typeof aiAskWords==='function'){ Promise.resolve(stJbAskJambo(q,{ controls:true })).catch(err => globalThis.hatiQuiet?.('views/settings:stJbBoxAsk (1)', err)); return; }
   if(typeof caAskAnywhere==='function'&&caAskAnywhere(q,{ box:'settings', say:line=>stJbSayLine(q,line) })) return;
   /* AI FIRST (Jambo works like Copilot, stage 3): the finder sure of ONE setting goes there as it says so;
      words that are no setting at all ("what law governs the Kabras contract") are Jambo's to answer, here */
-  let hits=[]; try{ hits=stFind(q); }catch(_){ hits=[]; }
+  let hits=[]; try{ hits=stFind(q); }catch(_){ globalThis.hatiQuiet?.('views/settings:stJbBoxAsk (2)', _); hits=[]; }
   /* a question about the company's RULES ("why can't Legal sign…") keeps its cost-first press (stJbAsk's why) */
   const rules=/\b(why|can'?t|cannot|allowed|may|limits?|rules?|approv\w*|access|permission\w*|sign\w*|review\w*|varför|får|gräns\w*|regel\w*|godkän\w*|behörighet\w*)\b/i.test(q);
   /* words that name a contract ("…the overview of contact mk 382") or ask to be taken somewhere are no
      setting either (owner, 23 Oct 2026): Jambo's, never "I could not find a setting" */
-  let named=false; try{ named=typeof caContractOf==='function'&&!!caContractOf(q); }catch(_){ named=false; }
+  let named=false; try{ named=typeof caContractOf==='function'&&!!caContractOf(q); }catch(_){ globalThis.hatiQuiet?.('views/settings:stJbBoxAsk (3)', _); named=false; }
   const asks=!rules&&(ST_JB_ASK_RE.test(q)||named||(!hits.length&&ST_JB_GO_RE.test(q))||/\b(contracts?|agreements?|deals?|leases?|avtal\w*|kontrakt\w*)\b/i.test(q));
   if(!hits.length&&asks&&typeof caAiFirst==='function'&&caAiFirst()&&typeof aiAskWords==='function'){ stJbAskJambo(q); return; }
   stJbAsk(q);
@@ -4386,7 +4388,7 @@ function stJbTalkNow(){
 async function stJbAskJambo(q,opts){
   const asked=aiAskWords(q,opts);
   stJbTalkNow();
-  try{ await asked; }catch(_){}
+  try{ await asked; }catch(_){ globalThis.hatiQuiet?.('views/settings:stJbAskJambo', _);}
   stJbTalkNow();
 }
 function stJbAsk(q){
@@ -4428,7 +4430,7 @@ function stLandHasLinks(){
   try {
     const land=_stSwPick&&_stPage==='streams'?stSwPanelHtml(_stSwPick):stJbLandHtml();
     return /<(?:a|button)\b/i.test(String(land||''));
-  } catch(_){ return false; }
+  } catch(_){ globalThis.hatiQuiet?.('views/settings:stLandHasLinks', _); return false; }
 }
 /* AN OVERVIEW TAB ON EVERY PAGE, THEN THE JAMBO TAB (owner, 26 Oct 2026: "we will have an overview tab side panel
    in each page followed by the jambo tab"): never his one window any more; kept as a name so its callers read alike */
@@ -4455,7 +4457,7 @@ function stJbTalkPaint(){
   if(ov) ov.hidden=on;
   if(tk) tk.hidden=!on;
   { const f=document.getElementById('st-jb-form'); if(typeof jamboDoorSync==='function') jamboDoorSync(f,on); if(typeof jamboBinSync==='function') jamboBinSync(f,on||solo); }
-  if(typeof deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ }
+  if(typeof deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stJbTalkPaint', _); }
 }
 /* the newest turn read from its first line (jamboFeedLand, owner 20 Oct 2026) */
 function stJbLand(feed){
@@ -4506,7 +4508,7 @@ function stJbStage(id, amount){
   box.disabled=false; box.value=String(amount);
   box.dispatchEvent(new Event('input',{bubbles:true}));
   box.classList.add('st-staged');
-  try{ box.scrollIntoView({block:'center'}); box.focus({preventScroll:true}); }catch(_){}
+  try{ box.scrollIntoView({block:'center'}); box.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/settings:stJbStage', _);}
 }
 /* THE TOP BAR'S JAMBO COMES HERE while this panel is on screen (aiEmbeddedHere
    in js/ai.js): one Jambo on the screen, the one beside the settings. */
@@ -4514,7 +4516,7 @@ function stJamboFocus(prefill){
   stSideSet('jambo');
   const box=document.getElementById('st-jb-q'); if(!box) return false;
   if(prefill){ box.value=String(prefill); if(typeof boxDraftSet==='function') boxDraftSet('settings', box.value); }
-  try{ box.focus({preventScroll:true}); }catch(_){}
+  try{ box.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/settings:stJamboFocus', _);}
   return true;
 }
 
@@ -4590,8 +4592,8 @@ function stSideFoldSet(on){
   if(page) page.classList.toggle('is-side-folded',_stSideFold);
   if(side) side.classList.toggle('is-folded',_stSideFold);
   /* folded, the divider stands down; opened, it is back at the seam */
-  try{ stSplitFit(); }catch(_){}
-  if(!_stSideFold) try{ stSideFit(); }catch(_){}
+  try{ stSplitFit(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stSideFoldSet (1)', _);}
+  if(!_stSideFold) try{ stSideFit(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stSideFoldSet (2)', _);}
 }
 /* ---- THE SLIDER (owner, 19 Oct 2026: "all the new jambo panels do not have
    a slider like in the redline page. They should all have one.") ----
@@ -4618,7 +4620,7 @@ const ST_SPLIT={
   off:()=>!stWide(),
   /* the room the board and the panel share: the grid's two tracks (its gap aside) */
   avail:()=>{ const cols=document.querySelector('#set-page .st-cr-cols'); if(!cols||typeof cols.getBoundingClientRect!=='function') return 0;
-    let gap=0; try{ gap=parseFloat(getComputedStyle(cols).columnGap)||0; }catch(_){ gap=0; }
+    let gap=0; try{ gap=parseFloat(getComputedStyle(cols).columnGap)||0; }catch(_){ globalThis.hatiQuiet?.('views/settings:avail', _); gap=0; }
     return Math.max(0, Math.round(cols.getBoundingClientRect().width-gap)); },
   /* the track's right edge (the panel itself bleeds past it into the page's padding) */
   edge:()=>{ const cols=document.querySelector('#set-page .st-cr-cols'); return cols?cols.getBoundingClientRect().right:0; },
@@ -4628,13 +4630,13 @@ const ST_SPLIT={
   overAt:()=>{ const cols=document.querySelector('#set-page .st-cr-cols'), cs=document.getElementById('content-scroll');
     if(!cols||!cs) return SPLIT_OVER_AT;
     try{ const gap=parseFloat(getComputedStyle(cols).columnGap)||0;
-      return SPLIT_OVER_AT-Math.max(0, Math.round(cols.getBoundingClientRect().left-cs.getBoundingClientRect().left+gap)); }catch(_){ return SPLIT_OVER_AT; } },
+      return SPLIT_OVER_AT-Math.max(0, Math.round(cols.getBoundingClientRect().left-cs.getBoundingClientRect().left+gap)); }catch(_){ globalThis.hatiQuiet?.('views/settings:overAt', _); return SPLIT_OVER_AT; } },
   /* THE ONE WRITER of the width: the track; folded, the stylesheet's 46 */
   /* past the mark the track stops narrowing the board and the panel lies over it by `over` (splitOver) */
   apply:(w,over)=>{ const page=document.getElementById('set-page'); if(!page||_stSideFold) return; page.style.setProperty('--st-side-w', Math.round(w-(over||0))+'px');
     const side=document.getElementById('st-side'); if(side){ side.style.width=over?Math.round(w)+'px':''; side.style.marginLeft=over?(-over)+'px':''; side.classList.toggle('is-split-over', !!over); } },
   /* the head card wraps to the new width: the panel's height is measured again */
-  settle:()=>{ try{ stSideFit(); }catch(_){} },
+  settle:()=>{ try{ stSideFit(); }catch(_){ globalThis.hatiQuiet?.('views/settings:settle', _);} },
   resize:()=>{ if(document.getElementById('st-side')) stSplitFit(); }
 };
 function stSplitFit(){
@@ -4646,7 +4648,7 @@ function stSplitFit(){
 /* chips are said as the drawings say them: a sentence's first word small */
 const stChipWord=w=>{ const s=String(w||''); return s?s.charAt(0).toLocaleLowerCase(((typeof langLocale==='function')?langLocale():undefined))+s.slice(1):s; };
 const stListJoin=words=>{ const w=words.filter(Boolean);
-  try{ if(typeof Intl!=='undefined'&&Intl.ListFormat) return new Intl.ListFormat((typeof langLocale==='function')?langLocale():undefined,{ type:'conjunction' }).format(w); }catch(_){}
+  try{ if(typeof Intl!=='undefined'&&Intl.ListFormat) return new Intl.ListFormat((typeof langLocale==='function')?langLocale():undefined,{ type:'conjunction' }).format(w); }catch(_){ globalThis.hatiQuiet?.('views/settings:stListJoin', _);}
   return w.join(', '); };
 /* a small count said as a word where a sentence starts with it */
 const stNumWord=(n,lower)=>{ const w=(n>=1&&n<=10)?i18t('st_num_'+n):String(n); return lower?stChipWord(w):w; };
@@ -4753,7 +4755,7 @@ function stJbLandWrapHtml(land, hide){ return `<div class="st-jb-land" data-st-j
 function stJbTalkInnerHtml(){
   if(typeof jamboTurnHtml!=='function') return stTalkTurns().map(stJbTurnHtml).join('');
   if(typeof jamboReadStamp==='function') jamboReadStamp();
-  if(window.aiConvoInWindow?aiConvoInWindow():(window.aiPopped&&aiPopped())){ if(typeof window.renderAIFeed==='function') try{ renderAIFeed(); }catch(_){ } return `<p class="igd-popped">${esc(i18t('jb_in_window'))} <button type="button" class="ui-link" data-jb-popback>${esc(i18t('jb_bring_back'))}</button></p>`; }
+  if(window.aiConvoInWindow?aiConvoInWindow():(window.aiPopped&&aiPopped())){ if(typeof window.renderAIFeed==='function') try{ renderAIFeed(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stJbTalkInnerHtml', _); } return `<p class="igd-popped">${esc(i18t('jb_in_window'))} <button type="button" class="ui-link" data-jb-popback>${esc(i18t('jb_bring_back'))}</button></p>`; }
   const H=stJbConvo();
   /* GREETING FIRST EITHER WAY (26 Oct 2026). With the page's own tab beside
      his, nothing said yet left his tab blank — you pressed Jambo and got an
@@ -4846,7 +4848,7 @@ function stJbLandHtml(){
    lit — the download is still the reader's press, recorded before it leaves */
 function stTrailReadyPdf(){
   if(!(stIsAdmin()&&settingsTab()==='company'&&_stPage==='data')){ _stBkTab='trail'; settingsGoPage('data'); }
-  else if(_stBkTab!=='trail'){ if(stLsOn()&&document.querySelector('#set-page.st-ls-page')){ _stBkTab='trail'; stLsRepaint(); stTrailCount(); stTrailList(); }
+  else if(_stBkTab!=='trail'){ if(stLsOn()&&document.querySelector('#set-page.st-ls-page')){ _stBkTab='trail'; stLsRepaint(); stTrailCount(); Promise.resolve(stTrailList()).catch(err => globalThis.hatiQuiet?.('views/settings:stTrailReadyPdf', err)); }
     else { const b=document.querySelector('[data-st-bk-tab="trail"]'); if(b) b.click(); } }
   _stTr.as='pdf';
   const sel=document.getElementById('st-tr-as-sel'); if(sel) sel.value='pdf';
@@ -4900,7 +4902,7 @@ function stAskGeneral(about){
      did nothing) */
   if(!stAskCardNl(t)){ stSideSet('jambo'); stJbTurnAdd(t); }
   const box=document.getElementById('st-ask-what-'+t.id);
-  if(box) try{ box.focus({preventScroll:true}); box.setSelectionRange(box.value.length,box.value.length); }catch(_){}
+  if(box) try{ box.focus({preventScroll:true}); box.setSelectionRange(box.value.length,box.value.length); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAskGeneral', _);}
 }
 /* THE PANEL FITS THE WINDOW. It is sticky inside the page's own scroller
    (THE TWO SCROLLS — no second scroller for the page), so its height is
@@ -5014,7 +5016,7 @@ function stPersonSays(u){
   const admin = String(u.role||'') === 'admin';
   const viewer = String(u.role||'') === 'viewer';
   /* 1 — which streams */
-  let acc = null; try{ acc = stAccessOf(u); }catch(_){ acc = null; }
+  let acc = null; try{ acc = stAccessOf(u); }catch(_){ globalThis.hatiQuiet?.('views/settings:stPersonSays (1)', _); acc = null; }
   const all = Object.keys((typeof FOLDERS!=='undefined' && FOLDERS) || {}).length;
   if(acc && acc.all && !acc.but) out.push(say('st_sum_streams_all'));
   else {
@@ -5026,7 +5028,7 @@ function stPersonSays(u){
      that is not moot for an admin, because it is a rule ABOUT the person, not
      a right they hold by rank (23 Sep 2026). */
   let saOn = false;
-  try{ saOn = (typeof saRuleOf==='function') && saRuleOf(u, (typeof signApprovalLegacyOn==='function') ? signApprovalLegacyOn() : false).on; }catch(_){ saOn = false; }
+  try{ saOn = (typeof saRuleOf==='function') && saRuleOf(u, (typeof signApprovalLegacyOn==='function') ? signApprovalLegacyOn() : false).on; }catch(_){ globalThis.hatiQuiet?.('views/settings:stPersonSays (2)', _); saOn = false; }
   const over = (u.overseerId && typeof userById==='function') ? (userById(u.overseerId)||{}).name : '';
   if(saOn && over) out.push(say('sa_sum_on', { who: over }));
   if(admin){ out.push(say('st_sum_admin')); return out; }
@@ -5034,7 +5036,7 @@ function stPersonSays(u){
      workspace switch enforces it (4 Oct 2026, the process review): with the
      switch off it is a record, and "can sign up to X" read as a refusal that
      was not there. */
-  let cap = null; try{ cap = (typeof signCapOf==='function') ? signCapOf(u) : null; }catch(_){ cap = null; }
+  let cap = null; try{ cap = (typeof signCapOf==='function') ? signCapOf(u) : null; }catch(_){ globalThis.hatiQuiet?.('views/settings:stPersonSays (3)', _); cap = null; }
   const capOn = (typeof signCapEnforced==='function') && signCapEnforced();
   if(viewer) out.push(say('st_sum_cannot_sign'));
   else if(cap && cap.answered && cap.limit != null)
@@ -5043,7 +5045,7 @@ function stPersonSays(u){
   /* 2b — the value streams they may sign in, said only while that rule is
      on and only where it narrows them: "every stream" is the default. */
   if(!viewer && (typeof signFolderEnforced==='function') && signFolderEnforced()){
-    let sf = '*'; try{ sf = (typeof signFolderAccess==='function') ? signFolderAccess(u) : '*'; }catch(_){ sf = '*'; }
+    let sf = '*'; try{ sf = (typeof signFolderAccess==='function') ? signFolderAccess(u) : '*'; }catch(_){ globalThis.hatiQuiet?.('views/settings:stPersonSays (4)', _); sf = '*'; }
     if(Array.isArray(sf)) out.push((typeof i18tn==='function') ? i18tn('st_sum_sign_folders', sf.length, { n: sf.length }) : 'st_sum_sign_folders');
   }
   /* 3 and 4 — is their work checked, and by whom: said only while the
@@ -5095,7 +5097,7 @@ function stPersonMissing(u){
    row's Setup cell says what is missing, in amber — the same list the drawer
    refuses with (stPersonMissing). Add member is the table's own act. */
 function stUnfinishedCount(){
-  try{ return (getUsers()||[]).filter(u=>stPersonMissing(u).length).length; }catch(_){ return 0; }
+  try{ return (getUsers()||[]).filter(u=>stPersonMissing(u).length).length; }catch(_){ globalThis.hatiQuiet?.('views/settings:stUnfinishedCount', _); return 0; }
 }
 function stSetupHtml(miss){
   if(!miss.length) return `<span class="st-setup is-ok"><i aria-hidden="true"></i>${esc(i18t('st_complete'))}</span>`;
@@ -5347,7 +5349,7 @@ function stReviewRead(){
    Viewer, who leads and signs nothing. */
 function stApprovalRuleOf(u){
   try{ return saRuleOf(u, (typeof signApprovalLegacyOn==='function') ? signApprovalLegacyOn() : false); }
-  catch(_){ return { on:false, approverId:'', backupId:'', lead:true, sign:true }; }
+  catch(_){ globalThis.hatiQuiet?.('views/settings:stApprovalRuleOf', _); return { on:false, approverId:'', backupId:'', lead:true, sign:true }; }
 }
 function stApprovalRowText(u){
   if(!u || u.role==='viewer' || typeof saRuleOf!=='function') return '';
@@ -5771,7 +5773,7 @@ async function stBzRoleSave(was, opts){
     for(const p of plan){
       if(!p.keys.includes('sys')||p.u.role==='viewer'||asked.includes(String(p.u.id))) continue;
       asked.push(String(p.u.id));
-      if(await whFirstAsk(p.u,'viewer')){ settingsHandoverOpen(p.u,{ then:()=>stBzRoleSave(was,{ now, asked }) }); return; }
+      if(await whFirstAsk(p.u,'viewer')){ Promise.resolve(settingsHandoverOpen(p.u,{ then:()=>stBzRoleSave(was,{ now, asked }) })).catch(err => globalThis.hatiQuiet?.('views/settings:stBzRoleSave', err)); return; }
     }
   }
   try{ await stBzPut(roles); }catch(e){ stDrawerRefuse(e.message); return; }
@@ -5848,7 +5850,7 @@ function settingsPersonDrawer(idOrNew){
   /* RESET PASSWORD · REMOVE, UNDER THE NAME (owner's pick, 25 Nov 2026: "Top, under their name"): an admin's two acts on
      a colleague's account, always in sight; Remove moved up from the sheet's foot. Not on yourself, not on a new person;
      Reset needs the server (a temporary password, settingsResetPassword). */
-  const acctActs=(!isNew && isAdmin() && !isMe)?`<div class="st-acct-acts">${API_MODE()?`<button type="button" class="ui-btn ui-btn-sm" id="tm-reset-pw">${icon('lock','w-3.5 h-3.5')} ${esc(i18t('st_pw_reset'))}</button>`:''}${API_MODE()?`<button type="button" class="ui-btn ui-btn-sm" id="tm-handover">${icon('users','w-3.5 h-3.5')} ${esc(i18t('wh_btn'))}</button>`:''}<button type="button" id="tm-remove" style="${ST_BTN_DANGER}">${icon('ban','w-3.5 h-3.5')} ${i18t('act_remove')}</button></div>`:'';
+  const acctActs=(!isNew && isAdmin() && !isMe)?`<div class="st-acct-acts">${API_MODE()?`<button type="button" class="ui-btn ui-btn-sm" id="tm-reset-pw">${icon('lock','w-3.5 h-3.5')} ${esc(i18t('st_pw_reset'))}</button>`:''}${API_MODE()?`<button type="button" class="ui-btn ui-btn-sm" id="tm-handover">${icon('users','w-3.5 h-3.5')} ${esc(i18t('wh_btn'))}</button>`:''}<button type="button" id="tm-remove" style="${ST_BTN_DANGER}">${icon('ban','w-3.5 h-3.5')} ${i18t('act_remove')}</button>${API_MODE()?`<button type="button" id="tm-erase" style="${ST_BTN_DANGER}">${icon('trash','w-3.5 h-3.5')} ${esc(i18t('st_erase_btn'))}</button>`:''}</div>`:'';
   const body=`
     ${acctActs}
     ${isNew?'':stPersonSumHtml(u)}
@@ -6039,6 +6041,7 @@ function settingsPersonDrawer(idOrNew){
       stBzWire(u,isNew);
       if(bzDraft&&bzDraft.pass){ const pw=document.getElementById('tm-pass'); if(pw) pw.value=bzDraft.pass; }
       document.getElementById('tm-remove')?.addEventListener('click',()=>settingsRemoveMember(u));
+      document.getElementById('tm-erase')?.addEventListener('click',()=>stHoldLeaveThen(()=>settingsErasePerson(u)));
       document.getElementById('tm-handover')?.addEventListener('click',()=>stHoldLeaveThen(()=>settingsHandoverOpen(u)));
       document.getElementById('tm-reset-pw')?.addEventListener('click',()=>settingsResetPassword(u));
       /* W2-5a: the rescue. It COSTS this person their second step, so it asks
@@ -6057,7 +6060,7 @@ function settingsPersonDrawer(idOrNew){
         }catch(e){ stDrawerRefuse((e&&e.message)||i18t('ts_failed')); }
       });
     },
-    save(){ stDrawerClearRefusal(); settingsSavePerson(isNew?null:u); },
+    save(){ stDrawerClearRefusal(); Promise.resolve(settingsSavePerson(isNew?null:u)).catch(err => globalThis.hatiQuiet?.('views/settings:save (1)', err)); },
   });
 }
 /* Save — one refusal sentence naming every missing field, shown in the drawer.
@@ -6127,7 +6130,7 @@ async function settingsSavePerson(existing){
       saveUsers([...getUsers(),{ id:newId, name, email, role, title, salt, hash:await hashPassword(pass,salt), createdAt:nowISO() }]);
     }
     /* JAMBO THE INSTRUCTOR: a person added ticks a new admin's first step (js/teach.js; nothing while teaching is off) */
-    if(newId&&typeof window.teachDid==='function'){ try{ teachDid('team'); }catch(_){} }
+    if(newId&&typeof window.teachDid==='function'){ try{ teachDid('team'); }catch(_){ globalThis.hatiQuiet?.('views/settings:settingsSavePerson (1)', _);} }
     if(folderIds && newId){
       try{ await settingsWriteFolderAccess(newId, folderIds); }
       catch(e){ toast(i18t('set_could_not_save_access')+e.message,'err'); }
@@ -6304,7 +6307,7 @@ async function settingsSavePerson(existing){
   if(!await stBzSaveHolder(target.id)) return;
   await stArAfterSave(target.id);
   settingsMirrorDirectory(target.name,email||target.email,title);
-  if(handFirst){ settingsHandoverOpen(target,{ then:()=>whMakeViewer(target) }); return; }
+  if(handFirst){ Promise.resolve(settingsHandoverOpen(target,{ then:()=>whMakeViewer(target) })).catch(err => globalThis.hatiQuiet?.('views/settings:settingsSavePerson (2)', err)); return; }
   toast(i18t('st_person_saved',{who:target.name}),'ok');
   stDrawerClose(); renderTeam();
 }
@@ -6317,7 +6320,7 @@ function settingsMirrorDirectory(name,email,title){
   const ex=dir.find(p=>(p.email||'').toLowerCase()===String(email).toLowerCase());
   if(ex){ if(name) ex.name=name; if(title!==undefined) ex.title=title; }
   else dir.push({ name:name||'', email, title:title||'' });
-  state.settings.directory=dir; saveSettings();
+  state.settings.directory=dir; Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('views/settings:settingsMirrorDirectory', err));
 }
 /* ---- SOMEBODY LEAVING TAKES THEIR NEGOTIATIONS WITH THEM ----
    A desk whose lead has no account is a negotiation with no door out. Said
@@ -6333,7 +6336,7 @@ function settingsMirrorDirectory(name,email,title){
 const PW_SUGGEST_ABC='abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function pwSuggest(n){
   n=n||12; const a=new Uint32Array(n);
-  try{ crypto.getRandomValues(a); }catch(_){ for(let i=0;i<n;i++) a[i]=Math.floor(Math.random()*1e9); }
+  try{ crypto.getRandomValues(a); }catch(_){ globalThis.hatiQuiet?.('views/settings:pwSuggest', _); for(let i=0;i<n;i++) a[i]=Math.floor(Math.random()*1e9); }
   let out=''; for(let i=0;i<n;i++) out+=PW_SUGGEST_ABC[a[i]%PW_SUGGEST_ABC.length]; return out;
 }
 /* THE INVITE LINK, SHOWN ONCE (owner's pick "Invite link only", 2 Dec 2026): where the welcome did not go, the admin is
@@ -6348,7 +6351,7 @@ function stInviteLinkShow(who, link){
   form.addEventListener('submit',e=>{ e.preventDefault(); if(typeof closeModal==='function') closeModal(); });
   form.querySelector('[data-st-inv-copy]')?.addEventListener('click',async ev=>{
     const b=ev.currentTarget;
-    try{ await navigator.clipboard.writeText(link); b.textContent=i18t('st_pw_copied'); }catch(_){ toast(i18t('st_inv_copy_failed'),'warn'); }
+    try{ await navigator.clipboard.writeText(link); b.textContent=i18t('st_pw_copied'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stInviteLinkShow', _); toast(i18t('st_inv_copy_failed'),'warn'); }
   });
 }
 function settingsResetPassword(u){
@@ -6384,11 +6387,60 @@ function settingsResetPassword(u){
     form.querySelector('[data-st-pw-copy]')?.addEventListener('click',async ev=>{
       const b=ev.currentTarget;
       try{ await navigator.clipboard.writeText(r.temp); b.textContent=i18t('st_pw_copied'); }
-      catch(_){ const c=form.querySelector('.st-pw-code'); if(c&&window.getSelection){ const g=document.createRange(); g.selectNodeContents(c); const s=getSelection(); s.removeAllRanges(); s.addRange(g); } }
+      catch(_){ globalThis.hatiQuiet?.('views/settings:shown (1)', _); const c=form.querySelector('.st-pw-code'); if(c&&window.getSelection){ const g=document.createRange(); g.selectNodeContents(c); const s=getSelection(); s.removeAllRanges(); s.addRange(g); } }
     });
-    try{ renderTeam(); }catch(_){}
+    try{ renderTeam(); }catch(_){ globalThis.hatiQuiet?.('views/settings:shown (2)', _);}
   };
   open('',pwSuggest());
+}
+/* ---- ERASE A PERSON ON REQUEST, KEEPING THE HISTORY (E7, security round 2, 7 Dec 2026) ----
+   Two ways in, one route (POST /api/people/erase, admins only; the server reads everything again itself):
+   · the member's sheet, beside Reset password, Hand over and Remove: their account ends as Remove ends it (the handover
+     is asked first, as Remove asks it), then their name, email and phone are replaced everywhere HaTi keeps them;
+   · the People page's grey "Erase someone's data", for someone no longer here — a former member or an outside
+     contact — named by email (a member's address is refused there: their sheet is the door, so the account ends first).
+   What the server kept for the law (a signed agreement's signature, a contract on legal hold) is said after, never silent. */
+function stEraseSaid(r){
+  if(!r||!r.found) return i18t('st_erase_none');
+  const k=r.kept||{};
+  return [i18t('st_erase_done',{ n:(r.contracts||[]).length, m:r.rows||0 }),
+    (k.signed||[]).length?i18t('st_erase_kept_signed',{ n:k.signed.length }):'',
+    (k.held||[]).length?i18t('st_erase_kept_held',{ n:k.held.length }):''].filter(Boolean).join(' ');
+}
+async function settingsErasePerson(u){
+  const t=(getUsers()||[]).find(x=>x.id===u.id); if(!t) return;
+  /* the handover first, as Remove asks it: their work goes to a colleague before the account ends */
+  if(!(u&&u._handed) && await whFirstAsk(t,'remove')){ Promise.resolve(settingsHandoverOpen(t,{ then:()=>settingsErasePerson(Object.assign({},t,{_handed:true})) })).catch(err => globalThis.hatiQuiet?.('views/settings:settingsErasePerson', err)); return; }
+  if(!await confirmDialog({ title:i18t('st_perase_q',{who:t.name||t.email}), message:i18t('st_perase_msg'), confirmLabel:i18t('st_perase_go'), danger:true })) return;
+  let r=null;
+  try{ r=await api('people/erase','POST',{ userId:t.id }); }
+  catch(e){ stDrawerRefuse((e&&e.message)||i18t('st_erase_failed')); return; }
+  REMOTE.users=(REMOTE.users||[]).filter(x=>x.id!==t.id);
+  const said=whHandedOnSay(r); if(said) toast(said,'warn');
+  toast(stEraseSaid(r),'ok'); stDrawerClose(); renderTeam();
+}
+function settingsEraseOther(){
+  const sheet=(err,v)=>({ title:i18t('st_erase_else_t'), sub:i18t('st_erase_else_s'),
+    rows:[{ k:i18t('st_erase_email'), id:'st-er-email', type:'email', value:v.email, max:200, ph:i18t('st_erase_email_ph'), need:true },
+      { k:i18t('st_erase_kind'), id:'st-er-kind', type:'select', value:v.kind, opts:[{ v:'contact', t:i18t('st_erase_contact') },{ v:'former', t:i18t('st_erase_former') }] },
+      { k:i18t('st_erase_name'), id:'st-er-name', value:v.name, max:120, ph:i18t('st_erase_name_ph') },
+      { k:i18t('st_erase_phone'), id:'st-er-phone', value:v.phone, max:40, ph:i18t('st_erase_phone_ph') }],
+    err, primary:{ label:i18t('st_perase_go') }, focus:'#st-er-email' });
+  const open=(err,v)=>{
+    const form=lgpOpen(sheet(err,v)); if(!form) return;
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const val=id=>String((form.querySelector(id)||{}).value||'').trim();
+      const w={ email:val('#st-er-email'), kind:val('#st-er-kind')||'contact', name:val('#st-er-name'), phone:val('#st-er-phone') };
+      if(!w.email){ open(i18t('st_erase_need_email'),w); return; }
+      let r=null;
+      try{ r=await api('people/erase','POST',{ email:w.email, kind:w.kind, ...(w.name?{ name:w.name }:{}), ...(w.phone?{ phone:w.phone }:{}) }); }
+      catch(err2){ open((err2&&err2.message)||i18t('st_erase_failed'),w); return; }
+      if(typeof closeModal==='function') closeModal();
+      toast(stEraseSaid(r),r&&r.found?'ok':'warn');
+    });
+  };
+  open('',{ email:'', kind:'contact', name:'', phone:'' });
 }
 /* ---- HAND OVER THEIR WORK (owner, 1 Dec 2026: "Build the Legora + Stripe way" — the drawing "Two gaps, drawn", gap 2)
    The person's sheet's third act, beside Reset password and Remove (admins, a colleague, never oneself, the server only).
@@ -6411,7 +6463,7 @@ function whItemHtml(it, i){
   const no = it.cid ? `<span class="wh-no">${esc(it.no || '')}</span>` : '';
   /* a duty of a deal on hold reads "On hold", a step held back is not late (the server's srvHoldingsOf says which) */
   const late = !it.waits && it.due && typeof todayISO === 'function' && String(it.due) < todayISO();
-  const badge = it.kind === 'duty' && it.held ? ['is-quiet', i18t('ob_w_held')] : it.kind === 'duty' ? (it.due ? [late ? 'is-late' : 'is-due', i18t(late ? 'wh_b_late' : 'wh_b_due', { d: (() => { try { return new Date(String(it.due).slice(0, 10) + 'T00:00:00Z').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }); } catch (_){ return it.due; } })() })] : ['is-quiet', i18t('wh_b_nodate')])
+  const badge = it.kind === 'duty' && it.held ? ['is-quiet', i18t('ob_w_held')] : it.kind === 'duty' ? (it.due ? [late ? 'is-late' : 'is-due', i18t(late ? 'wh_b_late' : 'wh_b_due', { d: (() => { try { return new Date(String(it.due).slice(0, 10) + 'T00:00:00Z').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }); } catch (_){ globalThis.hatiQuiet?.('views/settings:whItemHtml', _); return it.due; } })() })] : ['is-quiet', i18t('wh_b_nodate')])
     : it.kind === 'request' ? ['is-due', i18t('wh_b_req_' + (it.status || 'open'))]
     : it.kind === 'rule' || it.kind === 'person' ? ['is-now', i18t('wh_b_approves')]
     : [it.status === 'Signed' ? 'is-quiet' : 'is-due', it.status || ''];
@@ -6434,7 +6486,7 @@ function whBodyHtml(){
     + `<p class="wh-told">${esc(i18t('wh_told'))}</p>`;
 }
 function whPaintBody(){
-  const host = document.getElementById('wh-body'); if (host){ host.innerHTML = whBodyHtml(); if (typeof window.popupControlsDress === 'function') try { popupControlsDress(host); } catch (_){} }
+  const host = document.getElementById('wh-body'); if (host){ host.innerHTML = whBodyHtml(); if (typeof window.popupControlsDress === 'function') try { popupControlsDress(host); } catch (_){ globalThis.hatiQuiet?.('views/settings:whPaintBody', _);} }
   const b = document.getElementById('st-dsave'); if (b) { b.textContent = i18tn('wh_go', _wh.items.length, { n: _wh.items.length }); b.disabled = !_wh.items.length || !whTakers(_wh.u).length; }
 }
 async function settingsHandoverOpen(u, opts){
@@ -6454,7 +6506,7 @@ async function whRun(){
   try { r = await api('users/' + encodeURIComponent(S.u.id) + '/handover', 'POST', { to: S.all, items }); }
   catch (e) { stDrawerRefuse(e.message); return; }
   const moved = (r && r.moved) || [], refused = (r && r.refused) || [];
-  if (typeof window.loadBootstrap === 'function') try { await window.loadBootstrap(); } catch (_) {}
+  if (typeof window.loadBootstrap === 'function') try { await window.loadBootstrap(); } catch (_) { globalThis.hatiQuiet?.('views/settings:whRun', _);}
   toast(i18tn('wh_done', moved.length, { n: moved.length, who: stNameOf(S.u) }), 'ok');
   if (refused.length){ await settingsHandoverOpen(S.u, { then: S.then }); stDrawerRefuse(refused.map(x => x.why).filter((w, i, a) => a.indexOf(w) === i).join(' · ')); return; }
   const then = S.then; _wh = null;
@@ -6481,7 +6533,7 @@ if (typeof document !== 'undefined' && !window._whWired){
    follows as its `then`); false = they hold nothing, or "… anyway" (the old way: what is left falls as it always did). */
 async function whFirstAsk(t, kind){
   if(!t || !API_MODE() || typeof isAdmin!=='function' || !isAdmin()) return false;
-  let H=null; try{ H=await api('users/'+encodeURIComponent(t.id)+'/holdings'); }catch(_){ H=null; }
+  let H=null; try{ H=await api('users/'+encodeURIComponent(t.id)+'/holdings'); }catch(_){ globalThis.hatiQuiet?.('views/settings:whFirstAsk', _); H=null; }
   const n=H&&Array.isArray(H.items)?H.items.length:0;
   if(!n) return false;
   const v=kind==='viewer';
@@ -6532,7 +6584,7 @@ async function settingsRemoveMember(u){
   }
   /* REMOVE ASKS FOR THE HANDOVER FIRST (owner, 1 Dec 2026, as drawn): while they still hold work, the handover comes
      first, Remove after it; "Remove anyway" keeps the old way (what is left falls as it always did) */
-  if(!(u&&u._handed) && await whFirstAsk(t,'remove')){ settingsHandoverOpen(t,{ then:()=>settingsRemoveMember(Object.assign({},t,{_handed:true})) }); return; }
+  if(!(u&&u._handed) && await whFirstAsk(t,'remove')){ Promise.resolve(settingsHandoverOpen(t,{ then:()=>settingsRemoveMember(Object.assign({},t,{_handed:true})) })).catch(err => globalThis.hatiQuiet?.('views/settings:settingsRemoveMember', err)); return; }
   if(!await confirmDialog({title:i18t('st_remove_member_q',{who:t.name}), message:`${i18t('st_remove_member_msg',{who:t.name})}${oversees}${leads}`, confirmLabel:i18t('st_remove_member_go'), danger:true})) return;
   if(API_MODE()){
     /* what the removal handed on (approval rules to the admins, stand-ins ended, requests back to the queue) is said, as a
@@ -6684,10 +6736,10 @@ function stAccountWire(){
   });
   document.getElementById('bk-export')?.addEventListener('click',()=>settingsExportBackup());
   document.getElementById('brand-edit')?.addEventListener('click',()=>{
-    stDrawerClose(); openDesignStep({ mode:'settings', onBack:()=>{ if(isAdmin()) renderTeam(); else openMyAccount(); } });
+    stDrawerClose(); Promise.resolve(openDesignStep({ mode:'settings', onBack:()=>{ if(isAdmin()) renderTeam(); else openMyAccount(); } })).catch(err => globalThis.hatiQuiet?.('views/settings:stAccountWire (1)', err));
   });
   document.getElementById('acct-settings')?.addEventListener('click',()=>{ stDrawerClose(); openSettingsAt('people'); });
-  if(API_MODE()) loadSessions();
+  if(API_MODE()) Promise.resolve(loadSessions()).catch(err => globalThis.hatiQuiet?.('views/settings:stAccountWire (2)', err));
 }
 /* ---- EVENTS OUT (W2-3): the list, and adding one ---- */
 async function stHooksLoad(){
@@ -6696,7 +6748,7 @@ async function stHooksLoad(){
     const r=await api('webhooks');
     state.webhooks=(r&&r.webhooks)||[];
     if(r&&Array.isArray(r.events)) state.webhookEvents=r.events;
-  }catch(_){ state.webhooks=[]; }
+  }catch(_){ globalThis.hatiQuiet?.('views/settings:stHooksLoad (1)', _); state.webhooks=[]; }
   const rows=state.webhooks||[];
   if(!rows.length){ host.innerHTML=`<p class="st-note" style="margin:0">${esc(i18t('st_hooks_none'))}</p>`; return; }
   host.innerHTML=rows.map(w=>{
@@ -6712,7 +6764,7 @@ async function stHooksLoad(){
   host.querySelectorAll('[data-wh-del]').forEach(b=>b.addEventListener('click',async()=>{
     if(!await confirmDialog({ title:i18t('st_hooks_remove_q'), message:i18t('st_hooks_remove_msg'),
       confirmLabel:i18t('st_hooks_remove') })) return;
-    try{ await api('webhooks/'+encodeURIComponent(b.getAttribute('data-wh-del')),'DELETE'); stHooksLoad(); stRepaintRow('webhooks'); }
+    try{ await api('webhooks/'+encodeURIComponent(b.getAttribute('data-wh-del')),'DELETE'); Promise.resolve(stHooksLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:stHooksLoad (2)', err)); stRepaintRow('webhooks'); }
     catch(e){ stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
   }));
 }
@@ -6831,7 +6883,7 @@ async function stAccLoad(){
   stAccPaint(); if(typeof stRepaintRow==='function') stRepaintRow('boardaccuracy');
 }
 function stAccDay(){ const d=new Date(); const add=((_stAcc&&_stAcc.day!=null?_stAcc.day:1)-d.getDay()+7)%7||7; d.setDate(d.getDate()+add);
-  try{ return d.toLocaleDateString(typeof langLocale==='function'?langLocale():undefined,{ weekday:'short', day:'numeric', month:'short' }); }catch(_){ return d.toDateString(); } }
+  try{ return d.toLocaleDateString(typeof langLocale==='function'?langLocale():undefined,{ weekday:'short', day:'numeric', month:'short' }); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAccDay', _); return d.toDateString(); } }
 function stAccPaint(){
   const host=document.getElementById('st-acc'), sub=document.getElementById('st-acc-sub'); if(!host||!_stAcc) return;
   const a=_stAcc, r=a.run&&a.run.result, f=a.free;
@@ -6874,7 +6926,7 @@ function stAccHow(rc){
     if(r.split2&&r.split2.by) out.push(i18t('hb_then_by',{ b:window.hbSplitWord?hbSplitWord(r.split2):r.split2.by }));
     if(r.measure) out.push(i18t('hb_ms_'+r.measure).toLowerCase());
     if(r.top) out.push(i18t('hb_top_n',{ n:r.top }).toLowerCase());
-  }catch(_){ /* the words are a courtesy */ }
+  }catch(_){ globalThis.hatiQuiet?.('views/settings:stAccHow', _); /* the words are a courtesy */ }
   return out.join(' · ')||i18t('st_acc_any_chart');
 }
 /* a miss in plain words: what the book wanted, and what Copilot did */
@@ -6898,7 +6950,7 @@ function stAccCopy(id,btn){
   const x=((_stAcc&&_stAcc.rows)||[]).find(r=>r.id===id); if(!x) return;
   const line=JSON.stringify({ src:'review '+String(x.at||'').slice(0,10), road:'copilot', ...(x.after?{ after:x.after }:{}), q:x.q, drewWrong:x.recipe||null, want:{} });
   const done=()=>toast(i18t('st_acc_copied'),'ok');
-  try{ navigator.clipboard.writeText(line).then(done,()=>stAccCopyFallback(line,btn)); }catch(_){ stAccCopyFallback(line,btn); }
+  try{ navigator.clipboard.writeText(line).then(done,()=>stAccCopyFallback(line,btn)); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAccCopy', _); stAccCopyFallback(line,btn); }
 }
 function stAccCopyFallback(line,btn){ const t=document.createElement('textarea'); t.value=line; t.style.cssText='width:100%;margin-top:6px;font-family:var(--font-code);font-size:12px'; t.readOnly=true; (btn&&btn.parentElement||document.body).after(t); t.select(); }
 /* ---- WHAT JAMBO COULD NOT PLACE: the table, Teach and Fine (round 8) ---- */
@@ -6910,7 +6962,7 @@ function stLessonPlaces(){
   return ks.map(k=>({ k, label:i18t('gd_p_'+k) })).filter(x=>x.label&&x.label!=='gd_p_'+x.k);
 }
 function stLessonPlaceLabel(k){ const x=stLessonPlaces().find(p=>p.k===k); return x?x.label:k; }
-function stLessonPageLabel(v){ try{ return (window.shellTitleFor&&shellTitleFor(v))||v||''; }catch(_){ return v||''; } }
+function stLessonPageLabel(v){ try{ return (window.shellTitleFor&&shellTitleFor(v))||v||''; }catch(_){ globalThis.hatiQuiet?.('views/settings:stLessonPageLabel', _); return v||''; } }
 async function stLessonsLoad(){
   try{
     const [u,l]=await Promise.all([api('jambo/unplaced'),api('jambo/lessons')]);
@@ -6967,9 +7019,9 @@ if(typeof document!=='undefined') document.addEventListener('click',e=>{
   let b;
   if((b=t.closest('[data-ls-teach]'))){ const id=b.getAttribute('data-ls-teach'); _stLessonOpen=_stLessonOpen===id?null:id; stLessonsPaint(); return; }
   if((b=t.closest('[data-ls-cancel]'))){ _stLessonOpen=null; stLessonsPaint(); return; }
-  if((b=t.closest('[data-ls-save]'))){ stLessonTeach(b.getAttribute('data-ls-save')); return; }
-  if((b=t.closest('[data-ls-fine]'))){ stLessonFine(b.getAttribute('data-ls-fine')); return; }
-  if((b=t.closest('[data-ls-forget]'))){ stLessonForget(b.getAttribute('data-ls-forget')); return; }
+  if((b=t.closest('[data-ls-save]'))){ Promise.resolve(stLessonTeach(b.getAttribute('data-ls-save'))).catch(err => globalThis.hatiQuiet?.('views/settings:load (10)', err)); return; }
+  if((b=t.closest('[data-ls-fine]'))){ Promise.resolve(stLessonFine(b.getAttribute('data-ls-fine'))).catch(err => globalThis.hatiQuiet?.('views/settings:load (11)', err)); return; }
+  if((b=t.closest('[data-ls-forget]'))){ Promise.resolve(stLessonForget(b.getAttribute('data-ls-forget'))).catch(err => globalThis.hatiQuiet?.('views/settings:load (12)', err)); return; }
 });
 /* ---- THE BOARD'S WORD BOOK: the list, the value box, the save ---- */
 function stWordMeansText(m){
@@ -7050,7 +7102,7 @@ async function stFxSave(codeIn,rateIn){
     stFxPaint();
     toast(rate===null?i18t('st_fx_removed',{code}):i18t('st_fx_saved',{code}),'ok');
     // every converted figure just moved — repaint whatever is behind the drawer
-    if(window.refreshStats) refreshStats();
+    if(window.refreshStats) Promise.resolve(refreshStats()).catch(err => globalThis.hatiQuiet?.('views/settings:stFxSave', err));
   }catch(e){ stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
 }
 /* ---- TWO-STEP SIGN-IN, self-service (WO-6) ---- */
@@ -7061,7 +7113,7 @@ function stAfterTwoStep(){
      again and the row's form stays open on what is now true */
   if(document.getElementById('set-page') && _stRow && /^me:(twostep|safety)$/.test(_stRow.key)){
     const k=_stRow.key; stRowFormClose(); _stYouFacts.codes=null; _stYouFacts.loaded=false;
-    stYouCardRepaint('safety'); stRowFormOpen(k); stYouLoad(); return; }
+    stYouCardRepaint('safety'); stRowFormOpen(k); Promise.resolve(stYouLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:stAfterTwoStep', err)); return; }
   if(document.getElementById('set-page') && (_stOpen==='me:safety'||_stOpen==='me:twostep')){
     const k=_stOpen; stYouCardRepaint('safety'); stDrawerOpen(k); return; }
   openMyAccount();
@@ -7153,7 +7205,7 @@ function settingsExportBackup(){
   downloadFile(`hati-backup-${new Date().toISOString().slice(0,10)}.json`,
     JSON.stringify({ kind:'hati-backup', v:1, exportedAt:nowISO(), org:getOrg(), users:getUsers(),
       data:{ uid, contracts:state.contracts } },null,2));
-  try{ lsSet('hati.v1.lastBackup', nowISO()); }catch(e){}
+  try{ lsSet('hati.v1.lastBackup', nowISO()); }catch(e){ globalThis.hatiQuiet?.('views/settings:settingsExportBackup', e);}
   toast(i18t('set_t_backup_downloaded'));
 }
 
@@ -7166,10 +7218,36 @@ function settingsExportBackup(){
    that reaches for one has to learn a new name. */
 const stOn=()=>i18t('st_b_on'), stOff=()=>i18t('st_b_off');
 const stApiOnly=()=>typeof API_MODE==='function' && API_MODE();
-const stLastBackup=()=>{ try{ return lsGet('hati.v1.lastBackup'); }catch(e){ return null; } };
+const stLastBackup=()=>{ try{ return lsGet('hati.v1.lastBackup'); }catch(e){ globalThis.hatiQuiet?.('views/settings:stLastBackup', e); return null; } };
 
 /* the Mailroom is on when the server says so (`on`, mailroomPublic); `key` only in a browser-only workspace */
 function stMailroomIsOn(m){ return !!(m && (m.on || m.key)); }
+/* EMAILS HaTi COULD NOT FILE (security round 2, Rule 14, 7 Dec 2026): an email is saved first and filed from a queue,
+   tried again on its own; one that still could not be filed waits here, with the server's plain sentence and
+   reference, and Try again (POST /api/jobs/:id/retry). Admins only, as this whole panel is; read from GET /api/jobs. */
+async function stMailroomJobsPaint(){
+  const box=document.getElementById('st-mr-jobs'); if(!box) return;
+  let l=null;
+  try{ l=await api('jobs?status=failed'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stMailroomJobsPaint (1)', _); l=null; }
+  if(!box.isConnected) return;
+  if(!l){ box.innerHTML=''; return; }
+  const jobs=(l.jobs||[]).filter(j=>j.kind==='mailroom');
+  const waiting=Number((l.counts||{}).queued||0)+Number((l.counts||{}).running||0);
+  const head=`<div style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600);margin-bottom:var(--s-2)">${esc(i18t('set_mailroom_jobs_head'))}</div>`;
+  const rows=jobs.map(j=>`<div class="st-mr-job" style="display:flex;gap:var(--s-3);align-items:flex-start;padding:var(--s-2) 0;border-top:1px solid var(--color-neutral-200)">
+      <div style="flex:1 1 auto;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.about||j.id)}</div>
+        <div class="st-note">${esc(j.error||'')} · ${esc(i18t('set_mailroom_jobs_tries',{n:j.tries}))}</div></div>
+      <button type="button" data-st-mr-retry="${esc(j.id)}" style="${ST_BTN_SM};flex:0 0 auto;white-space:nowrap">${esc(i18t('set_mailroom_jobs_retry'))}</button></div>`).join('');
+  box.innerHTML=head+(rows||`<p class="st-note">${esc(i18t('set_mailroom_jobs_none'))}</p>`)
+    +(waiting?`<p class="st-note">${esc(i18t('set_mailroom_jobs_wait',{n:waiting}))}</p>`:'')
+    +(l.more?`<p class="st-note">${esc(i18t('set_mailroom_jobs_more'))}</p>`:'');
+  box.querySelectorAll('[data-st-mr-retry]').forEach(b=>b.addEventListener('click',async()=>{
+    b.disabled=true;
+    try{ await api('jobs/'+encodeURIComponent(b.dataset.stMrRetry)+'/retry','POST',{}); toast(i18t('set_mailroom_jobs_retried'),'ok'); }
+    catch(e){ toast((e&&e.message)||i18t('co_settings_save_failed'),'err'); }
+    Promise.resolve(stMailroomJobsPaint()).catch(err => globalThis.hatiQuiet?.('views/settings:stMailroomJobsPaint (2)', err));
+  }));
+}
 /* the Mailroom the server last answered a settings save with (saveSettings → stMailroomTake), read once by its panel */
 let _stMailroomTold=null;
 function stMailroomTake(m){ _stMailroomTold=(m && typeof m==='object') ? m : null; }
@@ -7367,7 +7445,7 @@ const SET_PANELS={
       document.getElementById('set-industry')?.addEventListener('change',e=>{
         state.settings=state.settings||{};
         state.settings.industry=e.target.value||undefined;
-        if(typeof saveSettings==='function') saveSettings();
+        if(typeof saveSettings==='function') Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('views/settings:wire (5)', err));
         toast(i18t('set_lob_saved'),'ok');
       });
       document.getElementById('set-market')?.addEventListener('change',e=>{
@@ -7417,7 +7495,7 @@ const SET_PANELS={
         finally{ if(btn) btn.disabled=false; }
       });
       document.getElementById('st-company-design')?.addEventListener('click',()=>stHoldLeaveThen(()=>{
-        stDrawerClose(); openDesignStep({ mode:'settings', onBack:()=>renderTeam() });
+        stDrawerClose(); Promise.resolve(openDesignStep({ mode:'settings', onBack:()=>renderTeam() })).catch(err => globalThis.hatiQuiet?.('views/settings:wire (6)', err));
       }));
       stFxPaint();
       /* WITH NOTHING ON FILE THE ROW IS ALREADY OPEN: a panel whose only
@@ -7483,7 +7561,7 @@ const SET_PANELS={
         </div>
         <p class="st-note" style="margin-top:10px">${esc(i18t('st_p_cats_body'))}</p>
       </div>`; },
-    wire(){ stPaintFolders(); stPaintCategories(); stPsLoad(); },
+    wire(){ stPaintFolders(); stPaintCategories(); Promise.resolve(stPsLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:wire (7)', err)); },
   },
 
   /* ════ WHO MUST SAY YES BEFORE SIGNING — ONE RULES PAGE (4 Oct 2026, the
@@ -7546,7 +7624,7 @@ const SET_PANELS={
        engine's own daily ceiling on calls, where one is set */
     fact(){ const on=(typeof copilotAvailable==='function')&&copilotAvailable();
       const cap=Math.floor(Number(((state.aiCfg||{}).limits||{}).dailyLimit||0));
-      let n=String(cap); try{ n=cap.toLocaleString((typeof langLocale==='function')?langLocale():undefined); }catch(_){ /* plain digits */ }
+      let n=String(cap); try{ n=cap.toLocaleString((typeof langLocale==='function')?langLocale():undefined); }catch(_){ globalThis.hatiQuiet?.('views/settings:fact (1)', _); /* plain digits */ }
       return { n:i18t('st_side_jambo'), s:i18t(on?'st_sh_on':'st_sh_off')+(on&&cap>0?' · '+i18tn('st_cf_day_calls',cap,{ n }):'') }; },
     sub:()=>i18t('st_p_copilot_sub'),
     state(){ const on=(typeof copilotAvailable==='function')&&copilotAvailable();
@@ -7641,7 +7719,7 @@ const SET_PANELS={
     body(){ return `<p class="st-note" style="margin-bottom:10px">${esc(i18t('st_lessons_note'))}</p>
       <div id="st-lessons">${esc(i18t('st_acc_loading'))}</div>
       <section class="st-sec" style="margin-top:var(--s-3)"><h3 class="st-sec-h">${esc(i18t('st_lessons_taught_h'))}</h3><div id="st-lessons-taught"></div></section>`; },
-    wire(){ stLessonsLoad(); },
+    wire(){ Promise.resolve(stLessonsLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:wire (8)', err)); },
   },
 
   /* ---- COPILOT ACCURACY (the board that answers right, Part 7, 5 Oct
@@ -7661,7 +7739,7 @@ const SET_PANELS={
       return r&&r.total?{ dot:r.hits/r.total>=0.95?'ok':'warn', text:i18t('st_acc_state',{ pct:Math.round(r.hits/Math.max(1,r.asked||r.total)*100), n:(a.rows||[]).length }) }:{ dot:'off', text:i18t('st_acc_not_run') }; },
     find:()=>[i18t('st_acc_misses'),i18t('st_acc_marked')],
     body(){ return `<p class="st-note" style="margin-bottom:10px" id="st-acc-sub">${esc(i18t('st_acc_loading'))}</p><div id="st-acc"></div>`; },
-    wire(){ stAccLoad(); },
+    wire(){ Promise.resolve(stAccLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:wire (9)', err)); },
   },
 
   review:{
@@ -7716,7 +7794,7 @@ const SET_PANELS={
        its own; admins are never capped and viewers never sign (stSigners) */
     fact(){ const on=(typeof signCapEnforced==='function')&&signCapEnforced();
       if(!on) return null;
-      const n=stSigners().filter(u=>{ try{ const c=signCapOf(u); return c.answered&&c.limit!=null; }catch(_){ return false; } }).length;
+      const n=stSigners().filter(u=>{ try{ const c=signCapOf(u); return c.answered&&c.limit!=null; }catch(_){ globalThis.hatiQuiet?.('views/settings:fact (2)', _); return false; } }).length;
       return n?{ s:i18tn('st_cf_capped',n,{ n }) }:null; },
     state(){ const on=(typeof signCapEnforced==='function')&&signCapEnforced();
       return { dot:on?'ok':'off', text:`${esc(i18t('sc_rule_on'))} — ${on?stOn():stOff()}` }; },
@@ -7809,7 +7887,7 @@ const SET_PANELS={
     state(){ return (typeof window.askColFactsState==='function') ? askColFactsState() : { dot:'off', text:i18t('fa_title') }; },
     find:()=>[i18t('fa_title'), i18t('fa_sub')],
     body(){ return `<div id="fa-panel"></div>`; },
-    wire(){ if(typeof window.askColFactsPanelWire==='function') askColFactsPanelWire(); },
+    wire(){ if(typeof window.askColFactsPanelWire==='function') Promise.resolve(askColFactsPanelWire()).catch(err => globalThis.hatiQuiet?.('views/settings:wire (10)', err)); },
   },
 
   desk:{
@@ -7854,7 +7932,7 @@ const SET_PANELS={
     body(){
       const m=(state.settings&&state.settings.mailroom)||{};
       const streams=(typeof visibleFolders==='function')?visibleFolders():[];
-      const url=(()=>{ try{ return location.origin+'/api/mailroom'; }catch(_){ return '/api/mailroom'; } })();
+      const url=(()=>{ try{ return location.origin+'/api/mailroom'; }catch(_){ globalThis.hatiQuiet?.('views/settings:body', _); return '/api/mailroom'; } })();
       return `<label style="display:block;margin-bottom:var(--s-3)"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_url'))}</span>
         <input id="st-mr-url" type="text" readonly value="${esc(url)}" style="${window.RV_FLD||ST_INPUT}width:100%;font-family:var(--font-mono)"/></label>
       <label style="display:block;margin-bottom:var(--s-3)"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_key'))}</span>
@@ -7869,16 +7947,18 @@ const SET_PANELS={
         <button id="st-mr-save" style="${ST_BTN_SM}">${i18t('act_save')}</button>
         ${stMailroomIsOn(m)?`<button id="st-mr-off" style="${ST_BTN_SM}">${esc(i18t('set_mailroom_turn_off'))}</button>`:''}
       </div>
-      <p class="st-note" style="margin-top:var(--s-3)">${i18t('set_mailroom_note')} ${esc(i18t('set_mailroom_sign_how'))}</p>`;
+      <p class="st-note" style="margin-top:var(--s-3)">${i18t('set_mailroom_note')} ${esc(i18t('set_mailroom_sign_how'))}</p>
+      ${stMailroomIsOn(m)&&window.API_MODE&&window.API_MODE()?`<div id="st-mr-jobs" style="margin-top:var(--s-4)"></div>`:''}`;
     },
     wire(){
+      Promise.resolve(stMailroomJobsPaint()).catch(err => globalThis.hatiQuiet?.('views/settings:wire', err));
       document.getElementById('st-mr-new')?.addEventListener('click',()=>{
         /* CRYPTO, NEVER Math.random — this is the only thing standing between
            a stranger and this workspace's import queue. */
         let k='';
         try{ const a=new Uint8Array(24); crypto.getRandomValues(a);
           k=[...a].map(x=>x.toString(16).padStart(2,'0')).join(''); }
-        catch(_){ k=''; }
+        catch(_){ globalThis.hatiQuiet?.('views/settings:wire (11)', _); k=''; }
         if(!k){ stDrawerRefuse(i18t('set_mailroom_no_random')); return; }
         const el=document.getElementById('st-mr-key'); if(el) el.value=k;
         stDrawerClearRefusal();
@@ -8075,7 +8155,7 @@ const SET_PANELS={
            as a rule that can never fire. A bad word pattern is refused for the
            same reason — it would silently match nothing. */
         if(all.some(x=>x.on&&(!x.name||!x.template))){ stDrawerRefuse(i18t('set_lane_need')); return; }
-        for(const x of all){ if(x.words){ try{ new RegExp(x.words,'i'); }catch(_){ stDrawerRefuse(i18t('set_lane_bad_words')); return; } } }
+        for(const x of all){ if(x.words){ try{ new RegExp(x.words,'i'); }catch(_){ globalThis.hatiQuiet?.('views/settings:wire (12)', _); stDrawerRefuse(i18t('set_lane_bad_words')); return; } } }
         stDrawerClearRefusal();
         try{
           state.settings=state.settings||{}; state.settings.intakeLanes=all;
@@ -8345,7 +8425,7 @@ const SET_PANELS={
         <button id="wh-add" style="${ST_BTN_SM}">${i18t('st_hooks_add')}</button>
       </div>
       <p class="st-note" style="margin-top:9px">${i18t('st_hooks_note')}</p>`; },
-    wire(){ stHooksLoad(); document.getElementById('wh-add')?.addEventListener('click',()=>stHooksAdd()); },
+    wire(){ Promise.resolve(stHooksLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:wire (13)', err)); document.getElementById('wh-add')?.addEventListener('click',()=>stHooksAdd()); },
   },
 
   backup:{
@@ -8503,7 +8583,7 @@ const SET_PANELS={
        so it is fetched rather than guessed. /api/status is public and cheap. */
     wire(){
       const el=document.getElementById('st-env-version'); if(!el || !API_MODE()) return;
-      (async()=>{ try{ const r=await api('status'); el.textContent=(r&&r.version)||'—'; }catch(e){ el.textContent='—'; } })();
+      (async()=>{ try{ const r=await api('status'); el.textContent=(r&&r.version)||'—'; }catch(e){ globalThis.hatiQuiet?.('views/settings:wire (14)', e); el.textContent='—'; } })();
     },
   },
 };
@@ -8551,7 +8631,7 @@ function stPaintFolders(){
     /* a name nearly another stream's is said, never kept (fix brief, 2 Dec 2026, #18) */
     const near=(typeof folderNearName==='function')?folderNearName(name,id):null;
     if(near){ toast(i18t('st_sw_new_near',{name:near.name}),'warn'); stPaintFolders(); return; }
-    if(typeof renameCustomFolder==='function') renameCustomFolder(id,name).then(ok=>{ if(ok) toast(i18t('st_p_folders_renamed',{name}),'ok'); stPaintFolders(); });
+    if(typeof renameCustomFolder==='function') renameCustomFolder(id,name).then(ok=>{ if(ok) toast(i18t('st_p_folders_renamed',{name}),'ok'); stPaintFolders(); }).catch(err => globalThis.hatiQuiet?.('views/settings:stPaintFolders', err));
   }));
   host.querySelectorAll('[data-st-fdel]').forEach(b=>b.addEventListener('click',async()=>{
     const id=b.getAttribute('data-st-fdel'), f=FOLDERS[id]; if(!f) return;
@@ -8622,7 +8702,7 @@ async function stPsLoad(){
     const r=await api('private-streams');
     _stPs.counts=(r&&r.counts)||{};
     if(r&&r.streams){ state.settings=state.settings||{}; state.settings.privateStreams=r.streams; }
-  }catch(_){ return; }
+  }catch(_){ globalThis.hatiQuiet?.('views/settings:stPsLoad', _); return; }
   if(document.getElementById('st-folder-list')) stPaintFolders();
   if(document.getElementById('st-ps')) stPsPaint();
 }
@@ -8639,7 +8719,7 @@ function stNewStreamDrawer(){
     wire(){ const inp=document.getElementById('st-stream-name'); if(!inp) return;
       inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const b=document.getElementById('st-dsave'); if(b) b.click(); } });
       /* the hand lands in the name, after the drawer's own focus has settled */
-      setTimeout(()=>{ try{ inp.focus({ preventScroll:true }); }catch(_){} },160); },
+      setTimeout(()=>{ try{ inp.focus({ preventScroll:true }); }catch(_){ globalThis.hatiQuiet?.('views/settings:wire (15)', _);} },160); },
     save(){
       const inp=document.getElementById('st-stream-name'), name=String((inp&&inp.value)||'').trim();
       if(!name){ stDrawerRefuse(i18t('st_sw_new_say')); return; }
@@ -8674,9 +8754,9 @@ function stStreamDrawer(fid, tab){
        the page (round 26 as drawn) */
     back:_stPage==='streams'?{ close:true, label:i18t('st_sw_title') }:{ key:'folders', label:i18t('st_p_folders'), group:i18t('st_grp_standards') },
     body:`<div id="st-ps" data-st-ps="${PB_ATTR(fid)}">${stPsBodyHtml()}</div>`,
-    wire(){ stPsWire(); if(!_stPs.counts) stPsLoad();
+    wire(){ stPsWire(); if(!_stPs.counts) Promise.resolve(stPsLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:wire (16)', err));
       if(showDue && typeof landOn==='function') landOn('#st-dbody #st-kp-due',{ focus:false, block:'nearest' }); },
-    save(){ stPsSave(); } };
+    save(){ Promise.resolve(stPsSave()).catch(err => globalThis.hatiQuiet?.('views/settings:save (2)', err)); } };
 }
 function stPsPaint(){ const host=document.getElementById('st-ps'); if(host) host.innerHTML=stPsBodyHtml(); }
 function stPsBodyHtml(){
@@ -8860,7 +8940,7 @@ async function stPsReloadBook(){
     }
     state.contracts=next;
     if(typeof familyIndexDirty==='function') familyIndexDirty();
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/settings:stPsReloadBook', _);}
 }
 /* ---- HOW LONG CONTRACTS ARE KEPT, AND LEGAL HOLD (owner picked "Keeping on
    each stream — the SAP way", 17 Oct 2026; piece 10 of the sensitive
@@ -8885,7 +8965,7 @@ const stKpDirty=fid=>{ const r=stKpSaved(fid); return _stKp.fid===fid && ((r?r.y
 async function stKpLoad(){
   if(!stKpOn()||_stKp.busy) return;
   _stKp.busy=true;
-  try{ _stKp.data=await api('keeping'); }catch(_){ _stKp.data={ failed:true }; }
+  try{ _stKp.data=await api('keeping'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stKpLoad', _); _stKp.data={ failed:true }; }
   _stKp.busy=false;
   /* the draft starts over from what is saved; an open list stays open (a
      door that asked for the due list is still answered once it is read) */
@@ -8949,7 +9029,7 @@ function stKpChange(e){
 function stKpClick(t){
   /* PRESS IT AGAIN AND IT CLOSES */
   if(t.closest('[data-st-kp-list]')){ _stKp.list=!_stKp.list; stPsPaint(); return true; }
-  if(t.closest('#st-kp-go')){ stKpRun(); return true; }
+  if(t.closest('#st-kp-go')){ Promise.resolve(stKpRun()).catch(err => globalThis.hatiQuiet?.('views/settings:stKpClick', err)); return true; }
   return false;
 }
 /* the period, saved with the drawer: true when there was nothing to save or it saved */
@@ -8961,7 +9041,7 @@ async function stKpSave(fid){
   }catch(e){ stDrawerRefuse((e&&e.message)||i18t('st_kp_failed')); return false; }
   /* read again: the draft starts over from what is now saved (stKpLoad) */
   _stKp.data=null;
-  stKpLoad();
+  Promise.resolve(stKpLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:stKpSave', err));
   return true;
 }
 /* THE ADMIN'S YES: deleting is asked once more and cannot be undone; an
@@ -8987,7 +9067,7 @@ async function stKpRun(fidArg){
   if(del){ const gone=new Set(done.concat(...s.due.filter(x=>done.includes(x.id)).map(x=>x.family||[])));
     state.contracts=(state.contracts||[]).filter(c=>!gone.has(c.id)); if(typeof familyIndexDirty==='function') familyIndexDirty(); }
   else (state.contracts||[]).forEach(c=>{ if(done.includes(c.id)) c.archived={ at:new Date().toISOString(), by:((currentUser()||{}).name)||'' }; });
-  if(typeof updateSidebarCounts==='function') try{ updateSidebarCounts(); }catch(_){}
+  if(typeof updateSidebarCounts==='function') try{ updateSidebarCounts(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stKpRun', _);}
   toast(i18tn(del?'st_kp_deleted':'st_kp_archived',done.length,{n:done.length}),done.length?'ok':'warn');
   stPsPaint();
   return true;
@@ -9117,7 +9197,7 @@ function stRulesRows(){
   const legacy=(typeof signApprovalLegacyOn==='function')?signApprovalLegacyOn():false;
   let saPeople=0, saDefaulted=0;
   users.forEach(u=>{ if(u.role==='viewer'||typeof saRuleOf!=='function') return;
-    let r=null; try{ r=saRuleOf(u, legacy); }catch(_){ r=null; }
+    let r=null; try{ r=saRuleOf(u, legacy); }catch(_){ globalThis.hatiQuiet?.('views/settings:stRulesRows', _); r=null; }
     if(r&&r.on){ saPeople++; if(!r.answered) saDefaulted++; } });
   const rules=(typeof approvalRules==='function')?approvalRules():[];
   const gate=(typeof signCheckGate==='function')?signCheckGate():'off';
@@ -9170,7 +9250,7 @@ function stPaintRules(){
     <div class="st-rules">${rows.filter(r=>!r.holds).map(row).join('')}</div>`;
   host.querySelectorAll('[data-st-rule-go]').forEach(b=>b.addEventListener('click',()=>{
     const [tab,panel]=String(b.getAttribute('data-st-rule-go')||'').split(':');
-    stHoldLeaveThen(()=>{ try{ stDrawerClose(); }catch(_){}
+    stHoldLeaveThen(()=>{ try{ stDrawerClose(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stPaintRules', _);}
       openSettingsAt(tab, panel||null); });
   }));
 }
@@ -9338,14 +9418,14 @@ function stTrailPaint(part){
   const lsBtn=document.getElementById('st-ls-trbtn');
   if(lsBtn){ const had=document.activeElement&&document.activeElement.id==='st-tr-download';
     if(!part||part==='go'){ if(go) go.innerHTML=stLsTrailFigsHtml(); lsBtn.innerHTML=stLsTrailBtnHtml();
-      if(had){ const b=document.getElementById('st-tr-download'); if(b) try{ b.focus({preventScroll:true}); }catch(_){ /* gone */ } } }
+      if(had){ const b=document.getElementById('st-tr-download'); if(b) try{ b.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/settings:stTrailPaint (1)', _); /* gone */ } } }
     if((!part||part==='past')&&past) past.innerHTML=stTrailPastHtml();
     return; }
   /* the button is drawn again with every count: a readied one stays lit and
      keeps the reader's focus (Jambo's "download … as a PDF") */
   const had=document.activeElement&&document.activeElement.id==='st-tr-download';
   if((!part||part==='go')&&go){ go.innerHTML=stTrailGoHtml();
-    if(had){ const b=document.getElementById('st-tr-download'); if(b) try{ b.focus({preventScroll:true}); }catch(_){} } }
+    if(had){ const b=document.getElementById('st-tr-download'); if(b) try{ b.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('views/settings:stTrailPaint (2)', _);} } }
   if((!part||part==='past')&&past) past.innerHTML=stTrailPastHtml();
 }
 let _stTrSumT=0;
@@ -9355,14 +9435,14 @@ function stTrailCount(){
   const key=stTrailQuery(); d.sumErr=''; stTrailPaint('go');
   _stTrSumT=setTimeout(async()=>{
     try{ const s=await api('trail/summary?'+key); if(key!==stTrailQuery()) return; d.sum=s; d.sumKey=key; }
-    catch(e){ if(key!==stTrailQuery()) return; d.sumErr=i18t('st_tr_count_failed'); }
+    catch(e){ globalThis.hatiQuiet?.('views/settings:stTrailCount', e); if(key!==stTrailQuery()) return; d.sumErr=i18t('st_tr_count_failed'); }
     stTrailPaint('go');
     stJbDataRepaint();
   },250);
 }
 async function stTrailList(){
   try{ const r=await api('trail/exports'); _stTr.list=(r&&Array.isArray(r.exports))?r.exports:[]; _stTr.total=(r&&typeof r.total==='number')?r.total:null; }
-  catch(_){ _stTr.list=[]; }
+  catch(_){ globalThis.hatiQuiet?.('views/settings:stTrailList', _); _stTr.list=[]; }
   stTrailPaint('past');
 }
 async function stTrailDownload(){
@@ -9370,13 +9450,13 @@ async function stTrailDownload(){
   d.busy=true; d.err=''; stTrailPaint('go');
   try{
     const res=await fetch('api/trail/export?'+stTrailQuery({ as:d.as }),{ credentials:'same-origin' });
-    if(!res.ok){ let why=res.statusText; try{ why=(await res.json()).error||why; }catch(_){ } throw new Error(why); }
+    if(!res.ok){ let why=res.statusText; try{ why=(await res.json()).error||why; }catch(_){ globalThis.hatiQuiet?.('views/settings:stTrailDownload (1)', _); } throw new Error(why); }
     const blob=await res.blob();
     const name=`hati-trail-${d.from}-to-${d.to}.${d.as}`;
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(a.href),4000);
     toast(i18t('st_tr_done'),'ok');
-    stTrailList(); stTrailCount();
+    Promise.resolve(stTrailList()).catch(err => globalThis.hatiQuiet?.('views/settings:stTrailDownload (2)', err)); stTrailCount();
   }catch(e){ d.err=i18t('st_tr_failed',{why:(e&&e.message)||''}); }
   d.busy=false; stTrailPaint('go');
 }
@@ -9414,10 +9494,10 @@ function stBkWirePane(){
   }));
   /* the button is drawn again with every count, so its press is asked of the live one */
   const go=document.getElementById('st-tr-go');
-  if(go&&!go.dataset.wired){ go.dataset.wired='1'; go.addEventListener('click',e=>{ if(e.target.closest('#st-tr-download')) stTrailDownload(); }); }
+  if(go&&!go.dataset.wired){ go.dataset.wired='1'; go.addEventListener('click',e=>{ if(e.target.closest('#st-tr-download')) Promise.resolve(stTrailDownload()).catch(err => globalThis.hatiQuiet?.('views/settings:stBkWirePane (1)', err)); }); }
   stDressPage();
-  if(typeof window.popupControlsDress==='function') try{ popupControlsDress(document.getElementById('st-bk-pane')); }catch(_){}
-  stTrailCount(); stTrailList();
+  if(typeof window.popupControlsDress==='function') try{ popupControlsDress(document.getElementById('st-bk-pane')); }catch(_){ globalThis.hatiQuiet?.('views/settings:stBkWirePane (2)', _);}
+  stTrailCount(); Promise.resolve(stTrailList()).catch(err => globalThis.hatiQuiet?.('views/settings:stBkWirePane (3)', err));
 }
 /* the Backup tab: the drawer as it was before The trail came */
 function stBackupBodyHtml(){ return `<div style="display:flex;flex-wrap:wrap;gap:var(--s-2)">
@@ -9433,7 +9513,7 @@ function stWireBackup(){
     const rd=new FileReader();
     rd.onload=async()=>{ let b;
       try{ b=JSON.parse(rd.result); if(b.kind!=='hati-backup'||!b.org||!b.users) throw new Error('bad'); }
-      catch(err){ stDrawerRefuse(i18t('set_t_bad_backup')); return; }
+      catch(err){ globalThis.hatiQuiet?.('views/settings:onload', err); stDrawerRefuse(i18t('set_t_bad_backup')); return; }
       if(!await confirmDialog({title:i18t('st_restore_q'), message:i18t('st_restore_msg'), confirmLabel:i18t('st_restore_go'), danger:true})) return;
       lsSet(LS.org,b.org); saveUsers(b.users); if(b.data) lsSet(LS.data,b.data);
       localStorage.removeItem(LS.session); location.reload();
@@ -9603,7 +9683,7 @@ function stAcceptanceHtml(){
   if (typeof window.aiTraceStats !== 'function') return '';
   let d = null;
   try{ d = aiTraceStats((typeof state !== 'undefined' && state.contracts) || []); }
-  catch(_){ return ''; }
+  catch(_){ globalThis.hatiQuiet?.('views/settings:stAcceptanceHtml (1)', _); return ''; }
   const head = `<div style="font-size:var(--t-meta);font-weight:var(--w-strong);color:var(--color-text)">${
     esc(i18t('ai_tr_title'))}</div><p class="st-note">${esc(i18t('ai_tr_sub'))}</p>`;
   /* ---- WHAT THE BOOK ALREADY HOLDS (owner-asked 9 Sep 2026) ----
@@ -9616,7 +9696,7 @@ function stAcceptanceHtml(){
      columns. See aiTraceHistory for why the playbook half is not countable. */
   let hist = { taken: 0, contracts: 0 };
   try{ if (typeof window.aiTraceHistory === 'function')
-    hist = aiTraceHistory((typeof state !== 'undefined' && state.contracts) || []); }catch(_){ }
+    hist = aiTraceHistory((typeof state !== 'undefined' && state.contracts) || []); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAcceptanceHtml (2)', _); }
   const before = hist.taken
     ? `<div style="font-size:var(--t-label);color:var(--color-neutral-600);margin-top:6px">${
         esc(i18tn('ai_tr_before', hist.taken, { n: hist.taken }))}</div>
@@ -9819,6 +9899,8 @@ function stEngineBodyHtml(){
         ${stLimitField('ai-docchars',i18t('set_lim_doc'),i18t('set_lim_doc_sub'),1000)}
         ${stLimitField('ai-maxcontracts',i18t('set_lim_contracts'),i18t('set_lim_contracts_sub'),1)}
         ${stLimitField('ai-renewal-max',i18t('set_lim_renewal_max'),i18t('set_lim_renewal_max_sub'),1)}
+        ${''/* E13 (security round 2, 7 Dec 2026): how long Jambo's log keeps each question and answer */}
+        ${stLimitField('ai-log-days',i18t('set_lim_log_days'),i18t('set_lim_log_days_sub'),1)}
       </div>
       <label style="display:flex;align-items:flex-start;gap:var(--s-2);margin-top:9px;font-size:var(--t-label);color:var(--color-neutral-700);line-height:1.45;cursor:pointer">
         <input id="ai-thorough" type="checkbox" style="margin-top:2px;width:14px;height:14px;accent-color:var(--color-accent);flex:none"/>
@@ -9990,15 +10072,15 @@ function stWireEngine(){
       fillN('ai-daily-spend',lim.dailySpendLimit); fillN('ai-estimate-confirm',lim.estimateConfirmAt);
       fillN('ai-maxchars',lim.maxChars); fillN('ai-docchars',lim.docChars); fillN('ai-maxcontracts',lim.maxContracts);
       const th=document.getElementById('ai-thorough'); if(th&&document.activeElement!==th) th.checked=!!lim.thoroughExtract;
-      fillN('ai-renewal-max',lim.renewalPrepMax);
+      fillN('ai-renewal-max',lim.renewalPrepMax); fillN('ai-log-days',lim.logDays);
       const rp=document.getElementById('ai-renewal-prep');
       if(rp&&document.activeElement!==rp) rp.checked=lim.renewalPrep!==false;
       const nv=document.getElementById('ai-navigate');
       if(nv&&document.activeElement!==nv) nv.checked=lim.navigate!==false;
       renderAllowancePanel(c.allowance||{});
       renderRateTable(c.rates||{}, c.ratesMeta||{});
-    }catch(e){ el.textContent='Could not read Jambo config.'; stPaintKeyClear(undefined); } };
-  refreshAiCfg();
+    }catch(e){ globalThis.hatiQuiet?.('views/settings:refreshAiCfg', e); el.textContent='Could not read Jambo config.'; stPaintKeyClear(undefined); } };
+  Promise.resolve(refreshAiCfg()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireEngine (1)', err));
   /* ---- THE COPILOT ENGINE PANEL'S FOUR SAVES SAY 'SAVED' ----
      Every refusal here goes into the drawer's foot and every SUCCESS was a
      bare toast, which prints nothing — so a real Save button on a panel
@@ -10013,7 +10095,7 @@ function stWireEngine(){
     if(!key){ stDrawerRefuse(i18t('set_enter_key')); return; }
     if(!aiKeyLooksRight(key)){ stDrawerRefuse(i18t('set_key_not_a_key')); return; }
     try{ await api('ai/config','PUT',{ key }); document.getElementById('ai-key').value='';
-      stDrawerClearRefusal(); toast(i18t('set_key_saved'),'ok'); refreshAiCfg(); }
+      stDrawerClearRefusal(); toast(i18t('set_key_saved'),'ok'); Promise.resolve(refreshAiCfg()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireEngine (2)', err)); }
     catch(e){ stDrawerRefuse(e.message); }
   });
   document.getElementById('ai-model-save')?.addEventListener('click',async()=>{
@@ -10021,28 +10103,28 @@ function stWireEngine(){
     const modelDeep=document.getElementById('ai-model-deep').value.trim();
     const model=document.getElementById('ai-model-global').value.trim();
     for(const m of [modelFast,modelDeep,model]) if(!okModel(m)){ stDrawerRefuse(i18t('set_t_bad_model',{m})); return; }
-    try{ await api('ai/config','PUT',{ modelFast, modelDeep, model }); stDrawerClearRefusal(); toast(i18t('set_model_saved'),'ok'); refreshAiCfg(); }
+    try{ await api('ai/config','PUT',{ modelFast, modelDeep, model }); stDrawerClearRefusal(); toast(i18t('set_model_saved'),'ok'); Promise.resolve(refreshAiCfg()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireEngine (3)', err)); }
     catch(e){ stDrawerRefuse(e.message); }
   });
   document.getElementById('ai-key-clear')?.addEventListener('click',async()=>{
     if(!await confirmDialog({title:i18t('st_key_remove_q'),
         message:_aiEnvKey?i18t('set_key_remove_to_env'):i18t('set_key_remove_msg'),
         confirmLabel:i18t('st_key_remove_go'), danger:true})) return;
-    try{ await api('ai/config','PUT',{ clear:true }); toast(i18t('set_key_removed'),'ok'); refreshAiCfg(); }catch(e){ stDrawerRefuse(e.message); }
+    try{ await api('ai/config','PUT',{ clear:true }); toast(i18t('set_key_removed'),'ok'); Promise.resolve(refreshAiCfg()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireEngine (4)', err)); }catch(e){ stDrawerRefuse(e.message); }
   });
   document.getElementById('ai-limits-save')?.addEventListener('click',async()=>{
     const num=id=>{ const el=document.getElementById(id); if(!el) return undefined; const v=el.value.trim(); return v===''?undefined:Number(v); };
     const whole={ rateLight:num('ai-rate-light'), rateDeep:num('ai-rate-deep'), rateOcr:num('ai-rate-ocr'),
       dailyLimit:num('ai-daily'), maxChars:num('ai-maxchars'), docChars:num('ai-docchars'),
       maxContracts:num('ai-maxcontracts'), ocrMaxPages:num('ai-ocr-pages'),
-      renewalPrepMax:num('ai-renewal-max') };
+      renewalPrepMax:num('ai-renewal-max'), logDays:num('ai-log-days') };
     for(const [k,v] of Object.entries(whole)) if(v!==undefined&&(!Number.isFinite(v)||v<0||Math.floor(v)!==v)){ stDrawerRefuse(i18t('set_t_whole_number',{k})); return; }
     const cash={ dailySpendLimit:num('ai-daily-spend'), estimateConfirmAt:num('ai-estimate-confirm') };
     for(const [k,v] of Object.entries(cash)) if(v!==undefined&&(!Number.isFinite(v)||v<0)){ stDrawerRefuse(i18t('set_t_non_negative',{k})); return; }
     const body={ ...whole, ...cash, thoroughExtract: !!document.getElementById('ai-thorough')?.checked,
       renewalPrep: !!document.getElementById('ai-renewal-prep')?.checked,
       navigate: !!document.getElementById('ai-navigate')?.checked };
-    try{ await api('ai/config','PUT',body); stDrawerClearRefusal(); toast(i18t('set_limits_saved'),'ok'); refreshAiCfg(); }
+    try{ await api('ai/config','PUT',body); stDrawerClearRefusal(); toast(i18t('set_limits_saved'),'ok'); Promise.resolve(refreshAiCfg()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireEngine (5)', err)); }
     catch(e){ stDrawerRefuse(e.message); }
   });
   const allowBody=()=>{
@@ -10056,16 +10138,16 @@ function stWireEngine(){
       message:i18t('st_allow_open_msg',{ what:(b.budget>0?'$'+b.budget.toFixed(2):i18t('st_allow_no_cap'))
         +(b.docs>0?i18t('st_allow_docs',{n:b.docs}):'') }),
       confirmLabel:i18t('st_allow_open_go')})) return;
-    try{ await api('ai/allowance','PUT',{ open:true, ...b }); toast(i18t('set_allowance_opened')); refreshAiCfg(); }
+    try{ await api('ai/allowance','PUT',{ open:true, ...b }); toast(i18t('set_allowance_opened')); Promise.resolve(refreshAiCfg()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireEngine (6)', err)); }
     catch(e){ stDrawerRefuse(e.message); }
   });
   document.getElementById('ai-allow-topup')?.addEventListener('click',async()=>{
-    try{ await api('ai/allowance','PUT',allowBody()); toast(i18t('set_allowance_updated')); refreshAiCfg(); }
+    try{ await api('ai/allowance','PUT',allowBody()); toast(i18t('set_allowance_updated')); Promise.resolve(refreshAiCfg()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireEngine (7)', err)); }
     catch(e){ stDrawerRefuse(e.message); }
   });
   document.getElementById('ai-allow-close')?.addEventListener('click',async()=>{
     if(!await confirmDialog({title:i18t('st_allow_close_q'), message:i18t('st_allow_close_msg'), confirmLabel:i18t('st_allow_close_go'), danger:true})) return;
-    try{ await api('ai/allowance','PUT',{ close:true }); toast(i18t('set_allowance_closed')); refreshAiCfg(); }
+    try{ await api('ai/allowance','PUT',{ close:true }); toast(i18t('set_allowance_closed')); Promise.resolve(refreshAiCfg()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireEngine (8)', err)); }
     catch(e){ stDrawerRefuse(e.message); }
   });
   document.getElementById('ai-rates-save')?.addEventListener('click',async()=>{
@@ -10077,12 +10159,12 @@ function stWireEngine(){
       if(Number.isFinite(i)&&Number.isFinite(o)&&i>=0&&o>=0) rates[m]={in:i,out:o};
     });
     if(!Object.keys(rates).length){ stDrawerRefuse(i18t('set_nothing_to_save')); return; }
-    try{ await api('ai/config','PUT',{ rates }); stDrawerClearRefusal(); toast(i18t('set_rate_saved')); refreshAiCfg(); }
+    try{ await api('ai/config','PUT',{ rates }); stDrawerClearRefusal(); toast(i18t('set_rate_saved')); Promise.resolve(refreshAiCfg()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireEngine (9)', err)); }
     catch(e){ stDrawerRefuse(e.message); }
   });
   document.getElementById('ai-rates-reset')?.addEventListener('click',async()=>{
     if(!await confirmDialog({title:i18t('st_rates_reset_q'), message:i18t('st_rates_reset_msg'), confirmLabel:i18t('st_rates_reset_go'), danger:true})) return;
-    try{ await api('ai/config','PUT',{ rates:{} }); toast(i18t('set_rate_reset')); refreshAiCfg(); }
+    try{ await api('ai/config','PUT',{ rates:{} }); toast(i18t('set_rate_reset')); Promise.resolve(refreshAiCfg()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireEngine (10)', err)); }
     catch(e){ stDrawerRefuse(e.message); }
   });
   document.getElementById('meta-backfill')?.addEventListener('click',()=>runMetaBackfill());
@@ -10251,20 +10333,20 @@ function stWireMonthlyReport(){
       if(rec&&typeof r.settings.recipients==='string') rec.value=r.settings.recipients;
     }catch(e){ st.textContent=e.message||'—'; }
   };
-  loadMonthly();
+  Promise.resolve(loadMonthly()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireMonthlyReport (1)', err));
   document.getElementById('mr-enabled')?.addEventListener('change',async e=>{
     try{ await api('reports/monthly/settings','PUT',{enabled:e.target.checked});
       toast(e.target.checked?i18t('set_mr_on'):i18t('set_mr_off')); }
-    catch(err){ stDrawerRefuse(err.message); loadMonthly(); }
+    catch(err){ stDrawerRefuse(err.message); Promise.resolve(loadMonthly()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireMonthlyReport (2)', err)); }
   });
   document.getElementById('mr-recipients')?.addEventListener('change',async e=>{
     try{ await api('reports/monthly/settings','PUT',{recipients:e.target.value}); toast(i18t('set_mr_saved')); }
-    catch(err){ stDrawerRefuse(err.message); loadMonthly(); }
+    catch(err){ stDrawerRefuse(err.message); Promise.resolve(loadMonthly()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireMonthlyReport (3)', err)); }
   });
   document.getElementById('mr-send-now')?.addEventListener('click',async()=>{
     try{ const r=await api('reports/monthly/run','POST',{});
       toast(r.sent?i18tn('set_mr_sent_n',r.sent,{n:r.sent,month:r.month}):i18t('set_mr_nothing_sent'), r.sent?undefined:'warn');
-      loadMonthly(); }
+      Promise.resolve(loadMonthly()).catch(err => globalThis.hatiQuiet?.('views/settings:stWireMonthlyReport (4)', err)); }
     catch(err){ stDrawerRefuse(err.message); }
   });
 }
@@ -10310,7 +10392,7 @@ const ST_QUIET_CHEVRON='linear-gradient(45deg,transparent calc(50% - .8px),curre
   +'linear-gradient(135deg,transparent calc(50% - .8px),currentColor calc(50% - .8px),currentColor calc(50% + .8px),transparent calc(50% + .8px))';
 function stDressPage(){
   const el=document.getElementById('set-page');
-  if(el&&typeof window.popupControlsDress==='function') try{ popupControlsDress(el); }catch(_){}
+  if(el&&typeof window.popupControlsDress==='function') try{ popupControlsDress(el); }catch(_){ globalThis.hatiQuiet?.('views/settings:stDressPage', _);}
   if(el&&el.querySelectorAll) el.querySelectorAll('select[data-sel-face="1"]').forEach(sel=>{
     if(sel.dataset.stQuiet==='1') return; sel.dataset.stQuiet='1';
     const st=sel.style; st.backgroundImage=ST_QUIET_CHEVRON;
@@ -10372,15 +10454,15 @@ function stPagePaint(admin){
   /* …and the Jambo card says how far his agents may go (agents' own status) */
   if(face==='company'&&!_stPage&&admin&&typeof agentsStatus==='function'&&!agentsStatus()&&typeof agentsStatusLoad==='function'&&!_stAgAsking){ _stAgAsking=true;
     Promise.resolve(agentsStatusLoad()).then(()=>{ _stAgAsking=false; stCrSync(); },()=>{ _stAgAsking=false; }); }
-  if(face==='you') stYouLoad();
+  if(face==='you') Promise.resolve(stYouLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:stPagePaint (1)', err));
   /* the clashes this page sees are told to the server, which keeps the day
      each was first seen (owner's answer 12) */
   if(face==='company'&&admin&&typeof setTimeout==='function') setTimeout(stClashSeenSync,0);
   /* the page's head says what it holds (round 24/25 as drawn) */
   stPaintHead();
   /* the window's head stepped aside or came back: the page's height follows */
-  if(typeof syncViewHeight==='function') try{ syncViewHeight(); }catch(_){}
-  if(_stAsks===null) stAsksLoad();
+  if(typeof syncViewHeight==='function') try{ syncViewHeight(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stPagePaint (2)', _);}
+  if(_stAsks===null) Promise.resolve(stAsksLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:stPagePaint (3)', err));
   /* the divider first (the width the reader chose — the head card wraps to
      it), then the panel measured now, and again once the page's entrance has
      settled — the view-enter rise moves the panel while it runs */
@@ -10407,7 +10489,7 @@ async function stLoadAiCfgOnce(){
   try{ const c=await api('ai/config');
     if(c && typeof c==='object'){ state.aiCfg=c; state.aiConfigured=!!c.configured;
       stRepaintRow('engine'); stRepaintRow('golive'); } }
-  catch(_){ /* the drawer's own read says why when it is opened */ }
+  catch(_){ globalThis.hatiQuiet?.('views/settings:stLoadAiCfgOnce', _); /* the drawer's own read says why when it is opened */ }
   finally{ _stAiCfgAsking=false; }
 }
 /* A non-admin's whole settings page: their own settings as the You board,
@@ -10417,7 +10499,7 @@ async function stLoadAiCfgOnce(){
    st_admin_only_page / st_admin_only_body stay INERT in both books. */
 function renderMyAccountPage(){ stPagePaint(false); }
 /* ---- E4 clause library editor + playbook viewer (Admin/Legal) ---- */
-function saveClauseLibrary(lib){ state.settings=state.settings||{}; state.settings.clauseLibrary=lib; saveSettings(); }
+function saveClauseLibrary(lib){ state.settings=state.settings||{}; state.settings.clauseLibrary=lib; Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('views/settings:saveClauseLibrary', err)); }
 /* ---- WHAT YOUR OWN HISTORY SAYS — A PLAYBOOK THAT LEARNS (idea 20) ----
    The suggestions sit WITH the clause library, because the thing they
    propose to change is a library position and a proposal belongs beside the
@@ -10469,7 +10551,7 @@ function renderPrecedentPanel(){
   /* A MONTH IS A WORD, so it follows the READER'S LANGUAGE — langLocale, the
      one reading, exactly as todayStr and the signed-day label do. */
   const d=x=>{ try{ return x.toLocaleDateString(langLocale(),{day:'2-digit',month:'short',year:'numeric'}); }
-    catch(_){ return x.toISOString().slice(0,10); } };
+    catch(_){ globalThis.hatiQuiet?.('views/settings:d', _); return x.toISOString().slice(0,10); } };
   const B='font-size:var(--t-label);padding:var(--s-1) 10px';
   host.innerHTML=`
     <div style="border:1px solid var(--color-divider);border-radius:var(--radius);background:var(--color-surface);padding:var(--s-3) 14px">
@@ -10502,10 +10584,10 @@ function renderPrecedentPanel(){
   host.querySelectorAll('[data-std-fb]').forEach(b=>b.addEventListener('click',()=>{
     const x=row(b.getAttribute('data-std-fb')); if(!x) return;
     const cl=(typeof clauseById==='function')?clauseById(x.clause):null;
-    precedentAdopt(x.key,{ ...x, current:cl?String(cl.fallback||'')||null:null });
+    Promise.resolve(precedentAdopt(x.key,{ ...x, current:cl?String(cl.fallback||'')||null:null })).catch(err => globalThis.hatiQuiet?.('views/settings:renderPrecedentPanel (1)', err));
   }));
   host.querySelectorAll('[data-std-pref]').forEach(b=>b.addEventListener('click',()=>{
-    const x=row(b.getAttribute('data-std-pref')); if(x) stdOpenPreferred(x);
+    const x=row(b.getAttribute('data-std-pref')); if(x) Promise.resolve(stdOpenPreferred(x)).catch(err => globalThis.hatiQuiet?.('views/settings:renderPrecedentPanel (2)', err));
   }));
 }
 /* MOVING WHAT THE COMPANY ASKS FOR IS NOT A PRESS — see the reversal above.
@@ -10684,10 +10766,10 @@ function renderStandardsDraft(){
      thing, so both hand it to the same person in the same way. */
   host.querySelectorAll('[data-std-adopt]').forEach(b=>b.addEventListener('click',()=>{
     const r=d.rows.find(x=>x.key===b.getAttribute('data-std-adopt')); if(!r) return;
-    stdOpenPreferred({ category:r.category, clause:r.clause, figure:r.value,
+    Promise.resolve(stdOpenPreferred({ category:r.category, clause:r.clause, figure:r.value,
       unit:i18t('std_unit_days') },
       i18t('std_draft_pref_detail',{ figure:r.value, unit:i18t('std_unit_days'),
-        seen:r.seen, have:r.have }));
+        seen:r.seen, have:r.have }))).catch(err => globalThis.hatiQuiet?.('views/settings:renderStandardsDraft', err));
   }));
 }
 /* THE DRAFT CARD WRITES NOTHING EITHER, AND THAT IS A CORRECTION MADE
@@ -10927,7 +11009,7 @@ async function pbRemoveType(key){
 }
 async function pbResetPlaybook(){
   if(!await confirmDialog({title:i18t('set_reset_pb_q'), message:i18t('set_reset_pb_msg',{pack:jxPlaybookLabel()}), confirmLabel:i18t('set_reset_pb_btn'), danger:true})) return false;
-  state.settings=state.settings||{}; delete state.settings.playbook; if(typeof saveSettings==='function') saveSettings();
+  state.settings=state.settings||{}; delete state.settings.playbook; if(typeof saveSettings==='function') Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('views/settings:pbResetPlaybook', err));
   renderPlaybookView(); toast(i18t('set_pb_reset_done'));
   return true;
 }
@@ -11023,7 +11105,7 @@ function openPlaybookEditor(key, opts={}){
     pl.querySelectorAll('[data-pb-rmpos]').forEach(el=>el.addEventListener('click',()=>{ e.positions.splice(+el.dataset.pbRmpos,1); paint(); }));
     rl.querySelectorAll('[data-pb-rlabel]').forEach(el=>el.addEventListener('input',()=>{ e.ranges[+el.dataset.pbRlabel].label=el.value; }));
     rl.querySelectorAll('[data-pb-rop]').forEach(el=>el.addEventListener('change',()=>{ e.ranges[+el.dataset.pbRop].op=el.value; }));
-    rl.querySelectorAll('[data-pb-rval]').forEach(el=>el.addEventListener('input',()=>{ e.ranges[+el.dataset.pbRval].value=Number(el.value)||0; }));
+    rl.querySelectorAll('[data-pb-rval]').forEach(el=>el.addEventListener('input',()=>{ const v=String(el.value).trim(); e.ranges[+el.dataset.pbRval].value=v===''?null:Number(v); }));
     rl.querySelectorAll('[data-pb-resc]').forEach(el=>el.addEventListener('change',()=>{ e.ranges[+el.dataset.pbResc].escalate=el.checked; }));
     rl.querySelectorAll('[data-pb-rmrng]').forEach(el=>el.addEventListener('click',()=>{ e.ranges.splice(+el.dataset.pbRmrng,1); paint(); }));
   };
@@ -11050,6 +11132,9 @@ function openPlaybookEditor(key, opts={}){
     if(!e.label){ toast(i18t('set_t_give_name'),'err'); pbGo(1); return; }
     e.positions=e.positions.filter(p=>p.category&&p.category.trim());
     e.ranges=e.ranges.filter(r=>r.label&&r.label.trim());
+    /* A NUMERIC LIMIT IS A NUMBER, 0 ALLOWED (Rule 4): a blank box was saved as a limit of 0 */
+    const rNo=e.ranges.findIndex(r=>r.value==null||r.value===''||!Number.isFinite(Number(r.value)));
+    if(rNo>=0){ toast(i18t('set_t_range_owed',{ label:e.ranges[rNo].label.trim() }),'err'); pbGo(3); return; }
     // help the review engine enforce the common numeric limits
     e.ranges.forEach(r=>{ if(/pay/i.test(r.label)) r.key='paymentDays'; else if(/liab/i.test(r.label)) r.key='liabilityMonths'; else if(!r.key) r.key=r.label.toLowerCase().replace(/[^a-z0-9]+/g,'').slice(0,24)||'limit'; });
     if(!isBase) e.extends='_default';
@@ -11079,7 +11164,7 @@ function openClauseEditor(idx){
 const AR_CONDS=()=>[['value',i18t('set_cond_value',{cur:jxCurrency()})],['folder',i18t('set_cond_folder')],['kind',i18t('set_cond_kind')],['foreignLaw',i18t('set_cond_foreign')],['deviation',i18t('set_cond_deviation')]];
 function condLabel(cond){
   switch(cond.type){
-    case 'value': return i18t('set_cond_value_is',{op:({ '>=':'≥', '<=':'≤' })[cond.op||'>=']||cond.op,amount:fmtMoneyShort(cond.value)});
+    case 'value': return i18t('set_cond_value_is',{op:({ '>=':'≥', '<=':'≤' })[cond.op||'>=']||cond.op,amount:cond.value==null||cond.value===''?'…':fmtMoneyShort(cond.value)});
     case 'folder': return i18t('set_cond_folder_is',{name:(FOLDERS[cond.value]||{}).name||cond.value});
     case 'kind': return i18t('set_cond_kind_is',{value:cond.value});
     case 'foreignLaw': return i18t('set_cond_foreign');
@@ -11095,7 +11180,7 @@ function condLabel(cond){
 function arInitials(label){ return String(label||'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w.charAt(0).toUpperCase()).join(''); }
 function arOpenAsks(rule){
   let n=0; (state.contracts||[]).forEach(c=>{ if(!c||c.status==='Signed'||c.archived) return;
-    try{ const st=window.approvalState?approvalState(c):null; if(st&&st.required&&(st.chain||[]).some(x=>x.ruleId===rule.id&&x.status!=='approved')) n++; }catch(_){ /* not counted */ } });
+    try{ const st=window.approvalState?approvalState(c):null; if(st&&st.required&&(st.chain||[]).some(x=>x.ruleId===rule.id&&x.status!=='approved')) n++; }catch(_){ globalThis.hatiQuiet?.('views/settings:arOpenAsks', _); /* not counted */ } });
   return n;
 }
 /* THE RULE IN WORDS, as drawn (P-43): "A contract of KES 10M or more needs <b>Unrestricted Legal</b>'s yes; below that,
@@ -11144,7 +11229,7 @@ function renderApprovalRules(){
   host.querySelectorAll('[data-ar-del]').forEach(b=>b.addEventListener('click',()=>{ const rules2=approvalRules().slice(); rules2.splice(Number(b.getAttribute('data-ar-del')),1); saveApprovalRules(rules2); renderApprovalRules(); toast(i18t('set_rule_removed'),'ok'); }));
   /* the clash, said once: who both asks for and gives the yes on a rule, or a stream nobody may say yes in */
   const ch=document.getElementById('ar6-clash');
-  if(ch){ let cl=null; try{ cl=(typeof stClashes==='function'?stClashes():[]).find(x=>(x.kind==='self'&&!x.stream)||x.kind==='nobody')||null; }catch(_){ cl=null; }
+  if(ch){ let cl=null; try{ cl=(typeof stClashes==='function'?stClashes():[]).find(x=>(x.kind==='self'&&!x.stream)||x.kind==='nobody')||null; }catch(_){ globalThis.hatiQuiet?.('views/settings:renderApprovalRules', _); cl=null; }
     ch.innerHTML=cl?`<div class="ar6-clash"><i aria-hidden="true"></i><div>${esc(cl.text)}. <button type="button" class="ui-link" data-ar6-sheet>${esc(i18t('ar6_clash_go'))}</button></div></div>`:'';
     ch.querySelector('[data-ar6-sheet]')?.addEventListener('click',()=>stHoldLeaveThen(()=>{ stDrawerClose(); if(typeof settingsGoPage==='function') settingsGoPage('sheet'); })); }
 }
@@ -11194,7 +11279,8 @@ function openApprovalRuleEditor(idx){
   const arSays=()=>{
     const host=document.getElementById('ar-says'); if(!host) return;
     const t=document.getElementById('ar-cond').value, cv=document.getElementById('ar-cv');
-    const cond={ type:t, op:'>=', value: t==='value' ? Number((cv&&cv.value)||0) : (cv&&cv.value) };
+    /* a blank amount is blank, not 0 (Rule 4): ruleThresholdOf says null and the line waits for a number */
+    const cond={ type:t, op:'>=', value: t==='value' ? ruleThresholdOf({ value: cv&&cv.value }) : (cv&&cv.value) };
     const apSel=document.getElementById('ar-approver');
     const who=(apSel && apSel.selectedOptions[0]) ? apSel.selectedOptions[0].textContent.trim() : '';
     host.innerHTML=`${icon('info','w-4 h-4')}<span>${esc(i18t('ar_reads_k'))} <b>${esc(i18t('ar_reads_s',{ who, n:Math.max(1,Number(document.getElementById('ar-order').value||1)), cond:condLabel(cond) }))}</b></span>`;
@@ -11215,7 +11301,9 @@ function openApprovalRuleEditor(idx){
   document.getElementById('ar-cancel').addEventListener('click',closeModal);
   document.getElementById('ar-save').addEventListener('click',()=>{
     const t=document.getElementById('ar-cond').value; const cv=document.getElementById('ar-cv');
-    const cond={type:t}; if(t==='value'){ cond.op='>='; cond.value=Number(cv.value||0); } else if(t==='folder'||t==='kind'){ cond.value=cv.value.trim?cv.value.trim():cv.value; }
+    const cond={type:t}; if(t==='value'){ cond.op='>='; cond.value=ruleThresholdOf({ value: cv.value }); } else if(t==='folder'||t==='kind'){ cond.value=cv.value.trim?cv.value.trim():cv.value; }
+    /* AN AMOUNT IS OWED, 0 ALLOWED (Rule 4): a blank box was saved as 0 — a rule on every deal nobody wrote */
+    if(t==='value' && cond.value==null){ toast(i18t('set_rule_amount_owed'),'err'); if(typeof fieldFocus==='function') fieldFocus(cv); return; }
     const apRaw=document.getElementById('ar-approver').value;
     /* The refusal, rather than a silent widening. */
     if(apRaw==='orphan'){ toast(i18t('set_pick_approver'),'err'); return; }
@@ -11291,7 +11379,7 @@ async function stAgentsPaint(){
   host.addEventListener('click',async ev=>{
     const run=ev.target&&ev.target.closest?ev.target.closest('[data-st-ag-run]'):null;
     if(run){
-      if(typeof agRunNowPress==='function'){ await agRunNowPress(run.getAttribute('data-st-ag-run')); stAgentsPaint(); }
+      if(typeof agRunNowPress==='function'){ await agRunNowPress(run.getAttribute('data-st-ag-run')); Promise.resolve(stAgentsPaint()).catch(err => globalThis.hatiQuiet?.('views/settings:stAgentsPaint (1)', err)); }
       return;
     }
     const b=ev.target&&ev.target.closest?ev.target.closest('[data-st-ag-save]'):null;
@@ -11305,7 +11393,7 @@ async function stAgentsPaint(){
     });
     try{ await agentSaveCfg(k,patch); toast(i18t('st_agents_saved',{ name:i18t('ag_'+k) }),'ok'); }
     catch(e){ toast((e&&e.message)||String(e),'err'); }
-    if(typeof stRepaintRow==='function') try{ stRepaintRow('agents'); }catch(_){}
+    if(typeof stRepaintRow==='function') try{ stRepaintRow('agents'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stAgentsPaint (2)', _);}
   });
 }
 /* The agents whose work Copilot does — the ones that spend within today's budget. */
@@ -11396,7 +11484,7 @@ function renderSignCheckGatePanel(){
     if(!r.checked) return;
     state.settings=state.settings||{};
     state.settings.signCheckGate=r.value;
-    if(window.saveSettings) saveSettings();
+    if(window.saveSettings) Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('views/settings:renderSignCheckGatePanel', err));
     toast(i18t('sc_set_saved'));
     renderSignCheckGatePanel();
   }));
@@ -11418,7 +11506,7 @@ function renderSignRouteDefaultPanel(){
     if(!r.checked) return;
     state.settings=state.settings||{};
     state.settings.signRouteDefault=r.value==='outside'?'outside':'inside';
-    if(window.saveSettings) saveSettings();
+    if(window.saveSettings) Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('views/settings:renderSignRouteDefaultPanel', err));
     toast(i18t('ho_set_saved'),'ok');
     renderSignRouteDefaultPanel();
     if(typeof stRepaintRow==='function') stRepaintRow('signroute');
@@ -11445,7 +11533,7 @@ function renderLinkCodePanel(){
     </label>${noMail?`<p id="lc-rule-why" class="st-note" style="margin:6px 0 0 24px">${esc(i18t(cfg.on?'set_link_code_no_mail_on':'set_link_code_no_mail'))}${
       admin&&window.openSettingsAt?` <button type="button" class="ui-link" id="lc-rule-mail">${esc(i18t('set_link_code_set_mail'))}</button>`:''}</p>`:''}`;
   if(!admin) return;
-  host.querySelector('#lc-rule-mail')?.addEventListener('click',()=>{ try{ openSettingsAt('build','mail'); }catch(_){} });
+  host.querySelector('#lc-rule-mail')?.addEventListener('click',()=>{ try{ openSettingsAt('build','mail'); }catch(_){ globalThis.hatiQuiet?.('views/settings:renderLinkCodePanel', _);} });
   host.querySelector('#lc-rule-on')?.addEventListener('change',e=>{
     if(e.target.checked && window.emailOff && emailOff()){ e.target.checked=false; toast(i18t('set_link_code_no_mail'),'err'); return; }
     if(window.saveLinkCodeCfg) saveLinkCodeCfg({ on:!!e.target.checked });
@@ -11520,17 +11608,17 @@ async function loadSessions(){
         ${s.current?'':`<button data-sess-revoke="${s.id}" type="button" class="ui-link ui-link-danger" style="margin-left:auto">${i18t('set_revoke')}</button>`}
       </div>`; }).join('')}</div>`:`<p style="font-size:var(--t-label);color:var(--color-neutral-500)">${i18t('set_no_active_sessions')}</p>`;
     host.querySelectorAll('[data-sess-revoke]').forEach(b=>b.addEventListener('click',async()=>{
-      try{ await api('sessions/'+b.getAttribute('data-sess-revoke'),'DELETE'); toast(i18t('set_t_session_revoked')); loadSessions(); }
+      try{ await api('sessions/'+b.getAttribute('data-sess-revoke'),'DELETE'); toast(i18t('set_t_session_revoked')); Promise.resolve(loadSessions()).catch(err => globalThis.hatiQuiet?.('views/settings:loadSessions (1)', err)); }
       catch(e){ toast(e.message,'err'); }
     }));
-  }catch(e){ host.innerHTML=`<p style="font-size:var(--t-label);color:var(--color-neutral-500)">${i18t('set_could_not_load_sessions')}</p>`; }
+  }catch(e){ globalThis.hatiQuiet?.('views/settings:loadSessions (2)', e); host.innerHTML=`<p style="font-size:var(--t-label);color:var(--color-neutral-500)">${i18t('set_could_not_load_sessions')}</p>`; }
 }
 
 /* Exported because a cross-module call that is never exported silently takes
    the else branch and nobody catches it — the lesson rlPaperFootHtml taught
    this codebase for a year. openMyAccount and openSettingsAt are the two doors
    the shell calls; SET_PANELS and the readers beside it are what the tests read. */
-Object.assign(window,{settingsHandoverOpen,whRun,whFirstAsk,whHandedOnSay,whMakeViewer,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
+Object.assign(window,{settingsHandoverOpen,settingsErasePerson,settingsEraseOther,stEraseSaid,whRun,whFirstAsk,whHandedOnSay,whMakeViewer,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
   renderPlaybookView,openPlaybookEditor,stdPositionOpen,pbRemoveType,pbResetPlaybook,stdRemoveClause,stdDraftSetOpen,
   renderApprovalRules,openApprovalRuleEditor,renderReviewGatePanel,renderDeskRulePanel,condLabel,loadSessions,
   stRulesRows,stPaintRules,stPaintSignFolders,
@@ -11556,7 +11644,7 @@ function stnOn(){ return typeof window.newLookOn==='function' && newLookOn() && 
 function stnAgentsSaid(){
   const keys=(typeof AG_KEYS!=='undefined'&&Array.isArray(AG_KEYS))?AG_KEYS:[];
   if(!keys.length||typeof agLevelOf!=='function') return '';
-  const by={}; keys.forEach(k=>{ let v='ask'; try{ v=agLevelOf(k)||'ask'; }catch(_){ v='ask'; } by[v]=(by[v]||0)+1; });
+  const by={}; keys.forEach(k=>{ let v='ask'; try{ v=agLevelOf(k)||'ask'; }catch(_){ globalThis.hatiQuiet?.('views/settings:stnAgentsSaid', _); v='ask'; } by[v]=(by[v]||0)+1; });
   const lv=Object.keys(by);
   if(lv.length===1) return i18t('stn_ag_all',{ n:keys.length, level:i18t('st_agents_lv_'+lv[0]) });
   return lv.map(v=>i18t('stn_ag_n',{ n:by[v], level:i18t('st_agents_lv_'+v) })).join(' · ');
@@ -11570,7 +11658,7 @@ function stnRatesSaid(){
   return { v:esc(v), at:r.at||'' };
 }
 function stnApprovalsOpen(){
-  let n=0; (state.contracts||[]).forEach(c=>{ try{ const s=window.approvalState?approvalState(c):null; if(s&&s.required&&!s.ok&&c.status!=='Signed') n++; }catch(_){ /* not counted */ } });
+  let n=0; (state.contracts||[]).forEach(c=>{ try{ const s=window.approvalState?approvalState(c):null; if(s&&s.required&&!s.ok&&c.status!=='Signed') n++; }catch(_){ globalThis.hatiQuiet?.('views/settings:stnApprovalsOpen', _); /* not counted */ } });
   return n;
 }
 /* ═══ SETTINGS, DOOR TO DOOR (P-11; the owner picked "Six doors", then "build it with the Dossier card", 17 Nov 2026) ═══
@@ -11627,7 +11715,7 @@ function sddYouRows(){
     rows.push(sddRow({ id:'told', area:'you', g:'about', who:'you', name:i18t('st_you_told'), say:i18t('sdd_you_told_say_'+cad),
       sub:i18t('sdd_you_told_sub'), now:i18t('st_you_brief_'+cad), verb:i18t('st_you_change'), door:'data-st-panel="me:told"' }));
     const ps=_stPush;
-    if(!ps) setTimeout(()=>{ if(typeof pushState==='function') pushState().then(st=>{ _stPush=st; if(st&&document.querySelector('.sdd-page')) sddRepaint(); }).catch(()=>{}); },0);
+    if(!ps) setTimeout(()=>{ if(typeof pushState==='function') pushState().then(st=>{ _stPush=st; if(st&&document.querySelector('.sdd-page')) sddRepaint(); }).catch((err)=>{ globalThis.hatiQuiet?.('views/settings:sddYouRows', err);}); },0);
     rows.push(sddRow({ id:'push', area:'you', g:'about', who:'you', name:i18t('stn_push'), say:i18t(ps==='on'?'sdd_you_push_on':ps==='blocked'?'sdd_you_push_blocked':'sdd_you_push_off'),
       sub:i18t('stn_push_sub'), now:i18t(ps==='on'?'stn_pill_on':ps==='blocked'?'stn_pill_blocked':'stn_pill_off'), dot:ps==='on'?'on':ps==='blocked'?'need':'off',
       ctl:(ps==='on'||ps==='off')?stSwHtml('push',ps==='on',i18t('stn_push')):'' })); }
@@ -11912,7 +12000,7 @@ function sddListPaint(){ const m=document.getElementById('stn-main'); if(!m) ret
 /* a reading that lands late (the engine's limits, the lessons) redraws the head, the list and the panel; the box keeps its words and caret */
 function sddRepaint(){
   const h=document.getElementById('sdd-head'); if(h){ const q=document.getElementById('sdd-q'), had=q&&document.activeElement===q, pos=had?q.selectionStart:0;
-    if(sddPut(h, sddHeadHtml(stIsAdmin()))&&had){ const n=document.getElementById('sdd-q'); if(n){ n.focus({ preventScroll:true }); try{ n.setSelectionRange(pos,pos); }catch(_){} } } }
+    if(sddPut(h, sddHeadHtml(stIsAdmin()))&&had){ const n=document.getElementById('sdd-q'); if(n){ n.focus({ preventScroll:true }); try{ n.setSelectionRange(pos,pos); }catch(_){ globalThis.hatiQuiet?.('views/settings:sddRepaint', _);} } } }
   sddListPaint(); stnPanelPaint();
 }
 function sddGo(area, pick){
@@ -11942,7 +12030,7 @@ function stnApprovalsRing(){
   let open=0, need=0; const on={};
   (state.contracts||[]).forEach(c=>{ if(!c||c.status==='Signed'||c.archived) return; try{ const s=window.approvalState?approvalState(c):null; if(s&&s.required){ need++; if(!s.ok){ open++;
     /* whose yes it waits on, where the step names a person (a role's step names nobody) */
-    const a=s.next&&s.next.approver; if(a&&a.kind==='member'){ const nm=String((typeof approverLabelOf==='function'?approverLabelOf(a):a.name)||'').trim(); if(nm) on[nm]=(on[nm]||0)+1; } } } }catch(_){ /* not counted */ } });
+    const a=s.next&&s.next.approver; if(a&&a.kind==='member'){ const nm=String((typeof approverLabelOf==='function'?approverLabelOf(a):a.name)||'').trim(); if(nm) on[nm]=(on[nm]||0)+1; } } } }catch(_){ globalThis.hatiQuiet?.('views/settings:stnApprovalsRing', _); /* not counted */ } });
   const top=Object.keys(on).sort((x,y)=>on[y]-on[x])[0]||'';
   return { open, need, who:top?{ name:top.split(/\s+/)[0], n:on[top] }:null };
 }
@@ -12022,7 +12110,7 @@ function sddCardHtml(admin, ctx){
   /* ASK AN ADMIN is for a person who is not one (fault logged 21 Nov 2026: an admin's panel carried it under Jambo's links) */
   if(!admin) groups.push({ label:i18t('stn_p_ask'), rows:[{ mark:'msg', t:i18t('st_ask_go'), s:i18t('stn_p_ask_s'), attr:'data-st-ask-head=""', wrap:true }] });
   const les=(_stLessons&&_stLessons.rows)||[];
-  if(admin&&_stLessons===null&&typeof stLessonsLoad==='function'&&!sddCardHtml._asked){ sddCardHtml._asked=true; Promise.resolve(stLessonsLoad()).then(()=>{ if(document.querySelector('.stn-page')) sddRepaint(); }).catch(()=>{}); }
+  if(admin&&_stLessons===null&&typeof stLessonsLoad==='function'&&!sddCardHtml._asked){ sddCardHtml._asked=true; Promise.resolve(stLessonsLoad()).then(()=>{ if(document.querySelector('.stn-page')) sddRepaint(); }).catch((err)=>{ globalThis.hatiQuiet?.('views/settings:sddCardHtml (1)', err);}); }
   /* ONE ROW, ONE DOOR (owner, 22 Nov 2026: "The two jambo lessons links in the side panel are the same link"): where a
      needs-you row above already opens Jambo's lessons, the lessons are not said again under it */
   const lesShown=groups.some(g=>(g.rows||[]).some(x=>/data-st-panel="lessons"/.test(String(x.attr||''))));
@@ -12038,7 +12126,7 @@ function sddCardHtml(admin, ctx){
     /* THE LANDING: what needs you, how many areas, the ring of going live */
     const areasN=SDD_AREAS.filter(a=>rows.some(x=>x.area===a)), withN=areasN.filter(a=>needs.some(x=>x.area===a)).length;
     let mid='';
-    if(admin&&SET_PANELS.golive&&typeof stGoLive==='function'){ let gl=[]; try{ gl=stGoLive()||[]; }catch(_){ gl=[]; }
+    if(admin&&SET_PANELS.golive&&typeof stGoLive==='function'){ let gl=[]; try{ gl=stGoLive()||[]; }catch(_){ globalThis.hatiQuiet?.('views/settings:sddCardHtml (2)', _); gl=[]; }
       const done=gl.filter(x=>x.ok).length;
       if(gl.length) mid=`<div class="sdd5-today">${sdd5RingHtml(done,gl.length,'green',i18t('sdd5_live'))}<div><b>${esc(sddTxt(SET_PANELS.golive.title()))}</b><span>${esc(i18t('sdd5_done_of',{ n:done, m:gl.length }))}</span>${done<gl.length?`<button type="button" class="jov-lnk" data-st-panel="golive">${esc(i18t('sdd5_see_left'))}</button>`:''}</div></div>`; }
     /* THE ACCESS CHECK's card stands first, for admins (owner's pick 22 Nov 2026) */
@@ -12082,7 +12170,7 @@ if(typeof document!=='undefined' && !document._sddWired){ document._sddWired=tru
   document.addEventListener('input',e=>{ const t=e.target; if(!t||t.id!=='sdd-q') return; _sddQ=t.value; if(!_sddQ.trim()) _sddHome=null; sddListPaint(); });
   /* an area reached by the keyboard is shown beside you before Enter goes in (the press itself goes straight in) */
   document.addEventListener('focusin',e=>{ const t=e.target; if(!t||!t.matches||!t.matches('[data-sdd-home]')) return;
-    let kb=false; try{ kb=t.matches(':focus-visible'); }catch(_){ kb=false; } if(!kb) return;
+    let kb=false; try{ kb=t.matches(':focus-visible'); }catch(_){ globalThis.hatiQuiet?.('views/settings:load (13)', _); kb=false; } if(!kb) return;
     const a=t.getAttribute('data-sdd-home'); if(_sddHome===a) return; _sddHome=a;
     document.querySelectorAll('#stn-main [data-sdd-home]').forEach(x=>{ const on=x===t; x.classList.toggle('is-chosen',on); x.setAttribute('aria-pressed',on?'true':'false'); });
     stnPanelPaint(); });
@@ -12111,9 +12199,9 @@ function stnPaint(admin){
     </section><aside id="ins-panel" class="ins-panel" aria-label="${esc(i18t('ins_panel_label'))}"></aside></div></div>`;
   stWireDrawerOnce();
   stnPanelPaint();
-  if(_stAsks===null&&typeof stAsksLoad==='function') stAsksLoad();
+  if(_stAsks===null&&typeof stAsksLoad==='function') Promise.resolve(stAsksLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:stnPaint (1)', err));
   /* the Jambo area reads the engine's own limits: asked once, the rows drawn again where they stand */
-  if(admin&&!state.aiCfg&&typeof stLoadAiCfgOnce==='function') Promise.resolve(stLoadAiCfgOnce()).then(()=>{ if(state.aiCfg&&document.querySelector('.stn-page')) sddRepaint(); }).catch(()=>{});
+  if(admin&&!state.aiCfg&&typeof stLoadAiCfgOnce==='function') Promise.resolve(stLoadAiCfgOnce()).then(()=>{ if(state.aiCfg&&document.querySelector('.stn-page')) sddRepaint(); }).catch((err)=>{ globalThis.hatiQuiet?.('views/settings:stnPaint (2)', err);});
   if(typeof insWatchWidth==='function') insWatchWidth();
   if(typeof setActiveNav==='function') setActiveNav('team');
 }
@@ -12124,6 +12212,6 @@ if(typeof document!=='undefined') document.addEventListener('change',e=>{
   const t=e.target; if(!t||!t.matches||!t.matches('[data-st-ts-all]')) return;
   if(!(typeof isAdmin==='function'&&isAdmin())){ t.checked=!t.checked; return; }
   state.settings=state.settings||{}; state.settings.twoStepAll=!!t.checked;
-  if(typeof saveSettings==='function') saveSettings();
+  if(typeof saveSettings==='function') Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('views/settings:load (14)', err));
   toast(i18t(t.checked?'st_ls_two_all_on':'st_ls_two_all_off'),'ok');
 });

@@ -19,9 +19,9 @@ async function readGateState(c, o){
   if (!c || !(readGateOn() || any) || !(typeof API_MODE === 'function' && API_MODE())) return { state: 'ok', gate: false };
   const k = String(c.id), had = any ? null : _rgState.get(k);
   if (had && !(o && o.fresh) && Date.now() - had.at < READ_GATE_KEEP_MS) return had.st;
-  if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){ /* the state is asked anyway */ }
+  if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){ globalThis.hatiQuiet?.('readgate:readGateState (1)', _); /* the state is asked anyway */ }
   let st = null;
-  try { st = await api('contracts/' + encodeURIComponent(k) + '/read-state' + (any ? '?any=1' : ''), 'GET', null, { quiet: true }); } catch (_){ st = null; }
+  try { st = await api('contracts/' + encodeURIComponent(k) + '/read-state' + (any ? '?any=1' : ''), 'GET', null, { quiet: true }); } catch (_){ globalThis.hatiQuiet?.('readgate:readGateState (2)', _); st = null; }
   /* NOT KNOWN IS NOT READ (user testing, 2 Dec 2026: "Share is locked, but the More menu still lets you download it as
      PDF or Word"): a Word or PDF file has no server behind it to refuse, so a state HaTi could not ask holds the door
      and says so; Read now asks again */
@@ -39,9 +39,9 @@ const readGateSay = st => i18t(st && st.state === 'short' ? 'rg_short' : st && s
 const READ_GATE_MIN_CHARS = 200;   // bdRun's floor: a read below it never starts
 async function readGateTooShort(c){
   if (!c || typeof window.bdText !== 'function') return false;
-  try { if (c._light && !c._loaded && typeof ensureFull === 'function') await ensureFull(c); } catch (_){ return false; }
+  try { if (c._light && !c._loaded && typeof ensureFull === 'function') await ensureFull(c); } catch (_){ globalThis.hatiQuiet?.('readgate:readGateTooShort (1)', _); return false; }
   const live = (typeof getContract === 'function' && getContract(c.id)) || c;
-  let t = ''; try { t = String(window.bdText(live) || ''); } catch (_){ return false; }
+  let t = ''; try { t = String(window.bdText(live) || ''); } catch (_){ globalThis.hatiQuiet?.('readgate:readGateTooShort (2)', _); return false; }
   return t.length < READ_GATE_MIN_CHARS;
 }
 /* THE ONE ASK BEFORE A DOOR: true where it may open; otherwise the sheet that says why, with Read now (and, where Jambo
@@ -49,7 +49,7 @@ async function readGateTooShort(c){
 /* ONE ANSWER TO "HAS JAMBO READ IT?" (user testing, 2 Dec 2026: "PDF and Word downloads work before Jambo's read, even
    though Share is locked"): Share stands grey while the new contract's own read is owed (contractReadOwed), so every
    door this asks for holds then too — never one door shut and the next one open on the same contract */
-const readGateOwed = c => { try { return !!(c && typeof window.contractReadOwed === 'function' && window.contractReadOwed((typeof getContract === 'function' && getContract(c.id)) || c)); } catch (_){ return false; } };
+const readGateOwed = c => { try { return !!(c && typeof window.contractReadOwed === 'function' && window.contractReadOwed((typeof getContract === 'function' && getContract(c.id)) || c)); } catch (_){ globalThis.hatiQuiet?.('readgate:readGateOwed', _); return false; } };
 async function readGateAsk(c){
   const st = await readGateState(c, { fresh: true });
   const owed = readGateOwed(c);
@@ -104,7 +104,7 @@ async function readGateRead(c){
     /* the server has its stamp but the contract's own read is still owed: that read, the one Share waits for */
     try { if (typeof readOnce === 'function') await readOnce(c); } catch (e){ toast(i18t('rg_failed', { why: (e && e.message) || '' }), 'err'); return false; }
     if (readGateOwed(c)){ toast(readGateSay({ state: 'none' }), 'warn'); return false; }
-    try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(c.id, true); } catch (_){}
+    try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(c.id, true); } catch (_){ globalThis.hatiQuiet?.('readgate:readGateRead (1)', _);}
     return true;
   }
   if (await readGateTooShort(c)){ readGateSheet(c, { state: 'short', gate: true, canSkip: true }); return false; }
@@ -125,7 +125,7 @@ async function readGateRead(c){
   readGateForget(c.id);
   const after = await readGateState(c, { fresh: true });
   if (!readGateOk(after)){ toast(readGateSay(after), 'warn'); return false; }
-  try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(c.id, true); } catch (_){}
+  try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(c.id, true); } catch (_){ globalThis.hatiQuiet?.('readgate:readGateRead (2)', _);}
   return true;
 }
 /* JAMBO READS AGAIN BY HIMSELF, ONLY WHAT CHANGED (owner, 2 Dec 2026: "re-read only the paragraphs that changed … waits
@@ -138,7 +138,7 @@ const _readAuto = new Map();
 function readAutoSoon(id){
   if (!id || typeof setTimeout !== 'function') return;
   clearTimeout(_readAuto.get(String(id)));
-  _readAuto.set(String(id), setTimeout(() => { _readAuto.delete(String(id)); readAutoRun(String(id)).catch(() => {}); }, READ_AUTO_IDLE_MS));
+  _readAuto.set(String(id), setTimeout(() => { _readAuto.delete(String(id)); readAutoRun(String(id)).catch((err) => { globalThis.hatiQuiet?.('readgate:readAutoSoon', err);}); }, READ_AUTO_IDLE_MS));
 }
 async function readAutoRun(id){
   const c = (typeof getContract === 'function') ? getContract(id) : null; if (!c) return false;
@@ -147,17 +147,17 @@ async function readAutoRun(id){
   if (typeof window.jamboOnPress === 'function' && window.jamboOnPress(c)) return false;
   if (typeof window.pd2Sealed === 'function' && window.pd2Sealed(c)) return false;
   if (typeof window.readOnceBusy === 'function' && window.readOnceBusy(c)) return false;
-  if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){}
+  if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){ globalThis.hatiQuiet?.('readgate:readAutoRun (1)', _);}
   readGateForget(id);
   /* EVERY SAVE, THE GATE ON OR OFF: the read's own state is asked (any), so Jambo keeps up with the words either way */
-  const st = await readGateState(c, { fresh: true, any: true }).catch(() => null);
+  const st = await readGateState(c, { fresh: true, any: true }).catch((err) => { globalThis.hatiQuiet?.('readgate:readAutoRun (2)', err); return null; });
   if (!st || st.state !== 'stale') return false;
   const text = (st.changed || []).join('\n\n') + (st.fillsChanged ? '\n' + i18t('rg_fills_line') : '');
   if (!text.trim()) return false;
   try { await api('ai/breakdown', 'POST', { text: text.length >= 40 ? text : text + '\n' + (c.name || ''), contractId: c.id, delta: true }, { quiet: true }); }
-  catch (_){ return false; }
+  catch (_){ globalThis.hatiQuiet?.('readgate:readAutoRun (3)', _); return false; }
   readGateForget(id);
-  try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(id, true); } catch (_){}
+  try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(id, true); } catch (_){ globalThis.hatiQuiet?.('readgate:readAutoRun (4)', _);}
   return true;
 }
 const READ_GATE_API = { READ_GATE_MIN_CHARS, readGateTooShort, readGateOwed, READ_AUTO_IDLE_MS, readAutoSoon, readAutoRun, READ_GATE_KEEP_MS, readGateOn, readGateForget, readGateState, readGateOk, readGateSay, readGateAsk, readGateSheet, readGateRead };

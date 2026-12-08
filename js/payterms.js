@@ -175,7 +175,7 @@ function payStandardFor(c){
     const r = ((pb && pb.ranges) || []).find(x => x && x.key === 'paymentDays');
     const v = r && Number(r.value);
     return Number.isFinite(v) && v > 0 ? v : PAY_STD_FALLBACK;
-  }catch(e){ return PAY_STD_FALLBACK; }
+  }catch(e){ globalThis.hatiQuiet?.('payterms:payStandardFor', e); return PAY_STD_FALLBACK; }
 }
 
 /* OVER STANDARD IS ASKED OF THE CONTRACT'S OWN STANDARD, never of a bucket —
@@ -242,7 +242,7 @@ function payTermsData(){
                   folder:(c.folder || ''),
                   side:s, days:d, standard:std, over:d > std, value:w, bucket:payBucketOf(d) };
     const S = side[s];
-    S.rows.push(row); S.n++; S.value += w;
+    S.rows.push(row); S.n++; S.value = fxPlus(S.value, w);
     if(row.over){ S.over.push(row); S.overValue += w; }
   });
 
@@ -260,7 +260,7 @@ function payTermsData(){
      which is a correctness fault rather than a cosmetic one. Value only where
      money is visible AND every side that has rows can actually be weighted;
      otherwise both are a straight mean. */
-  const weightOf = S => S.rows.reduce((a, r) => a + r.value, 0);
+  const weightOf = S => S.rows.reduce((a, r) => fxPlus(a, r.value), 0);
   const withRows = ['customer','supplier'].map(k => side[k]).filter(S => S.rows.length);
   const basis = (moneyOk && withRows.length && withRows.every(S => weightOf(S) > 0)) ? 'value' : 'count';
   const avg = S => {
@@ -271,7 +271,7 @@ function payTermsData(){
 
   const buckets = S => PAY_BUCKETS.map(b => {
     const rows = S.rows.filter(r => r.bucket === b.k);
-    return { k:b.k, n:rows.length, value:rows.reduce((a, r) => a + r.value, 0) };
+    return { k:b.k, n:rows.length, value:rows.reduce((a, r) => fxPlus(a, r.value), 0) };
   });
 
   ['customer','supplier'].forEach(k => {
@@ -424,7 +424,7 @@ const PAPER_ROLE_SUPPLIER = /^(?:supplier|seller|vendor|contractor|service provi
 const PAPER_ROLE_CUSTOMER = /^(?:buyer|purchaser|customer|client|licensee|lessee|tenant|distributor|reseller|employer)$/i;
 function paperPartiesOf(c){
   let text = '';
-  try { text = (typeof docPlainText === 'function') ? docPlainText(c) : ((c && c.upload && c.upload.extractedText) || (c && c.text) || ''); } catch (_){ text = ''; }
+  try { text = (typeof docPlainText === 'function') ? docPlainText(c) : ((c && c.upload && c.upload.extractedText) || (c && c.text) || ''); } catch (_){ globalThis.hatiQuiet?.('payterms:paperPartiesOf', _); text = ''; }
   const head = String(text || '').slice(0, 4000);
   const roleOf = s => { const m = /\(\s*(?:hereinafter\s+)?(?:(?:referred\s+to|called|known)\s+as\s+)?(?:the\s+)?[“"'‘]?([A-Za-z][A-Za-z ]{1,24}?)[”"'’]?\s*\)/i.exec(s); return m ? m[1].trim() : ''; };
   /* A PARTY'S NAME IS ITS NAME, NEVER ITS ADDRESS (user testing, 2 Dec 2026: "Which one is you?" offered part of
@@ -458,8 +458,8 @@ function paperPartiesOf(c){
 function ourNamesKnown(){
   const out = new Set();
   const add = n => { const k = String(n || '').trim().toLowerCase(); if (k) out.add(k); };
-  try { (window.state && Array.isArray(state.contracts) ? state.contracts : []).forEach(c => { if (c && c.party) add(c.party); }); } catch (_){ /* none */ }
-  try { if (typeof window.FIRST_PARTY === 'string') add(window.FIRST_PARTY); } catch (_){ /* none */ }
+  try { (window.state && Array.isArray(state.contracts) ? state.contracts : []).forEach(c => { if (c && c.party) add(c.party); }); } catch (_){ globalThis.hatiQuiet?.('payterms:ourNamesKnown (1)', _); /* none */ }
+  try { if (typeof window.FIRST_PARTY === 'string') add(window.FIRST_PARTY); } catch (_){ globalThis.hatiQuiet?.('payterms:ourNamesKnown (2)', _); /* none */ }
   return out;
 }
 const sideOfTheirRole = role => PAPER_ROLE_SUPPLIER.test(String(role || '').trim()) ? 'supplier' : PAPER_ROLE_CUSTOMER.test(String(role || '').trim()) ? 'customer' : '';

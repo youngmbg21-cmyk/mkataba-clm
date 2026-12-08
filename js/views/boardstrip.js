@@ -32,9 +32,9 @@ function bsDay(d){
   const x = (d instanceof Date) ? d : _bsDay0(d);
   if (!x || isNaN(x)) return '';
   try { return x.toLocaleDateString((typeof langLocale === 'function') ? langLocale() : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); }
-  catch (_){ return x.toISOString().slice(0, 10); }
+  catch (_){ globalThis.hatiQuiet?.('views/boardstrip:bsDay', _); return x.toISOString().slice(0, 10); }
 }
-function bsContract(id){ try { return (typeof getContract === 'function') ? getContract(id) : null; } catch (_){ return null; } }
+function bsContract(id){ try { return (typeof getContract === 'function') ? getContract(id) : null; } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:bsContract', _); return null; } }
 function bsRef(c){ return (typeof contractRef === 'function') ? contractRef(c) : String((c && c.id) || ''); }
 function bsPhone(){ return typeof window !== 'undefined' && ((window.mPhone && mPhone()) || (window.innerWidth && window.innerWidth < 768)); }
 
@@ -56,23 +56,23 @@ function hbStripBring(id, page){
      Dossier"): it lands in the middle beside the paper, as History does (pd2StandsOpen) */
   const mid = page === 'hist' ? 'pd2HistOpen' : page === 'where' ? 'pd2StandsOpen' : null;
   const onIt = () => { try { const pc = (typeof pdContract === 'function') ? pdContract() : null;
-    return !!(pc && String(pc.id) === String(c.id) && typeof pdOnPaper === 'function' && pdOnPaper()); } catch (_){ return false; } };
+    return !!(pc && String(pc.id) === String(c.id) && typeof pdOnPaper === 'function' && pdOnPaper()); } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:onIt', _); return false; } };
   /* A DOOR LANDS, IT NEVER SHUTS: History or Where we are already up for this contract stays up ("‹ Paper" is its
      way back; the Dossier's own line, pressed again, still closes it) */
   const upFn = page === 'hist' ? window.pd2HistUp : page === 'where' ? window.pd2StandsUp : null;
-  const isUp = () => { try { return !!(typeof upFn === 'function' && upFn(c.id)); } catch (_){ return false; } };
+  const isUp = () => { try { return !!(typeof upFn === 'function' && upFn(c.id)); } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:isUp', _); return false; } };
   if (mid && onIt() && isUp()) return true;
   if (mid && typeof window[mid] === 'function' && onIt() && window[mid](c.id)) return true;
   /* the page in the middle comes once the paper stands; the paper is never shown on the way (pdMidArriving, f1099) */
   if (mid && typeof window.pdMidArriving === 'function') window.pdMidArriving(c.id);
   /* B-5 (29 Nov 2026): THE PAPER ASKED FOR IS THE PAPER SHOWN — a page standing in the middle (Duties, Key terms) is put
      away by its own way back when this door brings the paper and no page of its own */
-  if (!mid && typeof window.pdMidUp === 'function' && window.pdMidUp() && typeof window.pdMidClose === 'function') try { window.pdMidClose(); } catch (_){}
+  if (!mid && typeof window.pdMidUp === 'function' && window.pdMidUp() && typeof window.pdMidClose === 'function') try { window.pdMidClose(); } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:hbStripBring (1)', _);}
   /* THE PAPER WE CAME FROM IS NOT "ANOTHER CONTRACT" (22 Nov 2026, jambo-doors-verify 5 on a slow machine): the
      paper in front when the door was pressed stays in front until the new one stands, and the first ask came while
      it still did — so the wait ended at once and History never opened ("The history of MK-B1", the Dossier stayed).
      Only a contract other than the one we left, or one put in front after ours stood, ends the wait. */
-  let left = ''; try { const p0 = (typeof pdContract === 'function') ? pdContract() : null; left = p0 ? String(p0.id) : ''; } catch (_){ left = ''; }
+  let left = ''; try { const p0 = (typeof pdContract === 'function') ? pdContract() : null; left = p0 ? String(p0.id) : ''; } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:hbStripBring (2)', _); left = ''; }
   if (roomHomeLand(c.id) === false){ if (typeof window.pdArriveEnd === 'function') window.pdArriveEnd(); return false; }
   /* the paper takes its own time to arrive from the Board, a list or Settings: the middle page opens once it stands,
      asked again every BS_MID_STEP_MS, bounded (BS_MID_TRIES); another contract's paper in front ends the wait */
@@ -83,7 +83,7 @@ function hbStripBring(id, page){
       const pc = (typeof pdContract === 'function') ? pdContract() : null;
       if (pc && String(pc.id) === String(c.id)) stood = true;
       else if (pc && (stood || String(pc.id) !== left)) return;
-      if (onIt()){ try { if (window[mid](c.id)) return; } catch (_){} }
+      if (onIt()){ try { if (window[mid](c.id)) return; } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:tryOpen', _);} }
       if (++n < BS_MID_TRIES) setTimeout(tryOpen, BS_MID_STEP_MS);
     };
     setTimeout(tryOpen, BS_MID_STEP_MS);
@@ -105,7 +105,7 @@ function roomRetiredLand(id, tab){
   return hbStripBring(id, page);
 }
 /* the Dossier beside the paper is drawn again when a reading here moved (the strip's repaint, before) */
-function bsDossierRepaint(){ try { if (typeof pdGlanceRepaint === 'function') pdGlanceRepaint(); } catch (_){} }
+function bsDossierRepaint(){ try { if (typeof pdGlanceRepaint === 'function') pdGlanceRepaint(); } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:bsDossierRepaint', _);} }
 
 /* ============================================================
    THE READINGS — counting is not drawing (the Insights panels' rule)
@@ -115,7 +115,7 @@ function bsDossierRepaint(){ try { if (typeof pdGlanceRepaint === 'function') pd
    ============================================================ */
 function bsMoneyOk(){ return (typeof canViewValues !== 'function') || !!canViewValues(); }
 function bsOwedKeys(c){
-  let d = null; try { d = (typeof detailsOf === 'function') ? detailsOf(c) : null; } catch (_){ d = null; }
+  let d = null; try { d = (typeof detailsOf === 'function') ? detailsOf(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:bsOwedKeys', _); d = null; }
   return new Set(((d && d.items) || []).filter(x => x.open).map(x => x.key));
 }
 /* the obligations, next first: open ones by their due day (a day missing
@@ -155,7 +155,7 @@ function bsPayEvery(k){ return (typeof PAY_EVERY !== 'undefined' && PAY_EVERY.in
 /* an amount in the contract's own currency, written out (the long print) */
 function bsPayMoney(c, n){
   const cur = (typeof contractCurrency === 'function') ? contractCurrency(c) : '';
-  let s = String(n); try { s = Number(n).toLocaleString((typeof jxLocale === 'function') ? jxLocale() : undefined); } catch (_){ s = String(n); }
+  let s = String(n); try { s = Number(n).toLocaleString((typeof jxLocale === 'function') ? jxLocale() : undefined); } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:bsPayMoney', _); s = String(n); }
   return `${cur} ${s}`.trim();
 }
 /* THE BASE PAY IN ONE LINE — "KES 420,000 · Monthly" — the reading the
@@ -227,12 +227,12 @@ function payEditOpen(id){
   if (bsPhone() || typeof window.pd2PayOpen !== 'function') return false;
   _bsPay = bsPayDraft(c);
   const onIt = (() => { try { const pc = (typeof pdContract === 'function') ? pdContract() : null;
-    return !!(pc && String(pc.id) === String(c.id) && typeof pdOnPaper === 'function' && pdOnPaper()); } catch (_){ return false; } })();
+    return !!(pc && String(pc.id) === String(c.id) && typeof pdOnPaper === 'function' && pdOnPaper()); } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:payEditOpen (1)', _); return false; } })();
   /* the box takes the focus a beat after the page opens: the pop-up's own focus lands first */
   if (onIt){ if (!window.pd2PayOpen(c.id)){ _bsPay = null; return false; } setTimeout(() => bsPayFocus(id), 80); return true; }
   if (typeof window.pdMidArriving === 'function') window.pdMidArriving(c.id);
   if (typeof roomHomeLand !== 'function' || roomHomeLand(c.id) === false){ _bsPay = null; if (typeof window.pdArriveEnd === 'function') window.pdArriveEnd(); return false; }
-  setTimeout(() => { try { if (window.pd2PayOpen(c.id)) setTimeout(() => bsPayFocus(id), 80); } catch (_){} }, 400);
+  setTimeout(() => { try { if (window.pd2PayOpen(c.id)) setTimeout(() => bsPayFocus(id), 80); } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:payEditOpen (2)', _);} }, 400);
   return true;
 }
 function bsPayFocus(id){
@@ -320,7 +320,7 @@ function ndaEditOpen(id){
      answered beside the paper — the grid's row while one is owed, else its
      line under Key terms, open for changing. (The phone keeps its own.) */
   if (!bsPhone() && typeof pdFillOpen === 'function' && typeof pdKtOpen === 'function'){
-    let d = null; try { d = (typeof detailsOf === 'function') ? detailsOf(c) : null; } catch (_){ d = null; }
+    let d = null; try { d = (typeof detailsOf === 'function') ? detailsOf(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:ndaEditOpen', _); d = null; }
     const owed = ((d && d.items) || []).find(x => x && x.open && x.kind === 'nda');
     return owed ? pdFillOpen(c.id, { key: owed.key }) !== false : pdKtOpen(c.id, 'ndaDir') !== false;
   }
@@ -351,7 +351,7 @@ const _bsX = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke
 function bsPrivateOf(c){
   if (!c || c._codeNamed || typeof streamIsPrivate !== 'function' || !streamIsPrivate(c.folder)) return null;
   const fid = String(c.folder || '');
-  let stream = ''; try { stream = (typeof regStreamName === 'function') ? regStreamName(c) : ''; } catch (_){ stream = ''; }
+  let stream = ''; try { stream = (typeof regStreamName === 'function') ? regStreamName(c) : ''; } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:bsPrivateOf', _); stream = ''; }
   if (!stream) stream = ((typeof FOLDERS === 'object' && FOLDERS && FOLDERS[fid]) || {}).name || fid;
   const p = (typeof privateStreamsMap === 'function') ? (privateStreamsMap()[fid] || {}) : {};
   const ids = (typeof privateStreamIds === 'function') ? privateStreamIds(p) : [];
@@ -404,7 +404,7 @@ function bsShortName(c){
 function bsPaySig(c, ed){
   try { return JSON.stringify([String(c.id), c.value, c.pay || null, (c.metadata || {}).category, c.status, c.valueType,
     bsMoneyOk(), (typeof canEdit !== 'function') || !!canEdit(), bsPayLock(c), ed ? ed.rows : null, (typeof langId === 'function') ? langId() : '']); }
-  catch (_){ return String(Math.random()); }
+  catch (_){ globalThis.hatiQuiet?.('views/boardstrip:bsPaySig', _); return String(Math.random()); }
 }
 function bsPaintPay(host, c, force){
   const ed = (_bsPay && _bsPay.id === String(c.id)) ? _bsPay : null;
@@ -414,7 +414,7 @@ function bsPaintPay(host, c, force){
   if (!force && host._bsSig === sig && host.firstChild) return;
   host._bsSig = sig;
   host.innerHTML = bsPayHtml(c, ed);
-  if (ed && typeof popupControlsDress === 'function') try { popupControlsDress(host); } catch (_){}
+  if (ed && typeof popupControlsDress === 'function') try { popupControlsDress(host); } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:bsPaintPay', _);}
 }
 function bsPayHtml(c, ed){
   const id = bsE(c.id);
@@ -428,13 +428,13 @@ function bsPayHtml(c, ed){
     : `<button type="button" class="hb-link" data-bs-pay-edit="${id}">${bsE(bsT('bs_pay_edit'))}</button>`;
   /* the base as amended, where a signed amendment set it (the Value tile's own reading) */
   let ev = { v: Number(c.value) || 0, from: null };
-  try { if (typeof effectiveTerm === 'function'){ const e = effectiveTerm(c, 'value'); if (e && e.from && Number(e.v) > 0) ev = { v: Number(e.v), from: e.from }; } } catch (_){ ev = { v: Number(c.value) || 0, from: null }; }
+  try { if (typeof effectiveTerm === 'function'){ const e = effectiveTerm(c, 'value'); if (e && e.from && Number(e.v) > 0) ev = { v: Number(e.v), from: e.from }; } } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:bsPayHtml (1)', _); ev = { v: Number(c.value) || 0, from: null }; }
   const rows = (typeof payPartsOf === 'function') ? payPartsOf(c, ev.v) : [];
   if (!rows.length){
     const owed = bsOwedKeys(c).has('value');
     return head(right) + `<p class="bs-pay-say${owed ? ' is-owed' : ''}">${bsE(bsT(owed ? 'bs_pay_owed' : 'bs_pay_none'))}</p>`;
   }
-  let start = ''; try { const M = (typeof ov2Model === 'function') ? ov2Model(c) : null; start = M && M.start ? bsDay(M.start) : ''; } catch (_){ start = ''; }
+  let start = ''; try { const M = (typeof ov2Model === 'function') ? ov2Model(c) : null; start = M && M.start ? bsDay(M.start) : ''; } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:bsPayHtml (2)', _); start = ''; }
   const tr = r => {
     const base = r.kind === 'base';
     const amt = r.amount > 0 ? bsE(bsPayMoney(c, r.amount)) + (base && ev.from ? ` <span class="bs-pay-am">${bsE(bsT('bs_k_value_amended', { ref: bsRef(ev.from) }))}</span>` : '')
@@ -505,7 +505,7 @@ function bsGo(kind, id, key){
   if (kind === 'redline' || kind === 'share'){
     if (typeof pdOpenOnHome === 'function' && pdOpenOnHome(c.id, 'copilot') === false) return;
     const row = (typeof PD_GLANCE === 'object' && PD_GLANCE) ? PD_GLANCE[kind] : null;
-    if (row && typeof intelAsk === 'function') intelAsk(bsT(row[2]));
+    if (row && typeof intelAsk === 'function') Promise.resolve(intelAsk(bsT(row[2]))).catch(err => globalThis.hatiQuiet?.('views/boardstrip:bsGo (1)', err));
     return; }
   /* READ IT NOW: the person's press a private contract waits for — the whole
      record first, then the one arrival reading, asked; the ring turns until
@@ -514,25 +514,25 @@ function bsGo(kind, id, key){
     const id0 = String(c.id);
     if (_bsReading.has(id0) || !((typeof canEdit !== 'function') || canEdit())) return;
     _bsReading.add(id0); bsDossierRepaint();
-    Promise.resolve((c._light && !c._loaded && typeof ensureFull === 'function') ? ensureFull(c) : null).catch(() => {})
+    Promise.resolve((c._light && !c._loaded && typeof ensureFull === 'function') ? ensureFull(c) : null).catch((err) => { globalThis.hatiQuiet?.('views/boardstrip:bsGo (2)', err);})
       .then(() => { const live = bsContract(id0) || c; return (typeof triageAndPaint === 'function') ? triageAndPaint(live, { asked: true }) : null; })
-      .catch(() => {})
-      .then(() => { _bsReading.delete(id0); bsDossierRepaint(); });
+      .catch((err) => { globalThis.hatiQuiet?.('views/boardstrip:bsGo (3)', err);})
+      .then(() => { _bsReading.delete(id0); bsDossierRepaint(); }).catch(err => globalThis.hatiQuiet?.('views/boardstrip:bsGo (chain) (1)', err));
     return;
   }
   if (kind === 'oblig'){ if (typeof hbOpenView === 'function') hbOpenView(c.id, 'oblig'); return; }
   /* 4b: the Board reviews, the Workspace acts — each lands beside the paper */
   /* nobody named yet: the paper's grid row, both signers asked on it (the Legora way) */
   if (kind === 'signers'){
-    let row = false; try { row = typeof pdOgFacts === 'function' && pdOgFacts(c).some(f => f.key === 'signers'); } catch (_){ row = false; }
+    let row = false; try { row = typeof pdOgFacts === 'function' && pdOgFacts(c).some(f => f.key === 'signers'); } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:bsGo (4)', _); row = false; }
     if (row && typeof pdFillOpen === 'function'){ pdFillOpen(c.id, { key: 'signers' }); return; }
     if (typeof pdOpenOnHome === 'function') pdOpenOnHome(c.id, 'signing'); return; }
   if (kind === 'oblreview'){
-    Promise.resolve((c._light && !c._loaded && typeof ensureFull === 'function') ? ensureFull(c) : null).catch(() => {}).then(() => {
+    Promise.resolve((c._light && !c._loaded && typeof ensureFull === 'function') ? ensureFull(c) : null).catch((err) => { globalThis.hatiQuiet?.('views/boardstrip:bsGo (5)', err);}).then(() => {
       const full = bsContract(c.id) || c;
-      let found = []; try { found = (typeof triageHeldObligations === 'function') ? triageHeldObligations(full) : []; } catch (_){ found = []; }
+      let found = []; try { found = (typeof triageHeldObligations === 'function') ? triageHeldObligations(full) : []; } catch (_){ globalThis.hatiQuiet?.('views/boardstrip:bsGo (6)', _); found = []; }
       if (found.length && typeof openObligationsReview === 'function') openObligationsReview(full, found, () => bsDossierRepaint());
-    });
+    }).catch(err => globalThis.hatiQuiet?.('views/boardstrip:bsGo (chain) (2)', err));
     return; }
 }
 

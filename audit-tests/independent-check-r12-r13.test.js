@@ -134,12 +134,14 @@ describe('Independent check — Rules 12 and 13 (the Mailroom)', () => {
     assert.equal(filed('replayed by key'), 2, 'the replay was stopped — re-check rules 12/13');
   });
 
-  test('GAP (Rules 12/13): inside the five-minute window, a captured SIGNED post with no Message-ID can be sent again and files twice', async () => {
+  test('FIXED (was GAP (Rules 12/13): "inside the five-minute window, a captured SIGNED post with no Message-ID can be sent again and files twice"): the replay is refused and files nothing', async () => {
     const body = mail(null, 'signed replay');
     const at = String(Math.floor(Date.now() / 1000));
     const a = await signedWith(FP, body, at); const b = await signedWith(FP, body, at);
-    assert.equal(a.status, 200); assert.equal(b.status, 200);
-    assert.equal(filed('signed replay'), 2, 'the replay was stopped — re-check rules 12/13');
+    assert.equal(a.status, 200);
+    assert.ok(b.status === 409 || b.status === 401, 'the replay was answered ' + b.status);
+    assert.match(String(b.json && b.json.error), /already/i, 'the refusal says why in a plain sentence');
+    assert.equal(filed('signed replay'), 1, 'the replay filed a second draft');
   });
 
   test('Rule 13 attack (parallel): the same email sent six times at once files ONE draft', async () => {

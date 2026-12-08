@@ -34,8 +34,8 @@ const _mnE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&a
 const _mnToday = () => (typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10));
 const _mnAdd = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /* "Tue 20 Oct" — the weekday, then the day, no comma (round 20 as drawn) */
-const _mnDay = iso => { try{ const d = new Date(iso + 'T00:00:00'); return `${d.toLocaleDateString(langLocale(), { weekday:'short' })} ${d.toLocaleDateString(langLocale(), { day:'numeric', month:'short' })}`; }catch(_){ return iso; } };
-const _mnShort = iso => { try{ return new Date(iso + 'T00:00:00').toLocaleDateString(langLocale(), { day:'numeric', month:'short' }); }catch(_){ return iso; } };
+const _mnDay = iso => { try{ const d = new Date(iso + 'T00:00:00'); return `${d.toLocaleDateString(langLocale(), { weekday:'short' })} ${d.toLocaleDateString(langLocale(), { day:'numeric', month:'short' })}`; }catch(_){ globalThis.hatiQuiet?.('views/mynotes:_mnDay', _); return iso; } };
+const _mnShort = iso => { try{ return new Date(iso + 'T00:00:00').toLocaleDateString(langLocale(), { day:'numeric', month:'short' }); }catch(_){ globalThis.hatiQuiet?.('views/mynotes:_mnShort', _); return iso; } };
 
 /* WHERE A NOTE STANDS: one reading for the row's pill, the panel, the tabs
    and Jambo's words (round 20 as drawn: "Review today", "Review Tue 20 Oct",
@@ -125,7 +125,7 @@ const mnColDefs = () => [
   { k:'written', label:i18t('mn_col_written'), w:'84px' },
 ];
 const mnColKeys = () => { const keys = mnColDefs().map(c => c.k); return typeof lcShown === 'function' ? lcShown(MN_SEAT, keys) : keys; };
-const mnKeep = () => { if (typeof placeSave === 'function'){ try{ placeSave(); }catch(_){ /* the place is a convenience */ } } };
+const mnKeep = () => { if (typeof placeSave === 'function'){ try{ placeSave(); }catch(_){ globalThis.hatiQuiet?.('views/mynotes:mnKeep', _); /* the place is a convenience */ } } };
 /* the page says, at its own render, what the head draws and how each press
    ends in the page's own writer, repaint and place */
 function mnHeadReg(){
@@ -349,7 +349,7 @@ function renderMyNotes(o){
 function renderMyNotesDraw(o){
   const host = document.getElementById('content'); if (!host) return;
   if (typeof mineLoaded === 'function' && !mineLoaded() && typeof mineLoad === 'function')
-    mineLoad().then(() => { if (state.view === 'mynotes') renderMyNotes(); });
+    mineLoad().then(() => { if (state.view === 'mynotes') renderMyNotes(); }).catch(err => globalThis.hatiQuiet?.('views/mynotes:renderMyNotesDraw (1)', err));
   const wide = typeof window.insFits === 'function' && insFits() && typeof window.insPaintPanel === 'function';
   const list = myNotesShown();
   if (_mnBack && (typeof mineLoaded !== 'function' || mineLoaded())){
@@ -382,7 +382,7 @@ function renderMyNotesDraw(o){
      paint itself, not of a timer racing it); later repaints keep it where the
      reader had it. */
   if (_mn.mode === 'new' && _mn.form && _mn.form.focus){ _mn.form.focus = false; const b = document.getElementById('mn-body'); if (b) b.focus(); }
-  else if (keep && document.getElementById(keep)){ const el = document.getElementById(keep); el.focus(); try{ if (caret != null) el.setSelectionRange(caret, caret); }catch(_){} }
+  else if (keep && document.getElementById(keep)){ const el = document.getElementById(keep); el.focus(); try{ if (caret != null) el.setSelectionRange(caret, caret); }catch(_){ globalThis.hatiQuiet?.('views/mynotes:renderMyNotesDraw (2)', _);} }
   myNotesWire();
   if (typeof setActiveNav === 'function') setActiveNav('mynotes');
   if (typeof insWatchWidth === 'function') insWatchWidth();
@@ -423,7 +423,7 @@ function mnnSecOf(n){
   if (!n || !n.quote) return '';
   const key = String(n.id) + '|' + n.quote;
   if (_mnnSec.has(key)) return _mnnSec.get(key);
-  let sec = ''; try { const c = _mnContract(n.contractId); const q = c && typeof window.pd2QuoteOf === 'function' ? window.pd2QuoteOf(c, [String(n.quote).slice(0, 60)]) : null; sec = q && /§|\d/.test(String(q.sec || '')) ? String(q.sec).trim() : ''; } catch (_){ sec = ''; }
+  let sec = ''; try { const c = _mnContract(n.contractId); const q = c && typeof window.pd2QuoteOf === 'function' ? window.pd2QuoteOf(c, [String(n.quote).slice(0, 60)]) : null; sec = q && /§|\d/.test(String(q.sec || '')) ? String(q.sec).trim() : ''; } catch (_){ globalThis.hatiQuiet?.('views/mynotes:mnnSecOf', _); sec = ''; }
   if (sec && !/§/.test(sec)) sec = '§ ' + sec;
   /* only a found § is kept: a paper not yet read in full is asked again at the next paint */
   if (sec) _mnnSec.set(key, sec);
@@ -566,14 +566,14 @@ function mnnPanelHtml(n){
   const row = (l, v, src) => `<div class="pd2-ch-r"><span>${E(l)}</span><b>${E(v)}</b><i>${E(src || '')}</i></div>`;
   let rows = '';
   if (c){
-    let ap = null; try { ap = (typeof window.approvalState === 'function') ? window.approvalState(c) : null; } catch (_){ ap = null; }
+    let ap = null; try { ap = (typeof window.approvalState === 'function') ? window.approvalState(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/mynotes:mnnPanelHtml (1)', _); ap = null; }
     if (ap && ap.required && !ap.ok) rows += row(i18t('mnn_p_approval'), [c.name || '', i18t('mnn_p_asked')].filter(Boolean).join(', '), _mnRef(c));
     /* the end date and its notice AS AMENDED, the Dossier's own reading (effectiveExpiry, renewalNoticeOf; R18 fresh eyes) */
-    let ends = null; try { ends = (typeof window.effectiveExpiry === 'function') ? window.effectiveExpiry(c) : null; } catch (_){ ends = null; }
+    let ends = null; try { ends = (typeof window.effectiveExpiry === 'function') ? window.effectiveExpiry(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/mynotes:mnnPanelHtml (2)', _); ends = null; }
     ends = ends || c.expiry;
     if (ends){ const nd = (typeof window.renewalNoticeOf === 'function') ? (Number(window.renewalNoticeOf(c)) || 0) : (Number((c.metadata || {}).noticePeriodDays) || 0); rows += row(i18t('mnn_p_ends'), [_mnShort(String(ends).slice(0, 10)), nd ? i18t('mnn_p_notice', { n: nd }) : ''].filter(Boolean).join(' · '), _mnRef(c)); }
   }
-  let mine = false; try { mine = !!(c && typeof approvalDecidableNow === 'function' && approvalDecidableNow(c)); } catch (_){ mine = false; }
+  let mine = false; try { mine = !!(c && typeof approvalDecidableNow === 'function' && approvalDecidableNow(c)); } catch (_){ globalThis.hatiQuiet?.('views/mynotes:mnnPanelHtml (3)', _); mine = false; }
   const door = (attr, w, cost) => `<div class="pd2-ch-door"><button type="button" class="rfp-a" ${attr}>${E(w)}</button><span>${E(cost)}</span></div>`;
   const doors = (c ? (mine ? door(`data-mnn-ap="${E(c.id)}"`, i18t('mnn_p_open_ap'), i18t('pd2_ch_free')) : door('data-mn-act="open"', i18t('mn_open', { ref: _mnRef(c) }), i18t('pd2_ch_free'))) : '')
     + (n.reviewedAt ? door('data-mn-act="unreview"', i18t('mn_review_again'), i18t('pd2_ch_free')) : door('data-mn-act="reviewed"', i18t('mn_mark_reviewed'), i18t('pd2_ch_free')))
@@ -593,7 +593,7 @@ if (typeof document !== 'undefined' && !document._mnnWired){ document._mnnWired 
     const co = e.target && e.target.closest ? e.target.closest('.mnn-page [data-mnn-ct-open]') : null;
     if (co){ e.preventDefault(); const m = co.parentNode.querySelector('.apn-rule-menu'); if (m){ const show = m.hidden; m.hidden = !show; co.setAttribute('aria-expanded', String(show)); } return; }
     const cv = e.target && e.target.closest ? e.target.closest('.mnn-page [data-mnn-ct]') : null;
-    if (cv){ e.preventDefault(); _mn.ct = cv.getAttribute('data-mnn-ct') || ''; renderMyNotes(); if (typeof placeSave === 'function') try { placeSave(); } catch (_){} return; }
+    if (cv){ e.preventDefault(); _mn.ct = cv.getAttribute('data-mnn-ct') || ''; renderMyNotes(); if (typeof placeSave === 'function') try { placeSave(); } catch (_){ globalThis.hatiQuiet?.('views/mynotes:load (1)', _);} return; }
     { const open = document.querySelector('.mnn-page .apn-rule-menu:not([hidden])'); if (open && !(e.target.closest && e.target.closest('.apn-rule-w'))) open.hidden = true; }
     const t = e.target && e.target.closest ? e.target.closest('[data-mnn-tab]') : null; if (!t) return;
     e.preventDefault(); _mn.filter = t.getAttribute('data-mnn-tab'); renderMyNotes({ rows: true });
@@ -681,7 +681,7 @@ if (typeof document !== 'undefined' && !document._mnSheetWired){ document._mnShe
     else if (id === 'mn-date'){ _mn.form.date = e.target.value; const say = document.getElementById('mns-say'); if (say) say.textContent = mnSheetSay(_mn.form); }
   });
   document.addEventListener('submit', e => { if (!inSheet(e)) return; e.preventDefault();
-    if (_mn.form && String(_mn.form.body || '').trim()) myNoteSave(); });
+    if (_mn.form && String(_mn.form.body || '').trim()) Promise.resolve(myNoteSave()).catch(err => globalThis.hatiQuiet?.('views/mynotes:load (2)', err)); });
 }
 function myNotesOpen(id){
   _mn.mode = 'view'; _mn.sel = id; _mn.filter = 'all'; _mn.ct = ''; _mn.q = ''; _mn.form = null;
@@ -720,7 +720,7 @@ async function myNoteAct(act){
       openWorkspace(n.contractId);
       const cid = String(n.clauseId || ''); if (!cid) return;
       let k = 0; const go = () => { let hit = null;
-        try { hit = typeof window.igPaperGoClause === 'function' ? window.igPaperGoClause(cid) : null; } catch (_){ hit = null; }
+        try { hit = typeof window.igPaperGoClause === 'function' ? window.igPaperGoClause(cid) : null; } catch (_){ globalThis.hatiQuiet?.('views/mynotes:go', _); hit = null; }
         if (!hit && ++k < 12) setTimeout(go, 250); };
       setTimeout(go, 250); return; }
     renderMyNotes();
@@ -737,7 +737,7 @@ function myNotesWire(){
        ‹ Jambo put his own words in the panel) rather than starting it again */
     if ((el = hit('#mn-new'))){ if (_mn.mode === 'new' && _mn.form){ if (typeof insSelect === 'function') insSelect('mynotes', 'new'); renderMyNotes(); return; } myNotesNew(); return; }
     if ((el = hit('#mn-cancel'))){ _mn.mode = 'view'; _mn.form = null; renderMyNotes(); return; }
-    if ((el = hit('#mn-save'))){ if (!el.disabled) myNoteSave(); return; }
+    if ((el = hit('#mn-save'))){ if (!el.disabled) Promise.resolve(myNoteSave()).catch(err => globalThis.hatiQuiet?.('views/mynotes:myNotesWire (1)', err)); return; }
     if ((el = hit('[data-mn-when]'))){ _mn.form.when = el.getAttribute('data-mn-when'); renderMyNotes(); if (_mn.form.when === 'pick'){ const d = document.getElementById('mn-date'); if (d) d.focus(); } return; }
     if ((el = hit('[data-mn-ct]'))){ _mn.form.contractId = el.getAttribute('data-mn-ct'); _mn.form.listOpen = false; renderMyNotes(); return; }
     if ((el = hit('[data-mn-act="ct-clear"]'))){ _mn.form.contractId = ''; _mn.form.query = ''; _mn.form.listOpen = true; renderMyNotes(); const i = document.getElementById('mn-ct'); if (i) i.focus(); return; }
@@ -746,7 +746,7 @@ function myNotesWire(){
       /* a row's own act (shown on the row under the pointer) acts on ITS note: that row is chosen first */
       const r = el.closest('[data-mn-row]'), rid = r && r.getAttribute('data-mn-row');
       if (rid && String(rid) !== String(_mn.sel)){ _mn.mode = 'view'; _mn.form = null; _mn.sel = rid; _mn.fresh = null; if (typeof insSelect === 'function') insSelect('mynotes', rid); }
-      myNoteAct(el.getAttribute('data-mn-act')); return; }
+      Promise.resolve(myNoteAct(el.getAttribute('data-mn-act'))).catch(err => globalThis.hatiQuiet?.('views/mynotes:myNotesWire (2)', err)); return; }
     if ((el = hit('[data-mn-row]'))){
       if (_mn.mode === 'new' && _mn.form && String(_mn.form.body || '').trim()){ if (typeof toast === 'function') toast(i18t('mn_finish_first'), 'warn'); return; }
       /* the row already chosen, pressed again (a double press): nothing changes, nothing is drawn again (the glitch audit, 24 Oct 2026) */
@@ -781,7 +781,7 @@ function myNotesWire(){
 }
 /* THE RAIL'S COUNT follows the store (mineChanged → here). */
 function paintMyNotesCount(){
-  if (typeof updateSidebarCounts === 'function'){ try{ if (typeof navCountsClear === 'function') navCountsClear(); updateSidebarCounts(); }catch(_){} }
+  if (typeof updateSidebarCounts === 'function'){ try{ if (typeof navCountsClear === 'function') navCountsClear(); updateSidebarCounts(); }catch(_){ globalThis.hatiQuiet?.('views/mynotes:paintMyNotesCount', _);} }
 }
 function myNotesCss(){ return `
   .mn-page{min-height:0}

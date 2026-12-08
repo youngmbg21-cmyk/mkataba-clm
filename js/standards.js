@@ -40,7 +40,7 @@ const STD_DRAFT_SHARE = 0.5;
 
 const _stdLib = () => (typeof clauseLibrary === 'function') ? (clauseLibrary() || []) : [];
 const _stdPb = () => {
-  if (typeof playbook === 'function') { try { return playbook() || {}; } catch (_) { /* no state */ } }
+  if (typeof playbook === 'function') { try { return playbook() || {}; } catch (_) { globalThis.hatiQuiet?.('standards:_stdPb', _); /* no state */ } }
   return (typeof DEFAULT_PLAYBOOK === 'object' && DEFAULT_PLAYBOOK) || {};
 };
 const _stdBase = () => {
@@ -187,7 +187,7 @@ function stdHistoryFor(cl){
     || _stdSame(x.category, cl.category));
   if (!t) return null;
   let mined = null;
-  try { mined = precedentMine(); } catch (_) { return null; }
+  try { mined = precedentMine(); } catch (_) { globalThis.hatiQuiet?.('standards:stdHistoryFor', _); return null; }
   const h = stdHeld(mined && mined[t.key], t);
   return h ? Object.assign({ key: t.key, category: t.category }, h) : null;
 }
@@ -202,7 +202,7 @@ function stdRoundsFor(cl, opts = {}){
   if (!t || !t.num || !t.unit) return null;
   const win = stdWindow(opts.days);
   let mined = null;
-  try { mined = precedentMine({ since: win.from.toISOString() }); } catch (_) { mined = null; }
+  try { mined = precedentMine({ since: win.from.toISOString() }); } catch (_) { globalThis.hatiQuiet?.('standards:stdRoundsFor', _); mined = null; }
   const row = mined && mined[t.key];
   if (!row) return null;
   const rounds = (row.settledRounds || []).slice()
@@ -258,7 +258,7 @@ function stdLearned(opts = {}){
     return null;
   const win = stdWindow(opts.days);
   let mined = null;
-  try { mined = precedentMine({ since: win.from.toISOString() }); } catch (_) { mined = null; }
+  try { mined = precedentMine({ since: win.from.toISOString() }); } catch (_) { globalThis.hatiQuiet?.('standards:stdLearned', _); mined = null; }
   if (!mined) return null;
   const lib = _stdLib();
   const byId = new Map(lib.map(cl => [cl.id, cl]));
@@ -358,7 +358,7 @@ function stdDraftFromSigned(){
     const vals = [];
     for (const c of signed) {
       let v = null;
-      try { v = s.read(c); } catch (_) { v = null; }
+      try { v = s.read(c); } catch (_) { globalThis.hatiQuiet?.('standards:stdDraftFromSigned', _); v = null; }
       if (v == null || v === '' || (s.kind === 'days' && !isFinite(v))) continue;
       vals.push(v);
     }
@@ -504,7 +504,7 @@ function stdRowReading(c){
 function stdBookOf(c){
   const k = c && c.playbook && c.playbook.key;
   if (k) return String(k);
-  try { return (typeof playbookKeyFor === 'function') ? playbookKeyFor(c) : '_default'; } catch (_) { return '_default'; }
+  try { return (typeof playbookKeyFor === 'function') ? playbookKeyFor(c) : '_default'; } catch (_) { globalThis.hatiQuiet?.('standards:stdBookOf', _); return '_default'; }
 }
 /* Every checked contract that departs from one standard, with the verdict
    that says how. Matched by the standard's NAME, which is how the check names
@@ -580,7 +580,7 @@ function stdBookFor(category){
 /* STILL OPEN TO CHANGE: not signed, and no signature given on either side. */
 function stdOpenToChange(c){
   if (!c || c.status === 'Signed') return false;
-  try { if (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) return false; } catch (_) {}
+  try { if (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) return false; } catch (_) { globalThis.hatiQuiet?.('standards:stdOpenToChange', _);}
   return true;
 }
 
@@ -611,7 +611,7 @@ function stdValueFor(label){
   if (!topic || !topic.unit || typeof topic.num !== 'function') return null;
   const cl = _stdLib().find(x => x && ((topic.clause && x.id === topic.clause) || _stdSame(x.category, topic.category)));
   if (!cl || !String(cl.preferred || '').trim()) return null;
-  let n = null; try { n = topic.num(String(cl.preferred)); } catch (_) { n = null; }
+  let n = null; try { n = topic.num(String(cl.preferred)); } catch (_) { globalThis.hatiQuiet?.('standards:stdValueFor', _); n = null; }
   if (n == null || !Number.isFinite(Number(n))) return null;
   return { figure: Number(n), unit: topic.unit, category: String(cl.category || topic.category || ''), clause: String(cl.id || '') };
 }

@@ -44,14 +44,14 @@ function rlpRangeFor(c, topicKey){
     const want=topicKey==='payment'?'paymentDays':topicKey==='liability'?'liabilityMonths':null;
     if(!want) return null;
     return (pb.ranges||[]).find(r=>r.key===want)||null;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('redlineplan:rlpRangeFor', _); return null; }
 }
 function rlpPositionFor(c, category){
   try{
     if(typeof resolvePlaybook!=='function'||typeof playbookKeyFor!=='function') return null;
     const pb=resolvePlaybook(playbookKeyFor(c));
     return (pb.positions||[]).find(p=>p.category===category)||null;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('redlineplan:rlpPositionFor', _); return null; }
 }
 /* ONE CHANGE, ONE RECOMMENDATION, AND THE REASON IT RESTS ON.
    The order below is the order a person reasons in: what standard is this
@@ -110,7 +110,7 @@ function rlpJudge(c, ch){
   return { verdict:'review', topic:topic.key, why:[i18t('rp_why_no_standard')] };
 }
 function rlpPastJudge(c, ch){
-  let p=null; try{ p=(typeof precedentForChange==='function')?precedentForChange(c,ch):null; }catch(_){ p=null; }
+  let p=null; try{ p=(typeof precedentForChange==='function')?precedentForChange(c,ch):null; }catch(_){ globalThis.hatiQuiet?.('redlineplan:rlpPastJudge', _); p=null; }
   if(!p) return null;
   const min=(typeof PRECEDENT_MIN==='number')?PRECEDENT_MIN:3;
   const n=s=>s?(s.theirs.accepted+s.theirs.refused):0;

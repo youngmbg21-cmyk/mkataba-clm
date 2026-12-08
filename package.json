@@ -1,11 +1,12 @@
 {
   "name": "hati-clm",
   "version": "0.2.0",
-  "description": "HaTi \u2014 Contract Lifecycle Management platform for the Kenyan market",
+  "description": "HaTi — Contract Lifecycle Management platform for the Kenyan market",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",
     "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "audit:styles": "node test/chromium/_audit/style-audit.js",
     "audit:detail": "node test/chromium/_audit/detail-audit.js",
     "test": "node --test test/*.test.js audit-tests/*.test.js",
@@ -45,10 +46,12 @@
     "express": "^4.19.0"
   },
   "devDependencies": {
+    "@types/node": "22.20.7",
     "c8": "^12.0.0",
     "eslint": "^9.39.5",
     "jsdom": "^29.1.1",
     "playwright-core": "^1.62.0",
-    "stylelint": "^16.26.1"
+    "stylelint": "^16.26.1",
+    "typescript": "5.9.3"
   }
 }

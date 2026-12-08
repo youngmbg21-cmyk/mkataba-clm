@@ -36,7 +36,7 @@ const _lhT = (k, v) => (typeof i18t === 'function') ? i18t(k, v) : k;
 const _lhTn = (k, n, v) => (typeof i18tn === 'function') ? i18tn(k, n, v) : k;
 const _lhIc = (n, cls) => (typeof icon === 'function') ? icon(n, cls || 'w-3.5 h-3.5') : '';
 /* a count in the market's own grouping, as every list's number is drawn */
-const _lhN = n => { try { return Number(n).toLocaleString((typeof jxLocale === 'function') ? jxLocale() : undefined); } catch (_){ return String(n); } };
+const _lhN = n => { try { return Number(n).toLocaleString((typeof jxLocale === 'function') ? jxLocale() : undefined); } catch (_){ globalThis.hatiQuiet?.('views/listhead:_lhN', _); return String(n); } };
 /* a seat inside an attribute selector */
 const _lhSel = s => String(s == null ? '' : s).replace(/["\\]/g, '\\$&');
 
@@ -381,7 +381,7 @@ function lhFootPut(el, html){
   [...el.attributes].forEach(a => { if (!n.hasAttribute(a.name)) el.removeAttribute(a.name); });
   [...n.attributes].forEach(a => { if (el.getAttribute(a.name) !== a.value) el.setAttribute(a.name, a.value); });
   if (el.innerHTML !== n.innerHTML) el.innerHTML = n.innerHTML;
-  if (had){ const b = el.querySelector('[data-lh-more]'); if (b) try { b.focus({ preventScroll: true }); } catch (_){} }
+  if (had){ const b = el.querySelector('[data-lh-more]'); if (b) try { b.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/listhead:lhFootPut', _);} }
   return true;
 }
 function lhMore(seat){
@@ -425,13 +425,13 @@ function lhAsk(seat, words){
   if (here === 'home' && typeof intelAsk === 'function'){
     if (typeof intel === 'object' && intel && intel.busy) return _lhLater(seat, t, () => !!(intel && intel.busy));
     if (typeof aiGoEmbedded === 'function') aiGoEmbedded('home');
-    intelAsk(t);
+    Promise.resolve(intelAsk(t)).catch(err => globalThis.hatiQuiet?.('views/listhead:lhAsk (1)', err));
     return 'home';
   }
   if (typeof aiAskWords === 'function'){
     if (_lhAiBusy()) return _lhLater(seat, t, _lhAiBusy);
     if (typeof openAI === 'function') openAI();
-    aiAskWords(t);
+    Promise.resolve(aiAskWords(t)).catch(err => globalThis.hatiQuiet?.('views/listhead:lhAsk (2)', err));
     return 'panel';
   }
   return false;
@@ -442,7 +442,7 @@ function lhBoxFocus(seat){
   if (typeof document === 'undefined' || _lhPress === 'touch' || _lhPress === 'pen') return false;
   const inp = document.querySelector(`[data-lh-seat="${_lhSel(seat)}"] input[data-lh-q]`);
   if (!inp) return false;
-  try { inp.focus({ preventScroll: true }); } catch (_){ return false; }
+  try { inp.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/listhead:lhBoxFocus', _); return false; }
   return true;
 }
 
@@ -460,7 +460,7 @@ const LC_PAGES = {};
 let _lcOpen = null;
 const lcKey = seat => 'hati.v1.cols.' + seat;
 function lcState(seat, keys){
-  let v = null; try { v = JSON.parse(localStorage.getItem(lcKey(seat)) || 'null'); } catch (_){ v = null; }
+  let v = null; try { v = JSON.parse(localStorage.getItem(lcKey(seat)) || 'null'); } catch (_){ globalThis.hatiQuiet?.('views/listhead:lcState', _); v = null; }
   const order = (v && Array.isArray(v.order) ? v.order.filter(k => keys.includes(k)) : []);
   keys.forEach(k => { if (!order.includes(k)) order.push(k); });
   const pg = LC_PAGES[seat];
@@ -469,7 +469,7 @@ function lcState(seat, keys){
     : (Array.isArray(def) ? def.filter(k => keys.includes(k)) : []);
   return { order, hidden };
 }
-function lcSave(seat, st){ try { if (st) localStorage.setItem(lcKey(seat), JSON.stringify(st)); else localStorage.removeItem(lcKey(seat)); } catch (_){} }
+function lcSave(seat, st){ try { if (st) localStorage.setItem(lcKey(seat), JSON.stringify(st)); else localStorage.removeItem(lcKey(seat)); } catch (_){ globalThis.hatiQuiet?.('views/listhead:lcSave', _);} }
 function lcShown(seat, keys){ const st = lcState(seat, keys); return st.order.filter(k => !st.hidden.includes(k)); }
 function lcBtnHtml(seat){
   const open = _lcOpen === seat;
@@ -482,7 +482,7 @@ function lcPopHtml(seat){
   /* A COLUMN THAT STEPS ASIDE FOR NOW (pg.off() → { key: why }) is greyed
      with its reason, never a live tick that draws nothing; the reader's own
      choice for it is kept for when it comes back */
-  let off = {}; try { off = (typeof pg.off === 'function' ? pg.off() : null) || {}; } catch (_){ off = {}; }
+  let off = {}; try { off = (typeof pg.off === 'function' ? pg.off() : null) || {}; } catch (_){ globalThis.hatiQuiet?.('views/listhead:lcPopHtml', _); off = {}; }
   return `<div class="lc-pop" role="group" aria-label="${_lhE(_lhT('cu_cols_title'))}" data-lc-pop="${_lhE(seat)}">
     <p class="lc-h">${_lhE(_lhT('cu_cols_title'))}</p>
     ${st.order.map((k, i) => `<div class="lc-row"><label class="lc-l${off[k] ? ' is-off' : ''}"${off[k] ? ` title="${_lhE(off[k])}"` : ''}><input type="checkbox" data-lc-k="${_lhE(k)}"${st.hidden.includes(k) ? '' : ' checked'}${off[k] ? ' disabled' : ''}><span>${_lhE(label(k))}</span></label>
@@ -508,7 +508,7 @@ function lcRepaint(seat, focusSel){
   const pg = LC_PAGES[seat]; if (!pg) return;
   pg.repaint();
   if (_lcOpen === seat) lcPlace(seat);
-  if (focusSel){ const el = document.querySelector(focusSel); if (el) try { el.focus({ preventScroll: true }); } catch (_){} }
+  if (focusSel){ const el = document.querySelector(focusSel); if (el) try { el.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/listhead:lcRepaint', _);} }
 }
 /* THE LIST CARRIES ON AS YOU SCROLL (the drawing's note on Show more): the
    scroller's end draws the next page, as the foot's button does */
@@ -570,7 +570,7 @@ function _lhChange(e){
   const head = sel.closest('[data-lh-seat]'); if (!head) return;
   const pg = _lhPage(head.getAttribute('data-lh-seat')); if (!pg || typeof pg.apply !== 'function') return;
   if (isF){ pg.apply({ [sel.getAttribute('data-lh-f')]: sel.value }); return; }
-  let kv = null; try { kv = JSON.parse(sel.value); } catch (_){ kv = null; }
+  let kv = null; try { kv = JSON.parse(sel.value); } catch (_){ globalThis.hatiQuiet?.('views/listhead:_lhChange', _); kv = null; }
   if (Array.isArray(kv) && kv.length === 2) pg.apply({ [kv[0]]: kv[1] });
 }
 function _lhInput(e){
@@ -611,7 +611,7 @@ if (typeof document !== 'undefined' && document.addEventListener && typeof windo
     if (document.head && !document.getElementById('lc-css')){
       const st = document.createElement('style'); st.id = 'lc-css'; st.textContent = LC_CSS; document.head.appendChild(st);
     }
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/listhead:load', _);}
   /* Columns' presses (as they were in customers.js) */
   document.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null; if (!t) return;
@@ -659,7 +659,7 @@ if (typeof document !== 'undefined' && document.addEventListener && typeof windo
    those same doors, as a person's press would, and says each in one line. Nothing else is pressed: the server keeps
    only presses the page offered (pageActionsClean). */
 const LH_CTRL_MAX = { seats: 3, tabs: 14, filters: 8, opts: 16, saved: 8 };
-function _lhOnScreen(head){ try { return !!head && head.getClientRects().length > 0; } catch (_){ return false; } }
+function _lhOnScreen(head){ try { return !!head && head.getClientRects().length > 0; } catch (_){ globalThis.hatiQuiet?.('views/listhead:_lhOnScreen', _); return false; } }
 function lhControlsNow(){
   if (typeof document === 'undefined' || !document.querySelectorAll) return null;
   const seen = new Set(), seats = [];
@@ -667,10 +667,10 @@ function lhControlsNow(){
     const seat = head.getAttribute('data-lh-seat'); if (!seat || seen.has(seat) || seats.length >= LH_CTRL_MAX.seats || !_lhOnScreen(head)) return;
     const pg = _lhPage(seat); if (!pg) return; seen.add(seat);
     let tabs = [], filters = [], saved = [];
-    try { if (typeof pg.tab === 'function' && typeof pg.tabs === 'function') tabs = (pg.tabs() || []).filter(v => v && v.k != null).slice(0, LH_CTRL_MAX.tabs).map(v => ({ k: String(v.k), label: String(v.label == null ? v.k : v.label) })); } catch (_){ tabs = []; }
+    try { if (typeof pg.tab === 'function' && typeof pg.tabs === 'function') tabs = (pg.tabs() || []).filter(v => v && v.k != null).slice(0, LH_CTRL_MAX.tabs).map(v => ({ k: String(v.k), label: String(v.label == null ? v.k : v.label) })); } catch (_){ globalThis.hatiQuiet?.('views/listhead:lhControlsNow (1)', _); tabs = []; }
     try { if (typeof pg.apply === 'function' && typeof pg.filters === 'function') filters = (pg.filters() || []).filter(f => f && f.k != null && Array.isArray(f.opts)).slice(0, LH_CTRL_MAX.filters)
-      .map(f => ({ k: String(f.k), label: String(f.label || f.k), opts: f.opts.filter(o => Array.isArray(o) && o[0] != null && o[2] !== 0).slice(0, LH_CTRL_MAX.opts).map(o => ({ v: String(o[0]), label: String(o[1] == null ? o[0] : o[1]) })) })).filter(f => f.opts.length); } catch (_){ filters = []; }
-    try { if (typeof pg.useSaved === 'function' && typeof pg.saved === 'function') saved = (pg.saved() || []).filter(x => x && x.id != null).slice(0, LH_CTRL_MAX.saved).map(x => ({ id: String(x.id), label: String(x.label || x.id) })); } catch (_){ saved = []; }
+      .map(f => ({ k: String(f.k), label: String(f.label || f.k), opts: f.opts.filter(o => Array.isArray(o) && o[0] != null && o[2] !== 0).slice(0, LH_CTRL_MAX.opts).map(o => ({ v: String(o[0]), label: String(o[1] == null ? o[0] : o[1]) })) })).filter(f => f.opts.length); } catch (_){ globalThis.hatiQuiet?.('views/listhead:lhControlsNow (2)', _); filters = []; }
+    try { if (typeof pg.useSaved === 'function' && typeof pg.saved === 'function') saved = (pg.saved() || []).filter(x => x && x.id != null).slice(0, LH_CTRL_MAX.saved).map(x => ({ id: String(x.id), label: String(x.label || x.id) })); } catch (_){ globalThis.hatiQuiet?.('views/listhead:lhControlsNow (3)', _); saved = []; }
     const search = typeof pg.setQuery === 'function';
     if (search || tabs.length || filters.length || saved.length) seats.push({ seat, noun: String(pg.noun || seat), search, tabs, filters, saved });
   });
@@ -697,7 +697,7 @@ function lhDrawnHead(seat, noun, attr, boxId){
   const bar = () => (typeof document !== 'undefined' && document.querySelector) ? document.querySelector(`[data-lh-seat="${_lhSel(seat)}"]`) : null;
   const pills = () => { const b = bar(); return b ? Array.from(b.querySelectorAll(`[${attr}]`)) : []; };
   const box = () => (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(boxId) : null;
-  const shown = el => { try { return !!el && el.getClientRects().length > 0; } catch (_){ return false; } };
+  const shown = el => { try { return !!el && el.getClientRects().length > 0; } catch (_){ globalThis.hatiQuiet?.('views/listhead:shown', _); return false; } };
   return lhRegister(seat, {
     noun, drawn: true,
     tabs: () => pills().map(b => {
@@ -746,7 +746,7 @@ function lhControlsRun(actions){
         if (typeof pg.apply === 'function' && typeof pg.filters === 'function'){ const back = {}; (pg.filters() || []).forEach(f => { if (f && _lhApplied(f)) back[f.k] = f.def; }); if (Object.keys(back).length) pg.apply(back); }
         lines.push(_lhT('lh_ai_clear'));
       }
-    } catch (_){ /* a press the page refused says nothing it did not do */ }
+    } catch (_){ globalThis.hatiQuiet?.('views/listhead:lhControlsRun', _); /* a press the page refused says nothing it did not do */ }
     lhHeadSync(a.seat);
   });
   return lines;

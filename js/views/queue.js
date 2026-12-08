@@ -64,7 +64,7 @@ function pipeColumnInner(col, list){
    the Contracts page asks for that; My Queue was not named and keeps its key,
    so the default is the old markup, byte for byte. */
 function pipeBoardHtml(cs, opts){
-  const valOf=arr=>arr.reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0);
+  const valOf=arr=>arr.reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0);
   const groups=PIPE_COLS.map(col=>{ const list=cs.filter(c=>c.status===col.k); return {col, list, val:valOf(list)}; });
 
   const columnsHtml=groups.map(g=>`

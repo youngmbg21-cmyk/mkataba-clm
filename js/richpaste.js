@@ -42,7 +42,7 @@ function _markerKind(text){
 }
 
 /* ---------- style reading ---------- */
-const _style = (el,prop) => { try{ return (el.getAttribute('style')||''); }catch(e){ return ''; } };
+const _style = (el,prop) => { try{ return (el.getAttribute('style')||''); }catch(e){ globalThis.hatiQuiet?.('richpaste:_style', e); return ''; } };
 function _css(el, prop){
   const s=_style(el);
   const re=new RegExp('(?:^|;)\\s*'+prop.replace(/-/g,'\\-')+'\\s*:\\s*([^;]+)','i');
@@ -401,7 +401,7 @@ function richEditor(el, opts={}){
     const k=(e.key||'').toLowerCase();
     if(k!=='b'&&k!=='i'&&k!=='u') return;
     e.preventDefault();
-    try{ document.execCommand({b:'bold',i:'italic',u:'underline'}[k]); }catch(err){}
+    try{ document.execCommand({b:'bold',i:'italic',u:'underline'}[k]); }catch(err){ globalThis.hatiQuiet?.('richpaste:richEditor', err);}
     onChange();
   });
 

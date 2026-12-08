@@ -47,7 +47,7 @@ function ldWaitingFor(id){ return ldChanges().find(c => c && c.state === 'waitin
 function ldMayDecide(ch){ const u = ldMe(); return !!ch && ch.state === 'waiting' && (typeof window.mayDecideStandards === 'function' ? window.mayDecideStandards(u) : ldIsAdmin()) && String(ch.byId) !== String(u && u.id); }
 function ldDay(iso){
   const d = String(iso || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
-  try { return new Date(d + 'T00:00:00').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ return d; }
+  try { return new Date(d + 'T00:00:00').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ globalThis.hatiQuiet?.('views/ladder:ldDay', _); return d; }
 }
 function ldToday(){ return typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10); }
 function ldWho(w){ return i18t('ld_who_' + (STD_WHO.includes(w) ? w : 'team')); }
@@ -85,7 +85,7 @@ function ldBookOnly(lib, pb){
   return [...out.values()];
 }
 function ldTplApproved(c, v){
-  try { return typeof window.sgTplApproval === 'function' && !!window.sgTplApproval(c, v, (state && state.tplApprovals) || []); } catch (_){ return false; }
+  try { return typeof window.sgTplApproval === 'function' && !!window.sgTplApproval(c, v, (state && state.tplApprovals) || []); } catch (_){ globalThis.hatiQuiet?.('views/ladder:ldTplApproved', _); return false; }
 }
 /* SETTLED THE WAY SIGNING READS IT (Deep Check FE16-6): an acceptance given by somebody who may accept it, against the
    words found now (sgDepartureSettled, both hosts' one reading), or a template approval. A stale acceptance (the words
@@ -198,7 +198,7 @@ function ldDepHtml(x, firm){
 let _ldDepMine = null;
 function ldDepKeysMine(){
   if (_ldDepMine) return _ldDepMine;
-  let rows = []; try { rows = typeof window.apnDepRows === 'function' ? window.apnDepRows() : []; } catch (_){ rows = []; }
+  let rows = []; try { rows = typeof window.apnDepRows === 'function' ? window.apnDepRows() : []; } catch (_){ globalThis.hatiQuiet?.('views/ladder:ldDepKeysMine', _); rows = []; }
   _ldDepMine = new Set(rows.map(r => r.key));
   setTimeout(() => { _ldDepMine = null; }, 0);
   return _ldDepMine;
@@ -220,7 +220,7 @@ function ld6Hit(words){ const q = String(_ld.q || '').trim().toLowerCase(); retu
 /* a verdict's words on the paper with their §, read where the paper can be found (pd2QuoteOf), never guessed */
 function ld6SecOf(c, quote){
   if (!c || !quote || typeof window.pd2QuoteOf !== 'function') return '';
-  try { const q = window.pd2QuoteOf(c, [String(quote).slice(0, 60)]); return q && /§|\d/.test(String(q.sec || '')) ? String(q.sec) : ''; } catch (_){ return ''; }
+  try { const q = window.pd2QuoteOf(c, [String(quote).slice(0, 60)]); return q && /§|\d/.test(String(q.sec || '')) ? String(q.sec) : ''; } catch (_){ globalThis.hatiQuiet?.('views/ladder:ld6SecOf', _); return ''; }
 }
 function ld6Ref(c){ return typeof window.contractRef === 'function' ? window.contractRef(c) : c.id; }
 function ld6Party(c){ const p = (typeof window.contractParties === 'function' ? window.contractParties(c) : []).filter(x => x && x.side !== 'ours' && x.name).map(x => x.name); return p[0] || c.counterparty || c.name || c.id; }
@@ -261,7 +261,7 @@ function ld6Short(iso){
   const d = String(iso || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
   if (d === ldToday()) return i18t('ld6_age_today');
   try { const o = { day: 'numeric', month: 'short' }; if (d.slice(0, 4) !== ldToday().slice(0, 4)) o.year = 'numeric';
-    return new Date(d + 'T00:00:00').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : 'en-GB', o); } catch (_){ return d; }
+    return new Date(d + 'T00:00:00').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : 'en-GB', o); } catch (_){ globalThis.hatiQuiet?.('views/ladder:ld6Short', _); return d; }
 }
 /* A POSITION: a soft how-firm badge, "<topic> · v<N>", Write it for me and Edit the position (grey); the name; why it
    matters; the ladder as a timeline of rungs (green ✓ what we ask for, amber numbered fallbacks, black × never accept),
@@ -458,7 +458,7 @@ function renderStandardsPage(){
   if (typeof listCaretPut === 'function') listCaretPut('#ld-q', at);
   ldPaintHead();
   ldPaintPanel(rows, picked);
-  if (typeof window.popupControlsDress === 'function') try { window.popupControlsDress(host.querySelector('.ld-sheet')); } catch (_){}
+  if (typeof window.popupControlsDress === 'function') try { window.popupControlsDress(host.querySelector('.ld-sheet')); } catch (_){ globalThis.hatiQuiet?.('views/ladder:renderStandardsPage', _);}
 }
 /* JAMBO'S PANEL FOLLOWS THE TAB, AS DRAWN (RE-BUILT 21 Nov 2026): no cards, no zero tiles, no small print — each part a
    section under a hairline with its own heading in ink; the buttons stand inside the section they belong to.
@@ -687,7 +687,7 @@ async function ldWithdraw(id){
 }
 /* AFTER A DECISION, the page the reader stands on is drawn again: Approvals' piles, else the Standards page */
 function ldAfterDecide(){
-  if (state.view === 'approvals' && typeof renderApprovalsPage === 'function'){ try { if (typeof updateSidebarCounts === 'function') updateSidebarCounts(); } catch (_){} renderApprovalsPage(); }
+  if (state.view === 'approvals' && typeof renderApprovalsPage === 'function'){ try { if (typeof updateSidebarCounts === 'function') updateSidebarCounts(); } catch (_){ globalThis.hatiQuiet?.('views/ladder:ldAfterDecide', _);} renderApprovalsPage(); }
   else renderStandardsPage();
 }
 /* ONE WAY TO DECIDE A DEPARTURE, from every page that shows one (the Standards page and Approvals' first pile):
@@ -824,12 +824,12 @@ if (typeof document !== 'undefined' && !document._ldWired){
       if (jb.hasAttribute('data-ld-jb-copy')){
         const words = [d.ask, ...d.fallbacks.map(f => f.text), d.never, d.why].filter(Boolean).join('\n\n');
         _ld.moreOpen = null;
-        try { navigator.clipboard.writeText(words).then(() => toast(i18t('sh_nl_copied'), 'ok'), () => toast(i18t('sh_nl_copy_no'), 'warn')); } catch (_){ toast(i18t('sh_nl_copy_no'), 'warn'); }
+        try { navigator.clipboard.writeText(words).then(() => toast(i18t('sh_nl_copied'), 'ok'), () => toast(i18t('sh_nl_copy_no'), 'warn')); } catch (_){ globalThis.hatiQuiet?.('views/ladder:load (1)', _); toast(i18t('sh_nl_copy_no'), 'warn'); }
         if (typeof renderAIFeed === 'function') renderAIFeed(); return;
       }
       _ld.moreOpen = null;
-      if (jb.hasAttribute('data-ld-jb-chip')) ldWrite(i18t('ld_jb_q_' + jb.getAttribute('data-ld-jb-chip')), from);
-      else if (jb.hasAttribute('data-ld-jb-again')) ldWrite(i18t('ld_jb_q_again'), from);
+      if (jb.hasAttribute('data-ld-jb-chip')) Promise.resolve(ldWrite(i18t('ld_jb_q_' + jb.getAttribute('data-ld-jb-chip')), from)).catch(err => globalThis.hatiQuiet?.('views/ladder:load (2)', err));
+      else if (jb.hasAttribute('data-ld-jb-again')) Promise.resolve(ldWrite(i18t('ld_jb_q_again'), from)).catch(err => globalThis.hatiQuiet?.('views/ladder:load (3)', err));
       else if (jb.hasAttribute('data-ld-jb-put')) ldJbPut(i);
       else if (jb.hasAttribute('data-ld-jb-undo')) ldJbUndo(i);
       else { d.gone = true; if (typeof renderAIFeed === 'function') renderAIFeed(); }
@@ -845,26 +845,26 @@ if (typeof document !== 'undefined' && !document._ldWired){
     const rg = t.closest('[data-ld-rung]');
     if (rg){ ev.preventDefault(); const on = !rg.classList.contains('is-open'); rg.classList.toggle('is-open', on); rg.setAttribute('aria-expanded', String(on)); return; }
     const pk = t.closest('[data-ld-peek]');
-    if (pk){ ev.preventDefault(); if (typeof window.apnPeekOpen === 'function') window.apnPeekOpen(pk.getAttribute('data-ld-peek')); return; }
+    if (pk){ ev.preventDefault(); if (typeof window.apnPeekOpen === 'function') Promise.resolve(window.apnPeekOpen(pk.getAttribute('data-ld-peek'))).catch(err => globalThis.hatiQuiet?.('views/ladder:load (4)', err)); return; }
     const b = t.closest('[data-ld-book-clear],[data-ld-pick],[data-ld-mode],[data-ld-new],[data-ld-edit],[data-ld-write],[data-ld-cancel],[data-ld-send],[data-ld-firm],[data-ld-fb-add],[data-ld-fb-x],[data-ld-books],[data-ld-decide],[data-ld-withdraw],[data-ld-goap]');
     if (!b) return;
     if (b.hasAttribute('data-ld-book-clear')){ ldBookSet(null); return; }
     /* the positions and the chips stay on the page while a position is edited (as drawn): leaving the edit by them never
        throws typed words away unasked */
-    if (b.hasAttribute('data-ld-pick')){ const id = b.getAttribute('data-ld-pick'); ldLeaveEdit(() => { _ld.pick = id; _ld.mode = 'ladder'; renderStandardsPage(); }); return; }
-    if (b.hasAttribute('data-ld-mode')){ const m = b.getAttribute('data-ld-mode'); ldLeaveEdit(() => { _ld.mode = _ld.mode === m && m !== 'ladder' ? 'ladder' : m; renderStandardsPage(); }); return; }
+    if (b.hasAttribute('data-ld-pick')){ const id = b.getAttribute('data-ld-pick'); Promise.resolve(ldLeaveEdit(() => { _ld.pick = id; _ld.mode = 'ladder'; renderStandardsPage(); })).catch(err => globalThis.hatiQuiet?.('views/ladder:load (5)', err)); return; }
+    if (b.hasAttribute('data-ld-mode')){ const m = b.getAttribute('data-ld-mode'); Promise.resolve(ldLeaveEdit(() => { _ld.mode = _ld.mode === m && m !== 'ladder' ? 'ladder' : m; renderStandardsPage(); })).catch(err => globalThis.hatiQuiet?.('views/ladder:load (6)', err)); return; }
     if (b.hasAttribute('data-ld-new')){ ldStartEdit(null); return; }
     if (b.hasAttribute('data-ld-edit')){ ldStartEdit(ldPicked()); return; }
-    if (b.hasAttribute('data-ld-write')){ ldWrite(''); return; }
+    if (b.hasAttribute('data-ld-write')){ Promise.resolve(ldWrite('')).catch(err => globalThis.hatiQuiet?.('views/ladder:load (7)', err)); return; }
     if (b.hasAttribute('data-ld-cancel')){ ldCancelEdit(); return; }
-    if (b.hasAttribute('data-ld-send')){ ldSendOpen(); return; }
+    if (b.hasAttribute('data-ld-send')){ Promise.resolve(ldSendOpen()).catch(err => globalThis.hatiQuiet?.('views/ladder:load (8)', err)); return; }
     if (b.hasAttribute('data-ld-firm')){ ldEditRead(); _ld.edit.draft.firm = b.getAttribute('data-ld-firm'); renderStandardsPage(); return; }
     if (b.hasAttribute('data-ld-fb-add')){ ldEditRead(); _ld.edit.draft.fallbacks.push({ text: '', who: _ld.edit.draft.fallbacks.length ? 'legal' : 'team' }); renderStandardsPage();
       const k = _ld.edit.draft.fallbacks.length - 1; document.querySelector(`.ld-edit [data-ld-f="fb:${k}"]`)?.focus(); return; }
     if (b.hasAttribute('data-ld-fb-x')){ ldEditRead(); _ld.edit.draft.fallbacks.splice(+b.getAttribute('data-ld-fb-x'), 1); renderStandardsPage(); return; }
     if (b.hasAttribute('data-ld-books')){ ldBooksOpen(b); return; }
     if (b.hasAttribute('data-ld-decide')){ ldDecideOpen(b.getAttribute('data-ld-decide')); return; }
-    if (b.hasAttribute('data-ld-withdraw')){ ldWithdraw(b.getAttribute('data-ld-withdraw')); return; }
+    if (b.hasAttribute('data-ld-withdraw')){ Promise.resolve(ldWithdraw(b.getAttribute('data-ld-withdraw'))).catch(err => globalThis.hatiQuiet?.('views/ladder:load (9)', err)); return; }
     if (b.hasAttribute('data-ld-goap')){ ldGoApprovals(b.getAttribute('data-ld-goap')); return; }
   });
 }

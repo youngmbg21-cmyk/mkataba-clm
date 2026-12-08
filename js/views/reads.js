@@ -105,7 +105,7 @@ const rdColDefs = () => [
   { k: 'next', label: '', w: '13%' },
 ];
 const rdColKeys = () => { const keys = rdColDefs().map(c => c.k); return typeof lcShown === 'function' ? lcShown(RD_SEAT, keys) : keys; };
-const rdKeep = () => { if (typeof placeSave === 'function'){ try { placeSave(); } catch (_){ /* a convenience */ } } };
+const rdKeep = () => { if (typeof placeSave === 'function'){ try { placeSave(); } catch (_){ globalThis.hatiQuiet?.('views/reads:rdKeep', _); /* a convenience */ } } };
 function rdHeadReg(){
   if (window.LC_PAGES) window.LC_PAGES[RD_SEAT] = { cols: () => rdColDefs().filter(c => c.label).map(c => ({ k: c.k, label: c.label })), repaint: () => renderReads() };
   if (typeof lhRegister !== 'function') return null;
@@ -200,7 +200,7 @@ function rdTableIn(x, tab, yn){
 }
 const rdTableTabs = yn => yn ? [['all', 'rd_tt_all'], ['yes', 'rd_tt_yes'], ['no', 'rd_tt_no']] : [['all', 'rd_tt_all'], ['risk', 'rd_tt_risk'], ['none', 'rd_tt_none']];
 const _rdRef = c => (typeof contractRef === 'function') ? contractRef(c) : c.id;
-const _rdName = c => { let n = ''; try { n = (typeof bsShortName === 'function') ? String(bsShortName(c) || '').trim() : ''; } catch (_){ n = ''; } return n || String(c.name || '').trim() || c.counterparty || _rdRef(c); };
+const _rdName = c => { let n = ''; try { n = (typeof bsShortName === 'function') ? String(bsShortName(c) || '').trim() : ''; } catch (_){ globalThis.hatiQuiet?.('views/reads:_rdName', _); n = ''; } return n || String(c.name || '').trim() || c.counterparty || _rdRef(c); };
 const _rdWord = a => !a ? '' : a.noWording ? _rdT('ac_no_wording') : a.found ? a.answer : _rdT('ac_not_found');
 function rdTableHit(x, q){
   if (!q) return true;
@@ -309,7 +309,7 @@ function rdTablePaint(){
   const was = document.getElementById('rd-scroll'); const top = was ? was.scrollTop : 0;
   card.innerHTML = `${P.head}<div class="ins-scroll rd-wrap scroll-thin" id="rd-scroll">${P.body}</div>${P.foot}`;
   if (top){ const sc = document.getElementById('rd-scroll'); if (sc) sc.scrollTop = top; }
-  if (keep != null){ const q = document.getElementById('rdt-q'); if (q){ q.focus(); try { q.setSelectionRange(keep, keep); } catch (_){ /* not a text box */ } } }
+  if (keep != null){ const q = document.getElementById('rdt-q'); if (q){ q.focus(); try { q.setSelectionRange(keep, keep); } catch (_){ globalThis.hatiQuiet?.('views/reads:rdTablePaint', _); /* not a text box */ } } }
   const page = document.getElementById('rd-page');
   if (page && page.getAttribute('data-ins') === '1') rdTableSidePaint(now);
 }
@@ -317,7 +317,7 @@ async function rdTableLoad(){
   const t = _rd.table; if (!t) return;
   const r = rdFind(t.key); if (!r) return;
   const ids = rdTableIds();
-  if (typeof askColLoad === 'function') await Promise.all(r.askIds.map(k => askColLoad(k, ids).catch(() => false)));
+  if (typeof askColLoad === 'function') await Promise.all(r.askIds.map(k => askColLoad(k, ids).catch((err) => { globalThis.hatiQuiet?.('views/reads:rdTableLoad', err); return false; })));
   if (_rd.table !== t) return;
   t.loaded = true; rdTablePaint();
 }
@@ -326,7 +326,7 @@ function readsTableOpen(key){
   _rd.table = { key, tab: 'all', q: '', cid: null, loaded: false };
   _rd.sel = key; rdKeep();
   if (state.view !== 'reads' && typeof setView === 'function') setView('reads'); else renderReads();
-  rdTableLoad();
+  Promise.resolve(rdTableLoad()).catch(err => globalThis.hatiQuiet?.('views/reads:readsTableOpen', err));
 }
 function readsTableBack(){ _rd.table = null; rdKeep(); renderReads(); }
 const rdFootHtml = list => (list.length && typeof lhFootHtml === 'function') ? lhFootHtml(RD_SEAT, list.length, list.length, 0, { cls: 'ins-foot' }) : '';
@@ -412,11 +412,11 @@ async function rdLoad(force){
     /* every question, kept or not (the folded line's own query), read here and kept here: Discover's fold is the Contracts panel's */
     /* the Contracts panel's own summary (and the packs behind it) is not what Discover draws: it is fetched beside, never
        waited for, so the list is not held up by a second trip (owner, 20 Nov 2026: "discover is still slow to loading") */
-    if (typeof askColSummary === 'function') Promise.resolve(askColSummary()).catch(() => {});
+    if (typeof askColSummary === 'function') Promise.resolve(askColSummary()).catch((err) => { globalThis.hatiQuiet?.('views/reads:rdLoad (1)', err);});
     const [sum] = await Promise.all([api('columns/summary?all=1'), typeof askColReads === 'function' ? askColReads(true) : null]);
     _rd.asks = (sum && sum.asks) || [];
     if (typeof AC !== 'undefined' && AC.asks) _rd.asks.forEach(a => { AC.asks[a.id] = Object.assign(AC.asks[a.id] || {}, a); });
-  } catch (_){ _rd.asks = _rd.asks || []; }
+  } catch (_){ globalThis.hatiQuiet?.('views/reads:rdLoad (2)', _); _rd.asks = _rd.asks || []; }
   _rd.loading = false; _rd.at = Date.now();
   /* WHAT LANDED THE SAME IS NOT DRAWN AGAIN (the flash measure, 13 Nov 2026: Board → Discover drew the whole page a
      second time ~55 ms after arriving, with the very rows it had drawn from what was already known) */
@@ -450,7 +450,7 @@ function dsnWarm(){
   const idle = () => (typeof requestIdleCallback === 'function') ? requestIdleCallback(go, { timeout: 8000 }) : setTimeout(go, 400);
   setTimeout(idle, 3000);
 }
-function rdRowsKey(rows){ try { return JSON.stringify(rows || null); } catch (_){ return String(Math.random()); } }
+function rdRowsKey(rows){ try { return JSON.stringify(rows || null); } catch (_){ globalThis.hatiQuiet?.('views/reads:rdRowsKey', _); return String(Math.random()); } }
 /* A PRESS STAYS WHERE IT WAS PRESSED (owner, 9 Nov 2026), on the list of reads too: a row press draws the page again
    (renderReads), so the list's scroll is put back where it stood — unless the page now shows something else (the list
    became a read's table, or the other way round), which starts at its top */
@@ -465,8 +465,8 @@ function renderReads(o){
 }
 function renderReadsDraw(o){
   const host = document.getElementById('content'); if (!host) return;
-  if (!_rd.rows){ _rd.rows = rdRows(); rdLoad(true); }
-  else if (Date.now() - _rd.at > 60000) rdLoad();
+  if (!_rd.rows){ _rd.rows = rdRows(); Promise.resolve(rdLoad(true)).catch(err => globalThis.hatiQuiet?.('views/reads:renderReadsDraw (1)', err)); }
+  else if (Date.now() - _rd.at > 60000) Promise.resolve(rdLoad()).catch(err => globalThis.hatiQuiet?.('views/reads:renderReadsDraw (2)', err));
   const wide = typeof window.insFits === 'function' && insFits() && typeof window.insPaintPanel === 'function';
   const list = readsShown();
   if (_rdBack){ if (list.some(r => r.key === _rdBack)){ _rd.sel = _rdBack; if (typeof insSelect === 'function') insSelect(RD_SEAT, _rdBack); } if (_rd.rows && _rd.rows.length) _rdBack = null; }
@@ -493,9 +493,9 @@ function renderReadsDraw(o){
     const tb = host.querySelector('.rd-t tbody'); if (tb) tb.setAttribute('data-ins-on', '1');
     rdSidePaint(true);
   }
-  if (tr && !_rd.table.loaded) rdTableLoad();
+  if (tr && !_rd.table.loaded) Promise.resolve(rdTableLoad()).catch(err => globalThis.hatiQuiet?.('views/reads:renderReadsDraw (3)', err));
   if (typeof lcPlace === 'function') lcPlace(RD_SEAT);
-  if (keep && document.getElementById(keep)){ const el = document.getElementById(keep); el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch (_){ /* not a text box */ } }
+  if (keep && document.getElementById(keep)){ const el = document.getElementById(keep); el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch (_){ globalThis.hatiQuiet?.('views/reads:renderReadsDraw (4)', _); /* not a text box */ } }
   readsWire();
   if (typeof setActiveNav === 'function') setActiveNav('reads');
   if (typeof insWatchWidth === 'function') insWatchWidth();
@@ -535,7 +535,7 @@ function rdnAnswers(askId){
       Promise.resolve().then(() => {
         const ks = _rdnQueue; _rdnQueue = null;
         const ids = (state.contracts || []).filter(c => c && !c.archived && !c._codeNamed).map(c => String(c.id));
-        return Promise.resolve(ids.length ? window.askColLoadMany(ks, ids) : false).catch(() => false).then(() => {
+        return Promise.resolve(ids.length ? window.askColLoadMany(ks, ids) : false).catch((err) => { globalThis.hatiQuiet?.('views/reads:rdnAnswers (1)', err); return false; }).then(() => {
           let again = 0;
           ks.forEach(k => {
             _rdnLoading.delete(k);
@@ -551,7 +551,7 @@ function rdnAnswers(askId){
           /* asked again a little later (the contracts may still be on their way); the redraw asks for what is missing */
           if (again) setTimeout(rdnRedrawIfHere, RDN_WAIT_MS * again);
         });
-      });
+      }).catch(err => globalThis.hatiQuiet?.('views/reads:rdnAnswers (2)', err));
     }
     _rdnQueue.push(String(askId));
   }
@@ -607,7 +607,7 @@ function dscTextOf(cid){
   if (!c){ _dsc.text.set(k, ''); return ''; }
   _dsc.text.set(k, null);
   const read = () => dscPlain(c);
-  Promise.resolve((typeof ensureFull === 'function') ? ensureFull(c) : null).catch(() => {}).then(() => { _dsc.text.set(k, read()); discoverLive(true); });
+  Promise.resolve((typeof ensureFull === 'function') ? ensureFull(c) : null).catch((err) => { globalThis.hatiQuiet?.('views/reads:dscTextOf', err);}).then(() => { _dsc.text.set(k, read()); discoverLive(true); }).catch(err => globalThis.hatiQuiet?.('views/reads:dscTextOf (chain)', err));
   return null;
 }
 /* the wording with its paragraphs kept (contractPlainText runs them together): an upload's read text as it was read,
@@ -621,7 +621,7 @@ function dscPlain(c){
     host.querySelectorAll('p,div,li,h1,h2,h3,h4,h5,h6,tr,section,article,blockquote').forEach(el => el.insertAdjacentText('afterend', '\n'));
     host.querySelectorAll('br').forEach(el => el.replaceWith(document.createTextNode('\n')));
     return host.textContent || '';
-  } catch (_){ return ''; }
+  } catch (_){ globalThis.hatiQuiet?.('views/reads:dscPlain', _); return ''; }
 }
 /* THE QUOTE IN ITS PLACE: its own paragraph (the words before and after it there), and the paragraph on each side */
 /* ONE FINDER for a quote in the wording (dscSlice's one paper and dscPaperAllHtml's many places agree): the
@@ -778,7 +778,7 @@ function dsnFixAlts(f){
 function dsnFixSet(q){
   const f = (typeof askColReword === 'function') ? askColReword(q) : { hit: '', alts: [], general: true };
   _dsc.fix = { yours: String(q || '').trim(), hit: f.hit || '', general: !!f.general, used: null }; _dsc.fix.alts = dsnFixAlts(f);
-  try { if (typeof jlFolded === 'function' && jlFolded() && typeof jlFoldSet === 'function') jlFoldSet(false); } catch (_){}
+  try { if (typeof jlFolded === 'function' && jlFolded() && typeof jlFoldSet === 'function') jlFoldSet(false); } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnFixSet', _);}
   dscSay(dsnFixSayWords());
 }
 function dsnFixSayWords(){ const f = _dsc.fix; return f ? (f.general ? _rdT('dsn_fix_say_g') : _rdTn('dsn_fix_say', f.alts.length)) : ''; }
@@ -1109,7 +1109,7 @@ function dsnDay(at){
   const d = new Date(at || ''); if (!Number.isFinite(d.getTime())) return '';
   const iso = x => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
   if (iso(d) === iso(new Date())) return _rdT('dsn_today');
-  try { return d.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short' }); } catch (_){ return String(at).slice(0, 10); }
+  try { return d.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short' }); } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnDay', _); return String(at).slice(0, 10); }
 }
 /* where a read was asked, short: the first folder and "+N" (the whole list in its title) */
 function dsnWhereShort(r){
@@ -1186,7 +1186,7 @@ function dsnPlan(ids){
     const same = !_dsc.askId && _dsc.q && A && A.asks ? Object.values(A.asks).find(x => x && key(x.question) === key(_dsc.q)) : null;
     const askIds = _dsc.pack ? ((typeof askColPackAskIds === 'function') ? askColPackAskIds(_dsc.pack) : []) : (_dsc.askId ? [_dsc.askId] : same ? [same.id] : []);
     if (askIds.length && typeof askColUnread === 'function') unread = askColUnread(askIds, ids).length;
-  } catch (_){ unread = ids.length; }
+  } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnPlan', _); unread = ids.length; }
   return { size, unread, pick: Math.min(size, unread) };
 }
 /* THE PACKS, EACH ITS OWN CHIP (P-42 review, 22 Nov 2026, as drawn: "Due diligence · 5 ▾ · Renewals · 3 · Liability · 2"):
@@ -1235,7 +1235,7 @@ function dsnNewHtml(){
   /* P-42 review: Where on one line — its word, the folder chosen, + Status, + Party — and how many a press reads at the right */
   const filters = `<div class="apn-bar dsn-bar dsn-wbar"><span class="dsn-wl">${_rdE(_rdT('dsn_step_where'))}</span>${dsnFolderChip(F)}${dsnFChip('status', _rdT('dsn_f_status'), [['signed', _rdT('dsn_f_signed')], ['open', _rdT('dsn_f_open')]], _dsn.status === 'all' ? '' : _dsn.status)}${dsnFChip('party', _rdT('dsn_f_party'), parties.map(x => [x, x]), _dsn.party)}<span class="apn-sp"></span>${dsnSizeHtml()}</div>`;
   const ck = on => `<span class="dsn-ck${on ? ' is-on' : ''}" aria-hidden="true">${on ? '✓' : ''}</span>`;
-  const need = cs => cs.filter(c => { try { return (typeof needsYouOf === 'function' ? needsYouOf(c) : []).length > 0; } catch (_){ return false; } }).length;
+  const need = cs => cs.filter(c => { try { return (typeof needsYouOf === 'function' ? needsYouOf(c) : []).length > 0; } catch (_){ globalThis.hatiQuiet?.('views/reads:need', _); return false; } }).length;
   const line = (key, name, cs) => { const on = key === 'all' ? _dsn.pick.has('all') : _dsn.pick.has(key), T = dsnTeamRead(cs), nd = need(cs);
     const w = T.top ? `${T.top.name.charAt(0).toLowerCase()}${T.top.name.slice(1)} · ${_rdT('rdn_of', { k: T.top.k, n: T.n })}` : _rdT('dsn_nothing_asked');
     return `<tr class="dsn-row${on ? ' is-sel' : ''}" data-dsn-pick="${_rdE(key)}" tabindex="0" role="checkbox" aria-checked="${on}"><td>${ck(on)}</td><td><div class="cun-name">${_rdE(name)}</div></td><td class="rdn-c">${cs.length}</td><td>${nd ? dsnBadge('amber', _rdTn('dsn_need_n', nd)) : ''}</td>
@@ -1282,15 +1282,15 @@ const DSN_STD_Q = {
   'stamp duty': ['Has stamp duty been assessed and paid?', 'Stamp duty'],
 };
 function dsnStdQuestions(){
-  let pb = {}; try { pb = (typeof playbook === 'function' ? playbook() : null) || (typeof DEFAULT_PLAYBOOK === 'object' ? DEFAULT_PLAYBOOK : {}) || {}; } catch (_){ pb = {}; }
+  let pb = {}; try { pb = (typeof playbook === 'function' ? playbook() : null) || (typeof DEFAULT_PLAYBOOK === 'object' ? DEFAULT_PLAYBOOK : {}) || {}; } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnStdQuestions (1)', _); pb = {}; }
   const seen = new Set(), groups = [];
   for (const k of Object.keys(pb)){
     const book = pb[k] || {}, items = [];
-    let pos = [], rng = []; try { pos = book.positions || []; rng = book.ranges || []; } catch (_){ pos = []; rng = []; }
+    let pos = [], rng = []; try { pos = book.positions || []; rng = book.ranges || []; } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnStdQuestions (2)', _); pos = []; rng = []; }
     const add = (cat, std) => { const c = String(cat || '').trim(); if (!c) return;
       const m = DSN_STD_Q[c.toLowerCase()], question = m ? m[0] : `What does this contract say about ${c.toLowerCase()}?`, key = _dsnPkKey(question);
       if (seen.has(key)) return; seen.add(key); items.push({ question, name: (m ? m[1] : c).slice(0, 40), std: (c + ' · ' + std).slice(0, 80), key }); };
-    pos.forEach(x => { let note = ''; try { note = x.note || ''; } catch (_){ note = ''; } add(x.category, note || _rdT('std_' + (x.pos || 'preferred'))); });
+    pos.forEach(x => { let note = ''; try { note = x.note || ''; } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnStdQuestions (3)', _); note = ''; } add(x.category, note || _rdT('std_' + (x.pos || 'preferred'))); });
     rng.forEach(x => add(x.label, x.note || (x.op + ' ' + x.value)));
     if (items.length) groups.push({ label: String(book.label || k), items });
   }
@@ -1299,10 +1299,10 @@ function dsnStdQuestions(){
 const _dsnPacks = () => { const A = _dscAC(); return (A && A.packs) || []; };
 function dsnPackCur(){
   const P = _dsnPacks(); let id = '';
-  try { id = localStorage.getItem(DSN_PACK_KEY) || ''; } catch (_){ id = ''; }
+  try { id = localStorage.getItem(DSN_PACK_KEY) || ''; } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnPackCur', _); id = ''; }
   return P.find(p => p.id === id) || P.find(p => p.builtin) || P[0] || null;
 }
-const dsnPackCurSet = id => { try { localStorage.setItem(DSN_PACK_KEY, id || ''); } catch (_){ /* this browser keeps nothing */ } };
+const dsnPackCurSet = id => { try { localStorage.setItem(DSN_PACK_KEY, id || ''); } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnPackCurSet', _); /* this browser keeps nothing */ } };
 const dsnPackMay = p => { const u = typeof currentUser === 'function' ? currentUser() : null; if (!u || !_dscMay()) return false;
   return u.role === 'admin' || (!p.builtin && String(p.by || '') === String(u.id)); };
 /* the builder's state: what is ticked (by its words), the name, the line being typed, a refusal said in place */
@@ -1348,7 +1348,7 @@ async function dsnPackDelete(p, o){
   const A = _dscAC(); if (A) A.packs = (A.packs || []).filter(x => x.id !== p.id);
   if (_dsc.pack && _dsc.pack.id === p.id) _dsc.pack = null;
   /* the pack in the row gone: the one most recently built takes its place, else the built-in one */
-  const cur = (() => { try { return localStorage.getItem(DSN_PACK_KEY); } catch (_){ return ''; } })();
+  const cur = (() => { try { return localStorage.getItem(DSN_PACK_KEY); } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnPackDelete', _); return ''; } })();
   if (cur === p.id){ const next = _dsnPacks().filter(x => !x.builtin).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0]; dsnPackCurSet(next ? next.id : ''); }
   if (!(o && o.quiet)) toast(_rdT('dsn_pk_deleted', { name: p.name }), 'ok', { action: { label: _rdT('dsn_pk_undo'), onClick: () => dsnPackRestore(p) } });
   renderReads();
@@ -1556,7 +1556,7 @@ function dsnResultsShown(r){
 function dsnLadderFor(askId){
   const ask = (typeof AC !== 'undefined' && AC.asks) ? AC.asks[askId] : null; if (!ask) return null;
   const words = (String(ask.name || '') + ' ' + String(ask.question || '')).toLowerCase(), qk = _dsnPkKey(ask.question);
-  let lib = []; try { lib = (typeof clauseLibrary === 'function' ? clauseLibrary() : []) || []; } catch (_){ lib = []; }
+  let lib = []; try { lib = (typeof clauseLibrary === 'function' ? clauseLibrary() : []) || []; } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnLadderFor', _); lib = []; }
   const byQ = lib.find(cl => { const m = DSN_STD_Q[String(cl.category || '').toLowerCase()]; return m && _dsnPkKey(m[0]) === qk; });
   const byTopic = byQ || lib.find(cl => { const k = String(cl.category || '').trim().toLowerCase(); return k.length > 3 && words.includes(k); });
   const L = byTopic && typeof stdLadderOf === 'function' ? stdLadderOf(byTopic) : null;
@@ -1765,7 +1765,7 @@ async function dsnAsk(more){
   _dsc.say = ''; _dsc.fix = null; _dsc.liveCid = null; _dsc.liveAt = 0; _dsc.starting = true; _dsn.done = null; _dsn.screen = 'reading';
   renderReads({ top: true });
   let got = null;
-  try { const pr = askColAskHere(o); setTimeout(() => { _dsc.starting = false; }, 0); got = await pr; } catch (_){ got = null; }
+  try { const pr = askColAskHere(o); setTimeout(() => { _dsc.starting = false; }, 0); got = await pr; } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnAsk (1)', _); got = null; }
   _dsc.starting = false;
   if (got && (got.short || got.portfolio || got.none)){
     _dsn.screen = more ? 'results' : 'new';
@@ -1783,7 +1783,7 @@ async function dsnAsk(more){
   await rdLoad(true);
   if (dsnEndsOnResults()) return;
   renderReads();
-  dsnWaitForRun();
+  Promise.resolve(dsnWaitForRun()).catch(err => globalThis.hatiQuiet?.('views/reads:dsnAsk (2)', err));
 }
 /* A STOPPED READ'S RECORD IS WRITTEN ONCE THE FEW STILL WITH JAMBO FINISH: the screen asks again, bounded, until it stands,
    so its panel (the ring, the bars) and Ask another come without a refresh */
@@ -1813,7 +1813,7 @@ async function dsnCarry(){
   const D = _dsn.done || {};
   _dsc.liveCid = null; _dsc.liveAt = 0; _dsn.screen = 'reading';
   const pr = askColCarryOn(); renderReads({ top: true });
-  let got = null; try { got = await pr; } catch (_){ got = null; }
+  let got = null; try { got = await pr; } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnCarry', _); got = null; }
   if (got){ const left = (got.left || []).length, n = D.n || ((got.done || 0) + left);
     _dsn.done = Object.assign({}, D, { k: Math.max(0, n - left), n, stopped: !!(got.stopped || (got.err && left)) }); }
   _rd.loading = false;
@@ -1854,12 +1854,12 @@ async function dsnCancelGo(how){
       /* what this read wrote leaves this browser too, so the next read reads those contracts again */
       const askIds = (r && r.askIds) || [], ids = (r && r.ids) || [];
       if (A) askIds.forEach(a => { const m = A.ans[a]; if (m) ids.forEach(id => { delete m[id]; }); });
-      ((out && out.asks) || []).forEach(a => { if (typeof askColDrop === 'function') try { askColDrop(a); } catch (_){} if (A){ delete A.ans[a]; delete A.asked[a]; delete A.asks[a]; } });
+      ((out && out.asks) || []).forEach(a => { if (typeof askColDrop === 'function') try { askColDrop(a); } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnCancelGo (1)', _);} if (A){ delete A.ans[a]; delete A.asked[a]; delete A.asks[a]; } });
       _dsn.run = null; _dsn.sel = null;
       toast(_rdT('dsn_cancel_dropped'), 'ok');
     } catch (e){ toast((e && e.message) || _rdT('dsn_cancel_fail'), 'err'); }
   } else toast(_rdT('dsn_cancel_kept'), 'ok');
-  if (typeof askColSummary === 'function') try { await askColSummary(true); } catch (_){}
+  if (typeof askColSummary === 'function') try { await askColSummary(true); } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnCancelGo (2)', _);}
   _rd.loading = false;
   await rdLoad(true);
   dsnGo('list', { cid: null, tab: 'all', q: '' });
@@ -1879,14 +1879,14 @@ function dsnAskFromList(){
   _dsc.q = q; _dsc.askId = null; _dsc.pack = null; _dsc.fix = null; _dsc.say = ''; _dsn.ask = '';
   _dsn.pick = new Set(['all']); _dsn.status = 'all'; _dsn.party = '';
   dsnGo('new');
-  setTimeout(() => { const box = document.getElementById('dsc-q'); if (box){ box.focus(); try { box.setSelectionRange(box.value.length, box.value.length); } catch (_){ /* not a text box */ } } }, 0);
+  setTimeout(() => { const box = document.getElementById('dsc-q'); if (box){ box.focus(); try { box.setSelectionRange(box.value.length, box.value.length); } catch (_){ globalThis.hatiQuiet?.('views/reads:dsnAskFromList', _); /* not a text box */ } } }, 0);
 }
 /* THROW AWAY THIS READ, from its results (P-42): the same throw-away the Cancel read dialog has (dsnCancelGo('drop')):
    only this read; answers kept elsewhere stay. It asks first, since the server keeps no copy to undo from. */
 async function dsnThrowAway(){
   if (!_dsn.run || !_dscMay()) return;
   const yes = (typeof confirmDialog === 'function') ? await confirmDialog({ title: _rdT('dsn_throw_t'), message: _rdT('dsn_throw_body'), confirmLabel: _rdT('dsn_cancel_drop'), danger: true }) : true;
-  if (yes) dsnCancelGo('drop');
+  if (yes) Promise.resolve(dsnCancelGo('drop')).catch(err => globalThis.hatiQuiet?.('views/reads:dsnThrowAway', err));
 }
 /* Jambo's "read the next" on Discover only FILLS New read with that question (a chip never reads on its own) */
 function dsnFill(r){
@@ -1906,7 +1906,7 @@ function dsnGo(screen, o){
 }
 if (typeof document !== 'undefined' && !document._dsnCxWired){ document._dsnCxWired = true;
   document.addEventListener('click', e => { const el = e.target && e.target.closest ? e.target.closest('[data-dsn-cx]') : null; if (!el) return;
-    e.preventDefault(); e.stopPropagation(); dsnCancelGo(el.getAttribute('data-dsn-cx')); }, true);
+    e.preventDefault(); e.stopPropagation(); Promise.resolve(dsnCancelGo(el.getAttribute('data-dsn-cx'))).catch(err => globalThis.hatiQuiet?.('views/reads:load (1)', err)); }, true);
 }
 if (typeof document !== 'undefined' && !document._dsnWired){ document._dsnWired = true;
   const stop = e => { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); };
@@ -1931,20 +1931,20 @@ if (typeof document !== 'undefined' && !document._dsnWired){ document._dsnWired 
     if (t.closest('[data-dsn-askgo]')){ stop(e); dsnAskFromList(); return; }
     if (t.closest('[data-dsn-stop]')){ stop(e); if (typeof askColStop === 'function') askColStop(); return; }
     if (t.closest('[data-dsn-filed]')){ stop(e); _dsn.filedAll = !_dsn.filedAll; renderReads(); return; }
-    if (t.closest('[data-dsn-throw]')){ stop(e); dsnThrowAway(); return; }
+    if (t.closest('[data-dsn-throw]')){ stop(e); Promise.resolve(dsnThrowAway()).catch(err => globalThis.hatiQuiet?.('views/reads:load (2)', err)); return; }
     if ((el = t.closest('[data-dsn-again]'))){ stop(e); const r = dsnRun(el.getAttribute('data-dsn-again'));
       if (r) dsnFill({ pack: r.packId ? { id: r.packId } : null, askIds: r.askIds, q: dsnRunQuestion(r) });
       else if (_dsn.done && _dsn.done.askId) dsnFill({ pack: null, askIds: [_dsn.done.askId], q: '' }); return; }
-    if ((el = t.closest('[data-dsn-keepq]'))){ stop(e); if (typeof askColKeep === 'function') Promise.resolve(askColKeep(el.getAttribute('data-dsn-keepq'), el.getAttribute('data-on') === '1')).catch(() => {}).then(() => rdLoad(true)); return; }
+    if ((el = t.closest('[data-dsn-keepq]'))){ stop(e); if (typeof askColKeep === 'function') Promise.resolve(askColKeep(el.getAttribute('data-dsn-keepq'), el.getAttribute('data-on') === '1')).catch((err) => { globalThis.hatiQuiet?.('views/reads:load (3)', err);}).then(() => rdLoad(true)).catch(err => globalThis.hatiQuiet?.('views/reads:load (chain) (1)', err)); return; }
     if (t.closest('#dsn-new, [data-dsn-new]')){ stop(e); _dsc.q = ''; _dsc.askId = null; _dsc.pack = null; _dsc.fix = null; _dsc.say = ''; dsnGo('new'); setTimeout(() => { const q = document.getElementById('dsc-q'); if (q) q.focus(); }, 0); return; }
     if (t.closest('[data-dsn-back]')){ stop(e); dsnGo('list', { cid: null, tab: 'all', q: '' }); return; }
-    if (t.closest('#dsc-go')){ stop(e); dsnAsk(); return; }
+    if (t.closest('#dsc-go')){ stop(e); Promise.resolve(dsnAsk()).catch(err => globalThis.hatiQuiet?.('views/reads:load (4)', err)); return; }
     if ((el = t.closest('[data-dsn-fix-use]'))){ stop(e); dsnFixUse(Number(el.getAttribute('data-dsn-fix-use'))); return; }
     if (t.closest('[data-dsn-fix-back]')){ stop(e); dsnFixBack(); return; }
     if (t.closest('[data-dsn-fix-count]')){ stop(e); const f = _dsc.fix; if (f && typeof jlAsk === 'function') jlAsk(f.yours); return; }
     if (t.closest('[data-dsn-results]')){ stop(e); dsnGo(_dsn.run ? 'results' : 'list', { cid: null, tab: 'all', q: '' }); return; }
     if ((el = t.closest('[data-dsn-open]'))){ stop(e); dsnGo('results', { run: el.getAttribute('data-dsn-open'), cid: null, tab: 'all', q: '' }); return; }
-    if ((el = t.closest('[data-dsn-more]'))){ stop(e); dsnAsk(el.getAttribute('data-dsn-more')); return; }
+    if ((el = t.closest('[data-dsn-more]'))){ stop(e); Promise.resolve(dsnAsk(el.getAttribute('data-dsn-more'))).catch(err => globalThis.hatiQuiet?.('views/reads:load (5)', err)); return; }
     if ((el = t.closest('[data-dsn-refetch]'))){ stop(e); rdnRetry(String(el.getAttribute('data-dsn-refetch') || '').split(',').filter(Boolean)); return; }
     if ((el = t.closest('[data-dsn-run]'))){ stop(e); const id = el.getAttribute('data-dsn-run');
       /* A PRESS CHOOSES, A SECOND OPENS (the list inspector's rule): the read chosen for you on arrival is not yet yours,
@@ -1961,18 +1961,18 @@ if (typeof document !== 'undefined' && !document._dsnWired){ document._dsnWired 
     if ((el = t.closest('[data-dsn-tab]'))){ stop(e); _dsn.tab = el.getAttribute('data-dsn-tab'); _dsn.cid = null; _dsn.amenu = null; renderReads(); return; }
     if ((el = t.closest('[data-dsn-clause]'))){ stop(e); const r = dsnRun(_dsn.run); if (r) dscLand(r.askIds[0], el.getAttribute('data-dsn-clause'), false); return; }
     if ((el = t.closest('[data-dsn-ck]'))){ stop(e); const r = dsnRun(_dsn.run);
-      if (r && !el.disabled && typeof askColCheck === 'function') Promise.resolve(askColCheck(r.askIds[0], el.getAttribute('data-dsn-ck'))).catch(() => {}).then(() => renderReads()); return; }
+      if (r && !el.disabled && typeof askColCheck === 'function') Promise.resolve(askColCheck(r.askIds[0], el.getAttribute('data-dsn-ck'))).catch((err) => { globalThis.hatiQuiet?.('views/reads:load (6)', err);}).then(() => renderReads()).catch(err => globalThis.hatiQuiet?.('views/reads:load (chain) (2)', err)); return; }
     if ((el = t.closest('[data-dsn-row]'))){ stop(e); const id = el.getAttribute('data-dsn-row');
       /* an answer pressed lands on its own place on the paper; the row elsewhere shows them all from the top */
       const q = t.closest('[data-dsn-q]'), f = q ? q.getAttribute('data-dsn-q') : null;
       if (_dsn.cid !== id || (_dsn.focusAsk || null) !== f){ _dsn.cid = id; _dsn.focusAsk = f; renderReads(); } return; }
     if (t.closest('[data-dsn-xlsx]')){ stop(e); dsnExportShut(); const r = dsnRun(_dsn.run), S = r && dsnResultsShown(r); if (S && typeof askColXlsx === 'function') askColXlsx(r.askIds, S.list.map(x => x.id), r.packId ? dsnRunName(r) : (dsnRunQuestion(r) || dsnRunName(r))); return; }
-    if (t.closest('[data-dsn-copy]')){ stop(e); dsnExportShut(); const r = dsnRun(_dsn.run), S = r && dsnResultsShown(r); if (S && typeof askColCopyMany === 'function') askColCopyMany(r.askIds, S.list.map(x => x.id)); return; }
+    if (t.closest('[data-dsn-copy]')){ stop(e); dsnExportShut(); const r = dsnRun(_dsn.run), S = r && dsnResultsShown(r); if (S && typeof askColCopyMany === 'function') Promise.resolve(askColCopyMany(r.askIds, S.list.map(x => x.id))).catch(err => globalThis.hatiQuiet?.('views/reads:load (7)', err)); return; }
     /* Delete question asks first (askColDelete's own confirm) and cannot be undone; the list of reads is read again after */
     if ((el = t.closest('[data-dsn-del]'))){ stop(e); const r = dsnRun(el.getAttribute('data-dsn-del'));
-      if (r && typeof askColDelete === 'function') Promise.resolve(askColDelete(r.askIds[0])).catch(() => {}).then(() => { _dsn.sel = null; rdLoad(true); }); return; }
+      if (r && typeof askColDelete === 'function') Promise.resolve(askColDelete(r.askIds[0])).catch((err) => { globalThis.hatiQuiet?.('views/reads:load (8)', err);}).then(() => { _dsn.sel = null; Promise.resolve(rdLoad(true)).catch(err => globalThis.hatiQuiet?.('views/reads:load (9)', err)); }).catch(err => globalThis.hatiQuiet?.('views/reads:load (chain) (3)', err)); return; }
     if ((el = t.closest('[data-dsn-keep]'))){ stop(e); const r = dsnRun(_dsn.sel);
-      if (r && typeof askColKeep === 'function') Promise.resolve(askColKeep(r.askIds[0], el.getAttribute('data-dsn-keep') === '1')).catch(() => {}).then(() => rdLoad(true)); return; }
+      if (r && typeof askColKeep === 'function') Promise.resolve(askColKeep(r.askIds[0], el.getAttribute('data-dsn-keep') === '1')).catch((err) => { globalThis.hatiQuiet?.('views/reads:load (10)', err);}).then(() => rdLoad(true)).catch(err => globalThis.hatiQuiet?.('views/reads:load (chain) (4)', err)); return; }
   }, true);
   document.addEventListener('change', e => {
     const s = e.target && e.target.closest ? e.target.closest('#rd-page.dsn-page select[data-dsn-f]') : null; if (!s) return;
@@ -1998,7 +1998,7 @@ if (typeof document !== 'undefined' && !document._dsnWired){ document._dsnWired 
   document.addEventListener('input', e => { if (e.target && e.target.id === 'dsn-q' && state.view === 'reads'){ _dsn.q = e.target.value; _dsn.cid = null; renderReads(); } });
   document.addEventListener('keydown', e => {
     if (typeof state === 'undefined' || state.view !== 'reads' || !e.target || !e.target.closest || !document.querySelector('#rd-page.dsn-page')) return;
-    if (e.target.id === 'dsc-q' && e.key === 'Enter' && !e.isComposing){ stop(e); dsnAsk(); return; }
+    if (e.target.id === 'dsc-q' && e.key === 'Enter' && !e.isComposing){ stop(e); Promise.resolve(dsnAsk()).catch(err => globalThis.hatiQuiet?.('views/reads:load (11)', err)); return; }
     const row = e.target.closest('#rd-page [data-dsn-run], #rd-page [data-dsn-row], #rd-page [data-dsn-pick]');
     if (row && e.target === row && (e.key === 'Enter' || e.key === ' ')){ stop(e); row.click(); return; }
     if (row && e.target === row && (e.key === 'ArrowDown' || e.key === 'ArrowUp')){ stop(e);
@@ -2033,8 +2033,8 @@ if (typeof document !== 'undefined' && !document._rdnWired){ document._rdnWired 
       renderReads(); setTimeout(() => { const n = document.getElementById('dsn-pk-name'); if (n && typeof fieldFocus === 'function') fieldFocus(n); else if (n) n.focus(); }, 0); return; }
     if (t.closest('[data-dsn-pkcancel]')){ _dsnStop(e); _dsn.pk = null; renderReads(); return; }
     if ((el = t.closest('[data-dsn-pkedit]'))){ _dsnStop(e); dsnPackStart(_dsnPacks().find(x => x.id === el.getAttribute('data-dsn-pkedit'))); renderReads(); return; }
-    if ((el = t.closest('[data-dsn-pkdel]'))){ _dsnStop(e); dsnPackDelete(_dsnPacks().find(x => x.id === el.getAttribute('data-dsn-pkdel'))); return; }
-    if (t.closest('[data-dsn-pksave]')){ _dsnStop(e); dsnPackSave(); return; }
+    if ((el = t.closest('[data-dsn-pkdel]'))){ _dsnStop(e); Promise.resolve(dsnPackDelete(_dsnPacks().find(x => x.id === el.getAttribute('data-dsn-pkdel')))).catch(err => globalThis.hatiQuiet?.('views/reads:load (12)', err)); return; }
+    if (t.closest('[data-dsn-pksave]')){ _dsnStop(e); Promise.resolve(dsnPackSave()).catch(err => globalThis.hatiQuiet?.('views/reads:load (13)', err)); return; }
     if (t.closest('[data-dsn-pkadd]')){ _dsnStop(e); dsnPackAddOwn(); return; }
     if ((el = t.closest('[data-dsn-pkq]')) && _dsn.pk){ _dsnStop(e); const k = el.getAttribute('data-dsn-pkq'), K = _dsn.pk; K.say = '';
       if (K.qs.has(k)) K.qs.delete(k);
@@ -2073,7 +2073,7 @@ function readsOpen(askId){
    "Next 50 →" showed the talk, then the read; the panel's button, only drawn on Overview, did not): the words said
    on Reads count as seen before Contracts is painted (pdTalkSeenAll), so both presses are one door */
 function rdOnContracts(then){
-  if (typeof pdTalkSeenAll === 'function') try { pdTalkSeenAll(); } catch (_){}
+  if (typeof pdTalkSeenAll === 'function') try { pdTalkSeenAll(); } catch (_){ globalThis.hatiQuiet?.('views/reads:rdOnContracts', _);}
   const go = () => { if (typeof regPlaceSet === 'function') regPlaceSet({ show: 'list' }); if (typeof regFoldersShut === 'function') regFoldersShut(); if (typeof setView === 'function') setView('register'); };
   if (!(typeof window.dkLeavePageThen === 'function' && window.dkLeavePageThen(go))) go();
   let n = 0;
@@ -2088,7 +2088,7 @@ function rdNewRead(r){
   _rd.table = null; _dsn.resumed = true;
   if (r) dsnFill(r);
   else { _dsc.q = ''; _dsc.askId = null; _dsc.pack = null; _dsc.fix = null; _dsc.say = ''; _dsn.pick = new Set(['all']); _dsn.status = 'all'; _dsn.party = ''; dsnGo('new'); }
-  setTimeout(() => { const q = document.getElementById('dsc-q'); if (q){ q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (_){ /* not a text box */ } } }, 0);
+  setTimeout(() => { const q = document.getElementById('dsc-q'); if (q){ q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (_){ globalThis.hatiQuiet?.('views/reads:rdNewRead', _); /* not a text box */ } } }, 0);
 }
 function readsAskNew(){
   if (state.view === 'reads' && document.querySelector('#rd-page.dsc-page') && _dsn.screen === 'new'){ const q = document.getElementById('dsc-q'); if (q) q.focus(); return; }
@@ -2119,10 +2119,10 @@ function readsWire(){
       if ((el = t.closest('[data-rdt-back]'))){ readsTableBack(); return; }
       if ((el = t.closest('[data-rdt-tab]'))){ _rd.table.tab = el.getAttribute('data-rdt-tab'); rdKeep(); rdTablePaint(); return; }
       if ((el = t.closest('[data-rdt-xlsx]')) && tr){ dsnExportShut(); if (typeof askColXlsx === 'function') askColXlsx(tr.askIds, rdTableRows(tr).map(x => x.id), tr.name || ''); return; }
-      if ((el = t.closest('[data-rdt-copy]')) && tr){ dsnExportShut(); if (typeof askColCopyMany === 'function') askColCopyMany(tr.askIds, rdTableRows(tr).map(x => x.id)); return; }
+      if ((el = t.closest('[data-rdt-copy]')) && tr){ dsnExportShut(); if (typeof askColCopyMany === 'function') Promise.resolve(askColCopyMany(tr.askIds, rdTableRows(tr).map(x => x.id))).catch(err => globalThis.hatiQuiet?.('views/reads:readsWire (1)', err)); return; }
       if ((el = t.closest('[data-rdt-again]')) && tr){ readsAgain(tr.key); return; }
       if ((el = t.closest('[data-rdt-go]')) && _rd.table.cid){ if (typeof AC !== 'undefined') AC.chosen = { askId: el.getAttribute('data-rdt-go'), cid: _rd.table.cid }; if (typeof askColGo === 'function') askColGo(); return; }
-      if ((el = t.closest('[data-rdt-ck]')) && _rd.table.cid && !el.disabled){ const cid = _rd.table.cid; if (typeof askColCheck === 'function') askColCheck(el.getAttribute('data-rdt-ck'), cid).then(() => rdTablePaint()); return; }
+      if ((el = t.closest('[data-rdt-ck]')) && _rd.table.cid && !el.disabled){ const cid = _rd.table.cid; if (typeof askColCheck === 'function') askColCheck(el.getAttribute('data-rdt-ck'), cid).then(() => rdTablePaint()).catch(err => globalThis.hatiQuiet?.('views/reads:readsWire (2)', err)); return; }
       if ((el = t.closest('[data-rdt-row]'))){ const id = el.getAttribute('data-rdt-row'); if (_rd.table.cid === id) return; _rd.table.cid = id; rdKeep(); rdTablePaint(); return; }
     }
     if ((el = t.closest('[data-rd-next]'))){ e.stopPropagation(); readsNext(el.getAttribute('data-rd-next'), typeof acSize === 'function' ? acSize() : 50); return; }
@@ -2134,7 +2134,7 @@ function readsWire(){
       else if (act === 'table') readsTable(_rd.sel);
       else if (act === 'risk') readsRisk(_rd.sel);
       else if (act === 'unlist'){ const r = rdFind(_rd.sel); if (r && typeof askColDrop === 'function'){ askColDrop(r.askIds[0]); renderReads(); } }
-      else if (act === 'delete'){ const r = rdFind(_rd.sel); if (r && typeof askColDelete === 'function') Promise.resolve(askColDelete(r.askIds[0])).then(() => rdLoad(true)).catch(() => {}); }
+      else if (act === 'delete'){ const r = rdFind(_rd.sel); if (r && typeof askColDelete === 'function') Promise.resolve(askColDelete(r.askIds[0])).then(() => rdLoad(true)).catch((err) => { globalThis.hatiQuiet?.('views/reads:readsWire (3)', err);}); }
       return;
     }
     if ((el = t.closest('[data-rd-row]'))){
@@ -2266,8 +2266,8 @@ const amwServer = () => typeof API_MODE === 'function' && API_MODE();
 const _amwList = () => (typeof watchAlerts === 'function') ? (watchAlerts() || []) : [];
 const _amwGet = id => _amwList().find(w => String(w.id) === String(id)) || null;
 /* the last choice made in the window, per question: the one thing pre-chosen (a per-viewer convenience, browser storage) */
-function amwLastOf(askId){ try { const j = JSON.parse(localStorage.getItem(AMW_LAST_KEY) || '{}'); return (j && j[askId]) || null; } catch (_){ return null; } }
-function amwLastPut(askId, when){ try { const j = JSON.parse(localStorage.getItem(AMW_LAST_KEY) || '{}') || {}; j[askId] = when; localStorage.setItem(AMW_LAST_KEY, JSON.stringify(j)); } catch (_){} }
+function amwLastOf(askId){ try { const j = JSON.parse(localStorage.getItem(AMW_LAST_KEY) || '{}'); return (j && j[askId]) || null; } catch (_){ globalThis.hatiQuiet?.('views/reads:amwLastOf', _); return null; } }
+function amwLastPut(askId, when){ try { const j = JSON.parse(localStorage.getItem(AMW_LAST_KEY) || '{}') || {}; j[askId] = when; localStorage.setItem(AMW_LAST_KEY, JSON.stringify(j)); } catch (_){ globalThis.hatiQuiet?.('views/reads:amwLastPut', _);} }
 /* THE ANSWERS' LINE (owner, 23 Nov 2026: "put All next to the search field and the questions in a dropdown next to All"):
    the search, All N, then Answers ▾ — one button whose small menu lists each answer with its dot and count (HaTi's own
    .apn-rule-menu, as Export ▾). A chosen answer is said ON the button (its dot, words, count) and the button is filled;
@@ -2376,7 +2376,7 @@ async function amwGo(){
 function amwPageOpen(id){
   if (!id) return false;
   _dsn.screen = 'alert'; _dsn.alert = String(id); _dsn.acid = null; _dsn.atab = 'all'; _dsn.aq = ''; _dsn.resumed = true;
-  if (typeof watchAlertGet === 'function') Promise.resolve(watchAlertGet(id)).then(() => { if (state.view === 'reads' && _dsn.screen === 'alert') renderReads(); }).catch(() => {});
+  if (typeof watchAlertGet === 'function') Promise.resolve(watchAlertGet(id)).then(() => { if (state.view === 'reads' && _dsn.screen === 'alert') renderReads(); }).catch((err) => { globalThis.hatiQuiet?.('views/reads:amwPageOpen', err);});
   if (state.view !== 'reads' && typeof setView === 'function') setView('reads'); else renderReads({ top: true });
   return true;
 }
@@ -2467,7 +2467,7 @@ function dsnLTabsHtml(nReads){
 /* THE ONE WAY IN TO EVERY ALERT ("alertme" typed, "/", the Guide, the jump window): Discover's list on its Alerts tab */
 function amwListOpen(){
   _dsn.screen = 'list'; _dsn.lview = 'alerts'; _dsn.resumed = true; _rd.table = null;
-  if (typeof watchLoad === 'function') Promise.resolve(watchLoad(true)).then(() => { if (state.view === 'reads') renderReads(); }).catch(() => {});
+  if (typeof watchLoad === 'function') Promise.resolve(watchLoad(true)).then(() => { if (state.view === 'reads') renderReads(); }).catch((err) => { globalThis.hatiQuiet?.('views/reads:amwListOpen', err);});
   if (state.view !== 'reads' && typeof setView === 'function') setView('reads'); else renderReads({ top: true });
   return true;
 }
@@ -2481,7 +2481,7 @@ async function amwStop(id){
   catch (e){ if (typeof toast === 'function') toast((e && e.message) || _rdT('wt_not_saved'), 'err'); return; }
   _dsn.screen = 'list'; _dsn.lview = 'alerts'; _dsn.asel = null; renderReads({ top: true });
   if (typeof toast === 'function') toast(_rdT('amw_stopped'), 'ok', { action: { label: _rdT('act_undo'), onClick: async () => {
-    try { await watchAlertStop(id, false); if (typeof watchLoad === 'function') await watchLoad(true); } catch (_){}
+    try { await watchAlertStop(id, false); if (typeof watchLoad === 'function') await watchLoad(true); } catch (_){ globalThis.hatiQuiet?.('views/reads:onClick', _);}
     if (state.view === 'reads') renderReads(); } } });
 }
 if (typeof document !== 'undefined' && !document._amwWired){ document._amwWired = true;
@@ -2508,7 +2508,7 @@ if (typeof document !== 'undefined' && !document._amwWired){ document._amwWired 
       if ((el = t.closest('[data-amw-folder]'))){ e.preventDefault(); const f = el.getAttribute('data-amw-folder');
         if (!f) S.folders.clear(); else if (S.folders.has(f)) S.folders.delete(f); else S.folders.add(f);
         amwPaint(); return; }
-      if (t.closest('[data-amw-go]')){ stop(e); amwGo(); return; }
+      if (t.closest('[data-amw-go]')){ stop(e); Promise.resolve(amwGo()).catch(err => globalThis.hatiQuiet?.('views/reads:load (14)', err)); return; }
       if (t.closest('[data-amw-cancel]')){ _amw = null; return; }
       return;
     }
@@ -2517,16 +2517,16 @@ if (typeof document !== 'undefined' && !document._amwWired){ document._amwWired 
     if ((el = t.closest('[data-amw-open]'))){ stop(e); amwOpen(el.getAttribute('data-amw-open')); return; }
     if ((el = t.closest('[data-amw-page]'))){ stop(e); amwPageOpen(el.getAttribute('data-amw-page')); return; }
     if (t.closest('[data-amw-all]')){ stop(e); _dsn.screen = 'list'; _dsn.lview = 'alerts'; renderReads({ top: true }); return; }
-    if ((el = t.closest('[data-dsn-lview]'))){ stop(e); _dsn.lview = el.getAttribute('data-dsn-lview') === 'alerts' ? 'alerts' : 'reads'; if (_dsn.lview === 'alerts' && typeof watchLoad === 'function') Promise.resolve(watchLoad(true)).then(() => { if (state.view === 'reads') renderReads(); }).catch(() => {}); renderReads({ top: true }); return; }
+    if ((el = t.closest('[data-dsn-lview]'))){ stop(e); _dsn.lview = el.getAttribute('data-dsn-lview') === 'alerts' ? 'alerts' : 'reads'; if (_dsn.lview === 'alerts' && typeof watchLoad === 'function') Promise.resolve(watchLoad(true)).then(() => { if (state.view === 'reads') renderReads(); }).catch((err) => { globalThis.hatiQuiet?.('views/reads:load (15)', err);}); renderReads({ top: true }); return; }
     if ((el = t.closest('[data-amw-lrow]'))){ stop(e); const id = el.getAttribute('data-amw-lrow');
       /* A PRESS CHOOSES, A SECOND OPENS (the list inspector's rule) */
       if (_dsn.asel === id && _dsn.apicked){ amwPageOpen(id); return; }
       _dsn.asel = id; _dsn.apicked = true; renderReads(); return; }
     if ((el = t.closest('[data-amw-tab]'))){ stop(e); _dsn.atab = el.getAttribute('data-amw-tab'); _dsn.acid = null; _dsn.amenu = null; renderReads(); return; }
     if ((el = t.closest('[data-amw-row]'))){ stop(e); const id = el.getAttribute('data-amw-row'); if (_dsn.acid !== id){ _dsn.acid = id; renderReads(); }
-      const w = _amwGet(_dsn.alert), h = w && (w.hits || []).find(x => String(x.cid) === id); if (h && !h.seen && typeof watchHitSeen === 'function') watchHitSeen(w.id, id); return; }
+      const w = _amwGet(_dsn.alert), h = w && (w.hits || []).find(x => String(x.cid) === id); if (h && !h.seen && typeof watchHitSeen === 'function') Promise.resolve(watchHitSeen(w.id, id)).catch(err => globalThis.hatiQuiet?.('views/reads:load (16)', err)); return; }
     if (t.closest('[data-amw-change]')){ stop(e); const w = _amwGet(_dsn.alert); if (w) amwOpen(w.params.askId, { w }); return; }
-    if (t.closest('[data-amw-stop]')){ stop(e); amwStop(_dsn.alert); return; }
+    if (t.closest('[data-amw-stop]')){ stop(e); Promise.resolve(amwStop(_dsn.alert)).catch(err => globalThis.hatiQuiet?.('views/reads:load (17)', err)); return; }
   }, true);
   /* Esc and a press outside close the Export menu and the Answers menu */
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.dsn-xmenu:not([hidden]), .dsn-amenu:not([hidden])')){ e.preventDefault(); e.stopPropagation(); dsnExportShut(); dsnAnsShut(); } }, true);

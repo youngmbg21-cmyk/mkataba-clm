@@ -131,9 +131,15 @@ describe('Rule 8 — a signed contract and its history cannot be changed, not ev
     const r = await W.admin.raw('/api/contracts/MK-A1', { method: 'DELETE' });
     assert.equal(r.status, 409);
   });
-  test('GAP: the history lives inside the contract row; the database itself does not stop an UPDATE (no append-only table, no trigger)', () => {
+  test('FIXED (was GAP: the history lives inside the contract row; the database itself does not stop an UPDATE (no append-only table, no trigger)) — every change to contracts is written by a trigger into contract_history, and the database refuses UPDATE and DELETE of that table', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
-    assert.equal(/CREATE TRIGGER[^`]*contracts/i.test(src), false, 'a trigger guarding contracts now exists — re-check rule 8');
+    assert.equal(/CREATE TRIGGER[^`]*contracts/i.test(src), true, 'no trigger on contracts — rule 8 regressed');
+    const d = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db'));
+    try {
+      assert.ok(d.prepare("SELECT COUNT(*) n FROM contract_history WHERE contract_id='MK-A2'").get().n >= 1, 'no history rows for MK-A2');
+      assert.throws(() => d.prepare("UPDATE contract_history SET changes='{}' WHERE contract_id='MK-A2'").run(), /add-only/);
+      assert.throws(() => d.prepare("DELETE FROM contract_history WHERE contract_id='MK-A2'").run(), /add-only/);
+    } finally { d.close(); }
   });
 });
 

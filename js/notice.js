@@ -51,7 +51,7 @@ const _noEsc = s => String(s == null ? '' : s).replace(/[&<>]/g, ch => ({ '&':'&
    fallback (never UTC, which puts today on yesterday for every reader west of
    Greenwich after their afternoon). */
 function _noToday(){
-  try{ if(typeof window !== 'undefined' && typeof window.todayISO === 'function') return todayISO(); }catch(_){}
+  try{ if(typeof window !== 'undefined' && typeof window.todayISO === 'function') return todayISO(); }catch(_){ globalThis.hatiQuiet?.('notice:_noToday', _);}
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
@@ -61,7 +61,7 @@ function _noToday(){
 function _noDay(d){
   const s = String(d || '').slice(0, 10);
   if(!s) return '';
-  try{ return (typeof fmtDocDate === 'function' ? (fmtDocDate(s) || s) : s); }catch(_){ return s; }
+  try{ return (typeof fmtDocDate === 'function' ? (fmtDocDate(s) || s) : s); }catch(_){ globalThis.hatiQuiet?.('notice:_noDay', _); return s; }
 }
 
 /* ---- WHY THERE IS NO LETTER, WHEN THERE IS NONE ----
@@ -167,7 +167,7 @@ function openNoticeDialog(c){
   document.getElementById('nt-close')?.addEventListener('click', closeModal);
   document.getElementById('nt-copy')?.addEventListener('click', async () => {
     try{ await navigator.clipboard.writeText(d.text); toast(i18t('nt_copied'), 'ok'); }
-    catch(_){ toast(i18t('nt_copy_failed'), 'warn'); return; }
+    catch(_){ globalThis.hatiQuiet?.('notice:openNoticeDialog (1)', _); toast(i18t('nt_copy_failed'), 'warn'); return; }
     /* THE TRAIL SAYS A LETTER WAS DRAFTED AND TAKEN, and says no more than
        that. It does not say the notice was served, because HaTi did not serve
        it and has no way of knowing whether the person did. */
@@ -175,7 +175,7 @@ function openNoticeDialog(c){
       if(typeof logAudit === 'function') logAudit(c, 'Notice',
         `A ${d.kind === 'non-renewal' ? 'non-renewal' : 'termination'} notice was drafted and copied — the Agreement ends ${_noDay(d.expiry)}. HaTi did not send it.`);
       if(typeof persist === 'function') persist(c);
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('notice:openNoticeDialog (2)', _);}
   });
   return true;
 }
@@ -200,8 +200,8 @@ function openNoticeServedDialog(c, after){
     cancelAttr:'data-lgp-close id="nts-cancel"' });
   /* the day may not be in the future: the date line's own ceiling, as before */
   { const d0 = document.getElementById('nts-on'); if(d0) d0.max = today; }
-  const done = () => { closeModal(); try{ if(typeof persist === 'function') persist(c); }catch(_){}
-    try{ if(typeof after === 'function') after(); }catch(_){} };
+  const done = () => { closeModal(); try{ if(typeof persist === 'function') persist(c); }catch(_){ globalThis.hatiQuiet?.('notice:done (1)', _);}
+    try{ if(typeof after === 'function') after(); }catch(_){ globalThis.hatiQuiet?.('notice:done (2)', _);} };
   document.getElementById('nts-clear')?.addEventListener('click', () => { noticeClearServed(c); done(); });
   document.getElementById('nts-ok')?.addEventListener('click', () => {
     const on = (document.getElementById('nts-on') || {}).value || '';
@@ -266,7 +266,7 @@ function noticeMarkServed(c, on, way, ref, actor){
   try{
     if(typeof logAudit === 'function') logAudit(c, 'Notice',
       `Recorded as served on ${_noDay(day)} by ${w}${c.notice.ref ? ` — ${c.notice.ref}` : ''}. Recorded by a person; HaTi did not send it.`);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('notice:noticeMarkServed', _);}
   return c.notice;
 }
 function noticeClearServed(c, actor){
@@ -276,7 +276,7 @@ function noticeClearServed(c, actor){
   try{
     if(typeof logAudit === 'function') logAudit(c, 'Notice',
       `The record of service on ${_noDay(was.servedOn)} was withdrawn.`);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('notice:noticeClearServed', _);}
   return true;
 }
 /* What the renewal card prints once it has been served. */

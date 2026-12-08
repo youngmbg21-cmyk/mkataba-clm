@@ -34,8 +34,8 @@ function wsCfg(){
   try{
     const org = (typeof getOrg === 'function' && getOrg()) || null;
     if (org && org.workShape) out = org.workShape;
-  }catch(e){}
-  if (!out) { try{ out = (typeof lsGet === 'function' && lsGet(WS_LS)) || null; }catch(e){} }
+  }catch(e){ globalThis.hatiQuiet?.('workshape:wsCfg (1)', e);}
+  if (!out) { try{ out = (typeof lsGet === 'function' && lsGet(WS_LS)) || null; }catch(e){ globalThis.hatiQuiet?.('workshape:wsCfg (2)', e);} }
   const shapes = (out && Array.isArray(out.shapes) ? out.shapes : WS_DEFAULT.shapes)
     .filter(s => WS_SHAPES.indexOf(s) >= 0);
   const word = (out && WS_WORDS.indexOf(out.word) >= 0) ? out.word : WS_DEFAULT.word;
@@ -60,20 +60,20 @@ function wsSet(shapes, word){
     word: WS_WORDS.indexOf(word) >= 0 ? word : WS_DEFAULT.word,
   };
   if (!cfg.shapes.length) cfg.shapes = WS_DEFAULT.shapes.slice();
-  try{ if (typeof lsSet === 'function') lsSet(WS_LS, cfg); }catch(e){}
+  try{ if (typeof lsSet === 'function') lsSet(WS_LS, cfg); }catch(e){ globalThis.hatiQuiet?.('workshape:wsSet (1)', e);}
   try{
     const org = (typeof getOrg === 'function' && getOrg()) || null;
     if (org){ org.workShape = cfg;
       if (typeof REMOTE !== 'undefined' && REMOTE && REMOTE.org) REMOTE.org.workShape = cfg;
       else if (typeof lsSet === 'function' && typeof LS === 'object') lsSet(LS.org, org); }
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('workshape:wsSet (2)', e);}
   /* And the server, for the same reason the market goes there: anything built
      without a browser in front of it must agree with what the screens say. */
   try{
     if (typeof window !== 'undefined' && typeof window.API_MODE === 'function' && window.API_MODE()
         && typeof window.api === 'function')
-      window.api('org/workshape', 'PUT', cfg).catch(() => {});
-  }catch(e){}
+      window.api('org/workshape', 'PUT', cfg).catch((err) => { globalThis.hatiQuiet?.('workshape:wsSet (3)', err);});
+  }catch(e){ globalThis.hatiQuiet?.('workshape:wsSet (4)', e);}
   return cfg;
 }
 

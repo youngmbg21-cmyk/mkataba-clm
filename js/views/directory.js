@@ -60,7 +60,7 @@ const _dStr = v => String(v == null ? '' : v).trim();
 const _dFold = v => _dStr(v).toLowerCase();
 function _dCall(n, ...a){
   try { const f = (typeof window !== 'undefined') ? window[n] : undefined; return typeof f === 'function' ? f(...a) : null; }
-  catch (_) { return null; }
+  catch (_) { globalThis.hatiQuiet?.('views/directory:_dCall', _); return null; }
 }
 function _dLoc(){ return (typeof langLocale === 'function') ? langLocale() : undefined; }
 
@@ -133,14 +133,14 @@ function dirNamedRoles(c){
   if (!c) return out;
   const live = c.status !== 'Signed' && c.status !== 'Declined' && !c._codeNamed;
   if (live){
-    let st = null; try { st = (typeof approvalState === 'function') ? approvalState(c) : null; } catch (_){ st = null; }
+    let st = null; try { st = (typeof approvalState === 'function') ? approvalState(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/directory:dirNamedRoles (1)', _); st = null; }
     ((st && st.chain) || []).forEach(x => { const a = x && x.approver;
       if (x && x.status !== 'approved' && a && a.kind === 'member' && a.id != null) out.push({ memberId: _dStr(a.id), name: _dStr(a.name), role: 'approve', asked: x.status === 'pending' }); });
-    let asks = []; try { asks = (typeof asksOf === 'function') ? (asksOf(c) || []) : []; } catch (_){ asks = []; }
+    let asks = []; try { asks = (typeof asksOf === 'function') ? (asksOf(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/directory:dirNamedRoles (2)', _); asks = []; }
     asks.forEach(a => { if (a && a.state === 'open' && a.to && !a.to.role && (a.to.id || a.to.name))
       out.push({ memberId: _dStr(a.to.id), name: _dStr(a.to.name), role: a.kind === 'review' || a.kind === 'look' ? 'review' : 'approve', asked: true }); });
   }
-  let plan = []; try { plan = (typeof signerPlan === 'function') ? (signerPlan(c) || []) : (Array.isArray(c.signerPlan) ? c.signerPlan : []); } catch (_){ plan = []; }
+  let plan = []; try { plan = (typeof signerPlan === 'function') ? (signerPlan(c) || []) : (Array.isArray(c.signerPlan) ? c.signerPlan : []); } catch (_){ globalThis.hatiQuiet?.('views/directory:dirNamedRoles (3)', _); plan = []; }
   plan.forEach(r => { if (r && r.party !== 'counterparty' && (r.memberId != null || r.email || r.name))
     out.push({ memberId: _dStr(r.memberId), email: _dStr(r.email), name: _dStr(r.name), role: 'sign' }); });
   return out;
@@ -607,18 +607,18 @@ function dirWaitingOn(p){
   if (p.side === 'ours' && p.id){
     const u = { id: p.id, name: p.name };
     live.forEach(c => {
-      let asks = []; try { asks = (typeof asksOf === 'function') ? asksOf(c) : []; } catch (_){ asks = []; }
+      let asks = []; try { asks = (typeof asksOf === 'function') ? asksOf(c) : []; } catch (_){ globalThis.hatiQuiet?.('views/directory:dirWaitingOn (1)', _); asks = []; }
       asks.filter(a => a && a.state === 'open' && a.to && !a.to.role && typeof askSamePerson === 'function' && askSamePerson(a.to, u))
         .forEach(a => add(c, a.kind === 'review' ? 'review' : a.kind === 'look' ? 'look' : 'approval'));
-      let st = null; try { st = (typeof approvalState === 'function') ? approvalState(c) : null; } catch (_){ st = null; }
+      let st = null; try { st = (typeof approvalState === 'function') ? approvalState(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/directory:dirWaitingOn (2)', _); st = null; }
       const nx = st && st.next;
       if (nx && !nx.sa && nx.approver && nx.approver.kind === 'member' && String(nx.approver.id) === String(p.id)) add(c, 'approval');
-      let ns = null; try { ns = (typeof nextSigner === 'function') ? nextSigner(c) : null; } catch (_){ ns = null; }
+      let ns = null; try { ns = (typeof nextSigner === 'function') ? nextSigner(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/directory:dirWaitingOn (3)', _); ns = null; }
       if (ns && ns.party !== 'counterparty' && !ns.signed && ns.memberId != null && String(ns.memberId) === String(p.id)) add(c, 'sign');
     });
   } else if (p.side === 'theirs'){
     live.filter(c => p.contracts.includes(c.id)).forEach(c => {
-      let m = null; try { m = (typeof negWhoseMove === 'function') ? negWhoseMove(c) : null; } catch (_){ m = null; }
+      let m = null; try { m = (typeof negWhoseMove === 'function') ? negWhoseMove(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/directory:dirWaitingOn (4)', _); m = null; }
       if (m && m.k === 'them') add(c, 'move');
     });
   }
@@ -678,7 +678,7 @@ function dirPaintPanel(p, book){
   const rowsOf = list => (typeof insRowsHtml === 'function') ? insRowsHtml(list) : kv(list);
   const first = String(p.name || p.email || '').split(/\s+/)[0];
   const av = `<span class="jl-av" aria-hidden="true">${_dE(dirInitials(p.name || p.email))}</span>`;
-  const mailBtn = p.email ? [{ k: 'email', label: i18t('jl_email'), title: p.email, run: () => { try { window.location.href = 'mailto:' + p.email; } catch (_){} } }] : [];
+  const mailBtn = p.email ? [{ k: 'email', label: i18t('jl_email'), title: p.email, run: () => { try { window.location.href = 'mailto:' + p.email; } catch (_){ globalThis.hatiQuiet?.('views/directory:run', _);} } }] : [];
   const waits = dirWaitingOn(p);
   const me = _dCall('currentUser') || {};
   const covers = p.side === 'ours' && p.id && typeof awayCovers === 'function' && awayCovers(me, p.id);
@@ -808,7 +808,7 @@ function dirPhoneAsk(p){
     const more = !!(typeof window.newLookOn === 'function' && newLookOn());
     if (sel !== p.key || typeof state === 'undefined' || state.view !== 'directory' || (!more && !dirPhoneOf(p))) return;
     const q = dirBook().find(x => x.key === p.key); if (q) dirPaintPanel(q, dirBook());
-  }).catch(() => {});
+  }).catch((err) => { globalThis.hatiQuiet?.('views/directory:dirPhoneAsk', err);});
 }
 /* The panel's own rows: a contract opens, a person is chosen. Bound once per
    panel element; it reads the live wall at press time. */
@@ -844,7 +844,7 @@ function dirSelect(key){
   const L = tb && tb._insList;
   if (!tb || !L || !row) return;
   L.onSelect(key, row);
-  try { row.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+  try { row.scrollIntoView({ block: 'nearest' }); } catch (_) { globalThis.hatiQuiet?.('views/directory:dirSelect', _);}
 }
 
 /* ---- THE PAGE ---- */
@@ -917,7 +917,7 @@ function dirnDoesOf(p){
 const _dirnPaper = (typeof WeakMap === 'function') ? new WeakMap() : null;
 function dirnPaperLines(c){
   if (_dirnPaper && _dirnPaper.has(c)) return _dirnPaper.get(c);
-  let t = ''; try { t = (typeof docPlainText === 'function') ? String(docPlainText(c) || '') : ''; } catch (_){ t = ''; }
+  let t = ''; try { t = (typeof docPlainText === 'function') ? String(docPlainText(c) || '') : ''; } catch (_){ globalThis.hatiQuiet?.('views/directory:dirnPaperLines', _); t = ''; }
   const lines = t.split(/\n+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
   if (_dirnPaper) _dirnPaper.set(c, lines);
   return lines;
@@ -955,14 +955,14 @@ function dirnActsOf(p){
   (p.contracts || []).forEach(id => {
     const c = (typeof getContract === 'function') ? getContract(id) : null; if (!c) return;
     if (p.side === 'ours'){
-      let asks = []; try { asks = (typeof asksOf === 'function') ? (asksOf(c) || []) : []; } catch (_){ asks = []; }
+      let asks = []; try { asks = (typeof asksOf === 'function') ? (asksOf(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/directory:dirnActsOf (1)', _); asks = []; }
       asks.forEach(a => { const K = a && DIRN_ASK_TL[a.kind]; if (!K) return;
         if (isMe(a.by)) out.push({ c, at: day(a.at), k: K[0], tone: 'green' });
         if (isMe(a.to)) out.push({ c, at: day(a.at), k: K[1], tone: a.state === 'open' ? 'amber' : 'green' });
         if ((a.state === 'yes' || a.state === 'no') && a.answeredAt && isMe(a.answeredBy)) out.push({ c, at: day(a.answeredAt), k: a.state === 'yes' ? K[2] : K[3], tone: 'green' }); });
     }
     if (nm){
-      let ev = []; try { ev = (typeof negoTimeline === 'function') ? (negoTimeline(c) || []) : []; } catch (_){ ev = []; }
+      let ev = []; try { ev = (typeof negoTimeline === 'function') ? (negoTimeline(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/directory:dirnActsOf (2)', _); ev = []; }
       ev.forEach(x => { if (!x || _dFold(x.actor) !== nm) return;
         if (x.kind === 'proposed') out.push({ c, at: day(x.at), k: 'dirn_tl_proposed', tone: 'green' });
         else if (x.kind === 'decided') out.push({ c, at: day(x.at), k: 'dirn_tl_answered', tone: 'green' }); });
@@ -1006,7 +1006,7 @@ function dirnWaitLineHtml(p, x){
   const c = x.c, E = _dE, may = !(typeof mayActOn === 'function' && !mayActOn(c));
   let remind = '';
   if (may && x.kind === 'approval' && typeof window.signApprovalRows === 'function'){
-    try { const r = window.signApprovalRows(c).find(y => y && y.status === 'pending' && y.req); if (r) remind = `data-apn-act="remind" data-id="${E(c.id)}" data-req="${E(r.req.id)}"`; } catch (_){ remind = ''; }
+    try { const r = window.signApprovalRows(c).find(y => y && y.status === 'pending' && y.req); if (r) remind = `data-apn-act="remind" data-id="${E(c.id)}" data-req="${E(r.req.id)}"`; } catch (_){ globalThis.hatiQuiet?.('views/directory:dirnWaitLineHtml (1)', _); remind = ''; }
   }
   /* A RULE'S STEP THAT WAITS ON THEM (P-26 review, 22 Nov 2026; Approvals' own door, PR #871): Remind sends ONE email a
      day through the room's one writer (ruleStepRemind → POST /api/contracts/:id/rule-remind; its refusals are the
@@ -1020,7 +1020,7 @@ function dirnWaitLineHtml(p, x){
   let since = '';
   try { const a = (typeof asksOf === 'function' ? (asksOf(c) || []) : []).filter(q => q && q.state === 'open' && q.to && (String(q.to.id || '') === String(p.id || '_') || _dFold(q.to.email) === _dFold(p.email))).pop();
     const t = a ? Date.parse(a.at || '') : NaN;
-    if (Number.isFinite(t)){ const n = Math.max(0, Math.floor((Date.now() - t) / 864e5)); since = i18t('dirn_w_asked', { when: n ? i18tn('jl_days_ago', n, { n }) : i18t('home_today') }); } } catch (_){ since = ''; }
+    if (Number.isFinite(t)){ const n = Math.max(0, Math.floor((Date.now() - t) / 864e5)); since = i18t('dirn_w_asked', { when: n ? i18tn('jl_days_ago', n, { n }) : i18t('home_today') }); } } catch (_){ globalThis.hatiQuiet?.('views/directory:dirnWaitLineHtml (2)', _); since = ''; }
   const sub = [c.name || c.id, c.counterparty || '', since].filter(Boolean).join(' · ');
   return `<div class="dirn-w"><div class="dirn-w-top"><span class="cun-badge is-${DIRN_W_TONE[x.kind] || 'amber'}">${E(i18t(DIR_WAIT_KIND[x.kind] || 'ap_wl_kind_appr'))}</span>`
     + `<button type="button" class="dirn-w-t" data-dir-wait="${E(x.kind)}" data-dir-wait-id="${E(c.id)}" title="${E(i18t(DIR_WAIT_OPEN[x.kind] || 'jl_open_approval'))}">${E(i18t(DIRN_W_DO[x.kind] || 'dirn_w_approval', { name: c.name || c.id }))}</button>`
@@ -1038,7 +1038,7 @@ function dirnRuleRemindAttr(p, c){
     const me = (typeof currentUser === 'function' && currentUser()) || null;
     if (!me || (typeof userCanApprove === 'function' && userCanApprove(nx.approver, me))) return '';
     return `data-dirn-ruleremind="${_dE(c.id)}" data-who="${_dE(String(p.name || '').split(/\s+/)[0])}"`;
-  } catch (_){ return ''; }
+  } catch (_){ globalThis.hatiQuiet?.('views/directory:dirnRuleRemindAttr', _); return ''; }
 }
 /* THE PANEL, AS DRAWN (P-26), through the one Overview builder: large initials (green ours, steel theirs), the name and
    under it the role badge and — for one of ours, where it is known — Away or Not away; Agreements and Waiting on them as
@@ -1059,7 +1059,7 @@ function dirnPanelFive(p, sub, w, away){
   groups.push({ key: 'tl', label: i18t('apn5_timeline'),
     html: acts.length ? `<ol class="dirn-tl">${acts.map(x => `<li class="is-${E(x.tone)}"><i aria-hidden="true"></i><button type="button" data-dir-ct="${E(x.c.id)}">${E(i18t(x.k, Object.assign({ name: x.c.name || x.c.id }, x.v || {})))}</button><span>· ${E(dirnDay(x.at))}</span></li>`).join('')}</ol>`
       : `<p class="dirn-quiet">${E(i18t('dirn_tl_none'))}</p>` });
-  let ph = null; try { ph = dirPhoneOf(p); } catch (_){ ph = null; }
+  let ph = null; try { ph = dirPhoneOf(p); } catch (_){ globalThis.hatiQuiet?.('views/directory:dirnPanelFive', _); ph = null; }
   /* an outside person's party is a door onto that party (MAP: Party → cuSelectParty); EDIT CONTACT (owner, 19 Nov 2026):
      an outside person is changed in the party's one contacts pop-up, their row open — the label's own link */
   if (!ours && p.partyName){
@@ -1081,7 +1081,7 @@ function dirnPanelFive(p, sub, w, away){
 }
 function dirnPanelHtml(p){
   const ours = p.side === 'ours';
-  let w = []; try { w = dirWaitingOn(p) || []; } catch (_){ w = []; }
+  let w = []; try { w = dirWaitingOn(p) || []; } catch (_){ globalThis.hatiQuiet?.('views/directory:dirnPanelHtml', _); w = []; }
   const away = ours ? dirnAwayOf(p) : null;
   if (typeof newLookOn === 'function' && newLookOn() && typeof jamboOverviewHtml === 'function'){
     const sub = '';
@@ -1107,7 +1107,7 @@ if (typeof document !== 'undefined' && !document._dirnPanelWired){ document._dir
   /* Remind on their move: the one send-again door (the last link, sent again to them) */
   document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-dirn-remind]') : null; if (!b) return; e.preventDefault(); e.stopPropagation();
     const c = (typeof getContract === 'function') ? getContract(b.getAttribute('data-dirn-remind')) : null;
-    if (c && typeof shareSendAgainRun === 'function') shareSendAgainRun(c, b); });
+    if (c && typeof shareSendAgainRun === 'function') Promise.resolve(shareSendAgainRun(c, b)).catch(err => globalThis.hatiQuiet?.('views/directory:load (1)', err)); });
   /* Remind on a rule's step: the room's one writer sends it and says what happened (a toast: sent, waiting in the outbox,
      or the server's refusal); the panel is drawn again so its timeline says "Reminded <name> · today" */
   document.addEventListener('click', async e => { const b = e.target && e.target.closest ? e.target.closest('[data-dirn-ruleremind]') : null; if (!b) return; e.preventDefault(); e.stopPropagation();
@@ -1129,7 +1129,7 @@ function dirnRowHtml(p, keys){
      colleague's job title, the other side's party */
   const sub = p.you ? [i18t('dirn_you'), p.title || ''].filter(Boolean).join(' \u00b7 ') : ours ? (p.title || '') : (p.partyName || '');
   const does = dirnDoesOf(p);
-  let w = []; try { w = dirWaitingOn(p) || []; } catch (_){ w = []; }
+  let w = []; try { w = dirWaitingOn(p) || []; } catch (_){ globalThis.hatiQuiet?.('views/directory:dirnRowHtml', _); w = []; }
   const tone = ours ? 'green' : 'steel';
   /* the columns drawn (listCols): a column that stepped aside draws no cell */
   const cell = {
@@ -1162,7 +1162,7 @@ function dirnCols(){
 function dirnRender(host, INS, book, o){
   const q = String(_dir.q || '').trim().toLowerCase();
   const all = book.filter(p => p && (p.side === 'ours' || p.side === 'theirs'));
-  const waitOf = p => { try { return (dirWaitingOn(p) || []).length; } catch (_){ return 0; } };
+  const waitOf = p => { try { return (dirWaitingOn(p) || []).length; } catch (_){ globalThis.hatiQuiet?.('views/directory:waitOf', _); return 0; } };
   const yours = all.filter(p => p.side === 'ours'), outside = all.filter(p => p.side === 'theirs'), waiting = all.filter(p => waitOf(p) > 0);
   /* PEOPLE AT ONE PARTY (owner, 19 Nov 2026: the Parties panel's contacts land here): only their people, the party a
      chip with its ×; the tabs step aside, + Add a contact opens the party's one contacts pop-up */
@@ -1219,9 +1219,9 @@ if (typeof document !== 'undefined' && !document._dirnWired){ document._dirnWire
     const ad = t.closest('[data-dirn-add]'); if (ad){ e.preventDefault(); if (typeof partyContactsOpen === 'function') partyContactsOpen(ad.getAttribute('data-dirn-add'), { add: true }); return; }
     const ed = t.closest('[data-dirn-edit]'); if (ed){ e.preventDefault(); if (typeof partyContactsOpen === 'function') partyContactsOpen(ed.getAttribute('data-dirn-edit-party'), { edit: ed.getAttribute('data-dirn-edit') }); return; }
     if (t.closest('.dirn-page [data-dirn-addp]')){ e.preventDefault(); if (typeof openSettingsAt === 'function') openSettingsAt('people', 'person:new'); return; }
-    const call = t.closest('[data-dirn-call]'); if (call){ e.preventDefault(); try { window.location.href = 'tel:' + String(call.getAttribute('data-dirn-call')).replace(/[^\d+]/g, ''); } catch (_){} return; }
+    const call = t.closest('[data-dirn-call]'); if (call){ e.preventDefault(); try { window.location.href = 'tel:' + String(call.getAttribute('data-dirn-call')).replace(/[^\d+]/g, ''); } catch (_){ globalThis.hatiQuiet?.('views/directory:load (2)', _);} return; }
     const pty = t.closest('.dirn-page [data-dir-party], #ins-panel [data-dir-party]'); if (pty && document.querySelector('.dirn-page')){ e.preventDefault(); if (typeof cuSelectParty === 'function') cuSelectParty(pty.getAttribute('data-dir-party')); return; }
-    const m = t.closest('[data-dirn-mail]'); if (m){ e.preventDefault(); e.stopPropagation(); const p = dirBook().find(x => x.key === m.getAttribute('data-dirn-mail')); if (p && p.email){ try { window.location.href = 'mailto:' + p.email; } catch (_){} } }
+    const m = t.closest('[data-dirn-mail]'); if (m){ e.preventDefault(); e.stopPropagation(); const p = dirBook().find(x => x.key === m.getAttribute('data-dirn-mail')); if (p && p.email){ try { window.location.href = 'mailto:' + p.email; } catch (_){ globalThis.hatiQuiet?.('views/directory:load (3)', _);} } }
   }, true);
   /* the box is not redrawn under the caret: every letter moves the rows and leaves the box alone */
   document.addEventListener('input', e => { if (e.target && e.target.id === 'dirn-q'){ _dir.q = e.target.value; renderDirectory({ rows: true }); } });
@@ -1248,7 +1248,7 @@ function renderDirectory(o){
   </div>`;
   const sc = document.getElementById('dir-scroll'); if (sc && keep) sc.scrollTop = keep;
   dirWire(host, INS, book);
-  if (typing){ const q = document.getElementById('dir-q'); if (q){ q.focus(); const len = q.value.length; try { q.setSelectionRange(len, len); } catch (_) {} } }
+  if (typing){ const q = document.getElementById('dir-q'); if (q){ q.focus(); const len = q.value.length; try { q.setSelectionRange(len, len); } catch (_) { globalThis.hatiQuiet?.('views/directory:renderDirectory', _);} } }
   if (typeof lcPlace === 'function') lcPlace(DIR_SEAT);
   if (INS && typeof insWatchWidth === 'function') insWatchWidth();
   if (typeof setActiveNav === 'function') setActiveNav('directory');

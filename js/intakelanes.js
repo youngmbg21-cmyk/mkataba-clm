@@ -76,7 +76,7 @@ function intakeLaneMatch(r, lanes, knownCp){
       if (v > Number(L.maxValue)) continue;
       if (!v && IK_MONEY.test(text)) continue;
     }
-    if (L.words){ try{ if (!new RegExp(L.words, 'i').test(text)) continue; }catch(_){ continue; } }
+    if (L.words){ try{ if (!new RegExp(L.words, 'i').test(text)) continue; }catch(_){ globalThis.hatiQuiet?.('intakelanes:intakeLaneMatch', _); continue; } }
     return L;
   }
   return null;

@@ -242,9 +242,9 @@ function clauseLockHandOverAsk(c, clauseId, after){
   const go = toId => {
     const got = clauseLockHandOver(c, id, toId);
     if (!got) return null;
-    if (typeof W.persist === 'function') try{ W.persist(c); }catch(_){ }
+    if (typeof W.persist === 'function') try{ W.persist(c); }catch(_){ globalThis.hatiQuiet?.('clauselock:go (1)', _); }
     if (W.toast) W.toast(_clT('cl_handed', { who: String(got.name || '') }), 'ok');
-    if (typeof after === 'function') try{ after(got); }catch(_){ }
+    if (typeof after === 'function') try{ after(got); }catch(_){ globalThis.hatiQuiet?.('clauselock:go (2)', _); }
     return got;
   };
   if (typeof W.confirmDialog !== 'function') return Promise.resolve(go(rows[0].id));
@@ -275,7 +275,7 @@ function clauseLockHandOverAsk(c, clauseId, after){
       wrap.appendChild(lab); wrap.appendChild(sel);
       foot.parentElement.insertBefore(wrap, foot);
     }
-  }catch(_){ }
+  }catch(_){ globalThis.hatiQuiet?.('clauselock:clauseLockHandOverAsk', _); }
   return asked.then(yes => (yes ? go(pick) : null));
 }
 /* THE TWO SENTENCES, in the reader's own language and in one place, so the
@@ -345,8 +345,8 @@ function clauseLockSave(c, opts){
       W.api('contracts/' + c.id + '/lock', 'POST', { clauseId: String(o.clauseId),
         release: !!o.release, ask: !!o.ask, handTo: o.handTo || null })
         .then(r => { if (r && r.locks) clauseLockMerge(c, r.locks); })
-        .catch(() => {});
-    }catch(_){ }
+        .catch((err) => { globalThis.hatiQuiet?.('clauselock:clauseLockSave (1)', err);});
+    }catch(_){ globalThis.hatiQuiet?.('clauselock:clauseLockSave (2)', _); }
     return true;
   }
   if (typeof W.persist === 'function'){ W.persist(c); return true; }

@@ -69,7 +69,7 @@ const _dkSay = (msg, kind) => { if (window.toast) window.toast(msg, kind); };
 const _dkAudit = (c, action, detail) => { if (window.logAudit) window.logAudit(c, action, detail); };
 const _dkSave = c => { if (window.persist) window.persist(c); };
 function _dkState(){
-  try{ if (typeof state !== 'undefined' && state) return state; }catch(_){}
+  try{ if (typeof state !== 'undefined' && state) return state; }catch(_){ globalThis.hatiQuiet?.('desk:_dkState', _);}
   return (typeof window !== 'undefined' && window.state) || null;
 }
 const _dkE = s => String(s == null ? '' : s)
@@ -248,7 +248,7 @@ function deskIsMember(c, u){
    already say in their own words. */
 function deskReviewSeat(c, u){
   if (typeof window.reviewMineOpen !== 'function') return false;
-  try{ return reviewMineOpen(c, u || _dkMe()).length > 0; }catch(_){ return false; }
+  try{ return reviewMineOpen(c, u || _dkMe()).length > 0; }catch(_){ globalThis.hatiQuiet?.('desk:deskReviewSeat', _); return false; }
 }
 /* The question everything asks: may this person put a hand on our draft here.
    Roster, or an open review. */
@@ -305,7 +305,7 @@ function saveDeskCfg(g){
   st.settings = st.settings || {};
   st.settings.deskRule = { on: !!(g && g.on),
     staleDays: Math.max(1, Number((g && g.staleDays) || DESK_STALE_DAYS)) };
-  if (window.saveSettings) window.saveSettings();
+  if (window.saveSettings) Promise.resolve(window.saveSettings()).catch(err => globalThis.hatiQuiet?.('desk:saveDeskCfg', err));
   return st.settings.deskRule;
 }
 const deskEnforced = () => deskCfg().on;
@@ -393,7 +393,7 @@ function deskCandidates(c){
   const folder = c && c.folder;
   const reaches = u => {
     if (!folder || typeof window.canAccessFolder !== 'function') return true;
-    try{ return canAccessFolder(folder, u); }catch(_){ return true; }
+    try{ return canAccessFolder(folder, u); }catch(_){ globalThis.hatiQuiet?.('desk:reaches', _); return true; }
   };
   return (window.getUsers ? window.getUsers() : []).filter(u =>
     u && u.role !== 'viewer'
@@ -456,7 +456,7 @@ function deskResolvePerson(q, c, pickedId){
   if (deskIsContributor(c, hit)) return { ok: false, why: i18t('dk_who_already_on', { who: hit.name }) };
   if (c && c.folder && typeof window.canAccessFolder === 'function'){
     let reaches = true;
-    try{ reaches = canAccessFolder(c.folder, hit); }catch(_){ reaches = true; }
+    try{ reaches = canAccessFolder(c.folder, hit); }catch(_){ globalThis.hatiQuiet?.('desk:deskResolvePerson', _); reaches = true; }
     if (!reaches) return { ok: false, why: i18t('dk_who_no_stream', { who: hit.name }) };
   }
   return { ok: true, user: hit };
@@ -540,7 +540,7 @@ function deskHandover(c, user, o = {}){
      that repeated on every round afterwards would read as an error. */
      d.announce = (o.tell === false) ? null : {
     from: was.name, to: d.leadName, at: _dkNow(),
-    round: (window.negoRound ? (() => { try{ return negoRound(c); }catch(_){ return null; } })() : null),
+    round: (window.negoRound ? (() => { try{ return negoRound(c); }catch(_){ globalThis.hatiQuiet?.('desk:deskHandover', _); return null; } })() : null),
   };
   _dkSettleJoin(c, user.id, 'approved', actor);
   _dkAudit(c, 'Negotiation desk',
@@ -557,7 +557,7 @@ function deskAnnouncement(c){
   if (!a || !a.to) return null;
   if (a.round != null && window.negoRound){
     let now = null;
-    try{ now = negoRound(c); }catch(_){ now = null; }
+    try{ now = negoRound(c); }catch(_){ globalThis.hatiQuiet?.('desk:deskAnnouncement', _); now = null; }
     if (now != null && Number(now) !== Number(a.round)) return null;
   }
   return i18t('dk_cp_notice', { who: a.to });
@@ -999,7 +999,7 @@ function deskCardInsteadHtml(c, ch, opts = {}){
     try{
       const rv = reviewOpenFor(c, ch);
       if (rv && reviewIsReviewer(rv, me)) return '';
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('desk:deskCardInsteadHtml', _);}
   }
   const lead = deskLead(c) || { name: '' };
   const side = opts.side === 'counterparty' ? 'counterparty' : 'owner';
@@ -1475,7 +1475,7 @@ function deskFoldOf(c, side, cands){
   const me = _dkMe();
   if (!me || !me.id) return { live: first };
   let handed = null;
-  try{ handed = (typeof window.reviewMyChangeIds === 'function') ? reviewMyChangeIds(c, me) : null; }catch(_){ handed = null; }
+  try{ handed = (typeof window.reviewMyChangeIds === 'function') ? reviewMyChangeIds(c, me) : null; }catch(_){ globalThis.hatiQuiet?.('desk:deskFoldOf', _); handed = null; }
   const isHanded = x => !!(handed && handed.has(String(x.id)));
   if (deskIsLead(c, me)) return { live: L.find(x => !deskSuggestionOpen(x)) || first };
   if (!deskIsMember(c, me)){
@@ -1495,7 +1495,7 @@ function deskReviewSeatRefusal(c, clauseId, u){
   const me = u || _dkMe();
   if (!me || deskIsMember(c, me) || !deskReviewSeat(c, me)) return null;
   let handed = null;
-  try{ handed = (typeof window.reviewMyChangeIds === 'function') ? reviewMyChangeIds(c, me) : null; }catch(_){ handed = null; }
+  try{ handed = (typeof window.reviewMyChangeIds === 'function') ? reviewMyChangeIds(c, me) : null; }catch(_){ globalThis.hatiQuiet?.('desk:deskReviewSeatRefusal', _); handed = null; }
   const ok = clauseId != null && (Array.isArray(c && c.changes) ? c.changes : []).some(x => x && handed && handed.has(String(x.id))
     && x.status === 'pending' && !x.withdrawn && String(x.clauseId) === String(clauseId));
   if (ok) return null;
@@ -1558,7 +1558,7 @@ function deskAdoptSuggestion(c, changeId){
      the lead's yes is where it answers their ask on the clause, as any counter of the lead's would — the funnel's
      own reading, once. */
   if (ch.status === 'pending' && typeof window.negoTakeTable === 'function'){
-    try{ window.negoTakeTable(c, ch, 'owner', _dkNow()); }catch(_){}
+    try{ window.negoTakeTable(c, ch, 'owner', _dkNow()); }catch(_){ globalThis.hatiQuiet?.('desk:deskAdoptSuggestion', _);}
   }
   _dkAudit(c, 'Suggestion adopted',
     `${ch.clauseLabel || ch.clauseId || changeId} — ${g.by}'s wording adopted by ${g.adoptedBy}`);

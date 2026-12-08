@@ -14,7 +14,7 @@
 //
 // Nothing here is loaded until a document actually needs OCR: a workspace with
 // only digital PDFs never fetches pdf.js or Tesseract, and static mode boots
-// with no network.
+// with no network. Both come from HaTi's own vendor/ folder, never a CDN.
 
 const _ocrEsc = s => String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
 
@@ -23,22 +23,46 @@ const OCR_TEXT_FLOOR = 200;
 /* Render target. 200 DPI against the PDF's 72 DPI user space; capped so a large
    sheet cannot blow up memory, floored so a small page is still legible. */
 const OCR_DPI = 200, OCR_MAX_EDGE = 2400, OCR_MIN_SCALE = 1.2, OCR_JPEG_QUALITY = 0.72;
-/* CDN modules, pinned, loaded lazily and cached.
-   Each URL can be overridden by a `window.HATI_OCR_*` global set before app.js
-   loads — a deployment behind a strict egress policy (or an air-gapped one) can
-   self-host the two libraries and point at them, and the test harness uses the
-   same hook. Left unset, the CDN URLs below are used. */
-const OCR_CDN = {
-  pdfjs:  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.6.82/pdf.min.mjs',
-  worker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.6.82/pdf.worker.min.mjs',
-  tesseract: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+/* THE LIBRARIES ARE OURS TO SERVE (security round 2, E10, 7 Dec 2026).
+   pdf.js, Tesseract.js, Tesseract's wasm engine and its English data are
+   committed under vendor/ (where each came from: vendor/README.md) and loaded
+   lazily from HaTi's own address. They came from cdnjs and jsDelivr before,
+   which meant the page's Content-Security-Policy had to trust those hosts for
+   code — a copy changed on a CDN would have run inside HaTi — and a scan could
+   not be read in a network that blocks outside sites.
+   Every URL is ABSOLUTE, read against the page (document.baseURI): a dynamic
+   import() resolves against the module that calls it, and Tesseract's worker
+   runs from a blob: URL that has no base of its own.
+   A `window.HATI_OCR_*` global set before app.js loads still overrides each
+   one (an operator's own copy; the test harness uses the same hook). */
+const OCR_VENDOR = {
+  pdfjs:  'vendor/pdfjs-4.6.82/pdf.min.mjs',
+  worker: 'vendor/pdfjs-4.6.82/pdf.worker.min.mjs',
+  tesseract: 'vendor/tesseract-5.1.1/tesseract.min.js',
+  tessWorker: 'vendor/tesseract-5.1.1/worker.min.js',
+  tessCore: 'vendor/tesseract-core-5.1.1',
+  tessLang: 'vendor/tessdata-eng-4.0.0_best_int',
 };
-const OCR_PDFJS_URL    = () => window.HATI_OCR_PDFJS    || OCR_CDN.pdfjs;
-const OCR_PDFJS_WORKER = () => window.HATI_OCR_PDFJS_WORKER || OCR_CDN.worker;
-const OCR_TESSERACT_URL= () => window.HATI_OCR_TESSERACT|| OCR_CDN.tesseract;
-// Tesseract fetches its own worker, wasm core and language data at runtime; a
-// self-hosted deployment points these at local copies via the same hook.
-const OCR_TESSERACT_OPTS=()=>window.HATI_OCR_TESSERACT_OPTS||undefined;
+const ocrOwn = p => new URL(p, document.baseURI).href;
+const OCR_PDFJS_URL    = () => window.HATI_OCR_PDFJS    || ocrOwn(OCR_VENDOR.pdfjs);
+const OCR_PDFJS_WORKER = () => window.HATI_OCR_PDFJS_WORKER || ocrOwn(OCR_VENDOR.worker);
+const OCR_TESSERACT_URL= () => window.HATI_OCR_TESSERACT|| ocrOwn(OCR_VENDOR.tesseract);
+/* Tesseract fetches its own worker, wasm core and language data at runtime.
+   Left unset, each of those three comes from jsDelivr — so all three are set,
+   to our own copies. */
+const OCR_TESSERACT_OPTS=()=>window.HATI_OCR_TESSERACT_OPTS||{
+  workerPath: ocrOwn(OCR_VENDOR.tessWorker),
+  corePath: ocrOwn(OCR_VENDOR.tessCore),
+  langPath: ocrOwn(OCR_VENDOR.tessLang),
+};
+/* pdf.js compiles some PDF functions with `new Function` unless told not to.
+   The CSP allows no eval, so it is told not to (it then interprets them). */
+const OCR_PDFJS_EVAL = false;
+/* Every URL the scanning path hands to a library, in one place. */
+function ocrLibUrls(){
+  return { pdfjs: OCR_PDFJS_URL(), pdfjsWorker: OCR_PDFJS_WORKER(), tesseract: OCR_TESSERACT_URL(),
+    tesseractOpts: OCR_TESSERACT_OPTS(), pdfjsEval: OCR_PDFJS_EVAL };
+}
 
 let _pdfjs=null, _pdfjsErr=null;
 async function ocrLoadPdfjs(){
@@ -77,15 +101,15 @@ function ocrNeeded(mime, extractedText){
 /* ---------- rasterize ---------- */
 function ocrCanvasToJpeg(canvas){
   try{ return canvas.toDataURL('image/jpeg', OCR_JPEG_QUALITY); }
-  catch(e){ return canvas.toDataURL('image/png'); }
+  catch(e){ globalThis.hatiQuiet?.('ocr:ocrCanvasToJpeg', e); return canvas.toDataURL('image/png'); }
 }
 /* Page count without rendering anything — used by the pre-flight estimate and
    to apply ocrMaxPages before a single Copilot call is made. */
 async function ocrPdfPageCount(dataUrl){
   const pdfjs=await ocrLoadPdfjs();
-  const doc=await pdfjs.getDocument({ data: dataUrlBytes(dataUrl) }).promise;
+  const doc=await pdfjs.getDocument({ data: dataUrlBytes(dataUrl), isEvalSupported: OCR_PDFJS_EVAL }).promise;
   const n=doc.numPages;
-  try{ await doc.destroy(); }catch(e){}
+  try{ await doc.destroy(); }catch(e){ globalThis.hatiQuiet?.('ocr:ocrPdfPageCount', e);}
   return n;
 }
 /* Render one page to a JPEG data URL. `doc` is a loaded pdf.js document. */
@@ -103,7 +127,7 @@ async function ocrRenderPage(doc, pageNo){
   await page.render({ canvasContext: ctx, viewport }).promise;
   const url=ocrCanvasToJpeg(canvas);
   canvas.width=canvas.height=0;     // release the backing store straight away
-  try{ page.cleanup(); }catch(e){}
+  try{ page.cleanup(); }catch(e){ globalThis.hatiQuiet?.('ocr:ocrRenderPage', e);}
   return url;
 }
 /* Downscale a standalone image if it is larger than the render cap. */
@@ -126,7 +150,7 @@ async function ocrPrepImage(dataUrl){
     ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(img,0,0,canvas.width,canvas.height);
     const out=ocrCanvasToJpeg(canvas); canvas.width=canvas.height=0; return out;
-  }catch(e){ return dataUrl; }
+  }catch(e){ globalThis.hatiQuiet?.('ocr:ocrPrepImage', e); return dataUrl; }
 }
 
 /* ---------- recognise ---------- */
@@ -153,7 +177,7 @@ async function ocrPageWithTesseract(pageDataUrl){
     confidence: (data&&data.confidence>=80)?'medium':'low', truncated:false };
 }
 /* Release the Tesseract worker — it holds a few tens of MB. */
-async function ocrRelease(){ if(_tessWorker){ try{ await _tessWorker.terminate(); }catch(e){} _tessWorker=null; } }
+async function ocrRelease(){ if(_tessWorker){ try{ await _tessWorker.terminate(); }catch(e){ globalThis.hatiQuiet?.('ocr:ocrRelease', e);} _tessWorker=null; } }
 
 /* ---------- the whole document ----------
    Returns { text, textSource, pages, skippedPages, totalPages, tier, illegible,
@@ -193,7 +217,7 @@ async function ocrDocument(dataUrl, mime, opts={}){
       getPage=async()=>ocrPrepImage(dataUrl);
     } else {
       const pdfjs=await ocrLoadPdfjs();
-      doc=await pdfjs.getDocument({ data: dataUrlBytes(dataUrl) }).promise;
+      doc=await pdfjs.getDocument({ data: dataUrlBytes(dataUrl), isEvalSupported: OCR_PDFJS_EVAL }).promise;
       out.totalPages=doc.numPages;
       take=Math.min(doc.numPages, maxPages);
       out.skippedPages=Math.max(0, doc.numPages-take);
@@ -237,7 +261,7 @@ async function ocrDocument(dataUrl, mime, opts={}){
         if(page.truncated) out.partialPages++;
       }
     }
-  } finally { if(doc){ try{ await doc.destroy(); }catch(e){} } }
+  } finally { if(doc){ try{ await doc.destroy(); }catch(e){ globalThis.hatiQuiet?.('ocr:ocrDocument', e);} } }
 
   out.text=parts.join('\n\n').replace(/[ \t]+\n/g,'\n').replace(/\n{4,}/g,'\n\n\n').trim();
   // the *weakest* tier used decides the provenance — a document part-read by
@@ -296,5 +320,5 @@ function ocrBannerHtml(u){
 }
 
 Object.assign(window,{OCR_TEXT_FLOOR,OCR_SOURCES,OCR_TIER_LABEL,ocrIsImage,ocrNeeded,ocrDocument,
-  ocrPdfPageCount,ocrRenderPage,ocrLoadPdfjs,ocrLoadTesseract,ocrRelease,
+  ocrPdfPageCount,ocrRenderPage,ocrLoadPdfjs,ocrLoadTesseract,ocrRelease,ocrLibUrls,
   isOcrText,capConfidenceForOcr,ocrProvenanceLine,ocrBannerHtml});

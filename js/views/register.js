@@ -52,7 +52,7 @@ function renderFolder(){
   if(!f){ setView('dashboard'); return; }
   state.folderShown=FOLDER_PAGE; state.folderSel={};   // fresh selection on entry
   const cs=folderFiltered();
-  const val=cs.filter(c=>c.status!=='Declined').reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0);
+  const val=cs.filter(c=>c.status!=='Declined').reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0);
   const sortOpts=visibleSorts(FOLDER_SORTS).map(s=>`<option value="${s.k}" ${(state.folderSort||'updated')===s.k?'selected':''}>${s.label}</option>`).join('');
 
   /* A select left on `appearance:auto` is drawn by the platform, and the
@@ -543,11 +543,11 @@ function regBarChosen(){
     if(!Array.isArray(want)) return REG_BAR_DEFAULT.slice();
     const ok = REG_BAR_FILTERS.filter(f=>f.fixed||want.includes(f.k)).map(f=>f.k);
     return ok.length ? ok : REG_BAR_DEFAULT.slice();
-  }catch(_){ return REG_BAR_DEFAULT.slice(); }
+  }catch(_){ globalThis.hatiQuiet?.('views/register:regBarChosen', _); return REG_BAR_DEFAULT.slice(); }
 }
 function regBarSetChosen(keys){
   try{ localStorage.setItem(REG_BAR_KEY, JSON.stringify(
-    REG_BAR_FILTERS.filter(f=>f.fixed||keys.includes(f.k)).map(f=>f.k))); }catch(_){}
+    REG_BAR_FILTERS.filter(f=>f.fixed||keys.includes(f.k)).map(f=>f.k))); }catch(_){ globalThis.hatiQuiet?.('views/register:regBarSetChosen', _);}
 }
 /* IS THIS FILTER ACTUALLY NARROWING ANYTHING RIGHT NOW — the predicate the
    safety property above rests on. */
@@ -744,7 +744,7 @@ const REG_HOME_WIDE_W = 1240;
 let _regPrimed=null;
 function regWidthPrime(hostId){
   const keep=_regOpts; _regOpts={ ...(_regOpts||{}), hostId, home:true, scope:null };
-  try { _regPrimed={ host:hostId, n:regHomeNarrow(), w:regHomeWide() }; } catch(_){ _regPrimed=null; } finally { _regOpts=keep; }
+  try { _regPrimed={ host:hostId, n:regHomeNarrow(), w:regHomeWide() }; } catch(_){ globalThis.hatiQuiet?.('views/register:regWidthPrime', _); _regPrimed=null; } finally { _regOpts=keep; }
   if(typeof queueMicrotask==='function') queueMicrotask(()=>{ _regPrimed=null; });
 }
 let _regNarrowPaint=null;
@@ -910,13 +910,13 @@ function regColWidthsOwn(){
     if(!w.every(n => typeof n === 'number' && isFinite(n) && n > 0)) return def;
     if(Math.abs(w.reduce((a,b)=>a+b,0) - 100) > 0.5) return def;
     return w;
-  }catch(_){ return def; }
+  }catch(_){ globalThis.hatiQuiet?.('views/register:regColWidthsOwn', _); return def; }
 }
 function regColSetWidths(w){
-  try{ localStorage.setItem(regColStoreKey(), JSON.stringify(w)); }catch(_){}
+  try{ localStorage.setItem(regColStoreKey(), JSON.stringify(w)); }catch(_){ globalThis.hatiQuiet?.('views/register:regColSetWidths', _);}
 }
 function regColReset(){
-  try{ localStorage.removeItem(regColStoreKey()); }catch(_){}
+  try{ localStorage.removeItem(regColStoreKey()); }catch(_){ globalThis.hatiQuiet?.('views/register:regColReset', _);}
 }
 
 /* ---- THE DRAG ITSELF ----
@@ -977,7 +977,7 @@ function regWireColResize(){
     g.classList.add('is-drag');
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
-    try{ g.setPointerCapture && g.setPointerCapture(e.pointerId); }catch(_){}
+    try{ g.setPointerCapture && g.setPointerCapture(e.pointerId); }catch(_){ globalThis.hatiQuiet?.('views/register:down', _);}
   };
   const move = e => {
     if(!drag) return;
@@ -1061,11 +1061,11 @@ const REG_DENSITY_KEY = 'hati.v1.regDensity';
    and an unknown stored value falls back rather than drawing a broken row. */
 function regDensity(){
   try{ const v = localStorage.getItem(REG_DENSITY_KEY); return REG_DENSITY[v] ? v : 'compact'; }
-  catch(_){ return 'compact'; }
+  catch(_){ globalThis.hatiQuiet?.('views/register:regDensity', _); return 'compact'; }
 }
 function regSetDensity(k){
   if(!REG_DENSITY[k]) return false;
-  try{ localStorage.setItem(REG_DENSITY_KEY, k); }catch(_){}
+  try{ localStorage.setItem(REG_DENSITY_KEY, k); }catch(_){ globalThis.hatiQuiet?.('views/register:regSetDensity', _);}
   return true;
 }
 /* The three custom properties the table's own rules already read. Written as
@@ -1225,7 +1225,7 @@ function regHomeStale(){ return regPlaceUp() && regBookSig()!==_regHomeSig; }
    It is the archive view (R.view 'archived'); pressed again, the live book. */
 function regArchiveBtnHtml(R){
   const on=R.view==='archived';
-  let n=null; try{ n=regViewCount('archived'); }catch(_){ n=null; }
+  let n=null; try{ n=regViewCount('archived'); }catch(_){ globalThis.hatiQuiet?.('views/register:regArchiveBtnHtml', _); n=null; }
   return `<button type="button" class="ui-btn ct-arch" data-ct-archive aria-pressed="${on?'true':'false'}" title="${esc(i18t(on?'ct_arch_back':'ct_arch_title'))}">${typeof icon==='function'?icon('archive','w-4 h-4'):''}<span>${esc(i18t('ct_archive'))}</span>${n?`<span class="ct-arch-n">${esc(String(n))}</span>`:''}</button>`;
 }
 /* THE PLACE'S ONE HEAD (Part 8, the owner's pick "The Legora way", 21 Oct
@@ -1270,7 +1270,7 @@ function regHomeHeadHtml(R){
    Sort; a press is igAnalyze (igPickWire, bound on Home's paper). */
 function regHomeWallHtml(cs, tools){
   const R=regState();
-  let base=[]; try{ base=regRestBase(); }catch(_){ base=cs; }
+  let base=[]; try{ base=regRestBase(); }catch(_){ globalThis.hatiQuiet?.('views/register:regHomeWallHtml', _); base=cs; }
   const body=(typeof igWallBodyHtml==='function') ? igWallBodyHtml(cs,{ tools, only:R.only, base }) : '';
   return `<div class="ig-wall ct-wall" id="ig-wall">${body}</div>`;
 }
@@ -1613,7 +1613,7 @@ function regViewCount(k){
     || Number(state.serverStats.total)<=state.contracts.length;
   if(!whole) return null;
   const was=R.view; R.view=k||null;
-  let n=0; try{ n=regFiltered().length; }catch(_){ n=null; } finally{ R.view=was; }
+  let n=0; try{ n=regFiltered().length; }catch(_){ globalThis.hatiQuiet?.('views/register:regViewCount', _); n=null; } finally{ R.view=was; }
   return n;
 }
 /* ---- SAVED VIEWS (the reference's "Save view", 21 Sep 2026) ----
@@ -1626,7 +1626,7 @@ const REG_SAVED_KEY='hati.v1.regSavedViews';
 const REG_SAVED_FIELDS=['stage','type','view','category','renewal','signed','payterms','docs','hold','sort','dir','ask'];
 function regSavedViews(){
   try{ const v=JSON.parse(localStorage.getItem(REG_SAVED_KEY)||'[]'); return Array.isArray(v)?v.filter(x=>x&&x.name&&x.set):[]; }
-  catch(_){ return []; }
+  catch(_){ globalThis.hatiQuiet?.('views/register:regSavedViews', _); return []; }
 }
 function regSavedSnapshot(R){ const o={}; REG_SAVED_FIELDS.forEach(k=>{ o[k]=R[k]==null?null:R[k]; }); return o; }
 function regSavedMatches(v,R){ const now=regSavedSnapshot(R); return REG_SAVED_FIELDS.every(k=>String(now[k]==null?'all':now[k])===String(v.set[k]==null?'all':v.set[k])); }
@@ -1634,11 +1634,11 @@ function regSaveView(name){
   const n=String(name||'').trim().slice(0,40); if(!n) return false;
   const list=regSavedViews().filter(v=>v.name!==n);
   list.push({ name:n, set:regSavedSnapshot(regState()) });
-  try{ localStorage.setItem(REG_SAVED_KEY, JSON.stringify(list.slice(-12))); }catch(_){ return false; }
+  try{ localStorage.setItem(REG_SAVED_KEY, JSON.stringify(list.slice(-12))); }catch(_){ globalThis.hatiQuiet?.('views/register:regSaveView', _); return false; }
   return true;
 }
 function regForgetView(name){
-  try{ localStorage.setItem(REG_SAVED_KEY, JSON.stringify(regSavedViews().filter(v=>v.name!==name))); }catch(_){}
+  try{ localStorage.setItem(REG_SAVED_KEY, JSON.stringify(regSavedViews().filter(v=>v.name!==name))); }catch(_){ globalThis.hatiQuiet?.('views/register:regForgetView', _);}
 }
 function regApplySaved(name){
   const v=regSavedViews().find(x=>x.name===name); if(!v) return false;
@@ -1709,7 +1709,7 @@ function regBookWhole(){
 function regNegoOptN(R, k, v){
   if(!regBookWhole()) return null;
   const was=R[k]; R[k]=v;
-  try{ return regFiltered().length; }catch(_){ return null; } finally { R[k]=was; }
+  try{ return regFiltered().length; }catch(_){ globalThis.hatiQuiet?.('views/register:regNegoOptN', _); return null; } finally { R[k]=was; }
 }
 function regNegoFilters(){
   return regOnNego(R=>{
@@ -1732,7 +1732,7 @@ function regNegoFilters(){
 function regNegoRepaint(){
   regSetScope('negotiations');
   if(_regOpts&&_regOpts.scope==='negotiations') regRepaint();
-  if(typeof window.placeSave==='function'){ try{ placeSave(); }catch(_){ /* the place is a convenience */ } }
+  if(typeof window.placeSave==='function'){ try{ placeSave(); }catch(_){ globalThis.hatiQuiet?.('views/register:regNegoRepaint', _); /* the place is a convenience */ } }
 }
 /* Sort and Display at the chip row's right end, in the dress they wore on the
    list's own card head (a .reg-filterbar holds them, so the chip's own
@@ -1757,7 +1757,7 @@ function regNegoHeadReg(){
        itself once the typing pauses (renderRegisterBody asks it too) */
     setQuery:words=>{ const R=regNegoState(); R.query=String(words==null?'':words); R.page=1;
       regSetScope('negotiations'); renderRegisterBody();
-      if(typeof window.placeSave==='function'){ try{ placeSave(); }catch(_){ /* a convenience */ } } },
+      if(typeof window.placeSave==='function'){ try{ placeSave(); }catch(_){ globalThis.hatiQuiet?.('views/register:setQuery (1)', _); /* a convenience */ } } },
     tabAttr:'data-reg-band', tabsLabel:i18t('ngl_tabs_label'),
     tabs:()=>regOnNego(R=>negoBandViews(R, regNegoBase())),
     tabNow:()=>String((state.regNego&&state.regNego.band)||''),
@@ -1870,7 +1870,7 @@ function regLsFolderShort(fid){ const f=(typeof FOLDERS==='object'&&FOLDERS&&FOL
 /* THE SHELF'S CHIPS (P-31 as drawn: "All 1 · Ended ×"): how many stand on it, and the way off it */
 function regCtLeadHtml(R){
   if(!regNl()||R.view!=='archived') return '';
-  let n=0; try{ n=regFiltered({ flat:true }).length; }catch(_){ n=0; }
+  let n=0; try{ n=regFiltered({ flat:true }).length; }catch(_){ globalThis.hatiQuiet?.('views/register:regCtLeadHtml', _); n=0; }
   const x=i18t('lh_remove',{ what:i18t('ctls_ended_chip') });
   return `<span class="reg-vtab on ctls-all" aria-current="true">${esc(i18t('reg_tab_all'))}<span class="n">${n}</span></span><span class="lh-chip ctls-set"><label>${esc(i18t('ctls_ended_chip'))}</label><button type="button" class="lh-x" data-ctls-ended-x title="${esc(x)}" aria-label="${esc(x)}">${typeof icon==='function'?icon('x','w-3.5 h-3.5'):'\u00d7'}</button></span>`;
 }
@@ -1883,8 +1883,8 @@ function regOnCt(fn){
 /* NEEDS YOU IS THE BOARD'S THINGS (owner, 2 Dec 2026: "Things, everywhere"): the contracts the Board's rows sit on
    (counterNeedsByContract) — never a second reading of what needs you */
 function regNeedsIds(){
-  if(typeof window.counterNeedsByContract==='function'){ try{ return new Set([...counterNeedsByContract().byCid.keys()]); }catch(_){ /* the older reading below */ } }
-  let L=[]; try{ L=(typeof window.hbNeedsList==='function')?(hbNeedsList()||[]):[]; }catch(_){ L=[]; }
+  if(typeof window.counterNeedsByContract==='function'){ try{ return new Set([...counterNeedsByContract().byCid.keys()]); }catch(_){ globalThis.hatiQuiet?.('views/register:regNeedsIds (1)', _); /* the older reading below */ } }
+  let L=[]; try{ L=(typeof window.hbNeedsList==='function')?(hbNeedsList()||[]):[]; }catch(_){ globalThis.hatiQuiet?.('views/register:regNeedsIds (2)', _); L=[]; }
   return new Set(L.map(x=>(x&&x.c&&x.c.id!=null)?String(x.c.id):'').filter(Boolean));
 }
 /* HOW MANY ROWS A SET DRAWS: the amendments folded the way regGroupFamilies
@@ -1907,10 +1907,10 @@ function regRowsCount(cs, R){
 function regCutCount(k, values){
   if(!regBookWhole()) return null;
   const R=regState(), was=R[k], out=new Map();
-  let base=[]; try{ base=regFiltered({ skip:k, flat:true }); }catch(_){ return null; }
+  let base=[]; try{ base=regFiltered({ skip:k, flat:true }); }catch(_){ globalThis.hatiQuiet?.('views/register:regCutCount (1)', _); return null; }
   try{
     for(const v of values){ R[k]=v; out.set(String(v==null?'':v), regRowsCount(regFiltered({ only:k, src:base, flat:true }), R)); }
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/register:regCutCount (2)', _); return null; }
   finally{ R[k]=was; }
   return out;
 }
@@ -1921,11 +1921,11 @@ function regCutCount(k, values){
 function regNeedsThings(R){
   const st=R||regState();
   if(typeof window.counterNeedsByContract!=='function') return null;
-  let NB=null; try{ NB=counterNeedsByContract(); }catch(_){ return null; }
+  let NB=null; try{ NB=counterNeedsByContract(); }catch(_){ globalThis.hatiQuiet?.('views/register:regNeedsThings (1)', _); return null; }
   const narrowed=(st.type&&st.type!=='all')||!!String(st.query||'').trim()||(typeof regNarrowed==='function'&&regNarrowed(st));
   if(!narrowed) return NB.n;
   const was=st.view; let L=[];
-  try{ st.view='needs'; L=regFiltered({ flat:true })||[]; }catch(_){ L=[]; } finally{ st.view=was; }
+  try{ st.view='needs'; L=regFiltered({ flat:true })||[]; }catch(_){ globalThis.hatiQuiet?.('views/register:regNeedsThings (2)', _); L=[]; } finally{ st.view=was; }
   return L.reduce((a,c)=>a+(NB.byCid.get(String(c.id))||0),0);
 }
 function regCtViews(){
@@ -1995,7 +1995,7 @@ function regCtRepaint(){
    "+ Ask a column" (askColBtnHtml) is deleted (owner, 22 Nov 2026). The Wall keeps its Sort in
    its own count line, so only "Do this to these N" stands here on it. */
 function regCtToolsHtml(R){
-  let cohort=''; try{ cohort=(typeof cohortButtonHtml==='function')?cohortButtonHtml():''; }catch(_){ cohort=''; }
+  let cohort=''; try{ cohort=(typeof cohortButtonHtml==='function')?cohortButtonHtml():''; }catch(_){ globalThis.hatiQuiet?.('views/register:regCtToolsHtml', _); cohort=''; }
   const slot=`<span id="reg-cohort-slot" class="ct-cohort">${cohort}</span>`;
   if(R.show!=='list') return slot;
   return `${regToolsHtml(R,false)}${slot}`;
@@ -2023,7 +2023,7 @@ function regCtHeadReg(){
     noun:'contracts', boxId:'ct-q',
     /* AN HONEST FILTER (owner, 22 Nov 2026; reverses P-31's asking box of 21 Nov): the list head's own "Filter this list"
        and its magnifying glass; every word narrows the list, and questions are Jambo's, in his box at the panel's foot */
-    total:()=>regOnCt(()=>{ try{ return regRestBase().length; }catch(_){ return null; } }),
+    total:()=>regOnCt(()=>{ try{ return regRestBase().length; }catch(_){ globalThis.hatiQuiet?.('views/register:total', _); return null; } }),
     q:()=>String((state.reg&&state.reg.query)||''),
     /* the rows only — never the box, so the caret stays; the head recounts
        itself once the typing pauses (renderRegisterBody asks it), and the
@@ -2032,7 +2032,7 @@ function regCtHeadReg(){
       regOnCt(R=>{ R.query=w; R.page=1; });
       regSetScope(null); renderRegisterBody(); regLsDockSoon();
       const bar=document.getElementById('cmd-search'); if(bar&&bar.value!==w) bar.value=w;
-      if(typeof window.placeSave==='function'){ try{ placeSave(); }catch(_){ /* a convenience */ } } },
+      if(typeof window.placeSave==='function'){ try{ placeSave(); }catch(_){ globalThis.hatiQuiet?.('views/register:setQuery (2)', _); /* a convenience */ } } },
     /* the tab row is the views ("Views"); "Quick filters" is the + Filter group now */
     tabAttr:'data-reg-view', tabsLabel:i18t('reg_qf_acts'),
     tabs:()=>regCtViews(),
@@ -2055,7 +2055,7 @@ function regCtHeadReg(){
     lcSeat:onList?REG_CT_SEAT:'contracts-wall',
     /* Show 40 more: the next forty of the same list, the rest of the page kept */
     more:()=>{ regOnCt(R=>{ R.page=(R.page||1)+1; }); regSetScope(null); renderRegisterBody();
-      if(typeof window.placeSave==='function'){ try{ placeSave(); }catch(_){ /* a convenience */ } } },
+      if(typeof window.placeSave==='function'){ try{ placeSave(); }catch(_){ globalThis.hatiQuiet?.('views/register:more', _); /* a convenience */ } } },
     /* a part of the page's own drawn afresh by a recount (the count on "Do
        this to these N" moved, Ask a column opened): its controls are bound
        again, each once (regToolsWire) */
@@ -2089,8 +2089,8 @@ function regFolderAns(askId, cs){
   const A=window.AC; if(!A) return null;
   const got=A.ans&&A.ans[askId];
   if(!got){ if(!_rfpLoading.has(askId)&&typeof window.askColLoad==='function'){ _rfpLoading.add(askId);
-      Promise.resolve(askColLoad(askId, cs.map(c=>String(c.id)))).catch(()=>{}).then(()=>{
-        ctfDockAgain(); }); }
+      Promise.resolve(askColLoad(askId, cs.map(c=>String(c.id)))).catch((err)=>{ globalThis.hatiQuiet?.('views/register:regFolderAns', err);}).then(()=>{
+        ctfDockAgain(); }).catch(err => globalThis.hatiQuiet?.('views/register:regFolderAns (chain)', err)); }
     return null; }
   return got;
 }
@@ -2134,7 +2134,7 @@ function regSayWhere(c, quote){
   let out='';
   try{ const L=typeof window.pd2Clauses==='function'?pd2Clauses(c):[]; const needle=q.slice(0,48);
     const cl=L.find(x=>String(x.text||'').replace(/\s+/g,' ').indexOf(needle)>=0);
-    const m=cl?String(cl.headingText||cl.title||'').trim().match(/^(\d+(?:\.\d+)*)/):null; out=m?'§ '+m[1]:''; }catch(_){ out=''; }
+    const m=cl?String(cl.headingText||cl.title||'').trim().match(/^(\d+(?:\.\d+)*)/):null; out=m?'§ '+m[1]:''; }catch(_){ globalThis.hatiQuiet?.('views/register:regSayWhere', _); out=''; }
   _rfpWhere.set(key,out); return out;
 }
 /* the paper's own sentence that states the end date: it must carry the day AND the year, else nothing is quoted */
@@ -2145,7 +2145,7 @@ function regSayEndQuote(c, iso){
     if(n){ const cl=(typeof window.pd2Clauses==='function'?pd2Clauses(c):[]).find(x=>String(x.headingText||x.title||'').trim().indexOf(n)===0);
       const y=iso.slice(0,4), d=String(Number(iso.slice(8,10)));
       const hit=String((cl&&cl.text)||'').replace(/\s+/g,' ').split(/(?<=[.;])\s+/).find(t=>t.indexOf(y)>=0&&new RegExp('(^|\\D)0?'+d+'(\\D|$)').test(t));
-      out={ sec, quote:hit?hit.trim().slice(0,220):'' }; } }catch(_){ out={ sec:'', quote:'' }; }
+      out={ sec, quote:hit?hit.trim().slice(0,220):'' }; } }catch(_){ globalThis.hatiQuiet?.('views/register:regSayEndQuote', _); out={ sec:'', quote:'' }; }
   _rfpWhere.set(key,out); return out;
 }
 function regFolderSays(book, r){
@@ -2166,7 +2166,7 @@ function regFolderSays(book, r){
   else if(r.needN) out.push({ kind:'need', say:i18tn('rfp_say_need', r.needN, { n:r.needN }), src:regFolderNeedWords(r), quote:'', acts:[showNeed] });
   /* 2 · what ends next: inside 90 days it is said in days, else the next date at all */
   const today=typeof todayISO==='function'?todayISO():new Date().toISOString().slice(0,10);
-  const ends=book.map(c=>{ let e=null; try{ e=typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry; }catch(_){ e=c.expiry; } return { c, e:String(e||'').slice(0,10) }; })
+  const ends=book.map(c=>{ let e=null; try{ e=typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry; }catch(_){ globalThis.hatiQuiet?.('views/register:regFolderSays (1)', _); e=c.expiry; } return { c, e:String(e||'').slice(0,10) }; })
     .filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.e)&&x.e>=today).sort((a,b)=>a.e<b.e?-1:a.e>b.e?1:0)[0];
   if(ends){ const c=ends.c, days=Math.round((Date.parse(ends.e+'T12:00:00Z')-Date.parse(today+'T12:00:00Z'))/86400000), Q=regSayEndQuote(c, ends.e);
     const day=typeof regDotDate==='function'?regDotDate(ends.e):ends.e;
@@ -2175,7 +2175,7 @@ function regFolderSays(book, r){
       acts:[{ attr:`data-rfp-open="${esc(c.id)}"${Q.quote?` data-rfp-quote="${esc(Q.quote)}"`:''}`, label:i18t('rfp_say_open') }] }); }
   /* 3 · what the sum left out: no rate on file is said with its currency and its one door, never guessed */
   if(r.noRate){ const fig=regFolderFig(book), out0=book.filter(c=>!!fig(c).missing);
-    const codes=Array.from(new Set(out0.map(c=>{ try{ return fxHome(c).code; }catch(_){ return ''; } }).filter(Boolean)));
+    const codes=Array.from(new Set(out0.map(c=>{ try{ return fxHome(c).code; }catch(_){ globalThis.hatiQuiet?.('views/register:regFolderSays (2)', _); return ''; } }).filter(Boolean)));
     const admin=typeof isAdmin==='function'&&isAdmin();
     out.push({ kind:'money', n:out0.length, codes:codes.join(', '), say:i18tn('rfp_say_norate', out0.length, { n:out0.length, sum:r.val!=null?fmtMoneyShort(r.val):'', codes:codes.join(', ') }),
       src:out0.slice(0,2).map(c=>nameOf(c)+' · '+refOf(c)).join(', ')+(out0.length>2?' '+i18t('rfp_say_more',{ n:out0.length-2 }):''), quote:'',
@@ -2211,7 +2211,7 @@ function regGlanceEnds(book){
   const months=Array.from({ length:RFG_MONTHS },(_,i)=>{ const d=new Date(Date.UTC(y0, m0+i, 1)); return { ym:d.toISOString().slice(0,7), ids:[] }; });
   const at=new Map(months.map((m,i)=>[m.ym,i]));
   let first=null, later=0, past=0, none=0;
-  book.forEach(c=>{ let e=null; try{ e=typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry; }catch(_){ e=c.expiry; }
+  book.forEach(c=>{ let e=null; try{ e=typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry; }catch(_){ globalThis.hatiQuiet?.('views/register:regGlanceEnds', _); e=c.expiry; }
     e=String(e||'').slice(0,10);
     if(!/^\d{4}-\d{2}-\d{2}$/.test(e)){ none++; return; }
     if(e<today){ past++; return; }
@@ -2228,7 +2228,7 @@ function regGlanceMoney(book){
     return (!h||h.missing)?null:{ c, v:Number(h.v)||0 }; }).filter(x=>x&&x.v>0).sort((a,b)=>b.v-a.v);
 }
 function regGlanceMonthWord(ym, long){
-  try{ return new Date(ym+'-15T12:00:00Z').toLocaleDateString((typeof langLocale==='function')?langLocale():undefined, long?{ month:'long', year:'numeric', timeZone:'UTC' }:{ month:'short', timeZone:'UTC' }); }catch(_){ return ym; }
+  try{ return new Date(ym+'-15T12:00:00Z').toLocaleDateString((typeof langLocale==='function')?langLocale():undefined, long?{ month:'long', year:'numeric', timeZone:'UTC' }:{ month:'short', timeZone:'UTC' }); }catch(_){ globalThis.hatiQuiet?.('views/register:regGlanceMonthWord', _); return ym; }
 }
 function regFolderGlanceHtml(book, r, folder){
   const n=book.length, nameOf=c=>String(c.counterparty||c.name||''), refOf=c=>(typeof contractRef==='function'?contractRef(c):c.id);
@@ -2243,7 +2243,7 @@ function regFolderGlanceHtml(book, r, folder){
     <p class="rfg-sub">${esc(r.needN?(regFolderNeedWords(r)||''):i18t(n?'rfg_quiet':'rfg_empty'))}</p>`;
   if(!n) return top;
   /* WHEN THEY END */
-  const E=regGlanceEnds(book), endsOf=c=>{ try{ return typeof regDotDate==='function'?regDotDate(String(effectiveExpiry(c)||'').slice(0,10)):''; }catch(_){ return ''; } };
+  const E=regGlanceEnds(book), endsOf=c=>{ try{ return typeof regDotDate==='function'?regDotDate(String(effectiveExpiry(c)||'').slice(0,10)):''; }catch(_){ globalThis.hatiQuiet?.('views/register:endsOf', _); return ''; } };
   let ends='';
   if(E.first||E.past){
     const strip=`<div class="rfg-strip" role="group" aria-label="${esc(i18t('rfg_ends'))}">${E.months.map(m=>{ const k=m.ids.length, word=regGlanceMonthWord(m.ym, true);
@@ -2269,7 +2269,7 @@ function regFolderGlanceHtml(book, r, folder){
         return `<button type="button" class="rfg-bar" data-rfp-open="${esc(x.c.id)}" title="${esc(nameOf(x.c)+' · '+refOf(x.c))}"><span class="rfg-bar-n">${esc(nm)}</span><span class="rfg-bar-b" aria-hidden="true"><i style="width:${Math.max(2, Math.round(x.v/top*100))}%"></i></span><b>${esc(fmtMoneyShort(x.v))}</b></button>`; }).join('')}</div>`
         +(M.length>RFG_BARS?`<p class="rfg-q">${esc(i18t('rfp_say_more',{ n:M.length-RFG_BARS }))}</p>`:''); } }
   /* NOT DONE YET: the ONE reading's facts, each with its door */
-  let S=[]; try{ S=regFolderSays(book, r); }catch(_){ S=[]; }
+  let S=[]; try{ S=regFolderSays(book, r); }catch(_){ globalThis.hatiQuiet?.('views/register:regFolderGlanceHtml', _); S=[]; }
   const row=(k,sub,v)=>`<div class="rfp-row"><span class="rfp-k">${esc(k)}${sub?`<small>${esc(sub)}</small>`:''}</span><span class="rfp-v">${v}</span></div>`;
   const acts=x=>x.acts.filter(Boolean)[0];
   const todo=S.map(x=>{ const a=acts(x);
@@ -2299,7 +2299,7 @@ if(typeof document!=='undefined'&&!document._rfpWired){ document._rfpWired=true;
 /* THE NEW LOOK'S FOOT, AS DRAWN: how many in this folder · Show all N, and nothing else */
 function regNlFootHtml(cs){
   const R=regState(), n=(cs||[]).length, inF=R.type&&R.type!=='all';
-  let all=0; try{ all=regRestBase().length; }catch(_){ all=0; }
+  let all=0; try{ all=regRestBase().length; }catch(_){ globalThis.hatiQuiet?.('views/register:regNlFootHtml', _); all=0; }
   const left=inF?i18tn('reg_nl_foot_folder',n,{ n }):i18tn('reg_foot_n',n,{ n:n.toLocaleString(jxLocale()) });
   const more=inF&&all>n?` · <button type="button" class="reg-nl-all" data-ctf-tab="all">${esc(i18t('reg_nl_show_all',{ n:all }))}</button>`:'';
   /* THE FOOT SAYS ONLY THE COUNT (owner, 9 Nov 2026: "Why do you need 2 columns?"): the sentence about the question
@@ -2380,7 +2380,7 @@ const REG_STAGE_TABS=['all','drafting','review','awaiting','live','ended','Decli
    reader's language (statusLabel, both books; "Awaiting counterparty" is the
    list's own). */
 function regStageCounter(){
-  let base=[]; try{ base=regStageBase(); }catch(_){ base=[]; }
+  let base=[]; try{ base=regStageBase(); }catch(_){ globalThis.hatiQuiet?.('views/register:regStageCounter', _); base=[]; }
   const shares=state.shareByContract||{};
   const whole=!(typeof API_MODE==='function'&&API_MODE()) || !(state.serverStats&&state.serverStats.total!=null)
     || Number(state.serverStats.total)<=state.contracts.length;
@@ -2509,7 +2509,7 @@ async function regForgetViewAsk(name){
   if(!before.some(v=>v.name===name)) return false;
   regForgetView(name);
   if(window.toast) toast(i18t('reg_view_forgotten',{name}),'ok',{ action:{ label:i18t('act_undo'), onClick:()=>{
-    try{ localStorage.setItem(REG_SAVED_KEY, JSON.stringify(before)); }catch(_){}
+    try{ localStorage.setItem(REG_SAVED_KEY, JSON.stringify(before)); }catch(_){ globalThis.hatiQuiet?.('views/register:onClick', _);}
     if(typeof regRepaint==='function') regRepaint();
   } } });
   return true;
@@ -2544,7 +2544,7 @@ function regPaintViewCounts(){
 function regMoveWord(c){
   const started=!!(c&&c.negotiation&&Array.isArray(c.changes));
   if(!started) return null;
-  try{ return negoMoveSay(c); }catch(_){ return null; }
+  try{ return negoMoveSay(c); }catch(_){ globalThis.hatiQuiet?.('views/register:regMoveWord', _); return null; }
 }
 function regOwnerCell(c, o){
   const name=(window.contractOwnerName&&contractOwnerName(c))||'';
@@ -2736,7 +2736,7 @@ function regFiltered(o){
   /* late now: held back by an earlier step, or its deal on hold, is not (obligationLateOf; owner, 30 Nov 2026) */
   else if(R.view==='overdueob') cs=cs.filter(c=>(c.obligations||[]).some(o=>typeof obligationLateOf==='function'?obligationLateOf(o,c):obState(o)==='overdue'));
   else if(R.view==='nego') cs=cs.filter(c=>typeof window.negoIsLive==='function'&&negoIsLive(c));
-  else if(R.view==='details') cs=cs.filter(c=>{ try{ return !!(window.detailsOf&&detailsOf(c).left); }catch(_){ return false; } });
+  else if(R.view==='details') cs=cs.filter(c=>{ try{ return !!(window.detailsOf&&detailsOf(c).left); }catch(_){ globalThis.hatiQuiet?.('views/register:regFiltered', _); return false; } });
   /* NEEDS YOU (Part 8): the contracts Home's Needs you list names — its own
      reading (hbNeedsList, kept for the one task), never a second tally */
   else if(R.view==='needs'){ const ids=regNeedsIds(); cs=cs.filter(c=>ids.has(String(c.id))); }
@@ -2869,7 +2869,7 @@ function regReopenAsk(c, after){
   Promise.resolve(promptDialog({ title:i18t('end_reopen_q'), message:i18t('end_reopen_says'),
     label:i18t('end_reopen_why'), placeholder:i18t('end_reopen_ph'), confirmLabel:i18t('end_reopen'), multiline:true }))
     .then(why=>{ if(why==null) return;
-      contractReopen(c, why).then(ok=>{ if(ok) (after||regRepaint)(); }); });
+      contractReopen(c, why).then(ok=>{ if(ok) (after||regRepaint)(); }).catch(err => globalThis.hatiQuiet?.('views/register:regReopenAsk (1)', err)); }).catch(err => globalThis.hatiQuiet?.('views/register:regReopenAsk (2)', err));
 }
 /* ---- THE ROW'S MENU, AS MARKUP — ONE BUILDER, TWO HOMES (26 Sep 2026) ----
    The full table's ⋯ and the list inspector's panel draw the same rows, so a
@@ -2881,7 +2881,7 @@ function regReopenAsk(c, after){
 /* `skip` leaves verbs out: the panel's ⋯ drops Workspace, which its doors
    row already carries (one door per act, owner 12 Oct 2026). */
 function regRowActsHtml(c, skip){
-  return REG_ROW_ACTIONS.filter(a=>{ if(skip&&skip.includes(a.k)) return false; try{ return !a.when||a.when(c); }catch(_){ return false; } }).map(a=>`<button data-act="${a.k}" data-id="${c.id}"${a.says?` title="${esc(a.says)}"`:''} class="reg-act${a.ruby?' danger':''}" style="display:flex;align-items:center;gap:9px;width:100%;border:0;background:none;font:inherit;font-size:var(--t-meta);text-align:left;padding:6px 9px;border-radius:var(--radius);cursor:pointer;color:${a.ruby?'var(--st-ruby-fg)':'inherit'}">${window.icon?icon(a.ic,'w-3.5 h-3.5'):''}${a.label}</button>`).join('');
+  return REG_ROW_ACTIONS.filter(a=>{ if(skip&&skip.includes(a.k)) return false; try{ return !a.when||a.when(c); }catch(_){ globalThis.hatiQuiet?.('views/register:regRowActsHtml', _); return false; } }).map(a=>`<button data-act="${a.k}" data-id="${c.id}"${a.says?` title="${esc(a.says)}"`:''} class="reg-act${a.ruby?' danger':''}" style="display:flex;align-items:center;gap:9px;width:100%;border:0;background:none;font:inherit;font-size:var(--t-meta);text-align:left;padding:6px 9px;border-radius:var(--radius);cursor:pointer;color:${a.ruby?'var(--st-ruby-fg)':'inherit'}">${window.icon?icon(a.ic,'w-3.5 h-3.5'):''}${a.label}</button>`).join('');
 }
 /* ---- WHAT EACH ROW-MENU VERB PRESSES — one dispatcher, two homes ----
    Lifted out of the table's wiring so the panel's ⋯ presses exactly what the
@@ -2892,16 +2892,16 @@ function regRunRowAct(act, id){
   /* "Workspace" is the panel's third door's word, and its landing (step 2,
      14 Oct 2026): Home, never the room, where Home has its paper */
   if(act==='open'){ if(!(window.roomHomeLand&&roomHomeLand(id,{ open:true }))) openWorkspace(id); }
-  else if(act==='share') openShareModal(c);
-  else if(act==='scan') runScanFor(c);
+  else if(act==='share') Promise.resolve(openShareModal(c)).catch(err => globalThis.hatiQuiet?.('views/register:regRunRowAct (1)', err));
+  else if(act==='scan') Promise.resolve(runScanFor(c)).catch(err => globalThis.hatiQuiet?.('views/register:regRunRowAct (2)', err));
   else if(act==='restore'){
-    if(window.contractSetArchived) contractSetArchived(c,false).then(ok=>{ if(ok) regRepaint(); });
+    if(window.contractSetArchived) contractSetArchived(c,false).then(ok=>{ if(ok) regRepaint(); }).catch(err => globalThis.hatiQuiet?.('views/register:regRunRowAct (3)', err));
   }
   /* END OR PAUSE — the one door (15 Oct 2026): decline, archive or hold */
-  else if(act==='end'){ if(window.endOrPauseOpen) endOrPauseOpen(c).then(ok=>{ if(ok) regRepaint(); }); }
+  else if(act==='end'){ if(window.endOrPauseOpen) endOrPauseOpen(c).then(ok=>{ if(ok) regRepaint(); }).catch(err => globalThis.hatiQuiet?.('views/register:regRunRowAct (4)', err)); }
   else if(act==='reopen') regReopenAsk(c);
   /* Release needs no reason; putting a hold on is an answer in End or pause */
-  else if(act==='release'){ if(window.contractSetHold) contractSetHold(c,false,'').then(ok=>{ if(ok) regRepaint(); }); }
+  else if(act==='release'){ if(window.contractSetHold) contractSetHold(c,false,'').then(ok=>{ if(ok) regRepaint(); }).catch(err => globalThis.hatiQuiet?.('views/register:regRunRowAct (5)', err)); }
   else if(act==='delete') deleteContract(id).then(ok=>{ if(ok){
     /* The reader was three pages down when they pressed Delete; the row goes,
        the place stays. renderRegister() rebuilds the whole view and hard-resets
@@ -2916,7 +2916,7 @@ function regRunRowAct(act, id){
     const sc2=document.getElementById('reg-scroll');
     if(sc2){ sc2.scrollTop=top;
       if(typeof requestAnimationFrame==='function') requestAnimationFrame(()=>{ sc2.scrollTop=top; }); }
-  } });
+  } }).catch(err => globalThis.hatiQuiet?.('views/register:regRunRowAct (6)', err));
   /* Export PDF is finished from the paper's ⋯ (its PDF row), so the press
      lands on Home's paper — the room it once opened retired at step 8, and
      the strip it would land on carries no export */
@@ -2951,7 +2951,7 @@ function regOpenContract(id){
   }
   if(regScope()!=='negotiations'&&regState().view==='details'&&typeof openWorkspace==='function'){
     const c=(typeof getContract==='function')?getContract(id):null;
-    if(c){ openWorkspace(id); if(typeof roomGoTab==='function') try{ roomGoTab(getContract(id)||c,'details'); }catch(_){} return; }
+    if(c){ openWorkspace(id); if(typeof roomGoTab==='function') try{ roomGoTab(getContract(id)||c,'details'); }catch(_){ globalThis.hatiQuiet?.('views/register:regOpenContract', _);} return; }
   }
   /* the reader's own "A contract opens on" (pdOpenTabOf) */
   if(typeof pdOpenOnHome==='function'&&pdOpenOnHome(id,'open')) return;
@@ -2975,7 +2975,7 @@ function regOpenContract(id){
 /* THE AGREEMENT LEADS ON THE CONTRACTS PLACE (Round 2, owner's yes 24 Oct 2026): its own name, without a
    trailing " — <the other side>" (bsShortName's reading); the party and the number go under it */
 function regShortTitle(c){
-  try { if (typeof window.bsShortName === 'function'){ const n = String(window.bsShortName(c) || '').trim(); if (n) return n; } } catch (_){}
+  try { if (typeof window.bsShortName === 'function'){ const n = String(window.bsShortName(c) || '').trim(); if (n) return n; } } catch (_){ globalThis.hatiQuiet?.('views/register:regShortTitle', _);}
   return String((c && c.name && c.name.trim()) || cParty(c) || i18t('reg_untitled'));
 }
 function regTitleOf(c){
@@ -3154,7 +3154,7 @@ function regRowsHtml(cs){
        The count opens nothing: the list is on the hover and on the Overview. */
     let pyMore=0, pyAll='';
     try{ if(typeof partiesLead==='function'){ const L=partiesLead(c);
-      pyMore=L.more||0; if(pyMore) pyAll=L.all.join(' \u00b7 '); } }catch(_){}
+      pyMore=L.more||0; if(pyMore) pyAll=L.all.join(' \u00b7 '); } }catch(_){ globalThis.hatiQuiet?.('views/register:regRowsHtml (1)', _);}
     const pyTag=pyMore?`<span class="reg-py-n" title="${esc(pyAll)}">+${pyMore}</span>`:'';
     /* THE DEMO SHOWS THE PRODUCT WORKING (round 16, "The Legora way", owner's overnight build of 28 Oct 2026): a sample
        contract (stamped `seeded` when the sample portfolio was made — origin, never name) wears a quiet "Sample" tag
@@ -3172,7 +3172,7 @@ function regRowsHtml(cs){
     /* A WORKING FILE FOUND BY A SEARCH HERE SAYS WHERE IT LIVES (26 Sep 2026). */
     const lives=((!neg&&window.contractIsWorkingFile&&contractIsWorkingFile(c))
       ? `<span class="ins-mv" style="color:var(--color-neutral-600)">· ${esc(i18t('ho_lives_nego'))}</span>` : '')
-      + ((!neg&&R.view==='details'&&window.detailsOf)?(()=>{ let n=0; try{ n=detailsOf(c).left; }catch(_){ n=0; }
+      + ((!neg&&R.view==='details'&&window.detailsOf)?(()=>{ let n=0; try{ n=detailsOf(c).left; }catch(_){ globalThis.hatiQuiet?.('views/register:regRowsHtml (2)', _); n=0; }
         return n?`<span class="ins-mv reg-det-n" data-reg-det-n="${n}" style="color:var(--st-amber-fg)">· ${esc(i18tn('det_to_fill',n,{n}))}</span>`:''; })():'');
     CELL.stage=`<td style="white-space:nowrap"><span style="display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%">${window.questionDot?questionDot(c.id):''}<span class="reg-stg-slot">${window.contractStatusDotHtml?contractStatusDotHtml(c):(window.contractStatusChip?contractStatusChip(c):statusChip(c.status))}</span>${stageMove}${lives}</span></td>`;
     CELL.move=neg ? (insOn&&typeof insMoveCellHtml==='function'
@@ -3307,7 +3307,7 @@ function regListTitle(cs){
   const n=(Array.isArray(cs)?cs.length:0).toLocaleString(jxLocale());
   return `${esc(name)} <span class="reg-tt-n">(${n})</span>`;
 }
-function regAggregate(cs){ return cs.filter(c=>c.status!=='Declined'&&!c.archived&&isMonetary(c)).reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0); }
+function regAggregate(cs){ return cs.filter(c=>c.status!=='Declined'&&!c.archived&&isMonetary(c)).reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0); }
 /* ---- THE COUNTERPARTY'S INITIALS (Young, 7 Oct 2026, off the HaTi Platform
    mockup) ---- a small soft square beside the name, so a scanned column has a
    shape per company. THE COLOUR IS THE NAME'S, NOT THE ROW'S: a hash of the
@@ -3332,16 +3332,16 @@ const regAvatarHtml = name => `<span class="reg-av av-${regAvatarTone(name)}" ar
 /* NEEDS YOU, IN WORDS (P-31): the first thing that waits on the reader on this contract, amber ("Your approval",
    "3 details to fill"); a colleague's approval names them; "—" when nothing. A reading only. */
 function regNeedsCellHtml(c){
-  let L=[]; try{ L=typeof needsYouOf==='function'?(needsYouOf(c)||[]):[]; }catch(_){ L=[]; }
+  let L=[]; try{ L=typeof needsYouOf==='function'?(needsYouOf(c)||[]):[]; }catch(_){ globalThis.hatiQuiet?.('views/register:regNeedsCellHtml (1)', _); L=[]; }
   /* nothing waits on the reader: a colleague's yes, or their readiness to sign, in the one reading's words (regLsNeedWord) */
   if(!L.length){ const w=regLsNeedWord(c); return w?`<span class="reg-need is-them">${esc(w)}</span>`:'<span class="reg-dash">\u2014</span>'; }
   /* P-31 AS DRAWN: the first reason's words alone ("Your approval", "3 details to fill"); every reason on the hover */
   const t=regLsNeedWord(c);
-  let all=''; try{ all=L.map(x=>{ const w=typeof insNeedWords==='function'?insNeedWords(c,x):null; return w&&w.title||''; }).filter(Boolean).join(' \u00b7 '); }catch(_){ all=t; }
+  let all=''; try{ all=L.map(x=>{ const w=typeof insNeedWords==='function'?insNeedWords(c,x):null; return w&&w.title||''; }).filter(Boolean).join(' \u00b7 '); }catch(_){ globalThis.hatiQuiet?.('views/register:regNeedsCellHtml (2)', _); all=t; }
   return `<span class="reg-need" title="${esc(all||t)}">${esc(t)}</span>`;
 }
 function regStageTone(c){
-  let m=null; try{ m=contractStatusMeta(c); }catch(_){ m=null; }
+  let m=null; try{ m=contractStatusMeta(c); }catch(_){ globalThis.hatiQuiet?.('views/register:regStageTone', _); m=null; }
   const t=m&&/--st-([a-z]+)-/.exec(String(m.dot||''));
   return { tone:t?t[1]:'gray', m };
 }
@@ -3480,7 +3480,7 @@ function regMovePillHtml(c, o){
   if(!m||m.k==='clear') return null;
   const tone=m.k==='you'?'amber':'gray';
   /* the wait beside the word in Jambo's panel (round 14: "Our move · 4 days") */
-  let wait=''; if(o&&o.days){ try{ const w=regNegoCols(c).waiting; if(w&&w!=='\u2014') wait=w; }catch(_){ wait=''; } }
+  let wait=''; if(o&&o.days){ try{ const w=regNegoCols(c).waiting; if(w&&w!=='\u2014') wait=w; }catch(_){ globalThis.hatiQuiet?.('views/register:regMovePillHtml', _); wait=''; } }
   const word=i18t(m.k==='you'?'reg_pill_your_move':'reg_pill_their_move')+(wait?' \u00b7 '+wait:'');
   return `<span class="reg-stg" style="color:var(--st-${tone}-fg)" title="${esc(m.word||'')}"><i style="background:var(--st-${tone}-dot)"></i>${esc(word)}</span>`;
 }
@@ -3521,7 +3521,7 @@ function regNegoLeadOf(c){
   let name='', id='';
   try{ const l=(typeof deskLead==='function')?deskLead(c):null;
     if(l&&l.name){ name=l.name; id=String(l.id||''); }
-    else { name=((typeof contractOwnerName==='function')?contractOwnerName(c):'')||''; id=String((c&&c.owner&&c.owner.id)||''); } }catch(_){ name=''; }
+    else { name=((typeof contractOwnerName==='function')?contractOwnerName(c):'')||''; id=String((c&&c.owner&&c.owner.id)||''); } }catch(_){ globalThis.hatiQuiet?.('views/register:regNegoLeadOf', _); name=''; }
   const me=(typeof currentUser==='function'&&currentUser())||{};
   const mine=!!name&&((id&&me.id&&id===String(me.id))||(!id&&name===me.name));
   return { name, mine, short: !name ? '\u2014' : mine ? i18t('ngl_lead_you') : String(name).split(/\s+/)[0] };
@@ -3576,7 +3576,7 @@ function regNegoSayFive(book, n){
     groups, actFirst:true, act:n.you?{ say:i18tn('jov5_ng_you_say',n.you,{n:n.you}), label:i18t('jov5_ng_open_ours'), run:band('you') }:null, src:i18t('jl_src_list') };
 }
 function regNegoSay(){
-  let book=[]; try{ book=regNegoBase(); }catch(_){ book=[]; }
+  let book=[]; try{ book=regNegoBase(); }catch(_){ globalThis.hatiQuiet?.('views/register:regNegoSay (1)', _); book=[]; }
   const n=negoBandCounts(book), all=book.length;
   const five=(typeof newLookOn==='function'&&newLookOn())?regNegoSayFive(book, n):null;
   if(five) return Object.assign({ lines:[esc(five.title)] }, five);
@@ -3587,7 +3587,7 @@ function regNegoSay(){
   /* the longest wait on our side, by its own reading (regNegoCols) */
   const ours=book.filter(c=>c._ngBand==='you').map(c=>({ c, at:Date.parse((c.negotiation&&c.negotiation.turnAt)||c.lastAction||'') }))
     .filter(x=>Number.isFinite(x.at)).sort((a,b)=>a.at-b.at);
-  if(ours.length){ const c=ours[0].c; let w=''; try{ w=regNegoCols(c).waiting; }catch(_){ w=''; }
+  if(ours.length){ const c=ours[0].c; let w=''; try{ w=regNegoCols(c).waiting; }catch(_){ globalThis.hatiQuiet?.('views/register:regNegoSay (2)', _); w=''; }
     if(w&&w!=='\u2014') lines.push(esc(i18t('jl_ng_oldest',{ref:(window.contractRef?contractRef(c):c.id),party:c.counterparty||'\u2014',wait:w}))); }
   const R=regState(), chips=[];
   if(n.you&&(R.band||'')!=='you') chips.push({ label:i18t('jl_ng_chip_ours'), verb:i18t('jov_ask_open_v'), rest:i18t('jov_ask_ng_ours_r'), run:()=>{ R.band='you'; R.page=1; regRepaint(); if(typeof jlLand==='function') jlLand('first'); } });
@@ -3611,7 +3611,7 @@ function regNegoSay(){
    never a number invented: a heading without one is said by its name. */
 function regClauseSaid(raw, lower){
   const shown=(typeof negoClauseName==='function')?negoClauseName(raw):String(raw||'');
-  let p=null; try{ p=(typeof clauseParseHeading==='function')?clauseParseHeading(String(shown||'')):null; }catch(_){ p=null; }
+  let p=null; try{ p=(typeof clauseParseHeading==='function')?clauseParseHeading(String(shown||'')):null; }catch(_){ globalThis.hatiQuiet?.('views/register:regClauseSaid', _); p=null; }
   const num=p&&String(p.num||'').trim().replace(/[.)]+$/,''), title=p&&String(p.title||'').trim();
   if(!num||!title) return String(shown||'');
   return i18t(lower?'jl_need_clause_lc':'jl_need_clause',{n:num,name:title});
@@ -3626,7 +3626,7 @@ function regNegoNeedRows(c){
   /* past the desk's standard the checklist's own row says it, in ruby, with
      the wait and the standard (needsYouOf 'quiet'); this row is the drawing's
      for the ordinary case */
-  let late=false; try{ late=(typeof needsYouOf==='function'?(needsYouOf(c)||[]):[]).some(x=>x&&x.kind==='quiet'); }catch(_){ late=false; }
+  let late=false; try{ late=(typeof needsYouOf==='function'?(needsYouOf(c)||[]):[]).some(x=>x&&x.kind==='quiet'); }catch(_){ globalThis.hatiQuiet?.('views/register:regNegoNeedRows', _); late=false; }
   if(late) return [];
   const pend=c.changes.filter(x=>x&&x.status==='pending'&&!x.withdrawn&&x.authorSide==='counterparty');
   if(!pend.length) return [];
@@ -3926,7 +3926,7 @@ let _regLsDockT=null;
    whole-book summary (pdWallOverview, drawn as .pd-wall) and nothing drew it again. So the list, once painted, mends it. */
 function regLsDockMend(){
   if(typeof document==='undefined') return false;
-  let up=false; try{ up=regLsListUp()||regFoldersUp(); }catch(_){ up=false; }
+  let up=false; try{ up=regLsListUp()||regFoldersUp(); }catch(_){ globalThis.hatiQuiet?.('views/register:regLsDockMend', _); up=false; }
   if(!up||!document.querySelector('#ig-dock .pd-wall')) return false;
   ctfDockAgain(); return true;
 }
@@ -3949,9 +3949,9 @@ function ctfFaceSync(){
     const s = hbS(); if (s.face === 'paper') return;
     s.face = 'paper'; if (typeof window.hbSave === 'function') hbSave();
     if (typeof window.deskBarPaint === 'function') deskBarPaint();
-  } catch (_){ /* the place stays as drawn */ }
+  } catch (_){ globalThis.hatiQuiet?.('views/register:ctfFaceSync', _); /* the place stays as drawn */ }
 }
-function ctfDockAgain(){ ctfFaceSync(); if (typeof window.renderIntelDock === 'function') setTimeout(() => { try { renderIntelDock(); } catch (_){} }, 0); }
+function ctfDockAgain(){ ctfFaceSync(); if (typeof window.renderIntelDock === 'function') setTimeout(() => { try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('views/register:ctfDockAgain', _);} }, 0); }
 const CTF_WORDS = { sign:'ctf_n_sign', approval:'ctf_n_approval', details:'ctf_n_details', review:'ctf_n_review', note:'ctf_n_note', suggest:'ctf_n_suggest', look:'ctf_n_look', refused:'ctf_n_refused', quiet:'ctf_n_quiet', join:'ctf_n_join' };
 /* a door asking for a stage (regGoFiltered({stage})) shows that list, never the Folders with the stage out of sight (#762) */
 function regFoldersOn(R){ return regHome() && typeof window.newLookOn === 'function' && newLookOn() && _ctFolders && (!R.type || R.type === 'all') && !R.only && !(R.stage && R.stage !== 'all') && R.view !== 'archived' && !String((state.reg && state.reg.query) || '').trim(); }
@@ -3962,7 +3962,7 @@ function regFolderFig(cs){
     if (typeof fxCounted === 'function') return fxCounted(c);
     if (typeof fxIsPay === 'function' && fxIsPay(c)) return { v: 0 };
     return (typeof fxHome === 'function') ? fxHome(c) : { v: Number(c.value) || 0 };
-  } catch (_){ return { v: 0 }; } };
+  } catch (_){ globalThis.hatiQuiet?.('views/register:regFolderFig', _); return { v: 0 }; } };
 }
 /* THE BOOK'S NUMBERS, ONE DEFINITION EACH (owner, 2 Dec 2026; js/bookcount.js): a folder's contracts are those in the
    book (no amendment, nothing declined or archived, no working file), split Drafting · In review · Live · Ended as the
@@ -3975,10 +3975,10 @@ function regFolderRead(cs, o){
      fxCounted — except the stream's OWN tile (every contract in one stream), which shows its own total to the people
      it names (they hold its contracts; nobody else has them to add) */
   const fig = regFolderFig(cs);
-  const val = cs.reduce((s, c) => { const h = fig(c); return s + (h.missing ? 0 : (Number(h.v) || 0)); }, 0);
+  const val = cs.reduce((s, c) => { const h = fig(c); return fxPlus(s, (h.missing ? 0 : (Number(h.v) || 0))); }, 0);
   const signed = B.live + B.ended, review = B.review;
   const needs = {};
-  cs.forEach(c => { let n = []; try { n = (typeof needsYouOf === 'function') ? needsYouOf(c) : []; } catch (_){ n = []; } n.forEach(x => { needs[x.kind] = (needs[x.kind] || 0) + (x.n || 1); }); });
+  cs.forEach(c => { let n = []; try { n = (typeof needsYouOf === 'function') ? needsYouOf(c) : []; } catch (_){ globalThis.hatiQuiet?.('views/register:regFolderRead', _); n = []; } n.forEach(x => { needs[x.kind] = (needs[x.kind] || 0) + (x.n || 1); }); });
   const NB = (typeof counterNeedsByContract === 'function') ? counterNeedsByContract() : null;
   const needN = NB ? cs.reduce((a, c) => a + (NB.byCid.get(String(c.id)) || 0), 0) : 0;
   /* A MISSING RATE IS SAID, NEVER DROPPED QUIETLY (the triage, 11 Nov 2026): how many contracts the sum left out */
@@ -4036,7 +4036,7 @@ function regFolderViewsData(cs){
   const T = typeof todayISO === 'function' ? String(todayISO() || '') : '';
   let lim = '';
   if (T){ const d = new Date(T + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + CTF_VIEW_DAYS); lim = d.toISOString().slice(0, 10); }
-  const safe = (fn, no) => { try { return fn(); } catch (_){ return no; } };
+  const safe = (fn, no) => { try { return fn(); } catch (_){ globalThis.hatiQuiet?.('views/register:safe', _); return no; } };
   const kinds = c => safe(() => (typeof needsYouOf === 'function' ? needsYouOf(c) : []).map(x => x.kind), []);
   const done = c => safe(() => typeof negoExecuted === 'function' ? !!negoExecuted(c) : c.status === 'Signed', false);
   /* out for signature: signing has opened (a signer named on each side, or a signature already in) and is not finished */
@@ -4080,17 +4080,17 @@ function regFolderLive(){
    contracts, an amber "N need you" badge, a thin where-they-stand bar, the next to end. The "Views across every folder"
    cards are gone. Every number is a door to the list behind it, through the doors a set already has (regShowOnly). */
 const CTF_END_SOON = 30;
-function regFolderEndOf(c){ try{ return String((typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry)||'').slice(0,10); }catch(_){ return String(c.expiry||'').slice(0,10); } }
+function regFolderEndOf(c){ try{ return String((typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry)||'').slice(0,10); }catch(_){ globalThis.hatiQuiet?.('views/register:regFolderEndOf', _); return String(c.expiry||'').slice(0,10); } }
 function regFolderSummaryData(live, ended){
   const T=typeof todayISO==='function'?String(todayISO()||''):'';
   const add=(iso,n)=>{ const d=new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
   const lim=T?add(T,CTF_VIEW_DAYS):'', soon=T?add(T,CTF_END_SOON):'';
   /* THE BOOK'S NUMBERS (owner, 2 Dec 2026; js/bookcount.js): Need you = the contracts the Board's things sit on; In
      review = sent out or being negotiated, never a draft; Ends within 90 days = live and ending, as the Board counts */
-  const NB=(typeof counterNeedsByContract==='function')?(()=>{ try{ return counterNeedsByContract(); }catch(_){ return null; } })():null;
+  const NB=(typeof counterNeedsByContract==='function')?(()=>{ try{ return counterNeedsByContract(); }catch(_){ globalThis.hatiQuiet?.('views/register:regFolderSummaryData (1)', _); return null; } })():null;
   const needIds=NB?new Set(live.filter(c=>NB.byCid.has(String(c.id))).map(c=>c.id))
-    :new Set(live.filter(c=>{ try{ return (typeof needsYouOf==='function'?needsYouOf(c):[]).length>0; }catch(_){ return false; } }).map(c=>c.id));
-  const signedOf=c=>{ try{ return typeof negoExecuted==='function'?!!negoExecuted(c):c.status==='Signed'; }catch(_){ return c.status==='Signed'; } };
+    :new Set(live.filter(c=>{ try{ return (typeof needsYouOf==='function'?needsYouOf(c):[]).length>0; }catch(_){ globalThis.hatiQuiet?.('views/register:regFolderSummaryData (2)', _); return false; } }).map(c=>c.id));
+  const signedOf=c=>{ try{ return typeof negoExecuted==='function'?!!negoExecuted(c):c.status==='Signed'; }catch(_){ globalThis.hatiQuiet?.('views/register:signedOf', _); return c.status==='Signed'; } };
   const B=(typeof bookCountHere==='function')?bookCountHere(live):null;
   const byIds=k=>{ const S=new Set(B.ids[k]); return live.filter(c=>S.has(c.id)); };
   const review=B?byIds('review'):live.filter(c=>!signedOf(c));
@@ -4111,7 +4111,7 @@ function regFolderSummaryData(live, ended){
 function regLandingAllOf(){
   const R=regState(), was={ type:R.type, view:R.view, only:R.only };
   try{ R.type='all'; R.view=null; R.only=null; const L=regFiltered(); return { list:L, n:regRowsCount(L, R) }; }
-  catch(_){ return { list:[], n:0 }; }
+  catch(_){ globalThis.hatiQuiet?.('views/register:regLandingAllOf', _); return { list:[], n:0 }; }
   finally{ R.type=was.type; R.view=was.view; R.only=was.only; }
 }
 /* THE NUMBER ON A FIGURE IS THE LIST ITS PRESS OPENS (fresh-eyes check, 3 Dec 2026): the figures counted In review and
@@ -4175,14 +4175,14 @@ function regFolderRowsHtml(live, fids, ended, endIds, isAdmin){
 /* "1 waits on Joseph": the in-review contracts whose next yes is a colleague's, named when it is one person */
 function regLsWaitsOn(cs){
   const who=[]; cs.forEach(c=>{ try{ if((needsYouOf(c)||[]).length) return; const st=typeof approvalState==='function'?approvalState(c):null, nx=st&&st.next;
-    if(nx&&nx.status==='pending'&&st.approverLabel) who.push(String(st.approverLabel).split(/\s+/)[0]); }catch(_){ /* nothing waits */ } });
+    if(nx&&nx.status==='pending'&&st.approverLabel) who.push(String(st.approverLabel).split(/\s+/)[0]); }catch(_){ globalThis.hatiQuiet?.('views/register:regLsWaitsOn', _); /* nothing waits */ } });
   if(!who.length) return '';
   const one=who.every(w=>w===who[0]);
   return i18tn('ctls_waits_on',who.length,{ n:who.length, who:one?who[0]:i18t('ctls_others') });
 }
 function regLsDayMonth(iso){
   const d=new Date(String(iso||'')+'T00:00:00'); if(isNaN(d.getTime())) return String(iso||'');
-  try{ return d.toLocaleDateString(typeof langLocale==='function'?langLocale():'en-GB',{ day:'numeric', month:'short' }); }catch(_){ return String(iso).slice(5); }
+  try{ return d.toLocaleDateString(typeof langLocale==='function'?langLocale():'en-GB',{ day:'numeric', month:'short' }); }catch(_){ globalThis.hatiQuiet?.('views/register:regLsDayMonth', _); return String(iso).slice(5); }
 }
 if(typeof document!=='undefined'&&!document._ctfFigWired){ document._ctfFigWired=true;
   document.addEventListener('click',e=>{ const f=e.target&&e.target.closest?e.target.closest('[data-ctf-fig]'):null; if(!f||f.disabled) return; e.preventDefault();
@@ -4265,7 +4265,7 @@ if (typeof document !== 'undefined' && !document._ctfWired2){ document._ctfWired
     const q = e.target && e.target.id === 'ctf-q' ? e.target : null; if (!q) return;
     /* AN HONEST FILTER (owner, 22 Nov 2026): every word typed narrows the list; questions are Jambo's, in his box */
     state.reg = state.reg || {}; state.reg.query = q.value; _ctFolders = false; regRepaint();
-    setTimeout(() => { const b = document.getElementById('ct-q'); if (b){ b.focus(); try { b.setSelectionRange(b.value.length, b.value.length); } catch (_){} } }, 0);
+    setTimeout(() => { const b = document.getElementById('ct-q'); if (b){ b.focus(); try { b.setSelectionRange(b.value.length, b.value.length); } catch (_){ globalThis.hatiQuiet?.('views/register:load (1)', _);} } }, 0);
   });
 }
 /* THE FOLDERS' PANEL, AS DRAWN: which folder holds the most work and which the most money (one sentence), each folder
@@ -4290,7 +4290,7 @@ function regFoldersGlanceHtml(rows, head, gaps, live){
     :n&&signed===n?`<span class="rfg-chip is-green">${esc(i18t('rfg_all_signed'))}</span>`:n?`<span class="rfg-chip">${esc(i18t('rfg_signed_k',{ k:signed, n }))}</span>`:'';
   const top=`<div class="rfg-top"><b class="rfg-n">${n}</b><span>${esc(i18tn('rfg_contracts', n))} ${esc(i18tn('rfg_in_folders', rows.length, { n:rows.length }))}</span><span class="rfg-sp"></span>${chip}</div><p class="rfg-sub">${esc(head)}</p>`;
   let money='';
-  const seeMoney=!(typeof canViewValues==='function'&&!canViewValues()), sum=rows.reduce((t,x)=>t+(x.r.val||0),0);
+  const seeMoney=!(typeof canViewValues==='function'&&!canViewValues()), sum=rows.reduce((t,x)=>fxPlus(t, x.r.val||0),0);
   if(seeMoney&&sum>0){ const R=rows.filter(x=>x.r.val>0).sort((a,b)=>b.r.val-a.r.val);
     money=cap(i18t('ctfp_money')+' · '+fmtMoneyShort(sum))+`<div class="rfg-split" aria-hidden="true">${R.map((x,i)=>`<i class="is-${Math.min(i+1,5)}" style="width:${(x.r.val/sum*100).toFixed(2)}%"></i>`).join('')}</div>
       <div class="rfg-legend">${R.map((x,i)=>`<button type="button" class="rfg-lg" data-ctf-folder="${esc(x.fid)}" title="${esc(x.name)}"><i class="is-${Math.min(i+1,5)}" aria-hidden="true"></i><span class="rfg-bar-n">${esc(x.name)}</span><b>${esc(fmtMoneyShort(x.r.val))}</b><span class="rfg-pc">${Math.round(x.r.val/sum*100)}%</span></button>`).join('')}</div>`; }
@@ -4335,7 +4335,7 @@ let _ctfPick='';
    what it asks of the reader in words (the Needs you column, the panels' "Needs you" rows), ONE bar of where a set
    stands and ONE strip of when it ends \u2014 drawn by the landing, the four lists, the Wall's cards and every panel, so no
    two places can say a contract differently. Read only; nothing is asked, spent or written. NO MONEY in any of it. */
-function regLsSigned(c){ try{ return typeof negoExecuted==='function'?!!negoExecuted(c):c.status==='Signed'; }catch(_){ return !!c&&c.status==='Signed'; } }
+function regLsSigned(c){ try{ return typeof negoExecuted==='function'?!!negoExecuted(c):c.status==='Signed'; }catch(_){ globalThis.hatiQuiet?.('views/register:regLsSigned', _); return !!c&&c.status==='Signed'; } }
 /* the Ended & archived shelf's ONE rule (the landing's row and the list it opens): put away, declined, or signed and past its end */
 /* ENDED IS THE DEAL AS IT STANDS TODAY (Deep Check R27-1, 30 Nov 2026): put away, declined, or EXECUTED AND PAST ITS
    END AS AMENDED — contractExpired's one reading (effectiveExpiry: a signed amendment's term, an automatic renewal),
@@ -4370,23 +4370,23 @@ function regLsBadgeHtml(c){
 function regLsNeedWord(c){
   /* THEY ARE READY TO SIGN: the stage's own SHORT form ("Ready to sign"), the badge keeping its three words and the
      whole sentence on the Standing cell's hover */
-  try{ if(!regLsSigned(c)&&typeof cpReadyToSign==='function'&&cpReadyToSign(c)){ const sh=regStageShortOf(regStageTone(c).m); if(sh&&sh.label) return sh.label; } }catch(_){ /* the needs say it */ }
-  let L=[]; try{ L=typeof needsYouOf==='function'?(needsYouOf(c)||[]):[]; }catch(_){ L=[]; }
+  try{ if(!regLsSigned(c)&&typeof cpReadyToSign==='function'&&cpReadyToSign(c)){ const sh=regStageShortOf(regStageTone(c).m); if(sh&&sh.label) return sh.label; } }catch(_){ globalThis.hatiQuiet?.('views/register:regLsNeedWord (1)', _); /* the needs say it */ }
+  let L=[]; try{ L=typeof needsYouOf==='function'?(needsYouOf(c)||[]):[]; }catch(_){ globalThis.hatiQuiet?.('views/register:regLsNeedWord (2)', _); L=[]; }
   if(!L.length){
     let w=''; try{ const st=!regLsSigned(c)&&typeof approvalState==='function'?approvalState(c):null; const nx=st&&st.next;
-      if(nx&&nx.status==='pending'&&st.approverLabel){ const mem=!!(nx.approver&&nx.approver.kind==='member'); w=mem?i18t('reg_need_whose',{ who:String(st.approverLabel).split(/\s+/)[0] }):i18t('reg_need_with',{ who:st.approverLabel }); } }catch(_){ w=''; }
+      if(nx&&nx.status==='pending'&&st.approverLabel){ const mem=!!(nx.approver&&nx.approver.kind==='member'); w=mem?i18t('reg_need_whose',{ who:String(st.approverLabel).split(/\s+/)[0] }):i18t('reg_need_with',{ who:st.approverLabel }); } }catch(_){ globalThis.hatiQuiet?.('views/register:regLsNeedWord (3)', _); w=''; }
     return w;
   }
   const it=L[0];
   if(it.kind==='approval') return i18t('reg_need_yours');
   if(it.kind==='details'&&it.n) return i18tn('reg_need_details',it.n,{ n:it.n });
-  let t=''; try{ const w=typeof insNeedWords==='function'?insNeedWords(c,it):null; t=w&&w.title||''; }catch(_){ t=''; }
+  let t=''; try{ const w=typeof insNeedWords==='function'?insNeedWords(c,it):null; t=w&&w.title||''; }catch(_){ globalThis.hatiQuiet?.('views/register:regLsNeedWord (4)', _); t=''; }
   return t||i18t('reg_need_some');
 }
 function regLsEndOf(c){ return regFolderEndOf(c); }
 const REG_LS_RANK={ drafting:1, review:1, signed:2, ended:3 };
 function regLsWorkFirst(cs){
-  const rank=new Map(cs.map(c=>{ let need=false; try{ need=!regLsEnded(c)&&(needsYouOf(c)||[]).length>0; }catch(_){ need=false; }
+  const rank=new Map(cs.map(c=>{ let need=false; try{ need=!regLsEnded(c)&&(needsYouOf(c)||[]).length>0; }catch(_){ globalThis.hatiQuiet?.('views/register:regLsWorkFirst', _); need=false; }
     return [c, need?0:REG_LS_RANK[regLsStandOf(c)]]; }));
   const end=new Map(cs.map(c=>[c, regLsEndOf(c)||'9999']));
   return cs.sort((a,b)=>(rank.get(a)-rank.get(b))||(rank.get(a)===3?end.get(b).localeCompare(end.get(a)):end.get(a).localeCompare(end.get(b))));
@@ -4410,7 +4410,7 @@ function regLsQuoteHtml(c){
   const e=regLsEndOf(c);   /* every row one height (as drawn, each row three lines): a row whose paper is not read keeps the line, empty */
 if(!e||!c||c._codeNamed) return '<span class="ctls-q is-none" aria-hidden="true">\u00a0</span>';
   const none='<span class="ctls-q is-none" aria-hidden="true">\u00a0</span>';
-  let q={ sec:'', quote:'' }; try{ q=regSayEndQuote(c,e)||q; }catch(_){ q={ sec:'', quote:'' }; }
+  let q={ sec:'', quote:'' }; try{ q=regSayEndQuote(c,e)||q; }catch(_){ globalThis.hatiQuiet?.('views/register:regLsQuoteHtml', _); q={ sec:'', quote:'' }; }
   if(!q.quote) return none;
   /* the words give way ("…"), the § never does */
   return `<span class="ctls-q" title="${esc(q.quote)}"><i>\u201c${esc(q.quote)}\u201d</i>${q.sec?`<small>${esc(q.sec)}</small>`:''}</span>`;
@@ -4421,7 +4421,7 @@ if(!e||!c||c._codeNamed) return '<span class="ctls-q is-none" aria-hidden="true"
 const REG_LS_KIND={ approval:'appr', details:'det', fill:'det', renewal:'renew', sign:'sign', signer:'sign' };
 function regLsOwes(cs){
   const o={ appr:0, det:0, renew:0, sign:0, other:0 };
-  cs.forEach(c=>{ let L=[]; try{ L=typeof needsYouOf==='function'?(needsYouOf(c)||[]):[]; }catch(_){ L=[]; }
+  cs.forEach(c=>{ let L=[]; try{ L=typeof needsYouOf==='function'?(needsYouOf(c)||[]):[]; }catch(_){ globalThis.hatiQuiet?.('views/register:regLsOwes', _); L=[]; }
     if(!L.length) return; const k=L.map(x=>x.kind);
     const hit=['approval','details','fill','renewal','sign','signer'].find(x=>k.includes(x));
     o[hit?REG_LS_KIND[hit]:'other']++; });
@@ -4454,7 +4454,7 @@ function regLsDotsHtml(cs){
 }
 /* what needs you: the contract's name, and why in amber; each row opens the contract */
 function regLsNeedRowsHtml(cs, max){
-  const L=regLsWorkFirst(cs.filter(c=>{ try{ return (needsYouOf(c)||[]).length>0; }catch(_){ return false; } }));
+  const L=regLsWorkFirst(cs.filter(c=>{ try{ return (needsYouOf(c)||[]).length>0; }catch(_){ globalThis.hatiQuiet?.('views/register:regLsNeedRowsHtml', _); return false; } }));
   if(!L.length) return '';
   const M=max||4, more=L.length-M;
   /* A CAP IS A FACT: fewer names than the chip counts says how many more, its press the Needs you list */
@@ -4486,7 +4486,7 @@ function regLsNextEnd(cs){
    stand, when they end (not on the shelf), what needs you \u2014 of THE ROWS ON SCREEN, never the whole book */
 function regLsListUp(){
   if(!regNl()||!regPlaceUp()) return false;
-  try{ if(regFoldersOn(regState())) return false; }catch(_){ return false; }
+  try{ if(regFoldersOn(regState())) return false; }catch(_){ globalThis.hatiQuiet?.('views/register:regLsListUp', _); return false; }
   return true;
 }
 /* WHICH PANEL STANDS BESIDE THE LIST: the drawn summary of the rows on screen, on every list of the place (Ask a
@@ -4497,11 +4497,11 @@ function regLsPanelPick(){
 }
 function regLsListPanelHtml(){
   const R=regState();
-  let cs=[]; try{ cs=regFiltered({ flat:true })||[]; }catch(_){ cs=[]; }
+  let cs=[]; try{ cs=regFiltered({ flat:true })||[]; }catch(_){ globalThis.hatiQuiet?.('views/register:regLsListPanelHtml (1)', _); cs=[]; }
   cs=cs.filter(c=>c&&!c._codeNamed);
   const n=cs.length, ended=R.view==='archived', inF=!!(R.type&&R.type!=='all');
-  const NB=(typeof counterNeedsByContract==='function')?(()=>{ try{ return counterNeedsByContract(); }catch(_){ return null; } })():null;
-  const needN=NB?cs.filter(c=>NB.byCid.has(String(c.id))).length:cs.filter(c=>{ try{ return (needsYouOf(c)||[]).length>0; }catch(_){ return false; } }).length;
+  const NB=(typeof counterNeedsByContract==='function')?(()=>{ try{ return counterNeedsByContract(); }catch(_){ globalThis.hatiQuiet?.('views/register:regLsListPanelHtml (2)', _); return null; } })():null;
+  const needN=NB?cs.filter(c=>NB.byCid.has(String(c.id))).length:cs.filter(c=>{ try{ return (needsYouOf(c)||[]).length>0; }catch(_){ globalThis.hatiQuiet?.('views/register:regLsListPanelHtml (3)', _); return false; } }).length;
   const signed=cs.filter(c=>regLsStandOf(c)==='signed').length, review=cs.filter(c=>regLsStandOf(c)==='review').length;
   const owes=regLsOwesWords(regLsOwes(cs));
   let head='', sub='';
@@ -4529,12 +4529,12 @@ function regFoldersLsPanelHtml(rows, head){
   /* the panel DRAWS no code-named row (f1135), but its two figures COUNT them, as the page's do */
   const LA=(pick?pick.cs:rows.flatMap(x=>x.cs)).filter(Boolean);
   const L=LA.filter(c=>c&&!c._codeNamed);
-  let SD=null; try{ SD=regFolderSummaryData(LA, []); }catch(_){ SD=null; }
+  let SD=null; try{ SD=regFolderSummaryData(LA, []); }catch(_){ globalThis.hatiQuiet?.('views/register:regFoldersLsPanelHtml (1)', _); SD=null; }
   const NI=SD?SD.needIds:null;
-  const need=L.filter(c=>{ try{ return NI?NI.has(c.id):(needsYouOf(c)||[]).length>0; }catch(_){ return false; } });
+  const need=L.filter(c=>{ try{ return NI?NI.has(c.id):(needsYouOf(c)||[]).length>0; }catch(_){ globalThis.hatiQuiet?.('views/register:regFoldersLsPanelHtml (2)', _); return false; } });
   /* over every folder, the two figures are the page's own: All (regLandingAllOf — the archived left out) and the Board's
      things that need you (needThings); a folder chosen, its own contracts and those of them that need you */
-  let allN=LA.length; if(!pick){ try{ allN=regLandingAllOf().n; }catch(_){ allN=LA.length; } }
+  let allN=LA.length; if(!pick){ try{ allN=regLandingAllOf().n; }catch(_){ globalThis.hatiQuiet?.('views/register:regFoldersLsPanelHtml (3)', _); allN=LA.length; } }
   const needN=(!pick&&SD&&SD.needThings!=null)?SD.needThings:(NI?LA.filter(c=>NI.has(c.id)).length:need.length);
   const owes=regLsOwesWords(regLsOwes(L));
   const badge=needN?`<span class="reg-badge is-amber ctls-b"><i></i>${esc(i18tn('rfg_need', needN, { n:needN }))}</span>`
@@ -4565,12 +4565,12 @@ function regFoldersPanelHtml(){
   const money = v => v == null ? '' : (typeof fmtMoneyShort === 'function' ? fmtMoneyShort(v) : String(v));
   const line = x => [String(x.r.n), x.r.val ? money(x.r.val) : '', x.r.needN ? i18tn('ctf_need_n', x.r.needN, { n: x.r.needN }) : (x.r.signed === x.r.n ? i18t('ctfp_all_signed') : '')].filter(Boolean).join(' · ');
   let gaps = [];
-  const nda = typeof cuNdaMap === 'function' ? (() => { try { return cuNdaMap(); } catch (_){ return new Map(); } })() : new Map();
+  const nda = typeof cuNdaMap === 'function' ? (() => { try { return cuNdaMap(); } catch (_){ globalThis.hatiQuiet?.('views/register:regFoldersPanelHtml (1)', _); return new Map(); } })() : new Map();
   try {
     const seen = new Set();
     live.forEach(c => { const n = String(c.counterparty || '').trim(); const k = typeof cuKeyOf === 'function' ? cuKeyOf(n) : n.toLowerCase();
       if (n && !seen.has(k) && !nda.has(k) && !(typeof ndaIs === 'function' && ndaIs(c))){ seen.add(k); gaps.push(n); } });
-  } catch (_){ gaps = []; }
+  } catch (_){ globalThis.hatiQuiet?.('views/register:regFoldersPanelHtml (2)', _); gaps = []; }
   const remark = gaps.length ? `<div class="apn-pj"><span class="apn-pdot" aria-hidden="true"></span><div><div class="apn-pcap">Jambo</div><p>${esc(i18tn('ctfp_nda', gaps.length, { n: gaps.length, list: gaps.slice(0, 2).join(' and '), first: String(gaps[0]).split(/\s+/)[0] }))}</p></div></div>` : '';
   /* P-31 AS DRAWN: the landing's panel is the drawn one (regFoldersLsPanelHtml), its sentence the work, never the money */
   if (regNl()){ void gaps; void regFoldersGlanceHtml;
@@ -4612,7 +4612,7 @@ function renderRegister(opts){
   /* the new look opens Contracts on its folders (round 6, as drawn) */
   if(regFoldersOn(R)){ const hostF=document.getElementById(_regOpts.hostId); if(!hostF) return;
     hostF.innerHTML=`<div class="sap-page ct-page ctf-page" data-reg-home="1">${regFoldersHeadHtml()}${regFoldersHtml()}</div>`;
-    if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ }
+    if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('views/register:renderRegister (1)', _); }
     return; }
   const cs=regFiltered();
   /* WHICH SHAPE THIS PAINT DRAWS — the list inspector's, or the full table —
@@ -5673,7 +5673,7 @@ function renderRegister(opts){
   setActiveNav(_regOpts.nav);
   /* the place is saved once the list is on screen: read straight after the write, the scrollers'
      positions made the browser lay the page out mid-paint (22 Oct 2026) */
-  if(HOME){ _regHomeSig=regBookSig(); regHomeWatch(hostEl); regAfterPaint(()=>{ if(typeof placeSave==='function'){ try{ placeSave(); }catch(_){ /* the place is a convenience */ } } });
+  if(HOME){ _regHomeSig=regBookSig(); regHomeWatch(hostEl); regAfterPaint(()=>{ if(typeof placeSave==='function'){ try{ placeSave(); }catch(_){ globalThis.hatiQuiet?.('views/register:renderRegister (2)', _); /* the place is a convenience */ } } });
     /* ONE QUERY, TWO BOXES SAYING IT (Q1 "keep both boxes", 21 Oct 2026):
        the top bar's box shows the words the place is narrowed by — after a
        refresh too, where the query came back with the place and nothing put
@@ -5735,7 +5735,7 @@ function regPaintCohort(){
      counted at its paint and at every recount, never twice */
   if(slot.closest&&slot.closest('[data-lh-seat]')) return;
   let html='';
-  try{ html = (typeof cohortButtonHtml==='function') ? cohortButtonHtml() : ''; }catch(_){ html=''; }
+  try{ html = (typeof cohortButtonHtml==='function') ? cohortButtonHtml() : ''; }catch(_){ globalThis.hatiQuiet?.('views/register:regPaintCohort', _); html=''; }
   slot.innerHTML = html;
 }
 
@@ -5765,7 +5765,7 @@ function ftsSearch(q){
       </button>`).join('');
       box.classList.remove('hidden');
       box.querySelectorAll('[data-fts-open]').forEach(b=>b.addEventListener('click',()=>{ box.classList.add('hidden'); openWorkspace(b.getAttribute('data-fts-open')); }));
-    }catch(e){ box.classList.add('hidden'); }
+    }catch(e){ globalThis.hatiQuiet?.('views/register:ftsSearch', e); box.classList.add('hidden'); }
   },220);
 }
 Object.assign(window,{regTileBig,regTileBar,regTileKeyHtml,regFolderCount,regFolderViewsData,regFolderViewsHtml,regFolderLive,regFoldersInput,regFolderFigLists,CTF_VIEW_DAYS,CTF_VIEW_BIG,regFolderRowsHtml,regLandingAllOf,regNlFootPut,regFolderPanelOn,regFolderPanelHtml,regScopeWords,regFolderOdd,RFP_ODD_MIN,regNl,regStdMissHtml,regNlFootHtml,REG_COL_W_NL,regFoldersUp, regFoldersShut,regFoldersPanelHtml,regFoldersOn,regFoldersHtml,regFolderRead,regOpenContract,regPlace,regPlacePut,regSignedOn,regSignedYear,regSignedYears,regSignedCell,
@@ -5801,7 +5801,7 @@ function ngnOn(){ return typeof window.newLookOn === 'function' && newLookOn() &
 /* A DEAL OPENED AND NOTHING FILED YET (a working file opened to be redlined here; P-29 review, 22 Nov 2026) is listed
    from the day it is opened: nothing is on the table, so the first round is ours to write — Your move, never Settled */
 function ngnNothingFiled(c){ const N = (c && c.negotiation) || {}; return !(Array.isArray(c && c.changes) && c.changes.length) && !(Array.isArray(N.rounds) && N.rounds.length); }
-function ngnBandOf(c){ let m = null; try { m = negWhoseMove(c); } catch (_){ m = null; }
+function ngnBandOf(c){ let m = null; try { m = negWhoseMove(c); } catch (_){ globalThis.hatiQuiet?.('views/register:ngnBandOf', _); m = null; }
   if (m && m.k === 'clear' && ngnNothingFiled(c)) return 'you';
   return !m ? 'settled' : m.k === 'you' ? 'you' : m.k === 'them' ? 'them' : 'settled'; }
 /* + Lead (P-29): the deals one colleague leads; a set chip with its × to let go */
@@ -5820,7 +5820,7 @@ function ngnBook(){
   /* Live is what is still argued: a settled deal is on Settled alone, so the chip's number is the list behind it (P-29, as drawn) */
   const on = x => _ngn === 'live' ? x.b !== 'settled' : _ngn === 'you' ? x.b === 'you' : _ngn === 'them' ? x.b === 'them' : x.b === 'settled';
   const n = k => all.filter(x => k === 'live' ? x.b !== 'settled' : x.b === k).length;
-  const led = x => { if (!_ngnLead) return true; try { return regNegoLeadOf(x.c).name === _ngnLead; } catch (_){ return false; } };
+  const led = x => { if (!_ngnLead) return true; try { return regNegoLeadOf(x.c).name === _ngnLead; } catch (_){ globalThis.hatiQuiet?.('views/register:led', _); return false; } };
   /* on our move, a deal whose asks wait on us comes first, the one waiting longest first (as drawn) */
   const asked = x => (Array.isArray(x.c.changes) ? x.c.changes : []).some(ch => ch && ch.authorSide === 'counterparty' && ch.status === 'pending' && !ch.withdrawn) ? 0 : 1;
   const since = x => String((x.c.negotiation && x.c.negotiation.turnAt) || x.c.lastAction || '');
@@ -5841,7 +5841,7 @@ function ngnClauseNameOf(ch){ return String((ch && (ch.clauseLabel || ch.heading
 function ngnSecOf(ch){ const m = String((ch && (ch.clauseLabel || ch.headingText)) || '').match(/(\d+(?:\.\d+)*)/); return m ? '§ ' + m[1] : ''; }
 function ngnTheirAsks(c){ return (Array.isArray(c.changes) ? c.changes : []).filter(x => x && x.authorSide === 'counterparty' && x.status === 'pending' && !x.withdrawn); }
 function ngnPrepared(c, asks){ return typeof roundPrepOf === 'function' ? asks.filter(ch => roundPrepOf(c, ch)).length : 0; }
-function ngnUnsent(c){ try { return typeof rlUnsentCount === 'function' ? rlUnsentCount(c, {}) : (negoUnsentDecisions(c) || []).length; } catch (_){ return 0; } }
+function ngnUnsent(c){ try { return typeof rlUnsentCount === 'function' ? rlUnsentCount(c, {}) : (negoUnsentDecisions(c) || []).length; } catch (_){ globalThis.hatiQuiet?.('views/register:ngnUnsent', _); return 0; } }
 function ngnWhen(isoAt){
   const t = Date.parse(isoAt || ''); if (!Number.isFinite(t)) return '';
   const d = new Date(t), loc = (typeof langLocale === 'function') ? langLocale() : 'en-GB';
@@ -5855,19 +5855,19 @@ function ngnInitials(name){ const p = String(name || '').trim().split(/\s+/).fil
 /* one row's readings, shared by the list and the panel */
 function ngnRead(x){
   const c = x.c, b = x.b, n = (c.negotiation && Number(c.negotiation.round)) || 1;
-  let cols = { waiting: '—' }; try { cols = regNegoCols(c); } catch (_){ /* the row says less */ }
+  let cols = { waiting: '—' }; try { cols = regNegoCols(c); } catch (_){ globalThis.hatiQuiet?.('views/register:ngnRead (1)', _); /* the row says less */ }
   const asks = ngnTheirAsks(c), prep = ngnPrepared(c, asks);
   /* OURS IS NEVER THEIRS (P-29's check, 20 Nov 2026: our own unsent change was shown as their ask): what of ours has not
      left (the Send all reading, rlUnsentList) and the answers we decided and have not sent (negoUnsentDecisions, RAW) are
      counted apart from their asks; a send carries both */
-  let mine = []; try { mine = typeof rlUnsentList === 'function' ? rlUnsentList(c) : []; } catch (_){ mine = []; }
-  let decided = 0; try { decided = typeof negoUnsentDecisions === 'function' ? negoUnsentDecisions(c).length : 0; } catch (_){ decided = 0; }
+  let mine = []; try { mine = typeof rlUnsentList === 'function' ? rlUnsentList(c) : []; } catch (_){ globalThis.hatiQuiet?.('views/register:ngnRead (2)', _); mine = []; }
+  let decided = 0; try { decided = typeof negoUnsentDecisions === 'function' ? negoUnsentDecisions(c).length : 0; } catch (_){ globalThis.hatiQuiet?.('views/register:ngnRead (3)', _); decided = 0; }
   const unsent = mine.length + decided;
   /* what is still open with them on Their move: our changes that went and wait on their answer */
   const mineIds = new Set(mine.map(ch => ch && ch.id));
   const out = b === 'them' ? (Array.isArray(c.changes) ? c.changes : []).filter(ch => ch && ch.authorSide !== 'counterparty' && ch.status === 'pending' && !ch.withdrawn && !mineIds.has(ch.id)) : [];
   const all = Array.isArray(c.changes) ? c.changes : [];
-  let ap = false; try { const s = window.approvalState ? approvalState(c) : null; ap = !!(s && s.required && !s.ok); } catch (_){ ap = false; }
+  let ap = false; try { const s = window.approvalState ? approvalState(c) : null; ap = !!(s && s.required && !s.ok); } catch (_){ globalThis.hatiQuiet?.('views/register:ngnRead (4)', _); ap = false; }
   const round = b === 'you' ? i18t('ngn_round_theirs', { n }) : b === 'them' ? i18t('ngn_round_ours', { n }) : String(n);
   const move = b === 'you' ? i18t('ngn_move_you', { wait: cols.waiting }) : b === 'them' ? i18t('ngn_move_them', { wait: cols.waiting }) : '—';
   let open, sub = '';
@@ -5878,7 +5878,7 @@ function ngnRead(x){
   else if (b === 'them'){ open = { n: 0, say: i18t('ngn_open_none_theirs') }; const d = ngnDayName((c.negotiation && c.negotiation.turnAt) || c.lastAction); sub = d ? i18t('ngn_sub_shared', { day: d }) : ''; }
   else { const acc = all.filter(ch => ch && ch.status === 'accepted').length;
     open = { n: 0, say: (all.length === 1 && acc === 1 ? i18t('ngn_open_as_sent') : i18tn('ngn_open_settled', all.length, { n: all.length })) + (ap ? i18t('ngn_open_in_approval') : '') }; }
-  let lead = { name: '', short: '—' }; try { lead = regNegoLeadOf(c); } catch (_){ /* nobody named */ }
+  let lead = { name: '', short: '—' }; try { lead = regNegoLeadOf(c); } catch (_){ globalThis.hatiQuiet?.('views/register:ngnRead (5)', _); /* nobody named */ }
   /* THE OPEN ASKS COLUMN, AS DRAWN: their asks on our move; on theirs, what of ours waits on their answer; settled none */
   const openN = b === 'you' ? asks.length : b === 'them' ? out.length : 0;
   /* the row's one line of the paper: their first ask, else what is open with them, else ours not sent (marked so) */
@@ -6050,7 +6050,7 @@ function ngnTimelineOf(r){
     L.push({ tone: 'accent', t: x.mine ? i18t('ngn_tl_you_sent', { n: x.n }) : i18t('ngn_tl_sent', { who: x.by, n: x.n }), s: ngnDay(at) });
   });
   if (r.b === 'them'){
-    let seen = null; try { seen = typeof sharesKnown === 'function' && sharesKnown(c) && typeof counterpartySeenState === 'function' ? counterpartySeenState(c, cachedShares(c)) : null; } catch (_){ seen = null; }
+    let seen = null; try { seen = typeof sharesKnown === 'function' && sharesKnown(c) && typeof counterpartySeenState === 'function' ? counterpartySeenState(c, cachedShares(c)) : null; } catch (_){ globalThis.hatiQuiet?.('views/register:ngnTimelineOf', _); seen = null; }
     if (seen && seen.kind === 'opened') L.push({ tone: 'steel', t: i18t('ngn_tl_opened', { p: p || seen.who }), s: ngnDay(seen.at) });
     L.push({ tone: 'next', t: i18t('ngn_tl_their_answer'), s: i18t('ngn_tl_waiting') });
   } else if (r.b === 'you'){
@@ -6073,7 +6073,7 @@ const _ngnSharesAsked = new Set();
 function ngnWarmShares(c){
   if (!c || _ngnSharesAsked.has(String(c.id)) || typeof ensureSharesCached !== 'function' || (typeof sharesKnown === 'function' && sharesKnown(c))) return;
   _ngnSharesAsked.add(String(c.id));
-  try { Promise.resolve(ensureSharesCached(c)).then(() => { if (String(_ngnSel) === String(c.id) && document.querySelector('.ngn-page')) ngnRepaint(); }).catch(() => {}); } catch (_){ /* the timeline says less */ }
+  try { Promise.resolve(ensureSharesCached(c)).then(() => { if (String(_ngnSel) === String(c.id) && document.querySelector('.ngn-page')) ngnRepaint(); }).catch((err) => { globalThis.hatiQuiet?.('views/register:ngnWarmShares (1)', err);}); } catch (_){ globalThis.hatiQuiet?.('views/register:ngnWarmShares (2)', _); /* the timeline says less */ }
 }
 function ngnPanelFiveHtml(r, rows){
   const E = esc, live = rows.filter(x => x.b !== 'settled'), you = rows.filter(x => x.b === 'you'), them = rows.filter(x => x.b === 'them');
@@ -6171,7 +6171,7 @@ if (typeof document !== 'undefined' && !document._ngnWired){ document._ngnWired 
     if ((el = t.closest('[data-ngn-send]'))){ e.preventDefault(); const c = getContract(el.getAttribute('data-ngn-send')); if (c && typeof pdSendWaiting === 'function') pdSendWaiting(c); return; }
     /* Remind is the one Remind (the Dossier's waiting card's, shareSendAgainRun): their last link sent again, said the same way */
     if ((el = t.closest('[data-ngn-chase]'))){ e.preventDefault(); const c = getContract(el.getAttribute('data-ngn-chase')); if (!c) return;
-      if (typeof shareSendAgainRun === 'function') shareSendAgainRun(c, el, () => ngnRepaint()); else if (typeof openShareModal === 'function') openShareModal(c); return; }
+      if (typeof shareSendAgainRun === 'function') Promise.resolve(shareSendAgainRun(c, el, () => ngnRepaint())).catch(err => globalThis.hatiQuiet?.('views/register:load (2)', err)); else if (typeof openShareModal === 'function') Promise.resolve(openShareModal(c)).catch(err => globalThis.hatiQuiet?.('views/register:load (3)', err)); return; }
     /* ONE RULE FOR EVERY PRESS: a row chooses, in the list and in the panel alike; the chosen row pressed again opens */
     if ((el = t.closest('[data-ngn-pick]'))){ e.preventDefault(); _ngnSel = el.getAttribute('data-ngn-pick'); _ngnNone = false; ngnRepaint(); return; }
     if ((el = t.closest('[data-ngn-row]'))){ const id = el.getAttribute('data-ngn-row');
@@ -6181,7 +6181,7 @@ if (typeof document !== 'undefined' && !document._ngnWired){ document._ngnWired 
   /* AN HONEST FILTER (owner, 22 Nov 2026): typing narrows the list to the deals it names; a question is Jambo's, asked in
      his box at the side panel's foot */
   document.addEventListener('input', e => { if (!e.target || e.target.id !== 'ngn-q') return;
-    _ngnQ = e.target.value; ngnRepaint(); const q = document.getElementById('ngn-q'); if (q){ q.focus(); const k = q.value.length; try { q.setSelectionRange(k, k); } catch (_){} } });
+    _ngnQ = e.target.value; ngnRepaint(); const q = document.getElementById('ngn-q'); if (q){ q.focus(); const k = q.value.length; try { q.setSelectionRange(k, k); } catch (_){ globalThis.hatiQuiet?.('views/register:load (4)', _);} } });
 }
 Object.assign(window,{ngnPanelFiveHtml,ngnOn,ngnRender,ngnRead,ngnBook,ngnAskWords,ngnRepaint,ngnBandOf,ngnTheirAsks,ngnSecOf,regNegoWaitDays});
 Object.assign(window,{regWidthPrime,regFolderSays,RFP_SOON_DAYS,regGlanceEnds,regGlanceMoney,regFolderGlanceHtml,regFoldersGlanceHtml,RFG_MONTHS,RFG_DOTS,RFG_BARS});

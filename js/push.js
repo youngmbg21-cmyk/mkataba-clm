@@ -14,18 +14,18 @@ const _puT = (k, v) => (typeof i18t === 'function') ? i18t(k, v) : k;
 /* an iPhone or iPad: Apple gives a web app alerts only once it is on the Home Screen */
 function pushIsApple(){
   try { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
-  catch (_){ return false; }
+  catch (_){ globalThis.hatiQuiet?.('push:pushIsApple', _); return false; }
 }
 function pushStandalone(){
   try { return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
-  catch (_){ return false; }
+  catch (_){ globalThis.hatiQuiet?.('push:pushStandalone', _); return false; }
 }
 function pushSupported(){
   try { return typeof window !== 'undefined' && !!window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
-  catch (_){ return false; }
+  catch (_){ globalThis.hatiQuiet?.('push:pushSupported', _); return false; }
 }
 async function pushRegistration(){
-  try { return await navigator.serviceWorker.getRegistration('/'); } catch (_){ return null; }
+  try { return await navigator.serviceWorker.getRegistration('/'); } catch (_){ globalThis.hatiQuiet?.('push:pushRegistration', _); return null; }
 }
 /* THE ONE READING: 'noserver' · 'apple' (add to the Home Screen first) · 'unsupported' · 'blocked' · 'on' · 'off' */
 async function pushState(){
@@ -33,7 +33,7 @@ async function pushState(){
   if (!pushSupported()) return (pushIsApple() && !pushStandalone()) ? 'apple' : 'unsupported';
   if (Notification.permission === 'denied') return 'blocked';
   const reg = await pushRegistration();
-  let sub = null; try { sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null; } catch (_){ sub = null; }
+  let sub = null; try { sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null; } catch (_){ globalThis.hatiQuiet?.('push:pushState', _); sub = null; }
   return sub ? 'on' : 'off';
 }
 /* what each state says to the reader, in one place */
@@ -58,7 +58,7 @@ async function pushOff(){
   const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
   if (sub){
     await api('push/unsubscribe', 'POST', { endpoint: sub.endpoint });
-    try { await sub.unsubscribe(); } catch (_){}
+    try { await sub.unsubscribe(); } catch (_){ globalThis.hatiQuiet?.('push:pushOff', _);}
   }
   return { state: 'off' };
 }
@@ -82,7 +82,7 @@ if (typeof navigator !== 'undefined' && navigator.serviceWorker && !window._puMs
   window._puMsgWired = true;
   navigator.serviceWorker.addEventListener('message', e => {
     const u = e && e.data && e.data.hatiGo; if (!u) return;
-    try { const x = new URL(u, location.origin); if (x.origin === location.origin) location.href = x.href; } catch (_){}
+    try { const x = new URL(u, location.origin); if (x.origin === location.origin) location.href = x.href; } catch (_){ globalThis.hatiQuiet?.('push:load', _);}
   });
 }
 

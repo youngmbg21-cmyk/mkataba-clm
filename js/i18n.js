@@ -2403,6 +2403,71 @@ const STRINGS = {
     srv_copilot_provider: 'Jambo provider error (',
     srv_ocr_failed: 'Reading the page failed: ',
     srv_monthly_failed: 'The monthly report could not be sent: ',
+    /* Rule 9, security round 2: a failure's fixed words and its reference (srvMsgRef) */
+    srv_fail_ref: 'Reference {ref}.',
+    srv_fail_say: 'Something went wrong on our side.',
+    srv_ai_fail_say: 'Jambo could not answer just now. Please try again in a moment.',
+    srv_ai_provider_tail: '{status}): Jambo could not answer just now. Please try again in a moment.',
+    srv_server_fail: 'Something went wrong on the server. Please try again in a moment.',
+    /* Rule 6, security round 2: a request whose shape the route does not take (bodyShapeProblem) */
+    srv_shape_not_object: 'HaTi could not read this request: it should be a set of named fields.',
+    srv_shape_unknown: 'HaTi does not take “{field}” here, so nothing was saved.',
+    srv_shape_kind: '“{field}” is not the right kind of value here, so nothing was saved.',
+    srv_shape_long: '“{field}” is longer than HaTi takes here, so nothing was saved.',
+    /* Rule 11: a chase preview with nobody to write to says so with its code */
+    srv_chase_no_address: 'There is no email address on file for the counterparty, so there is no letter to show. Add one on Key terms.',
+    srv_chase_contact_gone: 'That person is no longer one of their contacts on this contract, or has no email address. Choose them again on the Send screen.',
+    /* E12, security round 2: a file door's refusals and the words inside them (srvMsg reads the captured parts too) */
+    srv_fk_pdf: 'a PDF',
+    srv_fk_docx: 'a Word file (.docx)',
+    srv_fk_xlsx: 'an Excel file (.xlsx)',
+    srv_fk_ooxml: 'a Word or Excel file',
+    srv_fk_ole: 'an old Office file (.doc or .xls)',
+    srv_fk_png: 'a PNG image',
+    srv_fk_jpeg: 'a JPEG image',
+    srv_fk_webp: 'a WebP image',
+    srv_fk_gif: 'a GIF image',
+    srv_fk_svg: 'an SVG image',
+    srv_fk_text: 'a text file',
+    srv_fk_html: 'a web page (HTML)',
+    srv_fk_exe: 'a program (an executable)',
+    srv_fk_script: 'a script',
+    srv_fk_macro: 'a file carrying macros',
+    srv_fk_zip: 'a zip archive',
+    srv_fk_pptx: 'a PowerPoint file',
+    srv_fk_unknown: 'a kind of file HaTi does not read',
+    srv_fw_win: 'a Windows program',
+    srv_fw_linux: 'a Linux program',
+    srv_fw_mac: 'a Mac or Java program',
+    srv_fw_shebang: 'a script ("#!")',
+    srv_fw_pdfjs: 'a PDF that runs script or opens programs',
+    srv_fw_vba: 'an Office file carrying macros (a VBA project)',
+    srv_fw_activex: 'a file carrying macros or ActiveX code',
+    srv_fw_macroon: 'a macro-enabled Office file',
+    srv_fw_archive: 'an archive carrying a program or script',
+    srv_fw_svgjs: 'an SVG image carrying script',
+    srv_fw_php: 'a PHP script',
+    srv_fw_htmljs: 'a web page (HTML) that a browser would run',
+    srv_fw_scanlate: 'the virus scanner did not answer in time',
+    srv_fw_scanaway: 'the virus scanner could not be reached',
+    srv_fw_scanodd: 'the virus scanner answered something HaTi could not read',
+    srv_fl_file: 'The file',
+    srv_fl_logo: 'The logo',
+    srv_fl_blacklogo: 'The black logo',
+    srv_fl_page: 'A page image',
+    srv_fl_sig: 'The signature image',
+    srv_file_empty: '{who} is empty (0 bytes). Attach the file again.',
+    srv_file_too_big: '{who} is {size} — the limit here is {max}.',
+    srv_file_danger_named: '{who} was not taken: it is named or typed as {kind}. HaTi never stores programs, scripts or files carrying macros.',
+    srv_file_danger: '{who} was not taken: it is {kind}. HaTi never stores programs, scripts or files carrying macros.',
+    srv_file_svg: '{who} was not taken: it is an SVG image, which can carry script. Send it as PNG or JPEG.',
+    srv_file_lie: '{who} was not taken: it is named or typed as {claim}, but its bytes are {kind}.',
+    srv_file_kind_here: '{who} was not taken: it is {kind}. Here HaTi takes {list}.',
+    srv_file_virus: '{who} was not taken: the virus scanner found {threat} in it.',
+    srv_file_scan_down: '{who} was not taken: {why}, so it could not be checked for viruses. Try again in a minute; if it keeps happening, tell an admin.',
+    srv_file_inline_unread: 'A file in this save could not be read. Choose it again.',
+    srv_file_logo_unread: 'The logo could not be read. Choose the image again.',
+    srv_file_dataurl: 'The file could not be read: send it as a base64 data URL.',
     ch_copy_img: 'Copy as image',
     /* ---- THE SERIES NAMES INSIDE A CHART ----
        Every button around these charts is translated and the legend inside
@@ -11441,6 +11506,24 @@ const STRINGS = {
     brn_pd_boardmarks: 'Two quiet marks at a reply\'s foot; each press is one row your admins can read and settle.',
     brn_p_boardjudge: 'Jambo accuracy, measured',
     brn_pd_boardjudge: 'Every Monday the board\'s own question book is asked of Jambo and judged by one judge; admins see the score and the misses in Settings.',
+    brn_p_histtable: 'The history no one can change',
+    brn_pd_histtable: 'Every change to a contract, by any route or even straight into the database, adds one row: who, when, what kind, and each field before and after. The database itself refuses to change or delete a row.',
+    brn_p_quiet: 'No error vanishes silently',
+    brn_pd_quiet: 'Where a step fails and HaTi carries on anyway, it is written down: the place, a reference and the kind of error, in the server’s log and the browser’s console — never the contract’s words or a person.',
+    brn_p_backup: 'The daily backup',
+    brn_pd_backup: 'Once a day HaTi copies its whole database into its backups folder, keeps the newest ones, and sends a copy off the server when the host names a store. A tested script puts a copy back.',
+    brn_p_backuplist: 'The list of backups',
+    brn_pd_backuplist: 'For admins: each backup with its time, size, fingerprint and whether its copy reached the store off the server, a failure said.',
+    brn_p_jobqueue: 'The job queue',
+    brn_pd_jobqueue: 'Heavy work saved first and answered at once, then done in the background, tried again a few times, and listed as failed if it never works.',
+    brn_p_joblist: 'The list of failed jobs',
+    brn_pd_joblist: 'For admins: each background job that failed, with what it was, how many tries and the reason said.',
+    brn_p_jobretry: 'Try a failed job again',
+    brn_pd_jobretry: 'For admins: puts one failed job back in the queue; it files once, never twice.',
+    brn_p_heavywork: 'The background worker',
+    brn_pd_heavywork: 'Reads email attachments, seals them and builds the workspace export beside the server, so sign-in and pages stay fast.',
+    brn_p_backupnow: 'Back up now',
+    brn_pd_backupnow: 'For admins: makes a backup at once, the same way the daily one is made, and says whether the copy off the server arrived.',
     brn_p_factsheet: 'The fact sheet',
     brn_pd_factsheet: 'Every summary Jambo writes on the board starts from HaTi\'s own fact sheet: the totals, the reading, what was not read; a sentence with a number not on it is removed.',
     brn_p_packs: 'Answer packs',
@@ -22093,6 +22176,7 @@ const STRINGS = {
     set_t_bad_backup: 'That file is not a valid HaTi backup',
     set_t_clause_removed: 'Clause removed',
     set_t_give_name: 'Give this a name',
+    set_t_range_owed: 'Type the limit for “{label}” — a number, 0 allowed.',
     set_t_playbook_saved: 'Playbook saved',
     set_t_cat_name_required: 'Category and name are required',
     set_t_session_revoked: 'Session revoked',
@@ -22110,6 +22194,7 @@ const STRINGS = {
     set_if: 'IF',
     set_rule_removed: 'Rule removed',
     set_rule_saved: 'Rule saved',
+    set_rule_amount_owed: 'Type the amount this rule starts at — a number, 0 allowed.',
     set_approver_gone: 'no longer in the workspace',
     set_approver_gone_note: '{name} is no longer in the workspace. Choose who approves this rule — leaving it would quietly hand it to any admin.',
     set_pick_approver: 'Choose an approver first — the person this rule named is no longer in the workspace.',
@@ -22222,6 +22307,30 @@ const STRINGS = {
     st_hide_values_go: 'Hide values',
     st_remove_member_q: 'Remove {who}?',
     st_pw_reset: 'Reset password',
+    st_erase_btn: 'Erase personal data',
+    st_perase_q: 'Erase {who}\u2019s personal data?',
+    st_perase_msg: 'Their account ends, as Remove ends it. Then their name, email and phone are replaced with \u201cA former member\u201d everywhere HaTi keeps them. The history stays readable. A signed agreement keeps their signature exactly as signed, the wording of every agreement stays as written, and a contract on legal hold is left until the hold is released. This cannot be undone.',
+    st_perase_go: 'Erase',
+    st_erase_else: 'Erase someone\u2019s data',
+    st_erase_else_t: 'Erase a person\u2019s data on request',
+    st_erase_else_s: 'For someone who is no longer a member, or an outside contact. Their name, email and phone are replaced everywhere HaTi keeps them, and the history stays readable. A signed agreement keeps their signature exactly as signed, and a contract on legal hold is left until the hold is released. This cannot be undone.',
+    st_erase_email: 'Their email',
+    st_erase_email_ph: 'e.g. anna@supplier.com',
+    st_erase_name: 'Their name',
+    st_erase_name_ph: 'Optional, e.g. Anna Berg',
+    st_erase_phone: 'Their phone',
+    st_erase_phone_ph: 'Optional, e.g. +46 70 123 45 67',
+    st_erase_kind: 'They were',
+    st_erase_former: 'A member here before',
+    st_erase_contact: 'An outside contact',
+    st_erase_need_email: 'Type their email address.',
+    st_erase_done: 'Erased: {n} contracts and {m} other entries cleared.',
+    st_erase_kept_signed: '{n} signed agreements keep the signature exactly as signed.',
+    st_erase_kept_held: '{n} contracts on legal hold were left until the hold is released.',
+    st_erase_none: 'Nothing on file for that address.',
+    st_erase_failed: 'The data could not be erased. Try again.',
+    brn_p_erase: 'Erase a person on request',
+    brn_pd_erase: 'An admin erases a person\u2019s name, email and phone everywhere HaTi keeps them; the history stays readable, signed agreements keep their signatures, a contract on legal hold waits, and the erasure is on the trail.',
     wh_btn: 'Hand over their work',
     wh_title: 'Hand over their work',
     wh_why_owner: 'Owner',
@@ -22359,6 +22468,8 @@ const STRINGS = {
     set_lim_contracts_sub: 'portfolio-wide Jambo calls',
     set_lim_renewal_max: 'Renewal notes per run',
     set_lim_renewal_max_sub: 'prepared without being asked',
+    set_lim_log_days: 'Keep Jambo\'s log (days)',
+    set_lim_log_days_sub: 'each question and answer, then removed · at least 1',
     set_thorough_body: '— read the whole contract in overlapping chunks instead of one pass.',
     set_thorough_warn: 'This runs one deep-tier Jambo call per ~30,000 characters, so a long agreement can cost several times a normal extraction.',
     set_allowance_sub: 'A one-off budget for bringing in a customer\'s back catalogue. Bulk import and OCR draw on this instead of the day-to-day budget, so a 500-contract import isn\'t blocked by the daily ceiling. When it runs out, the import falls back to the pattern matcher and says so — it never hard-fails mid-batch.',
@@ -24798,6 +24909,13 @@ const STRINGS = {
     set_mailroom_need_key: 'The Mailroom needs a key to be on. Press New key, copy it into your email service, then Save.',
     set_mailroom_saved_once: 'The Mailroom is on. HaTi does not keep this key itself and will not show it again \u2014 copy it into your email service now.',
     set_mailroom_sign_how: 'Instead of sending the key, your email service may sign each message: header X-HaTi-Timestamp (Unix seconds) and X-HaTi-Signature: sha256= followed by the HMAC-SHA256 of \u201ctimestamp.body\u201d, keyed with the hex SHA-256 of the key. Messages older than five minutes are refused.',
+    set_mailroom_jobs_head: 'Emails HaTi could not file',
+    set_mailroom_jobs_none: 'None. Every email that arrived has been filed.',
+    set_mailroom_jobs_tries: 'Tried {n} times',
+    set_mailroom_jobs_retry: 'Try again',
+    set_mailroom_jobs_retried: 'Sent back to be filed.',
+    set_mailroom_jobs_wait: '{n} more waiting to be filed',
+    set_mailroom_jobs_more: 'More are on the list than are shown here.',
     set_mailroom_folder: 'File them under',
     set_mailroom_rotate: 'New key',
     set_mailroom_saved: 'The Mailroom is on.',
@@ -33010,6 +33128,68 @@ const STRINGS = {
     srv_copilot_provider: 'Fel från Jambo-leverantören (',
     srv_ocr_failed: 'Läsningen av sidan misslyckades: ',
     srv_monthly_failed: 'Månadsrapporten kunde inte skickas: ',
+    srv_fail_ref: 'Referens {ref}.',
+    srv_fail_say: 'Något gick fel hos oss.',
+    srv_ai_fail_say: 'Jambo kunde inte svara just nu. Försök igen om en stund.',
+    srv_ai_provider_tail: '{status}): Jambo kunde inte svara just nu. Försök igen om en stund.',
+    srv_server_fail: 'Något gick fel på servern. Försök igen om en stund.',
+    srv_shape_not_object: 'HaTi kunde inte läsa den här begäran: den ska vara en uppsättning namngivna fält.',
+    srv_shape_unknown: 'HaTi tar inte emot ”{field}” här, så inget sparades.',
+    srv_shape_kind: '”{field}” är inte rätt sorts värde här, så inget sparades.',
+    srv_shape_long: '”{field}” är längre än HaTi tar emot här, så inget sparades.',
+    srv_chase_no_address: 'Det finns ingen e-postadress till motparten, så det finns inget brev att visa. Lägg till en under Nyckelvillkor.',
+    srv_chase_contact_gone: 'Den personen är inte längre en av deras kontakter på det här avtalet, eller saknar e-postadress. Välj dem igen på skärmen Skicka.',
+    /* E12, security round 2: a file door's refusals and the words inside them (srvMsg reads the captured parts too) */
+    srv_fk_pdf: 'en PDF',
+    srv_fk_docx: 'en Word-fil (.docx)',
+    srv_fk_xlsx: 'en Excel-fil (.xlsx)',
+    srv_fk_ooxml: 'en Word- eller Excel-fil',
+    srv_fk_ole: 'en äldre Office-fil (.doc eller .xls)',
+    srv_fk_png: 'en PNG-bild',
+    srv_fk_jpeg: 'en JPEG-bild',
+    srv_fk_webp: 'en WebP-bild',
+    srv_fk_gif: 'en GIF-bild',
+    srv_fk_svg: 'en SVG-bild',
+    srv_fk_text: 'en textfil',
+    srv_fk_html: 'en webbsida (HTML)',
+    srv_fk_exe: 'ett program (en körbar fil)',
+    srv_fk_script: 'ett skript',
+    srv_fk_macro: 'en fil med makron',
+    srv_fk_zip: 'ett zip-arkiv',
+    srv_fk_pptx: 'en PowerPoint-fil',
+    srv_fk_unknown: 'en filtyp som HaTi inte läser',
+    srv_fw_win: 'ett Windows-program',
+    srv_fw_linux: 'ett Linux-program',
+    srv_fw_mac: 'ett Mac- eller Java-program',
+    srv_fw_shebang: 'ett skript ("#!")',
+    srv_fw_pdfjs: 'en PDF som kör skript eller öppnar program',
+    srv_fw_vba: 'en Office-fil med makron (ett VBA-projekt)',
+    srv_fw_activex: 'en fil med makron eller ActiveX-kod',
+    srv_fw_macroon: 'en Office-fil med makron aktiverade',
+    srv_fw_archive: 'ett arkiv som innehåller ett program eller skript',
+    srv_fw_svgjs: 'en SVG-bild med skript',
+    srv_fw_php: 'ett PHP-skript',
+    srv_fw_htmljs: 'en webbsida (HTML) som en webbläsare skulle köra',
+    srv_fw_scanlate: 'virusskannern svarade inte i tid',
+    srv_fw_scanaway: 'virusskannern gick inte att nå',
+    srv_fw_scanodd: 'virusskannern svarade något som HaTi inte kunde läsa',
+    srv_fl_file: 'Filen',
+    srv_fl_logo: 'Logotypen',
+    srv_fl_blacklogo: 'Den svarta logotypen',
+    srv_fl_page: 'En sidbild',
+    srv_fl_sig: 'Signaturbilden',
+    srv_file_empty: '{who} är tom (0 byte). Bifoga filen igen.',
+    srv_file_too_big: '{who} är {size} – gränsen här är {max}.',
+    srv_file_danger_named: '{who} togs inte emot: den heter eller har typen {kind}. HaTi sparar aldrig program, skript eller filer med makron.',
+    srv_file_danger: '{who} togs inte emot: det är {kind}. HaTi sparar aldrig program, skript eller filer med makron.',
+    srv_file_svg: '{who} togs inte emot: det är en SVG-bild, som kan innehålla skript. Skicka den som PNG eller JPEG.',
+    srv_file_lie: '{who} togs inte emot: den heter eller har typen {claim}, men innehållet är {kind}.',
+    srv_file_kind_here: '{who} togs inte emot: det är {kind}. Här tar HaTi emot {list}.',
+    srv_file_virus: '{who} togs inte emot: virusskannern hittade {threat} i den.',
+    srv_file_scan_down: '{who} togs inte emot: {why}, så den kunde inte kontrolleras för virus. Försök igen om en minut; om det fortsätter, säg till en administratör.',
+    srv_file_inline_unread: 'En fil i den här sparningen kunde inte läsas. Välj den igen.',
+    srv_file_logo_unread: 'Logotypen kunde inte läsas. Välj bilden igen.',
+    srv_file_dataurl: 'Filen kunde inte läsas: skicka den som en base64-data-URL.',
     ch_copy_img: 'Kopiera som bild',
     ch_s_contracts: 'Avtal',
     ch_s_contracts_expiring: 'Avtal som löper ut',
@@ -41547,6 +41727,24 @@ const STRINGS = {
     brn_pd_boardmarks: 'Två diskreta markeringar vid ett svars fot; varje tryck blir en rad som administratörerna kan läsa och avgöra.',
     brn_p_boardjudge: 'Jambos träffsäkerhet, mätt',
     brn_pd_boardjudge: 'Varje måndag ställs tavlans egen frågebok till Jambo och bedöms av en domare; administratörer ser resultatet och missarna i Inställningar.',
+    brn_p_histtable: 'Historiken som ingen kan ändra',
+    brn_pd_histtable: 'Varje ändring av ett avtal, via vilken väg som helst eller direkt i databasen, lägger till en rad: vem, när, vilket slag och varje fält före och efter. Databasen själv vägrar ändra eller radera en rad.',
+    brn_p_quiet: 'Inget fel försvinner tyst',
+    brn_pd_quiet: 'Där ett steg misslyckas och HaTi fortsätter ändå skrivs det ner: platsen, ett referensnummer och felets slag i serverns logg och webbläsarens konsol — aldrig avtalets ord eller en person.',
+    brn_p_backup: 'Den dagliga säkerhetskopian',
+    brn_pd_backup: 'En gång om dagen kopierar HaTi hela databasen till sin mapp för säkerhetskopior, behåller de nyaste och skickar en kopia bort från servern när värden anger en lagringsplats. Ett testat skript lägger tillbaka en kopia.',
+    brn_p_backuplist: 'Listan över säkerhetskopior',
+    brn_pd_backuplist: 'För administratörer: varje säkerhetskopia med tid, storlek, fingeravtryck och om kopian nådde lagringsplatsen utanför servern, ett misslyckande sagt.',
+    brn_p_jobqueue: 'Jobbkön',
+    brn_pd_jobqueue: 'Tungt arbete sparas först och besvaras direkt, görs sedan i bakgrunden, prövas igen några gånger och listas som misslyckat om det aldrig lyckas.',
+    brn_p_joblist: 'Listan över misslyckade jobb',
+    brn_pd_joblist: 'För administratörer: varje bakgrundsjobb som misslyckades, med vad det var, hur många försök och skälet sagt.',
+    brn_p_jobretry: 'Pröva ett misslyckat jobb igen',
+    brn_pd_jobretry: 'För administratörer: lägger tillbaka ett misslyckat jobb i kön; det arkiveras en gång, aldrig två.',
+    brn_p_heavywork: 'Bakgrundsarbetaren',
+    brn_pd_heavywork: 'Läser e-postbilagor, förseglar dem och bygger exporten av arbetsytan bredvid servern, så att inloggning och sidor förblir snabba.',
+    brn_p_backupnow: 'Säkerhetskopiera nu',
+    brn_pd_backupnow: 'För administratörer: gör en säkerhetskopia direkt, på samma sätt som den dagliga, och säger om kopian utanför servern kom fram.',
     brn_p_factsheet: 'Faktabladet',
     brn_pd_factsheet: 'Varje sammanfattning Jambo skriver på tavlan utgår från HaTis eget faktablad: summorna, läsningen, vad som inte lästs; en mening med ett tal som inte står där tas bort.',
     brn_p_packs: 'Svarspaket',
@@ -51923,6 +52121,7 @@ const STRINGS = {
     set_t_bad_backup: 'Den filen är inte en giltig HaTi-säkerhetskopia',
     set_t_clause_removed: 'Klausulen togs bort',
     set_t_give_name: 'Ge det här ett namn',
+    set_t_range_owed: 'Skriv gränsen för ”{label}” — ett tal, 0 går bra.',
     set_t_playbook_saved: 'Spelboken sparad',
     set_t_cat_name_required: 'Kategori och namn krävs',
     set_t_session_revoked: 'Sessionen återkallad',
@@ -51940,6 +52139,7 @@ const STRINGS = {
     set_if: 'OM',
     set_rule_removed: 'Regeln togs bort',
     set_rule_saved: 'Regeln sparad',
+    set_rule_amount_owed: 'Skriv beloppet regeln gäller från — ett tal, 0 går bra.',
     set_approver_gone: 'inte längre i arbetsytan',
     set_approver_gone_note: '{name} är inte längre i arbetsytan. Välj vem som godkänner den här regeln — om du lämnar den överlåts den tyst till vilken administratör som helst.',
     set_pick_approver: 'Välj en godkännare först — personen som regeln angav är inte längre i arbetsytan.',
@@ -52043,6 +52243,30 @@ const STRINGS = {
     st_hide_values_go: 'Dölj värden',
     st_remove_member_q: 'Ta bort {who}?',
     st_pw_reset: 'Återställ lösenord',
+    st_erase_btn: 'Radera personuppgifter',
+    st_perase_q: 'Radera {who}s personuppgifter?',
+    st_perase_msg: 'Kontot avslutas, som när du tar bort någon. Sedan ersätts namn, e-post och telefon med \u201cA former member\u201d överallt där HaTi sparar dem. Historiken går fortfarande att läsa. Ett signerat avtal behåller underskriften exakt som den skrevs, varje avtals text står kvar som den skrevs, och ett avtal med legal hold lämnas tills spärren hävs. Det går inte att ångra.',
+    st_perase_go: 'Radera',
+    st_erase_else: 'Radera någons uppgifter',
+    st_erase_else_t: 'Radera en persons uppgifter på begäran',
+    st_erase_else_s: 'För någon som inte längre är medlem, eller en extern kontakt. Namn, e-post och telefon ersätts överallt där HaTi sparar dem, och historiken går fortfarande att läsa. Ett signerat avtal behåller underskriften exakt som den skrevs, och ett avtal med legal hold lämnas tills spärren hävs. Det går inte att ångra.',
+    st_erase_email: 'Deras e-post',
+    st_erase_email_ph: 't.ex. anna@leverantor.se',
+    st_erase_name: 'Deras namn',
+    st_erase_name_ph: 'Valfritt, t.ex. Anna Berg',
+    st_erase_phone: 'Deras telefon',
+    st_erase_phone_ph: 'Valfritt, t.ex. +46 70 123 45 67',
+    st_erase_kind: 'De var',
+    st_erase_former: 'Medlem här tidigare',
+    st_erase_contact: 'En extern kontakt',
+    st_erase_need_email: 'Skriv deras e-postadress.',
+    st_erase_done: 'Raderat: {n} avtal och {m} andra poster rensade.',
+    st_erase_kept_signed: '{n} signerade avtal behåller underskriften exakt som den skrevs.',
+    st_erase_kept_held: '{n} avtal med legal hold lämnades tills spärren hävs.',
+    st_erase_none: 'Inget finns sparat för den adressen.',
+    st_erase_failed: 'Uppgifterna kunde inte raderas. Försök igen.',
+    brn_p_erase: 'Radera en person på begäran',
+    brn_pd_erase: 'En administratör raderar en persons namn, e-post och telefon överallt där HaTi sparar dem; historiken går att läsa, signerade avtal behåller underskrifterna, ett avtal med legal hold väntar, och raderingen syns i loggen.',
     wh_btn: 'Lämna över deras arbete',
     wh_title: 'Lämna över deras arbete',
     wh_why_owner: 'Ägare',
@@ -52180,6 +52404,8 @@ const STRINGS = {
     set_lim_contracts_sub: 'Jambo-anrop över hela beståndet',
     set_lim_renewal_max: 'Förnyelsenotiser per körning',
     set_lim_renewal_max_sub: 'förberedda utan att någon frågat',
+    set_lim_log_days: 'Spara Jambos logg (dagar)',
+    set_lim_log_days_sub: 'varje fråga och svar, sedan raderas de · minst 1',
     set_thorough_body: '— läs hela avtalet i överlappande delar i stället för i en enda genomgång.',
     set_thorough_warn: 'Det här kör ett Jambo-anrop på djup nivå per cirka 30 000 tecken, så ett långt avtal kan kosta flera gånger så mycket som en vanlig extrahering.',
     set_allowance_sub: 'En engångsbudget för att ta in en kunds befintliga bestånd. Massimport och OCR drar från den i stället för den dagliga budgeten, så en import av 500 avtal stoppas inte av dagstaket. När den tar slut faller importen tillbaka på mönstermatchning och säger till — den avbryts aldrig mitt i en omgång.',
@@ -54507,6 +54733,13 @@ const STRINGS = {
     set_mailroom_need_key: 'Postrummet behöver en nyckel för att vara på. Tryck Ny nyckel, kopiera den till er e-posttjänst och spara.',
     set_mailroom_saved_once: 'Postrummet är på. HaTi sparar inte själva nyckeln och visar den inte igen \u2014 kopiera den till er e-posttjänst nu.',
     set_mailroom_sign_how: 'I stället för att skicka nyckeln kan er e-posttjänst signera varje meddelande: rubriken X-HaTi-Timestamp (Unix-sekunder) och X-HaTi-Signature: sha256= följt av HMAC-SHA256 av \u201ctidsstämpel.innehåll\u201d, med den hexadecimala SHA-256 av nyckeln som nyckel. Meddelanden äldre än fem minuter avvisas.',
+    set_mailroom_jobs_head: 'E-post som HaTi inte kunde arkivera',
+    set_mailroom_jobs_none: 'Inga. All e-post som kommit in har arkiverats.',
+    set_mailroom_jobs_tries: 'Försökt {n} gånger',
+    set_mailroom_jobs_retry: 'Försök igen',
+    set_mailroom_jobs_retried: 'Skickad tillbaka för att arkiveras.',
+    set_mailroom_jobs_wait: '{n} till väntar på att arkiveras',
+    set_mailroom_jobs_more: 'Det finns fler på listan än vad som visas här.',
     set_mailroom_folder: 'Arkivera dem under',
     set_mailroom_rotate: 'Ny nyckel',
     set_mailroom_saved: 'Postrummet är på.',
@@ -60434,11 +60667,11 @@ function langId() {
   try {
     const me = (typeof currentUser === 'function' && currentUser()) || null;
     if (me && me.lang && STRINGS[me.lang]) return me.lang;
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('i18n:langId (1)', e);}
   try {
     const v = (typeof lsGet === 'function' && lsGet(I18N_LS)) || null;
     if (v && STRINGS[v]) return v;
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('i18n:langId (2)', e);}
   /* NOTHING CHOSEN YET: ENGLISH, WHATEVER THE MARKET (owner, 25 Nov 2026: testers signing in found the site in Swedish;
      picked "new people always start in English"; reverses "a Swedish workspace opens in Swedish"). The market still
      sets money, numbers and the legal defaults; the language is only ever the person's own choice (You › Language). */
@@ -60477,14 +60710,14 @@ function langLocale(){
   let region = '';
   try {
     if (typeof jxLocale === 'function') region = String(jxLocale() || '').split('-')[1] || '';
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('i18n:langLocale (1)', e);}
   const key = lang + '|' + region;
   if (_langLocaleAt && _langLocaleAt.key === key) return _langLocaleAt.tag;
   let tag = region ? lang + '-' + region : lang;
   /* A malformed tag THROWS inside toLocaleDateString rather than falling back,
      which would take out whichever screen asked. The language alone always
      resolves. */
-  try { new Intl.DateTimeFormat(tag); } catch (e) { tag = lang; }
+  try { new Intl.DateTimeFormat(tag); } catch (e) { globalThis.hatiQuiet?.('i18n:langLocale (2)', e); tag = lang; }
   _langLocaleAt = { key, tag };
   return tag;
 }
@@ -60521,7 +60754,7 @@ function youTwin(key) {
   if (!YOU_TWINS.has(key) || typeof window === 'undefined' || typeof window.mayActOn !== 'function') return key;
   const tw = key + '_us';
   if (STRINGS[I18N_DEFAULT][tw] == null) return key;
-  let may = true; try { may = window.mayActOn(null); } catch (_) { may = true; }
+  let may = true; try { may = window.mayActOn(null); } catch (_) { globalThis.hatiQuiet?.('i18n:youTwin', _); may = true; }
   return may ? key : tw;
 }
 function t(key, vars) {
@@ -60558,7 +60791,7 @@ function langMissingKeys(id) {
 /* ---------- changing it ---------- */
 function langSet(id, opts) {
   if (!STRINGS[id]) return false;
-  try { if (typeof lsSet === 'function') lsSet(I18N_LS, id); } catch (e) {}
+  try { if (typeof lsSet === 'function') lsSet(I18N_LS, id); } catch (e) { globalThis.hatiQuiet?.('i18n:langSet (1)', e);}
   /* On the USER record where there is one, and on the server — the half that
      matters for email, which the server writes and which cannot see a browser
      setting. Fire-and-forget: the local write above already took effect and
@@ -60569,12 +60802,12 @@ function langSet(id, opts) {
       me.lang = id;
       if (typeof REMOTE !== 'undefined' && REMOTE && REMOTE.me) REMOTE.me.lang = id;
     }
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('i18n:langSet (2)', e);}
   try {
     if (typeof window !== 'undefined' && typeof window.API_MODE === 'function' && window.API_MODE()
       && typeof window.api === 'function')
-      window.api('me/lang', 'PUT', { lang: id }).catch(() => {});
-  } catch (e) {}
+      window.api('me/lang', 'PUT', { lang: id }).catch((err) => { globalThis.hatiQuiet?.('i18n:langSet (3)', err);});
+  } catch (e) { globalThis.hatiQuiet?.('i18n:langSet (4)', e);}
   applyLanguage(opts);
   return true;
 }
@@ -60585,7 +60818,7 @@ function langSet(id, opts) {
    goes through t() at render time instead — which is most of this app. */
 function applyLanguage(opts) {
   const o = opts || {};
-  try { document.documentElement.lang = langId(); } catch (e) {}
+  try { document.documentElement.lang = langId(); } catch (e) { globalThis.hatiQuiet?.('i18n:applyLanguage (1)', e);}
 
   try {
     document.querySelectorAll('[data-i18n]').forEach(el => {
@@ -60594,7 +60827,7 @@ function applyLanguage(opts) {
       /* textContent unless the string genuinely carries markup. Assigning
          innerHTML where a plain label would do is how a translated string
          becomes an injection surface. */
-      if (/<[a-z][\s\S]*>/i.test(v)) { try { el.innerHTML = v; } catch (e) { el.textContent = v.replace(/<[^>]+>/g, ''); } }
+      if (/<[a-z][\s\S]*>/i.test(v)) { try { el.innerHTML = v; } catch (e) { globalThis.hatiQuiet?.('i18n:applyLanguage (2)', e); el.textContent = v.replace(/<[^>]+>/g, ''); } }
       else el.textContent = v;
     });
     document.querySelectorAll('[data-i18n-title]').forEach(el => {
@@ -60610,7 +60843,7 @@ function applyLanguage(opts) {
     document.querySelectorAll('[data-i18n-aria]').forEach(el => {
       el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
     });
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('i18n:applyLanguage (3)', e);}
 
   /* THE SCREEN YOU ARE ON REDRAWS, so the change is visible immediately rather
      than at the next navigation — EXCEPT while something is being edited.
@@ -60619,7 +60852,7 @@ function applyLanguage(opts) {
      over; the new language lands when the edit ends. */
   if (o.repaint === false) return true;
   if (langEditingNow()) return true;
-  try { if (typeof window.onLanguageChange === 'function') window.onLanguageChange(); } catch (e) {}
+  try { if (typeof window.onLanguageChange === 'function') window.onLanguageChange(); } catch (e) { globalThis.hatiQuiet?.('i18n:applyLanguage (4)', e);}
   return true;
 }
 
@@ -60635,7 +60868,7 @@ function langEditingNow() {
       const el = n && (n.nodeType === 1 ? n : n.parentElement);
       if (el && el.closest && el.closest('.hati-doc, [contenteditable="true"]')) return true;
     }
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('i18n:langEditingNow', e);}
   return false;
 }
 
@@ -60677,6 +60910,49 @@ function langEditingNow() {
    extend one message at a time and impossible to break by adding a message on
    the server. */
 const SRV_MSG = {
+  /* E12, security round 2: the words a file door's refusal is built from — each looked up on its own inside the
+     sentence patterns below ('~' names), and the door's whole sentences */
+  'a PDF': 'srv_fk_pdf',
+  'a Word file (.docx)': 'srv_fk_docx',
+  'an Excel file (.xlsx)': 'srv_fk_xlsx',
+  'a Word or Excel file': 'srv_fk_ooxml',
+  'an old Office file (.doc or .xls)': 'srv_fk_ole',
+  'a PNG image': 'srv_fk_png',
+  'a JPEG image': 'srv_fk_jpeg',
+  'a WebP image': 'srv_fk_webp',
+  'a GIF image': 'srv_fk_gif',
+  'an SVG image': 'srv_fk_svg',
+  'a text file': 'srv_fk_text',
+  'a web page (HTML)': 'srv_fk_html',
+  'a program (an executable)': 'srv_fk_exe',
+  'a script': 'srv_fk_script',
+  'a file carrying macros': 'srv_fk_macro',
+  'a zip archive': 'srv_fk_zip',
+  'a PowerPoint file': 'srv_fk_pptx',
+  'a kind of file HaTi does not read': 'srv_fk_unknown',
+  'a Windows program': 'srv_fw_win',
+  'a Linux program': 'srv_fw_linux',
+  'a Mac or Java program': 'srv_fw_mac',
+  'a script ("#!")': 'srv_fw_shebang',
+  'a PDF that runs script or opens programs': 'srv_fw_pdfjs',
+  'an Office file carrying macros (a VBA project)': 'srv_fw_vba',
+  'a file carrying macros or ActiveX code': 'srv_fw_activex',
+  'a macro-enabled Office file': 'srv_fw_macroon',
+  'an archive carrying a program or script': 'srv_fw_archive',
+  'an SVG image carrying script': 'srv_fw_svgjs',
+  'a PHP script': 'srv_fw_php',
+  'a web page (HTML) that a browser would run': 'srv_fw_htmljs',
+  'the virus scanner did not answer in time': 'srv_fw_scanlate',
+  'the virus scanner could not be reached': 'srv_fw_scanaway',
+  'the virus scanner answered something HaTi could not read': 'srv_fw_scanodd',
+  'The file': 'srv_fl_file',
+  'The logo': 'srv_fl_logo',
+  'The black logo': 'srv_fl_blacklogo',
+  'A page image': 'srv_fl_page',
+  'The signature image': 'srv_fl_sig',
+  'A file in this save could not be read. Choose it again.': 'srv_file_inline_unread',
+  'The logo could not be read. Choose the image again.': 'srv_file_logo_unread',
+  'The file could not be read: send it as a base64 data URL.': 'srv_file_dataurl',
   'Jambo needs to read this first. Read now?': 'srv_rg_first',
   'The contract changed since Jambo read it. Jambo needs to read the changes first. Read now?': 'srv_rg_stale',
   "Say why it goes without Jambo's read.": 'srv_rg_why',
@@ -60861,6 +61137,12 @@ const SRV_MSG = {
   'Only an admin deletes a Company document.': 'srv_nb_company_delete',
   'Only an admin restores a Company document.': 'srv_nb_company_restore',
   'Only an admin moves a document onto or off the Company shelf.': 'srv_nb_company_move',
+  /* Rule 9 (security round 2): the fixed words a failure says; its reference is read off by srvMsgRef */
+  'Something went wrong on our side.': 'srv_fail_say',
+  'Jambo could not answer just now. Please try again in a moment.': 'srv_ai_fail_say',
+  'Something went wrong on the server. Please try again in a moment.': 'srv_server_fail',
+  'There is no email address on file for the counterparty, so there is no letter to show. Add one on Key terms.': 'srv_chase_no_address',
+  'That person is no longer one of their contacts on this contract, or has no email address. Choose them again on the Send screen.': 'srv_chase_contact_gone',
 };
 /* Sentences that carry a detail after them. The PREFIX is translated and the
    detail — a provider's own words, a file name — is kept verbatim, because it
@@ -60877,6 +61159,16 @@ const SRV_MSG_PREFIX = [
    put back into the reader's sentence. Each pattern is the server's exact
    wording, anchored, so a sentence that drifts passes through untouched. */
 const SRV_MSG_PATTERN = [
+  /* E12, security round 2: a file door's refusals; '~' marks a captured part that is itself looked up ('~,' a list) */
+  [/^(.+) was not taken: it is named or typed as (.+), but its bytes are (.+)\.$/, 'srv_file_lie', ['~who', '~claim', '~kind']],
+  [/^(.+) was not taken: it is named or typed as (.+)\. HaTi never stores programs, scripts or files carrying macros\.$/, 'srv_file_danger_named', ['~who', '~kind']],
+  [/^(.+) was not taken: it is an SVG image, which can carry script\. Send it as PNG or JPEG\.$/, 'srv_file_svg', ['~who']],
+  [/^(.+) was not taken: it is (.+)\. HaTi never stores programs, scripts or files carrying macros\.$/, 'srv_file_danger', ['~who', '~kind']],
+  [/^(.+) was not taken: it is (.+)\. Here HaTi takes (.+)\.$/, 'srv_file_kind_here', ['~who', '~kind', '~,list']],
+  [/^(.+) was not taken: the virus scanner found (.+) in it\.$/, 'srv_file_virus', ['~who', 'threat']],
+  [/^(.+) was not taken: (.+), so it could not be checked for viruses\. Try again in a minute; if it keeps happening, tell an admin\.$/, 'srv_file_scan_down', ['~who', '~why']],
+  [/^(.+) is empty \(0 bytes\)\. Attach the file again\.$/, 'srv_file_empty', ['~who']],
+  [/^(.+) is ([\d.]+ [MK]B) — the limit here is ([\d.]+ [MK]B)\.$/, 'srv_file_too_big', ['~who', 'size', 'max']],
   [/^(.+) cannot open the stream this draft is filed in\. Ask an admin to give them access, or file the draft where they can see it\.$/, 'srv_ik_check_walled', ['name']],
   [/^Incorrect code — (\d+) attempts? left before you need a new code\.$/, 'srv_code_wrong_left', ['n']],
   [/^The approval step “(.+)” was refused\. Revise the contract and send it back for approval from Before you sign\.$/, 'srv_ap_step_refused', ['name']],
@@ -60911,18 +61203,45 @@ const SRV_MSG_PATTERN = [
   [/^Answer the open points first\. Then you can sign\.$/, 'srv_po_open_points', []],
   /* a company standard's form still owed, asked on the server of both signatures (Deep Check round 26, fresh eyes) */
   [/^Fill in every required box on the form before anyone signs: ([\s\S]+)\.$/, 'srv_form_owed', ['list']],
+  /* the provider's status after "Jambo provider error (" — the fixed words after it (Rule 9, security round 2) */
+  [/^(\d{1,3})\): Jambo could not answer just now\. Please try again in a moment\.$/, 'srv_ai_provider_tail', ['status']],
+  /* a request whose shape the route does not take (Rule 6, security round 2: bodyShapeProblem on the server) */
+  [/^HaTi could not read this request: it should be a set of named fields\.$/, 'srv_shape_not_object', []],
+  [/^HaTi does not take “(.+)” here, so nothing was saved\.$/, 'srv_shape_unknown', ['field']],
+  [/^“(.+)” is not the right kind of value here, so nothing was saved\.$/, 'srv_shape_kind', ['field']],
+  [/^“(.+)” is longer than HaTi takes here, so nothing was saved\.$/, 'srv_shape_long', ['field']],
 ];
+/* A FAILURE'S REFERENCE RIDES THE END OF ITS SENTENCE (Rule 9, security round 2): "… Reference ERR-ACDEFGHJ." The
+   sentence is read like any other, the reference is kept as it came and said in the reader's words. A sentence the
+   server ended with a full stop of its own is also looked up without it, so "The contract record could not be read."
+   finds its key. null = no reference here. */
+const SRV_MSG_REF = /^([\s\S]+?) Reference (ERR-[A-Z]{8})\.$/;
+function srvMsgRef(raw) {
+  const m = SRV_MSG_REF.exec(raw);
+  if (!m) return null;
+  let head = srvMsg(m[1]);
+  if (head === m[1] && m[1].endsWith('.')) {
+    const bare = srvMsg(m[1].slice(0, -1));
+    if (bare !== m[1].slice(0, -1)) head = /[.!?]$/.test(bare) ? bare : bare + '.';
+  }
+  return head + ' ' + t('srv_fail_ref', { ref: m[2] });
+}
 function srvMsg(msg) {
   const raw = String(msg == null ? '' : msg);
   if (!raw) return raw;
+  const rf = srvMsgRef(raw); if (rf != null) return rf;
   const key = SRV_MSG[raw];
   if (key) return t(key);
   for (const [pre, k] of SRV_MSG_PREFIX) {
-    if (raw.startsWith(pre)) return t(k) + raw.slice(pre.length);
+    if (raw.startsWith(pre)) return t(k) + srvMsg(raw.slice(pre.length));
   }
   for (const [re, k, names] of SRV_MSG_PATTERN) {
     const m = re.exec(raw);
-    if (m) { const p = {}; names.forEach((n, i) => { p[n] = m[i + 1]; }); return t(k, p); }
+    /* a name marked '~' is a part the server builds from its own words (E12): looked up too; '~,' a list of them */
+    if (m) { const p = {}; names.forEach((n, i) => { const v = m[i + 1];
+      if (n.startsWith('~,')) p[n.slice(2)] = String(v).split(', ').map(srvMsg).join(', ');
+      else if (n.startsWith('~')) p[n.slice(1)] = srvMsg(v);
+      else p[n] = v; }); return t(k, p); }
   }
   return raw;   /* unknown sentences pass through untouched — see the note above */
 }
@@ -60931,7 +61250,7 @@ function srvMsg(msg) {
    form, the book holds the words (ord_one, ord_two, ord_few, ord_other). */
 function tord(n) {
   let form = 'other';
-  try { form = new Intl.PluralRules(langLocale(), { type: 'ordinal' }).select(Number(n)); } catch (_) { form = 'other'; }
+  try { form = new Intl.PluralRules(langLocale(), { type: 'ordinal' }).select(Number(n)); } catch (_) { globalThis.hatiQuiet?.('i18n:tord', _); form = 'other'; }
   const table = STRINGS[langId()] || STRINGS[I18N_DEFAULT];
   return t(table['ord_' + form] != null || STRINGS[I18N_DEFAULT]['ord_' + form] != null ? 'ord_' + form : 'ord_other', { n });
 }

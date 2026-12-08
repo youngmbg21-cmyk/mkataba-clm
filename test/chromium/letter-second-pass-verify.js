@@ -96,7 +96,7 @@ const sharePayload = (id, name) => ({ v: 1, kind: 'hati-share', org: 'Lindqvist 
       const cls = await page.evaluate(async id => { const c = getContract(id); if (c._light && typeof ensureFull === 'function') await ensureFull(c);
         return negoClauseList(c).map(k => ({ id: k.clauseId, label: clauseLabel(k), text: String(k.text || k.body || '').trim() })); }, id);
       const ask = (re, a, bb, why) => { const k = cls.find(x => re.test(x.text)); return { clauseId: k.id, clauseLabel: k.label, oldText: k.text, newText: k.text.replace(a, bb), why }; };
-      await h.client('anna-' + id).raw('/api/shares/' + shares[id].token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', decisions: [], name: 'Anna Holm', id, at: new Date().toISOString(),
+      await h.client('anna-' + id).raw('/api/shares/' + shares[id].token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', name: 'Anna Holm', id, at: new Date().toISOString(),
         negoProposed: [ask(/capped at 50%/, '50%', '100%', 'Standard in our contracts.'), ask(/within 30 days/, '30 days', '60 days', 'Our own customers pay us at 60 days.')] } });
     }
     await page.evaluate(async () => { await pollPendingResponses(); });

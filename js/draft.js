@@ -84,7 +84,7 @@ function draftCandidates(){
   /* how often the company has used each paper: alike in words, the most used leads (caDraftRank) */
   const usesOf=(kind,id)=>{ try{ if(kind==='lib'){ const t=(typeof tplLibPublished==='function'?tplLibPublished():[]).find(x=>String(x.id)===String(id)); return Number(t&&t.contractsCreated)||0; }
     if(kind==='mine') return Number((typeof templateUsage==='function'?templateUsage(id):{}).count)||0;
-    return (typeof builtinUsageCount==='function')?builtinUsageCount(id):0; }catch(_){ return 0; } };
+    return (typeof builtinUsageCount==='function')?builtinUsageCount(id):0; }catch(_){ globalThis.hatiQuiet?.('draft:usesOf', _); return 0; } };
   const push=(kind,id,name,blurb,fields)=>{ const k=String(id||''); if(!k||!name) return;
     out.push({ kind, id:k, name:String(name), blurb:String(blurb||''), uses:usesOf(kind,k),
       fields:(fields||[]).filter(f=>f&&f.key).map(f=>({ key:String(f.key), label:String(f.label||f.key),
@@ -135,7 +135,7 @@ function draftApplyPrefill(fields, prefill){
     /* WORDS AND THE PAPER DISAGREE ON WHO PAYS: ASKED, NEVER GUESSED (MK-527 fix 1) — the paper's chosen pill and the
        words' answer differ, so neither is chosen and the box says both (payWhoHtml's ask) */
     if(f.key==='side' && f.maps==='category' && (v==='customer'||v==='supplier')){
-      let was=''; try{ was=String(f.def||''); }catch(_){ was=''; }
+      let was=''; try{ was=String(f.def||''); }catch(_){ globalThis.hatiQuiet?.('draft:draftApplyPrefill', _); was=''; }
       if((was==='customer'||was==='supplier') && was!==v){
         const a=Object.defineProperties({}, Object.getOwnPropertyDescriptors(f));
         Object.defineProperty(a,'def',{ value:'', enumerable:true, configurable:true, writable:true });
@@ -341,8 +341,8 @@ async function draftNothingFits(out, sentence, why, closest){
   /* WHAT HAPPENS NEXT, where the record can say. Quietly loaded and quietly
      skipped: a refusal must never fail over a second fetch. */
   if(typeof intakeAnswerLine!=='function') return;
-  try{ if(typeof loadIntake==='function') await loadIntake(); }catch(_){}
-  let line=null; try{ line=intakeAnswerLine(); }catch(_){ line=null; }
+  try{ if(typeof loadIntake==='function') await loadIntake(); }catch(_){ globalThis.hatiQuiet?.('draft:draftNothingFits (1)', _);}
+  let line=null; try{ line=intakeAnswerLine(); }catch(_){ globalThis.hatiQuiet?.('draft:draftNothingFits (2)', _); line=null; }
   if(!line || !document.getElementById('dr-doors')) return;
   const n=document.createElement('p');
   n.id='dr-answers';
