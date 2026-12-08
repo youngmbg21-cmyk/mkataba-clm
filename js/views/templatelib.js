@@ -942,6 +942,8 @@ async function openTemplateLibDetail(id) {
        archived refusal would have said different things about the same act. */
     restore: () => tplLibRestore(t, () => openTemplateLibDetail(t.id)),
     delete: async () => {
+      /* deleting a template is new paper's act (Rule 2 fix P2; owner, 8 Dec 2026: "Delete needs permission") */
+      if (newPaperBlock()) return;
       const ok = typeof confirmDialog === 'function'
         ? await confirmDialog({ title: `Delete “${t.name}”?`, message: 'It has never spawned a contract, so nothing cites it. This cannot be undone.', confirmLabel: 'Delete template', danger: true })
         : true;

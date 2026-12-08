@@ -12,7 +12,9 @@
       ruled), money to a member without "see money", other people's addresses to the other side of a deal.
    5. THE OUTSIDE DOORS: share links, the status page, request links, tracking links, the advice tracker, the Mailroom and
       /api/pulse — each reaches its one contract or request, and only until it is withdrawn or runs out.
-   GAP tests prove a weakness that is still there (they pass while it is); each is in the checklist's Fix plan. */
+   GAP tests prove a weakness that is still there (they pass while it is); each is in the checklist's Fix plan.
+   FIXED (was GAP …) tests are the same checks turned round once the fix landed (Rule 2 fixes, 8 Dec 2026; every role
+   for each is in audit-tests/rule2-fixes.test.js). The two GAPs left are the owner's to decide. */
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -320,19 +322,29 @@ describe('Rule 2 deep check — what replies carry', () => {
     assert.ok(!/admin@example\.co\.ke|everything@example|internal|assignee/i.test(r.text), 'the tracker carried our side: ' + r.text.slice(0, 200));
   });
 
-  test('GAP (Low): every signed-in person, a Viewer too, is told the last four characters of the company\'s AI key', async () => {
+  /* FIXED (was GAP, Low; Rule 2 fix P4, 8 Dec 2026): the key's tail is an admin's. Every role: audit-tests/rule2-fixes.test.js */
+  test('FIXED (was GAP, Low): a Viewer is told the AI key is set, never its last four characters; an admin is', async () => {
     const r = await viewer.json('/api/ai/config');
-    assert.match(String(r.hint || ''), /^••••.{4}$/, 'a Viewer reads the key\'s tail');
-    assert.equal(r.hint.slice(-4), 'real', 'it is the real key\'s tail (the test server\'s key ends in "real")');
+    assert.equal(r.configured, true);
+    assert.equal(r.hint, '', 'a Viewer reads the key\'s tail');
+    assert.equal((await W.unrestricted.json('/api/ai/config')).hint, '', 'an Editor reads the key\'s tail');
+    assert.equal((await W.admin.json('/api/ai/config')).hint, '••••real', 'the admin is told which key is in');
   });
 
-  test('GAP (Low): tracking and advice-tracker tokens are kept as they were sent, unlike share links, and never run out', () => {
-    const track = SRC.slice(SRC.indexOf("app.get('/track/:token'"), SRC.indexOf("app.get('/track/:token'") + 600);
-    assert.match(track, /WHERE track_token=\?'\)\.get\(tok\)/, 'the tracking token is looked up as sent (not as a key)');
-    assert.ok(!/exp/.test(track), 'the tracking link has no end date');
-    const adv = SRC.slice(SRC.indexOf("app.get('/api/advice/track/:token'"), SRC.indexOf("app.get('/api/advice/track/:token'") + 400);
-    assert.match(adv, /WHERE token=\?'\)\.get\(req\.params\.token\)/, 'the advice token is looked up as sent');
-    assert.ok(!/exp/.test(adv), 'the advice tracker has no end date');
+  /* FIXED (was GAP, Low; Rule 2 fix P4): run, not read — the stored row is a SHA-256 key, and that key opens nothing.
+     The end date and the move of old links: audit-tests/rule2-fixes.test.js */
+  test('FIXED (was GAP, Low): tracking and advice-tracker tokens are kept only as their SHA-256, like share links', async () => {
+    const made = await W.unrestricted.json('/api/intake', { method: 'POST', body: { title: 'NDA with Kabras', need: 'An NDA', counterparty: 'Kabras Sugar', folder: 'proc' } });
+    const id = (made.request || made).id;
+    const stored = sql(h.dataDir, 'SELECT track_token FROM intake_requests WHERE id=?', id)[0].track_token;
+    assert.match(stored, /^sha256:[0-9a-f]{64}$/, 'the tracking token is kept as it was sent');
+    assert.equal((await call(h, null, 'GET', '/track/' + stored.slice(7))).status, 404, 'the stored key is a working link');
+    const adv = await call(h, null, 'POST', '/api/advice/requests', { service: 'review', name: 'Grace Wanjiru', email: 'grace@customer.example', description: 'Please review our lease.' });
+    const req0 = JSON.parse(adv.text).request;
+    const row = sql(h.dataDir, 'SELECT token, json FROM advice_requests WHERE id=?', req0.id)[0];
+    assert.match(row.token, /^sha256:[0-9a-f]{64}$/, 'the advice token is kept as it was sent');
+    assert.ok(!row.json.includes(req0.token), 'the advice secret is in the stored record');
+    assert.equal((await call(h, null, 'GET', '/api/advice/track/' + req0.token)).status, 200, 'the customer\'s own link stopped working');
   });
 });
 
@@ -351,23 +363,23 @@ describe('Rule 2 deep check — sub-actions inside routes an Editor may use', ()
     assert.equal((await W.unrestricted.raw('/api/org/branding', { method: 'PUT', body: { companyName: 'Evil Ltd' } })).status, 403);
   });
 
-  test('GAP (High): an Editor rewrites the company\'s name, registration number and address that new contracts are filled with (PUT /api/org/profile-values)', async () => {
+  /* FIXED (was GAP, High; Rule 2 fix P1, 8 Dec 2026). Every role and the branding-wins reading: audit-tests/rule2-fixes.test.js */
+  test('FIXED (was GAP, High): an Editor cannot rewrite the company\'s name, registration number or address through PUT /api/org/profile-values', async () => {
     const r = await W.unrestricted.raw('/api/org/profile-values', { method: 'PUT', body: { values: { company_name: 'Evil Ltd', registration_number: 'X-666', address: '1 Nowhere Road' } } });
-    assert.equal(r.status, 200, 'the Editor\'s save was taken');
+    assert.equal(r.status, 403, 'the Editor\'s save was taken');
     const back = await W.admin.json('/api/org/profile-values');
-    assert.equal(back.values.company_name, 'Evil Ltd', 'stored, and tplOrgValues lets it win over the admin-only identity');
-    const SRC2 = SRC.slice(SRC.indexOf('function tplOrgValues()'), SRC.indexOf('function tplOrgValues()') + 500);
-    assert.match(SRC2, /base\[r\.field_key\] = r\.value/, 'a profile value overwrites the branding identity');
+    assert.notEqual(back.values.company_name, 'Evil Ltd', 'stored all the same');
   });
 
-  test('GAP (Medium-High): an Editor WITHOUT the new-paper grant adds a drafting template everyone sees (PUT /api/settings/templates)', async () => {
+  /* FIXED (was GAP, Medium-High; Rule 2 fix P2). Every role, rewrite, delete, rename: audit-tests/rule2-fixes.test.js */
+  test('FIXED (was GAP, Medium-High): an Editor WITHOUT the new-paper grant cannot add a drafting template through PUT /api/settings/templates', async () => {
     assert.equal((await W.unrestricted.raw('/api/templates', { method: 'POST', body: { name: 'Evil NDA', body: 'All IP to Bob' } })).status, 403, 'the proper door refuses (no grant)');
     const boot = await W.admin.json('/api/bootstrap');
     const list = ((boot.settings || {}).customTemplates || []).slice();
     const r = await W.unrestricted.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [...list, { id: 'tpl_evil', name: 'Evil NDA', body: 'All IP to Bob' }] } });
-    assert.equal(r.status, 200, 'the side door took it');
+    assert.equal(r.status, 403, 'the side door took it');
     const seen = await W.restricted.json('/api/bootstrap');
-    assert.ok(JSON.stringify(seen).includes('tpl_evil'), 'another Editor now drafts from it');
+    assert.ok(!JSON.stringify(seen).includes('tpl_evil'), 'another Editor drafts from it');
   });
 
   test('GAP (Low-Medium, owner\'s call): the whole-list spreadsheet does not ask the "take a copy" grant that the one-file copy asks', async () => {
@@ -375,15 +387,27 @@ describe('Rule 2 deep check — sub-actions inside routes an Editor may use', ()
     assert.equal((await W.unrestricted.raw('/api/export/contracts.csv')).status, 200, 'the spreadsheet of every contract they see does not');
   });
 
-  test('GAP (Low): an Editor empties the company\'s filing categories (PUT /api/settings/filing takes a whole new list)', async () => {
-    const r = await W.unrestricted.raw('/api/settings/filing', { method: 'PUT', body: { templateCategories: [] } });
-    assert.equal(r.status, 200);
+  /* FIXED (was GAP, Low; Rule 2 fix P3): run, not read — the stored list is asked after the save */
+  test('FIXED (was GAP, Low): an Editor cannot empty the company\'s filing categories (a missing one is kept, a rename refused)', async () => {
+    const streams = ((await W.admin.json('/api/bootstrap')).settings || {}).valueStreams || [];
+    assert.equal((await W.admin.raw('/api/settings/filing', { method: 'PUT', body: { valueStreams: streams, templateCategories: [{ id: 'tc_leases', name: 'Leases' }] } })).status, 200);
+    await W.unrestricted.raw('/api/settings/filing', { method: 'PUT', body: { valueStreams: streams, templateCategories: [] } });
+    const cats = ((await W.admin.json('/api/bootstrap')).settings || {}).templateCategories || [];
+    assert.deepEqual(cats.map(c => c.id), ['tc_leases'], 'the Editor emptied them');
+    assert.equal((await W.unrestricted.raw('/api/settings/filing', { method: 'PUT', body: { valueStreams: streams, templateCategories: [{ id: 'tc_leases', name: 'Evil' }] } })).status, 403);
   });
 
-  test('GAP (Low): marking a link\'s answer as applied writes before it asks whether the person may see that contract', () => {
-    const at = SRC.indexOf("app.post('/api/shares/:token/applied'");
-    const body = SRC.slice(at, at + 2500);
-    const write = body.search(/UPDATE shares|UPDATE share_responses/), wall = body.search(/folderScopeFor|idInScope|inScope\(/);
-    assert.ok(write > 0 && (wall < 0 || wall > write), 'the write comes before any stream check');
+  /* FIXED (was GAP, Low; Rule 2 fix P3): RUN now, not read in code — an Editor outside the contract's stream marks a real
+     link's answer, and the stored row is asked. Every role: audit-tests/rule2-fixes.test.js */
+  test('FIXED (was GAP, Low): marking a link\'s answer as applied asks the contract\'s stream before it writes', async () => {
+    const DOC = 'ARTICLE 1\nPayment within 30 days.';
+    const tok = (await W.admin.json('/api/shares', { method: 'POST', body: { payload: { v: 1, kind: 'hati-share', org: 'Highland Corporate Ltd', sharedBy: 'Amina Otieno', at: new Date().toISOString(), docHash: 'h1',
+      contract: { id: 'MK-B2', name: 'Retail Supply — Coast', counterparty: 'Naivas Supermarkets', fields: {}, redlineText: DOC, format: 'text', docText: DOC, versions: [] }, purpose: 'negotiate', purposeChosen: 'negotiate' },
+      durable: true, channel: 'link', purpose: 'negotiate', recipient: { name: 'Grace Wanjiru', email: 'grace@naivas.example' } } })).token;
+    sql(h.dataDir, 'INSERT INTO share_responses (token, response, at, applied) VALUES (?,?,?,0)', H.shareKey(tok), '{"note":"ok"}', new Date().toISOString());
+    const rid = sql(h.dataDir, 'SELECT MAX(id) id FROM share_responses')[0].id;
+    const r = await W.restricted.raw('/api/shares/' + tok + '/applied', { method: 'POST', body: { responseId: rid } });
+    assert.equal(r.status, 404, 'the Restricted Editor (procurement only) was let at a sales link');
+    assert.equal(sql(h.dataDir, 'SELECT applied FROM share_responses WHERE id=?', rid)[0].applied, 0, 'the answer was marked applied all the same');
   });
 });

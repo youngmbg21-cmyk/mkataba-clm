@@ -921,6 +921,7 @@ function openBlanksEditor(tid){
     if(bad){ status(`<span style="color:var(--st-ruby-fg)">${i18t('lib_every_blank_label')}</span>`); return; }
     const badSel=fields.find(f=>f.type==='select'&&!(f.opts||[]).length);
     if(badSel){ status(`<span style="color:var(--st-ruby-fg)">${i18t('lib_choice_no_choices',{label:_tplEsc(badSel.label)})}</span>`); return; }
+if(typeof newPaperBlock==='function' && newPaperBlock()) return;   /* changing a template's words or blanks is new paper (Rule 2 fix P2) */
     updateTemplateRecord(tid, { fields, body, chars:bodyText().length });
     closeModal(); toast(`${fields.length} blank${fields.length===1?'':'s'} saved on “${rec.name}”`);
     if(state.view==='templates') renderTemplatesPage();
@@ -1242,6 +1243,7 @@ function openTemplateEditor(tid){
     const badSel=fields.find(f=>f.type==='select'&&!(f.opts||[]).length);
     if(badSel){ teStep(3); st(`<span style="color:var(--st-ruby-fg)">${i18t('lib_choice_no_choices',{label:_tplEsc(badSel.label)})}</span>`); return; }
 
+    if(typeof newPaperBlock==='function' && newPaperBlock()) return;   /* changing a template's words or blanks is new paper (Rule 2 fix P2) */
     const note=document.getElementById('te-note').value.trim();
     const next=saveTemplateVersion(tid, {
       name:nm, folder:teShut?rec.folder:document.getElementById('te-folder').value,
@@ -1306,6 +1308,7 @@ function openTemplateVersions(tid){
     if(!await confirmDialog({ title:`Revert “${rec.name}” to v${v.n}?`,
       message:`This copies v${v.n}'s wording, blanks, name and value stream forward as v${templateVersionNo(rec)+1}. Nothing is erased — v${templateVersionNo(rec)} stays in the history.\n\nThe ${u.count?templateUsageLabel(u).replace(/^used by /,''):'contracts'} already created from this template are not affected.${rvKeep?'\n\n'+rvShut:''}`,
       confirmLabel:`Revert to v${v.n}` })) return;
+    if(typeof newPaperBlock==='function' && newPaperBlock()) return;   /* changing a template's words or blanks is new paper (Rule 2 fix P2) */
     const text=(v.format==='rich'?richToText(v.body):v.body);
     const next=saveTemplateVersion(tid, { name:v.name, folder:rvKeep?rec.folder:v.folder, body:v.body, text:v.body,
       format:v.format, fields:(v.fields||[]).map(f=>({...f})), chars:text.length }, `Reverted to v${v.n}`);
@@ -1318,6 +1321,8 @@ function openTemplateVersions(tid){
 /* ---------- deletion, with the count in front of the decision ---------- */
 async function deleteTemplateGuarded(tid){
   if(!tplCanManage()){ toast(i18t('lb_viewers_no_delete'),'err'); return; }
+  /* deleting a template is new paper's act (Rule 2 fix P2; owner, 8 Dec 2026: "Delete needs permission") */
+  if(typeof newPaperBlock==='function' && newPaperBlock()) return;
   const t=customTemplates().find(x=>x.id===tid); if(!t) return;
   const u=templateUsage(tid);
   const vn=templateVersionNo(t);
