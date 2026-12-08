@@ -268,7 +268,9 @@ describe('E7 — a person erased on request, the history kept', () => {
       /* a different angle: even WITH a permit planted, a row's time, kind, contract and versions never move */
       d.exec('BEGIN');
       try {
-        d.prepare("INSERT INTO history_permit (id, reason) VALUES (1, 'erase')").run();
+        /* since Rule 8 D1 (8 Dec 2026) a permit must name an erase record; one that does not is refused */
+        assert.throws(() => d.prepare("INSERT INTO history_permit (id, reason) VALUES (1, 'erase')").run(), /names its erase record/);
+        d.prepare("INSERT INTO history_permit (id, reason, erase_id) VALUES (1, 'erase', 'planted')").run();
         assert.throws(() => d.prepare("UPDATE contract_history SET at='2000-01-01T00:00:00Z' WHERE id=?").run(id), /add-only/, 'the time never moves');
         assert.throws(() => d.prepare("UPDATE contract_history SET kind='create' WHERE id=?").run(id), /add-only/, 'nor the kind');
         assert.throws(() => d.prepare("UPDATE contract_history SET contract_id='MK-ZZ' WHERE id=?").run(id), /add-only/, 'nor the contract');

@@ -24868,3 +24868,17 @@ Fixed (8 Dec 2026, Rule 16 follow-up after GitHub's checks on #1231): the watchd
   admin is warned. Seals v1-v3 are kept exactly as they were and still shown as their own version (owner's rule); they
   stay re-makeable with file access, and that is said — the history chain (D9) names such a write. Tests: rule8-fixes
   D11/D12; rule8-deep D11/D12 flipped; f580, f1294 verify-without-money and the chromium seal-on-the-server check re-pointed.
+
+- Fixed (8 Dec 2026, Rule 8 D1/D2/D8 — honest: anyone who can open the database file can still change it; what changed
+  is that it is now refused where a database rule can refuse it, and NAMED to an admin where it cannot): (D8) "insert or
+  replace" on the history, the rewrite log, the erase records, the chain and the new protections' log is refused (it
+  used to swap a line without any rule firing). (D1) a permit to rewrite history must name an erase; every line of the
+  rewrite log HaTi writes is now in the keyed history chain, so a permit minted with the file and the line it rewrites
+  are both named by the history check. (D2) a forged writer's name in the rewrite log, a rewrite done with its log
+  trigger removed, and a changed or deleted log line are each named. (D1/D8) nothing in HaTi can remove a protection
+  while it runs (the statement is refused); at every start each protection HaTi put in last time is looked for BEFORE
+  it is put back, and one missing or changed is said loudly in the server log, written into a chained, add-only log and
+  shown to admins for 30 days; every history check also names a protection missing right now. Replacing the whole
+  database file is still possible: the next start and the history check name what the new file lacks (chain entries
+  made with the key), and only a backup manifest (D13) can tell a whole older file apart. Tests: rule8-fixes "D1/D2/D8";
+  rule8-deep D1, D2, D8 flipped; E7's planted permit now names an erase.

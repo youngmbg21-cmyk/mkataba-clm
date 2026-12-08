@@ -384,7 +384,7 @@ describe('D9 — the history chain notices every change made around HaTi, and an
     const { W, save, db } = X;
     let r = await verify(W.admin);
     assert.equal(r.status, 200); assert.equal(r.json.ok, true, JSON.stringify(r.json.problems)); assert.equal(r.json.keyed, true);
-    assert.ok(r.json.lines > 0); assert.equal(r.json.entries, r.json.lines);
+    assert.ok(r.json.lines > 0); assert.equal(r.json.rowEntries, r.json.lines, 'one entry per history line');
     assert.equal((await save(W.admin, 'MK-D9-D', c => { c.lastAction = 'touched'; })).status, 200);
     const p = await W.admin.json('/api/people/erase/preview', { method: 'POST', body: { email: 'nina@nine.example', kind: 'contact', reason: 'request' } });
     assert.equal((await W.admin.raw('/api/people/erase', { method: 'POST', body: { previewId: p.previewId, confirm: p.confirm } })).status, 200);
@@ -476,7 +476,9 @@ describe('D9 — the history chain notices every change made around HaTi, and an
     let before;
     { const d = new sqlite.DatabaseSync(f);
       try {
-        d.exec('DROP TRIGGER IF EXISTS history_chain_no_update; DROP TRIGGER IF EXISTS history_chain_no_delete; DROP TABLE history_chain');
+        /* a database from before this version: no chain, no protections' log (both new in it) */
+        for (const t of d.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND (tbl_name='history_chain' OR tbl_name='integrity_events')").all()) d.exec('DROP TRIGGER ' + t.name);
+        d.exec('DROP TABLE history_chain; DROP TABLE integrity_events');
         before = d.prepare('SELECT id, json, version, seq FROM contracts ORDER BY id').all();
       } finally { d.close(); } }
     const h5 = await H.startHati({ HATI_DATA: dir });
@@ -488,6 +490,8 @@ describe('D9 — the history chain notices every change made around HaTi, and an
         assert.equal(d.prepare("SELECT COUNT(*) n FROM history_chain WHERE kind='backfill'").get().n, n, 'every line chained once, as backfill');
       } finally { d.close(); }
       assert.doesNotMatch(h5.log(), /HISTORY CHECK FAILED AT START/, 'a freshly chained history is clean');
+      assert.doesNotMatch(h5.log(), /PROTECTION MISSING AT START/, 'an older database raises no false alarm: nothing was put in by HaTi before');
+      { const d2 = new sqlite.DatabaseSync(f); try { assert.ok(d2.prepare("SELECT 1 FROM integrity_events WHERE kind='installed'").get(), 'the protections are written down from now on'); } finally { d2.close(); } }
     } finally { await h5.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });
@@ -574,5 +578,69 @@ describe('D11/D12 — the keyed seal binds the title, the end date, our entity a
       assert.ok(b.integrity && b.integrity.keySay, 'the admin is told the key is missing');
       assert.match(h2.log(), /INTEGRITY KEY MISSING/);
     } finally { await h2.stop(); }
+  });
+});
+
+/* D1 · D2 · D8 — THE PROTECTIONS: nothing in HaTi removes them while it runs; one removed from outside is named now and
+   at the next start; their own log cannot be quietly edited */
+describe('D1/D2/D8 — the history\'s protections', () => {
+  const fs = require('node:fs');
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+  test('nothing in HaTi drops a protection after the start: every DROP TRIGGER is in the start-up block, before the lock; no script has one', () => {
+    const lockAt = SRC.indexOf('db.exec = sql => { protectionLock(sql)');
+    assert.ok(lockAt > 0, 'the lock is in place');
+    const drops = [...SRC.matchAll(/DROP TRIGGER/g)].map(m => m.index);
+    assert.ok(drops.length >= 3);
+    assert.deepEqual(drops.filter(i => i > lockAt && !SRC.slice(i - 400, i).includes('PROT_LOCK_RE')), [], 'no DROP TRIGGER after the lock');
+    for (const f of fs.readdirSync(path.join(__dirname, '..', 'scripts'))) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'scripts', f), 'utf8'), /DROP\s+TRIGGER|writable_schema/i, f);
+    assert.match(SRC, /protectionLock\(sql\);\s*const st = _dbPrepare\(sql\)/, 'prepared statements pass the lock too');
+  });
+  test('the lock itself refuses dropping a trigger, a protected table, or switching the safety rules off — and lets ordinary work through', () => {
+    const line = SRC.match(/const PROT_TABLES = (\[[^\]]*\]);/)[1];
+    const reSrc = SRC.slice(SRC.indexOf('const PROT_LOCK_RE = '), SRC.indexOf("'i');", SRC.indexOf('const PROT_LOCK_RE = ')) + 5);
+    const re = new Function('PROT_TABLES', reSrc + '; return PROT_LOCK_RE;')(eval(line));
+    for (const bad of ['DROP TRIGGER contract_history_no_update', 'drop   trigger if exists x', 'PRAGMA writable_schema = ON', 'PRAGMA main.recursive_triggers=0',
+      'DROP TABLE contract_history', 'DROP TABLE IF EXISTS "history_chain"', 'ALTER TABLE history_redactions RENAME TO x', 'alter table integrity_events add column z'])
+      assert.ok(re.test(bad), bad);
+    for (const ok of ['SELECT * FROM contract_history', 'INSERT INTO contracts (id) VALUES (1)', 'DROP TABLE IF EXISTS hs_docs', 'PRAGMA wal_checkpoint(TRUNCATE)',
+      'ALTER TABLE contracts ADD COLUMN x TEXT', "CREATE TRIGGER IF NOT EXISTS hs_x AFTER INSERT ON contracts BEGIN SELECT 1; END"])
+      assert.ok(!re.test(ok), ok);
+  });
+  test('the protections\' own log is chained: a line edited with its trigger dropped, or one added from outside, is named; who must not: only an admin runs the check', async () => {
+    const h = await H.startHati(); const W = await H.seedWorkspace(h, { approvalRules: [] });
+    try {
+      await W.admin.json('/api/users', { method: 'POST', body: { name: 'Vic Viewer', email: 'vic@example.co.ke', role: 'viewer', password: 'temporary-pass-1' } });
+      W.viewer = h.client('vic');
+      await W.viewer.json('/api/login', { method: 'POST', body: { email: 'vic@example.co.ke', password: 'temporary-pass-1' } });
+      await W.viewer.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'own-pass-' + rid() } });
+      const f = path.join(h.dataDir, 'hati.db');
+      const d = new sqlite.DatabaseSync(f);
+      try {
+        assert.ok(d.prepare("SELECT 1 FROM integrity_events WHERE kind='installed'").get(), 'written at the start');
+        assert.throws(() => d.prepare("UPDATE integrity_events SET detail='{}'").run(), /add-only/);
+        assert.throws(() => d.prepare('DELETE FROM integrity_events').run(), /add-only/);
+        assert.throws(() => d.prepare("INSERT OR REPLACE INTO integrity_events (id, at, kind, detail) VALUES (1, 'x', 'installed', '{}')").run(), /never replaced/);
+        d.exec('DROP TRIGGER integrity_events_no_update');
+        d.prepare("UPDATE integrity_events SET detail='{\"names\":[]}' WHERE kind='installed'").run();
+        d.prepare("INSERT INTO integrity_events (at, kind, detail) VALUES ('2026-01-01T00:00:00Z', 'installed', '{}')").run();
+      } finally { d.close(); }
+      assert.equal((await W.viewer.raw('/api/history/verify')).status, 403);
+      assert.equal((await W.unrestricted.raw('/api/history/verify')).status, 403);
+      assert.equal((await h.client('anon').raw('/api/history/verify')).status, 401);
+      const r = await W.admin.json('/api/history/verify');
+      assert.ok(r.counts['protection-log-edited'] >= 1, JSON.stringify(r.counts));
+      assert.ok(r.counts['protection-log-outside-hati'] >= 1);
+      assert.ok(r.problems.some(p => p.kind === 'protection-missing-now' && p.name === 'integrity_events_no_update'));
+      assert.equal((await W.admin.json('/api/bootstrap')).integrity.history.ok, false, 'the admin is warned');
+      assert.equal((await W.viewer.json('/api/bootstrap')).integrity, undefined, 'a Viewer is not');
+    } finally { await h.stop(); }
+  });
+  test('a fresh start raises no alarm and its history is clean', async () => {
+    const h = await H.startHati(); const W = await H.seedWorkspace(h, { approvalRules: [] });
+    try {
+      assert.doesNotMatch(h.log(), /PROTECTION MISSING|HISTORY CHECK FAILED/);
+      const r = await W.admin.json('/api/history/verify');
+      assert.equal(r.ok, true, JSON.stringify(r.problems));
+    } finally { await h.stop(); }
   });
 });

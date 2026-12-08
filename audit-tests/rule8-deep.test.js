@@ -73,6 +73,9 @@ describe('Rule 8 deep audit — history, the erase permit, signed contracts, the
     await H.plantRecord(h, { ...H.fixtureContract('MK-E1', 'Email Draft', 'Mail Co', H.FOLDER_A, 500000, 'Under Review'),
       participants: [{ id: 'pt-jo', name: 'Jo Kamau', email: 'jo@mail.example', role: 'cpmain' },
         { id: 'pt-mojo', name: 'Mojo Wanjiru', email: 'mojo@mail.example', role: 'cpsign' }] });
+    /* since D9 a line planted from outside is chained (as "written outside HaTi") at HaTi's next write: make one, so the
+       attacks below meet lines HaTi has already recorded */
+    assert.equal((await W.admin.raw('/api/contracts/MK-CHAIN', { method: 'PUT', body: { contract: H.fixtureContract('MK-CHAIN', 'Chain Start', 'Chain Co', H.FOLDER_A, 1, 'Under Review'), baseVersion: 0 } })).status, 200);
   });
   after(async () => { await h.stop(); });
 
@@ -93,42 +96,46 @@ describe('Rule 8 deep audit — history, the erase permit, signed contracts, the
     assert.equal(rec('MK-E1').participants[0].email, 'jo@mail.example', 'nothing was erased');
   });
 
-  test('GAP (R8-D1, 2.1 database): anyone who can open the database file mints the permit and rewrites a signed contract\'s history', () => {
+  /* HONEST (owner, 8 Dec 2026): anyone who can open the database file can always change it. The fix is that the change
+     is REFUSED where a rule can refuse it, and otherwise NAMED to an admin — never that it "cannot be changed". */
+  const verifyNow = () => W.admin.json('/api/history/verify');
+  test('FIXED (was GAP R8-D1, 2.1 database): a permit with no erase is refused; one minted WITH a made-up erase still lets the file rewrite a line — and the history check names both the rewritten line and the log line HaTi never wrote', async () => {
     const row = hist('MK-S2')[0];
     db(d => {
       assert.throws(() => d.prepare("UPDATE contract_history SET changes='{}' WHERE id=?").run(row.id), /add-only/, 'no permit: refused');
-      d.prepare("INSERT INTO history_permit (id, reason) VALUES (1, 'erase')").run();          /* no trigger guards this table */
+      assert.throws(() => d.prepare("INSERT INTO history_permit (id, reason) VALUES (1, 'erase')").run(), /names its erase record/, 'a permit that names no erase: refused');
+      d.prepare("INSERT INTO history_permit (id, reason, erase_id) VALUES (1, 'erase', 'made-up')").run();
       d.prepare('UPDATE contract_history SET changes=? WHERE id=?').run(JSON.stringify({ record: { before: null, after: { id: 'MK-S2', value: 1 } } }), row.id);
       d.prepare('DELETE FROM history_permit').run();
     });
-    const now = hist('MK-S2')[0];
-    assert.equal(JSON.parse(now.changes).record.after.value, 1, 'the signed contract\'s create row now says its value was 1');
-    /* it is logged, but by an actor the attacker chooses (next test) and with no copy of what was there */
-    const log = db(d => d.prepare('SELECT * FROM history_redactions WHERE history_id=?').all(row.id));
-    assert.equal(log.length, 1);
-    assert.equal(log[0].reason, 'erase', 'the rewrite claims to be a lawful erasure');
+    assert.equal(JSON.parse(hist('MK-S2')[0].changes).record.after.value, 1, 'with the file, the line CAN still be rewritten (said, not hidden)');
+    const r = await verifyNow();
+    assert.equal(r.ok, false);
+    assert.ok(r.problems.some(p => p.kind === 'edited' && p.historyId === row.id), 'the rewritten line is named: ' + JSON.stringify(r.counts));
+    assert.ok(r.problems.some(p => p.kind === 'rewrite-log-outside-hati' && p.historyId === row.id), 'and its log line, which HaTi never wrote');
   });
 
-  test('GAP (R8-D2, 2.1/2.5 database): the redaction log takes a forged actor, can be silenced by dropping its trigger, and overwritten by INSERT OR REPLACE', () => {
+  test('FIXED (was GAP R8-D2, 2.1/2.5 database): a forged actor in the log, a silenced rewrite (its trigger dropped) and INSERT OR REPLACE — the replace is refused, the rest named, and the dropped protection is named too', async () => {
     const [a, b] = hist('MK-S1');
     db(d => {
       d.prepare("INSERT INTO history_actor (id, actor) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET actor=excluded.actor")
         .run(JSON.stringify({ kind: 'user', id: 'u_someone_else', name: 'Kofi Innocent', via: 'POST /api/people/erase' }));
-      d.prepare("INSERT INTO history_permit (id, reason) VALUES (1, 'erase')").run();
+      d.prepare("INSERT INTO history_permit (id, reason, erase_id) VALUES (1, 'erase', 'made-up-2')").run();
       d.prepare("UPDATE contract_history SET changes='{\"forged\":1}' WHERE id=?").run(a.id);
       d.prepare('UPDATE history_actor SET actor=NULL').run();
-      /* silenced: the logging trigger dropped, the rewrite leaves no line at all */
       d.exec('DROP TRIGGER contract_history_redacted');
       if (b) d.prepare("UPDATE contract_history SET changes='{\"forged\":2}' WHERE id=?").run(b.id);
       d.prepare('DELETE FROM history_permit').run();
     });
-    const forgedLine = db(d => d.prepare('SELECT actor FROM history_redactions WHERE history_id=?').get(a.id));
-    assert.equal(JSON.parse(forgedLine.actor).name, 'Kofi Innocent', 'the log names whoever the attacker wrote in');
-    if (b) assert.equal(db(d => d.prepare('SELECT COUNT(*) n FROM history_redactions WHERE history_id=?').get(b.id).n), 0, 'no line for the silenced rewrite');
-    /* the log row itself: UPDATE and DELETE refused, but INSERT OR REPLACE swaps it (REPLACE's delete fires no trigger) */
     const lid = db(d => d.prepare('SELECT id FROM history_redactions WHERE history_id=?').get(a.id).id);
-    db(d => d.prepare("INSERT OR REPLACE INTO history_redactions (id, history_id, contract_id, at, actor, reason) VALUES (?, ?, 'MK-S1', '2000-01-01T00:00:00Z', NULL, 'erase')").run(lid, a.id));
-    assert.equal(db(d => d.prepare('SELECT at FROM history_redactions WHERE id=?').get(lid).at), '2000-01-01T00:00:00Z', 'the log line was rewritten');
+    assert.throws(() => db(d => d.prepare("INSERT OR REPLACE INTO history_redactions (id, history_id, contract_id, at, actor, reason) VALUES (?, ?, 'MK-S1', '2000-01-01T00:00:00Z', NULL, 'erase')").run(lid, a.id)),
+      /never replaced/, 'INSERT OR REPLACE on the log: refused');
+    const r = await verifyNow();
+    const has = (k, f) => r.problems.some(p => p.kind === k && f(p));
+    assert.ok(has('rewrite-log-outside-hati', p => p.redactionLogId === lid), 'the forged "Kofi Innocent" log line is named as not HaTi\'s');
+    assert.ok(has('edited', p => p.historyId === a.id));
+    if (b) assert.ok(has('edited', p => p.historyId === b.id), 'the silenced rewrite is named all the same');
+    assert.ok(has('protection-missing-now', p => p.name === 'contract_history_redacted'), 'and the dropped protection: ' + JSON.stringify(r.counts));
   });
 
   test('FIXED (was GAP R8-D3, 2.2 broad match): a COMPANY\'s name typed as the person\'s name is refused; the draft and the signed contract\'s history keep their counterparty', async () => {
@@ -216,15 +223,28 @@ describe('Rule 8 deep audit — history, the erase permit, signed contracts, the
 
   /* ================= STEP 3 — THE HISTORY TABLE ================= */
 
-  test('GAP (R8-D8, 3.1): the refusing triggers fall to INSERT OR REPLACE and to DROP TRIGGER from any connection', () => {
+  test('FIXED (was GAP R8-D8, 3.1): INSERT OR REPLACE is refused; DROP TRIGGER from another program still works on the file — and is named now, and loudly at the next start', async () => {
     const [row] = hist('MK-A1');
-    db(d => {
-      d.prepare(`INSERT OR REPLACE INTO contract_history (id, contract_id, at, kind, actor, version_before, version_after, changes)
-        VALUES (?, 'MK-A1', ?, 'create', NULL, NULL, 1, '{"record":{"before":null,"after":{"value":1}}}')`).run(row.id, row.at);
-    });
-    assert.equal(JSON.parse(hist('MK-A1')[0].changes).record.after.value, 1, 'row rewritten with no trigger firing');
+    assert.throws(() => db(d => d.prepare(`INSERT OR REPLACE INTO contract_history (id, contract_id, at, kind, actor, version_before, version_after, changes)
+        VALUES (?, 'MK-A1', ?, 'create', NULL, NULL, 1, '{"record":{"before":null,"after":{"value":1}}}')`).run(row.id, row.at)), /never replaced/, 'refused');
+    assert.notEqual(JSON.parse(hist('MK-A1')[0].changes).record.after.value, 1, 'the line stands');
     db(d => { d.exec('DROP TRIGGER contract_history_no_delete'); d.prepare('DELETE FROM contract_history WHERE contract_id=?').run('MK-B1'); });
-    assert.equal(hist('MK-B1').length, 0, 'a signed contract\'s whole history deleted');
+    assert.equal(hist('MK-B1').length, 0, 'with the file, a whole history CAN still be deleted (said, not hidden)');
+    const r = await verifyNow();
+    assert.ok(r.problems.some(p => p.kind === 'protection-missing-now' && p.name === 'contract_history_no_delete'));
+    assert.ok(r.counts.deleted >= 1, 'the deleted lines are named');
+    /* a restart on this file says it at once, writes it down and shows it to the admin */
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-d8r-'));
+    db(d => d.exec(`VACUUM INTO '${path.join(dir, 'hati.db')}'`));
+    const h2 = await H.startHati({ HATI_DATA: dir });
+    try {
+      assert.match(h2.log(), /PROTECTION MISSING AT START: [^\n]*contract_history_no_delete \(removed\)/);
+      const d = new sqlite.DatabaseSync(path.join(dir, 'hati.db'));
+      try {
+        assert.ok(d.prepare("SELECT 1 FROM sqlite_master WHERE name='contract_history_no_delete'").get(), 'put back');
+        assert.ok(d.prepare("SELECT 1 FROM integrity_events WHERE kind='protection-removed' AND detail LIKE '%contract_history_no_delete%'").get(), 'and written down');
+      } finally { d.close(); }
+    } finally { await h2.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
   test('FIXED (was GAP R8-D9, 3.1/3.4): a forged row with an old date and anyone\'s name, the rewrites and the deleted history are all named by the history check, to an admin, and at a restart', async () => {

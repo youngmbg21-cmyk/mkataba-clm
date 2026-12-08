@@ -515,6 +515,10 @@ db.exec(`
     target TEXT, reason TEXT, plan_hash TEXT, status TEXT NOT NULL, needs_second INTEGER DEFAULT 0, decided_at TEXT, decided_by TEXT);
   DELETE FROM history_permit;
 `);
+/* THE PROTECTIONS AS FOUND (Rule 8 deep audit D1/D2/D8): read BEFORE the start re-makes them below, so a protection
+   someone dropped or changed while HaTi was stopped is noticed and said, not quietly put back (checked after the
+   history chain is ready: protectionsCheckAtStart) */
+const PROT_FOUND = new Map(db.prepare("SELECT name, sql FROM sqlite_master WHERE type='trigger'").all().map(r => [r.name, r.sql]));
 /* an older database: the permit and each rewrite carry the erase record's id (D7: the line shows which erase) */
 for (const [tb, col] of [['history_permit', 'erase_id'], ['history_redactions', 'erase_id']])
   if (!db.prepare(`PRAGMA table_info(${tb})`).all().some(c => c.name === col)) db.exec(`ALTER TABLE ${tb} ADD COLUMN ${col} TEXT`);
@@ -522,6 +526,18 @@ txn0(() => {
   for (const t of ['contract_history_on_insert', 'contract_history_on_update', 'contract_history_on_delete',
     'contract_history_no_update', 'contract_history_no_delete', 'contract_history_redacted',
     'history_redactions_no_update', 'history_redactions_no_delete', 'erase_records_no_update', 'erase_records_no_delete']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+  for (const t of ['contract_history_no_replace', 'history_redactions_no_replace', 'erase_records_no_replace', 'history_permit_names_erase'])
+    db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+  /* INSERT OR REPLACE IS NOT A WAY AROUND (D2/D8): REPLACE deletes the old line without firing its DELETE trigger, so
+     an add-only table refuses any insert whose id is already taken — before the conflict is resolved */
+  for (const [tb, col] of [['contract_history', 'id'], ['history_redactions', 'id'], ['erase_records', 'id']])
+    db.exec(`CREATE TRIGGER ${tb}_no_replace BEFORE INSERT ON ${tb} WHEN new.${col} IS NOT NULL AND EXISTS (SELECT 1 FROM ${tb} WHERE ${col} = new.${col})
+      BEGIN SELECT RAISE(ABORT, '${tb} is add-only: a line is never replaced'); END`);
+  /* THE PERMIT NAMES ITS ERASE (D1): a rewrite of history always claims one erase by its id; the history check then
+     asks HaTi's own keyed record of that erase (redlog entries) — a permit minted with the file alone is named */
+  db.exec(`CREATE TRIGGER history_permit_names_erase BEFORE INSERT ON history_permit
+    WHEN new.reason IS NOT 'erase' OR new.erase_id IS NULL OR new.erase_id = ''
+    BEGIN SELECT RAISE(ABORT, 'history_permit: an erase permit names its erase record'); END`);
   db.exec(`CREATE TRIGGER erase_records_no_update BEFORE UPDATE ON erase_records
     BEGIN SELECT RAISE(ABORT, 'erase_records is add-only'); END`);
   db.exec(`CREATE TRIGGER erase_records_no_delete BEFORE DELETE ON erase_records
@@ -588,13 +604,25 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS history_chain (seq INTEGER PRIMARY KEY, kind TEXT NOT NULL, history_id INTEGER NOT NULL,
     content_hash TEXT NOT NULL, prev_hash TEXT NOT NULL, row_hash TEXT NOT NULL, keyed INTEGER NOT NULL, at TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS idx_history_chain_hid ON history_chain (history_id, seq);
+  -- THE PROTECTIONS' OWN LOG (D1/D2/D8): when they were put in, and every time one was found missing or changed (add-only, chained)
+  CREATE TABLE IF NOT EXISTS integrity_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT);
 `);
 txn0(() => {
-  for (const t of ['history_chain_no_update', 'history_chain_no_delete']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+  for (const t of ['history_chain_no_update', 'history_chain_no_delete', 'history_chain_no_replace',
+    'integrity_events_no_update', 'integrity_events_no_delete', 'integrity_events_no_replace']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
   db.exec(`CREATE TRIGGER history_chain_no_update BEFORE UPDATE ON history_chain BEGIN SELECT RAISE(ABORT, 'history_chain is add-only'); END`);
   db.exec(`CREATE TRIGGER history_chain_no_delete BEFORE DELETE ON history_chain BEGIN SELECT RAISE(ABORT, 'history_chain is add-only'); END`);
+  db.exec(`CREATE TRIGGER history_chain_no_replace BEFORE INSERT ON history_chain WHEN EXISTS (SELECT 1 FROM history_chain WHERE seq = new.seq)
+    BEGIN SELECT RAISE(ABORT, 'history_chain is add-only: an entry is never replaced'); END`);
+  db.exec(`CREATE TRIGGER integrity_events_no_update BEFORE UPDATE ON integrity_events BEGIN SELECT RAISE(ABORT, 'integrity_events is add-only'); END`);
+  db.exec(`CREATE TRIGGER integrity_events_no_delete BEFORE DELETE ON integrity_events BEGIN SELECT RAISE(ABORT, 'integrity_events is add-only'); END`);
+  db.exec(`CREATE TRIGGER integrity_events_no_replace BEFORE INSERT ON integrity_events WHEN new.id IS NOT NULL AND EXISTS (SELECT 1 FROM integrity_events WHERE id = new.id)
+    BEGIN SELECT RAISE(ABORT, 'integrity_events is add-only: a line is never replaced'); END`);
 });
-const HC_KINDS = ['row', 'backfill', 'foreign', 'redaction'];
+/* row kinds are history lines; 'redaction' a lawful rewrite of one; 'redlog' one line of the rewrite log
+   (history_redactions) as HaTi wrote it, and 'redlog-start' where that began; 'event' one line of integrity_events */
+const HC_KINDS = ['row', 'backfill', 'foreign', 'redaction', 'redlog', 'redlog-start', 'event'];
+const HC_ROW_KINDS = ['row', 'backfill', 'foreign'];
 /* the fingerprint of one history line: every column, in one fixed order */
 const histContentHash = r => integSha(JSON.stringify([r.id, r.contract_id, r.at, r.kind, r.actor, r.version_before, r.version_after, r.changes, r.columns]));
 const hcEntryHash = (e, keyed) => (keyed ? integMac : integSha)(JSON.stringify([e.seq, e.kind, e.history_id, e.content_hash, e.prev_hash]));
@@ -621,6 +649,17 @@ function hcRedactions(eraseId) {
     const r = hcSt('one', 'SELECT * FROM contract_history WHERE id=?').get(x.history_id);
     if (r) hcAppend('redaction', r.id, histContentHash(r));
   }
+  /* and every line of the rewrite log this erase wrote, as written: a forged actor, reason or time is named (D2) */
+  for (const l of hcSt('redl', 'SELECT * FROM history_redactions WHERE erase_id=? ORDER BY id').all(String(eraseId))) hcAppend('redlog', l.id, redlogHash(l));
+}
+const redlogHash = l => integSha(JSON.stringify([l.id, l.history_id, l.contract_id, l.at, l.actor, l.reason, l.erase_id]));
+const ievHash = v => integSha(JSON.stringify([v.id, v.at, v.kind, v.detail]));
+/* one line of the protections' log, chained in the same breath */
+function integrityEvent(kind, detail) {
+  const at = new Date().toISOString(), d = JSON.stringify(detail || {});
+  const id = Number(hcSt('iev', 'INSERT INTO integrity_events (at, kind, detail) VALUES (?,?,?)').run(at, kind, d).lastInsertRowid);
+  hcAppend('event', id, ievHash({ id, at, kind, detail: d }));
+  return id;
 }
 /* THE CHECK: read the whole chain and every history line; every problem named, none fixed */
 function historyChainVerify() {
@@ -628,7 +667,8 @@ function historyChainVerify() {
   const say = (kind, o) => { if (problems.length < 200) problems.push({ kind, ...o }); counts[kind] = (counts[kind] || 0) + 1; };
   const counts = {};
   let prev = 'GENESIS', expect = 1, lastRowHid = 0, sawKeyed = false, unkeyed = 0, lines = 0;
-  const latest = new Map();
+  const latest = new Map(), redlogs = new Map(), events = new Map();
+  let redlogFrom = null, rowEntries = 0;
   for (const e of db.prepare('SELECT * FROM history_chain ORDER BY seq').iterate()) {
     if (e.seq !== expect) say(e.seq > expect ? 'gap' : 'reordered', { seq: e.seq, expected: expect });
     expect = e.seq + 1;
@@ -643,7 +683,11 @@ function historyChainVerify() {
       if (sawKeyed) say('unkeyed-after-keyed', { seq: e.seq, historyId: e.history_id });
       else if (hcEntryHash(e, false) !== e.row_hash) say('forged-entry', { seq: e.seq, historyId: e.history_id });
     }
-    if (e.kind !== 'redaction') {
+    if (e.kind === 'redlog') { if (redlogs.has(e.history_id)) say('chained-twice', { seq: e.seq, redactionLogId: e.history_id }); redlogs.set(e.history_id, e.content_hash); prev = e.row_hash; continue; }
+    if (e.kind === 'event') { if (events.has(e.history_id)) say('chained-twice', { seq: e.seq, eventId: e.history_id }); events.set(e.history_id, e.content_hash); prev = e.row_hash; continue; }
+    if (e.kind === 'redlog-start') { redlogFrom = e.history_id; prev = e.row_hash; continue; }
+    if (HC_ROW_KINDS.includes(e.kind)) {
+      rowEntries++;
       if (e.history_id <= lastRowHid) say('reordered', { seq: e.seq, historyId: e.history_id });
       lastRowHid = Math.max(lastRowHid, e.history_id);
       if (latest.has(e.history_id)) say('chained-twice', { seq: e.seq, historyId: e.history_id });
@@ -661,16 +705,84 @@ function historyChainVerify() {
     else if (want !== histContentHash(r)) say('edited', { historyId: r.id, contractId: r.contract_id });
   }
   for (const hid of latest.keys()) if (!seen.has(hid)) say('deleted', { historyId: hid });
+  /* THE REWRITE LOG (D1/D2): every line HaTi wrote is in the chain as written; a line it did not write (a minted permit,
+     a forged actor), a line changed or a line gone is named. Lines from before the log was chained (id <= redlogFrom)
+     were vouched for once at the upgrade. */
+  const redSeen = new Set();
+  for (const l of db.prepare('SELECT * FROM history_redactions ORDER BY id').iterate()) {
+    redSeen.add(l.id);
+    if (redlogFrom !== null && l.id <= redlogFrom && !redlogs.has(l.id)) continue;
+    const want = redlogs.get(l.id);
+    if (want === undefined) say('rewrite-log-outside-hati', { redactionLogId: l.id, historyId: l.history_id, contractId: l.contract_id });
+    else if (want !== redlogHash(l)) say('rewrite-log-edited', { redactionLogId: l.id, historyId: l.history_id, contractId: l.contract_id });
+  }
+  for (const id of redlogs.keys()) if (!redSeen.has(id)) say('rewrite-log-deleted', { redactionLogId: id });
+  /* THE PROTECTIONS' LOG, the same way; and a protection found missing or changed is said for PROT_SAY_DAYS */
+  const evSeen = new Set(), soon = Date.now() - PROT_SAY_DAYS * 86400000;
+  for (const v of db.prepare('SELECT * FROM integrity_events ORDER BY id').iterate()) {
+    evSeen.add(v.id);
+    const want = events.get(v.id);
+    if (want === undefined) say('protection-log-outside-hati', { eventId: v.id });
+    else if (want !== ievHash(v)) say('protection-log-edited', { eventId: v.id });
+    else if (v.kind === 'protection-removed' && Date.parse(v.at) >= soon) {
+      let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify', _); }
+      say('protection-removed', { eventId: v.id, at: v.at, names: d.names || [] });
+    }
+  }
+  for (const id of events.keys()) if (!evSeen.has(id)) say('protection-log-deleted', { eventId: id });
+  /* and the protections as they stand right now: one dropped or changed while HaTi runs is named at the next check */
+  for (const n of protectionsNow()) say('protection-missing-now', { name: n });
   return { ok: problems.length === 0, at: new Date().toISOString(), keyed: !!INTEGRITY_KEY, keySay: INTEGRITY_KEY_SAY || null,
-    lines, entries: expect - 1, unkeyedEntries: unkeyed, counts, problems };
+    lines, entries: expect - 1, rowEntries, unkeyedEntries: unkeyed, counts, problems };
 }
 /* THE START: an older database's lines are chained once ('backfill': HaTi vouches only that they were there when the
    chain began); then the whole chain is checked BEFORE anything is written, and what was written while HaTi was stopped
    is chained as foreign — so it is reported now and on every later check */
+/* ---- THE PROTECTIONS (Rule 8 deep audit D1/D2/D8, 8 Dec 2026) ----
+   HONEST ABOUT WHAT THEY DO: these database rules (triggers) refuse a change to a history line, the rewrite log, the
+   erase records, the chain and this log — from HaTi and from any other program on the same file. Someone who can open
+   the file can still remove them, or replace the whole file. What HaTi adds: (1) nothing in HaTi can remove them while
+   it runs (protectionLock refuses the statement); (2) at every start, each one HaTi put in last time is looked for AS
+   FOUND, before it is put back: one missing or changed is said loudly in the log, written in integrity_events (chained,
+   keyed) and shown to admins for PROT_SAY_DAYS days; (3) every history check looks again (protection-missing-now);
+   (4) what was done while they were gone shows in the history chain itself (edited, deleted, written outside HaTi). */
+const PROT_SAY_DAYS = 30;
+const PROT_TABLES = ['contract_history', 'history_redactions', 'erase_records', 'history_chain', 'integrity_events', 'history_permit'];
+const PROT_NAMES = ['contract_history_no_update', 'contract_history_no_delete', 'contract_history_no_replace', 'contract_history_redacted',
+  'contract_history_on_insert', 'contract_history_on_update', 'contract_history_on_delete', 'history_redactions_no_update',
+  'history_redactions_no_delete', 'history_redactions_no_replace', 'erase_records_no_update', 'erase_records_no_delete',
+  'erase_records_no_replace', 'history_permit_names_erase', 'history_chain_no_update', 'history_chain_no_delete',
+  'history_chain_no_replace', 'integrity_events_no_update', 'integrity_events_no_delete', 'integrity_events_no_replace'];
+const protSqlNow = () => new Map(db.prepare("SELECT name, sql FROM sqlite_master WHERE type='trigger'").all().map(r => [r.name, r.sql]));
+const PROT_WANT = protSqlNow();
+/* the names missing or not as HaTi made them, right now */
+function protectionsNow() {
+  const live = protSqlNow();
+  return PROT_NAMES.filter(n => !live.has(n) || live.get(n) !== PROT_WANT.get(n));
+}
+function protectionsCheckAtStart() {
+  const last = db.prepare("SELECT detail FROM integrity_events WHERE kind='installed' ORDER BY id DESC LIMIT 1").get();
+  let had = [];
+  try { had = last ? (JSON.parse(last.detail || '{}').names || []) : []; } catch (_) { hatiQuiet('server:protectionsCheckAtStart', _); }
+  /* only what HaTi itself put in last time can be missed: a new database, or a protection new in this version, is not */
+  const gone = had.filter(n => !PROT_FOUND.has(n)), changed = had.filter(n => PROT_FOUND.has(n) && PROT_FOUND.get(n) !== PROT_WANT.get(n));
+  txn0(() => {
+    if (gone.length || changed.length) {
+      integrityEvent('protection-removed', { names: [...gone, ...changed], gone, changed });
+      console.error(`[HaTi] PROTECTION MISSING AT START: ${[...gone.map(n => n + ' (removed)'), ...changed.map(n => n + ' (changed)')].join(', ')}. `
+        + 'They were put back now; what was written while they were gone is named by the history check. Admins are shown this.');
+    }
+    if (!last || JSON.stringify(had) !== JSON.stringify(PROT_NAMES)) integrityEvent('installed', { names: PROT_NAMES });
+  });
+}
 let historyIntegrity = null;
 {
   const empty = !db.prepare('SELECT 1 FROM history_chain LIMIT 1').get();
   if (empty) txn0(() => hcCatchUp(0, 'backfill'));
+  /* the rewrite log is chained from this version on; what it held before is vouched for once, like the backfill */
+  if (!db.prepare("SELECT 1 FROM history_chain WHERE kind='redlog-start' LIMIT 1").get())
+    txn0(() => hcAppend('redlog-start', (db.prepare('SELECT MAX(id) m FROM history_redactions').get() || {}).m || 0, integSha('redlog-start')));
+  protectionsCheckAtStart();
   historyIntegrity = historyChainVerify();
   if (!historyIntegrity.ok) {
     const c = Object.entries(historyIntegrity.counts).map(([k, n]) => `${n} ${k}`).join(', ');
@@ -678,6 +790,15 @@ let historyIntegrity = null;
   }
   txn0(() => hcCatchUp(histMaxId(), 'row'));
 }
+/* NOTHING IN HaTi REMOVES A PROTECTION WHILE IT RUNS (D1/D8): from here on, a statement that would drop or change a
+   trigger, drop or alter a protected table, or switch the database's own safety rules off is refused — whichever route,
+   script or job asks */
+const PROT_LOCK_RE = new RegExp(String.raw`\bDROP\s+TRIGGER\b|\bPRAGMA\s+(?:\w+\.)?(?:writable_schema|recursive_triggers|trusted_schema|ignore_check_constraints)\b`
+  + String.raw`|\b(?:DROP\s+TABLE|ALTER\s+TABLE)\s+(?:IF\s+EXISTS\s+)?["\x60\[]?(?:main\.)?(?:${PROT_TABLES.join('|')})\b`, 'i');
+function protectionLock(sql) {
+  if (PROT_LOCK_RE.test(String(sql))) throw new Error('Refused: this would remove or change one of the history\'s protections, which nothing in HaTi may do while it runs.');
+}
+{ const _exec = db.exec.bind(db); db.exec = sql => { protectionLock(sql); return _exec(sql); }; }
 /* BEGIN IMMEDIATE (security round 2, Rule 15): the heavy-work thread (server/heavy.js) writes to this database through
    its own connection, so a transaction that read first and wrote after could find the file changed under it and fail
    at once (SQLite's BUSY_SNAPSHOT, which no busy wait helps). Taking the write lock at the start makes it wait its
@@ -743,6 +864,7 @@ function histWrite(fn) {
   return out;
 }
 db.prepare = function prepareWithHistory(sql) {
+  protectionLock(sql);
   const st = _dbPrepare(sql);
   if (!HISTORY_WRITE_RE.test(String(sql))) return st;
   return new Proxy(st, { get(t, p) {
