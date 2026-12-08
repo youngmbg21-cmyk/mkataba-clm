@@ -65,8 +65,41 @@ function fileDoors(src) {
     const body = lines.slice(s, e).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const m = /^app\.(post|put|patch)\('([^']+)'/.exec(lines[s]);
     const route = m ? m[1].toUpperCase() + ' ' + m[2] : lines[s].slice(0, 60);
-    return { route, body, bytes: BYTES_RE.test(body) };
+    /* A DOOR THAT SAVES ITS POST AND FILES IT FROM THE JOB QUEUE (Rules 14 and 15: the Mailroom answers at once and
+       files later) takes its files in the job, not in the handler: its body is the handler PLUS the work the queue runs
+       for it — the JOB_KINDS entry whose `via` names this route, and the functions of its own family (the same first
+       word: mailroomJobRun → mailroomFile) that work calls, three levels down; nothing else is borrowed */
+    const queued = queuedWorkOf(src, route);
+    const all = queued ? body + '\n' + queued : body;
+    return { route, body: all, bytes: BYTES_RE.test(all) };
   }).filter(d => d.bytes);
+}
+const fnSrcOf = (src, name) => {
+  const m = new RegExp('^(?:async )?function ' + name + '\\(', 'm').exec(src);
+  if (!m) return '';
+  const end = src.indexOf('\n}\n', m.index);
+  return src.slice(m.index, end < 0 ? src.length : end + 2).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+};
+function queuedWorkOf(src, route) {
+  const [verb, path] = route.split(' ');
+  const kinds = src.slice(src.indexOf('const JOB_KINDS = {'), src.indexOf('\n};', src.indexOf('const JOB_KINDS = {')));
+  const re = /run: job => (\w+)\(job\), via: \{ method: '(\w+)', path: '([^']+)'/g;
+  let m, out = '';
+  while ((m = re.exec(kinds))) {
+    if (m[2] !== verb || m[3] !== path) continue;
+    const family = new RegExp('^' + m[1].match(/^[a-z]+/)[0]);
+    const seen = new Set([m[1]]);
+    let level = [m[1]];
+    for (let d = 0; d < 3 && level.length; d++) {
+      const next = [];
+      for (const n of level) {
+        const f = fnSrcOf(src, n); out += '\n' + f;
+        for (const c of f.matchAll(/\b([a-z]\w*)\(/gi)) if (!seen.has(c[1]) && fnSrcOf(src, c[1]) && family.test(c[1])) { seen.add(c[1]); next.push(c[1]); }
+      }
+      level = next;
+    }
+  }
+  return out;
 }
 /* Routes the search finds that take NO new bytes from the request, each with why it is safe. */
 const NOT_A_DOOR = {
