@@ -111,8 +111,10 @@ if (fs.existsSync(live)) {
 }
 fs.copyFileSync(source, live + '.restoring');
 fs.renameSync(live + '.restoring', live);
-const note = path.join(dataDir, 'hati.db.restored-unverified.json');
-if (unverified) fs.writeFileSync(note, JSON.stringify({ at: new Date().toISOString(), file: path.basename(file), why: unverified, reason: accept }, null, 2));
-else { try { fs.unlinkSync(note); } catch (_) { /* none was there */ } }
+/* EVERY RESTORE IS WRITTEN DOWN: a note in the data folder, read once by HaTi's next start into its protections' log —
+   when, from which copy, and whether it was verified (an unverified one is also shown to admins) */
+const note = path.join(dataDir, 'hati.db.restored.json');
+fs.writeFileSync(note, JSON.stringify({ at: new Date().toISOString(), file: path.basename(file), verified: !unverified,
+  ...(unverified ? { why: unverified, reason: accept } : {}) }, null, 2));
 cleanUp();
 say(`Restored ${path.basename(file)} into ${dataDir}: ${counts.contracts} contracts, ${counts.users} people. Start HaTi again.`);

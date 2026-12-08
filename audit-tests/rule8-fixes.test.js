@@ -665,8 +665,16 @@ describe('D13 — a backup is checked before it is restored; the outside anchor 
     assert.equal(m.sha256, b.backup.sha256); assert.ok(m.chainSeq > 0); assert.match(m.mac, /^[0-9a-f]{64}$/);
     const body = JSON.stringify([m.v, m.file, m.at, m.bytes, m.sha256, m.chainSeq, m.chainHead, m.contracts]);
     assert.equal(m.mac, crypto.createHmac('sha256', H.TEST_INTEGRITY_KEY).update(body).digest('hex'), 'keyed with the host\'s key');
-    const ok = run([file, tmp()]);
+    const into = tmp(), ok = run([file, into]);
     assert.equal(ok.status, 0, ok.stderr); assert.match(ok.stdout, /matches its manifest/);
+    /* every restore is written down: the next start records when and from which copy, verified */
+    const h4 = await H.startHati({ HATI_DATA: into });
+    try {
+      assert.match(h4.log(), /Started on a restored backup: .*verified against its manifest/);
+      const d = new sqlite.DatabaseSync(path.join(into, 'hati.db'));
+      try { const ev = d.prepare("SELECT detail FROM integrity_events WHERE kind='restored'").get();
+        assert.ok(ev && JSON.parse(ev.detail).file === b.backup.file && JSON.parse(ev.detail).verified === true); } finally { d.close(); }
+    } finally { await h4.stop(); }
   });
 
   test('refused: a manifest re-made without the key, a restore without the key, a file one byte changed — nothing touched', async () => {

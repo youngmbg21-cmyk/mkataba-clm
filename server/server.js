@@ -6531,16 +6531,19 @@ function backupManifestWrite(full, { file, at, bytes, sha256 }) {
    start reads it once, says it loudly, writes it into the protections' log (shown to admins for PROT_SAY_DAYS days)
    and moves the note aside */
 {
-  const note = path.join(DATA_DIR, 'hati.db.restored-unverified.json');
+  const note = path.join(DATA_DIR, 'hati.db.restored.json');
   try {
     if (fs.existsSync(note)) {
-      let n = {}; try { n = JSON.parse(fs.readFileSync(note, 'utf8')); } catch (_) { hatiQuiet('server:restored-unverified read', _); }
-      const detail = { at: String(n.at || ''), file: String(n.file || ''), why: String(n.why || '').slice(0, 300), reason: String(n.reason || '').slice(0, 300) };
-      txn0(() => integrityEvent('restored-unverified', detail));
-      console.error(`[HaTi] RESTORED FROM A BACKUP THAT COULD NOT BE VERIFIED: ${detail.file} — ${detail.why}. Accepted by hand: "${detail.reason}". Admins are shown this.`);
+      let n = {}; try { n = JSON.parse(fs.readFileSync(note, 'utf8')); } catch (_) { hatiQuiet('server:restored note read', _); }
+      const ok = n.verified === true;
+      const detail = { at: String(n.at || ''), file: String(n.file || ''), verified: ok,
+        ...(ok ? {} : { why: String(n.why || 'the restore note could not be read').slice(0, 300), reason: String(n.reason || '').slice(0, 300) }) };
+      txn0(() => integrityEvent(ok ? 'restored' : 'restored-unverified', detail));
+      if (ok) console.log(`[HaTi] Started on a restored backup: ${detail.file} (verified against its manifest), restored ${detail.at}.`);
+      else console.error(`[HaTi] RESTORED FROM A BACKUP THAT COULD NOT BE VERIFIED: ${detail.file} — ${detail.why}. Accepted by hand: "${detail.reason}". Admins are shown this.`);
       fs.renameSync(note, note + '.seen-' + Date.now());
     }
-  } catch (e) { srvFailLog('reading the unverified-restore note', e); }
+  } catch (e) { srvFailLog('reading the restore note', e); }
 }
 const backupView = r => r && ({ id: r.id, at: r.at, file: r.file, bytes: r.bytes, sha256: r.sha256, reason: r.reason,
   error: r.error || null, offsite: r.offsite || null, offsiteError: r.offsite_error || null, kept: !r.pruned_at,
