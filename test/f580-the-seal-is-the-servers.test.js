@@ -277,4 +277,29 @@ describe('f580 — the seal is the server\'s', () => {
     const line = x.audit.find(a => /Grace Njeri/.test(a.detail || '') && /share link/.test(a.detail || ''));
     assert.equal(line && line.action, 'Signature', 'their first signature is not called a countersignature');
   });
+  /* RULE 8 FRESH REVIEW (8 Dec 2026, DoD 3): the keyed v4 copy above must BE the server's — proved on many inputs, not one:
+     40 random contracts sealed by this copy (names, end dates, our entity as text or as an object, several signers with
+     titles and unusual letters) read intact by the server's own check, and every fifth, one field off, reads broken */
+  test('DoD 3: the keyed v4 seal copy IS the server\'s — 40 random contracts sealed by the copy read intact; one field off reads broken', async () => {
+    const pick = a => a[crypto.randomInt(a.length)];
+    const rnd = () => crypto.randomBytes(3).toString('hex');
+    const offs = [c => { c.name += ' (changed)'; }, c => { c.expiry = '2099-01-01'; }, c => { c.party = 'Another Entity AB'; },
+      c => { c.signatures[0].title = 'Someone Else'; }, c => { c.value = Number(c.value) + 1; }, c => { c.signatures[0].email = 'x@y.example'; }];
+    const ids = [];
+    for (let i = 0; i < 40; i++) {
+      const id = 'MK-V4EQ' + i;
+      const c = { ...fixtureContract(id, pick(['Supply', 'Lease «Kontor»', 'Tjänsteavtal för Söder & Co', 'NDA']) + ' ' + rnd(),
+        'Party ' + rnd() + (i % 3 ? '' : ' Ägare & Söner'), FOLDER_A, crypto.randomInt(1, 1e9), 'Signed'),
+        expiry: i % 5 ? `20${30 + (i % 9)}-0${1 + (i % 9)}-1${i % 9}` : '', valueType: pick(['fixed', 'annual', 'monthly']),
+        party: i % 2 ? 'Highland Corporate Ltd' : { name: 'Highland Corporate Ltd ' + rnd() }, signedAt: '2026-11-01', sealVersion: 4,
+        execution: { at: '2026-11-0' + (1 + (i % 8)) + 'T10:00:00.000Z', firstParty: 'Highland Corporate Ltd', textHash: sha('words ' + id) },
+        signatures: Array.from({ length: 1 + (i % 3) }, (_, k) => ({ name: 'Signer ' + k + ' ' + rnd(), title: k ? pick(['VD', 'Director', '']) : 'Chef för «juridik»',
+          party: k % 2 ? 'counterparty' : 'internal', email: k ? 's' + k + '@ex.example' : '', at: '2026-11-01T10:0' + k + ':00.000Z', method: 'typed', form: 'typed' })) };
+      c.hash = sealHash(c);
+      const good = i % 5 !== 0;
+      if (!good) offs[i % offs.length](c);
+      await plantContract(h, null, c); ids.push([id, good]);
+    }
+    for (const [id, good] of ids) assert.equal((await W.admin.json('/api/contracts/' + id))._sealRecordOk, good, id);
+  });
 });
