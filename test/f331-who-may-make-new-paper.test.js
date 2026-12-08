@@ -277,8 +277,10 @@ describe('f331 (5) — every door refuses the same way', () => {
     /* RE-POINTED 10 Oct 2026 (the pop-ups as drawn): their paper is the
        list's fourth row, and Continue presses the same door for it. */
     const cp = /if \(k === 'cp'\)[^\n]*/.exec(NS);
-    assert.ok(cp && /openCreateTemplateModal\('paste'\)/.test(cp[0]) && !/newPaperBlock/.test(cp[0]),
-      'their paper is imported through its own door, and nothing refuses it');
+    /* RE-POINTED 8 Dec 2026 (Rule 2 fix P2; owner: "Their paper stays open"): the door now says it is THEIR paper, so
+       what it saves is marked theirs and the server's list check leaves it open; opened bare, the door asks the grant */
+    assert.ok(cp && /openCreateTemplateModal\('paste', \{ theirs: true \}\)/.test(cp[0]) && !/newPaperBlock/.test(cp[0]),
+      'their paper is imported through its own door, marked theirs, and nothing refuses it');
   });
 });
 

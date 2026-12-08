@@ -24814,3 +24814,21 @@ Fixed (8 Dec 2026, Rule 16 follow-up after GitHub's checks on #1231): the watchd
 - Fixed (P4, Low): GET /api/ai/config told every signed-in person, a Viewer too, the AI key's last four characters. Now admins only.
 - Fixed (P4, Low): request-tracking (/track/:token) and advice-tracker (/api/advice/track/:token) tokens were stored as sent and never ran out. Now stored only as SHA-256 (the secret sealed, so the asker's page and the advice team's Copy link still show it), moved on start without breaking a link already sent, and a link runs out 90 days after its request is finished (an open request's never does). What breaks for links already sent: only links of requests finished more than 90 days ago.
 - Four older tests re-pointed (each listed in the checklist): f322 5a and 5c (the start-up move writes the same link's key; the route reads the stage to say whether it ran out), f331 "housekeeping routes" (delete now asks the grant), f843 1b (the newest name wins only for who may rename).
+
+## 8 Dec 2026 — Rule 2 fixes, the fresh reviewer's findings (same change)
+- Fixed: renaming or re-filing a saved template in its editor always wrote a new version, so the server read it as a rewrite and refused an Editor without "new paper" — the editor now asks whether the words or blanks changed (`tplEditReworded`) and saves only the name and stream when they did not.
+- Fixed: the "their paper" paste door did not mark what it saved as theirs, so the new server check would have refused the other side's paper — both callers now open it with `{ theirs:true }`; opened as ours, it asks the grant before any work (so does importing a HaTi sample).
+- Fixed: the server check now leaves the other side's paper open (owner: "Their paper stays open"); turning ours into theirs, or theirs into ours, is a rewrite.
+- Fixed: an old template stored with no id blocked every save of the list — matched by its content now.
+- Fixed: Delete, Revert, Edit blanks and the menus' Blanks and Delete rows were live-looking for an Editor without the grant — now grey with the reason; Revert asks the grant before its question, the blanks editor at its door.
+- Fixed: an admin's company name, number or address sent on the template-profile page was stored and silently never used where Company & market held one — now refused (409) with where to change it.
+- Fixed: the sealed copies of share links (before this change too), tracking links and advice links were not moved to a new HATI_SECRET_KEY on start, so dropping the old key lost the team's Copy link — `linkSealsMove`.
+- Fixed: a filing save that left the categories or streams out emptied them, for an admin too — a list left out is kept.
+- Fixed: one advice record whose stored JSON does not read took the team's whole advice list down (500) — now counted (`unreadable`), and a change to it refused (409); a plain secret inside such a record is removed on start.
+- Fixed: keeping a question by a pack made the person who pressed its keeper, with the right to rename someone else's question — the keeper stays its first asker.
+- Re-pointed: test/chromium/four-inspectors-verify.js 4d plants the tracking link as the server stores it (SHA-256); f331 "importing their paper is NOT refused" reads the door's `{ theirs: true }`.
+- Fixed (second review): a refused template-list save left the refused list on the page, sent again with every later save until a reload — the page now puts the list back and says the server's reason; a rename in the editor says "saved" only once the server took it.
+- Fixed (second review): an empty or odd entry in the template list was stored as sent and broke every reader's list — refused (400).
+- Fixed (second review): the refusal for a stale list blamed the person for rewriting — both refusals now also say the list may be out of date (reload and try again).
+- Fixed (second review): "New version" and "Edit in builder" on a template's page looked live for an Editor without "new paper" and always ended in a refusal — grey with the reason, and New version asks the grant first.
+- Fixed (second review): advice requests the server could not read went missing from the team's list without a word — a warning now says how many.

@@ -886,7 +886,7 @@ function naNewPaperGo(k,x){
   if(k==='cp'){ if(typeof nsHostSet==='function') nsHostSet(host);
     /* the new look draws it the Legora way (owner's pick, 14 Nov 2026); elsewhere the door that has always filed it */
     if(typeof nsLgOn==='function'&&nsLgOn()&&typeof nsOpenTheirs==='function') return nsOpenTheirs();
-    if(typeof openCreateTemplateModal==='function') openCreateTemplateModal('paste'); return; }
+    if(typeof openCreateTemplateModal==='function') openCreateTemplateModal('paste', { theirs:true }); return; }
   /* a door that names a paper (Our paper's "Make our own", tplnOursGo) lands on that paper in its start */
   /* THE WORDS IN THE ASK BOX GO WITH THE START (user testing, 2 Dec 2026: switching tabs lost the request's words) */
   const box=document.getElementById('dr-say'), said=(x&&x.said)||String((box&&box.value)||'').trim();

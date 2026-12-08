@@ -468,7 +468,9 @@ function insActBtnHtml(a){
    the menus on every page are one menu. `ruby` marks the act that throws
    something away; `says` rides the hover. */
 function insMenuItemHtml(a){
-  return `<button type="button" data-act="${esc(a.k)}"${a.says ? ` title="${esc(a.says)}"` : ''} class="reg-act${a.ruby ? ' danger' : ''}" style="display:flex;align-items:center;gap:9px;width:100%;border:0;background:none;font:inherit;font-size:var(--t-meta);text-align:left;padding:6px 9px;border-radius:var(--radius);cursor:pointer;color:${a.ruby ? 'var(--st-ruby-fg)' : 'inherit'}">${
+  /* a row the reader may not use is drawn grey with its reason, never live-looking (`dead`: the reason) */
+  const dead = a.dead ? String(a.dead) : '';
+  return `<button type="button" data-act="${esc(a.k)}"${dead ? ` disabled aria-disabled="true" title="${esc(dead)}"` : a.says ? ` title="${esc(a.says)}"` : ''} class="reg-act${a.ruby ? ' danger' : ''}" style="display:flex;align-items:center;gap:9px;width:100%;border:0;background:none;font:inherit;font-size:var(--t-meta);text-align:left;padding:6px 9px;border-radius:var(--radius);cursor:${dead ? 'not-allowed;opacity:.5' : 'pointer'};color:${a.ruby ? 'var(--st-ruby-fg)' : 'inherit'}">${
     a.icon && typeof icon === 'function' ? icon(a.icon, 'w-3.5 h-3.5') : ''}${esc(a.label)}</button>`;
 }
 /* ---- EVERY PARTY BUT OURS, LISTED (Young ruled it 26 Sep 2026) ----

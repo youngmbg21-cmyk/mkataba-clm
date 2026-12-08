@@ -874,12 +874,12 @@ async function openTemplateLibDetail(id) {
   const blackNew = t.status === 'published' && typeof canEdit === 'function' && canEdit();
   const editShown = canManage && t.status !== 'archived';
   const menu = [
-    editShown && blackNew ? { k: 'edit', label: i18t('tl_dt_edit_builder'), icon: 'pencil' } : null,
+    editShown && blackNew ? { k: 'edit', label: i18t('tl_dt_edit_builder'), icon: 'pencil', dead: newPaperBlocked() ? newPaperBlockLine() : '' } : null,
     canManage ? { k: 'meta', label: i18t('tl_dt_rename'), icon: 'pencil' } : null,
-    canManage && t.status === 'published' && !openDraft ? { k: 'newversion', label: i18t('tl_dt_new_version'), icon: 'plus' } : null,
+    canManage && t.status === 'published' && !openDraft ? { k: 'newversion', label: i18t('tl_dt_new_version'), icon: 'plus', dead: newPaperBlocked() ? newPaperBlockLine() : '' } : null,
     canManage && t.status !== 'archived' ? { k: 'archive', label: i18t('tl_dt_archive'), icon: 'box' } : null,
     canManage && t.status === 'archived' ? { k: 'restore', label: i18t('tl_restore') } : null,
-    canManage && !t.contractsCreated ? { k: 'delete', label: i18t('tl_dt_delete'), icon: 'trash', ruby: true } : null,
+    canManage && !t.contractsCreated ? { k: 'delete', label: i18t('tl_dt_delete'), icon: 'trash', ruby: true, dead: newPaperBlocked() ? newPaperBlockLine() : '' } : null,
   ].filter(Boolean);
   const INS = typeof insFits === 'function' && !!insFits() && typeof insPaintPanel === 'function';
   document.getElementById('content').innerHTML = `
@@ -897,7 +897,7 @@ async function openTemplateLibDetail(id) {
       <span class="tpl-dt-facts" title="${esc(facts.replace(/&amp;/g, '&'))}"><span class="tpl-dt-f">${esc(i18t('tl_dt_cat'))} <b>${esc(tplCategoryName(t.category))}</b></span><span class="tpl-dt-f">${esc(i18t('tl_dt_made'))} <b>${t.contractsCreated}</b></span>${t.lastUsedAt ? `<span class="tpl-dt-f">${esc(i18t('tl_dt_last'))} <b>${esc(fmtAt(t.lastUsedAt))}</b></span>` : ''}</span>
       <span class="tpl-dt-sp"></span>
       ${menu.length ? `<span class="tpl-dt-more"><span class="ins-more-wrap"><button type="button" class="ui-btn tpl-dt-morebtn" data-ins-more aria-haspopup="true" aria-expanded="false">${esc(i18t('tb_more'))} ${icon('chevD', 'w-3 h-3')}</button><div class="ins-menu" data-ins-menu hidden>${typeof insMenuItemHtml === 'function' ? menu.map(insMenuItemHtml).join('') : ''}</div></span></span>` : ''}
-      ${editShown && !blackNew ? `<button id="tpllib-edit-wording" type="button" class="ui-btn ui-btn-primary">${esc(i18t('tl_dt_edit_builder'))}</button>` : ''}
+      ${editShown && !blackNew ? `<button id="tpllib-edit-wording" type="button" class="ui-btn ui-btn-primary"${newPaperBlocked() ? ` disabled aria-disabled="true" title="${esc(newPaperBlockLine())}"` : ''}>${esc(i18t('tl_dt_edit_builder'))}</button>` : ''}
       ${blackNew ? `<button id="tpllib-use" type="button" class="ui-btn ui-btn-primary">${icon('plus', 'w-3 h-3')} ${i18t('tl_new_contract')}</button>` : ''}
     </div>
     ${t.status === 'archived' ? `<p class="tpl-dt-arch">
@@ -952,6 +952,8 @@ async function openTemplateLibDetail(id) {
       catch (e) { toast(e.message, 'err'); }
     },
     newversion: async () => {
+      /* a new version is new paper (POST …/versions asks paperMaker): asked here, the row grey without it */
+      if (newPaperBlock()) return;
       try { const r = await api('templates/' + t.id + '/versions', 'POST'); toast(`Draft v${r.versionNumber} created`, 'ok'); Promise.resolve(openTemplateLibDetail(t.id)).catch(err => globalThis.hatiQuiet?.('views/templatelib:newversion', err)); }
       catch (e) { toast(e.message, 'err'); }
     },

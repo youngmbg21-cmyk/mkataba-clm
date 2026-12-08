@@ -81,9 +81,12 @@ describe('P1 — the company\'s name, registration number and address are an adm
       'a whole-form save that carries the identity as it stands is refused');
   });
 
-  test('an Admin changes them', async () => {
+  test('an Admin changes them (where Company & market leaves them blank — where it holds them, see the 409 below)', async () => {
+    const b = { companyName: 'Highland Corporate Ltd', registrationNumber: 'C.123456', address: 'Riverside Drive, Nairobi' };
+    assert.equal((await W.admin.raw('/api/org/branding', { method: 'PUT', body: { ...b, registrationNumber: '' } })).status, 200);
     assert.equal((await P.admin.raw('/api/org/profile-values', { method: 'PUT', body: { values: { registration_number: 'C.999999' } } })).status, 200);
     assert.equal((await stored()).registration_number, 'C.999999');
+    assert.equal((await W.admin.raw('/api/org/branding', { method: 'PUT', body: { ...b } })).status, 200, 'put back for the tests after');
   });
 
   test('a contract is filled with the BRANDING identity, never a profile value written over it (one left by the old gap)', async () => {
@@ -97,6 +100,18 @@ describe('P1 — the company\'s name, registration number and address are an adm
       fields: [{ fieldKey: 'org_name', label: 'Our company', fieldType: 'short_text', required: true, defaultValue: '{{org.company_name}}' }] } });
     const v = await W.admin.json(`/api/templates/${t.template.id}/versions/${vid}`);
     assert.equal(v.values.org_name, 'Highland Corporate Ltd', 'the profile value beat the admin-only branding name');
+  });
+
+  /* FOLLOW-UP (8 Dec 2026, the fresh reviewer's finding): an admin's name sent here while Company & market holds another
+     was stored and never used — "ok" for a save that changed nothing a contract reads. Now said. */
+  test('a name, number or address that Company & market already holds is refused here (409), for an Admin too — never a silent save', async () => {
+    const r = await P.admin.raw('/api/org/profile-values', { method: 'PUT', body: { values: { company_name: 'Another Name Ltd' } } });
+    assert.equal(r.status, 409, 'an Admin\'s identity value on the wrong page was accepted and then ignored');
+    assert.deepEqual(r.json.brandingHolds, ['company_name']);
+    assert.match(r.json.error, /Company & market/);
+    assert.notEqual((await stored()).company_name, 'Another Name Ltd', 'and it was stored');
+    assert.equal((await P.admin.raw('/api/org/profile-values', { method: 'PUT', body: { values: { company_name: 'Highland Corporate Ltd' } } })).status, 200,
+      'the name Company & market holds, sent unchanged, still goes through');
   });
 });
 
@@ -159,6 +174,49 @@ describe('P2 — adding, rewriting or deleting a template needs the "new paper" 
     assert.equal((await W.admin.raw('/api/templates/' + a)).status, 200, 'it is still there');
     assert.equal((await P.granted.raw('/api/templates/' + a, { method: 'DELETE' })).status, 200);
     assert.equal((await P.admin.raw('/api/templates/' + b, { method: 'DELETE' })).status, 200);
+  });
+
+  /* FOLLOW-UP (owner, 8 Dec 2026: "Their paper stays open"): the other side's paper, kept as it came (theirs: true), is
+     not ours — an Editor without the grant may still keep, change and drop it. Turning ours into theirs, or theirs
+     into ours, is a rewrite. */
+  test('THEIR PAPER stays open: an Editor without the grant adds, changes and deletes a template marked theirs; Viewer 403', async () => {
+    const list = await listOf();
+    const theirs = { id: 'tpl_theirs', name: 'Their MSA', folder: 'proc', text: 'Their words.', body: 'Their words.', fields: [], theirs: true, party: 'Nordkust' };
+    assert.equal((await put(P.viewer, [...list, theirs])).status, 403);
+    assert.equal((await put(P.editor, [...list, theirs])).status, 200, 'an Editor without the grant could not keep the other side\'s paper');
+    const now = await listOf();
+    assert.equal((await put(P.editor, now.map(t => t.id === 'tpl_theirs' ? { ...t, body: 'Their words, as revised.', fields: [{ key: 'x', label: 'X' }] } : t))).status, 200);
+    assert.equal((await listOf()).find(t => t.id === 'tpl_theirs').body, 'Their words, as revised.');
+    assert.equal((await put(P.editor, (await listOf()).filter(t => t.id !== 'tpl_theirs'))).status, 200);
+    assert.ok(!(await listOf()).some(t => t.id === 'tpl_theirs'));
+  });
+
+  test('turning OUR template into theirs (to rewrite it freely), or theirs into ours, is a rewrite: Editor without the grant 403', async () => {
+    const list = await listOf();
+    assert.equal((await put(P.editor, list.map(t => t.id === 'tpl_base' ? { ...t, theirs: true } : t))).status, 403, 'ours was marked theirs');
+    assert.notEqual((await listOf()).find(t => t.id === 'tpl_base').theirs, true);
+    assert.equal((await put(P.editor, [...list, { id: 'tpl_t2', name: 'Theirs 2', folder: 'proc', text: 'a', body: 'a', fields: [], theirs: true }])).status, 200);
+    assert.equal((await put(P.editor, (await listOf()).map(t => t.id === 'tpl_t2' ? { ...t, theirs: false } : t))).status, 403, 'theirs was made ours');
+    assert.equal((await put(P.granted, (await listOf()).map(t => t.id === 'tpl_t2' ? { ...t, theirs: false } : t))).status, 200, 'with the grant it may');
+  });
+
+  test('an empty or odd entry in the list is refused (400) for everyone, never stored to break every reader', async () => {
+    const list = await listOf();
+    for (const c of [P.editor, P.granted, P.admin]) {
+      for (const bad of [null, 'x', [1]]) assert.equal((await put(c, [...list, bad])).status, 400, 'an odd entry was taken: ' + JSON.stringify(bad));
+    }
+    assert.ok((await listOf()).every(t => t && typeof t === 'object'));
+  });
+
+  test('an OLD template stored with no id does not block every save: matched by its content, kept, renames still go through', async () => {
+    const list = await listOf();
+    const old = { name: 'Old local template', folder: 'proc', text: 'Old words.', body: 'Old words.', fields: [] };
+    assert.equal((await put(P.admin, [...list, old])).status, 200);
+    const now = await listOf();
+    assert.equal((await put(P.editor, now.map(t => t.id === 'tpl_base' ? { ...t, name: 'Supply agreement (EA)' } : t))).status, 200,
+      'one id-less template in the list blocked an Editor\'s rename of another');
+    assert.equal((await put(P.editor, now.map(t => (!t.id ? { ...t, body: 'Evil words.' } : t)))).status, 403, 'its words are still ours: a change is a rewrite');
+    assert.equal((await put(P.editor, now.filter(t => t.id))).status, 403, 'and dropping it is a delete');
   });
 });
 
@@ -241,6 +299,19 @@ describe('P3 — filing categories, a link\'s answer marked applied, a column\'s
     await ask(P.admin, 'Termination notice');                  /* an admin may */
     assert.equal(row().name, 'Termination notice');
   });
+
+  /* FOLLOW-UP (the fresh reviewer's finding): a save that leaves a list OUT kept nothing of it — for an admin too */
+  test('a filing save that leaves out the categories (or the streams) keeps them, for an Admin as for an Editor', async () => {
+    assert.equal((await putF(P.admin, { valueStreams: [...await streams(), { id: 'vs_ops', name: 'Operations desk' }], templateCategories: [{ id: 'tc_leases', name: 'Property leases' }] })).status, 200);
+    const c0 = await cats(), s0 = await streams();
+    assert.ok(c0.length && s0.length, 'the stage: one stream and one category');
+    assert.equal((await putF(P.admin, { valueStreams: s0 })).status, 200);
+    assert.deepEqual((await cats()).map(x => x.id), c0.map(x => x.id), 'an Admin\'s streams-only save emptied the categories');
+    assert.equal((await putF(P.admin, { templateCategories: c0 })).status, 200);
+    assert.deepEqual((await streams()).map(x => x.id), s0.map(x => x.id), 'a categories-only save emptied the streams');
+    assert.equal((await putF(P.admin, { valueStreams: s0, templateCategories: [] })).status, 200);
+    assert.deepEqual(await cats(), [], 'an empty list sent on purpose still empties');
+  });
 });
 
 /* ================================================================ P4 */
@@ -303,6 +374,17 @@ describe('P4 — the AI key\'s tail, and the request-tracking and advice-tracker
     assert.equal((await P.out.raw('/api/advice/track/' + mkAdvice('Submitted', daysAgo(400)))).status, 200, 'an open advice request\'s link ran out');
   });
 
+  /* FOLLOW-UP (the fresh reviewer's note): a record whose JSON does not read threw the whole team list away */
+  test('an advice record that does not read is counted, never the whole list lost; a change to it is refused (409)', async () => {
+    sql(h.dataDir, 'INSERT INTO advice_requests (id,json,token,service,status,email,created_at,updated_at,seq) VALUES (?,?,?,?,?,?,?,?,?)',
+      'AR-BROKEN', '{"id":"AR-BROKEN", broken', null, 'review', 'Submitted', 'b@x.example', daysAgo(1), daysAgo(1), 99998);
+    const r = await P.admin.raw('/api/advice/requests');
+    assert.equal(r.status, 200, 'one unreadable record took the advice list down');
+    assert.equal(r.json.unreadable, 1);
+    assert.ok(!r.json.requests.some(x => x && x.id === 'AR-BROKEN'));
+    assert.equal((await P.admin.raw('/api/advice/requests/AR-BROKEN', { method: 'PUT', body: { status: 'Closed' } })).status, 409);
+  });
+
   test('links an older server stored in plain keep working: moved to SHA-256 on start, the secret sealed, nothing plain left', async () => {
     const plainT = crypto.randomBytes(24).toString('hex'), plainA = crypto.randomBytes(12).toString('hex');
     sql(h.dataDir, "INSERT INTO intake_requests (id,title,need,counterparty,folder,status,by_id,by_name,created_at,track_token) VALUES ('REQ-OLD1','Old','x','','proc','open','u1','Someone',?,?)", daysAgo(5), plainT);
@@ -322,5 +404,83 @@ describe('P4 — the AI key\'s tail, and the request-tracking and advice-tracker
     const admin = h.client('admin2');
     await admin.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } });
     assert.equal((await admin.json('/api/advice/requests')).requests.find(r => r.id === 'AR-OLD1').token, plainA, 'the team lost the old link to copy');
+  });
+
+
+});
+
+/* ================================================================ P4 follow-up: a new server key */
+describe('P4 — a link\'s sealed copy follows a new server key (HATI_SECRET_KEY changed, the old one named as previous)', () => {
+  const fs = require('node:fs'), os = require('node:os');
+  test('after the key is changed and the old one dropped, the team still reads the request, advice and share links back', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-r2k-'));
+    const OLD = crypto.randomBytes(32).toString('hex'), NEW = crypto.randomBytes(32).toString('hex');
+    const login = async h => { const a = h.client('admin'); await a.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } }); return a; };
+    const kill = async h => { h.proc.kill('SIGKILL'); await new Promise(r => h.proc.on('exit', r)); await h.ai.stop(); };
+    const h1 = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: OLD });
+    const W1 = await H.seedWorkspace(h1, { approvalRules: [] });
+    const made = await W1.admin.json('/api/intake', { method: 'POST', body: { title: 'NDA', need: 'An NDA', counterparty: 'Kabras', folder: 'proc' } });
+    const reqId = (made.request || made).id;
+    const track = ((await W1.admin.json('/api/intake')).requests || []).find(x => x.id === reqId).trackToken;
+    const adv = (await h1.client('cust').json('/api/advice/requests', { method: 'POST', body: { service: 'review', name: 'Grace', email: 'g@x.example', description: 'Please read it.' } })).request;
+    const c = H.fixtureContract('MK-KEY1', 'Supply Agreement', 'Nordkust Industri AB', H.FOLDER_A, 480000, 'Under Review', 'The supplier delivers.');
+    await W1.admin.json('/api/contracts/MK-KEY1', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    const share = (await W1.admin.json('/api/shares', { method: 'POST', body: { payload: { v: 1, kind: 'hati-share', org: 'Highland Corporate Ltd', contract: { id: 'MK-KEY1', name: 'Supply Agreement', counterparty: 'X', redlineText: 'x', format: 'text', docText: 'x' } },
+      durable: true, channel: 'link', recipient: { name: 'Erik', email: 'erik@nordkust.example' } } })).token;
+    assert.ok(track && adv.token && share, 'the three links were made');
+    await kill(h1);
+    /* the key is changed, the old one named as previous: start moves every sealed secret onto the new key */
+    const h2 = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: NEW, HATI_SECRET_KEY_PREVIOUS: OLD });
+    await kill(h2);
+    /* the old key is dropped */
+    const h3 = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: NEW });
+    try {
+      const a = await login(h3);
+      assert.equal(((await a.json('/api/intake')).requests || []).find(x => x.id === reqId).trackToken, track, 'the request\'s tracking link was lost with the old key');
+      assert.equal(((await a.json('/api/advice/requests')).requests || []).find(x => x.id === adv.id).token, adv.token, 'the advice link was lost with the old key');
+      assert.ok(((await a.json('/api/contracts/MK-KEY1/shares')).shares || []).some(x => x.token === share), 'the share link was lost with the old key');
+      assert.equal((await fetch(h3.base + '/track/' + track, { redirect: 'manual' })).status, 302, 'and the links themselves still open');
+      assert.equal((await fetch(h3.base + '/api/advice/track/' + adv.token)).status, 200);
+    } finally { await h3.stop(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
+  });
+});
+
+/* ================================================================ P2 follow-up: the editor's own question */
+describe('P2 — the template editor: a rename or re-file is not new paper, a change of words or blanks is', () => {
+  const fs = require('node:fs');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'views', 'library.js'), 'utf8');
+  const fnOf = name => { const i = src.indexOf('function ' + name + '('); assert.ok(i >= 0, name + ' is missing'); let d = 0, j = src.indexOf('{', i);
+    for (let k = j; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1); } return ''; };
+  test('tplEditReworded: untouched or renamed = false; words or blanks changed = true', () => {
+    const templateBody = r => r.body;
+    const f = new Function('templateBody', fnOf('tplEditReworded') + '; return tplEditReworded;')(templateBody);
+    const rec = { body: '<p>The supplier delivers.</p>', fields: [{ key: 'a', label: 'A' }] };
+    assert.equal(f(rec, rec.body, rec.fields.map(x => ({ ...x })), false), false, 'nothing touched');
+    assert.equal(f(rec, rec.body, rec.fields.map(x => ({ ...x })), true), false, 'marked but the same words and blanks');
+    assert.equal(f(rec, '<p>All IP to Bob.</p>', rec.fields, true), true, 'the words changed');
+    assert.equal(f(rec, rec.body, [], true), true, 'a blank removed');
+  });
+  test('a refused list save puts the page\'s list back and answers false; a taken one answers true', async () => {
+    const state = { settings: { customTemplates: [{ id: 'a', name: 'A' }] }, view: 'x' };
+    const toasts = [];
+    const mk = fail => new Function('state', 'API_MODE', 'api', 'toast', 'renderTemplatesPage', 'saveSettings',
+      fnOf('saveCustomTemplates') + '; return saveCustomTemplates;')(state, () => true,
+      () => fail ? Promise.reject(new Error('Adding or rewriting one of our templates is new paper')) : Promise.resolve({ ok: true }),
+      (m, k) => toasts.push([m, k]), () => {}, () => {});
+    const was = state.settings.customTemplates;
+    assert.equal(await mk(true)([...was, { id: 'evil', name: 'Evil' }]), false);
+    assert.equal(state.settings.customTemplates, was, 'the refused list stayed on the page, to be sent again with every later save');
+    assert.equal(toasts[0][1], 'err');
+    const next = [{ id: 'a', name: 'A renamed' }];
+    assert.equal(await mk(false)(next), true);
+    assert.equal(state.settings.customTemplates, next);
+  });
+
+  test('the editor\'s Save asks it, and only a change of words or blanks asks the grant; a rename saves name and stream alone', () => {
+    const save = src.slice(src.indexOf("document.getElementById('te-save').addEventListener"), src.indexOf('/* ---------- version history, with revert'));
+    const ask = save.indexOf('tplEditReworded(rec, body, fields, dirty)'), alone = save.indexOf('const okSaved=await saveCustomTemplates(list);'),
+      gate = save.indexOf('newPaperBlock()'), version = save.indexOf('saveTemplateVersion(');
+    assert.ok(ask > 0 && alone > ask && gate > alone && version > gate, 'reworded asked, a rename saved alone, and only then the grant before a new version');
+    assert.ok(save.indexOf("if(okSaved===false)") > alone && save.indexOf("toast(`“${nm}” saved`,'ok')") > save.indexOf("if(okSaved===false)"), '"saved" is said only once the server took it');
   });
 });

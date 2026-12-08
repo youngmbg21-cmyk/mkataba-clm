@@ -159,7 +159,7 @@ function openNewStandard(opts = {}) {
     if (!k) return;
     closeModal();
     /* THE OTHER SIDE'S PAPER presses the door that has always filed it. */
-    if (k === 'cp') { if (typeof openCreateTemplateModal === 'function') openCreateTemplateModal('paste'); return; }
+    if (k === 'cp') { if (typeof openCreateTemplateModal === 'function') openCreateTemplateModal('paste', { theirs: true }); return; }
     nsGo(k, opts);
   });
 }

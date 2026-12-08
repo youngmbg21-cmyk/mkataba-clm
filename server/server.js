@@ -10538,7 +10538,9 @@ app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, re
   const s = getSetting('appSettings') || {};
   /* A NEW NAME NEARLY ANOTHER'S IS REFUSED (fix brief, 2 Dec 2026, #18) — only a name this save brings or changes, so
      a list that already holds two (made before this rule) is never stuck: the admin tidies them in their own time */
-  let streams = filingRows(b.valueStreams, ['ic', 'color', 'desc']);
+  /* A LIST LEFT OUT OF THE SAVE IS KEPT AS IT IS (Rule 2 fix P3, reviewer's finding): a save that sends only the streams
+     never empties the categories, nor the other way round — for an admin too; an empty list sent on purpose still empties */
+  let streams = b.valueStreams == null ? (Array.isArray(s.valueStreams) ? s.valueStreams : []) : filingRows(b.valueStreams, ['ic', 'color', 'desc']);
   const before = new Map((Array.isArray(s.valueStreams) ? s.valueStreams : []).map(v => [String(v.id), String(v.name || '')]));
   /* A STREAM'S NAME IS AN ADMIN'S TO CHANGE (owner, 2 Dec 2026: "how do I change the name of a folder as an admin?"): an
      Editor may add a stream from the filing picker, never rename one; and a stream missing from an Editor's list (one
@@ -10551,7 +10553,7 @@ app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, re
   }
   /* A CATEGORY THE SAME WAY (Rule 2 fix P3, 8 Dec 2026): an Editor adds one from the template picker, never renames or
      removes one — a category missing from their list (or an empty list) is kept, as a stream is; a rename is refused */
-  let cats = filingRows(b.templateCategories, []);
+  let cats = b.templateCategories == null ? (Array.isArray(s.templateCategories) ? s.templateCategories : []) : filingRows(b.templateCategories, []);
   if (req.user.role !== 'admin') {
     const catWas = Array.isArray(s.templateCategories) ? s.templateCategories : [];
     const catBefore = new Map(catWas.map(c => [String(c.id), String(c.name || '')]));
@@ -10585,35 +10587,55 @@ function tplListKeepHidden(incoming, stored, u) {
   const hiddenIds = new Set(hidden.map(t => String(t.id || '')).filter(Boolean));
   return incoming.filter(t => tplRecOpenTo(t, u) && !(t && t.id && hiddenIds.has(String(t.id)))).concat(hidden);
 }
-/* WHAT A SAVE OF THE TEMPLATE LIST DOES TO THE PAPER (Rule 2 fix P2, 8 Dec 2026; owner: "Delete needs permission"):
-   compared against the STORED list, by id — a template added, its words, blanks or history changed, or one taken away
-   is new paper, and asks the grant POST /api/templates asks (mayMakeNewPaperRow). Only its name and its stream may change
-   without it: renaming and re-filing stay any template manager's. Returns what moved, or null. */
+/* WHAT A SAVE OF THE TEMPLATE LIST DOES TO THE PAPER (Rule 2 fix P2, 8 Dec 2026; owner: "Delete needs permission",
+   "Their paper stays open"): compared against the STORED list, by id — a template of OURS added, its words, blanks or
+   history changed, or one taken away is new paper, and asks the grant POST /api/templates asks (mayMakeNewPaperRow).
+   Only its name and its stream may change without it: renaming and re-filing stay any template manager's. The OTHER
+   SIDE'S paper (theirs: true, kept as it came) is not ours and stays open — but turning ours into theirs, or theirs into
+   ours, is a rewrite. A stored template with no id (an old record) is matched by its whole content. Returns what moved,
+   or null. */
 const TPL_LIST_FILING_KEYS = new Set(['name', 'folder']);
 function tplListPaperMove(kept, stored) {
-  const was = new Map((Array.isArray(stored) ? stored : []).filter(t => t && t.id).map(t => [String(t.id), t]));
+  const theirs = t => !!(t && t.theirs === true);
+  const olds = (Array.isArray(stored) ? stored : []).filter(Boolean);
+  const was = new Map(olds.filter(t => t.id != null && t.id !== '').map(t => [String(t.id), t]));
+  const loose = olds.filter(t => t.id == null || t.id === '').map(t => JSON.stringify(t));
   const seen = new Set();
   for (const t of (Array.isArray(kept) ? kept : [])) {
-    const id = t && t.id != null ? String(t.id) : '';
-    const old = id && was.get(id);
-    if (!old || seen.has(id)) return 'add';
+    if (!t) continue;
+    const id = t.id != null ? String(t.id) : '';
+    if (!id) {
+      const i = loose.indexOf(JSON.stringify(t));
+      if (i >= 0) { loose.splice(i, 1); continue; }
+      if (theirs(t)) continue;
+      return 'add';
+    }
+    const old = was.get(id);
+    if (seen.has(id)) return 'add';
     seen.add(id);
+    if (!old) { if (theirs(t)) continue; return 'add'; }
+    if (theirs(old) !== theirs(t)) return 'rewrite';
+    if (theirs(t)) continue;
     for (const k of new Set([...Object.keys(old), ...Object.keys(t)])) {
       if (TPL_LIST_FILING_KEYS.has(k)) continue;
       if (JSON.stringify(old[k]) !== JSON.stringify(t[k])) return 'rewrite';
     }
   }
-  for (const id of was.keys()) if (!seen.has(id)) return 'remove';
+  for (const [id, t] of was) if (!seen.has(id) && !theirs(t)) return 'remove';
+  for (const j of loose) if (!theirs(JSON.parse(j))) return 'remove';   /* j is our own JSON.stringify: it reads */
   return null;
 }
 app.put('/api/settings/templates', auth, templateManager, passwordCurrent, (req, res) => {
   const list = req.body && req.body.customTemplates;
   if (!Array.isArray(list)) return res.status(400).json({ error: 'customTemplates must be an array' });
+  /* every entry is a template: an empty or odd entry was stored as it came and broke every reader's list (Rule 2 fix P2,
+     reviewer's finding) */
+  if (list.some(t => !t || typeof t !== 'object' || Array.isArray(t))) return res.status(400).json({ error: 'Every template in the list must be a template.' });
   const s = getSetting('appSettings') || {};
   const kept = tplListKeepHidden(list, s.customTemplates, req.user);
   { const move = tplListPaperMove(kept, s.customTemplates);
     if (move && !mayMakeNewPaperRow(req.user)) return res.status(403).json({ newPaper: move,
-      error: 'Adding, rewriting or deleting a template is new paper: you may rename, re-file and draft from any template, but not change what it says. Ask an administrator, or send a request to the contracts team.' }); }
+      error: move === 'remove' ? 'Deleting one of our templates is new paper, or your list is out of date: reload the page and try again. You may rename, re-file and draft from any template. Ask an administrator, or send a request to the contracts team.' : 'Adding or rewriting one of our templates is new paper, or your list is out of date: reload the page and try again. You may rename, re-file and draft from any template, and keep the other side\'s paper, but not change what ours says. Ask an administrator, or send a request to the contracts team.' }); }
   const moves = tplListMoves(kept, s.customTemplates);
   { const no = moves.map(m => tplStreamMoveRefusal(m.from, m.to, req.user)).find(Boolean); if (no) return res.status(403).json(no); }
   let next = { ...s, customTemplates: kept };
@@ -14238,7 +14260,9 @@ function colAskKeep(req, q, at, keep) {
     .run('ca_' + crypto.randomBytes(8).toString('hex'), q.qkey, q.question, q.name, String(req.user.id), req.user.name || req.user.email || '', at, at);
   ask = db.prepare('SELECT * FROM column_asks WHERE qkey=?').get(q.qkey);
   /* a PACK's question is the company's standard set, so it is kept by itself */
-  if (keep && !ask.kept) { db.prepare('UPDATE column_asks SET kept=1, kept_by=? WHERE id=?').run(String(req.user.id), ask.id); ask.kept = 1; }
+  /* … and its keeper stays whoever first asked it: keeping it by a pack gives the person who pressed no right to rename
+     or drop someone else's question (Rule 2 fix P3, reviewer's note) */
+  if (keep && !ask.kept) { db.prepare('UPDATE column_asks SET kept=1, kept_by=? WHERE id=?').run(String(ask.created_by || req.user.id), ask.id); ask.kept = 1; }
   return ask;
 }
 /* HOW A CELL IS READ (owner, 25 Oct 2026: "fix the eight misses" of the live
@@ -35470,16 +35494,45 @@ const ADVICE_TOKEN_CTX = 'advice-track';
     try {
       for (const r of plain) {
         let j = {}; try { j = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:advice-keys', _); j = null; }
-        if (j) delete j.token;
-        put.run(srvTokenKey(r.token), secretSeal(r.token, ADVICE_TOKEN_CTX), j ? JSON.stringify(j) : r.json, r.rid);
+        if (j && typeof j === 'object') delete j.token;
+        /* a record that does not read still loses the plain secret: taken out of its text */
+        put.run(srvTokenKey(r.token), secretSeal(r.token, ADVICE_TOKEN_CTX),
+          j && typeof j === 'object' ? JSON.stringify(j) : String(r.json || '').split(String(r.token)).join(''), r.rid);
       }
       db.exec('COMMIT');
     } catch (e) { db.exec('ROLLBACK'); throw e; }
     try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:advice-keys (2)', _); }
   } }
+/* A LINK'S SEALED COPY FOLLOWS A NEW SERVER KEY (Rule 2 fix P4, reviewer's finding; it was true of share links before
+   this fix too): when HATI_SECRET_KEY is changed and the old key kept as an older one, secretsSealAtRest moves every
+   sealed secret onto the new key — but the sealed copies of share, tracking and advice links sat outside it, so once the
+   old key was dropped Copy link could no longer show them. Moved here, one row at a time, after every column exists;
+   the hashed key the link is checked by never changes, so no link already sent breaks. */
+function linkSealsMove() {
+  if (!SECRET_KEYS.older.length) return 0;
+  let moved = 0;
+  for (const [table, col, ctx] of [['shares', 'token_sealed', SHARE_TOKEN_CTX], ['intake_requests', 'track_sealed', TRACK_TOKEN_CTX],
+    ['advice_requests', 'token_sealed', ADVICE_TOKEN_CTX]]) {
+    for (const r of db.prepare(`SELECT rowid AS rid, ${col} AS v FROM ${table} WHERE ${col} IS NOT NULL`).all()) {
+      if (!secretIsSealed(r.v)) continue;
+      const o = secretOpenBytes(Buffer.from(r.v.slice(SECRET_PREFIX.length), 'base64'), ctx);
+      if (!o) { secretRefused(ctx, 'it does not open with this server\'s key'); continue; }
+      if (!o.old) continue;
+      db.prepare(`UPDATE ${table} SET ${col}=? WHERE rowid=?`).run(secretSeal(o.buf.toString('utf8'), ctx), r.rid); moved++;
+    }
+  }
+  if (moved) {
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:linkSealsMove', _); }
+    console.log(`[secrets] moved ${moved} link seal(s) to the current key.`);
+  }
+  return moved;
+}
+linkSealsMove();
 /* the team's copy of one record: its JSON, with the link's secret read back from its seal */
 function adviceOut(row) {
-  const r = JSON.parse(row.json);
+  /* a record whose JSON does not read is null, never a thrown page: the list counts it (`unreadable`), a change refuses it */
+  let r = null; try { r = JSON.parse(row.json); } catch (_) { hatiQuiet('server:adviceOut', _); r = null; }
+  if (!r || typeof r !== 'object') return null;
   delete r._seq;
   r.token = row.token_sealed ? (secretOpen(row.token_sealed, ADVICE_TOKEN_CTX) || null) : null;
   return r;
@@ -35617,7 +35670,7 @@ app.post('/api/advice/requests', rlAdvice, (req, res) => {
 // Public: the transparent tracking page behind a customer's token.
 app.get('/api/advice/track/:token', (req, res) => {
   const row = db.prepare('SELECT json, updated_at FROM advice_requests WHERE token=?').get(srvTokenKey(String(req.params.token || '')));
-  const r = row && JSON.parse(row.json);
+  const r = row && adviceOut(row);
   if (!r || trackLinkLapsed(ADVICE_DONE.includes(r.status), adviceDoneAt(r, row))) return res.status(404).json({ error: 'Request not found' });
   res.json({ request: advicePublicView({ ...r, token: req.params.token }) });
 });
@@ -35631,7 +35684,8 @@ app.get('/api/advice/track/:token', (req, res) => {
 // gate on a read.)
 app.get('/api/advice/requests', auth, templateManager, (req, res) => {
   const rows = db.prepare('SELECT json, token_sealed FROM advice_requests ORDER BY seq DESC LIMIT 500').all();
-  res.json({ requests: rows.map(adviceOut) });
+  const all = rows.map(adviceOut), requests = all.filter(Boolean);
+  res.json({ requests, ...(all.length > requests.length ? { unreadable: all.length - requests.length } : {}) });
 });
 
 // Team: move stage / assign / add a note. Stage changes land on the request's
@@ -35639,7 +35693,9 @@ app.get('/api/advice/requests', auth, templateManager, (req, res) => {
 app.put('/api/advice/requests/:id', auth, editor, (req, res) => {
   const row = db.prepare('SELECT json, seq, token_sealed FROM advice_requests WHERE id=?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Request not found' });
-  const r = adviceOut(row); r._seq = row.seq;
+  const r = adviceOut(row);
+  if (!r) return res.status(409).json({ error: 'This request\'s record cannot be read, so it is not changed. Ask an administrator.' });
+  r._seq = row.seq;
   const b = req.body || {};
   if (b.status !== undefined && b.status !== r.status) {
     if (!ADVICE_STATUSES.includes(b.status)) return res.status(400).json({ error: 'Unknown stage' });
@@ -38012,17 +38068,23 @@ app.put('/api/org/profile-values', auth, templateManager, passwordCurrent, (req,
      address are what new contracts are filled with as "us", and srvBrandingSave keeps them an admin's; this route took
      them from any Editor. Asked as a DIFFERENCE against what is stored (or the branding it stands for), keyed through
      the same slug the write uses, so a whole-form save that carries them unchanged still goes through. */
-  if (req.user.role !== 'admin') {
-    const b = db.prepare('SELECT company_name, registration_number, address FROM org_branding WHERE org_id=?').get(WORKSPACE_ID) || {};
-    const was = k => (db.prepare('SELECT value FROM org_profile_values WHERE org_id=? AND field_key=?').get(WORKSPACE_ID, k) || {}).value;
-    const same = (a, c) => String(a == null ? '' : a).trim() === String(c == null ? '' : c).trim();
-    const moved = entries.map(([k, val]) => [tplSlugKey(k), val])
-      .filter(([k, val]) => ORG_IDENTITY_KEYS.includes(k) && !same(val, was(k)) && !(was(k) == null && same(val, b[k])));
-    if (moved.length) return res.status(403).json({
-      error: 'The company\'s registered name, number and address are an admin\'s to change — they are what appears on '
-        + 'contracts as us. Ask an admin, on Settings → Platform settings → Company & market.',
-      adminOnly: [...new Set(moved.map(([k]) => k))] });
-  }
+  const b = db.prepare('SELECT company_name, registration_number, address FROM org_branding WHERE org_id=?').get(WORKSPACE_ID) || {};
+  const was = k => (db.prepare('SELECT value FROM org_profile_values WHERE org_id=? AND field_key=?').get(WORKSPACE_ID, k) || {}).value;
+  const same = (a, c) => String(a == null ? '' : a).trim() === String(c == null ? '' : c).trim();
+  const moved = entries.map(([k, val]) => [tplSlugKey(k), val])
+    .filter(([k, val]) => ORG_IDENTITY_KEYS.includes(k) && !same(val, was(k)) && !(was(k) == null && same(val, b[k])));
+  if (req.user.role !== 'admin' && moved.length) return res.status(403).json({
+    error: 'The company\'s registered name, number and address are an admin\'s to change — they are what appears on '
+      + 'contracts as us. Ask an admin, on Settings → Platform settings → Company & market.',
+    adminOnly: [...new Set(moved.map(([k]) => k))] });
+  /* NEVER A SILENT SAVE (Rule 2 fix P1, reviewer's finding): where Company & market already holds the name, number or
+     address, that one fills contracts (tplOrgValues), so a different value here would be stored and never used —
+     said, with where it is changed, rather than answered "ok" */
+  const held = moved.filter(([k, val]) => String(b[k] || '').trim() && String(val == null ? '' : val).trim() && !same(val, b[k]));
+  if (held.length) return res.status(409).json({
+    error: 'The company\'s registered name, number and address are kept on Settings → Platform settings → Company & market, '
+      + 'and contracts are filled from there. Change them there.',
+    brandingHolds: [...new Set(held.map(([k]) => k))] });
   txn(() => {
     for (const [k, val] of entries) {
       const key = tplSlugKey(k);

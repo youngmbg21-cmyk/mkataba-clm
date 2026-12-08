@@ -121,7 +121,9 @@ const ago = days => new Date(Date.now() - days * 864e5).toISOString();
       tok[id] = require('crypto').randomBytes(16).toString('hex');
       ins.run(id, title, 'We need this for the season.', 'Nordkust', 'sales', status, b.id, b.name, status === 'done' ? staged.c1 : null,
         status === 'done' ? 'Wanjiru Kamau' : null, status === 'done' ? ago(1) : null, null, ago(age), status === 'done' ? ago(1) : ago(age),
-        hd ? hd.id : null, hd ? hd.name : null, promised, null, tok[id]);
+        /* RE-POINTED 8 Dec 2026 (Rule 2 fix P4): a tracking link is kept only as its SHA-256, as the server writes it
+           (srvTokenKey); the link handed out is still tok[id] */
+        hd ? hd.id : null, hd ? hd.name : null, promised, null, 'sha256:' + require('crypto').createHash('sha256').update(tok[id]).digest('hex'));
     }
     db.prepare("UPDATE users SET prefs='{}' WHERE email=?").run('peter@highland.co.ke');
     db.close();
