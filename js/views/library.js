@@ -1370,14 +1370,17 @@ async function deleteTemplateGuarded(tid){
   if(t.theirs!==true && typeof newPaperBlock==='function' && newPaperBlock()) return;
   const u=templateUsage(tid);
   const vn=templateVersionNo(t);
-  const msg = u.count
-    ? `This template has been used to create ${u.complete?'':'at least '}${u.count} contract${u.count===1?'':'s'}.\n\n`+
-      `Those contracts keep their wording and are not affected — a contract copies its text at creation. But the template itself, and all ${vn} version${vn===1?'':'s'} of its history, are gone for good, and you will not be able to generate another draft from it.`
-    : `No contract has been created from this template${u.complete?'':' among those loaded here'}. All ${vn} version${vn===1?'':'s'} of its history are deleted with it.`;
+  /* A TEMPLATE CONTRACTS CAME FROM IS NOT DELETED (owner, 8 Dec 2026: "yes" to "make the list refuse too"): said before
+     anything is asked, as the server refuses it (409) — the server is the wall, counting every contract, not only those
+     loaded here */
+  if(u.count){ toast(i18t('lb_tpl_in_use',{ n:u.count, name:t.name }),'warn'); return; }
+  const msg = `No contract has been created from this template${u.complete?'':' among those loaded here'}. All ${vn} version${vn===1?'':'s'} of its history are deleted with it.`;
   if(!await confirmDialog({ title:`Delete template “${t.name}”?`, message:msg,
     confirmLabel:'Delete template', danger:true })) return;
-  saveCustomTemplates(customTemplates().filter(x=>x.id!==tid));
-  toast(`Template “${t.name}” deleted`);
+  /* said only once the server took it (a bare toast printed nothing; audit-tests/template-delete.test.js found it) */
+  const done=await saveCustomTemplates(customTemplates().filter(x=>x.id!==tid));
+  if(done===false) return;
+  toast(i18t('lb_tpl_deleted',{ name:t.name }),'ok');
   renderTemplatesPage(); updateSidebarCounts();
 }
 

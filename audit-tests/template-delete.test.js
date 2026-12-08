@@ -127,14 +127,17 @@ describe('LIBRARY — DELETE /api/templates/:id (company standards)', () => {
     blocks: countRows(h, 'SELECT COUNT(*) n FROM template_blocks WHERE template_version_id=?', vId),
     fields: countRows(h, 'SELECT COUNT(*) n FROM template_fields WHERE template_version_id=?', vId) });
 
-  test('Q1 — an UNUSED template is removed from the database for good: row, versions, blocks and fields, nothing kept, no trail line', async () => {
+  test('Q1 — an UNUSED template is removed from the database for good: row, versions, blocks and fields, nothing kept but the trail line saying who deleted it', async () => {
     const t = await makeTemplate('Audit Unused Supply');
     assert.deepEqual(tableCounts(t.id, t.vId), { templates: 1, versions: 1, blocks: 4, fields: 2 });
     const del = await W.admin.raw('/api/templates/' + t.id, { method: 'DELETE' });
     assert.equal(del.status, 200);
     assert.deepEqual(tableCounts(t.id, t.vId), { templates: 0, versions: 0, blocks: 0, fields: 0 }, 'a HARD delete: every row gone');
-    assert.deepEqual(whereItLives(h, t.id), {}, 'its id is nowhere in the database: no trash, no undo copy, no trail line');
-    assert.deepEqual(whereItLives(h, 'Audit Unused Supply'), {}, 'nor its name');
+    assert.deepEqual(whereItLives(h, t.id), { template_deletes: 1 }, 'its id is nowhere but its trail line: no trash, no undo copy');
+    assert.deepEqual(whereItLives(h, 'Audit Unused Supply'), { template_deletes: 1 }, 'nor its name');
+    const d = new Date().toISOString().slice(0, 10);
+    const tr = await W.admin.raw(`/api/trail/export?from=${d}&to=${d}`);
+    assert.match(tr.text, /"Amina Otieno","Template deleted","“Audit Unused Supply” · a company standard/, 'on the trail: who, what, when (the row\'s time)');
     // every way back is closed
     assert.equal((await W.admin.raw('/api/templates/' + t.id)).status, 404, 'opening it');
     assert.equal((await W.admin.raw(`/api/templates/${t.id}/versions/${t.vId}`)).status, 404, 'its version history');
@@ -179,15 +182,17 @@ describe('LIBRARY — DELETE /api/templates/:id (company standards)', () => {
     } finally { await h2.stop(); }
   });
 
-  test('Q2 — the guard reads the template_id COLUMN only: a contract that names its template in its record but not in that column (an older row) does not stop the delete, and stays intact', async () => {
+  test('Q2 — a contract that names its template only in its record (an older row, template_id empty) stops the delete too', async () => {
     const t = await makeTemplate('Audit Old Row Supply');
     const c = { ...H.FIXTURES[1], id: 'MK-OLD1', name: 'Audit old row contract', libraryTemplateId: t.id, libraryTemplateVersionId: t.vId, status: 'Draft' };
     await H.plantContract(h, null, c);   /* written as a row from before the column existed: template_id left empty */
     assert.equal(countRows(h, 'SELECT COUNT(*) n FROM contracts WHERE template_id IS NULL AND id=?', 'MK-OLD1'), 1);
     const before = clean(await W.admin.json('/api/contracts/MK-OLD1'));
-    assert.equal((await W.admin.raw('/api/templates/' + t.id, { method: 'DELETE' })).status, 200, 'deleted, although a contract names it');
+    const del = await W.admin.raw('/api/templates/' + t.id, { method: 'DELETE' });
+    assert.equal(del.status, 409, 'refused: a contract names it (audit finding, fixed 8 Dec 2026)');
+    assert.match(del.json.error, /1 contract was created from “Audit Old Row Supply”/);
     assert.deepEqual(clean(await W.admin.json('/api/contracts/MK-OLD1')), before, 'the contract itself is unchanged and still opens');
-    assert.deepEqual(tableCounts(t.id, t.vId), { templates: 0, versions: 0, blocks: 0, fields: 0 });
+    assert.deepEqual(tableCounts(t.id, t.vId), { templates: 1, versions: 1, blocks: 4, fields: 2 });
   });
 
   describe('Q2 — a template contracts were drafted from', () => {
@@ -253,6 +258,8 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
     fields: [{ key: 'client_name', label: 'Client name' }, { key: 'pay_days', label: 'Payment days' }],
     version: 2, versionNote: 'Shorter fees clause',
     versions: [{ n: 1, at: '2026-10-01T09:00:00.000Z', by: 'Amina Otieno', note: 'Original', name: 'Audit Master Services', body: BODY + '\n\n3. Old clause.', format: 'text', fields: [] }] };
+  const SPARE = { id: 'ct_audit_spare', name: 'Audit Spare Letter', folder: H.FOLDER_A, format: 'text', body: 'SPARE LETTER\n\n1. Terms.', fields: [],
+    version: 2, versions: [{ n: 1, at: '2026-10-01T09:00:00.000Z', by: 'Amina Otieno', note: 'Original', name: 'Audit Spare Letter', body: 'Spare old clause.', format: 'text', fields: [] }] };
   const ids = { draft: 'MK-T1', filled: 'MK-T2', signed: 'MK-T3' };
   const was = {};
   const fromTemplate = (id, cp, text, fields) => ({
@@ -263,7 +270,7 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
 
   before(async () => {
     h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] });
-    const s = await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [TPL] } });
+    const s = await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [TPL, SPARE] } });
     assert.equal(s.status, 200, JSON.stringify(s.json));
     const filledText = BODY.replace('{{client_name}}', 'Filled Client Ltd').replace('{{pay_days}}', '45');
     for (const [k, c] of [['draft', fromTemplate(ids.draft, 'Draft Client Ltd', BODY, {})],
@@ -280,48 +287,51 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
   const storedList = () => { const d = dbOf(h); try { const r = d.prepare("SELECT json FROM settings WHERE key='appSettings'").get();
     return (JSON.parse(r.json).customTemplates) || []; } finally { d.close(); } };
 
-  test('Q1/Q2 — deleting it is NOT stopped by the three contracts drafted from it; it and its whole version history go for good', async () => {
-    assert.equal(storedList().length, 1);
+  const trailOf = async (c) => { const d = new Date().toISOString().slice(0, 10);
+    const r = await c.raw(`/api/trail/export?from=${d}&to=${d}`); assert.equal(r.status, 200); return r.text; };
+
+  test('Q2 — deleting a list template contracts were drafted from is REFUSED (409), on the server, and nothing is removed (owner, 8 Dec 2026)', async () => {
+    const del = await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [SPARE] } });
+    assert.equal(del.status, 409, 'refused: three contracts came from it');
+    assert.match(del.json.error, /^3 contracts were created from “Audit Master Services” — it cannot be deleted/);
+    assert.deepEqual(storedList().map(t => t.id), [TID, SPARE.id], 'the list is as it was');
+    assert.ok(!(await trailOf(W.admin)).includes('Template deleted'), 'a refused delete writes no trail line');
+  });
+
+  test('Q1 — an unused list template is removed for good, its whole version history with it, and the delete is on the trail: who, when, which', async () => {
     const b = await W.admin.raw('/api/backups', { method: 'POST', body: {} });
     assert.equal(b.status, 200);
-    const del = await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [] } });
-    assert.equal(del.status, 200, 'no usage check on this route: 200 although three contracts came from it');
-    assert.deepEqual(storedList(), [], 'removed from the stored list');
-    // where the id still lives: only in the contracts' own provenance (and in the backup's own file, outside the database)
-    /* contract_history is each CONTRACT's own saved copies (create/update rows), not a template trail */
-    const lives = whereItLives(h, TID);
-    assert.deepEqual(Object.keys(lives).sort(), ['contract_history', 'contracts'], 'nowhere but the contracts that name it and their own saved copies: no trash, no undo copy, no trail line — ' + JSON.stringify(lives));
-    assert.equal(lives.contracts, 3);
-    { const d = dbOf(h); try {
-      const rows = d.prepare("SELECT contract_id, kind FROM contract_history WHERE changes LIKE ?").all('%' + TID + '%');
-      assert.deepEqual([...new Set(rows.map(r => r.contract_id))].sort(), Object.values(ids).sort(), 'only the three contracts\' own history rows');
-    } finally { d.close(); } }
-    assert.deepEqual(whereItLives(h, 'Old clause.'), {}, 'version 1 of its history is gone from the database');
-    assert.deepEqual(whereItLives(h, 'Shorter fees clause'), {}, 'and the note of version 2');
+    const del = await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [TPL] } });
+    assert.equal(del.status, 200);
+    assert.deepEqual(storedList().map(t => t.id), [TID]);
+    assert.deepEqual(whereItLives(h, SPARE.id), { template_deletes: 1 }, 'only its trail line names it: no trash, no undo copy');
+    assert.deepEqual(whereItLives(h, 'Spare old clause.'), {}, 'version 1 of its history is gone from the database');
+    const tr = await trailOf(W.admin);
+    assert.match(tr, /"Amina Otieno","Template deleted","“Audit Spare Letter” · a drafting template · /);
   });
 
   test('Q1 — no way back on the server: the list read back no longer holds it, and there is no trash or restore route', async () => {
     const s = (await W.admin.json('/api/bootstrap')).settings;
     assert.ok(s && Array.isArray(s.customTemplates), 'the page reads its list here');
-    assert.ok(!JSON.stringify(s).includes(TID), 'a reloaded page has nothing to send back');
+    assert.ok(!JSON.stringify(s).includes(SPARE.id), 'a reloaded page has nothing to send back');
     const src = read('server/server.js');
     assert.doesNotMatch(src, /app\.(get|post|put)\('\/api\/settings\/templates\/(restore|trash|undo)/);
-    /* the page's Delete: a "Delete template" question, then a plain toast with no Undo (js/views/library.js) */
+    /* the page's Delete: refuses a used template before asking anything; asks "Delete template"; says "deleted" only once
+       the server took it, in a toast that prints (a bare toast prints nothing) */
     const del = fnOf(read('js/views/library.js'), 'deleteTemplateGuarded');
-    assert.match(del, /confirmDialog\(/);
-    assert.match(del, /are gone for good/);
-    /* FINDING (not fixed, the owner asked for facts only): the "deleted" message is a BARE toast, which prints nothing
-       (js/core.js toast: no kind = silent). Pinned so a fix turns this red and is noticed. */
-    assert.match(del, /toast\(`Template “\$\{t\.name\}” deleted`\);/);
-    assert.match(read('js/core.js'), /if\(kind===undefined\|\|kind===null\|\|kind===''\) return;/);
+    assert.match(del, /if\(u\.count\)\{ toast\(i18t\('lb_tpl_in_use',\{ n:u\.count, name:t\.name \}\),'warn'\); return; \}/);
+    assert.ok(del.indexOf("'lb_tpl_in_use'") < del.indexOf('confirmDialog('), 'refused before the question');
+    assert.match(del, /const done=await saveCustomTemplates\(/);
+    assert.match(del, /if\(done===false\) return;\s*toast\(i18t\('lb_tpl_deleted',\{ name:t\.name \}\),'ok'\);/);
     assert.doesNotMatch(del, /undo|Undo/, 'no Undo is offered');
+    for (const k of ['lb_tpl_in_use', 'lb_tpl_deleted']) assert.equal((read('js/i18n.js').match(new RegExp('\\b' + k + ':', 'g')) || []).length, 2, k + ' in both books');
   });
 
   test('Q1 — the one way back is the copy a page still holds from before: re-saving the old list puts it back whole', async () => {
-    const back = await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [TPL] } });
+    const back = await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [TPL, SPARE] } });
     assert.equal(back.status, 200);
-    assert.equal(storedList()[0].versions.length, 1, 'versions ride inside the item, so they return with it');
-    assert.equal((await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [] } })).status, 200);
+    assert.equal(storedList()[1].versions.length, 1, 'versions ride inside the item, so they return with it');
+    assert.equal((await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [TPL] } })).status, 200);
   });
 
   test('Q1 — the backup made before the delete holds it; restoring puts the whole workspace back to that moment', async () => {
@@ -335,8 +345,33 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
       const c = h2.client('restored');
       await c.json('/api/login', { method: 'POST', body: ADMIN });
       const s = (await c.json('/api/bootstrap')).settings;
-      assert.ok(JSON.stringify(s.customTemplates).includes('Old clause.'), 'the template and its version 1 are in the restored copy');
+      assert.ok(JSON.stringify(s.customTemplates).includes('Spare old clause.'), 'the template and its version 1 are in the restored copy');
     } finally { await h2.stop(); }
+  });
+
+  test('WHO MUST NOT — an admin outside a private stream: told no count of its contracts, and never shown its template\'s delete on the trail', async () => {
+    const me = (await W.admin.json('/api/bootstrap')).me;
+    const other = (await W.admin.json('/api/users', { method: 'POST', body: { name: 'Otto Outside', email: 'otto@example.co.ke', role: 'admin', password: 'temporary-pass-1' } })).user;
+    const otto = h.client('otto');
+    await otto.json('/api/login', { method: 'POST', body: { email: 'otto@example.co.ke', password: 'temporary-pass-1' } });
+    await otto.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'their-own-pass-9' } });
+    assert.equal((await W.admin.raw('/api/private-streams/' + H.FOLDER_B, { method: 'PUT', body: { on: true, ids: [me.id] } })).status, 200);
+    // a contract in the private stream drafted from the OPEN template: Otto may not learn how many
+    await H.plantContract(h, null, { ...fromTemplate('MK-T9', 'Private Client Ltd', BODY, {}), folder: H.FOLDER_B });
+    const no = await otto.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [] } });
+    assert.equal(no.status, 409);
+    assert.match(no.json.error, /^Contracts were created from “Audit Master Services”/);
+    assert.doesNotMatch(no.json.error, /\d/, 'no count');
+    const mine = await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [] } });
+    assert.match(mine.json.error, /^4 contracts were created/, 'one named in the stream is told the whole count');
+    // a template filed in the private stream, deleted by its named admin: on their trail, not on Otto's
+    const PRIV = { id: 'ct_audit_priv', name: 'Audit Private Letter', folder: H.FOLDER_B, format: 'text', body: 'Private letter.' };
+    assert.equal((await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [TPL, PRIV] } })).status, 200);
+    assert.equal((await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [TPL] } })).status, 200);
+    assert.ok((await trailOf(W.admin)).includes('Audit Private Letter'), 'the named admin sees it');
+    assert.ok(!(await trailOf(otto)).includes('Audit Private Letter'), 'the admin outside the stream does not');
+    assert.ok((await trailOf(otto)).includes('Audit Spare Letter'), 'an open stream\'s template delete is on everyone\'s trail');
+    void other;
   });
 
   test('Q2 — every contract still opens, exports, shares and is found, unchanged; the signed one\'s seal still verifies', async () => {
@@ -384,12 +419,13 @@ test('the map of every reference from a contract to its template (counts pinned,
   const js = ['js', 'js/views'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.js')).map(f => d + '/' + f));
   const count = (re, files) => files.reduce((n, f) => n + (read(f).match(re) || []).length, 0);
   // the server: the template_id / template_version_id columns, written once from libraryTemplateId, read by the delete guard
-  assert.equal((srv.match(/libraryTemplateId/g) || []).length, 6, 'server: libraryTemplateId');
+  assert.equal((srv.match(/libraryTemplateId/g) || []).length, 8, 'server: libraryTemplateId');
   assert.match(srv, /template_id=COALESCE\(contracts\.template_id, excluded\.template_id\)/, 'set once, never overwritten');
   assert.match(srv, /const tplUsage = tid => db\.prepare\("SELECT COUNT\(\*\) n FROM contracts WHERE template_id=\?"\)/);
-  assert.match(routeOf(srv, "app.delete('/api/templates/:id'"), /if \(used > 0\) return res\.status\(409\)/);
-  // the list route has NO usage check
-  assert.doesNotMatch(routeOf(srv, "app.put('/api/settings/templates'"), /tplUsage|templateId|FROM contracts/);
+  /* both delete routes ask the one question (tplInUseRefusal), which reads the column AND the record's own names */
+  assert.match(routeOf(srv, "app.delete('/api/templates/:id'"), /tplInUseRefusal\(t\.id, t\.name, req\.user/);
+  assert.match(routeOf(srv, "app.put('/api/settings/templates'"), /tplInUseRefusal\(t\.id, t\.name/);
+  assert.match(srv, /const TPL_NAMED_BY = "template_id=\? OR json_extract\(json,'\$\.libraryTemplateId'\)=\? OR json_extract\(json,'\$\.templateId'\)=\? OR json_extract\(json,'\$\.templateRef'\)=\?";/);
   // the browser: who reads c.templateId / templateRef / libraryTemplateId
   assert.equal(count(/c\.templateId|c\.templateRef/g, js), 8, 'browser: c.templateId / c.templateRef');
   assert.equal(count(/libraryTemplateId/g, js), 3, 'browser: libraryTemplateId');

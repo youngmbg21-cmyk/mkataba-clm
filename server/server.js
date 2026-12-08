@@ -10637,11 +10637,20 @@ app.put('/api/settings/templates', auth, templateManager, passwordCurrent, (req,
   { const move = tplListPaperMove(kept, s.customTemplates);
     if (move && !mayMakeNewPaperRow(req.user)) return res.status(403).json({ newPaper: move,
       error: move === 'remove' ? 'Deleting one of our templates is new paper, or your list is out of date: reload the page and try again. You may rename, re-file and draft from any template. Ask an administrator, or send a request to the contracts team.' : 'Adding or rewriting one of our templates is new paper, or your list is out of date: reload the page and try again. You may rename, re-file and draft from any template, and keep the other side\'s paper, but not change what ours says. Ask an administrator, or send a request to the contracts team.' }); }
+  /* a template taken off the list: refused while any contract names it, else written on the trail (owner, 8 Dec 2026) */
+  const keptIds = new Set(kept.filter(t => t && t.id != null && t.id !== '').map(t => String(t.id)));
+  const gone = (Array.isArray(s.customTemplates) ? s.customTemplates : []).filter(t => t && t.id != null && t.id !== '' && !keptIds.has(String(t.id)));
+  { const no = gone.map(t => tplInUseRefusal(t.id, t.name || 'this template', req.user,
+      'it cannot be deleted: it stays on the list, so their record of where they came from stays true')).find(Boolean);
+    if (no) return res.status(409).json(no); }
   const moves = tplListMoves(kept, s.customTemplates);
   { const no = moves.map(m => tplStreamMoveRefusal(m.from, m.to, req.user)).find(Boolean); if (no) return res.status(403).json(no); }
   let next = { ...s, customTemplates: kept };
   for (const m of moves) next = tplStreamMoveTell(next, m.from, m.tpl, m.to, req.user);
-  setSetting('appSettings', next);
+  txn(() => {
+    setSetting('appSettings', next);
+    for (const t of gone) tplDeleteLog(req.user, t.theirs === true ? 'theirs' : 'list', t);
+  });
   res.json({ ok: true });
 });
 
@@ -21330,6 +21339,9 @@ function trailRows(ask) {
   const prSeen = new Set([...byId.values()].filter(c => !(ask.cnOut && ask.cnOut.has(String(c.id)))).map(c => prKeyOf(c && c.counterparty)).filter(Boolean));
   if (prSeen.size) for (const r of db.prepare('SELECT * FROM party_record_log WHERE at >= ? AND at <= ? ORDER BY id').all(lo, hi))
     if (prSeen.has(r.pkey)) out.push({ at: r.at, who: String(r.by_name || ''), what: 'Party details', detail: `${r.name}: ${r.what}`, c: null });
+  /* a template deleted, from either list (owner, 8 Dec 2026), behind its stream's wall */
+  for (const r of db.prepare('SELECT * FROM template_deletes WHERE at >= ? AND at <= ? ORDER BY id').all(lo, hi))
+    if (kpOk(r.folder)) out.push({ at: r.at, who: String(r.by_name || ''), what: 'Template deleted', detail: `“${r.name}” · ${TPL_DELETE_KINDS[r.kind] || r.kind}${r.folder ? ' · ' + (ask.names[r.folder] || r.folder) : ''}`, c: null });
   /* a hand-over of the record is the company's act, whatever streams were asked */
   for (const r of db.prepare('SELECT * FROM trail_exports WHERE at >= ? AND at <= ? ORDER BY id').all(lo, hi))
     out.push({ at: r.at, who: String(r.user_name || ''), what: 'Exported the trail', detail: `${r.d_from} to ${r.d_to} · ${String(r.fmt || '').toUpperCase()} · ${r.acts} acts`, c: null });
@@ -36269,6 +36281,30 @@ const tplIsManager = u => u && (u.role === 'admin' || u.role === 'legal');
 const tplStreamOpenTo = (t, u) => !!t && (!t.folder || !psFolderPrivate(t.folder) || (!!u && inScope(folderScopeFor(u), t.folder)));
 const tplVisibleTo = (t, u) => !!t && tplStreamOpenTo(t, u) && (tplIsManager(u) || t.status !== 'draft');
 const tplUsage = tid => db.prepare("SELECT COUNT(*) n FROM contracts WHERE template_id=?").get(tid).n;
+/* A TEMPLATE CONTRACTS CAME FROM IS NEVER DELETED, ON EITHER LIST (owner, 8 Dec 2026: "yes" to "make the list refuse
+   too"). Every contract that names it counts: the template_id column, the record's own libraryTemplateId (a row written
+   before the column existed — audit-tests/template-delete.test.js found it let the delete through), and the drafting
+   list's templateId / templateRef. The refusal counts only the contracts this person may see; where some sit in a
+   stream walled from them it says "Contracts were", never how many. Null when nothing names it. */
+const TPL_NAMED_BY = "template_id=? OR json_extract(json,'$.libraryTemplateId')=? OR json_extract(json,'$.templateId')=? OR json_extract(json,'$.templateRef')=?";
+function tplInUseRefusal(id, name, u, then) {
+  const k = String(id || '');
+  if (!k) return null;
+  const rows = db.prepare(`SELECT folder FROM contracts WHERE ${TPL_NAMED_BY}`).all(k, k, k, k);
+  if (!rows.length) return null;
+  const scope = folderScopeFor(u);
+  const seen = rows.filter(r => inScope(scope, r.folder)).length;
+  const who = seen === rows.length ? `${seen} contract${seen === 1 ? ' was' : 's were'}` : 'Contracts were';
+  return { inUse: true, templateId: k, error: `${who} created from “${name}” — ${then}` };
+}
+/* EVERY TEMPLATE DELETE IS ON THE TRAIL (owner, 8 Dec 2026: "yes" to "add a line to the history each time one is
+   deleted"): who, when, which, and from which list — read by trailRows, behind the same stream wall as a contract's
+   lines (a private stream's template is its named people's) */
+db.exec(`CREATE TABLE IF NOT EXISTS template_deletes (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL,
+  by_id TEXT, by_name TEXT, kind TEXT NOT NULL, template_id TEXT, name TEXT, folder TEXT)`);
+const TPL_DELETE_KINDS = { library: 'a company standard', list: 'a drafting template', theirs: 'the other side\'s paper' };
+const tplDeleteLog = (u, kind, t) => db.prepare('INSERT INTO template_deletes (at, by_id, by_name, kind, template_id, name, folder) VALUES (?,?,?,?,?,?,?)')
+  .run(now(), (u && u.id) || null, (u && u.name) || '', kind, String((t && t.id) || ''), String((t && t.name) || '').slice(0, 200), (t && t.folder) || null);
 
 function tplNewVersion(templateId, versionNumber) {
   const v = { id: 'tv_' + rid(8), template_id: templateId, version_number: versionNumber };
@@ -36471,12 +36507,9 @@ app.put('/api/templates/:id/skipped', auth, paperMaker, passwordCurrent, (req, r
 app.delete('/api/templates/:id', auth, paperMaker, passwordCurrent, (req, res) => {
   const t = tplGet(req.params.id);
   if (!t || !tplStreamOpenTo(t, req.user)) return res.status(404).json({ error: 'Template not found' });
-  const used = tplUsage(t.id);
   // Never hard-delete a template that has spawned contracts — those contracts
   // permanently cite it. Archive keeps the audit trail intact.
-  if (used > 0) return res.status(409).json({
-    error: `${used} contract${used === 1 ? ' was' : 's were'} created from “${t.name}” — it can be archived, never deleted`,
-  });
+  { const no = tplInUseRefusal(t.id, t.name, req.user, 'it can be archived, never deleted'); if (no) return res.status(409).json(no); }
   txn(() => {
     for (const v of tplVersionsOf(t.id)) {
       db.prepare('DELETE FROM template_blocks WHERE template_version_id=?').run(v.id);
@@ -36484,6 +36517,7 @@ app.delete('/api/templates/:id', auth, paperMaker, passwordCurrent, (req, res) =
     }
     db.prepare('DELETE FROM template_versions WHERE template_id=?').run(t.id);
     db.prepare('DELETE FROM templates WHERE id=?').run(t.id);
+    tplDeleteLog(req.user, 'library', t);
   });
   res.json({ ok: true });
 });

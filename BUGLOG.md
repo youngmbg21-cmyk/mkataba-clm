@@ -24842,3 +24842,10 @@ Fixed (8 Dec 2026, Rule 16 follow-up after GitHub's checks on #1231): the watchd
 
 - Fixed (8 Dec 2026, PR 1233 follow-up): the new "May I take a copy?" check (POST /api/export/check) lacked the "own password set" guard every signed-in write route carries, and its two Brain parts had no words in either book; GitHub's node suite caught both (f1341 R28-2, f400 5b). Guard added; labels added in English and Swedish.
 - Investigating (8 Dec 2026): browser check 6 unsteady. Two faults recur, not tied to any one change: (1) four-decisions Q2 — the Send page opens, then leaves #modal-root by itself before any press (3 Dec twice, 8 Dec); (2) jambo-speaks-first 1b — the arrival read ends, yet his first words wait for a refresh (8 Dec). Evidence recorders added to both checks (records only; they print what removed or moved the page, and what each of firstReadDue's conditions read) so GitHub's next red names the cause. Fix to follow once proved.
+
+## 8 Dec 2026 — template delete audit, and the owner's three yeses
+- Fixed: the drafting-template list deleted a template that contracts were made from; it is now refused on the server (409), as the template page already was, through one check both routes ask (tplInUseRefusal).
+- Fixed: a contract naming its template only in its record (an older row, template_id empty) did not stop the template being deleted; the check now reads the record's own names too.
+- Fixed: a template delete left no record; every delete, from either list, is now a trail line (who, when, which), behind the stream wall (template_deletes, trailRows).
+- Fixed: the "Template … deleted" message was a bare toast and printed nothing, and it was said before the server answered; it is now said only once the server took it, and a used template is refused before the question.
+- Fixed: the refusal no longer tells someone outside a private stream how many of its contracts came from a template.
