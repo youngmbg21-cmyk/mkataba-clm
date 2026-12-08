@@ -246,6 +246,15 @@ describe('LIBRARY — DELETE /api/templates/:id (company standards)', () => {
       assert.equal(g.templateForm.versionNumber, 1);
       assert.equal((await W.admin.raw('/api/templates/' + t.id, { method: 'PATCH', body: { status: 'restore' } })).status, 200);
       assert.deepEqual((await W.admin.json('/api/contracts/' + ids.draft))._tpl, { kind: 'library', state: 'live', now: 1 });
+      // filed in a private stream the reader is not named in: told only that it is not one they can open — no version
+      const pat = (await W.admin.json('/api/users', { method: 'POST', body: { name: 'Pat Named', email: 'pat@example.co.ke', role: 'legal', password: 'temporary-pass-1' } })).user;
+      assert.equal((await W.admin.raw('/api/templates/' + t.id, { method: 'PATCH', body: { folder: H.FOLDER_B } })).status, 200);
+      assert.equal((await W.admin.raw('/api/private-streams/' + H.FOLDER_B, { method: 'PUT', body: { on: true, ids: [pat.id] } })).status, 200);
+      assert.deepEqual((await W.admin.json('/api/contracts/' + ids.draft))._tpl, { kind: 'library', state: 'hidden' });
+      assert.equal((await W.admin.raw('/api/private-streams/' + H.FOLDER_B, { method: 'PUT', body: { on: false } })).status, 200);
+      assert.equal((await W.admin.raw('/api/templates/' + t.id, { method: 'PATCH', body: { folder: H.FOLDER_A } })).status, 200);
+      assert.deepEqual((await W.admin.json('/api/contracts/' + ids.draft))._tpl, { kind: 'library', state: 'live', now: 1 });
+      assert.ok(read('server/server.js').includes("if (!tplVisibleTo(t, u)) return { kind: 'library', state: 'hidden' };"), 'a draft a non-manager may not open is hidden too');
       assert.equal((await W.admin.raw('/api/templates/' + t.id, { method: 'PATCH', body: { status: 'archived' } })).status, 200);
     });
 

@@ -36315,7 +36315,8 @@ function srvTplOriginOf(c, u) {
   if (lib) {
     const t = db.prepare('SELECT id, name, status, folder FROM templates WHERE id=?').get(String(lib));
     if (!t) return { kind: 'library', state: 'deleted' };
-    if (!tplStreamOpenTo(t, u)) return { kind: 'library', state: 'hidden' };
+    /* the library's own wall (tplVisibleTo): a private stream, or a draft a non-manager may not open */
+    if (!tplVisibleTo(t, u)) return { kind: 'library', state: 'hidden' };
     const pub = tplPublishedVersion(t.id);
     return { kind: 'library', state: t.status === 'archived' ? 'archived' : 'live', now: pub ? Number(pub.version_number) || null : null };
   }
