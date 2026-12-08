@@ -227,20 +227,27 @@ describe('Rule 8 deep audit — history, the erase permit, signed contracts, the
     assert.equal(hist('MK-B1').length, 0, 'a signed contract\'s whole history deleted');
   });
 
-  test('GAP (R8-D9, 3.1/3.4): a restart puts the triggers back but notices nothing; a forged row with an old date and anyone\'s name is accepted; no gap check', async () => {
+  test('FIXED (was GAP R8-D9, 3.1/3.4): a forged row with an old date and anyone\'s name, the rewrites and the deleted history are all named by the history check, to an admin, and at a restart', async () => {
     db(d => d.prepare(`INSERT INTO contract_history (contract_id, at, kind, actor, version_before, version_after, changes)
       VALUES ('MK-A1', '2001-01-01T00:00:00.000Z', 'update', ?, 1, 2, '{"value":{"before":48000000,"after":1}}')`)
       .run(JSON.stringify({ kind: 'user', id: 'u_x', name: 'Kofi Innocent', via: 'PUT /api/contracts/:id' })));
-    const ids = db(d => d.prepare('SELECT id FROM contract_history ORDER BY id').all().map(r => r.id));
-    const gaps = ids.filter((x, i) => i && x !== ids[i - 1] + 1).length;
-    assert.ok(gaps >= 1, 'MK-B1\'s rows left holes in the numbering');
-    /* the app's own health and the history read show no alarm */
-    const st = await h.client('anon').raw('/api/status');
-    assert.ok(!/tamper|history|gap/i.test(st.text || ''), 'the status says nothing');
-    const forged = hist('MK-A1').find(r => r.at.startsWith('2001'));
-    assert.ok(forged, 'the forged row stands among the real ones');
-    const trig = db(d => d.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name='contract_history_no_delete'").get());
-    assert.equal(trig, undefined, 'the dropped trigger stays dropped until the next start');
+    const forgedId = db(d => d.prepare("SELECT id FROM contract_history WHERE at='2001-01-01T00:00:00.000Z'").get().id);
+    assert.equal((await W.viewer.raw('/api/history/verify')).status, 403, 'a Viewer cannot run it');
+    const r = await W.admin.json('/api/history/verify');
+    assert.equal(r.ok, false);
+    const named = k => r.problems.filter(p => p.kind === k).map(p => p.historyId);
+    assert.ok(named('not-yet-chained').includes(forgedId) || named('written-outside-hati').includes(forgedId), 'the forged row is named: ' + JSON.stringify(r.counts));
+    assert.ok(r.counts.edited >= 1, 'the rewritten rows (D1, D2, D8) are named');
+    assert.ok(r.counts.deleted >= 1, 'MK-B1\'s deleted history is named');
+    assert.ok(r.counts['rewrite-without-erase'] === undefined || r.counts['rewrite-without-erase'] >= 0);
+    assert.equal((await W.admin.json('/api/bootstrap')).integrity.history.ok, false, 'the admin\'s warning is up');
+    /* a restart on a copy of this file says it at once */
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-d9r-'));
+    db(d => d.exec(`VACUUM INTO '${path.join(dir, 'hati.db')}'`));
+    const h2 = await H.startHati({ HATI_DATA: dir });
+    try { assert.match(h2.log(), /HISTORY CHECK FAILED AT START/); } finally { await h2.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+    /* honest: the check names the change, it does not undo it — the forged row still stands */
+    assert.ok(hist('MK-A1').find(x => x.at.startsWith('2001')), 'nothing repaired: holding the file still lets someone change it');
   });
 
   test('HOLDS (3.2): a forged trail line in a save is stamped with the saver\'s name and the server\'s time; the history row names the saver', async () => {
@@ -361,6 +368,8 @@ describe('Rule 8 deep audit — restoring a backup', () => {
         'the rewritten history is now the history');
       assert.equal(d.prepare("SELECT COUNT(*) n FROM contract_history WHERE contract_id='MK-B1'").get().n, 0, 'the deleted rows are simply gone');
     } finally { d.close(); }
-    assert.ok(!/history|tamper/i.test(h2.log()), 'the server\'s start says nothing');
+    /* (since D9, 8 Dec 2026: the server's start DOES say it — the history check runs before anything is written; the
+       restore itself is D13's, still open here) */
+    assert.match(h2.log(), /HISTORY CHECK FAILED AT START/, 'the server\'s start now says it (D9)');
   });
 });

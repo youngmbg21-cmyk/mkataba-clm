@@ -474,6 +474,7 @@ function stWireDrawerOnce(){
     const rs=t.closest('[data-st-resend]');
     if(rs){ Promise.resolve(stResendInvite(rs.getAttribute('data-st-resend'), rs)).catch(err => globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (5)', err)); return; }
     /* the People page's door for someone no longer here (E7): one sheet, one route */
+    if(t.closest('[data-st-integrity]')){ stIntegrityOpen().catch(err=>globalThis.hatiQuiet?.('views/settings:integrity', err)); return; }
     if(t.closest('[data-st-erase-other]')){ settingsEraseOther().catch(err=>globalThis.hatiQuiet?.('views/settings:eraseOther', err)); return; }
     if(t.closest('[data-st-needs-all]')){ _stNeedsAll=!_stNeedsAll;
       const host=document.getElementById('st-att'); if(host){ const d=document.createElement('div'); d.innerHTML=stNeedsHtml(); if(d.firstElementChild) host.replaceWith(d.firstElementChild); }
@@ -1378,6 +1379,13 @@ function stNeedsAll(){
   /* (a look change waiting for a second admin is its own row on the Board, the bell and the phone — the bell's look-wait, round 6 — not here) */
   /* contracts past their keeping period, waiting for an admin's yes (piece 10) */
   stKpNeedRows().forEach(r=>out.push(r));
+  /* RULE 8 (deep audit D9/D11, 8 Dec 2026, the owner's "a visible admin warning"): the history check found a change it
+     cannot account for, or the integrity key is missing (nothing can be sealed); and an erase waiting for a second admin */
+  const ig=state.integrity||null;
+  if(ig&&ig.history&&!ig.history.ok){ const n=Object.values(ig.history.counts||{}).reduce((a,b)=>a+b,0);
+    out.push({ key:'integrity', dot:'red', at:ig.history.at||null, text:i18tn('st_need_hist',n,{n}), sub:i18t('st_need_hist_sub'), btn:'data-st-integrity', verb:i18t('st_need_hist_go') }); }
+  if(ig&&ig.keySay) out.push({ key:'intkey', dot:'red', text:i18t('st_need_intkey'), sub:i18t('st_need_intkey_sub'), btn:'data-st-integrity', verb:i18t('st_need_hist_go') });
+  if(ig&&ig.eraseWaiting) out.push({ key:'erasewait', dot:'warn', text:i18tn('st_need_erase_wait',ig.eraseWaiting,{n:ig.eraseWaiting}), sub:i18t('st_need_erase_wait_sub'), btn:'data-st-erase-other', verb:i18t('st_need_answer') });
   const unset=stCapUnset();
   if(unset.length) out.push({ key:'limits', dot:'warn',
     text:i18tn('st_need_limits',unset.length,{n:unset.length,names:stNamesSaid(unset)}), sub:i18t('st_need_limits_sub'),
@@ -6501,6 +6509,20 @@ async function settingsEraseOther(){
     });
   };
   open('',{ email:'', kind:'contact', reason:'request', formerId:'' });
+}
+/* ---- THE HISTORY CHECK, SHOWN TO AN ADMIN (Rule 8 deep audit D9, 8 Dec 2026) ----
+   The server reads the whole history chain again (GET /api/history/verify) and names what it found: a line edited,
+   inserted, deleted, reordered or written outside HaTi, a forged or unkeyed entry. Nothing is repaired: someone holding
+   the database file can always change it; this only makes sure the change is seen. */
+async function stIntegrityOpen(){
+  let r=null;
+  try{ r=await api('history/verify'); }catch(e){ toast((e&&e.message)||i18t('st_hist_failed'),'err'); return; }
+  state.integrity=Object.assign({},state.integrity||{},{ history:{ ok:r.ok, at:r.at, counts:r.counts, keyed:r.keyed, lines:r.lines } });
+  const lines=Object.entries(r.counts||{}).map(([k,n])=>`<li>${esc(i18t('st_hist_k_'+k.replace(/-/g,'_'))||k)}: <b>${Number(n)}</b></li>`).join('');
+  const html=`<p class="lgp-sub">${esc(r.ok?i18t('st_hist_ok',{ n:r.lines }):i18t('st_hist_bad'))}</p>${lines?`<ul class="st-hist-list">${lines}</ul>`:''}`
+    +`${r.keySay?`<p class="lgp-sub">${esc(i18t('st_need_intkey_sub'))}</p>`:''}<p class="lgp-sub">${esc(i18t('st_hist_honest'))}</p>`;
+  lgpOpen({ title:i18t('st_hist_t'), rows:[], html, noCancel:false, cancelLabel:i18t('lgp_close') });
+  try{ renderTeam(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stIntegrityOpen', _); }
 }
 /* ---- HAND OVER THEIR WORK (owner, 1 Dec 2026: "Build the Legora + Stripe way" — the drawing "Two gaps, drawn", gap 2)
    The person's sheet's third act, beside Reset password and Remove (admins, a colleague, never oneself, the server only).
@@ -11678,7 +11700,7 @@ async function loadSessions(){
    the else branch and nobody catches it — the lesson rlPaperFootHtml taught
    this codebase for a year. openMyAccount and openSettingsAt are the two doors
    the shell calls; SET_PANELS and the readers beside it are what the tests read. */
-Object.assign(window,{settingsHandoverOpen,settingsErasePerson,settingsEraseOther,stEraseSaid,stErasePreviewSaid,stEraseConfirm,stEraseWaitingGo,ST_ERASE_REASONS,whRun,whFirstAsk,whHandedOnSay,whMakeViewer,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
+Object.assign(window,{settingsHandoverOpen,settingsErasePerson,settingsEraseOther,stEraseSaid,stErasePreviewSaid,stEraseConfirm,stEraseWaitingGo,stIntegrityOpen,ST_ERASE_REASONS,whRun,whFirstAsk,whHandedOnSay,whMakeViewer,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
   renderPlaybookView,openPlaybookEditor,stdPositionOpen,pbRemoveType,pbResetPlaybook,stdRemoveClause,stdDraftSetOpen,
   renderApprovalRules,openApprovalRuleEditor,renderReviewGatePanel,renderDeskRulePanel,condLabel,loadSessions,
   stRulesRows,stPaintRules,stPaintSignFolders,

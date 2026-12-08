@@ -352,3 +352,142 @@ describe('D3–D7 — the erase takes only the stored person, whole, previewed, 
     assert.ok(!JSON.stringify(rec('MK-FR1')).includes('Fred Former'), 'the record names him nowhere');
   });
 });
+
+/* D9 — THE HISTORY CHAIN: any change to the history made around HaTi is DETECTED and SHOWN to an admin; it cannot be
+   re-made quietly without the key, which is in the host's secret store, not the file. (Holding the file still lets
+   someone change it: these tests prove the change is seen, never that it is stopped.) */
+describe('D9 — the history chain notices every change made around HaTi, and an admin is shown it', () => {
+  let X;
+  const fs = require('node:fs'), os = require('node:os');
+  const verify = c => c.raw('/api/history/verify');
+  const copyTo = () => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-d9-')); X.db(d => d.exec(`VACUUM INTO '${path.join(dir, 'hati.db')}'`)); return dir; };
+  before(async () => {
+    X = await world();
+    /* made through HaTi, not planted: a record planted straight into the file IS a write from outside HaTi */
+    const put = c => X.W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    await put(H.fixtureContract('MK-D9-S', 'D9 Second', 'D9 Co', H.FOLDER_A, 1, 'Under Review'));
+    await put({ ...H.fixtureContract('MK-D9-D', 'D9 Draft', 'D9 Co', H.FOLDER_A, 1, 'Under Review'),
+      participants: [{ id: 'pt-9', name: 'Nina Nine', email: 'nina@nine.example', role: 'cpmain' }] });
+    for (const id of ['MK-D9-S', 'MK-D9-S']) assert.equal((await X.save(X.W.admin, id, c => { c.lastAction = 'step ' + rid(); })).status, 200);
+  });
+  after(async () => { await X.h.stop(); });
+
+  test('who must not: the check is for admins; signed out, a removed admin, a Viewer and an Editor are refused, and see no warning', async () => {
+    const { W } = X;
+    assert.equal((await verify(W.anon)).status, 401); assert.equal((await verify(W.gone)).status, 401);
+    assert.equal((await verify(W.viewer)).status, 403); assert.equal((await verify(W.unrestricted)).status, 403);
+    for (const c of [W.viewer, W.unrestricted]) assert.equal((await c.json('/api/bootstrap')).integrity, undefined);
+    assert.ok((await W.admin.json('/api/bootstrap')).integrity.history, 'the admin is told');
+  });
+
+  test('a clean history: every line chained, keyed, in order; HaTi\'s own writes and a lawful erase keep it clean', async () => {
+    const { W, save, db } = X;
+    let r = await verify(W.admin);
+    assert.equal(r.status, 200); assert.equal(r.json.ok, true, JSON.stringify(r.json.problems)); assert.equal(r.json.keyed, true);
+    assert.ok(r.json.lines > 0); assert.equal(r.json.entries, r.json.lines);
+    assert.equal((await save(W.admin, 'MK-D9-D', c => { c.lastAction = 'touched'; })).status, 200);
+    const p = await W.admin.json('/api/people/erase/preview', { method: 'POST', body: { email: 'nina@nine.example', kind: 'contact', reason: 'request' } });
+    assert.equal((await W.admin.raw('/api/people/erase', { method: 'POST', body: { previewId: p.previewId, confirm: p.confirm } })).status, 200);
+    assert.ok(db(d => d.prepare("SELECT COUNT(*) n FROM history_chain WHERE kind='redaction'").get().n) >= 1, 'the erase\'s rewrites are chained by HaTi');
+    r = await verify(W.admin);
+    assert.equal(r.json.ok, true, JSON.stringify(r.json.problems));
+    assert.ok(db(d => d.prepare("SELECT COUNT(*) n FROM history_chain WHERE kind='row' AND keyed=1").get().n) >= 1);
+  });
+
+  test('with the file: a line edited, deleted or added in between, a write from another connection, a removed or re-made entry — each is named', async () => {
+    const { W, save, db } = X;
+    const ids = db(d => d.prepare("SELECT id FROM contract_history WHERE contract_id='MK-D9-S' ORDER BY id").all().map(r => r.id));
+    db(d => {
+      d.exec('DROP TRIGGER contract_history_no_update'); d.exec('DROP TRIGGER contract_history_no_delete');
+      d.prepare("UPDATE contract_history SET changes='{\"forged\":1}' WHERE id=?").run(ids[0]);          /* edited */
+    });
+    let r = (await verify(W.admin)).json;
+    assert.equal(r.ok, false); assert.equal(r.counts.edited, 1);
+    db(d => d.prepare("DELETE FROM contract_history WHERE contract_id='MK-D8-NONE' OR id=?").run(ids[ids.length - 1]));
+    r = (await verify(W.admin)).json;
+    assert.equal(r.counts.deleted, 1, JSON.stringify(r.counts));
+    /* a write straight into contracts from another connection, then HaTi's next write: chained as foreign, and said */
+    db(d => d.prepare("UPDATE contracts SET version=version+1, json=json_set(json, '$.lastAction', 'outside') WHERE id='MK-D9-S'").run());
+    assert.equal((await save(W.admin, 'MK-D9-D', c => { c.lastAction = 'again'; })).status, 200);
+    r = (await verify(W.admin)).json;
+    assert.equal(r.counts['written-outside-hati'], 1, JSON.stringify(r.counts));
+    /* a line slipped in between, with an old id that was deleted */
+    db(d => d.prepare(`INSERT INTO contract_history (id, contract_id, at, kind, actor, version_before, version_after, changes)
+      VALUES (?, 'MK-D9-S', '2001-01-01T00:00:00.000Z', 'update', NULL, 1, 2, '{}')`).run(ids[ids.length - 1]));
+    r = (await verify(W.admin)).json;
+    assert.ok(r.counts.inserted >= 1 || r.counts.edited >= 2, JSON.stringify(r.counts));
+    const editedBefore = r.counts.edited || 0;
+    /* the chain re-made without the key: the edited line's entry "repaired" with a plain fingerprint */
+    db(d => {
+      d.exec('DROP TRIGGER history_chain_no_update'); d.exec('DROP TRIGGER history_chain_no_delete');
+      const row = d.prepare('SELECT * FROM contract_history WHERE id=?').get(ids[0]);
+      const content = crypto.createHash('sha256').update(JSON.stringify([row.id, row.contract_id, row.at, row.kind, row.actor, row.version_before, row.version_after, row.changes, row.columns])).digest('hex');
+      const e = d.prepare('SELECT * FROM history_chain WHERE history_id=? ORDER BY seq').get(ids[0]);
+      const plain = crypto.createHash('sha256').update(JSON.stringify([e.seq, e.kind, e.history_id, content, e.prev_hash])).digest('hex');
+      d.prepare('UPDATE history_chain SET content_hash=?, row_hash=?, keyed=0 WHERE seq=?').run(content, plain, e.seq);
+    });
+    r = (await verify(W.admin)).json;
+    assert.equal(r.counts.edited || 0, editedBefore - 1, 'the edit itself now "matches"…');
+    assert.ok(r.counts['unkeyed-after-keyed'] >= 1, '…but the re-made entry has no key, and that is named: ' + JSON.stringify(r.counts));
+    db(d => {
+      const f = d.prepare('SELECT * FROM history_chain ORDER BY seq DESC LIMIT 1').get();
+      d.prepare('UPDATE history_chain SET row_hash=? WHERE seq=?').run('0'.repeat(64), f.seq);                 /* a guessed fingerprint */
+      d.prepare('DELETE FROM history_chain WHERE seq=?').run(f.seq - 1);                                        /* an entry removed */
+    });
+    r = (await verify(W.admin)).json;
+    assert.ok(r.counts['forged-entry'] >= 1, 'a guessed fingerprint is named: ' + JSON.stringify(r.counts));
+    assert.ok(r.counts.gap >= 1, 'a removed entry leaves a gap that is named');
+    const boot = await W.admin.json('/api/bootstrap');
+    assert.equal(boot.integrity.history.ok, false, 'the admin\'s warning is up');
+  });
+
+  test('at the start: a copy of the tampered file is checked before anything is written, said loudly, shown to admins; nothing repaired', async () => {
+    const dir = copyTo();
+    const h2 = await H.startHati({ HATI_DATA: dir });
+    try {
+      assert.match(h2.log(), /HISTORY CHECK FAILED AT START/);
+      const a = h2.client('a2');
+      await a.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } });
+      const boot = await a.json('/api/bootstrap');
+      assert.equal(boot.integrity.history.ok, false, 'the admin is shown it at once');
+      assert.ok(Object.keys(boot.integrity.history.counts).length > 0);
+      const d = new sqlite.DatabaseSync(path.join(dir, 'hati.db'));
+      try { assert.ok(d.prepare("SELECT 1 FROM contract_history WHERE at='2001-01-01T00:00:00.000Z'").get(), 'nothing repaired, nothing deleted'); } finally { d.close(); }
+    } finally { await h2.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  test('without the key: said at the start and to admins, the chain marked unkeyed; with the key back, its plain entries are not taken as keyed', async () => {
+    const h3 = await H.startHati({ HATI_INTEGRITY_KEY: '' });
+    try {
+      assert.match(h3.log(), /INTEGRITY KEY MISSING/);
+      const W3 = await H.seedWorkspace(h3, { approvalRules: [] });
+      const boot = await W3.admin.json('/api/bootstrap');
+      assert.match(boot.integrity.keySay, /HATI_INTEGRITY_KEY is not set/);
+      const r = await W3.admin.json('/api/history/verify');
+      assert.equal(r.keyed, false); assert.ok(r.unkeyedEntries > 0);
+    } finally { await h3.stop(); }
+    const h4 = await H.startHati({ HATI_INTEGRITY_KEY: 'short' });
+    try { assert.match(h4.log(), /shorter than 32 characters/); } finally { await h4.stop(); }
+  });
+
+  test('THE UPGRADE: an existing database with no chain is chained at its first start; no contract changes but the new table', async () => {
+    const dir = copyTo();
+    const f = path.join(dir, 'hati.db');
+    let before;
+    { const d = new sqlite.DatabaseSync(f);
+      try {
+        d.exec('DROP TRIGGER IF EXISTS history_chain_no_update; DROP TRIGGER IF EXISTS history_chain_no_delete; DROP TABLE history_chain');
+        before = d.prepare('SELECT id, json, version, seq FROM contracts ORDER BY id').all();
+      } finally { d.close(); } }
+    const h5 = await H.startHati({ HATI_DATA: dir });
+    try {
+      const d = new sqlite.DatabaseSync(f);
+      try {
+        assert.deepEqual(d.prepare('SELECT id, json, version, seq FROM contracts ORDER BY id').all(), before, 'every contract byte for byte as it was');
+        const n = d.prepare('SELECT COUNT(*) n FROM contract_history').get().n;
+        assert.equal(d.prepare("SELECT COUNT(*) n FROM history_chain WHERE kind='backfill'").get().n, n, 'every line chained once, as backfill');
+      } finally { d.close(); }
+      assert.doesNotMatch(h5.log(), /HISTORY CHECK FAILED AT START/, 'a freshly chained history is clean');
+    } finally { await h5.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+});

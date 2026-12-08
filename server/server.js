@@ -564,6 +564,120 @@ txn0(() => {
       json_object('record', json_object('before', CASE WHEN json_valid(old.json) THEN json(old.json) ELSE old.json END, 'after', NULL)));
   END`);
 });
+/* ---- THE HISTORY CHAIN (Rule 8 deep audit D9, 8 Dec 2026) ----
+   HONEST ABOUT WHAT IT DOES: anyone who can open the database file can always change it. The chain does not stop that;
+   it makes a change DETECTED, SHOWN to an admin, and impossible to re-seal quietly. Every history line
+   (contract_history) gets one entry in history_chain, in order: its running number (seq, 1, 2, 3… — a gap is seen), a
+   fingerprint of the line's whole content, the previous entry's fingerprint, and its own fingerprint over all of these,
+   made with HATI_INTEGRITY_KEY (HMAC-SHA-256). The key lives only in the host's secret store (Render's environment),
+   never in the database nor on its disk: someone holding the file alone cannot make a fingerprint HaTi accepts, so an
+   edited, inserted, deleted or reordered line, or a re-made chain, shows. A lawful erasure's rewrite of a line is itself
+   an entry ('redaction'), made by HaTi with the key, so it is told apart from tampering. A line HaTi did not write
+   itself (another connection, or while HaTi was stopped) is chained as 'foreign' and reported, never blessed.
+   Without the key the chain is still made, with a plain fingerprint, and every check says it is UNKEYED: then anyone
+   with the file could re-make it. A plain entry after a keyed one is reported as tampering. */
+const INTEGRITY_MIN_CHARS = 32;
+const INTEGRITY_KEY = (() => { const k = String(process.env.HATI_INTEGRITY_KEY || '').trim(); return k.length >= INTEGRITY_MIN_CHARS ? k : ''; })();
+const INTEGRITY_KEY_SAY = INTEGRITY_KEY ? '' : (String(process.env.HATI_INTEGRITY_KEY || '').trim()
+  ? `HATI_INTEGRITY_KEY is shorter than ${INTEGRITY_MIN_CHARS} characters, so HaTi does not use it`
+  : 'HATI_INTEGRITY_KEY is not set in the host\'s secret store');
+if (!INTEGRITY_KEY) console.error(`[HaTi] INTEGRITY KEY MISSING: ${INTEGRITY_KEY_SAY}. The history chain is made unkeyed (anyone with the database file could re-make it) and NO contract can be sealed until it is set (make one with: openssl rand -hex 32).`);
+const integSha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
+const integMac = s => crypto.createHmac('sha256', INTEGRITY_KEY).update(String(s), 'utf8').digest('hex');
+db.exec(`
+  CREATE TABLE IF NOT EXISTS history_chain (seq INTEGER PRIMARY KEY, kind TEXT NOT NULL, history_id INTEGER NOT NULL,
+    content_hash TEXT NOT NULL, prev_hash TEXT NOT NULL, row_hash TEXT NOT NULL, keyed INTEGER NOT NULL, at TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_history_chain_hid ON history_chain (history_id, seq);
+`);
+txn0(() => {
+  for (const t of ['history_chain_no_update', 'history_chain_no_delete']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+  db.exec(`CREATE TRIGGER history_chain_no_update BEFORE UPDATE ON history_chain BEGIN SELECT RAISE(ABORT, 'history_chain is add-only'); END`);
+  db.exec(`CREATE TRIGGER history_chain_no_delete BEFORE DELETE ON history_chain BEGIN SELECT RAISE(ABORT, 'history_chain is add-only'); END`);
+});
+const HC_KINDS = ['row', 'backfill', 'foreign', 'redaction'];
+/* the fingerprint of one history line: every column, in one fixed order */
+const histContentHash = r => integSha(JSON.stringify([r.id, r.contract_id, r.at, r.kind, r.actor, r.version_before, r.version_after, r.changes, r.columns]));
+const hcEntryHash = (e, keyed) => (keyed ? integMac : integSha)(JSON.stringify([e.seq, e.kind, e.history_id, e.content_hash, e.prev_hash]));
+const _hc = {};
+const hcSt = (k, sql) => _hc[k] || (_hc[k] = db.prepare(sql));
+function hcAppend(kind, historyId, contentHash) {
+  const last = hcSt('last', 'SELECT seq, row_hash FROM history_chain ORDER BY seq DESC LIMIT 1').get();
+  const e = { seq: last ? last.seq + 1 : 1, kind, history_id: historyId, content_hash: contentHash, prev_hash: last ? last.row_hash : 'GENESIS' };
+  hcSt('ins', 'INSERT INTO history_chain (seq, kind, history_id, content_hash, prev_hash, row_hash, keyed, at) VALUES (?,?,?,?,?,?,?,?)')
+    .run(e.seq, kind, historyId, contentHash, e.prev_hash, hcEntryHash(e, !!INTEGRITY_KEY), INTEGRITY_KEY ? 1 : 0, new Date().toISOString());
+}
+const hcLastRowId = () => (hcSt('lastrow', "SELECT MAX(history_id) m FROM history_chain WHERE kind IN ('row','backfill','foreign')").get() || {}).m || 0;
+const histMaxId = () => (hcSt('maxh', 'SELECT MAX(id) m FROM contract_history').get() || {}).m || 0;
+/* chain every line after the last one chained: those above `ownAbove` are this write's own, the rest were written by
+   someone else since HaTi's last write ('foreign') */
+function hcCatchUp(ownAbove, kindOwn) {
+  const from = hcLastRowId();
+  for (const r of hcSt('after', 'SELECT * FROM contract_history WHERE id > ? ORDER BY id').all(from))
+    hcAppend(r.id > ownAbove ? kindOwn : 'foreign', r.id, histContentHash(r));
+}
+/* a lawful erasure's rewrites, each chained with the line's new content (called inside the erase's transaction) */
+function hcRedactions(eraseId) {
+  for (const x of hcSt('red', 'SELECT DISTINCT history_id FROM history_redactions WHERE erase_id=? ORDER BY history_id').all(String(eraseId))) {
+    const r = hcSt('one', 'SELECT * FROM contract_history WHERE id=?').get(x.history_id);
+    if (r) hcAppend('redaction', r.id, histContentHash(r));
+  }
+}
+/* THE CHECK: read the whole chain and every history line; every problem named, none fixed */
+function historyChainVerify() {
+  const problems = [];
+  const say = (kind, o) => { if (problems.length < 200) problems.push({ kind, ...o }); counts[kind] = (counts[kind] || 0) + 1; };
+  const counts = {};
+  let prev = 'GENESIS', expect = 1, lastRowHid = 0, sawKeyed = false, unkeyed = 0, lines = 0;
+  const latest = new Map();
+  for (const e of db.prepare('SELECT * FROM history_chain ORDER BY seq').iterate()) {
+    if (e.seq !== expect) say(e.seq > expect ? 'gap' : 'reordered', { seq: e.seq, expected: expect });
+    expect = e.seq + 1;
+    if (e.prev_hash !== prev) say('broken-link', { seq: e.seq });
+    if (!HC_KINDS.includes(e.kind)) say('unknown-entry', { seq: e.seq });
+    if (e.keyed) {
+      sawKeyed = true;
+      if (!INTEGRITY_KEY) say('cannot-check', { seq: e.seq });
+      else if (hcEntryHash(e, true) !== e.row_hash) say('forged-entry', { seq: e.seq, historyId: e.history_id });
+    } else {
+      unkeyed++;
+      if (sawKeyed) say('unkeyed-after-keyed', { seq: e.seq, historyId: e.history_id });
+      else if (hcEntryHash(e, false) !== e.row_hash) say('forged-entry', { seq: e.seq, historyId: e.history_id });
+    }
+    if (e.kind !== 'redaction') {
+      if (e.history_id <= lastRowHid) say('reordered', { seq: e.seq, historyId: e.history_id });
+      lastRowHid = Math.max(lastRowHid, e.history_id);
+      if (latest.has(e.history_id)) say('chained-twice', { seq: e.seq, historyId: e.history_id });
+    } else if (!latest.has(e.history_id)) say('redaction-of-unknown-line', { seq: e.seq, historyId: e.history_id });
+    else if (!db.prepare('SELECT 1 FROM history_redactions WHERE history_id=? LIMIT 1').get(e.history_id)) say('rewrite-without-erase', { seq: e.seq, historyId: e.history_id });
+    if (e.kind === 'foreign') say('written-outside-hati', { seq: e.seq, historyId: e.history_id });
+    latest.set(e.history_id, e.content_hash);
+    prev = e.row_hash;
+  }
+  const seen = new Set();
+  for (const r of db.prepare('SELECT * FROM contract_history ORDER BY id').iterate()) {
+    lines++; seen.add(r.id);
+    const want = latest.get(r.id);
+    if (want === undefined) say(r.id <= lastRowHid ? 'inserted' : 'not-yet-chained', { historyId: r.id, contractId: r.contract_id });
+    else if (want !== histContentHash(r)) say('edited', { historyId: r.id, contractId: r.contract_id });
+  }
+  for (const hid of latest.keys()) if (!seen.has(hid)) say('deleted', { historyId: hid });
+  return { ok: problems.length === 0, at: new Date().toISOString(), keyed: !!INTEGRITY_KEY, keySay: INTEGRITY_KEY_SAY || null,
+    lines, entries: expect - 1, unkeyedEntries: unkeyed, counts, problems };
+}
+/* THE START: an older database's lines are chained once ('backfill': HaTi vouches only that they were there when the
+   chain began); then the whole chain is checked BEFORE anything is written, and what was written while HaTi was stopped
+   is chained as foreign — so it is reported now and on every later check */
+let historyIntegrity = null;
+{
+  const empty = !db.prepare('SELECT 1 FROM history_chain LIMIT 1').get();
+  if (empty) txn0(() => hcCatchUp(0, 'backfill'));
+  historyIntegrity = historyChainVerify();
+  if (!historyIntegrity.ok) {
+    const c = Object.entries(historyIntegrity.counts).map(([k, n]) => `${n} ${k}`).join(', ');
+    console.error(`[HaTi] HISTORY CHECK FAILED AT START: ${c}. Admins are shown this on Settings and the Board. Nothing was repaired.`);
+  }
+  txn0(() => hcCatchUp(histMaxId(), 'row'));
+}
 /* BEGIN IMMEDIATE (security round 2, Rule 15): the heavy-work thread (server/heavy.js) writes to this database through
    its own connection, so a transaction that read first and wrote after could find the file changed under it and fail
    at once (SQLite's BUSY_SNAPSHOT, which no busy wait helps). Taking the write lock at the start makes it wait its
@@ -613,7 +727,11 @@ function histWrite(fn) {
   try {
     if (!own) prev = (_histActorGet.get() || {}).actor || null;
     _histActorSet.run(JSON.stringify(histActorNow()));
+    const hiBefore = histMaxId();
     out = fn();
+    /* D9: the lines this write made are chained in the same transaction; any line someone else wrote since HaTi's
+       last write is chained as foreign, and reported */
+    hcCatchUp(hiBefore, 'row');
   } catch (e) { err = e; }
   try { if (prev == null) _histActorClear.run(); else _histActorSet.run(prev); }
   catch (e) { srvFailLog('clearing who was writing a contract (the history\'s writer)', e); if (!err) err = e; }
@@ -6632,6 +6750,7 @@ app.get('/api/bootstrap', auth, (req, res) => {
     keeping: req.user.role === 'admin' ? kpSummary(req.user) : undefined,
     /* the day each clash in who may do what was first seen: an admin's */
     clashSeen: req.user.role === 'admin' ? clashSeenBook() : undefined,
+    integrity: req.user.role === 'admin' ? integrityBook(req.user) : undefined,
     /* Whether this workspace can send email at all. The server has always known
        it and reported it on individual screens — creating a share, opening a
        link, requesting a signing code — which meant the answer only ever
@@ -25683,6 +25802,8 @@ function srvErasePerson(who, by) {
   }
   db.prepare('DELETE FROM history_permit').run();
   _histActorClear.run();
+  /* D9: each line the erasure rewrote is chained again with its new content, by HaTi, with the key */
+  hcRedactions(who.eraseId);
   /* 4. THE ONE SEARCH IS A READING: emptied and read again whole at its next use, so no old passage keeps them */
   if (hsOk) { hsDrop('1=1'); db.prepare("DELETE FROM settings WHERE key='hsBuilt'").run(); }
   out.plan.sort();
@@ -25862,6 +25983,19 @@ app.post('/api/people/erase', auth, admin, (req, res) => {
   const r = eraseRun(rq, req.user, null);
   res.status(r.status).json(r.body);
 });
+/* D9 · THE HISTORY CHECK ON DEMAND (admins): the whole chain read again now; what it finds is kept for the warning. And
+   every six hours by itself, so a change made while HaTi runs is found without a restart. */
+function historyCheckNow() {
+  historyIntegrity = historyChainVerify();
+  if (!historyIntegrity.ok) console.error(`[HaTi] HISTORY CHECK FAILED: ${Object.entries(historyIntegrity.counts).map(([k, n]) => `${n} ${k}`).join(', ')}`);
+  return historyIntegrity;
+}
+setInterval(() => { try { historyCheckNow(); } catch (e) { srvFailLog('the six-hourly history check', e); } }, 6 * 3600 * 1000).unref();
+app.get('/api/history/verify', auth, admin, (req, res) => { res.json(historyCheckNow()); });
+/* what an admin is warned of: the history check's last answer, and the key it could not use */
+const integrityBook = me => ({ history: historyIntegrity ? { ok: historyIntegrity.ok, at: historyIntegrity.at, counts: historyIntegrity.counts,
+  keyed: historyIntegrity.keyed, lines: historyIntegrity.lines } : null, keySay: INTEGRITY_KEY_SAY || null,
+  eraseWaiting: (db.prepare("SELECT COUNT(*) n FROM erase_requests WHERE status='waiting' AND by_id<>?").get(String(me.id)) || {}).n || 0 });
 /* the former members an admin may choose from (names and ids HaTi's own records hold; never typed) */
 app.get('/api/people/erase/former', auth, admin, (req, res) => {
   res.json({ former: eraseFormerList().map(f => ({ id: f.id, name: f.names[0] || f.emails[0] || f.id })) });
