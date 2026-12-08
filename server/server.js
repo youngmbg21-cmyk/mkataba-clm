@@ -25768,7 +25768,11 @@ const ERASE_KEEP_ANYWHERE = new Set(['body', 'redlineText', 'bodyHtml', 'html', 
   'execution', 'signedCopy', 'signatures', 'hash', 'sealVersion', 'signSpots',
   /* D5: the deal's facts, at any depth — money, every date, who the parties are */
   'value', 'amount', 'price', 'total', 'fee', 'currency', 'valueType', 'expiry', 'effDate', 'startDate', 'endDate', 'due', 'dueDate',
-  'date', 'at', 'on', 'renewalDate', 'noticeDate', 'counterparty', 'party', 'parties', 'template', 'metadata']);
+  'date', 'at', 'on', 'renewalDate', 'noticeDate', 'counterparty']);
+/* WHO THE PARTIES ARE IS KEPT, THEIR CONTACTS' DETAILS ARE NOT (fresh review of D5): inside these, every name stays (a
+   party's name, a template's, a field's) and every deal fact stays (the keys above); only a whole email address or phone
+   number of the person goes — c.parties[i].email is a contact's address, not who the party is */
+const ERASE_NAMES_KEPT_IN = new Set(['party', 'parties', 'template', 'metadata']);
 /* a contract record's own top-level facts that are never a person's: its title and number */
 const ERASE_KEEP_ROOT = new Set(['name', 'id', 'contractNo', 'folder', 'status', 'parentId', 'relation']);
 /* the fields a negotiation change's fingerprint is computed over (negoHashInput): kept on any object that carries a chain */
@@ -25812,6 +25816,15 @@ function eraseScrubber(who) {
   const isEmail = v => emails.includes(eraseFold(v));
   const isPhone = v => erasePhoneLike(v) && phones.some(p => eraseDigits(p) === eraseDigits(v));
   const isName = v => names.some(n => eraseFold(n) === eraseFold(v));
+  /* only the person's address and phone, never a name (inside ERASE_NAMES_KEPT_IN) */
+  const contact = (v, cats = new Set()) => {
+    if (isEmail(v)) { cats.add('email'); return who.ph.email; }
+    if (isPhone(v)) { cats.add('phone'); return ''; }
+    let t = String(v);
+    for (const re of emailRes) { const u = t.replace(re, who.ph.email); if (u !== t) { cats.add('email'); t = u; } }
+    for (const re of phoneRes) { const u = t.replace(re, ''); if (u !== t) { cats.add('phone'); t = u; } }
+    return t;
+  };
   const text = (s, cats) => {
     let t = String(s);
     for (const re of emailRes) { const u = t.replace(re, who.ph.email); if (u !== t) { cats.add('email'); t = u; } }
@@ -25828,7 +25841,7 @@ function eraseScrubber(who) {
   /* a quick test before a row or a record is walked at all */
   const needles = emails.concat(names.map(eraseFold)).concat(phones);
   const touches = s => { const t = String(s || '').toLowerCase(); return needles.some(n => n && t.includes(String(n).toLowerCase())); };
-  return { isEmail, value, touches, needles };
+  return { isEmail, value, contact, touches, needles };
 }
 /* Walk one stored JSON value, scrubbing every string outside the kept keys; every change goes to `log` (its path and the
    kinds of detail), and every object changed below the root carries the erase record's id (`erased`).
@@ -25836,11 +25849,12 @@ function eraseScrubber(who) {
    `isRecord` says the top level is a contract record (its title and number are kept). */
 function eraseWalk(x, S, who, rootKeep, log, base, isRecord) {
   let n = 0;
-  const go = (node, isRoot, at) => {
+  const go = (node, isRoot, at, namesKept) => {
+    const scrub = namesKept ? S.contact : S.value;
     if (Array.isArray(node)) {
       for (let i = 0; i < node.length; i++) {
-        if (typeof node[i] === 'string' && node[i]) { const cats = new Set(); const w = S.value(node[i], cats); if (w !== node[i]) { node[i] = w; n++; log(at + '.' + i, cats); } }
-        else if (node[i] && typeof node[i] === 'object') go(node[i], false, at + '.' + i);
+        if (typeof node[i] === 'string' && node[i]) { const cats = new Set(); const w = scrub(node[i], cats); if (w !== node[i]) { node[i] = w; n++; log(at + '.' + i, cats); } }
+        else if (node[i] && typeof node[i] === 'object') go(node[i], false, at + '.' + i, namesKept);
       }
       return;
     }
@@ -25854,17 +25868,21 @@ function eraseWalk(x, S, who, rootKeep, log, base, isRecord) {
     const theirs = ERASE_PAIRS.some(([ek]) => typeof node[ek] === 'string' && S.isEmail(node[ek]))
       || (who.memberId && ERASE_ID_KEYS.some(k => node[k] != null && String(node[k]) === who.memberId));
     if (theirs) {
-      for (const [, nk] of ERASE_PAIRS) if (!kept(nk) && typeof node[nk] === 'string' && node[nk] && node[nk] !== who.ph.name && !who.keptNames.has(eraseFold(node[nk])))
+      if (!namesKept) for (const [, nk] of ERASE_PAIRS) if (!kept(nk) && typeof node[nk] === 'string' && node[nk] && node[nk] !== who.ph.name && !who.keptNames.has(eraseFold(node[nk])))
         set(nk, who.ph.name, new Set(['name']));
       if (who.memberId && ERASE_ID_KEYS.some(k => node[k] != null && String(node[k]) === who.memberId))
-        for (const nk of ERASE_ID_NAMED) if (!kept(nk) && typeof node[nk] === 'string' && node[nk] && !(nk !== 'email' && who.keptNames.has(eraseFold(node[nk])))) { const w = nk === 'email' ? who.ph.email : who.ph.name; if (node[nk] !== w) set(nk, w, new Set([nk === 'email' ? 'email' : 'name'])); }
+        for (const nk of ERASE_ID_NAMED) if (!kept(nk) && typeof node[nk] === 'string' && node[nk] && !(nk !== 'email' && (namesKept || who.keptNames.has(eraseFold(node[nk]))))) { const w = nk === 'email' ? who.ph.email : who.ph.name; if (node[nk] !== w) set(nk, w, new Set([nk === 'email' ? 'email' : 'name'])); }
       for (const pk of ERASE_PHONE_KEYS) if (!kept(pk) && typeof node[pk] === 'string' && node[pk] && erasePhoneLike(node[pk])) set(pk, '', new Set(['phone']));
     }
     for (const k of Object.keys(node)) {
       if (kept(k)) continue;
       const p = at ? at + '.' + k : k;
-      if (typeof node[k] === 'string' && node[k]) { const cats = new Set(); const w = S.value(node[k], cats); if (w !== node[k]) set(k, w, cats); }
-      else if (node[k] && typeof node[k] === 'object') go(node[k], false, p);
+      const nk = namesKept || ERASE_NAMES_KEPT_IN.has(k);
+      if (typeof node[k] === 'string' && node[k]) {
+        /* a party's or template's name given as a plain string is a name: kept whole */
+        if (ERASE_NAMES_KEPT_IN.has(k) && !S.isEmail(node[k])) continue;
+        const cats = new Set(); const w = (nk ? S.contact : S.value)(node[k], cats); if (w !== node[k]) set(k, w, cats);
+      } else if (node[k] && typeof node[k] === 'object') go(node[k], false, p, nk);
     }
     if (!isRoot && n > before && who.eraseId) node.erased = who.eraseId;
   };
@@ -25883,7 +25901,8 @@ function eraseWalkHistory(j, S, who, rootKeep, log) {
       continue;
     }
     if ((rootKeep && rootKeep.has(k)) || ERASE_KEEP_ROOT.has(k) || ERASE_KEEP_ANYWHERE.has(k)) continue;
-    if (j[k] && typeof j[k] === 'object') n += eraseWalk(j[k], S, who, null, log, k, false);
+    /* a history row's field diff is {before, after} of that field: a party's or template's keeps its names */
+    if (j[k] && typeof j[k] === 'object') n += ERASE_NAMES_KEPT_IN.has(k) ? eraseWalk({ [k]: j[k] }, S, who, null, log, '', false) : eraseWalk(j[k], S, who, null, log, k, false);
   }
   return n;
 }

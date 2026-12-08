@@ -163,6 +163,10 @@ describe('D3–D7 — the erase takes only the stored person, whole, previewed, 
     await H.plantRecord(X.h, { ...H.fixtureContract('MK-DT1', 'Dates Draft', 'Date Co', H.FOLDER_A, 254700000001, 'Under Review'), expiry: '2031-03-15',
       participants: [{ id: 'pt-d', name: 'Dora Date', email: 'dora@date.example', phone: '2031-03-15', role: 'cpmain' }],
       obligations: [{ id: 'ob-d', title: 'Deliver', due: '2031-03-15', whose: 'theirs', owner: 'dora@date.example', amount: 254700000001 }] });
+    /* a contact named on the contract's party list (c.parties) and in its metadata: who the party is stays, the contact's details go */
+    await H.plantRecord(X.h, { ...H.fixtureContract('MK-PT1', 'Party List Draft', 'Pat Co', H.FOLDER_A, 300000, 'Under Review'),
+      parties: [{ id: 'p1', name: 'Pat Co', role: 'counterparty', contact: 'Pia Patel', email: 'pia@pat.example', phone: '+254 733 111 222' }],
+      metadata: { value: 300000, counterpartyContact: 'pia@pat.example', partyName: 'Pat Co' } });
     await H.plantRecord(X.h, signed('MK-DT2', 'Date Co', { expiry: '2031-03-15', participants: [{ id: 'pt-d2', name: 'Dora Date', email: 'dora@date.example', phone: '20310315', role: 'cpsign' }],
       obligations: [{ id: 'ob-d2', title: 'Pay', due: '2031-03-15', whose: 'ours' }] }));
   });
@@ -228,6 +232,24 @@ describe('D3–D7 — the erase takes only the stored person, whole, previewed, 
     assert.deepEqual([by('pt-mojo').name, by('pt-mojo').email], ['Mojo Wanjiru', 'mojo@mail.example'], 'Mojo is someone else');
     assert.deepEqual([by('pt-jk').name, by('pt-jk').email], ['Jo Kamaunde', 'jk@mail.example'], 'Jo Kamaunde is someone else');
     assert.equal(c.comments[0].text, 'An outside contact and Jo Kamaunde both wrote; copy jo@mail.example.org and mojo@mail.example.', 'only the whole name; another address left whole');
+  });
+
+  test('D5 (fresh review): a contact\'s address and phone leave the contract\'s party list and metadata, in the record and its history; who the party is stays', async () => {
+    const { W, rec } = X;
+    const before = histOf('MK-PT1').map(r => r.changes).join('');
+    assert.ok(before.includes('pia@pat.example'), 'the history holds the address before');
+    const p = await preview(W.admin, { email: 'pia@pat.example', kind: 'contact' });
+    assert.equal(p.status, 200, p.text);
+    assert.ok(p.json.changes.some(x => /parties/.test(x.path || x.where || JSON.stringify(x))), 'the preview names the party list: ' + JSON.stringify(p.json.changes).slice(0, 300));
+    assert.equal((await run(W.admin, p.json)).status, 200);
+    const c = rec('MK-PT1');
+    assert.equal(c.parties[0].name, 'Pat Co', 'who the party is stays');
+    assert.equal(c.parties[0].contact, 'Pia Patel', 'a name inside the party list is kept (names are kept there)');
+    assert.notEqual(c.parties[0].email, 'pia@pat.example'); assert.equal(c.parties[0].phone, '');
+    assert.notEqual(c.metadata.counterpartyContact, 'pia@pat.example'); assert.equal(c.metadata.partyName, 'Pat Co'); assert.equal(c.metadata.value, 300000);
+    assert.equal(JSON.stringify(c).includes('pia@pat.example') || JSON.stringify(c).includes('733 111 222'), false, 'nowhere in the record');
+    const after = histOf('MK-PT1').map(r => r.changes).join('');
+    assert.equal(after.includes('pia@pat.example') || after.includes('733 111 222'), false, 'nowhere in its history');
   });
 
   test('D5: a stored "phone" that is a date is no phone: end dates, due dates and amounts never move, on a signed contract nor in its history', async () => {
