@@ -273,14 +273,17 @@ describe('Rule 8 deep audit — history, the erase permit, signed contracts, the
     assert.deepEqual(now, w, 'the signed original did not change');
   });
 
-  test('GAP (R8-D10, 4.1/4.3): an Editor marks a signed contract as a "sample"; an admin\'s Clear samples then deletes it', async () => {
+  test('FIXED (was GAP R8-D10, 4.1/4.3): an Editor cannot mark a signed contract as a "sample", and Clear samples never deletes a signed one already marked', async () => {
     const r = await save(W.unrestricted, 'MK-N2', c => { c.seeded = true; });
-    assert.equal(r.status, 200, r.text);
-    assert.equal(rec('MK-N2').seeded, true, 'the flag was taken on a signed record');
+    assert.equal(r.status, 409, r.text);
+    assert.equal(r.json.sampleMark, true);
+    assert.notEqual(rec('MK-N2').seeded, true, 'the flag was not taken');
+    /* already marked (straight in the file, or from before the fix): Clear samples keeps it and says so */
+    await H.plantRecord(h, { ...rec('MK-N2'), seeded: true });
     const del = await W.admin.json('/api/demo/clear', { method: 'POST', body: {} });
-    assert.ok(del.removed.includes('MK-N2'), 'the signed contract was deleted');
-    assert.equal(rec('MK-N2'), null);
-    assert.equal(hist('MK-N2').pop().kind, 'delete', 'only the history table remembers it');
+    assert.ok(!del.removed.includes('MK-N2'), 'the signed contract was not deleted');
+    assert.ok(del.keptSigned.includes('MK-N2'), 'and the answer says it was kept as signed');
+    assert.ok(rec('MK-N2'), 'still there');
   });
 
   /* ================= STEP 4.4 / 4.5 / STEP 5 — THE SEAL AND DATABASE ACCESS ================= */

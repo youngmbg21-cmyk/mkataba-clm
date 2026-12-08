@@ -8004,6 +8004,12 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
   let prev = null;
   if (existing) { try { prev = JSON.parse(existing.json); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (1)', _); prev = null; } }
 
+  /* ---- A SAMPLE IS BORN ONE, NEVER MADE ONE (Rule 8 deep audit D10, 8 Dec 2026) ---- the demo samples are stamped
+     `seeded` when the workspace is made (POST /api/setup); Clear samples deletes by that stamp. A save that ADDED it made
+     any contract — a signed one too — deletable by the next Clear samples. A save keeps the stamp it found; it never adds one. */
+  if (c.seeded === true && !(prev && prev.seeded === true))
+    return res.status(409).json({ sampleMark: true, error: 'Only the sample contracts made with the workspace are samples. A contract cannot be marked as one.' });
+
   /* ---- AN ARCHIVED DRAFTING TEMPLATE MAKES NO NEW CONTRACT (owner, 8 Dec 2026: "Add archive") ---- a NEW record that
      names a template the list holds archived is refused, as POST /api/templates/:id/contracts refuses an archived company
      standard; contracts already made from it are untouched */
@@ -10453,12 +10459,20 @@ const paperMaker = (req, res, next) => {
    it. Nothing else can be reached from here: the query names the flag, and the
    response says what went and what stayed so a wrong answer is visible rather
    than silent. */
+/* A SIGNED AGREEMENT IS NEVER A SAMPLE (Rule 8 deep audit D10): a sample is born "Signed" with the placeholder seal
+   PRE-SEEDED and nobody's signature. Anything carrying a real signature, a signer marked signed, a frozen copy or any
+   other seal is a record, whatever stamp it wears — Clear samples keeps it and says so (`keptSigned`). */
+const srvSampleIsReallySigned = c => !!(c && (anySignatureRow(c) || (c.execution && (c.execution.at || c.execution.textHash || c.execution.html))
+  || (c.hash && c.hash !== 'PRE-SEEDED') || c.signedCopy || c.handover));
 app.post('/api/demo/clear', auth, admin, (req, res) => {
   const rows = db.prepare('SELECT id, json FROM contracts').all();
-  const doomed = [];
+  const doomed = [], keptSigned = [], keptHeld = [];
   for (const r of rows) {
     let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:POST /api/demo/clear', _); continue; }
-    if (c && c.seeded === true) doomed.push({ id: r.id, fileIds: contractFileIds(c) });
+    if (!(c && c.seeded === true)) continue;
+    if (srvSampleIsReallySigned(c)) { keptSigned.push(r.id); continue; }
+    if (c.hold && c.hold.at) { keptHeld.push(r.id); continue; }
+    doomed.push({ id: r.id, fileIds: contractFileIds(c) });
   }
   /* a file a kept contract holds too stays (Deep Check R20-3) */
   { const ids = doomed.map(d => d.id); for (const d of doomed) d.fileIds = d.fileIds.filter(fid => !fileHeldElsewhere(fid, ids)); }
@@ -10471,7 +10485,7 @@ app.post('/api/demo/clear', auth, admin, (req, res) => {
       db.prepare('DELETE FROM contracts WHERE id=?').run(d.id);
     }
   });
-  res.json({ ok: true, removed: doomed.map(d => d.id), kept: rows.length - doomed.length });
+  res.json({ ok: true, removed: doomed.map(d => d.id), kept: rows.length - doomed.length, keptSigned, keptHeld });
 });
 
 app.put('/api/settings/sign-folders', auth, admin, (req, res) => {
@@ -32933,6 +32947,9 @@ app.post('/api/import/read', auth, editor, (req, res) => {
        the queue, and only with words drawn from the file it stored. An import read before — a sealed record among them —
        was read again on any editor's say, with any words, over the details it holds. */
     if (stored.migration.reading !== 'queued') continue;
+    /* A SIGNED RECORD IS NEVER RE-READ OVER (Rule 8 deep audit D10): only paper filed as an import is read here; a contract
+       signed in HaTi that a save marked "queued" keeps its frozen details */
+    if (!srvBornImported(stored) && (isExecutedRow(stored) || anySignatureRow(stored))) continue;
     if (db.prepare("SELECT 1 FROM import_queue WHERE contract_id=? AND status IN ('queued','reading') LIMIT 1").get(id)) continue;
     if (!srvImportTextIsFiles(text, stored.upload && stored.upload.extractedText)) continue;
     const seed = srvSeedClean(it.seed);
@@ -33024,6 +33041,8 @@ async function runImportQueue() {
     /* A PERSON'S CONFIRMATION WINS. Where somebody already checked this
        contract's details while it waited, their answers stand. */
     if (c.migration && c.migration.needsReview === false) { bump('alreadyChecked'); finish('done', 'already checked'); continue; }
+    /* …and asked again just before the write (Rule 8 deep audit D10): a record signed while it waited keeps what was signed */
+    if (!srvBornImported(c) && (isExecutedRow(c) || anySignatureRow(c))) { bump('signed'); finish('failed', 'the contract was signed while it waited'); continue; }
     c.metadata = { ...(c.metadata || {}), ...meta };
     if (!String(c.counterparty || '').trim() && meta.counterparty) c.counterparty = String(meta.counterparty);
     if (!(Number(c.value) > 0) && Number(meta.value) > 0) { c.value = Number(meta.value); c.valueType = 'estimated'; }
