@@ -167,7 +167,7 @@ Every route HaTi serves: 332 (324 under /api, 8 outside doors and pages), the sa
 | 161 | 21365 | GET | `/api/trail/exports` | company settings or a run | Admin | signed in, admin | refused below Admin | Yes |
 | 162 | 21370 | GET | `/api/trail/export` | company settings or a run | Admin | signed in, admin | refused below Admin | Yes |
 | 163 | 21452 | GET | `/api/export/contracts.csv` | the list as a spreadsheet (needs "take a copy"; money only with "see money") | Viewer and up (own streams) | signed in, stream wall, money rights, per-person grant, code names | refused below Admin | Yes |
-| 164 | 21499 | POST | `/api/export/check` | asks before a spreadsheet the page builds (needs "take a copy") | Viewer and up (own streams) | signed in, per-person grant | refused below Admin | Yes |
+| 164 | 21499 | POST | `/api/export/check` | asks before a spreadsheet the page builds (needs "take a copy") | Viewer and up (own streams) | signed in, own password set, per-person grant | refused below Admin | Yes |
 | 165 | 21507 | POST | `/api/sign-meta` | asks the server for the signer's IP and time | Any signed-in person, own things | signed in | passed door: Viewer, Editor | Yes |
 | 166 | 22225 | POST | `/api/contracts/:id/distribute` | a change; a Viewer only reads | Editor and Admin | signed in, not a Viewer, stream wall | passed door: Editor | Yes |
 | 167 | 22820 | POST | `/api/contracts/:id/notify-signer` | a change; a Viewer only reads | Editor and Admin | signed in, not a Viewer, stream wall | passed door: Editor | Yes |

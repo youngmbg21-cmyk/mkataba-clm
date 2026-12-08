@@ -24839,3 +24839,5 @@ Fixed (8 Dec 2026, Rule 16 follow-up after GitHub's checks on #1231): the watchd
 - Kept by the owner's ruling (Option A): money written inside a contract's own text stays readable for people without "see money"; hidden everywhere else as before. Pinned per role.
 - Fixed (fresh reviewer): the Board chart's "Copy table" put a chart's numbers on the clipboard without asking "take a copy"; it asks now and is grey with the reason.
 - Fixed (fresh reviewer): test/f1289-deep-check-fe-r4-csv-value-currency.test.js would have passed on the refusal's own words once the file asked the grant; the grant is given first and the file itself asserted.
+
+- Fixed (8 Dec 2026, PR 1233 follow-up): the new "May I take a copy?" check (POST /api/export/check) lacked the "own password set" guard every signed-in write route carries, and its two Brain parts had no words in either book; GitHub's node suite caught both (f1341 R28-2, f400 5b). Guard added; labels added in English and Swedish.

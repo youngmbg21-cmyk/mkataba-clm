@@ -21496,7 +21496,7 @@ app.get('/api/export/contracts.csv', auth, (req, res) => {
    was already given, so the server cannot build them — it answers whether this person may take the copy, the browser
    downloads only on its yes (copyTakeAsk). A kind it does not know is refused, never guessed. */
 const COPY_KINDS = new Set(['list', 'picked', 'explorer', 'discover', 'reports', 'chart', 'import']);
-app.post('/api/export/check', auth, (req, res) => {
+app.post('/api/export/check', auth, passwordCurrent, (req, res) => {
   if (!mayTakeCopyRow(req.user)) return res.status(403).json({ error: COPY_REFUSED, takeCopy: false });
   const kind = String((req.body && req.body.kind) || '');
   if (!COPY_KINDS.has(kind)) return res.status(400).json({ error: 'Unknown kind of download.' });
