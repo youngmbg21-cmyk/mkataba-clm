@@ -445,7 +445,7 @@ function intakeFitFolder(r){
   try{
     if(fit.kind==='tid') t=(typeof TEMPLATES==='object'&&TEMPLATES)?TEMPLATES[fit.id]:null;
     else if(fit.kind==='lib') t=(typeof tplLibPublished==='function'?tplLibPublished():[]).find(x=>String(x.id)===String(fit.id))||null;
-    else t=(typeof customTemplates==='function'?customTemplates():[]).find(x=>String(x.id)===String(fit.id))||null;
+    else t=(typeof customTemplatesLive==='function'?customTemplatesLive():[]).find(x=>String(x.id)===String(fit.id))||null;
   }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeFitFolder', _); t=null; }
   const f=t&&t.folder?String(t.folder):'';
   /* a stream the asker may file in, and only one this workspace has */

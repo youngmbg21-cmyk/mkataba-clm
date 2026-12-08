@@ -8004,6 +8004,14 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
   let prev = null;
   if (existing) { try { prev = JSON.parse(existing.json); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (1)', _); prev = null; } }
 
+  /* ---- AN ARCHIVED DRAFTING TEMPLATE MAKES NO NEW CONTRACT (owner, 8 Dec 2026: "Add archive") ---- a NEW record that
+     names a template the list holds archived is refused, as POST /api/templates/:id/contracts refuses an archived company
+     standard; contracts already made from it are untouched */
+  if (!prev) {
+    const named = String(c.templateId || c.templateRef || '');
+    const arch = named && ((getSetting('appSettings') || {}).customTemplates || []).find(t => t && String(t.id) === named && t.archived === true);
+    if (arch) return res.status(409).json({ archivedTemplate: true, error: `“${arch.name || 'This template'}” is archived — restore it on the Templates page before drafting from it` });
+  }
   /* ---- A STATUS THE PRODUCT KNOWS (R5-11) ---- asked when the save MOVES it */
   if ((!prev || String(prev.status || '') !== String(c.status || '')) && (prev || (c.status != null && c.status !== '')) && !CONTRACT_STATUSES.includes(String(c.status)))
     return res.status(400).json({ error: `"${String(c.status).slice(0, 40)}" is not a status a contract can have.` });
@@ -10592,7 +10600,9 @@ function tplListKeepHidden(incoming, stored, u) {
    SIDE'S paper (theirs: true, kept as it came) is not ours and stays open — but turning ours into theirs, or theirs into
    ours, is a rewrite. A stored template with no id (an old record) is matched by its whole content. Returns what moved,
    or null. */
-const TPL_LIST_FILING_KEYS = new Set(['name', 'folder']);
+/* archiving one and restoring it are filing too (owner, 8 Dec 2026: "Add archive"), as a company standard's archive is
+   any template manager's (PATCH /api/templates/:id): undone by Restore, nothing it says changes */
+const TPL_LIST_FILING_KEYS = new Set(['name', 'folder', 'archived', 'archivedAt', 'archivedBy']);
 function tplListPaperMove(kept, stored) {
   const theirs = t => !!(t && t.theirs === true);
   const olds = (Array.isArray(stored) ? stored : []).filter(Boolean);
@@ -10638,7 +10648,7 @@ app.put('/api/settings/templates', auth, templateManager, passwordCurrent, (req,
   const keptIds = new Set(kept.filter(t => t && t.id != null && t.id !== '').map(t => String(t.id)));
   const gone = (Array.isArray(s.customTemplates) ? s.customTemplates : []).filter(t => t && t.id != null && t.id !== '' && !keptIds.has(String(t.id)));
   { const no = gone.map(t => tplInUseRefusal(t.id, t.name || 'this template', req.user,
-      'it cannot be deleted: it stays on the list, so their record of where they came from stays true')).find(Boolean);
+      'it can be archived, never deleted')).find(Boolean);
     if (no) return res.status(409).json(no); }
   const moves = tplListMoves(kept, s.customTemplates);
   { const no = moves.map(m => tplStreamMoveRefusal(m.from, m.to, req.user)).find(Boolean); if (no) return res.status(403).json(no); }

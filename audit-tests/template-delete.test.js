@@ -293,7 +293,7 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
   test('Q2 — deleting a list template contracts were drafted from is REFUSED (409), on the server, and nothing is removed (owner, 8 Dec 2026)', async () => {
     const del = await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [SPARE] } });
     assert.equal(del.status, 409, 'refused: three contracts came from it');
-    assert.match(del.json.error, /^3 contracts were created from “Audit Master Services” — it cannot be deleted/);
+    assert.match(del.json.error, /^3 contracts were created from “Audit Master Services” — it can be archived, never deleted/);
     assert.deepEqual(storedList().map(t => t.id), [TID, SPARE.id], 'the list is as it was');
     assert.ok(!(await trailOf(W.admin)).includes('Template deleted'), 'a refused delete writes no trail line');
   });
@@ -347,6 +347,64 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
       const s = (await c.json('/api/bootstrap')).settings;
       assert.ok(JSON.stringify(s.customTemplates).includes('Spare old clause.'), 'the template and its version 1 are in the restored copy');
     } finally { await h2.stop(); }
+  });
+
+  test('ARCHIVE (owner, 8 Dec 2026) — a used list template is archived instead: kept whole, no new contract from it (server 409), restored as it was; no grant needed, a Viewer may not', async () => {
+    const list = storedList();
+    const i = list.findIndex(t => t.id === TID);
+    const arch = list.map((t, k) => (k === i ? { ...t, archived: true, archivedAt: '2026-12-08T10:00:00.000Z', archivedBy: 'Amina Otieno' } : t));
+    // an Editor WITHOUT the new-paper grant may archive (filing, like the company standard's archive)
+    assert.equal((await W.unrestricted.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: arch } })).status, 200);
+    const kept = storedList().find(t => t.id === TID);
+    assert.equal(kept.archived, true);
+    assert.equal(kept.body, TPL.body, 'its wording kept');
+    assert.equal(kept.versions.length, 1, 'its versions kept');
+    // a new contract from it is refused on the server
+    const fresh = { ...fromTemplate('MK-T7', 'New Client Ltd', BODY, {}), audit: [] };
+    const no = await W.admin.raw('/api/contracts/MK-T7', { method: 'PUT', body: { contract: fresh, baseVersion: 0 } });
+    assert.equal(no.status, 409);
+    assert.match(no.json.error, /“Audit Master Services” is archived — restore it/);
+    // contracts already made from it still save
+    const f = await W.admin.json('/api/contracts/' + ids.draft); const v = f._v; delete f._v;
+    assert.equal((await W.admin.raw('/api/contracts/' + ids.draft, { method: 'PUT', body: { contract: f, baseVersion: v } })).status, 200);
+    // a Viewer may not touch the list at all
+    const vw = (await W.admin.json('/api/users', { method: 'POST', body: { name: 'Vera Viewer', email: 'vera@example.co.ke', role: 'viewer', password: 'temporary-pass-1' } })).user;
+    const vera = h.client('vera');
+    await vera.json('/api/login', { method: 'POST', body: { email: 'vera@example.co.ke', password: 'temporary-pass-1' } });
+    await vera.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'their-own-pass-9' } });
+    assert.equal((await vera.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: list } })).status, 403);
+    void vw;
+    // restore: as it was
+    assert.equal((await W.unrestricted.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: list } })).status, 200);
+    assert.equal(storedList().find(t => t.id === TID).archived, undefined);
+    const yes = await W.admin.raw('/api/contracts/MK-T7', { method: 'PUT', body: { contract: fresh, baseVersion: 0 } });
+    assert.equal(yes.status, 200, 'drafting from it works again');
+    assert.equal((await W.admin.raw('/api/contracts/MK-T7', { method: 'DELETE' })).status, 200);
+  });
+
+  test('ARCHIVE on the page — the ⋯ menu offers Archive · Restore to a template manager; an archived template leaves every picker and refuses a draft; both books', () => {
+    const lib = read('js/views/library.js');
+    assert.match(lib, /function customTemplatesLive\(\)\{ return customTemplates\(\)\.filter\(t=>t&&t\.archived!==true\); \}/);
+    const menu = fnOf(lib, 'tplRowMoreMenu');
+    assert.ok(menu.includes("if(cp&&tplCanManage()) push('tm-arch',"), 'Archive · Restore only for a template manager');
+    assert.ok(menu.includes("'tm-arch':   ()=>{ closeModal(); Promise.resolve(tplListArchiveSet(tid, !(cp&&cp.archived===true)))"));
+    const set = fnOf(lib, 'tplListArchiveSet');
+    assert.match(set, /const done=await saveCustomTemplates\(list\);\s*if\(done===false\) return false;\s*toast\(i18t\(on\?'lb_tpl_archived_done':'lb_tpl_restored_done'/);
+    assert.match(fnOf(lib, 'createFromCustomTemplate'), /if\(t\.archived===true\)\{ toast\(i18t\('lb_tpl_archived_no_draft'/);
+    // no Draft / Use button that only refuses: the row, the panel and the preview draw none for an archived one; the panel offers Restore
+    assert.ok(fnOf(lib, 'tplPageRowHtml').includes("canManage&&!r.archived?`<button data-tpl-use="), 'row: no Use on an archived template');
+    const acts = fnOf(lib, 'tplPanelActs');
+    assert.ok(acts.includes("if(canManage && r.archived) acts.push({ k:'restore', kind:'accent', label:i18t('lb_tpl_restore'), run:()=>tplListArchiveSet(r.id,false) });"), 'panel: Restore first');
+    assert.ok(acts.includes("else if(canManage) acts.push({ k:'use',"), 'panel: Draft only when live');
+    assert.ok(fnOf(lib, 'openTemplatePreview').includes("canEdit()&&tpl.archived!==true?`<button id=\"tp-use\""), 'preview: no Use on an archived template');
+    // every picker a new draft starts from reads the live list
+    assert.match(read('js/draft.js'), /customTemplatesLive\(\):customTemplates\(\)\)\) push\('mine'/);
+    assert.match(read('js/wizard.js'), /const mine=\(typeof customTemplatesLive==='function'&&canEdit\(\)\)\?customTemplatesLive\(\):\[\];/);
+    assert.match(read('js/wizard.js'), /const allMine=\(\)=>\(mayEdit && typeof customTemplatesLive==='function'\)\?customTemplatesLive\(\):\[\];/);
+    assert.match(read('js/views/intake.js'), /customTemplatesLive\(\):\[\]\)\.find\(/);
+    const i18 = read('js/i18n.js');
+    for (const k of ['lb_tpl_archive', 'lb_tpl_archive_sub', 'lb_tpl_restore', 'lb_tpl_restore_sub', 'lb_tpl_archived_tag', 'lb_tpl_archived_done', 'lb_tpl_restored_done', 'lb_tpl_archived_no_draft'])
+      assert.equal((i18.match(new RegExp('\\b' + k + ':', 'g')) || []).length, 2, k + ' in both books');
   });
 
   test('ONE DOOR — the whole-settings save (PUT /api/settings) never adds, drops or rewrites a template: the stored list stands', async () => {
