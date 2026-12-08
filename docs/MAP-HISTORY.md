@@ -42629,3 +42629,11 @@ The two findings the Rule 2 work left "Blocked – needs owner", decided by the 
 
 ## HOW TO TEST ECONOMICALLY — security and infrastructure wait for GitHub (8 Dec 2026)
 The owner, after the "Made from" merge went in without GitHub's checks: "Change the rule to state that when it comes to security and Hati infrastructure builds or back end design work that secures and ensures Hati has a bullet proof design, they should always go through GitHub checks unless I say otherwise." The no-customers rule (19 Nov 2026) still lets other merges go at once; this kind waits for green. The same day the owner asked that the last merge (pull request #1236, Made from) be put through GitHub's checks: the test workflow was run by hand on main.
+
+## Scope rules — pushing a branch needs no yes (8 Dec 2026)
+The owner, during the webhooks and Mailroom audit, when asked for a yes to push the audit's test file: "Changes the rules
+to be able to push to GitHub without asking me merge that to main then push your request to GitHub". This REVERSES the
+24 Oct 2026 rule "never push to GitHub or open a pull request without the owner's yes in the chat". Read narrowly: only
+pushing a branch is freed; opening a pull request and merging still wait for the owner's word ("merge it", "auto
+pilot"), and main still changes only by a merge. The security checklist's Rule 17 (a human review before main) is not
+loosened by this: nothing reaches main without a merge.
