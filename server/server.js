@@ -7270,6 +7270,9 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   /* VERIFY SEAL FOR A READER WITHOUT THE MONEY (Deep Check R8-14): the seal binds the value they are never sent, so the
      record half of the check is made here, off the stored record, and only its answer travels. Transport, never record. */
   if (out._valuesHidden && c.hash && !['PRE-SEEDED', 'MIGRATED'].includes(c.hash)) out._sealRecordOk = srvSealRecordOk(c);
+  /* A KEYED SEAL (v4+, Rule 8 D11) is checked only here, where the key is: its answer travels to every reader (null = the
+     key is missing, so it cannot be checked) */
+  if (srvSealKeyed(c) && c.hash) out._sealRecordOk = srvSealRecordOk(c);
   /* The Contract Brief rides along as TRANSPORT (_brief, from its own table —
      WO-2): never part of the record, stripped again on PUT. A reader without
      canViewValues gets it with the money section removed — the same masking
@@ -8848,6 +8851,9 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
        copy of any words (which the Dossier then drew as the paper of record), its own fingerprints, its own seal. What
        the person says stands (how it was signed, the day it was signed); the file's fingerprint is measured off the
        stored file, no frozen copy is kept (the signed copy is the document of record), and the v3 seal is made here. */
+    /* NO KEY, NO SEAL (Rule 8 D11): the filing is refused, and says why, rather than sealed with a fingerprint anyone holding
+       the file could make again */
+    if (!INTEGRITY_KEY) return res.status(503).json({ sealKey: false, error: `HaTi cannot seal this filing: ${INTEGRITY_KEY_SAY}. An admin sets HATI_INTEGRITY_KEY in the host's secret store; then file it again.` });
     const ex0 = c.execution || {};
     const scRow = hoFileRow(sc.file.fileId);
     if (scRow && scRow.data) c.signedCopy = { ...c.signedCopy, file: { ...c.signedCopy.file, sha256: srvSha256(scRow.data) } };
@@ -8858,8 +8864,8 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
       fileId: sc.file.fileId, signedOn: signedDay,
       firstParty: String(c.party || ((getSetting('org') || {}).name) || ''), sealedBy: 'server' };
     c.signedAt = signedDay || filedAt;
-    c.sealVersion = 3;
-    c.hash = srvSha256(srvSealString(c));
+    c.sealVersion = 5;                  /* Rule 8 D11/D12: v3's string with the deal's facts, keyed */
+    c.hash = srvSealHash(c);
   }
   /* ---------- WHICH DRAWER A CONTRACT IS FILED IN IS AN ADMIN'S TO CHANGE ----------
      This route already asked TWO questions about folders, both of them SCOPE
@@ -9610,7 +9616,8 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
   const filedOutside = !!(prev && !isExecutedRow(prev) && isExecutedRow(c) && c.execution && c.execution.offPlatform && c.execution.method === 'outside');
   if (prev && !isExecutedRow(prev) && !filedOutside) {
     for (const k of ['execution', 'hash', 'sealVersion', 'signedAt']) { if (prev[k] === undefined) delete c[k]; else c[k] = prev[k]; }
-    if (srvSealWanted(c) && srvSealPrepReady(c)) { srvSealNow(c, now()); sealedNow = true; }
+    if (srvSealWanted(c) && INTEGRITY_KEY && srvSealPrepReady(c)) { srvSealNow(c, now()); sealedNow = true; }
+    else if (srvSealWanted(c) && srvSealWaitNoKey(c, prev)) { if (c.status === 'Signed' && prev.status !== 'Signed') c.status = prev.status; }
     else if (c.status === 'Signed' && prev.status !== 'Signed') {
       c.status = prev.status;
       if (srvSealWanted(c) && !(c.audit || []).concat(prev.audit || []).some(a => a && a.action === 'Seal waiting'))
@@ -22555,7 +22562,40 @@ async function srvDistributeTo(c, recipients, appUrl) {
    so a prep made at a signature stands until the seal. The seal string is
    sealString's, byte for byte (js/core.js), so verifySeal agrees. */
 const srvSha256 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
+/* ---- THE KEYED SEAL, v4 and v5 (Rule 8 deep audit D11/D12, 8 Dec 2026) ----
+   v1–v3 were a plain SHA-256 that anyone holding the database file could make again after changing the value (D11),
+   and bound neither the title, the end date nor our entity (D12). A seal made from now on is v4 (our paper) or v5 (a
+   copy signed outside HaTi): the same string, plus the agreement's title, its end date, our entity on it and the
+   signers' names, titles and sides — HMAC-SHA-256 with HATI_INTEGRITY_KEY, kept only in the host's secret store, so a
+   seal cannot be re-made from the file alone. An older seal is NEVER re-made or overwritten: it stays v1/v2/v3 and is
+   read as such. Without the key nothing is sealed (the record says why, and it is sealed once the key is set). */
+const SEAL_KEYED_FROM = 4;
+const srvSealKeyed = c => Number((c && c.sealVersion) || 0) >= SEAL_KEYED_FROM;
+const srvSealDealFacts = c => ({ name: String(c.name || ''), expiry: String(c.expiry || ''),
+  party: String((c.party && typeof c.party === 'object' ? c.party.name : c.party) || ''),
+  signers: (c.signatures || []).map(s => ({ name: s.name || '', title: s.title || '', party: s.party || '', email: s.email || '' })) });
+/* the seal's fingerprint: v4+ keyed (null without the key: never a plain one in its place), older plain */
+function srvSealHash(c) {
+  if (!srvSealKeyed(c)) return srvSha256(srvSealString(c));
+  return INTEGRITY_KEY ? integMac(srvSealString(c)) : null;
+}
+const SEAL_NO_KEY_SAY = `Every signature is in, but HaTi cannot seal this contract: ${INTEGRITY_KEY_SAY || 'the integrity key is missing'}. An admin sets HATI_INTEGRITY_KEY in the host's secret store; the contract is sealed that night.`;
+/* said once on the record while the key is missing; the overnight catch-up seals it when the key is back */
+function srvSealWaitNoKey(c, prev) {
+  if (INTEGRITY_KEY) return false;
+  if (!(c.audit || []).concat((prev && prev.audit) || []).some(a => a && a.action === 'Seal waiting' && /cannot seal/.test(String(a.detail || ''))))
+    c.audit = (Array.isArray(c.audit) ? c.audit : []).concat([{ at: now(), user: 'HaTi', action: 'Seal waiting', detail: SEAL_NO_KEY_SAY }]);
+  return true;
+}
 function srvSealString(c) {
+  /* v5 — v3's string and the deal's facts (keyed) */
+  if (Number(c.sealVersion || 0) >= 5 && c.execution && c.execution.method === 'outside') {
+    const sc = c.signedCopy || {};
+    return JSON.stringify({ v: 5, id: c.id, firstParty: c.execution.firstParty || '', counterparty: c.counterparty, value: c.value, valueType: c.valueType,
+      content: 'signed:' + ((sc.file && sc.file.sha256) || c.execution.fileHash || ''),
+      agreed: (c.handover && c.handover.agreedHash) || '', signedOn: c.execution.signedOn || '',
+      via: c.execution.via || '', filedAt: c.execution.at || '', ...srvSealDealFacts(c) });
+  }
   /* v3 — a copy signed outside HaTi and filed here (sealString's own branch, js/core.js), written by THIS server now
      (Deep Check R8-2) */
   if (Number(c.sealVersion || 0) >= 3 && c.execution && c.execution.method === 'outside') {
@@ -22574,6 +22614,7 @@ function srvSealString(c) {
     value: c.value, valueType: c.valueType, content, signedAt: (c.execution && c.execution.at) || '' };
   if (Number(c.sealVersion || 0) >= 2)
     base.sigs = (c.signatures || []).map(s => ({ name: s.name || '', at: s.at || '', form: s.form || s.method || '', imageHash: s.imageHash || '' }));
+  if (srvSealKeyed(c)) return JSON.stringify({ v: 4, ...base, ...srvSealDealFacts(c) });
   return JSON.stringify(base);
 }
 /* What the frozen copy was drawn from: the stored wording, or — where the
@@ -22724,7 +22765,9 @@ function srvSealRecordOk(c) {
   if (!c || !c.hash) return false;
   const ex = c.execution || {};
   const k = ex.firstParty ? c : { ...c, execution: { ...ex, firstParty: String(((getSetting('org') || {}).name) || '') } };
-  return srvSha256(srvSealString(k)) === c.hash;
+  /* a keyed seal cannot be checked without the key: said as null, never as broken nor as whole */
+  const h = srvSealHash(k);
+  return h === null ? null : h === c.hash;
 }
 /* OVER STORED WORDS, THE PAGE'S COPY GIVES ONLY WHAT IS NOT WORDS (fresh eyes on R8-1): the look the paper wore and the
    signer's clock — kept for the server's own drawing (srvDrawSealPrep), never a copy to seal */
@@ -22785,8 +22828,8 @@ function srvSealNow(c, at) {
   const last = ours[ours.length - 1];
   if (last && last.name) c.signatory = last.title ? `${last.name} (${last.title})` : last.name;
   c.signatures = Array.isArray(c.signatures) ? c.signatures : [];
-  c.sealVersion = 2;
-  c.hash = srvSha256(srvSealString(c));
+  c.sealVersion = 4;                    /* Rule 8 D11/D12: keyed, and binding the title, end date, our entity and the signers */
+  c.hash = srvSealHash(c);
   c.status = 'Signed';
   /* The wording as it was sealed, kept as a version — prepared in the browser
      by the same captureVersion every other version comes from. */
@@ -22935,6 +22978,7 @@ const srvSealRouteDone = c => {
   return plan.length > 0 && plan.every(s => s.signed);
 };
 function runSealCatchUp(appUrl) {
+  if (!INTEGRITY_KEY) return { checked: 0, sealed: 0, noKey: true };   /* D11: nothing is sealed without the key */
   let rows = [];
   try { rows = db.prepare(`SELECT id, json, version, seq FROM contracts WHERE status!='Signed' AND status!='Declined' AND (json LIKE '%Seal waiting%' OR json LIKE '%"signerPlan"%')`).all(); } catch (_) { hatiQuiet('server:runSealCatchUp (1)', _); rows = []; }
   let sealed = 0;
@@ -22967,7 +23011,8 @@ function srvSealAfterTheirSignature(req, contractId) {
   for (const w of waiting) if (!srvFileSignature(c, w.resp)) return null;
   let sealed = false;
   if (srvSealWanted(c)) {
-    if (srvSealPrepReady(c)) { srvSealNow(c, now()); sealed = true; }
+    if (srvSealWaitNoKey(c)) { /* said on the record; sealed once the key is set (D11) */ }
+    else if (srvSealPrepReady(c)) { srvSealNow(c, now()); sealed = true; }
     else c.audit = c.audit.concat([{ at: now(), user: 'HaTi', action: 'Seal waiting',
       detail: 'Every signature is in. This paper is drawn from the template by the page, so the sealed copy is drawn the next time anyone on our side opens HaTi — and sealed the same moment.' }]);
   }
@@ -25985,12 +26030,35 @@ app.post('/api/people/erase', auth, admin, (req, res) => {
 });
 /* D9 · THE HISTORY CHECK ON DEMAND (admins): the whole chain read again now; what it finds is kept for the warning. And
    every six hours by itself, so a change made while HaTi runs is found without a restart. */
+/* D12 · EVERY SEAL MEASURED AGAIN: a sealed contract whose stored record no longer matches its seal (a value, a title, an
+   end date changed straight in the file) is named; a keyed seal with no key to check it is said as unchecked. A seal
+   of an older kind (v1–v3) can be re-made by whoever holds the file — those are counted apart (`oldSeals`). */
+function sealsVerify() {
+  const out = { checked: 0, oldSeals: 0, problems: [] };
+  for (const r of db.prepare("SELECT id, json FROM contracts WHERE json LIKE '%\"hash\"%'").iterate()) {
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:sealsVerify', _); continue; }
+    if (!c || !c.hash || ['PRE-SEEDED', 'MIGRATED'].includes(c.hash) || !isExecutedRow(c)) continue;
+    if (c.execution && c.execution.method === 'paper') continue;     /* a scan's seal is the scan's own fingerprint, checked by reading it */
+    out.checked++; if (!srvSealKeyed(c)) out.oldSeals++;
+    const ok = srvSealRecordOk(c);
+    if (ok === false) out.problems.push({ kind: 'seal-broken', contractId: c.id });
+    else if (ok === null) out.problems.push({ kind: 'seal-cannot-check', contractId: c.id });
+  }
+  return out;
+}
 function historyCheckNow() {
   historyIntegrity = historyChainVerify();
+  const seals = sealsVerify();
+  for (const p of seals.problems) { historyIntegrity.problems.push(p); historyIntegrity.counts[p.kind] = (historyIntegrity.counts[p.kind] || 0) + 1; }
+  historyIntegrity.seals = { checked: seals.checked, oldSeals: seals.oldSeals };
+  historyIntegrity.ok = historyIntegrity.problems.length === 0;
   if (!historyIntegrity.ok) console.error(`[HaTi] HISTORY CHECK FAILED: ${Object.entries(historyIntegrity.counts).map(([k, n]) => `${n} ${k}`).join(', ')}`);
   return historyIntegrity;
 }
 setInterval(() => { try { historyCheckNow(); } catch (e) { srvFailLog('the six-hourly history check', e); } }, 6 * 3600 * 1000).unref();
+/* at the start too, once everything is loaded: the chain was checked before any write (above); now the seals with it */
+setImmediate(() => { try { const r = historyCheckNow(); if (r.counts['seal-broken']) console.error(`[HaTi] SEAL CHECK FAILED AT START: ${r.counts['seal-broken']} sealed contracts no longer match their seal.`); }
+  catch (e) { srvFailLog('the history and seal check at the start', e); } });
 app.get('/api/history/verify', auth, admin, (req, res) => { res.json(historyCheckNow()); });
 /* what an admin is warned of: the history check's last answer, and the key it could not use */
 const integrityBook = me => ({ history: historyIntegrity ? { ok: historyIntegrity.ok, at: historyIntegrity.at, counts: historyIntegrity.counts,

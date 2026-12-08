@@ -5060,7 +5060,16 @@ async function verifySeal(c){
   }
   /* A READER WITHOUT THE MONEY is never sent the value the seal binds, so the record half is the server's answer
      (Deep Check R8-14: an untouched contract read MISMATCH for them) */
-  const recOk=(c._valuesHidden && typeof c._sealRecordOk==='boolean') ? c._sealRecordOk : (await sha256(sealString(c)))===c.hash;
+  /* A KEYED SEAL (v4+, Rule 8 deep audit D11, 8 Dec 2026) is made with a key only the server holds: its record half is
+     ALWAYS the server's answer — null when the server has no key to check it with, said as such, never as valid */
+  const keyed=Number(c.sealVersion||0)>=4;
+  /* the copy in hand may be one read before the answer travelled: asked of the server once */
+  if(keyed && typeof c._sealRecordOk!=='boolean' && typeof API_MODE==='function' && API_MODE()){
+    try{ const f=await api('contracts/'+encodeURIComponent(c.id)); if(f) c=Object.assign({},c,{ _sealRecordOk:f._sealRecordOk }); }
+    catch(_){ globalThis.hatiQuiet?.('core:verifySeal (keyed)', _); }
+  }
+  if(keyed && typeof c._sealRecordOk!=='boolean'){ toast(i18t('co_seal_nokey'),'err'); return; }
+  const recOk=((c._valuesHidden||keyed) && typeof c._sealRecordOk==='boolean') ? c._sealRecordOk : (await sha256(sealString(c)))===c.hash;
   if(!recOk){ toast(i18t('co_seal_mismatch_record'),'err'); return; }
   /* The seal can be perfectly valid and the workspace still be showing
      different wording, because the seal is computed over the frozen copy and

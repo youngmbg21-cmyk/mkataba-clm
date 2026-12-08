@@ -820,7 +820,12 @@ async function negoIntegrityReport(c){
   const chain = await verifyChangeChain(c);
   const executed = negoExecuted(c);
   let seal = null;
-  if (executed && c.hash && window.sealString && window.sha256){
+  /* a keyed seal (v4+, Rule 8 D11) is the server's to check: its answer, or "cannot be checked here" */
+  if (executed && c.hash && Number(c.sealVersion || 0) >= 4){
+    seal = c._sealRecordOk === true ? { ok: true, detail: 'The seal matches the stored record (checked by the server, with its key)' }
+      : c._sealRecordOk === false ? { ok: false, detail: 'The seal does NOT match the stored record — the sealed content or the seal itself has been altered' }
+      : { ok: false, detail: 'This keyed seal cannot be checked: the server has no integrity key' };
+  } else if (executed && c.hash && window.sealString && window.sha256){
     const expect = await sha256(sealString(c));
     seal = expect === c.hash
       ? { ok: true, detail: 'The seal matches the stored record' }

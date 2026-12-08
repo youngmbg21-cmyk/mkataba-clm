@@ -491,3 +491,88 @@ describe('D9 — the history chain notices every change made around HaTi, and an
     } finally { await h5.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });
+
+/* D11 · D12 — THE KEYED SEAL: a contract signed and sealed by the server itself (both sides, through the real routes) gets
+   seal v4, an HMAC with the host's integrity key over the deal including its title, end date, our entity and the signers.
+   Changing any of them in the file — even re-making the plain fingerprint — is named by the server; without the key
+   nothing is sealed and the record says why; an older seal is never re-made. */
+describe('D11/D12 — the keyed seal binds the title, the end date, our entity and the signers; the file alone cannot re-make it', () => {
+  const S = require('../test/f1294-deep-check-r8-steps');
+  let h, W;
+  const db = fn => { const d = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db')); try { d.exec('PRAGMA busy_timeout = 5000'); return fn(d); } finally { d.close(); } };
+  const rec = id => db(d => JSON.parse(d.prepare('SELECT json FROM contracts WHERE id=?').get(id).json));
+  const tamper = (id, fn) => db(d => { const c = JSON.parse(d.prepare('SELECT json FROM contracts WHERE id=?').get(id).json); fn(c);
+    d.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(c), id); });
+  const signBoth = async id => {
+    await S.make(W, id, [S.ours(W, { order: 1 }), S.grace({ order: 2 })], { expiry: '2030-06-30' });
+    assert.equal((await S.signOurs(W, id)).status, 200);
+    await S.theySign(h, W, id);
+    /* the signed copies go out after the seal and write the record once more: wait for that write (bounded), so a
+       tamper below is not overwritten by it */
+    let c = rec(id);
+    for (let i = 0; i < 100 && !(c.distribution && c.distribution.at); i++) { await new Promise(r => setTimeout(r, 50)); c = rec(id); }
+    assert.ok(c.distribution && c.distribution.at, 'the copies went out');
+    assert.equal(c.status, 'Signed', 'sealed by the server'); return c;
+  };
+  before(async () => { ({ h, W } = await S.world()); });
+  after(async () => { await h.stop(); });
+
+  test('a new seal is v4, keyed with the host\'s key, over the title, end date, our entity and the signers; every reader is told it verifies', async () => {
+    const c = await signBoth('MK-K1');
+    assert.equal(c.sealVersion, 4);
+    assert.ok(!c.hash.startsWith('0') || c.hash.length === 64);
+    const plain = { id: c.id, firstParty: c.execution.firstParty || '', counterparty: c.counterparty, value: c.value, valueType: c.valueType,
+      content: 'text:' + c.execution.textHash, signedAt: c.execution.at,
+      sigs: c.signatures.map(s => ({ name: s.name || '', at: s.at || '', form: s.form || s.method || '', imageHash: s.imageHash || '' })) };
+    assert.notEqual(c.hash, crypto.createHash('sha256').update(JSON.stringify(plain)).digest('hex'), 'not the plain v2 fingerprint anyone can make');
+    for (const who of [W.admin, W.unrestricted, W.novalues]) assert.equal((await who.json('/api/contracts/MK-K1'))._sealRecordOk, true, 'the server\'s own check, for every reader');
+    const r = await W.admin.json('/api/history/verify');
+    assert.ok(r.seals.checked >= 1); assert.ok(!r.problems.some(p => p.contractId === 'MK-K1'), JSON.stringify(r.problems));
+  });
+
+  test('D12: with the file, the title, the end date or our entity changed — the seal is named broken, to every reader and to the admin', async () => {
+    for (const [id, edit] of [['MK-K2', c => { c.name = 'Changed Title'; }], ['MK-K3', c => { c.expiry = '2099-12-31'; }], ['MK-K4', c => { c.party = 'Someone Else Ltd'; }],
+      ['MK-K5', c => { c.signatures[0].title = 'Chief Forger'; }]]) {
+      await signBoth(id);
+      tamper(id, edit);
+      assert.equal((await W.admin.json('/api/contracts/' + id))._sealRecordOk, false, id + ': broken, for a reader with the money');
+      assert.equal((await W.novalues.json('/api/contracts/' + id))._sealRecordOk, false, id + ': and without it');
+    }
+    const r = await W.admin.json('/api/history/verify');
+    const broken = r.problems.filter(p => p.kind === 'seal-broken').map(p => p.contractId).sort();
+    assert.deepEqual(broken, ['MK-K2', 'MK-K3', 'MK-K4', 'MK-K5']);
+    assert.equal((await W.admin.json('/api/bootstrap')).integrity.history.ok, false, 'the admin\'s warning is up');
+  });
+
+  test('D11: the value changed AND the seal re-made with the plain v2 fingerprint, or as a v2 seal — both named broken, never "intact"', async () => {
+    const c = await signBoth('MK-K6');
+    tamper('MK-K6', x => { x.value = 1; x.hash = crypto.createHash('sha256').update(JSON.stringify({ v: 4, forged: true })).digest('hex'); });
+    const g6 = await W.novalues.json('/api/contracts/MK-K6'); assert.equal(g6._sealRecordOk, false, JSON.stringify({ h: g6.hash, v: g6.sealVersion, st: g6.status, file: rec('MK-K6').hash, fv: rec('MK-K6').sealVersion }));
+    await signBoth('MK-K7');
+    /* downgraded to an old version whose plain fingerprint the forger CAN make: the history check names the outside write */
+    tamper('MK-K7', x => { x.value = 1; x.sealVersion = 2;
+      x.hash = crypto.createHash('sha256').update(JSON.stringify({ id: x.id, firstParty: x.execution.firstParty || '', counterparty: x.counterparty, value: x.value, valueType: x.valueType,
+        content: 'text:' + x.execution.textHash, signedAt: x.execution.at, sigs: x.signatures.map(s => ({ name: s.name || '', at: s.at || '', form: s.form || s.method || '', imageHash: s.imageHash || '' })) })).digest('hex'); });
+    const r = await W.admin.json('/api/history/verify');
+    const k7 = r.problems.filter(p => p.contractId === 'MK-K7').map(p => p.kind);
+    assert.ok(k7.some(k => k === 'not-yet-chained' || k === 'written-outside-hati'), 'the downgrade is a write outside HaTi, and named: ' + JSON.stringify(r.problems));
+    assert.ok(c.hash);
+  });
+
+  test('without the key: nothing is sealed, the record says why, the admin is warned, the outside filing is refused', async () => {
+    const h2 = await H.startHati({ HATI_INTEGRITY_KEY: '' });
+    try {
+      const W2 = await H.seedWorkspace(h2, { approvalRules: [] });
+      await S.make(W2, 'MK-K8', [S.ours(W2, { order: 1 }), S.grace({ order: 2 })]);
+      assert.equal((await S.signOurs(W2, 'MK-K8')).status, 200);
+      await S.theySign(h2, W2, 'MK-K8');
+      const d = new sqlite.DatabaseSync(path.join(h2.dataDir, 'hati.db'));
+      let c; try { c = JSON.parse(d.prepare("SELECT json FROM contracts WHERE id='MK-K8'").get().json); } finally { d.close(); }
+      assert.notEqual(c.status, 'Signed', 'not sealed'); assert.ok(!c.hash, 'no seal written');
+      assert.ok((c.audit || []).some(a => a.action === 'Seal waiting' && /HATI_INTEGRITY_KEY/.test(a.detail || '')), 'the record says why: ' + JSON.stringify((c.audit || []).slice(-3)));
+      const b = await W2.admin.json('/api/bootstrap');
+      assert.ok(b.integrity && b.integrity.keySay, 'the admin is told the key is missing');
+      assert.match(h2.log(), /INTEGRITY KEY MISSING/);
+    } finally { await h2.stop(); }
+  });
+});

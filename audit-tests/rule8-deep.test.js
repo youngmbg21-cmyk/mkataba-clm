@@ -310,7 +310,7 @@ describe('Rule 8 deep audit — history, the erase permit, signed contracts, the
 
   /* ================= STEP 4.4 / 4.5 / STEP 5 — THE SEAL AND DATABASE ACCESS ================= */
 
-  test('GAP (R8-D11, 4.4/4.5/5): with the database file, the value of a sealed contract is changed and the seal re-made; HaTi reports it intact', async () => {
+  test('FIXED (was GAP R8-D11, 4.4/4.5/5): with the database file, the value of an OLD (v1) sealed contract is changed and its plain seal re-made — the v1 seal still reads intact (old seals are kept as they are, by the owner\'s rule), but the history check now names the change as written outside HaTi; a NEW seal is keyed and cannot be re-made (rule8-fixes D11/D12)', async () => {
     db(d => {
       const c = JSON.parse(d.prepare("SELECT json FROM contracts WHERE id='MK-S1'").get().json);
       c.value = 1; c.metadata = { ...(c.metadata || {}), value: 1 };
@@ -318,14 +318,21 @@ describe('Rule 8 deep audit — history, the erase permit, signed contracts, the
       d.prepare("UPDATE contracts SET json=?, value=1 WHERE id='MK-S1'").run(JSON.stringify(c));
     });
     const c = await W.novalues.json('/api/contracts/MK-S1');
-    assert.equal(c._sealRecordOk, true, 'the server\'s seal check passes on the forged value');
-    /* the history row records the change (outside the app, actor null) — but GAP R8-D1/D8 lets the same person rewrite it */
+    assert.equal(c.sealVersion, 1, 'an old seal is shown as v1, never re-made');
+    assert.equal(c._sealRecordOk, true, 'a v1 seal is a plain fingerprint: the file can re-make it (said in the doc)');
     const last = hist('MK-S1').pop();
     assert.equal(last.actor, null);
     assert.deepEqual(JSON.parse(last.changes).value, { before: 1000000, after: 1 });
+    /* WHAT IS NEW: the history check names this very line as not written by HaTi, and the admin sees the warning */
+    const r = await W.admin.json('/api/history/verify');
+    assert.equal(r.ok, false);
+    assert.ok(r.problems.some(p => p.historyId === last.id && ['not-yet-chained', 'written-outside-hati'].includes(p.kind)),
+      'the forged value is named: ' + JSON.stringify(r.problems.slice(0, 8)));
+    assert.ok(r.seals.oldSeals >= 1, 'old seals are counted, so the admin knows they are the weaker kind');
+    assert.equal((await W.admin.json('/api/bootstrap')).integrity.history.ok, false);
   });
 
-  test('GAP (R8-D12, 4.4): the seal does not cover a signed contract\'s title, end date or our party; a change straight in the file is never flagged', async () => {
+  test('FIXED (was GAP R8-D12, 4.4): an OLD (v1) seal still does not cover the title, end date or our party — but a change straight in the file is now named by the history check; a NEW seal covers all three (rule8-fixes D11/D12)', async () => {
     db(d => {
       const c = JSON.parse(d.prepare("SELECT json FROM contracts WHERE id='MK-P2'").get().json);
       c.name = 'Changed Title'; c.expiry = '2099-12-31'; c.party = 'Someone Else Ltd';
@@ -333,10 +340,23 @@ describe('Rule 8 deep audit — history, the erase permit, signed contracts, the
     });
     const c = await W.novalues.json('/api/contracts/MK-P2');
     assert.equal(c.name, 'Changed Title');
-    assert.equal(c._sealRecordOk, true, 'the seal still says intact');
-    /* and a reader WITH money rights is never told the seal's state on opening: it is measured only on a press, in the page */
-    const full = await W.admin.json('/api/contracts/MK-P2');
-    assert.equal(full._sealRecordOk, undefined, 'nothing re-measured on open for this reader');
+    assert.equal(c.sealVersion, 1);
+    const last = hist('MK-P2').pop();
+    const r = await W.admin.json('/api/history/verify');
+    assert.ok(r.problems.some(p => p.historyId === last.id && ['not-yet-chained', 'written-outside-hati'].includes(p.kind)),
+      'the change is named: ' + JSON.stringify(r.problems.slice(0, 8)));
+  });
+
+  test('DoD 3: the test\'s v1 seal copy IS the server\'s — 40 random contracts sealed by the copy read intact by the server\'s own check, and one field off reads broken', async () => {
+    const ids = [];
+    for (let i = 0; i < 40; i++) {
+      const id = 'MK-EQ' + i, v = Math.floor(Math.random() * 1e9);
+      const cp = 'Party ' + crypto.randomBytes(3).toString('hex') + (i % 3 ? '' : ' & Söner «AB»');
+      const c = sealed(id, 'Equal ' + i, cp, v, { valueType: i % 2 ? 'fixed' : 'annual' });
+      if (i % 4 === 0) c.hash = sealOf({ ...c, value: v + 1 });   /* one field off */
+      await H.plantRecord(h, c); ids.push([id, i % 4 !== 0]);
+    }
+    for (const [id, good] of ids) assert.equal((await W.novalues.json('/api/contracts/' + id))._sealRecordOk, good, id);
   });
 });
 

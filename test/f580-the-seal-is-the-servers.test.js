@@ -38,8 +38,15 @@ const sealString = c => {
   const base = { id: c.id, firstParty: (c.execution && c.execution.firstParty), counterparty: c.counterparty,
     value: c.value, valueType: c.valueType, content, signedAt: (c.execution && c.execution.at) || '' };
   if (Number(c.sealVersion || 0) >= 2) base.sigs = (c.signatures || []).map(s => ({ name: s.name || '', at: s.at || '', form: s.form || s.method || '', imageHash: s.imageHash || '' }));
+  /* v4 (Rule 8 deep audit D11/D12, 8 Dec 2026): the deal's title, end date, our entity and the signers too, keyed */
+  if (Number(c.sealVersion || 0) >= 4) return JSON.stringify({ v: 4, ...base, name: String(c.name || ''), expiry: String(c.expiry || ''),
+    party: String((c.party && typeof c.party === 'object' ? c.party.name : c.party) || ''),
+    signers: (c.signatures || []).map(s => ({ name: s.name || '', title: s.title || '', party: s.party || '', email: s.email || '' })) });
   return JSON.stringify(base);
 };
+/* a keyed seal is an HMAC with the server's integrity key (the test server's, from helpers) */
+const sealHash = c => Number(c.sealVersion || 0) >= 4
+  ? crypto.createHmac('sha256', require('./helpers').TEST_INTEGRITY_KEY).update(sealString(c), 'utf8').digest('hex') : sha(sealString(c));
 const prep = (html, extra) => ({ html, format: 'text', hashMode: 'text', textHash: sha(html), firstParty: 'Highland Corporate Ltd',
   esignature: 'Signed electronically', ver: { text: DOC, canon: DOC, format: 'text', body: DOC }, ...(extra || {}) });
 const ourSig = at => ({ party: 'internal-planned', name: 'Amina Otieno', title: 'Director', email: 'admin@example.co.ke',
@@ -90,8 +97,9 @@ describe('f580 — the seal is the server\'s', () => {
     assert.equal(x.execution.hashMode, 'plain', 'the server drew the copy itself (R8-1)');
     assert.equal(x.execution.textHash, sha(require('../js/sealtext.js').sealPlainText(x.execution.html)));
     assert.ok(/thirty \(30\) days/.test(x.execution.html), 'the copy is the stored words');
-    assert.equal(x.sealVersion, 2);
-    assert.equal(x.hash, sha(sealString(x)), 'the browser\'s sealString reproduces the seal — verifySeal agrees');
+    assert.equal(x.sealVersion, 4, 'a new seal is the keyed v4 (Rule 8 D11)');
+    assert.equal(x.hash, sealHash(x), 'the seal is the keyed v4 string, with the server\'s key');
+    assert.equal(x._sealRecordOk, true, 'and the server, which holds the key, says it verifies — the page\'s Verify takes that answer');
     assert.equal(x.signatory, 'Amina Otieno (Director)', 'our own signer, never a bystander');
     assert.equal(x.signatures.length, 2);
     assert.ok(x.signerPlan.every(p => p.signed), 'their row is marked signed');
@@ -152,7 +160,7 @@ describe('f580 — the seal is the server\'s', () => {
     assert.equal(x.execution.hashMode, 'plain', 'fingerprinted with the reading both hosts share');
     const { sealPlainText } = require('../js/sealtext.js');
     assert.equal(x.execution.textHash, sha(sealPlainText(x.execution.html)), 'and the fingerprint is that reading of that copy');
-    assert.equal(x.hash, sha(sealString(x)), 'the seal is sealString\'s');
+    assert.equal(x.hash, sealHash(x), 'the seal is sealString\'s');
     assert.ok(!x.audit.some(a => a.action === 'Seal waiting'), 'nothing waited');
     assert.ok(x.versions.some(v => v.label === 'Signed & sealed'), 'the sealed wording is kept as a version');
   });
@@ -201,7 +209,7 @@ describe('f580 — the seal is the server\'s', () => {
     assert.equal(r.sealed, true);
     const y = await get('MK-SL3');
     assert.equal(y.status, 'Signed'); assert.equal(y.execution.by, 'HaTi');
-    assert.equal(y.hash, sha(sealString(y)));
+    assert.equal(y.hash, sealHash(y));
   });
 
   /* REVERSED (Deep Check R6-3, owner's ruling 29 Nov 2026: "a paper signed by one side alone never seals"): with no
@@ -237,7 +245,7 @@ describe('f580 — the seal is the server\'s', () => {
     assert.equal(r.sealed, true);
     const y = await get('MK-SL5');
     assert.equal(y.execution.by, 'HaTi'); assert.notEqual(y.hash, 'computed-in-a-browser');
-    assert.equal(y.hash, sha(sealString(y)));
+    assert.equal(y.hash, sealHash(y));
     assert.equal(y.signatory, 'Amina Otieno (Director)', 'never the bystander the page named');
   });
 
