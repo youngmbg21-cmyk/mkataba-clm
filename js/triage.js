@@ -150,7 +150,7 @@ const triageBusy = c => !!(c && c._triaging);
 const TRIAGE_STALE_KEYS = ['brief', 'playbook', 'oblig'];
 function triageReadingStale(c, key){
   try{ return (typeof readingStale === 'function') ? readingStale(c, key) === true : false; }
-  catch(_){ return false; }
+  catch(_){ globalThis.hatiQuiet?.('triage:triageReadingStale', _); return false; }
 }
 
 function triageTiles(c){
@@ -338,7 +338,7 @@ function triageTiles(c){
     if (uploadBlanksTheirs(c)){ left = 0; if (!names.length) fillNone = 'theirs'; }
     else if (fillNone === 'theirs'){
       fillNone = null;
-      try{ left = (typeof contractBlanksOpen === 'function') ? contractBlanksOpen(c).length : 0; }catch(_){ left = 0; }
+      try{ left = (typeof contractBlanksOpen === 'function') ? contractBlanksOpen(c).length : 0; }catch(_){ globalThis.hatiQuiet?.('triage:triageTiles (1)', _); left = 0; }
     }
   }
   /* ---- A TILE WITH FIELDS STILL OPEN IS NOT A TICK (26 Sep 2026, the
@@ -352,12 +352,12 @@ function triageTiles(c){
      answered since this ran is not "still open". */
   if (fl.ok && left > 0 && !fillNone){
     let open = null;
-    try{ open = (typeof contractOpenFieldNames === 'function') ? contractOpenFieldNames(c) : null; }catch(_){ open = null; }
+    try{ open = (typeof contractOpenFieldNames === 'function') ? contractOpenFieldNames(c) : null; }catch(_){ globalThis.hatiQuiet?.('triage:triageTiles (2)', _); open = null; }
     if (open && open.length) fillNone = 'form';
     else if (open) left = 0;
   }
   if (fl.ok && !names.length && !fillNone && !left && typeof contractBlanksNone === 'function'){
-    try{ fillNone = contractBlanksNone(c); }catch(_){ fillNone = null; }
+    try{ fillNone = contractBlanksNone(c); }catch(_){ globalThis.hatiQuiet?.('triage:triageTiles (3)', _); fillNone = null; }
   }
   const NONE_WHY = { form: 'tri_fill_form', upload: 'tri_fill_upload',
                      nego: 'tri_fill_nego', none: 'tri_fill_nothing', theirs: 'tri_fill_theirs',
@@ -374,7 +374,7 @@ function triageTiles(c){
      counts twice. The old sentence survives as the answer where the names
      cannot be read, which is the honest fallback rather than a guess. */
   const openNames = (fillNone === 'form' && typeof contractOpenFieldNames === 'function')
-    ? (()=>{ try{ return contractOpenFieldNames(c); }catch(_){ return []; } })() : [];
+    ? (()=>{ try{ return contractOpenFieldNames(c); }catch(_){ globalThis.hatiQuiet?.('triage:triageTiles (4)', _); return []; } })() : [];
   add('fill',
     /* THE COUNT MOVED TO THE CHIP, so the detail names and does not tally.
        "— 16 more" beside a chip reading 19 is two numbers about one thing on
@@ -561,7 +561,7 @@ async function triageRun(c, opts = {}){
      Asked BEFORE this run marks itself as running. contractReadDone and the server's srvReadOwed read it. */
   const wasRead = contractReadDone(c);
   c._triaging = true;
-  const paint = () => { try{ if (opts.onStep) opts.onStep(c); }catch(_){ } };
+  const paint = () => { try{ if (opts.onStep) opts.onStep(c); }catch(_){ globalThis.hatiQuiet?.('triage:paint', _); } };
   const t = { at: (typeof nowISO === 'function') ? nowISO() : new Date().toISOString(),
     by: (typeof currentUser === 'function' && currentUser()) ? currentUser().name : '',
     steps: {}, seenAt: null };
@@ -588,7 +588,7 @@ async function triageRun(c, opts = {}){
     try{
       if (typeof isUpload === 'function' && isUpload(c)) return (c.upload && c.upload.extractedText) || '';
       return (typeof contractPlainText === 'function') ? contractPlainText(c) || '' : '';
-    }catch(_){ return ''; }
+    }catch(_){ globalThis.hatiQuiet?.('triage:triageRun (1)', _); return ''; }
   })();
   if (!String(docText).trim()){
     for (const k of TRIAGE_STEPS) t.steps[k] = { ok: false, why: triageNoText() };
@@ -717,7 +717,7 @@ async function triageRun(c, opts = {}){
        stage without js/views/overview2.js reads exactly as it did. It never
        throws and never fails the run: without it the tab draws the record's
        own dates and says once that the wording's windows were not read. */
-    try{ if (typeof runDatedWindows === 'function') await runDatedWindows(c, { quiet: true, fresh: !!(opts && opts.fresh) }); }catch(_){}
+    try{ if (typeof runDatedWindows === 'function') await runDatedWindows(c, { quiet: true, fresh: !!(opts && opts.fresh) }); }catch(_){ globalThis.hatiQuiet?.('triage:triageRun (2)', _);}
 
     /* 5 — FILL THE OPEN BLANKS. Last, because it is the one reading that
        CHANGES the paper — see TRIAGE_STEPS. The record answers first and for
@@ -737,7 +737,7 @@ async function triageRun(c, opts = {}){
        a stage without the change model. */
     const frozen = (() => {
       try{ return c.status === 'Signed' || (typeof negoWordingFrozen === 'function' && !!negoWordingFrozen(c)); }
-      catch(_){ return c.status === 'Signed'; }
+      catch(_){ globalThis.hatiQuiet?.('triage:triageRun (3)', _); return c.status === 'Signed'; }
     })();
     try{
       if (frozen) t.steps.fill = { ok: true, filled: [], left: 0, none: 'sealed' };
@@ -800,7 +800,7 @@ function triageWordingHash(c){
          tags included), so a reading kept before stays a reading of these words */
       : ((typeof contractPlainText === 'function') ? contractPlainText(c, { marks: true }) || '' : '');
     return String(txt).trim() ? playbookHashOf(txt) : null;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('triage:triageWordingHash', _); return null; }
 }
 
 /* ---- IS A READING OWED? ----
@@ -871,7 +871,7 @@ function triageMovedDue(c){
 }
 /* the kept clause review is of other words now */
 function triageMovedClauses(c){
-  try { return typeof bdStale === 'function' && !!bdStale(c); } catch (_){ return false; }
+  try { return typeof bdStale === 'function' && !!bdStale(c); } catch (_){ globalThis.hatiQuiet?.('triage:triageMovedClauses', _); return false; }
 }
 function triageWordingMoved(c){
   if (!triageMovedMay(c)) return false;
@@ -879,7 +879,7 @@ function triageWordingMoved(c){
   if (!(triageOf(c) && triageOf(c).hash) && !(c.breakdown && c.breakdown.ok)) return false;
   const id = String(c.id);
   if (_triMoved.has(id)) clearTimeout(_triMoved.get(id));
-  _triMoved.set(id, setTimeout(() => { _triMoved.delete(id); try { triageMovedRun(id); } catch (_){ /* the card says what a reading could not do */ } }, TRIAGE_MOVED_MS));
+  _triMoved.set(id, setTimeout(() => { _triMoved.delete(id); try { triageMovedRun(id); } catch (_){ globalThis.hatiQuiet?.('triage:triageWordingMoved', _); /* the card says what a reading could not do */ } }, TRIAGE_MOVED_MS));
   return true;
 }
 /* the timer's end: the LIVE record (a refresh may have swapped the object), asked again, then read in turn */
@@ -894,13 +894,13 @@ function triageMovedRun(id){
     const on = (typeof window !== 'undefined' && typeof window.pdContract === 'function') ? window.pdContract() : null;
     /* Home's paper, its notes and its Dossier (the room's own surfaces are repainted by the reading itself) */
     if (on && String(on.id) === id && typeof window.igPaintPaper === 'function') window.igPaintPaper();
-  } catch (_){} };
+  } catch (_){ globalThis.hatiQuiet?.('triage:repaint', _);} };
   const first = (due && typeof triageAndPaint === 'function') ? triageAndPaint(c, { agreed: true }) : null;
-  return Promise.resolve(first).catch(() => null).then(() => {
+  return Promise.resolve(first).catch((err) => { globalThis.hatiQuiet?.('triage:triageMovedRun (1)', err); return null; }).then(() => {
     repaint();
     const live = (typeof getContract === 'function' && getContract(id)) || c;
     if (!triageMovedClauses(live) || typeof bdRun !== 'function' || !triageMovedMay(live)) return true;
-    return Promise.resolve(bdRun(live)).catch(() => null).then(() => { repaint(); return true; });
+    return Promise.resolve(bdRun(live)).catch((err) => { globalThis.hatiQuiet?.('triage:triageMovedRun (2)', err); return null; }).then(() => { repaint(); return true; });
   });
 }
 
@@ -934,7 +934,7 @@ function triageMovedRun(id){
 function contractArrived(c, opts){
   const o = opts || {};
   /* JAMBO THE INSTRUCTOR: a contract added ticks a new person's first step (js/teach.js; nothing while teaching is off) */
-  if (typeof window !== 'undefined' && typeof window.teachDid === 'function') try { window.teachDid('add'); } catch (_){}
+  if (typeof window !== 'undefined' && typeof window.teachDid === 'function') try { window.teachDid('add'); } catch (_){ globalThis.hatiQuiet?.('triage:contractArrived (1)', _);}
   /* ---- WHO WAS NAMED WHILE THE PAPER WAS BEING CHOSEN (21 Sep 2026) ----
      The drafting screen collects people before the record exists, so they are
      held in memory and claimed HERE — the one funnel every creation site
@@ -946,18 +946,18 @@ function contractArrived(c, opts){
      here later (intakeLaneArrivals) — what this screen holds is not its. */
   const held = c && !o.bulk && !o.elsewhere;
   let named = false;
-  if (held){ try{ if (typeof participantsClaim === 'function') named = participantsClaim(c) > 0; }catch(_){} }
+  if (held){ try{ if (typeof participantsClaim === 'function') named = participantsClaim(c) > 0; }catch(_){ globalThis.hatiQuiet?.('triage:contractArrived (2)', _);} }
   /* ---- AND THE ADDRESS IT ARRIVED WITH IS IN THE ADDRESS BOOK (4 Oct 2026) ----
      A creation form, the server's template route or an import wrote the
      record's contact; the people list is the one store of the other side's
      people, so the address goes in through its one writer here — every door,
      bulk included, because this costs nothing and spends nothing. */
-  if (c){ try{ if (typeof contactAdopt === 'function' && contactAdopt(c)) named = true; }catch(_){} }
-  if (named && typeof persist === 'function'){ try{ persist(c); }catch(_){} }
+  if (c){ try{ if (typeof contactAdopt === 'function' && contactAdopt(c)) named = true; }catch(_){ globalThis.hatiQuiet?.('triage:contractArrived (3)', _);} }
+  if (named && typeof persist === 'function'){ try{ persist(c); }catch(_){ globalThis.hatiQuiet?.('triage:contractArrived (4)', _);} }
   /* AND THE REQUEST IT WAS DRAFTED FOR (4 Oct 2026): Requests' Draft it opens
      the drafting screen with the request held, and the contract that screen
      makes is claimed here, the same way (intakeClaimDraft, js/views/intake.js). */
-  if (held){ try{ if (typeof window !== 'undefined' && typeof window.intakeClaimDraft === 'function') window.intakeClaimDraft(c); }catch(_){} }
+  if (held){ try{ if (typeof window !== 'undefined' && typeof window.intakeClaimDraft === 'function') Promise.resolve(window.intakeClaimDraft(c)).catch(err => globalThis.hatiQuiet?.('triage:contractArrived (5)', err)); }catch(_){ globalThis.hatiQuiet?.('triage:contractArrived (6)', _);} }
   /* ---- A BUILT-IN TEMPLATE'S OWN PROMISES, ON ARRIVAL (the owner's list,
      27 Sep 2026) ----
      They were minted only by an Overview edit, so a draft made in one pass
@@ -966,11 +966,11 @@ function contractArrived(c, opts){
      never brings back one a person removed; a promise whose date is still
      unknown waits for the field that gives it, as before. */
   if (c && !o.bulk && c.template && typeof mintTemplateObligations === 'function'){
-    try{ if (mintTemplateObligations(c) && typeof persist === 'function') persist(c); }catch(_){}
+    try{ if (mintTemplateObligations(c) && typeof persist === 'function') persist(c); }catch(_){ globalThis.hatiQuiet?.('triage:contractArrived (7)', _);}
   }
   if (!c || o.bulk) return false;
   /* A DRAFT FROM OUR PAPER: Jambo owes his first words too (round 4 of the first-timer rounds) */
-  if (!o.elsewhere) try { firstDraftOwe(c); } catch (_){}
+  if (!o.elsewhere) try { firstDraftOwe(c); } catch (_){ globalThis.hatiQuiet?.('triage:contractArrived (8)', _);}
   /* ---- THE UPLOAD'S TICK-BOX STILL GOVERNS ITS OWN READING (4 Oct 2026) ----
      The upload door now arrives through here like every other door — so the
      people it names, the address it carries and the promises it makes are
@@ -978,7 +978,7 @@ function contractArrived(c, opts){
      NO READING. `read:false` is that box left unticked. */
   /* JAMBO READS A CONTRACT ONCE: the contract is marked as waiting for its one read (`readFirst`, kept on the record):
      it opens on its Plan tab and its notes wait; a contract that arrived before this keeps its old ways */
-  if (TRIAGE_READ_FIRST && !o.elsewhere && !c.readFirst){ c.readFirst = true; if (typeof persist === 'function') try { persist(c); } catch (_){} }
+  if (TRIAGE_READ_FIRST && !o.elsewhere && !c.readFirst){ c.readFirst = true; if (typeof persist === 'function') try { persist(c); } catch (_){ globalThis.hatiQuiet?.('triage:contractArrived (9)', _);} }
   if (o.read === false) return false;
   /* JAMBO READS IT BY HIMSELF, ONCE, AS IT ARRIVES (owner, 2 Dec 2026: "all contracts read once when they are created …
      only read [again] when you have added a plan"; reverses 27 Nov "the one read starts on a person's press"): the one
@@ -990,7 +990,7 @@ function contractArrived(c, opts){
     const asked = o.read === true;
     if (!asked && typeof jamboOnPress === 'function' && jamboOnPress(c)) return false;
     setTimeout(() => { try { const live = (typeof getContract === 'function' && getContract(c.id)) || c;
-      if (typeof window.readOnce === 'function') window.readOnce(live, { auto: !asked }); } catch (_){} }, 0);
+      if (typeof window.readOnce === 'function') Promise.resolve(window.readOnce(live, { auto: !asked })).catch(err => globalThis.hatiQuiet?.('triage:contractArrived (10)', err)); } catch (_){ globalThis.hatiQuiet?.('triage:contractArrived (11)', _);} }, 0);
     return true;
   }
   /* JAMBO READS A CONTRACT ONCE (owner's yes to the drawing "Read once", 27 Nov 2026: "when you upload a new contract or
@@ -1000,13 +1000,13 @@ function contractArrived(c, opts){
      person's press. TRIAGE_ON_ARRIVAL keeps the old reading behind one switch, off. */
   if (!TRIAGE_ON_ARRIVAL) return false;
   /* THE COMPANY'S FACTS ARE READ ON ARRIVAL (Discover stage 4): one read for every fact that is on, cached per wording */
-  if (!o.elsewhere && typeof window !== 'undefined' && typeof window.askColFactsArrive === 'function'){ try { window.askColFactsArrive(c); } catch (_){ /* said in the facts panel */ } }
+  if (!o.elsewhere && typeof window !== 'undefined' && typeof window.askColFactsArrive === 'function'){ try { Promise.resolve(window.askColFactsArrive(c)).catch(err => globalThis.hatiQuiet?.('triage:contractArrived (12)', err)); } catch (_){ globalThis.hatiQuiet?.('triage:contractArrived (13)', _); /* said in the facts panel */ } }
   if (typeof triageAndPaint !== 'function') return false;
   if (!triageApplies(c)) return false;
   /* a ticked box (or the drop area, which reads by design and says its cost)
      is a person asking — the press a private folder's contract waits for */
   /* `arrival`: an upload's reading ends in Jambo's first words (firstReadOwe) */
-  try{ triageAndPaint(c, o.read === true ? { asked: true, arrival: true } : { arrival: true }); }catch(_){ return false; }
+  try{ triageAndPaint(c, o.read === true ? { asked: true, arrival: true } : { arrival: true }); }catch(_){ globalThis.hatiQuiet?.('triage:contractArrived (14)', _); return false; }
   return true;
 }
 
@@ -1067,9 +1067,9 @@ function triageHeldObligations(c){
   const o = t ? (t.steps || {}).oblig : null;
   const read = (o && o.ok && Array.isArray(o.found)) ? o.found : [];
   /* AND WHAT OUR OWN TEMPLATE PROMISES (owner, 23 Nov 2026): proposals beside Jambo's, decided one at a time the same way */
-  let tpl = []; try { tpl = (typeof window !== 'undefined' && typeof window.templateDutyProposals === 'function') ? (window.templateDutyProposals(c) || []) : []; } catch (_){ tpl = []; }
+  let tpl = []; try { tpl = (typeof window !== 'undefined' && typeof window.templateDutyProposals === 'function') ? (window.templateDutyProposals(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('triage:triageHeldObligations (1)', _); tpl = []; }
   /* AND A PRICE RISE THE PAPER SETS (owner, 1 Dec 2026; js/pricerise.js): proposed the same way, with its day and the last day to object */
-  try { if (typeof window !== 'undefined' && typeof window.priceRiseProposals === 'function') tpl = tpl.concat(window.priceRiseProposals(c, typeof todayISO === 'function' ? todayISO() : undefined) || []); } catch (_){}
+  try { if (typeof window !== 'undefined' && typeof window.priceRiseProposals === 'function') tpl = tpl.concat(window.priceRiseProposals(c, typeof todayISO === 'function' ? todayISO() : undefined) || []); } catch (_){ globalThis.hatiQuiet?.('triage:triageHeldObligations (2)', _);}
   const seen = new Set(read.map(x => String((x && x.desc) || '').replace(/\s+/g, ' ').trim().toLowerCase()));
   const found = read.concat(tpl.filter(x => !seen.has(String(x.desc || '').replace(/\s+/g, ' ').trim().toLowerCase())));
   if (!found.length) return [];
@@ -1118,7 +1118,7 @@ const _frE = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '
 const _frFirst = s => { const t = String(s || '').replace(/\s+/g, ' ').trim(); const m = t.match(/^[^.!?]+[.!?]/); return (m ? m[0] : t).trim(); };
 function firstReadFrozen(c){
   try { return !!c && (c.status === 'Signed' || (typeof negoWordingFrozen === 'function' && !!negoWordingFrozen(c))); }
-  catch (_){ return !!c && c.status === 'Signed'; }
+  catch (_){ globalThis.hatiQuiet?.('triage:firstReadFrozen', _); return !!c && c.status === 'Signed'; }
 }
 /* THE ONE READING of what he says first. Pure: reads the record, writes nothing. */
 function firstReadOf(c){
@@ -1127,9 +1127,9 @@ function firstReadOf(c){
   const steps = t.steps || {};
   const party = String(c.counterparty || '').trim();
   const short = (steps.brief && steps.brief.ok && steps.brief.line) ? String(steps.brief.line) : '';
-  let hist = null; try { hist = (typeof partyHistoryOf === 'function') ? partyHistoryOf(c) : null; } catch (_){ hist = null; }
+  let hist = null; try { hist = (typeof partyHistoryOf === 'function') ? partyHistoryOf(c) : null; } catch (_){ globalThis.hatiQuiet?.('triage:firstReadOf (1)', _); hist = null; }
   /* the risk list's open items: the worst ones are worth pushing back on now, the rest are for reading later */
-  let open = []; try { open = (typeof riskOpenOf === 'function') ? (riskOpenOf(c) || []) : []; } catch (_){ open = []; }
+  let open = []; try { open = (typeof riskOpenOf === 'function') ? (riskOpenOf(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('triage:firstReadOf (2)', _); open = []; }
   const word = it => {
     const title = (typeof riskTitleOf === 'function') ? riskTitleOf(it) : String(it.title || '');
     const why = _frFirst((typeof riskWhyOf === 'function' ? riskWhyOf(it) : '') || it.say || '');
@@ -1138,7 +1138,7 @@ function firstReadOf(c){
   const push = open.filter(it => it.sev === 'high').map(word);
   const later = open.filter(it => it.sev !== 'high').map(word);
   /* and where it departs from your own standards: a push-back, said in your words */
-  let dep = []; try { dep = (typeof stdDepartures === 'function') ? (stdDepartures(c) || []) : []; } catch (_){ dep = []; }
+  let dep = []; try { dep = (typeof stdDepartures === 'function') ? (stdDepartures(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('triage:firstReadOf (3)', _); dep = []; }
   const seen = new Set(push.map(x => x.title.toLowerCase()));
   dep.forEach(v => { const cat = String((v && v.category) || '').trim(); if (!cat || seen.has(cat.toLowerCase())) return; seen.add(cat.toLowerCase());
     push.push({ title: cat, why: _frT('fr_std_off') }); });
@@ -1161,7 +1161,7 @@ function firstReadTurns(c, R){
   const one = [];
   if (R.unread) one.push(_frE(_frT('fr_unread')));
   else one.push(_frE(R.party ? _frT('fr_party', { who: R.party }) : _frT('fr_party_none')));
-  let hs = ''; try { hs = (typeof partyHistorySay === 'function') ? partyHistorySay(R.hist) : ''; } catch (_){ hs = ''; }
+  let hs = ''; try { hs = (typeof partyHistorySay === 'function') ? partyHistorySay(R.hist) : ''; } catch (_){ globalThis.hatiQuiet?.('triage:firstReadTurns', _); hs = ''; }
   if (hs) one.push(_frE(hs));
   if (R.short) one.push(_frE(_frT('fr_short', { line: R.short })));
   const partyChoices = R.party
@@ -1204,7 +1204,7 @@ function firstDraftOwed(c){ return !!c && _frDraftOwed.has(String(c.id)); }
 function firstDraftDrop(id){ _frDraftOwed.delete(String(id)); }
 function firstDraftOf(c){
   if (!c) return null;
-  let D = null; try { D = (typeof detailsOf === 'function') ? detailsOf(c) : null; } catch (_){ D = null; }
+  let D = null; try { D = (typeof detailsOf === 'function') ? detailsOf(c) : null; } catch (_){ globalThis.hatiQuiet?.('triage:firstDraftOf', _); D = null; }
   const open = ((D && D.items) || []).filter(x => x && x.open);
   const T = (typeof TEMPLATES === 'object' && TEMPLATES && c.template) ? TEMPLATES[c.template] : null;
   const paper = String((T && T.name) || c.templateName || c.name || '').trim();
@@ -1213,7 +1213,7 @@ function firstDraftOf(c){
 function firstDraftList(labels){
   const L = labels.map(l => l ? l.charAt(0).toLowerCase() + l.slice(1) : l).filter(Boolean);
   try { return new Intl.ListFormat((typeof langLocale === 'function') ? langLocale() : undefined, { style: 'long', type: 'conjunction' }).format(L); }
-  catch (_){ return L.join(', '); }
+  catch (_){ globalThis.hatiQuiet?.('triage:firstDraftList', _); return L.join(', '); }
 }
 function firstDraftTurns(c, R){
   R = R || firstDraftOf(c); if (!R) return [];
@@ -1234,11 +1234,11 @@ function firstReadOwe(c){
   if (!c || !(typeof isUpload === 'function' && isUpload(c))) return false;
   const t = triageOf(c); if (!t || t.saidAt || t.sayOwed) return false;
   t.sayOwed = true;
-  if (typeof persist === 'function') try { persist(c); } catch (_){}
+  if (typeof persist === 'function') try { persist(c); } catch (_){ globalThis.hatiQuiet?.('triage:firstReadOwe (1)', _);}
   /* on Home's paper now: the panel opens and he speaks; elsewhere he waits for the paper */
   if (typeof contractOnHome === 'function' && contractOnHome(c) && typeof intel === 'object' && intel){
     intel.dockOpen = true;
-    if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){}
+    if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('triage:firstReadOwe (2)', _);}
   }
   return true;
 }
@@ -1269,10 +1269,10 @@ function firstReadDue(){
     if (intel.busy) return false;
     const turns = firstReadTurns(c); if (!turns.length) return false;
     t.saidAt = (typeof nowISO === 'function') ? nowISO() : new Date().toISOString();
-    if (typeof persist === 'function') try { persist(c); } catch (_){}
+    if (typeof persist === 'function') try { persist(c); } catch (_){ globalThis.hatiQuiet?.('triage:firstReadDue (1)', _);}
     turns.forEach(m => intel.history.push(m));
     return true;
-  } catch (_){ return false; }
+  } catch (_){ globalThis.hatiQuiet?.('triage:firstReadDue (2)', _); return false; }
 }
 /* a press on one of his first answers: the existing door, nothing more */
 function firstReadPress(ch, m){
@@ -1292,29 +1292,29 @@ function firstReadPress(ch, m){
     /* LAND ON IT: the panel turns back from the talk to the Dossier and the one fill-in door lands on the
        name (the owed row when blank, its Key terms line once it has one); no words that would pull the
        panel back to the talk */
-    if (typeof pdTalkBack === 'function') try { pdTalkBack(); } catch (_){}
-    if (typeof pdFillOpen === 'function') try { pdFillOpen(c.id, { key: 'counterparty' }); } catch (_){}
+    if (typeof pdTalkBack === 'function') try { pdTalkBack(); } catch (_){ globalThis.hatiQuiet?.('triage:firstReadPress (1)', _);}
+    if (typeof pdFillOpen === 'function') try { pdFillOpen(c.id, { key: 'counterparty' }); } catch (_){ globalThis.hatiQuiet?.('triage:firstReadPress (2)', _);}
     return true;
   }
   /* a draft's first words: fill in what is open (the panel back to the Dossier, landed on the first owed line),
      or the one send screen, set to Negotiate (they mark it up; nothing can be signed on that link) */
   if (ch.fr === 'fill'){
-    if (typeof pdTalkBack === 'function') try { pdTalkBack(); } catch (_){}
-    if (typeof pdFillOpen === 'function') try { pdFillOpen(c.id, { key: ch.key || '' }); } catch (_){}
+    if (typeof pdTalkBack === 'function') try { pdTalkBack(); } catch (_){ globalThis.hatiQuiet?.('triage:firstReadPress (3)', _);}
+    if (typeof pdFillOpen === 'function') try { pdFillOpen(c.id, { key: ch.key || '' }); } catch (_){ globalThis.hatiQuiet?.('triage:firstReadPress (4)', _);}
     return true;
   }
   /* his Read: the reading's first step, the Plan tab beside this paper (else the read itself) */
   if (ch.fr === 'read'){
-    if (typeof pdTalkBack === 'function') try { pdTalkBack(); } catch (_){}
-    if (typeof pdSetTab === 'function') try { pdSetTab('plan'); if (typeof renderIntelDock === 'function') renderIntelDock(); } catch (_){}
+    if (typeof pdTalkBack === 'function') try { pdTalkBack(); } catch (_){ globalThis.hatiQuiet?.('triage:firstReadPress (5)', _);}
+    if (typeof pdSetTab === 'function') try { pdSetTab('plan'); if (typeof renderIntelDock === 'function') renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('triage:firstReadPress (6)', _);}
     return true;
   }
   if (ch.fr === 'dsend'){
-    if (typeof openShareModal === 'function') try { openShareModal(c, { purpose: 'negotiate' }); } catch (_){}
+    if (typeof openShareModal === 'function') try { Promise.resolve(openShareModal(c, { purpose: 'negotiate' })).catch(err => globalThis.hatiQuiet?.('triage:firstReadPress (7)', err)); } catch (_){ globalThis.hatiQuiet?.('triage:firstReadPress (8)', _);}
     return true;
   }
   if (ch.fr === 'nego'){
-    if (typeof CA_GO === 'object' && CA_GO && typeof CA_GO.redline === 'function') try { CA_GO.redline(c); } catch (_){}
+    if (typeof CA_GO === 'object' && CA_GO && typeof CA_GO.redline === 'function') try { CA_GO.redline(c); } catch (_){ globalThis.hatiQuiet?.('triage:firstReadPress (9)', _);}
     return true;
   }
   if (ch.fr === 'send'){

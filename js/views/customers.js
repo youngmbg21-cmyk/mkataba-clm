@@ -69,7 +69,7 @@ function cuBucket(c){
   return (typeof contractExpired === 'function' && contractExpired(c)) ? 'expired' : 'active';
 }
 function cuWaitingOnYou(c){
-  try { const m = (typeof regMoveWord === 'function') ? regMoveWord(c) : null; return !!(m && m.k === 'you'); } catch (_) { return false; }
+  try { const m = (typeof regMoveWord === 'function') ? regMoveWord(c) : null; return !!(m && m.k === 'you'); } catch (_) { globalThis.hatiQuiet?.('views/customers:cuWaitingOnYou', _); return false; }
 }
 function cuEnds(c){
   const raw = (typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : null) || (c && c.metadata && c.metadata.expiryDate) || (c && c.expiry);
@@ -95,7 +95,7 @@ function cuMoneyWords(items){
 }
 function cuDay(iso){
   if (!iso) return '';
-  try { return (typeof regDotDate === 'function') ? regDotDate(iso) : iso; } catch (_) { return iso; }
+  try { return (typeof regDotDate === 'function') ? regDotDate(iso) : iso; } catch (_) { globalThis.hatiQuiet?.('views/customers:cuDay', _); return iso; }
 }
 /* A PART OF THE BOOK IS NEVER COUNTED AS THE WHOLE (regViewCount's own rule):
    in server mode with a book longer than the list holds, every figure here is
@@ -176,7 +176,7 @@ function cuNeedsOf(items){
   const out = [];
   (items || []).forEach(c => {
     let xs = [];
-    try { xs = (typeof needsYouOf === 'function') ? (needsYouOf(c) || []) : []; } catch (_) { xs = []; }
+    try { xs = (typeof needsYouOf === 'function') ? (needsYouOf(c) || []) : []; } catch (_) { globalThis.hatiQuiet?.('views/customers:cuNeedsOf', _); xs = []; }
     const verb = (typeof INS_NEED_VERB !== 'undefined') ? INS_NEED_VERB : null;
     xs.filter(it => it && (!verb || verb[it.kind])).forEach(it => out.push({ c, it }));
     if (cuWaitingOnYou(c) && !xs.some(it => it && (it.kind === 'quiet' || it.kind === 'review'))) out.push({ c, it: { kind: 'move' } });
@@ -193,7 +193,7 @@ function cuNeedsOf(items){
 function cuRequestsOf(key){
   if (!key || typeof intakeQueue !== 'function' || !(typeof canEdit === 'function' && canEdit())) return [];
   const me = (typeof currentUser === 'function') ? currentUser() : null;
-  let L = []; try { L = intakeQueue() || []; } catch (_){ L = []; }
+  let L = []; try { L = intakeQueue() || []; } catch (_){ globalThis.hatiQuiet?.('views/customers:cuRequestsOf', _); L = []; }
   return L.filter(r => r && cuKeyOf(r.counterparty) === key && (
       (r.assignee && r.assignee.id) ? !!(me && String(r.assignee.id) === String(me.id))
         : (r.status === 'open' && !(me && r.by && String(r.by.id) === String(me.id)))))
@@ -207,19 +207,19 @@ function cuRequestsLoad(){
   const st = (typeof window !== 'undefined') ? window._intakeState : null;
   if (st && st.loaded) return;
   _cuIkAsked = true;
-  Promise.resolve().then(loadIntake).then(() => cuRepaint()).catch(() => {});
+  Promise.resolve().then(loadIntake).then(() => cuRepaint()).catch((err) => { globalThis.hatiQuiet?.('views/customers:cuRequestsLoad', err);});
 }
 /* THEIR REDLINES, COUNTED (round 19 as drawn: "2 redlines · 4 days",
    "Answer 2 redlines"): where the move is ours because their asks wait on an
    answer, the number of them — the Negotiations list's own reading
    (negoMoveSay); 0 where the move is ours for another reason */
 function cuMoveRedlines(c){
-  let m = null; try { m = (typeof negoMoveSay === 'function') ? negoMoveSay(c) : null; } catch (_){ m = null; }
+  let m = null; try { m = (typeof negoMoveSay === 'function') ? negoMoveSay(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/customers:cuMoveRedlines', _); m = null; }
   return m && m.k === 'you' && !m.why && Number(m.n) > 0 ? Number(m.n) : 0;
 }
 /* an approval the reader answers for an away colleague: their first name */
 function cuApprovalFor(c){
-  let fw = null; try { fw = (typeof apForWho === 'function') ? apForWho({ type: 'approval', mine: true, done: false, c }) : null; } catch (_){ fw = null; }
+  let fw = null; try { fw = (typeof apForWho === 'function') ? apForWho({ type: 'approval', mine: true, done: false, c }) : null; } catch (_){ globalThis.hatiQuiet?.('views/customers:cuApprovalFor', _); fw = null; }
   return (fw && String(fw.name || '').trim().split(/\s+/)[0]) || '';
 }
 function cuNeedTitle(x){
@@ -230,7 +230,7 @@ function cuNeedTitle(x){
   }
   if (x.it.kind === 'move'){ const n = cuMoveRedlines(x.c); return n ? i18tn('cu_need_answer_redlines', n, { n }) : i18t('cu_need_move'); }
   if (x.it.kind === 'approval'){ const who = cuApprovalFor(x.c); if (who) return i18t('cu_need_approval_for_cap', { who }); }
-  try { return (typeof insNeedWords === 'function') ? String(insNeedWords(x.c, x.it).title || '') : ''; } catch (_) { return ''; }
+  try { return (typeof insNeedWords === 'function') ? String(insNeedWords(x.c, x.it).title || '') : ''; } catch (_) { globalThis.hatiQuiet?.('views/customers:cuNeedTitle', _); return ''; }
 }
 /* THE COLUMN'S SHORT WORDS (round 19 as drawn: "2 redlines · 4 days", "3
    details to fill", "an approval", "Sara asked for an NDA"): the row already
@@ -243,7 +243,7 @@ function cuNeedShort(x){
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !t) return ''; const n = Math.max(0, Math.round((Date.parse(t) - Date.parse(d)) / 864e5));
     return n === 0 ? i18t('ins_days_today') : i18tn('ins_days', n, { n }); };
   if (k === 'quiet'){ const w = daysSince(x.it.since); const t = i18tn('cu_need_redlines', x.it.n || 1, { n: x.it.n || 1 }); return w ? `${t} · ${w}` : t; }
-  if (k === 'move'){ let w = ''; try { w = (typeof regNegoCols === 'function') ? regNegoCols(x.c).waiting : ''; } catch (_){ w = ''; }
+  if (k === 'move'){ let w = ''; try { w = (typeof regNegoCols === 'function') ? regNegoCols(x.c).waiting : ''; } catch (_){ globalThis.hatiQuiet?.('views/customers:cuNeedShort', _); w = ''; }
     const n = cuMoveRedlines(x.c), t = n ? i18tn('cu_need_redlines', n, { n }) : i18t('cu_need_move');
     return w && w !== '\u2014' ? `${t} · ${w}` : t; }
   /* "an approval, for Jonas" where the reader answers for an away colleague
@@ -325,7 +325,7 @@ function cuNdaWants(st, want){
   return st === want;
 }
 function cuNdaMonth(iso){
-  try { return new Date(iso + 'T00:00:00Z').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' }); } catch (_){ return iso; }
+  try { return new Date(iso + 'T00:00:00Z').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' }); } catch (_){ globalThis.hatiQuiet?.('views/customers:cuNdaMonth', _); return iso; }
 }
 /* the column's words: "Mutual · to Jul 2030", "Not confirmed", "Ended Mar 2026" */
 function cuNdaShort(x){
@@ -474,7 +474,7 @@ function cuOpenExplorer(key){
     const lead = c && c.parentId && (typeof getContract === 'function') ? (getContract(c.parentId) || c) : c;
     groups[id] = i18t(cuBucket(lead) === 'expired' ? 'cu_tab_expired' : 'cu_tab_active');
   });
-  try { if (typeof igRecipePush === 'function') igRecipePush(); } catch (_) {}
+  try { if (typeof igRecipePush === 'function') igRecipePush(); } catch (_) { globalThis.hatiQuiet?.('views/customers:cuOpenExplorer', _);}
   intel.lenses = (intel.lenses || []).filter(l => l.action !== 'filter' || l.hb);
   addLens({ label: v.name, ids, action: 'filter' });
   /* the grouping says what it is — not "Jambo grouping": no model was asked */
@@ -503,7 +503,7 @@ function cuRecords(){
   if (typeof state === 'undefined' || !state) return {};
   if (!state.partyRecords || typeof state.partyRecords !== 'object'){
     let r = null;
-    if (!((typeof API_MODE === 'function') && API_MODE())){ try { r = JSON.parse(localStorage.getItem(CU_PR_LS) || 'null'); } catch (_){ r = null; } }
+    if (!((typeof API_MODE === 'function') && API_MODE())){ try { r = JSON.parse(localStorage.getItem(CU_PR_LS) || 'null'); } catch (_){ globalThis.hatiQuiet?.('views/customers:cuRecords', _); r = null; } }
     state.partyRecords = (r && typeof r === 'object') ? r : {};
   }
   return state.partyRecords;
@@ -531,7 +531,7 @@ async function partyRecordSet(name, facts){
   if (rec) book[key] = web ? Object.assign({}, rec, { web }) : rec;
   else if (web) book[key] = { name, city: '', orgNo: '', by: '', at: '', web };
   else delete book[key];
-  if (!((typeof API_MODE === 'function') && API_MODE())){ try { localStorage.setItem(CU_PR_LS, JSON.stringify(book)); } catch (_){} }
+  if (!((typeof API_MODE === 'function') && API_MODE())){ try { localStorage.setItem(CU_PR_LS, JSON.stringify(book)); } catch (_){ globalThis.hatiQuiet?.('views/customers:partyRecordSet', _);} }
   return rec;
 }
 /* ---- WHAT THE WEB SAYS ABOUT THEM (round 3 of Jambo's journey, 22 Oct 2026) ----
@@ -568,11 +568,11 @@ function cuCountryNames(){
       const dn = new Intl.DisplayNames([lg], { type: 'region' });
       for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++){
         const code = String.fromCharCode(a) + String.fromCharCode(b);
-        let n = ''; try { n = dn.of(code) || ''; } catch (_){ n = ''; }
+        let n = ''; try { n = dn.of(code) || ''; } catch (_){ globalThis.hatiQuiet?.('views/customers:cuCountryNames (1)', _); n = ''; }
         if (n && n !== code) out.add(n.toLowerCase());
       }
     }
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/customers:cuCountryNames (2)', _);}
   _cuCountries = out;
   return out;
 }
@@ -613,7 +613,7 @@ function partyCitySuggest(key){
   const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const nameRe = new RegExp(esc(name).replace(/\s+/g, '\\s+'), 'i');
   for (const c of items){
-    let text = ''; try { text = (typeof contractPlainText === 'function') ? contractPlainText(c) : ''; } catch (_){ text = ''; }
+    let text = ''; try { text = (typeof contractPlainText === 'function') ? contractPlainText(c) : ''; } catch (_){ globalThis.hatiQuiet?.('views/customers:partyCitySuggest', _); text = ''; }
     text = String(text || '').slice(0, 6000);
     const m = nameRe.exec(text); if (!m) continue;
     const addr = cuAddrAfterName(text.slice(m.index + m[0].length, m.index + m[0].length + 260));
@@ -704,13 +704,13 @@ if (typeof document !== 'undefined' && document.addEventListener){
   document.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null; if (!t) return;
     const ed = t.closest('[data-cu-pr-edit]'); if (ed){ e.preventDefault(); partyRecordOpen(ed.getAttribute('data-cu-pr-edit')); return; }
-    const use = t.closest('[data-cu-pr-use]'); if (use){ const f = document.getElementById('cu-pr-city'); if (f){ f.value = use.getAttribute('data-cu-pr-use'); try { f.focus({ preventScroll: true }); } catch (_){} } return; }
+    const use = t.closest('[data-cu-pr-use]'); if (use){ const f = document.getElementById('cu-pr-city'); if (f){ f.value = use.getAttribute('data-cu-pr-use'); try { f.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/customers:load (1)', _);} } return; }
     if (t.closest('[data-cu-pr-cancel]')){ _cu.edit = null; cuRepaint(); }
   });
   document.addEventListener('submit', e => {
     const form = e.target && e.target.closest ? e.target.closest('#cu-pr-form') : null;
     if (!form) return;
-    e.preventDefault(); cuPrSave(form);
+    e.preventDefault(); Promise.resolve(cuPrSave(form)).catch(err => globalThis.hatiQuiet?.('views/customers:load (2)', err));
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && _cu.edit && e.target && e.target.closest && e.target.closest('#cu-pr-form')){ e.stopPropagation(); _cu.edit = null; cuRepaint(); }
@@ -722,7 +722,7 @@ if (typeof document !== 'undefined' && document.addEventListener){
 function cuSinceOf(items){
   const days = (items || []).map(c => {
     let d = (c.fields && c.fields.effDate) || (c.metadata && c.metadata.effectiveDate) || '';
-    if (!d){ try { d = (typeof contractSignedAt === 'function') ? contractSignedAt(c) : ''; } catch (_){ d = ''; } }
+    if (!d){ try { d = (typeof contractSignedAt === 'function') ? contractSignedAt(c) : ''; } catch (_){ globalThis.hatiQuiet?.('views/customers:cuSinceOf', _); d = ''; } }
     if (!d) d = c._raisedAt || (Array.isArray(c.audit) && c.audit[0] && c.audit[0].at) || c.createdAt || '';
     const s = String(d || '').slice(0, 10);
     return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
@@ -730,7 +730,7 @@ function cuSinceOf(items){
   return days[0] || '';
 }
 function cuMonthYear(iso, short){
-  try { return new Date(iso + 'T00:00:00Z').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { month: short ? 'short' : 'long', year: 'numeric', timeZone: 'UTC' }); } catch (_){ return iso; }
+  try { return new Date(iso + 'T00:00:00Z').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { month: short ? 'short' : 'long', year: 'numeric', timeZone: 'UTC' }); } catch (_){ globalThis.hatiQuiet?.('views/customers:cuMonthYear', _); return iso; }
 }
 /* the party's name as a sentence says it: "People at Nordvik", "Draft an
    agreement with Kabras Sugar" — its legal form left off, never anything else */
@@ -1251,7 +1251,7 @@ async function cuBriefWrite(k){
 }
 if (typeof document !== 'undefined' && !document._cuBriefWired){
   document._cuBriefWired = true;
-  document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-cu-brief]') : null; if (!b) return; e.preventDefault(); cuBriefWrite(b.getAttribute('data-cu-brief')); });
+  document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-cu-brief]') : null; if (!b) return; e.preventDefault(); Promise.resolve(cuBriefWrite(b.getAttribute('data-cu-brief'))).catch(err => globalThis.hatiQuiet?.('views/customers:load (3)', err)); });
 }
 let _cuPanelId;
 function cuPaintCustomerPanel(tb, o){
@@ -1353,7 +1353,7 @@ function cuPanelNeedsHtml(list){
     try {
       if (x.it.kind === 'move'){ const w = (typeof regNegoCols === 'function') ? regNegoCols(x.c).waiting : ''; if (w && w !== '—'){ line = i18t('cu_need_waiting', { days: w }); late = !!x.it.urgent; } }
       else if (CU_NEED_LINE.has(x.it.kind) && typeof insNeedWords === 'function'){ line = String(insNeedWords(x.c, x.it).plain || ''); late = !!x.it.urgent; }
-    } catch (_){ line = ''; }
+    } catch (_){ globalThis.hatiQuiet?.('views/customers:cuPanelNeedsHtml', _); line = ''; }
     const name = x.c.name || ref;
     const subHtml = [_cuE(name), line ? (late ? `<span class="late">${_cuE(line)}</span>` : _cuE(line)) : ''].filter(Boolean).join(' · ');
     return `<div class="cu-li${x.it.urgent ? ' is-late' : ''}"><div class="cu-li-b"><b title="${_cuE(t)}">${_cuE(t)}</b><span title="${_cuE([name, line, ref].filter(Boolean).join(' · '))}">${subHtml}</span></div>
@@ -1438,7 +1438,7 @@ const CUN_WORDS = { suggest:'ctf_n_suggest', quiet:'ctf_n_quiet', join:'ctf_n_jo
 const CUN_PANEL_AGS = 3;
 function cunAgsOrdered(v){
   const waits = new Set((v.needs || []).filter(x => x && x.c).map(x => x.c.id));
-  const end = c => { try { return String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); } catch (_){ return ''; } };
+  const end = c => { try { return String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); } catch (_){ globalThis.hatiQuiet?.('views/customers:end (1)', _); return ''; } };
   return v.items.slice().sort((a, b) => (waits.has(b.id) - waits.has(a.id)) || ((cuBucket(a) === 'expired') - (cuBucket(b) === 'expired'))
     || ((end(a) || '9999') < (end(b) || '9999') ? -1 : (end(a) || '9999') > (end(b) || '9999') ? 1 : 0) || String(a.name || '').localeCompare(String(b.name || '')));
 }
@@ -1460,8 +1460,8 @@ function cunNdaFact(key){
    Overview builder; Jambo's box stays at the panel's foot. Read from the record, no Jambo call. */
 function cunTimelineRows(r){
   const today = typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10);
-  const end = c => { try { return String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); } catch (_){ return ''; } };
-  const signedOn = c => { try { return String((typeof contractSignedAt === 'function' ? contractSignedAt(c) : c.signedAt) || '').slice(0, 10); } catch (_){ return ''; } };
+  const end = c => { try { return String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); } catch (_){ globalThis.hatiQuiet?.('views/customers:end (2)', _); return ''; } };
+  const signedOn = c => { try { return String((typeof contractSignedAt === 'function' ? contractSignedAt(c) : c.signedAt) || '').slice(0, 10); } catch (_){ globalThis.hatiQuiet?.('views/customers:signedOn', _); return ''; } };
   const iso = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
   const needs = (r.needs || []).filter(x => x && x.it && x.c);
   const past = [], now = [], late = [], next = [], ahead = [], wait = _cun === 'wait';
@@ -1569,7 +1569,7 @@ function cunPanelHtml(r){
   if (typeof newLookOn === 'function' && newLookOn() && typeof jamboOverviewHtml === 'function') return cunPanelFiveHtml(r);
   const E = _cuE, money = !(typeof canViewValues === 'function' && !canViewValues());
   /* a private stream's money is added to no total (Deep Check R2-8): the one reading for a figure that adds */
-  const signedVal = cs => cs.filter(c => c.status === 'Signed' && !c.archived).reduce((s, c) => { try { const h = (typeof fxCounted === 'function') ? fxCounted(c) : { v: Number(c.value) || 0 }; return s + (h.missing ? 0 : (Number(h.v) || 0)); } catch (_){ return s; } }, 0);
+  const signedVal = cs => cs.filter(c => c.status === 'Signed' && !c.archived).reduce((s, c) => { try { const h = (typeof fxCounted === 'function') ? fxCounted(c) : { v: Number(c.value) || 0 }; return s + (h.missing ? 0 : (Number(h.v) || 0)); } catch (_){ globalThis.hatiQuiet?.('views/customers:signedVal', _); return s; } }, 0);
   const mine = signedVal(r.items), all = signedVal((state.contracts || []).filter(c => c && !c._codeNamed));
   const pct = money && all > 0 && mine > 0 ? Math.round(mine / all * 100) : 0;
   const next = cuNextSay(r);
@@ -1595,7 +1595,7 @@ function cunPanelHtml(r){
   const map = cuNdaMap(), live = (typeof cuCustomers === 'function' ? cuCustomers() : []).map(x => cuView(x)).filter(Boolean)
     .filter(v => v.items.some(c => !c.archived && c.status !== 'Signed' && c.status !== 'Declined') && ['none', 'ended'].includes((map.get(v.key) || { state: 'none' }).state));
   const names = live.map(v => cuShortName(v.name));
-  const say = names.length ? i18tn('cun_p_jambo', names.length, { n: names.length, list: (() => { try { return new Intl.ListFormat((typeof langLocale === 'function') ? langLocale() : undefined, { type: 'conjunction' }).format(names.slice(0, 3)); } catch (_){ return names.slice(0, 3).join(i18t('cun_p_and')); } })() }) : '';
+  const say = names.length ? i18tn('cun_p_jambo', names.length, { n: names.length, list: (() => { try { return new Intl.ListFormat((typeof langLocale === 'function') ? langLocale() : undefined, { type: 'conjunction' }).format(names.slice(0, 3)); } catch (_){ globalThis.hatiQuiet?.('views/customers:cunPanelHtml', _); return names.slice(0, 3).join(i18t('cun_p_and')); } })() }) : '';
   const turn = say ? `<div class="pd2-turn"><i class="pd2-jface" aria-hidden="true"></i><div><b>${E(i18t('cn2_jambo'))}</b><p>${E(say)}</p></div></div>` : '';
   return `<div class="pd2-chosen cun-panel"><p class="pd2-ch-head">${E(head)}</p><div class="pd2-ch-cap">${E(i18t('cun_p_facts'))}</div><div class="pd2-ch-tbl">${facts}</div><div class="pd2-ch-cap">${E(i18t('pd2_ch_doors'))}</div>${doors}${turn}</div>`;
 }
@@ -1612,13 +1612,13 @@ function cunMoney(v){
   if (typeof canViewValues === 'function' && !canViewValues()) return 0;
   /* a private stream's money is added to no total (Deep Check R2-8): the one reading for a figure that adds; a declined
      deal and one through which no money passes add nothing, as every other money line says (regAggregate; FE27-2) */
-  return v.items.filter(c => !c.archived && c.status !== 'Declined' && (typeof isMonetary !== 'function' || isMonetary(c))).reduce((s, c) => { try { const h = (typeof fxCounted === 'function') ? fxCounted(c) : { v: Number(c.value) || 0 }; return s + (h.missing ? 0 : (Number(h.v) || 0)); } catch (_){ return s; } }, 0);
+  return v.items.filter(c => !c.archived && c.status !== 'Declined' && (typeof isMonetary !== 'function' || isMonetary(c))).reduce((s, c) => { try { const h = (typeof fxCounted === 'function') ? fxCounted(c) : { v: Number(c.value) || 0 }; return s + (h.missing ? 0 : (Number(h.v) || 0)); } catch (_){ globalThis.hatiQuiet?.('views/customers:cunMoney', _); return s; } }, 0);
 }
 /* A CITY NOBODY TYPED, READ OFF A CONTRACT'S OWN PARTIES ROW (the address the contract holds for them) — never the
    wording's scan here (the list asks it of every row on every paint); said with the contract's number */
 function cunCityRead(v){
   for (const c of (v.items || [])){
-    let rows = []; try { rows = (typeof contractParties === 'function') ? (contractParties(c) || []) : []; } catch (_){ rows = []; }
+    let rows = []; try { rows = (typeof contractParties === 'function') ? (contractParties(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/customers:cunCityRead', _); rows = []; }
     const row = rows.find(x => x && x.side !== 'ours' && cuKeyOf(x.name) === v.key && String(x.address || '').trim());
     const city = row ? cuCityFromAddress(row.address) : '';
     if (city) return { city, ref: (typeof contractRef === 'function') ? contractRef(c) : c.id };
@@ -1651,7 +1651,7 @@ function cunGoWord(x){
 /* JAMBO'S FINDS IN THE PAPER'S OWN WORDS (P-25 as drawn): the first duty he read that nobody has placed yet, quoted, with
    its section and how many more wait (the review desk's own list, obReviewWaiting — read, never written); none: null */
 function cunPromiseQuote(c){
-  let L = []; try { L = (typeof obReviewWaiting === 'function') ? (obReviewWaiting(c) || []) : []; } catch (_){ L = []; }
+  let L = []; try { L = (typeof obReviewWaiting === 'function') ? (obReviewWaiting(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/customers:cunPromiseQuote', _); L = []; }
   const o = L.find(y => y && String(y.quote || '').trim());
   if (!o) return null;
   const more = L.length - 1, sec = String(o.clause || '').trim();
@@ -1680,7 +1680,7 @@ function cunPaperWords(v){
     const key = `${c.id}|${c._v || c.version || ''}|${c.lastAction || ''}|${v.name}`;
     let w = _cunWordsMemo.get(key);
     if (w == null){
-      let t = ''; try { t = (typeof contractPlainText === 'function') ? contractPlainText(c) : ''; } catch (_){ t = ''; }
+      let t = ''; try { t = (typeof contractPlainText === 'function') ? contractPlainText(c) : ''; } catch (_){ globalThis.hatiQuiet?.('views/customers:cunPaperWords', _); t = ''; }
       w = cunWordsIn(t, v.name) || cunWordsIn(t, cuShortName(v.name));
       _cunWordsMemo.set(key, w);
     }
@@ -1712,7 +1712,7 @@ function cunSplitOf(v){
 /* the signed contract that ends soonest, from today on (effectiveExpiry: an amendment's day wins); none: null */
 function cunEndsNextOf(v){
   const today = typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10);
-  const end = c => { try { return String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); } catch (_){ return ''; } };
+  const end = c => { try { return String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); } catch (_){ globalThis.hatiQuiet?.('views/customers:end (3)', _); return ''; } };
   const c = (v.items || []).filter(x => x && !x.archived && x.status === 'Signed' && end(x) >= today).sort((a, b) => end(a).localeCompare(end(b)))[0];
   return c ? { day: cuDay(end(c)), name: c.name || c.id, id: c.id } : null;
 }
@@ -1934,9 +1934,9 @@ function renderCustomers(o){
   </div>`;
   const sc = host.querySelector('.cu-scroll'); if (sc && keep) sc.scrollTop = keep;
   cuWire(host, INS);
-  if (typing){ const q = document.getElementById('cu-q'); if (q){ q.focus(); const n = q.value.length; try { q.setSelectionRange(n, n); } catch (_) {} } }
+  if (typing){ const q = document.getElementById('cu-q'); if (q){ q.focus(); const n = q.value.length; try { q.setSelectionRange(n, n); } catch (_) { globalThis.hatiQuiet?.('views/customers:renderCustomers (1)', _);} } }
   lcPlace('customers');
-  if (editing){ const f = document.getElementById(editing); if (f) try { f.focus({ preventScroll: true }); } catch (_){} }
+  if (editing){ const f = document.getElementById(editing); if (f) try { f.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/customers:renderCustomers (2)', _);} }
   if (INS && typeof insWatchWidth === 'function') insWatchWidth();
   if (typeof setActiveNav === 'function') setActiveNav('customers');
   cuRequestsLoad();
@@ -1976,7 +1976,7 @@ function partyHistoryOf(c){
   const key = cuKeyOf(who);
   const others = cuBook().filter(x => x && String(x.id) !== String(c.id) && cuKeyOf(cuNameOf(x)) === key);
   if (!others.length) return { who, n: 0, signed: 0, since: null, late: 0, kept: 0, pushed: '' };
-  const day = x => { try { return (typeof contractSignedAt === 'function') ? contractSignedAt(x) : null; } catch (_){ return null; } };
+  const day = x => { try { return (typeof contractSignedAt === 'function') ? contractSignedAt(x) : null; } catch (_){ globalThis.hatiQuiet?.('views/customers:day', _); return null; } };
   const signedDays = others.map(day).filter(d => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''))).sort();
   /* THEIR dated duties: kept = done on or before the day; late = done after it, or still open past it */
   const today = (typeof todayISO === 'function') ? todayISO() : new Date().toISOString().slice(0, 10);
@@ -1998,7 +1998,7 @@ function partyHistoryOf(c){
         .sort((a, b) => (b.theirs.accepted + b.theirs.refused) - (a.theirs.accepted + a.theirs.refused));
       if (rows[0]) pushed = precedentLine({ withThem: Object.assign({ counterparty: who }, rows[0]), category: rows[0].category, unit: rows[0].unit }) || '';
     }
-  } catch (_){ pushed = ''; }
+  } catch (_){ globalThis.hatiQuiet?.('views/customers:partyHistoryOf', _); pushed = ''; }
   return { who, n: others.length, signed: signedDays.length, since: signedDays.length ? signedDays[0].slice(0, 4) : null, late, kept, pushed };
 }
 /* the reading in Jambo's words: one or two sentences, or '' */

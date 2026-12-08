@@ -175,7 +175,7 @@ const ceNoAi = () => ceSide() === 'counterparty' || !!(_ceOpts && _ceOpts.noAi);
    The editor opens for anyone who may redline, and with the desk rule on that is a contributor too; answering the
    other side is the lead's (negoMayAnswer — the column and the notes beside the paper ask it). So the editor's own
    Accept · Reject are drawn, and pressed, only where it says yes; what they asked is still shown to everyone. */
-const ceMayAnswer = () => { try { return typeof window.negoMayAnswer !== 'function' || !!window.negoMayAnswer(_ceC); } catch (_){ return true; } };
+const ceMayAnswer = () => { try { return typeof window.negoMayAnswer !== 'function' || !!window.negoMayAnswer(_ceC); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMayAnswer', _); return true; } };
 /* ---- WHERE EDIT LANDS FROM A REDLINES ROW (round 9's gaps, second pass, 18
    Oct 2026 — the picked drawing's "E · Where Edit lands") ----
    Counter or Edit pressed on a row of the Redlines column (fromRow) opens this
@@ -1302,7 +1302,7 @@ function ceNewClause(){
 function ceNewView(){
   if (!ceIsNew()) return _ceC;
   let round = 1;
-  try{ round = (_ceC.negotiation && _ceC.negotiation.round) || 1; }catch(_){ round = 1; }
+  try{ round = (_ceC.negotiation && _ceC.negotiation.round) || 1; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceNewView', _); round = 1; }
   const ph = { id: 'CE-NEW', clauseId: CE_NEW_ID, changeType: 'insertClause', status: 'pending', authorSide: ceSide(),
     afterClauseId: _ceNew.afterClauseId || null, headingText: String(_ceHead || _ceNew.heading || ''),
     newText: ceWords(_ceText), bodyHtml: _ceText, roundN: round, seq: 1e9, revisions: [] };
@@ -1324,7 +1324,7 @@ function ceClause(){
   if (!_ceC || !_ceClauseId) return null;
   if (ceIsNew()) return ceNewClause();
   try{ const cl = window.negoClauseNowById ? negoClauseNowById(_ceC, _ceClauseId) : null;
-    if (cl) return cl; }catch(_){}
+    if (cl) return cl; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceClause', _);}
   return ceProposedClause();
 }
 /* ---- A CLAUSE YOU PROPOSED IS EDITABLE HERE TOO (owner-reported 26 Aug 2026:
@@ -1356,7 +1356,7 @@ function ceProposedClause(){
   if (!ch) return null;
   const headingText = String(ch.headingText || '').trim();
   let head = { num: '', title: headingText };
-  try{ if (headingText && window.clauseParseHeading) head = clauseParseHeading(headingText); }catch(_){}
+  try{ if (headingText && window.clauseParseHeading) head = clauseParseHeading(headingText); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceProposedClause', _);}
   return { clauseId: _ceClauseId, num: head.num || '', title: head.title || headingText,
     headingText, text: String(ch.proposedText || ch.newText || ''),
     bodyHtml: ch.bodyHtml || '', _ceProposed: true };
@@ -1376,7 +1376,7 @@ function ceIsProposed(){
 function ceClauseLabel(cl){
   if (!cl) return '';
   let raw = '';
-  try{ if (window.negoClauseLabel) raw = negoClauseLabel(cl); }catch(_){}
+  try{ if (window.negoClauseLabel) raw = negoClauseLabel(cl); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceClauseLabel', _);}
   if (!raw) raw = String(cl.headingText || cl.title || '').trim();
   return window.negoClauseName ? negoClauseName(raw) : raw;
 }
@@ -1399,7 +1399,7 @@ function ceLeadChange(named){
   const cl = ceClause();
   try{
     if (window.negoLeadChange && cl) return negoLeadChange(_ceC, cl, on) || null;
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceLeadChange', _);}
   return on.length ? on[on.length - 1] : null;
 }
 /* ---- WHICH ASK THIS PAGE IS WRITING ON (13 Sep 2026) ----
@@ -1419,7 +1419,7 @@ function ceStacksOn(){
   try{
     const under = window.rlStackUnder ? rlStackUnder(_ceC, on) : null;
     if (under && under.authorSide !== ceSide() && under.changeType !== 'insertClause') return under;
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceStacksOn', _);}
   return null;
 }
 /* The plain wording a change proposes. A change stores its own newText, which
@@ -1559,7 +1559,7 @@ function ceScanGroups(){
   if (!rev) return { here: [], missing: [] };
   let items = [];
   try{ items = window.rlPlaybookProposals ? rlPlaybookProposals(_ceC, rev) : []; }
-  catch(_){ items = []; }
+  catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceScanGroups', _); items = []; }
   const here = [], missing = [];
   for (const it of items){
     if (!it) continue;
@@ -1590,7 +1590,7 @@ function ceScanItems(){
    Playbook review modal cannot come to call the same thing by two names. Read
    through window (the ES-module rule) with the plainest possible fallback. */
 function ceWordingLabel(kind){
-  try{ if (typeof window.rlPbWordingLabel === 'function') return rlPbWordingLabel(kind); }catch(_){}
+  try{ if (typeof window.rlPbWordingLabel === 'function') return rlPbWordingLabel(kind); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceWordingLabel', _);}
   return _cet(kind === 'draft' ? 'pb_w_draft' : kind === 'fallback' ? 'pb_w_fallback' : 'pb_w_ours');
 }
 
@@ -1632,7 +1632,7 @@ function ceWordingLabel(kind){
 function ceWords(v){
   const t = String(v == null ? '' : v);
   if (!/[<&]/.test(t)) return t;                     /* already plain */
-  if (window.richToText){ try{ return richToText(t); }catch(_){} }
+  if (window.richToText){ try{ return richToText(t); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceWords', _);} }
   const d = document.createElement('div');
   d.innerHTML = t;
   return (d.textContent || '');
@@ -1656,7 +1656,7 @@ function ceRich(v){
      every card's wording reaches the clause here, whatever wrote it — the
      Risks tab, the Playbook tab, a quick ask — so the net is cast once. */
   const lt = window.aiListLines ? aiListLines(t) : t;
-  if (window.negoRichFromLines){ try{ return negoRichFromLines(lt.replace(/\n(?!\n)/g, '\n\n')); }catch(_){} }
+  if (window.negoRichFromLines){ try{ return negoRichFromLines(lt.replace(/\n(?!\n)/g, '\n\n')); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRich', _);} }
   return '<p>' + _cee(lt).replace(/\n/g, '</p><p>') + '</p>';
 }
 function ceWordCount(t){
@@ -1688,7 +1688,7 @@ function ceOps(a, b){
   /* THE PROJECTION, NOT THE MARKUP. redlineOps compares wording; handed HTML it
      would diff tag soup and mark every formatting change as a word change. */
   try{ return redlineOps(ceWords(a), ceWords(b)); }
-  catch(_){ return null; }
+  catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceOps', _); return null; }
 }
 /* ---- THE CLAUSE KEEPS ITS SHAPE ON THIS PAGE TOO (Young ruled 15 Sep 2026) ----
    *"when you press the pencil button and you move to the editor page, the
@@ -1706,7 +1706,7 @@ function ceShapeMap(){
   try{
     const cl = window.negoClauseNowById ? negoClauseNowById(_ceC, _ceClauseId) : null;
     return cl ? rlClauseShape(cl) : null;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceShapeMap', _); return null; }
 }
 function ceRedlineHtml(a, b, opts){
   const ops = ceOps(a, b);
@@ -1727,7 +1727,7 @@ function ceRedlineHtml(a, b, opts){
     }
     if (window.redlineOpsBlocksHtml) return redlineOpsBlocksHtml(ops, { who: 'us', shape: ceShapeMap() });
     if (window.redlineOpsHtml) return `<p>${redlineOpsHtml(ops, { who: 'us' })}</p>`;
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRedlineHtml', _);}
   return `<p>${_cee(ceWords(b))}</p>`;
 }
 function ceCounts(a, b){
@@ -1735,7 +1735,7 @@ function ceCounts(a, b){
   if (!ops) return { ins: 0, del: 0 };
   try{
     if (window.redlineStats){ const s = redlineStats(ops); return { ins: s.ins || 0, del: s.del || 0 }; }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceCounts', _);}
   return { ins: 0, del: 0 };
 }
 
@@ -1767,7 +1767,7 @@ function ceMarkedHtml(text){
         : (window.redlineOps ? redlineOps(theirs, ours) : null);
       const ops = overOps ? redlineLayerOps(on.ops, overOps, { under: 'them', over: 'us' }) : null;
       if (ops) return redlineOpsBlocksHtml(ops, { shape: ceShapeMap() });
-    }catch(_){ /* falls through to the one-layer reading */ }
+    }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarkedHtml', _); /* falls through to the one-layer reading */ }
   }
   return ceRedlineHtml(_ceBase, draft);
 }
@@ -1786,12 +1786,12 @@ function ceTypingRefusal(){
     const held = window.clauseLockHeldByOther ? clauseLockHeldByOther(_ceC, _ceClauseId) : null;
     if (held) return _cet('cl_locked_refuse',
       { who: String((held.by && held.by.name) || '').trim() || _cet('cl_a_colleague') });
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTypingRefusal (1)', _);}
   try{
     const door = clauseEditorRefusal(_ceC, { side: ceSide(), readonly: !!(_ceOpts && _ceOpts.readonly),
       clauseId: ceIsNew() ? null : _ceClauseId, newClause: ceIsNew() });
     if (door) return door;
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTypingRefusal (2)', _);}
   return null;
 }
 
@@ -1813,17 +1813,17 @@ function clauseEditorRefusal(c, opts = {}){
      `ce_owner_only` is inert in both books. */
   if (opts.readonly) return _cet('ce_read_only');
   try{ if (window.negoWordingFrozen && negoWordingFrozen(c))
-    return _cet(window.negoHandedOver && negoHandedOver(c) && !(window.negoExecuted && negoExecuted(c)) ? 'ce_handed_over' : 'ce_wording_frozen'); }catch(_){}
+    return _cet(window.negoHandedOver && negoHandedOver(c) && !(window.negoExecuted && negoExecuted(c)) ? 'ce_handed_over' : 'ce_wording_frozen'); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:clauseEditorRefusal (1)', _);}
   /* THE DESK, ASKED DIRECTLY. rlMayRedline is the negotiation view's own
      reading of exactly this and is deliberately not published to window, so
      this asks the same question of the same predicate rather than reaching for
      a name that is not there — which is silence, not a refusal (f232). */
   /* The desk is OUR seat's arrangement; their page never learns it exists. */
-  try{ if (opts.side !== 'counterparty' && typeof window.deskMayRedline === 'function' && !deskMayRedline(c)) return _cet('ce_not_your_desk'); }catch(_){}
+  try{ if (opts.side !== 'counterparty' && typeof window.deskMayRedline === 'function' && !deskMayRedline(c)) return _cet('ce_not_your_desk'); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:clauseEditorRefusal (2)', _);}
   /* AN OPEN REVIEW IS A NARROW SEAT (Deep Check R14-2): where the clause is named (or a new one asked for), the named
      reviewer opens only a clause whose change was handed to them — the funnel and the server refuse the rest */
   try{ if (opts.side !== 'counterparty' && ('clauseId' in opts || opts.newClause) && typeof window.deskReviewSeatRefusal === 'function'){
-    const rw = deskReviewSeatRefusal(c, opts.newClause ? null : opts.clauseId); if (rw) return rw; } }catch(_){}
+    const rw = deskReviewSeatRefusal(c, opts.newClause ? null : opts.clauseId); if (rw) return rw; } }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:clauseEditorRefusal (3)', _);}
   if (!clauseEditorFits()) return _cet('ce_too_narrow');
   return null;
 }
@@ -2169,7 +2169,7 @@ const CE_SPLIT_KEY = 'hati.v1.ceLeftFrac';
 function _ceLeftFrac(){
   try{ const v = Number(localStorage.getItem(CE_SPLIT_KEY));
     return (v >= CE_FMIN - 0.001 && v <= CE_FMAX + 0.001) ? v : CE_F0; }
-  catch(_){ return CE_F0; }
+  catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:_ceLeftFrac', _); return CE_F0; }
 }
 /* One geometry, asked for once — see property 1 above. */
 const _ceAvail = grid => grid.clientWidth;
@@ -2178,7 +2178,7 @@ const _ceAvail = grid => grid.clientWidth;
    rather than inferred from a width, so the two cannot drift apart. */
 function ceStacked(){
   try{ return !!(window.matchMedia && window.matchMedia('(max-width:1023px)').matches); }
-  catch(_){ return false; }
+  catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceStacked', _); return false; }
 }
 /* COUNTING IS NOT DRAWING, and here it earns its place twice over: the LIMITS
    are the whole of what the owner asked to be identical, and a browser is the
@@ -2258,7 +2258,7 @@ function ceWireSplit(){
   if (rez.dataset.ceSplitBound) return;
   rez.dataset.ceSplitBound = '1';
   const clamp = f => Math.max(CE_FMIN, Math.min(CE_FMAX, f));
-  const save = f => { try{ localStorage.setItem(CE_SPLIT_KEY, String(f)); }catch(_){} };
+  const save = f => { try{ localStorage.setItem(CE_SPLIT_KEY, String(f)); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:save', _);} };
   let grabDx = 0;
   const pointerFrac = x => {
     const r = grid.getBoundingClientRect();
@@ -2300,7 +2300,7 @@ function ceWireSplit(){
      properties, no loop — and the first tells the second by resizing the grid. */
   if (typeof ResizeObserver === 'function' && !grid._ceObs){
     try{ grid._ceObs = new ResizeObserver(() => ceFitSplit(document));
-      grid._ceObs.observe(grid); }catch(_){}
+      grid._ceObs.observe(grid); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceWireSplit', _);}
   }
   if (typeof window !== 'undefined' && !window._ceResizeBound){
     window._ceResizeBound = true;
@@ -2366,7 +2366,7 @@ function ceObserveTheirs(page){
     if (host) ro.observe(host);
     if (rail) ro.observe(rail);
     page._ceRo = ro;
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceObserveTheirs', _);}
   if (!window._ceTheirsResize){ window._ceTheirsResize = true;
     window.addEventListener('resize', () => { const pg = document.getElementById('clause-editor'); if (pg && pg.classList.contains('is-theirs')) ceFitToTheirs(pg); }); }
 }
@@ -2426,7 +2426,7 @@ function ceObserveShell(){
   const sc = document.getElementById('content-scroll');
   if (!sc || !sc.dataset || sc.dataset.ceFitBound) return;
   sc.dataset.ceFitBound = '1';
-  try{ new ResizeObserver(() => ceFitToShell()).observe(sc); }catch(_){}
+  try{ new ResizeObserver(() => ceFitToShell()).observe(sc); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceObserveShell', _);}
 }
 
 /* ---- WHAT THE DRAFT IS, READ OFF THE RECORD ----
@@ -2478,7 +2478,7 @@ function ceLockBeat(stop){
 function ceLockKeepNow(){
   try{
     if (ceSide() === 'owner' && window.clauseLockKeep && ceLockable() && clauseLockKeep(_ceC, _ceClauseId) && window.clauseLockSave) clauseLockSave(_ceC, { clauseId: _ceClauseId });
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceLockKeepNow', _);}
 }
 
 function rlOpenClauseEditor(c, clauseId, opts = {}){
@@ -2530,7 +2530,7 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
   /* a change said in this editor's box for another clause: consumed like the two above (ceAsk → ceGoClause) */
   const sayQ = (opts && typeof opts.say === 'string' && opts.say.trim()) ? opts.say : '';
   if (sayQ){ _ceOpts = { ..._ceOpts }; delete _ceOpts.say; }
-  try{ _ceRead0 = window.rlReadMode ? rlReadMode() : null; }catch(_){ _ceRead0 = null; }
+  try{ _ceRead0 = window.rlReadMode ? rlReadMode() : null; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (1)', _); _ceRead0 = null; }
   _ceAgain = typeof opts.again === 'function' ? opts.again
     : (window.renderRedline ? () => renderRedline() : () => {});
   const cl = ceClause();
@@ -2547,7 +2547,7 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
        and no session: the lock route would refuse them, and their copy never
        carries our locks (they never travel). So their seat takes none. */
     if (ceSide() === 'owner' && window.clauseLockTake && ceLockable() && clauseLockTake(_ceC, _ceClauseId) && window.clauseLockSave) clauseLockSave(_ceC, { clauseId: _ceClauseId });
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (2)', _);}
   ceLockBeat();
   ceSeedDraft(opts.changeId);
   /* ---- THE PAGE NEVER OPENS IN A STATE THAT HIDES MARKS THAT EXIST ----
@@ -2651,8 +2651,8 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
      on the ordinary route (this page is reached from the negotiation page,
      which has already injected them) and is what stops a stage that mounts
      this page alone drawing a contract with no rules on it. */
-  try{ if (window.negoEnsureStyle) negoEnsureStyle(); }catch(_){}
-  try{ if (window.redlineLayoutCss) redlineLayoutCss(); }catch(_){}
+  try{ if (window.negoEnsureStyle) negoEnsureStyle(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (3)', _);}
+  try{ if (window.redlineLayoutCss) redlineLayoutCss(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (4)', _);}
   const old = document.getElementById('clause-editor');
   if (old) old.remove();
   const holder = document.createElement('div');
@@ -2661,9 +2661,9 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
   document.body.appendChild(page);
   document.body.classList.add('ce-open');
   /* THE EDITOR AS A TAB (owner, 24 Nov 2026, as drawn): on our seat in the new look the page wears the Dossier's tabs */
-  try{ if (ceTabOn()) page.classList.add('is-tabbed'); }catch(_){}
+  try{ if (ceTabOn()) page.classList.add('is-tabbed'); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (5)', _);}
   /* Copilot is on this page: the moved Copilot window steps aside (ai.js) */
-  try{ if (window.aiSideSync) aiSideSync(); }catch(_){}
+  try{ if (window.aiSideSync) aiSideSync(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (6)', _);}
   /* ---- THEIR SEAT: THE EDITING PAGE BESIDE THEIR OWN REDLINES COLUMN
      (Young ruled 28 Sep 2026: "the redline page should look exactly like it
      does today but the side panel should still reflect the image attached")
@@ -2692,7 +2692,7 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
      BEFORE THE PAGE TAKES FOCUS, deliberately: releasing an open drawer's
      focus trap hands the caret back to whatever opened it, and the landing
      below has to be the last word on where the reader ends up. */
-  try{ if (window.paintShellDoors) paintShellDoors(); }catch(_){}
+  try{ if (window.paintShellDoors) paintShellDoors(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (7)', _);}
   ceWirePage(page);
   ceFitToShell(); ceObserveShell();
   if (theirs) ceObserveTheirs(page);
@@ -2726,7 +2726,7 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
         cards: [{ name: _cet('ce_mem_h'), chip: _cet(M.withThem ? 'ce_mem_chip_them' : 'ce_mem_chip_book'), chipTone: 'std',
           line: _cet('ce_mem_line', { who: W.counterparty || '', ref: W.ref || '', when }), rests: M.line || '', text: W.text, passage: null }] });
     }
-  }catch(_){ /* no memory: nothing drawn, nothing said */ }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (8)', _); /* no memory: nothing drawn, nothing said */ }
   try{
     const ch = (opts && opts.changeId && window.negoChangeById) ? negoChangeById(_ceC, opts.changeId) : null;
     const prep = (ch && ch.authorSide === 'counterparty' && ch.status === 'pending' && window.roundPrepOf) ? roundPrepOf(_ceC, ch) : null;
@@ -2739,7 +2739,7 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
           rests: String(prep.standard || ''), text: prep.wording, passage: null, prepared: true }] });
       _cePrep = { wording: String(prep.wording), before: null, inBox: false, note: String(prep.why || '').trim(), sentBack: !!prep.sentBack };
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (9)', _);}
   ceRenderAll();
   /* AN ANSWER THE READER ASKED COPILOT FOR ARRIVES IN THE BOX (owner, 8 Oct
      2026: "the copilot should then apply the change to the paper"): the one
@@ -2749,7 +2749,7 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
   if (_cePrep && _cePrep.sentBack) cePrepPut({ quiet: true });
   /* A RISK OPENED HERE (work order Part 8): Copilot's wording goes into the
      box on arrival — one call, said in the Risks tab. */
-  if (opts && opts.risk && window.riskEditorArrive){ try{ riskEditorArrive(_ceC, opts.risk); }catch(_){} }
+  if (opts && opts.risk && window.riskEditorArrive){ try{ riskEditorArrive(_ceC, opts.risk); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (10)', _);} }
   /* The paper's Ask Copilot names the words it was pressed on; they go to
      the rail once the page is drawn. */
   /* THE NEGOTIATE PAGE'S HIGHLIGHT IS THE THIRD PICK DOOR (12 Sep 2026): its
@@ -2757,17 +2757,17 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
      mouse-up then lands on THIS paper before the deferred attach below has
      run. Stamped at the open, so that mouse-up ends the press that opened
      the page rather than clearing what the attach is about to hold. */
-  if (opts && opts.passage){ ceStampPick(); setTimeout(() => { try { ceAttachWords(opts.passage, opts.passageMode); } catch (e){} }, 0); }
+  if (opts && opts.passage){ ceStampPick(); setTimeout(() => { try { ceAttachWords(opts.passage, opts.passageMode); } catch (e){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (11)', e);} }, 0); }
   /* the row's question is asked here, as a question: explained, never rewritten (one Jambo call, as its title says) */
-  if (askWhy) setTimeout(() => { try { if (clauseEditorOpen()) ceAsk(askWhy.q, { asking: true }); } catch (e){} }, 0);
-  if (carry) setTimeout(() => { try { if (clauseEditorOpen()) ceOfferCarried(carry); } catch (e){} }, 0);
-  if (sayQ) setTimeout(() => { try { if (clauseEditorOpen()) ceSayRun(sayQ); } catch (e){} }, 0);
+  if (askWhy) setTimeout(() => { try { if (clauseEditorOpen()) Promise.resolve(ceAsk(askWhy.q, { asking: true })).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (12)', err)); } catch (e){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (13)', e);} }, 0);
+  if (carry) setTimeout(() => { try { if (clauseEditorOpen()) ceOfferCarried(carry); } catch (e){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (14)', e);} }, 0);
+  if (sayQ) setTimeout(() => { try { if (clauseEditorOpen()) ceSayRun(sayQ); } catch (e){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (15)', e);} }, 0);
   /* THE CLAUSE YOU CAME IN ON IS WHAT THIS PAGE IS ABOUT, and on a long
      contract it can be twenty clauses down. Bringing it into view is the whole
      difference between arriving at the clause and arriving at the contract. */
   ceScrollToClause(placeAt);
   /* the bar's third crumb names this clause (second pass, 21 Sep 2026) */
-  try{ if (window.shellCrumbLayer) shellCrumbLayer(i18t(ceIsNew() ? 'ce_crumb_new' : 'ce_crumb_edit', { clause: ceClauseLabel(ceClause()) || _ceClauseId })); }catch(_){}
+  try{ if (window.shellCrumbLayer) shellCrumbLayer(i18t(ceIsNew() ? 'ce_crumb_new' : 'ce_crumb_edit', { clause: ceClauseLabel(ceClause()) || _ceClauseId })); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (16)', _);}
   /* AN ASK TO TYPE THAT THE CLAUSE REFUSES IS SAID, NOT SWALLOWED (13 Sep
      2026): a click into a clause the other side wants removed arrives here
      with typing asked for, opens showing the strike-through, and says why. */
@@ -2780,7 +2780,7 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
   const land = page.querySelector('#ce-doc');
   if (land && land.focus){
     try{ land.setAttribute('tabindex', '-1'); land.focus({ preventScroll: true }); }
-    catch(_){ try{ land.focus(); }catch(_e){} }
+    catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (17)', _); try{ land.focus(); }catch(_e){ globalThis.hatiQuiet?.('views/clauseeditor:rlOpenClauseEditor (18)', _e);} }
   }
   return true;
 }
@@ -2814,20 +2814,20 @@ function rlCloseClauseEditor(opts = {}){
   _ceSpellList = []; _ceSpellFor = null;
   _ceRendering = false;
   /* the page is gone: a moved Copilot window that stepped aside comes back (ai.js) */
-  try{ if (window.aiSideSync) aiSideSync(); }catch(_){}
+  try{ if (window.aiSideSync) aiSideSync(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlCloseClauseEditor (8)', _);}
   _ceOpenText = '';
   _ceBusy = false;
   clearTimeout(_ceSayTimer);
   /* A repaint only where something actually moved. Closing without filing must
      leave the page underneath exactly as it was, scroll position included. */
-  if ((opts.repaint || readMoved) && typeof again === 'function'){ try{ again(); }catch(_){} }
+  if ((opts.repaint || readMoved) && typeof again === 'function'){ try{ again(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlCloseClauseEditor (9)', _);} }
   /* And the shell bar's three panel doors come back, with the drawer the reader
      had open. AFTER the state is cleared, not before: clauseEditorOpen reads
      _ceClauseId, and panelSuppressed reads clauseEditorOpen, so a paint taken
      beside page.remove() still answers "the editor is open" and leaves all
      three dead for the rest of the sitting. Both halves together, and both in
      the right order. */
-  try{ if (window.paintShellDoors) paintShellDoors(); }catch(_){}
+  try{ if (window.paintShellDoors) paintShellDoors(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:rlCloseClauseEditor (10)', _);}
 }
 function ceNowHm(){
   const d = new Date();
@@ -2954,7 +2954,7 @@ function ceLeaveGuard(go){
   const ask = clauseEditorLeaveAsk();
   confirmDialog({ title: ask.title, message: ask.message,
     confirmLabel: _cet('ce_leave_go'), cancelLabel: _cet('na_leave_stay'), danger: true, leave: true })
-    .then(ok => { if (ok) go(); }).catch(() => {});
+    .then(ok => { if (ok) go(); }).catch((err) => { globalThis.hatiQuiet?.('views/clauseeditor:ceLeaveGuard', err);});
 }
 /* ---- MOVING TO ANOTHER CLAUSE ASKS BEFORE IT THROWS A DRAFT AWAY ----
    The draft lives in memory until it is filed, so moving off the clause loses
@@ -3062,7 +3062,7 @@ function clauseEditorLeaveAsk(){
     const cl = ceClause();
     const name = ceClauseLabel(cl);
     if (name) bits.push(_cet('ce_leave_on', { clause: name }));
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:clauseEditorLeaveAsk (1)', _);}
   try{
     /* THE WORDS QUOTED ARE THE ONES AT RISK (13 Nov 2026): the quote used to open on the clause's first words
        whatever was typed, so a change made in its fourth paragraph was warned about with a sentence that stands
@@ -3075,7 +3075,7 @@ function clauseEditorLeaveAsk(){
          clean-up). */
       bits.push(_cet('ce_leave_lost', { words: cut.replace(/[.!?]+$/, '') }));
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:clauseEditorLeaveAsk (2)', _);}
   bits.push(tail);
   return { title: _cet('ce_leave_title'), message: bits.join(' ') };
 }
@@ -3125,7 +3125,7 @@ function ceScrollToClause(placeAt){
          single answer to "does the contract animate" rather than one per
          caller. */
       ceRestoreScroll(host, Math.max(0, host.scrollTop + (tb.top - hb.top) - want));
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:go', _);}
     /* ---- AND ONLY NOW DOES THE CARET GO WHERE THE PRESS WENT (15 Sep 2026)
        ---- A press in ANOTHER clause closes this page and re-opens it on that
        clause, so there is no call site on that journey that could put the
@@ -3159,7 +3159,7 @@ function ceClauseTopNow(clauseId){
     const hb = host.getBoundingClientRect(), tb = sec.getBoundingClientRect();
     const top = tb.top - hb.top;
     return (top >= 0 && top <= hb.height) ? top : null;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceClauseTopNow', _); return null; }
 }
 /* The caret goes where the reader just asked to type. Deferred a frame because
    the box it belongs to is written by the paint that is still running.
@@ -3239,7 +3239,7 @@ function ceClickPointNow(pt){
     if (!sec) return { x: pt.x, y: pt.y };
     const r = sec.getBoundingClientRect();
     return { x: r.left + pt.dx, y: r.top + pt.dy };
-  }catch(_){ return { x: pt.x, y: pt.y }; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceClickPointNow', _); return { x: pt.x, y: pt.y }; }
 }
 function ceTakeClickPoint(){
   const pt = _ceClickPt;
@@ -3259,7 +3259,7 @@ function ceRangeAtPoint(x, y){
       r.setStart(p.offsetNode, p.offset); r.collapse(true);
       return r;
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRangeAtPoint', _);}
   return null;
 }
 function ceFocusTyping(pt){
@@ -3271,7 +3271,7 @@ function ceFocusTyping(pt){
     /* preventScroll, ALWAYS: focusing an element inside a scroller is one of
        the ways a browser moves a page on its own, and the reader's place is the
        one thing they are holding on to. */
-    try{ box.focus({ preventScroll: true }); }catch(_){ try{ box.focus(); }catch(__){} }
+    try{ box.focus({ preventScroll: true }); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceFocusTyping (1)', _); try{ box.focus(); }catch(__){ globalThis.hatiQuiet?.('views/clauseeditor:ceFocusTyping (2)', __);} }
     if (!want) return;
     /* A STRUCK RUN IS NOT A PLACE TO TYPE (the 14 Sep atom rule), so a point
        landing inside one puts the caret beside it rather than in it - the same
@@ -3293,7 +3293,7 @@ function ceFocusTyping(pt){
         return;
       }
       sel.removeAllRanges(); sel.addRange(r);
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceFocusTyping (3)', _);}
   });
 }
 
@@ -3305,7 +3305,7 @@ function ceFocusTyping(pt){
    it in ONE predicate is what stops the pencil, the caret and Apply coming to
    three different answers. */
 function ceEditableReading(){
-  try{ return !(window.rlReadOnlyReading && rlReadOnlyReading()); }catch(_){ return true; }
+  try{ return !(window.rlReadOnlyReading && rlReadOnlyReading()); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceEditableReading', _); return true; }
 }
 const ceIsTyping = () => _ceEditing && ceEditableReading();
 
@@ -3355,7 +3355,7 @@ function ceOpenPicker(anchor, kind){
     let y = r.bottom + 6;
     if (y + pop.offsetHeight > window.innerHeight - 8) y = Math.max(8, r.top - pop.offsetHeight - 6);
     pop.style.top = y + 'px';
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceOpenPicker', _);}
 }
 function ceClosePicker(){
   const pop = _ceQ('#ce-pop');
@@ -3375,7 +3375,7 @@ function ceApplyMark(cls){
     try{
       const r = document.createRange(); r.selectNodeContents(box);
       sel.removeAllRanges(); sel.addRange(r);
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceApplyMark', _);}
   }
   if (window.richMarkSelection && richMarkSelection(cls)) cePullText();
   else ceSay(_cet('rb_pick_first'));
@@ -3475,7 +3475,7 @@ function ceRowHeadPaint(){
     + `<span class="ce-rowpath" title="${_ceea(ceRowSub())}">${where}</span>`;
   if (host.innerHTML !== html) host.innerHTML = html;
   /* the bar's ‹ is ‹ Redlines while this editor stands over a row (ONE TRAIL) */
-  if (typeof window.deskBarPaint === 'function') try { window.deskBarPaint(); } catch (_){}
+  if (typeof window.deskBarPaint === 'function') try { window.deskBarPaint(); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRowHeadPaint', _);}
 }
 /* WHAT THIS WORDING IS, under the clause's head: our counter on their ask,
    else our draft. NO STEP NUMBER (owner, 18 Oct 2026: nothing of the ladder
@@ -3574,13 +3574,13 @@ function ceRowBack(){
     /* from a risk card: back on that card, lit (LAND ON IT) */
     if (rk && window.landOn){
       const q = (window.CSS && CSS.escape) ? CSS.escape(rk) : rk;
-      setTimeout(() => { try{ landOn('#rl-risks [data-rk-key="' + q + '"]', { block: 'nearest' }); }catch(_){} }, 80);
+      setTimeout(() => { try{ landOn('#rl-risks [data-rk-key="' + q + '"]', { block: 'nearest' }); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRowBack (1)', _);} }, 80);
       return;
     }
     /* back on the same row, landed on (LAND ON IT): the pair lit as before,
        the row brought into view and lit through the one lander */
-    if (c && id && window.rlLinkFocus) setTimeout(() => { try{ rlLinkFocus(c, id, 'card'); }catch(_){} }, 60);
-    if (id && window.rlLandOnRow) try{ rlLandOnRow(id, { delay: 80 }); }catch(_){}
+    if (c && id && window.rlLinkFocus) setTimeout(() => { try{ rlLinkFocus(c, id, 'card'); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRowBack (2)', _);} }, 60);
+    if (id && window.rlLandOnRow) try{ rlLandOnRow(id, { delay: 80 }); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRowBack (3)', _);}
   });
 }
 /* What size is the caret in? The stored size nearest the selection, falling
@@ -3591,7 +3591,7 @@ function ceSizeNow(){
     const sel = window.getSelection();
     const n = (sel && sel.rangeCount) ? sel.getRangeAt(0).startContainer : null;
     return richSizeAt(n, CE_SIZE_BASE);
-  }catch(_){ return CE_SIZE_BASE; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSizeNow', _); return CE_SIZE_BASE; }
 }
 const CE_SIZE_BASE = 14;
 
@@ -3756,7 +3756,7 @@ function ceRenderPaper(){
         label: () => _cet('ce_save_symbol'),
         title: () => _cet(ceIsMac() ? 'ce_save_symbol_tip_mac' : 'ce_save_symbol_tip') },
     });
-  }catch(e){ html = ''; }
+  }catch(e){ globalThis.hatiQuiet?.('views/clauseeditor:ceRenderPaper (1)', e); html = ''; }
   /* ---- THE WRITE IS FENCED, BECAUSE REPLACING IT BLURS WHAT IS IN IT ----
      The typing box is inside this markup, so writing over it takes the focus
      out of it and fires blur — and this page's blur handler pulls the text and
@@ -3784,7 +3784,7 @@ function ceRenderPaper(){
   ceApplyZoom();
   /* THIN PAGE LINES (owner picked option 2, 9 Nov 2026): where each page would end, drawn over the one sheet, never
      pushing a word under the caret (pagesLines) */
-  try { const sh = host.querySelector('.rl-paper'); if (sh && typeof window.pagesLines === 'function') pagesLines(sh); } catch (_){}
+  try { const sh = host.querySelector('.rl-paper'); if (sh && typeof window.pagesLines === 'function') pagesLines(sh); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRenderPaper (5)', _);}
 }
 
 /* The three readings, the band that says a reading refuses editing, and the
@@ -3821,16 +3821,16 @@ function ceTwinPaint(){
   const box = _ceQ('#ce-clausebody');
   if (!box) return;
   let draft = _ceText;
-  try{ const raw = ceBoxHtml(box); draft = window.sanitizeRich ? sanitizeRich(raw) : raw; }catch(_){ draft = _ceText; }
+  try{ const raw = ceBoxHtml(box); draft = window.sanitizeRich ? sanitizeRich(raw) : raw; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTwinPaint (1)', _); draft = _ceText; }
   const html = ceTwinHtml(draft);
   const twin = _ceQ('#ce-twin');
   if (!html){ if (twin) twin.remove(); return; }
   if (twin){ twin.innerHTML = html.replace(/^<div[^>]*>/, '').replace(/<\/div>$/, ''); return; }
-  try{ box.insertAdjacentHTML('afterend', html); }catch(_){}
+  try{ box.insertAdjacentHTML('afterend', html); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTwinPaint (2)', _);}
 }
 function ceTwinSchedule(){
   if (_ceTwinTimer) clearTimeout(_ceTwinTimer);
-  _ceTwinTimer = setTimeout(() => { _ceTwinTimer = null; try{ ceTwinPaint(); }catch(_){} }, CE_TWIN_MS);
+  _ceTwinTimer = setTimeout(() => { _ceTwinTimer = null; try{ ceTwinPaint(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTwinSchedule', _);} }, CE_TWIN_MS);
 }
 
 /* ============================================================================
@@ -3927,7 +3927,7 @@ function ceMarksClear(box){
     after = 0;
     for (const t of ceLiveTextNodes(box)){ after += t.data.length; if (t === kept) break; }
   }
-  try{ box.normalize(); }catch(_){}
+  try{ box.normalize(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarksClear', _);}
   return after == null ? null : { after };
 }
 /* Where the caret is, as a count of live characters before it; null where
@@ -3950,7 +3950,7 @@ function ceCaretSave(box){
       return n;
     }
     return n;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceCaretSave', _); return null; }
 }
 /* The caret put back at the same count — only where the box still holds the
    focus, so a reader who has moved to the ask box is not pulled back. */
@@ -3967,7 +3967,7 @@ function ceCaretRestore(box, n){
     if (!at){ const last = nodes[nodes.length - 1]; at = last ? { node: last, off: last.data.length } : { node: box, off: box.childNodes.length }; }
     const r = document.createRange(); r.setStart(at.node, at.off); r.collapse(true);
     const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceCaretRestore', _);}
 }
 /* What the picture is made of, for this draft (`ours` is the box's own
    projection): the two layers over their ask, a REPLACEMENT where the marks
@@ -3986,7 +3986,7 @@ function ceMarksPlanOf(on, base0, ours){
     try{
       const ops = redlineLayerOps(on.ops, redlineOpsStructured(theirs, ours), { under: 'them', over: 'us' });
       if (ops) return { ops };
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarksPlanOf (1)', _);}
   }
   const base = ceWords(base0);
   if (ours === base) return null;
@@ -3996,7 +3996,7 @@ function ceMarksPlanOf(on, base0, ours){
     /* Stamped 'us' so the atoms and wrappers the walk draws wear our colour
        on a lone draft as they do on a stack (14 Sep 2026). */
     return ops ? { ops: ops.map(o => (o && o.op !== 'keep' && !o.who) ? Object.assign({}, o, { who: 'us' }) : o) } : null;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarksPlanOf (2)', _); return null; }
 }
 /* The walk. Every projected character is matched to the op that owns it; a
    struck op has no character of its own and becomes an atom at the point it
@@ -4228,7 +4228,7 @@ function ceInlineSeed(c, clauseId, side){
     _ceLead = ceLeadChange('');
     return { clauseId: String(clauseId), side: ceSide(), base: _ceBase, text: ceWordingOf(_ceLead),
       lead: _ceLead, on: ceStacksOn(), under: ceUnderDeletion() };
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceInlineSeed', _); return null; }
   finally { _ceC = was.c; _ceClauseId = null; _ceOpts = was.o; _ceLead = was.l; _ceBase = was.b; _ceNew = was.n; }
 }
 /* THE ONE PAINTER, for any box: this page's, and the Negotiate paper's
@@ -4238,7 +4238,7 @@ function ceMarksPaintBox(box, seed, o = {}){
   let caret = o.caret != null ? o.caret : (o.fresh ? null : ceCaretSave(box));
   /* the caret inside a struck run is in words the clear will put back beside it */
   let inAtom = false;
-  try{ const s = window.getSelection(); inAtom = !!(s && s.rangeCount && box.contains(s.focusNode) && ceAtomAt(s.focusNode)); }catch(_){ inAtom = false; }
+  try{ const s = window.getSelection(); inAtom = !!(s && s.rangeCount && box.contains(s.focusNode) && ceAtomAt(s.focusNode)); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarksPaintBox (1)', _); inAtom = false; }
   const kept = ceMarksClear(box);
   if (kept && inAtom && o.caret == null && !o.fresh) caret = kept.after;
   let drawn = false;
@@ -4250,7 +4250,7 @@ function ceMarksPaintBox(box, seed, o = {}){
       drawn = !plan ? true : ceMarksDraw(box, units, plan);
       if (!drawn) ceMarksClear(box);
     }
-  }catch(_){ ceMarksClear(box); drawn = false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarksPaintBox (2)', _); ceMarksClear(box); drawn = false; }
   ceCaretRestore(box, caret);
   return drawn;
 }
@@ -4258,8 +4258,8 @@ function ceMarksPaintBox(box, seed, o = {}){
    where it cannot. One call for the mount and for every beat after a keystroke. */
 function ceMarksMount(o){
   let ok = false;
-  try{ ok = ceMarksPaint(o || {}); }catch(_){ ok = false; }
-  try{ ceSpellMark(false); }catch(_){}
+  try{ ok = ceMarksPaint(o || {}); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarksMount (1)', _); ok = false; }
+  try{ ceSpellMark(false); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarksMount (2)', _);}
   if (!ok){ ceTwinPaint(); return; }
   const twin = _ceQ('#ce-twin');
   if (twin) twin.remove();
@@ -4268,9 +4268,9 @@ function ceMarksSchedule(){
   if (_ceMarksTimer) clearTimeout(_ceMarksTimer);
   _ceMarksTimer = setTimeout(() => {
     _ceMarksTimer = null;
-    try{ ceMarksMount(); }catch(_){}
-    try{ cePaintStat(ceDraftNow()); }catch(_){}
-    try{ ceRenderScope(); }catch(_){}
+    try{ ceMarksMount(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarksSchedule (1)', _);}
+    try{ cePaintStat(ceDraftNow()); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarksSchedule (2)', _);}
+    try{ ceRenderScope(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarksSchedule (3)', _);}
   }, CE_MARKS_MS);
 }
 /* ---- A STRUCK RUN IS NOT NON-EDITABLE, AND THAT IS DELIBERATE ----
@@ -4290,14 +4290,14 @@ function ceSpanOverAtoms(box, sel, ev){
   const it = String((ev && ev.inputType) || '');
   if (!/^(insert|delete)/.test(it)) return false;
   let r;
-  try { r = sel.getRangeAt(0); } catch (_) { return false; }
+  try { r = sel.getRangeAt(0); } catch (_) { globalThis.hatiQuiet?.('views/clauseeditor:ceSpanOverAtoms (1)', _); return false; }
   if (!box.contains(r.commonAncestorContainer)) return false;
   const atoms = Array.from(box.querySelectorAll(`[${CE_MARK_ATTR}="del"]`))
-    .filter(a => { try { return r.intersectsNode(a); } catch (_) { return false; } });
+    .filter(a => { try { return r.intersectsNode(a); } catch (_) { globalThis.hatiQuiet?.('views/clauseeditor:ceSpanOverAtoms (2)', _); return false; } });
   if (!atoms.length) return false;
   ev.preventDefault();
   const start = r.startContainer, startOff = r.startOffset;
-  const live = ceLiveTextNodes(box).filter(n => { try { return r.intersectsNode(n); } catch (_) { return false; } });
+  const live = ceLiveTextNodes(box).filter(n => { try { return r.intersectsNode(n); } catch (_) { globalThis.hatiQuiet?.('views/clauseeditor:ceSpanOverAtoms (3)', _); return false; } });
   let anchor = null, anchorOff = 0;
   for (const n of live){
     const from = (n === r.startContainer) ? r.startOffset : 0;
@@ -4313,11 +4313,11 @@ function ceSpanOverAtoms(box, sel, ev){
     else at.setStart(start, startOff);
     at.collapse(true);
     sel.removeAllRanges(); sel.addRange(at);
-  } catch (_) {}
+  } catch (_) { globalThis.hatiQuiet?.('views/clauseeditor:ceSpanOverAtoms (4)', _);}
   if (/^insert/.test(it) && ev.data != null){
-    try { document.execCommand('insertText', false, ev.data); } catch (_) {}
+    try { document.execCommand('insertText', false, ev.data); } catch (_) { globalThis.hatiQuiet?.('views/clauseeditor:ceSpanOverAtoms (5)', _);}
   } else {
-    try { box.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) {}
+    try { box.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { globalThis.hatiQuiet?.('views/clauseeditor:ceSpanOverAtoms (6)', _);}
   }
   return true;
 }
@@ -4345,7 +4345,7 @@ function ceAtomWall(box, ev){
        after it here, and the box is told it changed, as any keystroke does. */
     if (ev && ev.inputType === 'insertText' && ev.data != null && ceAtomWriteBeside(box, sel, ev.data)){
       ev.preventDefault();
-      try{ box.dispatchEvent(new Event('input', { bubbles: true })); }catch(_){}
+      try{ box.dispatchEvent(new Event('input', { bubbles: true })); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceAtomWall (1)', _);}
       return true;
     }
     const atom = ceAtomAt(sel.anchorNode);
@@ -4353,11 +4353,11 @@ function ceAtomWall(box, ev){
     try{
       const r = document.createRange(); r.setStartAfter(atom); r.collapse(true);
       sel.removeAllRanges(); sel.addRange(r);
-    }catch(_){ return false; }
+    }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceAtomWall (2)', _); return false; }
     if (/^delete/.test(String(ev.inputType || ''))){ ev.preventDefault(); return false; }
     if (ev.inputType === 'insertText' && ev.data != null){
       ev.preventDefault();
-      try{ document.execCommand('insertText', false, ev.data); }catch(_){}
+      try{ document.execCommand('insertText', false, ev.data); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceAtomWall (3)', _);}
     }
   return true;
 }
@@ -4411,7 +4411,7 @@ function ceAtomWriteBeside(box, sel, text){
     const r = doc.createRange(); r.setStart(t, at); r.collapse(true);
     sel.removeAllRanges(); sel.addRange(r);
     return true;
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceAtomWriteBeside', _); return false; }
 }
 /* Backspace before a struck run and Delete after it step the caret across it,
    as Word does; a caret INSIDE one steps out on the side the key deletes
@@ -4428,7 +4428,7 @@ function ceAtomSkipIn(box, dir){
       if (dir < 0) r.setStartBefore(inside); else r.setStartAfter(inside);
       r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
       return true;
-    }catch(_){ return false; }
+    }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceAtomSkipIn (1)', _); return false; }
   }
   const side = n => (dir < 0 ? n.previousSibling : n.nextSibling);
   let nb = null;
@@ -4456,7 +4456,7 @@ function ceAtomSkipIn(box, dir){
     const r = document.createRange();
     if (dir < 0) r.setStartBefore(atom); else r.setStartAfter(atom);
     r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceAtomSkipIn (2)', _); return false; }
   return true;
 }
 /* The draft as the box says it now — the live wording while typing, the
@@ -4467,7 +4467,7 @@ function ceDraftNow(){
   if (!ceIsTyping()) return _ceText;
   const box = _ceQ('#ce-clausebody');
   if (!box) return _ceText;
-  try{ const raw = ceBoxHtml(box); return window.sanitizeRich ? sanitizeRich(raw) : raw; }catch(_){ return _ceText; }
+  try{ const raw = ceBoxHtml(box); return window.sanitizeRich ? sanitizeRich(raw) : raw; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceDraftNow', _); return _ceText; }
 }
 function cePaintStat(draft){
   const el = _ceQ('#ce-stat');
@@ -4563,7 +4563,7 @@ function cePullText(opts){
      IN MEMORY ONLY and therefore free — the beat above is what carries it to
      the other browser, and a save on every blur would be a save on every
      keystroke's worth of hesitation. */
-  try{ if (ceSide() === 'owner' && window.clauseLockKeep) clauseLockKeep(_ceC, _ceClauseId); }catch(_){}
+  try{ if (ceSide() === 'owner' && window.clauseLockKeep) clauseLockKeep(_ceC, _ceClauseId); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:cePullText', _);}
   const box = _ceQ('#ce-clausebody');
   const headBox = _ceQ('#ce-clausehead');
   let next = _ceText;
@@ -4658,7 +4658,7 @@ function ceRenderFoot(){
   if (wait){
     let rows = [];
     try{ rows = (window.clauseLockMineWaiting && _ceC && _ceClauseId)
-      ? clauseLockMineWaiting(_ceC, _ceClauseId) : []; }catch(_){ rows = []; }
+      ? clauseLockMineWaiting(_ceC, _ceClauseId) : []; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRenderFoot (1)', _); rows = []; }
     const line = (rows.length && window.clauseLockWaitingLine) ? clauseLockWaitingLine(rows) : '';
     wait.innerHTML = line
       ? `<span class="ce-wait"><span class="ce-wait-k">${_cee(line)}</span>
@@ -4756,7 +4756,7 @@ function ceRenderFoot(){
     if (b.textContent !== word) b.textContent = word;
   });
   /* the tab mode's reason line and Undo follow every paint of the foot (a keystroke repaints only the foot) */
-  try{ if (ceTabbed()) ceTabPaint(); }catch(_){}
+  try{ if (ceTabbed()) ceTabPaint(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRenderFoot (2)', _);}
 }
 
 /* ---- THE WALK UNDER BOTH TABS (Young, 10 Oct 2026) ----
@@ -4768,9 +4768,9 @@ function cePbWalkIds(){
   const all = (((c.playbook) || {}).verdicts || []).filter(x => x && x.status === 'deviation' && x.quote);
   if (!all.length) return [];
   const ids = new Set();
-  all.forEach(v => { try{ const cl = rlPbFindClause(c, v.quote, v.category); if (cl && cl.clauseId) ids.add(String(cl.clauseId)); }catch(_){} });
+  all.forEach(v => { try{ const cl = rlPbFindClause(c, v.quote, v.category); if (cl && cl.clauseId) ids.add(String(cl.clauseId)); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:cePbWalkIds (1)', _);} });
   let order = [];
-  try{ order = (window.negoClauseList ? negoClauseList(c) : []).map(cl => String(cl.clauseId)); }catch(_){ order = []; }
+  try{ order = (window.negoClauseList ? negoClauseList(c) : []).map(cl => String(cl.clauseId)); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:cePbWalkIds (2)', _); order = []; }
   const at = id => { const i = order.indexOf(id); return i < 0 ? 1e9 : i; };
   return [...ids].sort((a, b) => at(a) - at(b));
 }
@@ -4835,8 +4835,8 @@ async function ceSaveAndOn(){
   if (ch && nextTab && clauseEditorOpen()){ ceTabGo(nextTab); return ch; }
   if (!ch || !w || !(w.ids || w.asks) || !w.k || w.k >= w.n) return ch;
   const wait = _ceLastNoteAsk; _ceLastNoteAsk = null;
-  try{ if (wait) await wait; }catch(_){}
-  if (wait){ try{ if (window.closeContextPanel) closeContextPanel(); }catch(_){} }
+  try{ if (wait) await wait; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSaveAndOn (1)', _);}
+  if (wait){ try{ if (window.closeContextPanel) closeContextPanel(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSaveAndOn (2)', _);} }
   if (clauseEditorOpen()){
     if (w.asks) ceRowGo(w.asks[w.k]);
     else ceGoClause(w.ids[w.k], { tab: 'chat', risk: undefined, newClause: undefined, changeId: undefined });
@@ -4869,7 +4869,7 @@ function ceSay(msg, kind){
   const el = _ceQ('#ce-say'); if (!el) return;
   clearTimeout(_ceSayTimer);
   el.textContent = msg; el.classList.add('is-on');
-  _ceSayTimer = setTimeout(() => { try{ el.classList.remove('is-on'); }catch(_){} }, 3200);
+  _ceSayTimer = setTimeout(() => { try{ el.classList.remove('is-on'); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSay (1)', _);} }, 3200);
   /* ---- AND WHERE THE ROW HAS NO ROOM, THE SENTENCE STILL REACHES THE READER
      (11 Sep 2026) ----
      The span may only take FREE space on the toolbar row (see .ce-say in the
@@ -4882,7 +4882,7 @@ function ceSay(msg, kind){
      moves nothing: a transient line, gone by itself, the same words. Chosen by
      MEASUREMENT of this span rather than by a breakpoint, so a font, a zoom or
      a longer word set cannot put the sentence in the wrong place. */
-  const measure = () => { try{ return el.getBoundingClientRect().width; }catch(_){ return 0; } };
+  const measure = () => { try{ return el.getBoundingClientRect().width; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:measure', _); return 0; } };
   const w = measure();
   if (w >= CE_SAY_MIN_W || typeof toast !== 'function') return;
   /* A ZERO IS NOT AN ANSWER on a page that has not been laid out yet: the
@@ -4891,7 +4891,7 @@ function ceSay(msg, kind){
      frame; a row with width and no room left for the span is the ordinary
      case and goes to the toast at once. */
   let rowW = 0;
-  try{ rowW = el.parentElement ? el.parentElement.getBoundingClientRect().width : 0; }catch(_){ rowW = 0; }
+  try{ rowW = el.parentElement ? el.parentElement.getBoundingClientRect().width : 0; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSay (2)', _); rowW = 0; }
   if (w === 0 && rowW === 0 && typeof requestAnimationFrame === 'function'){
     requestAnimationFrame(() => { if (el.isConnected && el.textContent === msg && measure() < CE_SAY_MIN_W) toast(msg, tk); });
     return;
@@ -4999,7 +4999,7 @@ function ceBoxNow(){
     const raw = box ? ceBoxHtml(box) : null;
     return { text: raw == null ? _ceText : (window.sanitizeRich ? sanitizeRich(raw) : raw),
       head: headBox ? String(headBox.textContent || '').replace(/\s+/g, ' ').trim() : _ceHead };
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceBoxNow', _); return null; }
 }
 function ceBoxDirty(){
   if (!ceIsTyping()) return false;
@@ -5010,7 +5010,7 @@ function ceBoxDirty(){
     if (!box) return false;
     const raw = ceBoxHtml(box);
     return (window.sanitizeRich ? sanitizeRich(raw) : raw) !== _ceText;
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceBoxDirty', _); return false; }
 }
 /* The two buttons whose answer changes as the reader types, flipped WITHOUT a
    repaint: the bar is rebuilt with the head, and the head is not rebuilt on a
@@ -5064,7 +5064,7 @@ function ceRestoreStep(){
   _ceHead = st.head == null ? _ceHeadBase : st.head;
 }
 function ceDiscard(){
-  try{ const pg = document.getElementById('clause-editor'); if (pg) pg.classList.remove('ce-typed'); }catch(_){}
+  try{ const pg = document.getElementById('clause-editor'); if (pg) pg.classList.remove('ce-typed'); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceDiscard', _);}
   if (!clauseEditorOpen()) return;
   _ceSteps = [{ label: _cet('ce_step_stands'), text: _ceBase, head: _ceHeadBase }];
   _ceStep = 0; _ceText = _ceBase; _ceHead = _ceHeadBase; _ceSavedAt = null;
@@ -5095,7 +5095,7 @@ let _ceLadderReply = null;
 let _cePrep = null;
 function ceLadderRow(){
   if (!_ceC || !_ceClauseId || typeof window.ladderStand !== 'function') return null;
-  try{ return ladderStand(_ceC, String(_ceClauseId), ceSide()); }catch(_){ return null; }
+  try{ return ladderStand(_ceC, String(_ceClauseId), ceSide()); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceLadderRow', _); return null; }
 }
 function ceLadderCardHtml(){
   const row = ceLadderRow();
@@ -5220,14 +5220,14 @@ function cePickClauseRows(){
   const c = _ceC; if (!c) return [];
   const side = ceSide() === 'counterparty' ? 'counterparty' : 'owner';
   let unsent = new Set();
-  try{ unsent = new Set(((window.negoUnsentAsks ? negoUnsentAsks(c, side) : []) || []).map(x => x.id)); }catch(_){}
+  try{ unsent = new Set(((window.negoUnsentAsks ? negoUnsentAsks(c, side) : []) || []).map(x => x.id)); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:cePickClauseRows (1)', _);}
   const by = new Map();
   (Array.isArray(c.changes) ? c.changes : []).forEach(ch => {
     if (!ch || !ch.clauseId || ch.status === 'superseded') return;
     const k = String(ch.clauseId); if (!by.has(k)) by.set(k, []); by.get(k).push(ch);
   });
   let order = [];
-  try{ order = (window.negoClauseList ? negoClauseList(c) : []).map(cl => String(cl.clauseId)); }catch(_){ order = []; }
+  try{ order = (window.negoClauseList ? negoClauseList(c) : []).map(cl => String(cl.clauseId)); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:cePickClauseRows (2)', _); order = []; }
   const at = id => { const i = order.indexOf(id); return i < 0 ? 1e9 : i; };
   const rows = [...by.keys()].sort((a, b) => at(a) - at(b)).map(id => {
     const list = by.get(id);
@@ -5235,7 +5235,7 @@ function cePickClauseRows(){
     const theirs = live.some(ch => ch.authorSide !== side);
     const ours = live.filter(ch => ch.authorSide === side);
     const st = theirs ? 'their' : ours.length ? (ours.some(ch => unsent.has(ch.id)) ? 'unsent' : 'sent') : 'settled';
-    let cl = null; try{ cl = window.negoClauseNowById ? negoClauseNowById(c, id) : null; }catch(_){ cl = null; }
+    let cl = null; try{ cl = window.negoClauseNowById ? negoClauseNowById(c, id) : null; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:cePickClauseRows (3)', _); cl = null; }
     const raw = String(list[0].headingText || list[0].clauseLabel || id);
     const label = cl ? ceClauseLabel(cl) : (window.negoClauseName ? negoClauseName(raw) : raw);
     return { v: id, g: theirs ? 'theirs' : ours.length ? 'ours' : 'settled', st, label: label || id };
@@ -5439,7 +5439,7 @@ function ceExplainHtml(x){
 /* AS A TAB, AS DRAWN: the two facts sit in Your ladder's table; where the ladder card draws its own table (it says what was
    settled), they are not said twice */
 function ceTabGreetingHtml(){
-  let lad = false; try { lad = !_cePrep && !!ceLadderRow(); } catch (_){ lad = false; }
+  let lad = false; try { lad = !_cePrep && !!ceLadderRow(); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTabGreetingHtml', _); lad = false; }
   if (lad) return '';
   /* what they asked has its own section above; here only the lines that say something */
   const pb = cePlaybookLine(), pc = cePrecedentLine();
@@ -5672,7 +5672,7 @@ function ceStdItem(){
   try{
     const open = v => !!v && (window.pbVerdictOpen ? pbVerdictOpen(v) : !/^(aligned|ok|na)$/.test(String(v.status || '')));
     return ceScanGroups().here.find(it => it && open(it.v)) || null;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceStdItem', _); return null; }
 }
 /* WHAT A STANDARD QUESTION WOULD BRING, one reading for the chip's hover and
    the card: "Use our standard" changes only the figure where HaTi found it
@@ -5742,7 +5742,7 @@ function ceOfferAsk(words, quote){
   cePullText();
   const into = window.pbFitInto ? pbFitInto(_ceText, quote, w) : null;
   const text = into ? into.html : w;
-  const label = (() => { try{ return ceClauseLabel(ceClause()) || ''; }catch(_){ return ''; } })();
+  const label = (() => { try{ return ceClauseLabel(ceClause()) || ''; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceOfferAsk', _); return ''; } })();
   _ceThread.push({ who: 'ai', text: _cet('ce_landed_say'), read: [],
     cards: [{ name: _cet('ce_landed_ask'), chip: ceWordingLabel('draft'), chipTone: 'wait',
       line: '', cost: ceCostLine(_ceText, text) || '', rests: '',
@@ -5810,10 +5810,10 @@ function cePointsOff(){
 }
 function cePointsDraft(){
   const k = cePtsTicked().length; if (!k || _ceBusy) return;
-  ceAsk(_cetn('ce_pts_draft_q', k, { n: k }));
+  Promise.resolve(ceAsk(_cetn('ce_pts_draft_q', k, { n: k }))).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:cePointsDraft', err));
 }
 function cePointsUnpaint(){
-  try { if (typeof CSS !== 'undefined' && CSS.highlights) CSS.highlights.delete(CE_PTS_HL); } catch (_){}
+  try { if (typeof CSS !== 'undefined' && CSS.highlights) CSS.highlights.delete(CE_PTS_HL); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:cePointsUnpaint', _);}
 }
 /* the ticked points' words on the clause, found across the box's text nodes (struck runs left out), whitespace folded */
 function cePointsPaint(){
@@ -5841,7 +5841,7 @@ function cePointsPaint(){
     const nd = fold(p.q.replace(/\s+/g, ' ').trim()).toLowerCase(); if (nd.length < 4) return;
     const at = hay.indexOf(nd); if (at < 0) return;
     const a = map[at], b = map[at + nd.length - 1]; if (!a || !b) return;
-    try { const r = document.createRange(); r.setStart(a[0], a[1]); r.setEnd(b[0], b[1] + 1); ranges.push(r); } catch (_){}
+    try { const r = document.createRange(); r.setStart(a[0], a[1]); r.setEnd(b[0], b[1] + 1); ranges.push(r); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:cePointsPaint', _);}
   });
   if (ranges.length) CSS.highlights.set(CE_PTS_HL, new globalThis.Highlight(...ranges)); else cePointsUnpaint();
   return ranges.length;
@@ -5860,9 +5860,9 @@ function ceOfferCarried(carry){
   const ref = String(carry.ref || '').replace(/\.$/, '');
   /* the ONE placing (pbPlaceAt), shared with the review window and Prepare redlines */
   let html = null;
-  try{ const f = window.pbPlaceAt ? pbPlaceAt(_ceText, ref, w, !!carry.add) : null; html = f ? f.html : null; }catch(_){ html = null; }
+  try{ const f = window.pbPlaceAt ? pbPlaceAt(_ceText, ref, w, !!carry.add) : null; html = f ? f.html : null; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceOfferCarried (1)', _); html = null; }
   const text = html || w;
-  const label = (() => { try{ return ceClauseLabel(ceClause()) || ''; }catch(_){ return ''; } })();
+  const label = (() => { try{ return ceClauseLabel(ceClause()) || ''; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceOfferCarried (2)', _); return ''; } })();
   _ceThread.push({ who: 'ai', text: _cet('ce_carried_say', { from: String(carry.from || '').trim() || _cet('ce_this_clause'), ref }), read: [],
     cards: [{ name: _cet('ce_suggestion'), chip: ceWordingLabel('draft'), chipTone: 'wait',
       line: '', cost: ceCostLine(_ceText, text) || '', rests: '',
@@ -5881,7 +5881,7 @@ async function ceStdApply(card){
   const words = String(card.text || '');
   if (!sd.fitted && window.pbUnquotedLoss){
     let gone = 0;
-    try{ gone = pbUnquotedLoss(it.oldHtml, it.v && it.v.quote, words); }catch(_){ gone = 0; }
+    try{ gone = pbUnquotedLoss(it.oldHtml, it.v && it.v.quote, words); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceStdApply (1)', _); gone = 0; }
     if (gone > 0 && window.confirmDialog){
       const name = (window.clauseNameShown && it.clauseLabel) ? clauseNameShown(it.clauseLabel) : (it.clauseLabel || _cet('ng_this_clause'));
       const ok = await confirmDialog({ title: _cet('ng_pb_broad_title'),
@@ -5897,13 +5897,13 @@ async function ceStdApply(card){
         clauseLabel: it.clauseLabel || (it.v && it.v.category) || '', what: draft, rested: (it.v && it.v.category) || '', hash: null });
       if (sd.kind !== 'draft') aiTraceRefuse(_ceC, trace, _cet('ce_trace_used_ours'));
       if (window.aiTraceSave) aiTraceSave(_ceC);
-    }catch(_){ trace = null; }
+    }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceStdApply (2)', _); trace = null; }
   }
   const done = ceApply(words, _cet('ce_step_playbook')) !== false;
   try{ if (done && trace && sd.kind === 'draft' && window.aiTraceApplied){
     aiTraceApplied(_ceC, trace, _ceText);
     if (window.aiTraceSave) aiTraceSave(_ceC);
-  } }catch(_){}
+  } }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceStdApply (3)', _);}
   return done;
 }
 
@@ -5932,7 +5932,7 @@ function cePlaybookLine(){
   try{
     const v = ceClauseDeviations();
     return v.length ? _cet('ce_pb_flags', { list: v.map(x => x.category).join(', ') }) : '';
-  }catch(_){ return ''; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:cePlaybookLine', _); return ''; }
 }
 /* WHICH DEVIATIONS ARE ABOUT THE CLAUSE IN FRONT OF THE READER (owner-asked
    26 Aug 2026, after the commentary bug — see COMMENTARY IS NOT WORDING in
@@ -5969,7 +5969,7 @@ function ceClauseDeviations(){
   return all.filter(v => {
     if (!v.quote) return false;
     try{ const cl = rlPbFindClause(_ceC, v.quote, v.category); return !!cl && cl.clauseId === _ceClauseId; }
-    catch(_){ return false; }
+    catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceClauseDeviations', _); return false; }
   });
 }
 function cePrecedentLine(){
@@ -5979,7 +5979,7 @@ function cePrecedentLine(){
     if (!window.precedentForChange || !window.precedentLine) return '';
     const p = precedentForChange(_ceC, lead);
     return p ? String(precedentLine(p) || '').replace(/<[^>]*>/g, '').trim() : '';
-  }catch(_){ return ''; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:cePrecedentLine', _); return ''; }
 }
 /* ---- WHAT THE OTHER SIDE HAS ACTUALLY ASKED FOR ---- (10 Sep 2026)
    It named the change and its reason and NEVER THE ASK, so on a deletion it
@@ -6018,8 +6018,8 @@ function ceReadList(){
    in it — which is what the paper beside the rail reads as. Its own reading,
    never a second one: negoResolvedText is what the round close writes. */
 function ceWholeText(){
-  try{ if (window.negoResolvedText){ const t = String(negoResolvedText(_ceC) || ''); if (t.trim()) return t; } }catch(_){}
-  try{ if (window.playbookText) return String(playbookText(_ceC) || ''); }catch(_){}
+  try{ if (window.negoResolvedText){ const t = String(negoResolvedText(_ceC) || ''); if (t.trim()) return t; } }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceWholeText (1)', _);}
+  try{ if (window.playbookText) return String(playbookText(_ceC) || ''); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceWholeText (2)', _);}
   return '';
 }
 /* The ask carries the whole contract as ONE message; the context says so, and
@@ -6027,7 +6027,7 @@ function ceWholeText(){
    the per-turn one (a question is short; a contract is not). */
 function ceWholeContext(){
   let ctx = null;
-  try{ ctx = (typeof window.buildAssistantContext === 'function') ? buildAssistantContext() : null; }catch(_){ ctx = null; }
+  try{ ctx = (typeof window.buildAssistantContext === 'function') ? buildAssistantContext() : null; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceWholeContext', _); ctx = null; }
   return Object.assign({}, ctx || {}, { wholeDoc: true });
 }
 /* ============================================================================
@@ -6067,7 +6067,7 @@ function ceWholeFind(text, quote){
   const q = String(quote || '').trim(); if (!q) return null;
   const words = q.split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['\u2018\u2019]/g, "['\u2018\u2019]").replace(/["\u201c\u201d]/g, '["\u201c\u201d]'));
   for (const flags of ['', 'i']){
-    let re = null; try { re = new RegExp(words.join('\\s+'), flags); } catch (_){ re = null; }
+    let re = null; try { re = new RegExp(words.join('\\s+'), flags); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceWholeFind', _); re = null; }
     const m = re ? re.exec(String(text || '')) : null;
     if (m) return [m.index, m.index + m[0].length];
   }
@@ -6088,7 +6088,7 @@ function ceWholeNowOf(c, cl0){
     && x.changeType !== 'insertClause' && x.changeType !== 'deleteClause');
   let lead = null;
   if (ours.length){
-    try { lead = (typeof window.negoLeadChange === 'function' ? negoLeadChange(c, cl, ours) : null); } catch (_){ lead = null; }
+    try { lead = (typeof window.negoLeadChange === 'function' ? negoLeadChange(c, cl, ours) : null); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceWholeNowOf', _); lead = null; }
     lead = lead || ours[ours.length - 1];
   }
   const asked = lead ? ceProposedOf(lead) : '';
@@ -6201,7 +6201,7 @@ async function ceWholePress(key){
     ceRenderLane(); return;
   }
   r.st = 'filed'; r.say = '';
-  if (mine) try { ceSeedDraft(ch.id); } catch (_){}
+  if (mine) try { ceSeedDraft(ch.id); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceWholePress', _);}
   ceFiled(c);
   if (window.toast) toast(_cet('ce_filed', { id: ceFiledName(ch) }), 'ok');
   ceRenderLane();
@@ -6247,7 +6247,7 @@ function ceSayRun(q, opts = {}){
   return true;
 }
 function ceSayNum(){
-  let lab = ''; try { lab = ceClauseLabel(ceClause()) || ''; } catch (_){ lab = ''; }
+  let lab = ''; try { lab = ceClauseLabel(ceClause()) || ''; } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSayNum', _); lab = ''; }
   const m = /^\s*\(?(\d+(?:\.\d+)*|[A-Z]|[ivxlcdm]+)[.)]?\s/i.exec(lab);
   return m ? m[1] : '';
 }
@@ -6320,7 +6320,7 @@ async function ceSayPress(act){
   if (!_ceSay || !clauseEditorOpen()) return;
   const t = _ceThread[_ceSay.turn], card = t && t.cards && t.cards[0];
   if (act === 'apply' && _ceSay.state === 'offer'){
-    try{ if (card && card.trace && window.aiTraceApplied){ cePullText(); aiTraceApplied(_ceC, card.trace, _ceText); if (window.aiTraceSave) aiTraceSave(_ceC); } }catch(_){}
+    try{ if (card && card.trace && window.aiTraceApplied){ cePullText(); aiTraceApplied(_ceC, card.trace, _ceText); if (window.aiTraceSave) aiTraceSave(_ceC); } }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSayPress (1)', _);}
     const ch = await ceSaveChecked();
     if (!ch || !clauseEditorOpen() || !_ceSay) return;
     _ceSay.state = 'filed'; _ceSay.chId = String(ch.id || '');
@@ -6331,11 +6331,11 @@ async function ceSayPress(act){
     if (card && card._before != null){ ceApply(card._before, _cet('ce_step_card_undo'), { quiet: true }); }
     ceSayGhost(false);
     _ceSay.state = 'drafting'; _ceSay.turn = -1;
-    ceAsk(_ceSay.q, { say: true, silent: true }); return;
+    Promise.resolve(ceAsk(_ceSay.q, { say: true, silent: true })).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:ceSayPress (2)', err)); return;
   }
   if (act === 'mine' && _ceSay.state === 'offer'){
     _ceSay.state = 'mine'; ceSayGhost(false); ceRenderLane(); ceRenderFoot();
-    try { const box = _ceQ('#ce-clausebody'); if (box && typeof box.focus === 'function') box.focus({ preventScroll: true }); } catch (_){}
+    try { const box = _ceQ('#ce-clausebody'); if (box && typeof box.focus === 'function') box.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSayPress (3)', _);}
     return;
   }
   if (act === 'undo' && _ceSay.state === 'filed' && _ceSay.chId && window.negoRetractDraft){
@@ -6385,18 +6385,18 @@ async function ceAsk(question, opts = {}){
   if (!opts.say && !opts.asking && !_ceSel && _ceC && typeof window.sayEditOf === 'function'){
     const sv = window.sayEditOf(q);
     if (sv && !sv.many && (!sv.c || String(sv.c.id) === String(_ceC.id))){
-      let to = null; try { to = sv.refs.length ? (window.negoClauseByRef ? negoClauseByRef(_ceC, sv.refs[0]) : null) : (window.sayClauseByName ? sayClauseByName(_ceC, sv.name) : null); } catch (_){ to = null; }
+      let to = null; try { to = sv.refs.length ? (window.negoClauseByRef ? negoClauseByRef(_ceC, sv.refs[0]) : null) : (window.sayClauseByName ? sayClauseByName(_ceC, sv.name) : null); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceAsk (1)', _); to = null; }
       if (to && to.clauseId){
-        const box = _ceQ('#ce-ask'); if (box){ box.value = ''; try { box.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){} }
+        const box = _ceQ('#ce-ask'); if (box){ box.value = ''; try { box.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceAsk (2)', _);} }
         if (String(to.clauseId) === String(_ceClauseId)) return void ceSayRun(q);
         ceGoClause(String(to.clauseId), { say: q }); return;
       }
     }
   }
   const goTo = (typeof window !== 'undefined' && (window.caLeavesFor || window.caReadPlace)) ? (() => { try {
-    return (window.caLeavesFor && caLeavesFor(q, 'editor')) || (window.caReadPlace ? caReadPlace(q) : null); } catch (_){ return null; } })() : null;
+    return (window.caLeavesFor && caLeavesFor(q, 'editor')) || (window.caReadPlace ? caReadPlace(q) : null); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceAsk (3)', _); return null; } })() : null;
   if (goTo && goTo.kind === 'go' && !(window.caIsCardWord && caIsCardWord(goTo.place)) && window.caGo){
-    const box = _ceQ('#ce-ask'); if (box){ box.value = ''; try { box.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){} }
+    const box = _ceQ('#ce-ask'); if (box){ box.value = ''; try { box.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceAsk (4)', _);} }
     ceLeaveGuard(() => { rlCloseClauseEditor(); caGo(goTo); });
     return;
   }
@@ -6513,7 +6513,7 @@ async function ceAsk(question, opts = {}){
         clauseId: _ceClauseId, clauseLabel: ceClauseLabel(cl),
         what: wording, rested: rests });
       if (window.aiTraceSave) aiTraceSave(_ceC);
-    }catch(_){ _trace = null; }
+    }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceAsk (5)', _); _trace = null; }
   }
   const said = !!(opts.say && _ceSay && !scope && wording && String(_ceSay.clauseId) === String(_ceClauseId));
   _ceThread.push({ who: 'ai', ai: true, say: said,
@@ -6579,10 +6579,10 @@ function ceSelectionRead(){
   let raw = '';
   try{
     const frag = r.cloneContents();
-    try{ frag.querySelectorAll('.rl-marker').forEach(m => { if (!/\s$/.test(m.textContent || '')) m.appendChild(document.createTextNode(' ')); }); }catch(_){}
+    try{ frag.querySelectorAll('.rl-marker').forEach(m => { if (!/\s$/.test(m.textContent || '')) m.appendChild(document.createTextNode(' ')); }); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSelectionRead (1)', _);}
     raw = (typeof window._negoNodeText === 'function') ? _negoNodeText(frag, 'current') : String(sel.toString() || '');
   }
-  catch(_){ raw = String(sel.toString() || ''); }
+  catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSelectionRead (2)', _); raw = String(sel.toString() || ''); }
   const text = ceWordsKeepBreaks(raw);
   /* A CLICK IS NOT A REFUSAL: an empty reading answers null rather than naming
      a reason nobody needs.
@@ -6643,7 +6643,7 @@ function ceSelectionRead(){
   if (li < 0) return { why: 'ce_sel_not_in_draft' };
   if (seen > 1 && text.length < 40) return { why: 'ce_sel_twice' };   /* ambiguous */
   let rect = null;
-  try{ rect = r.getBoundingClientRect(); }catch(_){ rect = null; }
+  try{ rect = r.getBoundingClientRect(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSelectionRead (3)', _); rect = null; }
   /* THE RANGE TRAVELS WITH IT, so the held mark is drawn over exactly what the
      reader dragged rather than over the first copy of those words in the box. */
   return { sel: { text, rect, line: li, at, range: r } };
@@ -6728,14 +6728,14 @@ function ceMarkHeld(range){
       const b = nd === range.endContainer ? range.endOffset : nd.data.length;
       if (a < b) pieces.push({ nd, a, b });
     }
-  }catch(_){ pieces.length = 0; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarkHeld (1)', _); pieces.length = 0; }
   if (!pieces.length){
     const span = document.createElement('span');
     span.className = CE_HELD_CLASS;
     try{ range.surroundContents(span); }
-    catch(_){
+    catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarkHeld (2)', _);
       try{ span.appendChild(range.extractContents()); range.insertNode(span); }
-      catch(e){ return false; }
+      catch(e){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarkHeld (3)', e); return false; }
     }
     return true;
   }
@@ -6761,7 +6761,7 @@ function ceMarkHeld(range){
       r2.setStartBefore(spans[0]); r2.setEndAfter(spans[spans.length - 1]);
       s.removeAllRanges(); s.addRange(r2);
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceMarkHeld (4)', _);}
   return true;
 }
 function ceClearHeld(scope){
@@ -6773,7 +6773,7 @@ function ceClearHeld(scope){
     sp.remove();
     /* The unwrap leaves the line split across two text nodes, and the next
        reader of this box is a Range walk. Put it back the way it was. */
-    try{ p.normalize(); }catch(_){}
+    try{ p.normalize(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceClearHeld', _);}
   });
 }
 /* WHAT THE BOX SAYS, WITH THE PAINT TAKEN OFF — the one reading both the pull
@@ -6815,7 +6815,7 @@ function ceLvPaintOff(clone){
   clone.querySelectorAll('.rl-hang').forEach(p => {
     if (!p.hasAttribute(CE_LV_OWN) && typeof split === 'function' && typeof depthOf === 'function'){
       let d = 0;
-      try{ const m = split(String(p.textContent || '')); d = (m && m.marker) ? depthOf(m.marker) : 0; }catch(_){ d = 0; }
+      try{ const m = split(String(p.textContent || '')); d = (m && m.marker) ? depthOf(m.marker) : 0; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceLvPaintOff', _); d = 0; }
       if (d > 0) p.classList.remove('hati-lv-' + d);
     }
     p.classList.remove('rl-hang');
@@ -6845,7 +6845,7 @@ function ceBoxHtml(box){
     });
     ceLvPaintOff(clone);
     return String(clone.innerHTML || '');
-  }catch(_){ return String(box.innerHTML || ''); }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceBoxHtml', _); return String(box.innerHTML || ''); }
 }
 /* ---- ATTACHING A PASSAGE TO THE RAIL (M-1, owner-chose Option A) ----
    The drag on the paper is the whole gesture: what it produces is a scope on
@@ -6959,7 +6959,7 @@ function ceAttachWordsIn(text, mode){
   for (const t of nodes){ starts.push(full.length); full += t.data; }
   /* Whitespace-blind across a break, and a list marker the box does not
      draw is optional — see ceWordsPattern (11 Sep 2026). */
-  let re; try { re = new RegExp(ceWordsPattern(q), 'i'); } catch (e){ return false; }
+  let re; try { re = new RegExp(ceWordsPattern(q), 'i'); } catch (e){ globalThis.hatiQuiet?.('views/clauseeditor:ceAttachWordsIn (1)', e); return false; }
   const m = re.exec(full);
   if (!m) return false;
   const at = (pos) => {
@@ -6976,7 +6976,7 @@ function ceAttachWordsIn(text, mode){
     r.setStart(a.node, a.off); r.setEnd(b.node, b.off);
     const sel = window.getSelection();
     sel.removeAllRanges(); sel.addRange(r);
-  } catch (e){ return false; }
+  } catch (e){ globalThis.hatiQuiet?.('views/clauseeditor:ceAttachWordsIn (2)', e); return false; }
   const read = ceSelectionRead();
   if (!read.sel) return false;
   ceAttachPassage(read.sel, mode);
@@ -7008,7 +7008,7 @@ function ceAttachPassage(sel, mode){
 function ceFocusAsk(){
   const box = _ceQ('#ce-ask');
   if (!box || !box.focus) return;
-  try { box.focus({ preventScroll: true }); } catch (e){ try { box.focus(); } catch (_){} }
+  try { box.focus({ preventScroll: true }); } catch (e){ globalThis.hatiQuiet?.('views/clauseeditor:ceFocusAsk (1)', e); try { box.focus(); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceFocusAsk (2)', _);} }
 }
 /* Words held as a question and nothing else: no range, no mark, no line in
    this clause's box — they may not be in it at all (fix 4, a highlight across
@@ -7065,7 +7065,7 @@ function ceDetachPassage(){
     if (s && !s.isCollapsed && had && had.text
         && String(s.toString() || '').replace(/[^\S\n]+/g, ' ').replace(/\n+/g, ' ').trim() === had.text)
       s.removeAllRanges();
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceDetachPassage', _);}
   ceRenderScope(); ceRenderChips();
 }
 /* ---- WHAT IS ATTACHED, SAID WHERE THE READER IS ABOUT TO TYPE ----
@@ -7167,10 +7167,10 @@ function ceBarOnHeld(k){
     ceMarksClear(box);
     /* From the first held piece to the last — one span or several. */
     r.setStartBefore(spans[0]); r.setEndAfter(spans[spans.length - 1]);
-    try{ box.focus({ preventScroll: true }); }catch(_){ box.focus(); }
+    try{ box.focus({ preventScroll: true }); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceBarOnHeld (1)', _); box.focus(); }
     sel.removeAllRanges(); sel.addRange(r);
     ran = !!richBarPress(k);
-  }catch(_){ ran = false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceBarOnHeld (2)', _); ran = false; }
   if (!ran) return false;
   /* ---- AND THE PAPER IS USUALLY REBUILT BY THIS, WHICH IS RIGHT ----
      MEASURED: the browser writes <b> where the record keeps <strong>, so almost
@@ -7198,11 +7198,11 @@ function ceRangeForText(text){
   const nodes = []; let flat = '';
   try{
     for (const n of ceLiveTextNodes(box)){ nodes.push({ n, at: flat.length }); flat += n.nodeValue || ''; }
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRangeForText (1)', _); return null; }
   /* Whitespace-blind, so a passage that spans two sub-paragraphs (whose text
      nodes touch with no space between) is found exactly as a one-line one. */
   let m = null;
-  try{ m = new RegExp(ceWordsPattern(want)).exec(flat); }catch(_){ m = null; }
+  try{ m = new RegExp(ceWordsPattern(want)).exec(flat); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRangeForText (2)', _); m = null; }
   if (!m) return null;
   const at = m.index, len = m[0].length;
   const find = pos => {
@@ -7217,7 +7217,7 @@ function ceRangeForText(text){
     const r = document.createRange();
     r.setStart(s.node, s.off); r.setEnd(e.node, e.off);
     return r;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRangeForText (3)', _); return null; }
 }
 /* PUT THE READER BACK: the same passage held, marked where it now sits. The
    mark is a real element and a rebuild takes it with the box, so it is found
@@ -7234,7 +7234,7 @@ function ceReopenHeld(held){
   const r = ceRangeForText(held.text);
   if (!r){ ceDetachPassage(); return; }
   let rect = null;
-  try{ rect = r.getBoundingClientRect(); }catch(_){ rect = held.rect || null; }
+  try{ rect = r.getBoundingClientRect(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceReopenHeld', _); rect = held.rect || null; }
   _ceSel = null;
   ceAttachPassage({ ...held, rect, range: r }, held.mode);
 }
@@ -7346,7 +7346,7 @@ function ceCutPassage(){
   else lines[sel.line] = cut;
   ceDetachPassage();
   if (!ceApply(lines.join('\n'), _cet('ce_step_cut'), { keepView: true, repaint: true })) return false;
-  ceFile();
+  Promise.resolve(ceFile()).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:ceCutPassage', err));
   return true;
 }
 
@@ -7409,12 +7409,12 @@ function ceCutPassage(){
    so re-seeding there would move them onto wording they never asked to edit.
    Each door does its own seeding before it calls this. */
 function ceFiled(c){
-  try{ const pg = document.getElementById('clause-editor'); if (pg) pg.classList.remove('ce-typed'); }catch(_){}
-  try{ if (window.negoInvalidateVerification) negoInvalidateVerification(c); }catch(_){}
-  try{ if ((!_ceOpts || _ceOpts.persist !== false) && window.persist) persist(c); }catch(_){}
+  try{ const pg = document.getElementById('clause-editor'); if (pg) pg.classList.remove('ce-typed'); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceFiled (1)', _);}
+  try{ if (window.negoInvalidateVerification) negoInvalidateVerification(c); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceFiled (2)', _);}
+  try{ if ((!_ceOpts || _ceOpts.persist !== false) && window.persist) persist(c); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceFiled (3)', _);}
   ceRenderAll();
-  try{ if (typeof _ceAgain === 'function') _ceAgain(); }catch(_){}
-  try{ ceFitToShell(); }catch(_){}
+  try{ if (typeof _ceAgain === 'function') _ceAgain(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceFiled (4)', _);}
+  try{ ceFitToShell(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceFiled (5)', _);}
 }
 /* ============================================================================
    THE SPELL CHECK STANDS AT SAVE (Young picked it 28 Sep 2026, option 2)
@@ -7534,7 +7534,7 @@ function ceRisksOn(){
        lane says where the scan stands when nothing is open */
     if (ceRowMode()) return true;
     return !!((_ceOpts && _ceOpts.risk) || riskOpenOf(_ceC).length);
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRisksOn', _); return false; }
 }
 /* The box's words as plain text, typed words included — what Copilot is asked
    to build on. */
@@ -7616,10 +7616,10 @@ async function ceRiskSave(){
   if (!ch) return null;
   if (window.riskFiled) riskFiled(c, key, ch);
   const wait = _ceLastNoteAsk; _ceLastNoteAsk = null;
-  try{ if (wait) await wait; }catch(_){}
+  try{ if (wait) await wait; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRiskSave (1)', _);}
   /* Add note or Skip answered the drawer: it goes, so the next risk's rail
      is what the reader sees. */
-  if (wait){ try{ if (window.closeContextPanel) closeContextPanel(); }catch(_){} }
+  if (wait){ try{ if (window.closeContextPanel) closeContextPanel(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceRiskSave (2)', _);} }
   if (window.riskWalkStep) riskWalkStep(c, 'next');
   return ch;
 }
@@ -7630,7 +7630,7 @@ async function ceRiskSave(){
    (CHG-005) never reach the other side (owner, 8 Nov 2026) */
 function ceFiledName(ch){
   if (ceSide() !== 'counterparty') return ch.id;
-  let l = ''; try { l = ceClauseLabel(ceClause()) || ''; } catch (_){ l = ''; }
+  let l = ''; try { l = ceClauseLabel(ceClause()) || ''; } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceFiledName', _); l = ''; }
   return l || String(ch.clauseLabel || '') || i18t('ds_a_clause');
 }
 async function ceFileNew(why){
@@ -7654,14 +7654,14 @@ async function ceFileNew(why){
   /* the clause exists now: the beat's own keep takes it at once */
   ceLockKeepNow();
   ceSeedDraft(ch.id);
-  try{ if (window.shellCrumbLayer) shellCrumbLayer(i18t('ce_crumb_edit', { clause: ceClauseLabel(ceClause()) || _ceClauseId })); }catch(_){}
+  try{ if (window.shellCrumbLayer) shellCrumbLayer(i18t('ce_crumb_edit', { clause: ceClauseLabel(ceClause()) || _ceClauseId })); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceFileNew (1)', _);}
   const _noteAsk = window.rlNoteAskAfterFile
     ? rlNoteAskAfterFile(c, ch, { side: ceSide(), author: (_ceOpts && _ceOpts.by) || undefined, persist: (_ceOpts && _ceOpts.persist) })
     : null;
   _ceLastNoteAsk = _noteAsk;
   if (window.toast) toast(_cet('ce_filed', { id: ceFiledName(ch) }), 'ok');
   ceFiled(c);
-  if (_noteAsk) _noteAsk.then(out => { if (!out) return; try{ if (typeof _ceAgain === 'function') _ceAgain(); }catch(_){} });
+  if (_noteAsk) _noteAsk.then(out => { if (!out) return; try{ if (typeof _ceAgain === 'function') _ceAgain(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceFileNew (2)', _);} }).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:ceFileNew (3)', err));
   return ch;
 }
 async function ceFile(why){
@@ -7804,8 +7804,8 @@ async function ceFile(why){
      the reader has answered, and not at all where they had nothing to answer. */
   if (_noteAsk) _noteAsk.then(out => {
     if (!out) return;
-    try{ if (typeof _ceAgain === 'function') _ceAgain(); }catch(_){}
-  });
+    try{ if (typeof _ceAgain === 'function') _ceAgain(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceFile (1)', _);}
+  }).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:ceFile (2)', err));
   /* ---- IT ANSWERS WHETHER IT FILED (owner-ruled 31 Aug 2026) ----
      Every path above returns null where nothing landed on the record. The
      pencil is the caller that needs this: it turns typing off, and turning it
@@ -7856,11 +7856,11 @@ async function ceRejectTheirs(on){
    The tick is drawn fixed at the symbol's own place on screen because the paper
    is repainted under it. Nothing to file, nothing done. */
 const CE_SAVED_TICK_MS = 1400;
-const ceIsMac = () => { try{ return /Mac|iPhone|iPad/.test(String(navigator.platform || navigator.userAgent || '')); }catch(_){ return false; } };
+const ceIsMac = () => { try{ return /Mac|iPhone|iPad/.test(String(navigator.platform || navigator.userAgent || '')); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceIsMac', _); return false; } };
 function ceSaveFromSymbol(pencil){
   if (!_ceEditing || !ceCanFile()) return;
   let at = null;
-  try{ if (pencil && pencil.getBoundingClientRect){ const r = pencil.getBoundingClientRect(); if (r.width > 0) at = r; } }catch(_){}
+  try{ if (pencil && pencil.getBoundingClientRect){ const r = pencil.getBoundingClientRect(); if (r.width > 0) at = r; } }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSaveFromSymbol (1)', _);}
   Promise.resolve(ceSaveChecked()).then(ch => {
     if (!ch) return;
     _ceEditing = false;
@@ -7876,8 +7876,8 @@ function ceSaveFromSymbol(pencil){
     tick.style.width = Math.round(at.width) + 'px'; tick.style.height = Math.round(at.height) + 'px';
     tick.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
     page.appendChild(tick);
-    setTimeout(() => { try{ tick.remove(); }catch(_){} }, CE_SAVED_TICK_MS);
-  });
+    setTimeout(() => { try{ tick.remove(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceSaveFromSymbol (2)', _);} }, CE_SAVED_TICK_MS);
+  }).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:ceSaveFromSymbol (3)', err));
 }
 function ceWirePage(page){
   /* CTRL+S (⌘S) SAVES WHILE TYPING, and never reaches the browser's own
@@ -8076,16 +8076,16 @@ function ceWirePage(page){
     if (spLeave){ ev.preventDefault(); ceSpellLeave(spLeave.getAttribute('data-sp-leave')); return; }
 
     const chip = hit('[data-ce-chip]');
-    if (chip){ ev.preventDefault(); if (!ceNoAi()) ceAsk(chip.getAttribute('data-ce-chip')); return; }
+    if (chip){ ev.preventDefault(); if (!ceNoAi()) Promise.resolve(ceAsk(chip.getAttribute('data-ce-chip'))).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:ceWirePage (1)', err)); return; }
 
     const wh = hit('[data-ce-wh]');
-    if (wh){ ev.preventDefault(); ceWholePress(wh.getAttribute('data-ce-wh')); return; }
+    if (wh){ ev.preventDefault(); Promise.resolve(ceWholePress(wh.getAttribute('data-ce-wh'))).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:ceWirePage (2)', err)); return; }
     /* SAY THE CHANGE: Apply · Try again · Edit it myself, then Undo · Send · Change another clause (ceSayPress) */
     const sy = hit('[data-ce-say]');
-    if (sy){ ev.preventDefault(); ceSayPress(sy.getAttribute('data-ce-say')); return; }
+    if (sy){ ev.preventDefault(); Promise.resolve(ceSayPress(sy.getAttribute('data-ce-say'))).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:ceWirePage (3)', err)); return; }
     const rt = hit('[data-ce-retry]');
     if (rt){ ev.preventDefault(); const t = _ceThread[Number(rt.getAttribute('data-ce-retry'))];
-      if (t && t.retry && !_ceBusy && !ceNoAi()){ const again = t.retry; t.retry = ''; ceAsk(again, { silent: true }); } return; }
+      if (t && t.retry && !_ceBusy && !ceNoAi()){ const again = t.retry; t.retry = ''; Promise.resolve(ceAsk(again, { silent: true })).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:ceWirePage (4)', err)); } return; }
     const ew = hit('[data-ce-edit-with]');
     if (ew){ ev.preventDefault(); ceEditWith(_ceThread[Number(ew.getAttribute('data-ce-edit-with'))]); return; }
 
@@ -8123,7 +8123,7 @@ function ceWirePage(page){
       const av = host && host.querySelector('.av[data-ce-card]');
       const card = av ? ceCardAt(av.getAttribute('data-ce-card')) : null;
       const a = card ? ceCardAlso(card)[Number(also.getAttribute('data-ce-also-k')) || 0] : null;
-      const from = (() => { try{ return ceClauseLabel(ceClause()) || ''; }catch(_){ return ''; } })();
+      const from = (() => { try{ return ceClauseLabel(ceClause()) || ''; }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceWirePage (5)', _); return ''; } })();
       ceGoClause(also.getAttribute('data-ce-also-go'), a ? { carry: { ref: a.ref, words: a.words, add: !!a.add, from } } : undefined);
       return; }
 
@@ -8153,7 +8153,7 @@ function ceWirePage(page){
       cePullText();
       const before = _ceText;
       const stamp = () => { if (_ceText !== before){ card._before = before; card._after = _ceText; } ceRenderFoot(); };
-      if (card.std){ ceStdApply(card); stamp(); return; }
+      if (card.std){ Promise.resolve(ceStdApply(card)).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:ceWirePage (6)', err)); stamp(); return; }
       if (card.prepared && _cePrep){ cePrepPut(); return; }
       if (card.passage) ceReplacePassage(card.passage, card.text, { keepView: false });
       else ceApply(card.text, _cet('ce_step_copilot'));
@@ -8166,7 +8166,7 @@ function ceWirePage(page){
       try{ if (card.trace && window.aiTraceApplied){
         aiTraceApplied(_ceC, card.trace, _ceText);
         if (window.aiTraceSave) aiTraceSave(_ceC);
-      } }catch(_){}
+      } }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceWirePage (7)', _);}
       return; }
 
     /* A STANDARD QUESTION (5 Oct 2026): the company's wording on a card,
@@ -8302,7 +8302,7 @@ function ceWirePage(page){
       case 'walk-prev': ceWalkPress(-1); break;
       case 'walk-next': ceWalkPress(1); break;
       /* THE WALK'S FOOT (work order Part 8) */
-      case 'rk-save': ceRiskSave(); break;
+      case 'rk-save': Promise.resolve(ceRiskSave()).catch(err => globalThis.hatiQuiet?.('views/clauseeditor:ceWirePage (8)', err)); break;
       case 'rk-prev': if (window.riskWalkPress && _ceC) riskWalkPress(_ceC, 'prev'); break;
       case 'rk-skip': if (window.riskWalkPress && _ceC) riskWalkPress(_ceC, 'skip'); break;
       case 'ladder-apply': {
@@ -8435,7 +8435,7 @@ function ceWirePage(page){
       if (num && sel && sel.rangeCount && sel.isCollapsed){
         try { const r = document.createRange(); r.setStart(box, 0); r.setEnd(sel.anchorNode, sel.anchorOffset);
           const f = r.cloneContents(); f.querySelectorAll('.rl-hnum').forEach(x => x.remove());
-          if (!String(f.textContent || '').trim()) ev.preventDefault(); } catch (_){}
+          if (!String(f.textContent || '').trim()) ev.preventDefault(); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceWirePage (9)', _);}
       }
     }
   });
@@ -8538,7 +8538,7 @@ function ceOfferOnPaper(){
   if (!pane.contains(r.commonAncestorContainer)) return false;
   if (box && box.contains(r.commonAncestorContainer)) return false;
   let rect = null;
-  try{ rect = r.getBoundingClientRect(); }catch(_){ rect = null; }
+  try{ rect = r.getBoundingClientRect(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceOfferOnPaper', _); rect = null; }
   const passage = negoReadPassage(r, pane);
   /* ONE FLOOR, AND IT IS EMPTINESS — see ceSelectionRead. */
   if (!passage || !String(passage.text || '').trim().length) return false;
@@ -8579,14 +8579,14 @@ function ceEditWith(t){
           clauseId: _ceClauseId, clauseLabel: ceClauseLabel(ceClause()), what: t.held, rested: '' });
         if (window.aiTraceSave) aiTraceSave(_ceC);
       }
-    }catch(_){ trace = null; }
+    }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceEditWith (1)', _); trace = null; }
     _ceThread.push({ who: 'ai', ai: true, text: '', cards: [{ name: _cet('ce_suggestion_passage'),
       chip: _cet('ce_chip_copilot'), chipTone: 'wait', line: '', rests: '',
       text: t.held, passage: _ceSel, mode: 'edit', trace }] });
   }
   ceRenderLane();
   const box = _ceQ('#ce-ask');
-  if (box){ try{ box.focus(); }catch(_){} }
+  if (box){ try{ box.focus(); }catch(_){ globalThis.hatiQuiet?.('views/clauseeditor:ceEditWith (2)', _);} }
   return true;
 }
 function ceCardAt(key){
@@ -8666,18 +8666,18 @@ function ceTabbed(){
 }
 function ceTabList(){
   if (!_ceC || typeof window.negoClauseList !== 'function') return [];
-  try { return negoClauseList(_ceC).filter(x => x && x.clauseId); } catch (_){ return []; }
+  try { return negoClauseList(_ceC).filter(x => x && x.clauseId); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTabList', _); return []; }
 }
 function ceTabAt(){ const L = ceTabList(); return { L, i: L.findIndex(x => String(x.clauseId) === String(_ceClauseId)) }; }
 function ceTabNextId(){ const { L, i } = ceTabAt(); return i >= 0 && i < L.length - 1 ? String(L[i + 1].clauseId) : ''; }
-function ceTabName(cl){ let n = ''; try { n = ceClauseLabel(cl) || ''; } catch (_){ n = ''; } return n || String((cl && (cl.headingText || cl.title)) || '').trim(); }
+function ceTabName(cl){ let n = ''; try { n = ceClauseLabel(cl) || ''; } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTabName', _); n = ''; } return n || String((cl && (cl.headingText || cl.title)) || '').trim(); }
 /* the Clauses tab's own points on a clause: those whose quoted words sit in it (stkLivePoints, read only) */
 function ceTabPointsOf(clauseId){
   if (!_ceC || typeof window.stkLivePoints !== 'function') return [];
   const cl = ceTabList().find(x => String(x.clauseId) === String(clauseId)); if (!cl) return [];
   const norm = x => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase();
   const text = norm(window.richToText ? richToText(cl.bodyHtml || cl.text || '') : (cl.text || ''));
-  let L = []; try { L = window.stkLivePoints(_ceC) || []; } catch (_){ L = []; }
+  let L = []; try { L = window.stkLivePoints(_ceC) || []; } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTabPointsOf', _); L = []; }
   return L.filter(p => p && !p.blank && !p.missing && !p.done && p.quote && text.includes(norm(p.quote).slice(0, 80)))
     .map(p => ({ t: String(p.stake || p.title || ''), q: String(p.quote || ''), s: p.status === 'need' ? 'need' : 'look' }));
 }
@@ -8685,7 +8685,7 @@ function ceTabGo(clauseId){
   if (!clauseId || !clauseEditorOpen()) return;
   ceGoClause(clauseId, { tab: 'chat', risk: undefined, newClause: undefined, changeId: undefined });
   const pts = ceTabPointsOf(clauseId);
-  setTimeout(() => { try { if (pts.length && clauseEditorOpen() && String(_ceClauseId) === String(clauseId) && window.ceOfferPoints) ceOfferPoints(pts); } catch (_){} }, 60);
+  setTimeout(() => { try { if (pts.length && clauseEditorOpen() && String(_ceClauseId) === String(clauseId) && window.ceOfferPoints) ceOfferPoints(pts); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTabGo', _);} }, 60);
 }
 function ceTabStep(dir){
   const { L, i } = ceTabAt(); const j = i + dir;
@@ -8696,7 +8696,7 @@ function ceTabStep(dir){
    Clauses tab found something in with its points, else on the paper's first clause */
 function ceTabOpenFor(c, land){
   if (!c || typeof window.openRedlineWorkbench !== 'function') return;
-  if (!land){ let L = []; try { L = typeof window.negoClauseList === 'function' ? window.negoClauseList(c) : []; } catch (_){ L = []; }
+  if (!land){ let L = []; try { L = typeof window.negoClauseList === 'function' ? window.negoClauseList(c) : []; } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTabOpenFor', _); L = []; }
     const cl = L.find(x => x && x.clauseId); if (cl) land = { clauseId: cl.clauseId }; }
   window.openRedlineWorkbench(c.id, { from: 'editor', land });
 }
@@ -8722,7 +8722,7 @@ function ceTabPaint(){
   const svNow = rail.querySelector('#ce-railfoot [data-ce-act="save"]'), liveNow = !!(svNow && !svNow.disabled);
   const lab = String(name || ''), nm = /^\s*\(?(\d+(?:\.\d+)*|[A-Z]|[ivxlcdm]+)[.)]?\s+(.*)$/i.exec(lab);
   const num = nm ? nm[1] : '', title = nm ? nm[2] : lab;
-  let pts = []; try { pts = cl ? ceTabPointsOf(cl.clauseId) : []; } catch (_){ pts = []; }
+  let pts = []; try { pts = cl ? ceTabPointsOf(cl.clauseId) : []; } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTabPaint (1)', _); pts = []; }
   const st = pts.some(p => p.s === 'need') ? 'need' : pts.length ? 'look' : '';
   const badge = st ? `<span class="ce-tbadge k-${st}"><i aria-hidden="true"></i>${_cee(_cet(st === 'need' ? 'bd_st_need' : 'bd_st_look'))}</span>` : '';
   const html = `<div class="ce-drow"><div class="ce-dtabs" role="tablist">${tabs}</div><button type="button" class="ce-dfold" data-ce-dfold title="${_ceea(_cet('int_collapse_panel'))}" aria-label="${_ceea(_cet('int_collapse_panel'))}">\u203a</button></div>
@@ -8734,12 +8734,12 @@ function ceTabPaint(){
      the Redlines row's own buttons (ladder-accept, theirs-reject → ceRejectTheirs); countering is typing on the paper */
   let ask = rail.querySelector('#ce-tasked');
   if (!ask){ ask = document.createElement('section'); ask.id = 'ce-tasked'; ask.className = 'ce-sec ce-tasked'; top.insertAdjacentElement('afterend', ask); }
-  let theirs = null; try { theirs = ceOnTable().find(x => x && x.authorSide === 'counterparty' && x.status === 'pending') || null; } catch (_){ theirs = null; }
+  let theirs = null; try { theirs = ceOnTable().find(x => x && x.authorSide === 'counterparty' && x.status === 'pending') || null; } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTabPaint (2)', _); theirs = null; }
   const ah = theirs ? `<div class="ce-sh"><span>${_cee(them ? _cet('ce_tab_asked', { who: them }) : _cet('ce_tab_asked_x'))}</span></div>
     <div class="ce-tquote">${ceRedlineHtml(theirs.oldText != null ? theirs.oldText : _ceBase, theirs.newText != null ? theirs.newText : ceWords(theirs.text))}</div>
     ${ceMayAnswer() ? `<div class="ce-tchips"><button type="button" class="ce-tchip" data-ce-act="ladder-accept" data-id="${_ceea(theirs.id)}">${_cee(_cet('ng_accept'))}</button><button type="button" class="ce-tchip" data-ce-act="theirs-reject" data-id="${_ceea(theirs.id)}">${_cee(_cet('ng_reject'))}</button></div>` : ''}`
     /* YOUR ANSWER: once a counter is typed, the paper's words marked against what they asked */
-    + (liveNow ? (() => { let now = null; try { now = ceBoxNow(); } catch (_){ now = null; } const words = ceWords(now ? now.text : _ceText);
+    + (liveNow ? (() => { let now = null; try { now = ceBoxNow(); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTabPaint (3)', _); now = null; } const words = ceWords(now ? now.text : _ceText);
       return `<div class="ce-tansb"><div class="ce-sh ce-tans-h"><span>${_cee(_cet('ce_tab_answer'))}</span></div><div class="ce-tquote is-ours">${ceRedlineHtml(theirs.newText != null ? theirs.newText : ceWords(theirs.text), words)}</div></div>`; })() : '') : '';
   if (ask.getAttribute('data-k') !== ah){ ask.setAttribute('data-k', ah); ask.innerHTML = ah; }
   ask.hidden = !ah;
@@ -8769,7 +8769,7 @@ function ceTabPaint(){
   const row = pg.querySelector('.ce-barrow'), oldTag = row && row.querySelector('.ce-ttag'); if (oldTag) oldTag.remove();
   /* THE TABS DO NOT CHANGE SHAPE (owner, 24 Nov 2026: "they change shape when you get to editor"): the editor's side is
      the Dossier panel's own width, so the tab row stands where it stood, the same size */
-  try { ceTabSplitWire(); } catch (_){}
+  try { ceTabSplitWire(); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTabPaint (4)', _);}
   ceTabBarPlace();
 }
 /* THE WRITING BAR IS ONE WHITE BAR ACROSS THE TOP OF THE PAGE (owner, 25 Nov 2026: "build this bar to just be a white
@@ -8800,8 +8800,8 @@ function ceTabSplit(){
     place: (rez, w) => { rez.style.left = ''; rez.style.right = (w - 14) + 'px'; },
     dragging: () => {},
     /* the Dossier's panel takes the same width, so going back moves nothing */
-    settle: () => { try { if (typeof window.igFitSplit === 'function') window.igFitSplit(); } catch (_){} },
-    resize: () => { try { ceTabSplitWire(); } catch (_){} }
+    settle: () => { try { if (typeof window.igFitSplit === 'function') window.igFitSplit(); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:settle', _);} },
+    resize: () => { try { ceTabSplitWire(); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:resize', _);} }
   });
 }
 let _ceTabSplit = null;
@@ -8827,7 +8827,7 @@ function ceTabBarPlace(){
   if (head.style.transform) head.style.transform = '';
   ceTabBarFold(pg);
   if (!doc.dataset.ceTabBound){ doc.dataset.ceTabBound = '1';
-    window.addEventListener('resize', () => { try { ceTabBarPlace(); } catch (_){} }); }
+    window.addEventListener('resize', () => { try { ceTabBarPlace(); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:ceTabBarPlace', _);} }); }
 }
 /* MORE, NEVER A SECOND LINE: the tools are put back in their order, then, while the row is wider than the bar, the last
    tool moves into More's list (a separator at the fold goes with it). The presses inside More are the bar's own — the
@@ -8877,14 +8877,14 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     const t = e.target && e.target.closest ? e.target : null; if (!t || !t.closest('#clause-editor.is-tabbed')) return;
     /* THE FOLD ARROW, as on the other tabs: the editor is left (asking first over an unfiled edit) and the panel folds */
     if (t.closest('[data-ce-dfold]')){ e.preventDefault();
-      ceLeaveGuard(() => { rlCloseClauseEditor(); try { if (typeof window.pdEdTabLeave === 'function') window.pdEdTabLeave('copilot'); } catch (_){}
+      ceLeaveGuard(() => { rlCloseClauseEditor(); try { if (typeof window.pdEdTabLeave === 'function') window.pdEdTabLeave('copilot'); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:load (1)', _);}
         setTimeout(() => { const f = document.getElementById('igd-collapse'); if (f) f.click(); }, 160); }); return; }
     /* THE LINKS LINE (notes · their view · history) and Your ladder's Open ›: each the Redlines tab's own door */
     const tl = t.closest('[data-ce-tlink]');
     if (tl){ e.preventDefault(); const k = tl.getAttribute('data-ce-tlink'), c = _ceC;
       if (k === 'notes'){ if (typeof window.openPanel === 'function') window.openPanel('notes'); return; }
       const face = k === 'history' ? 'copilot' : 'red', run = k === 'theirs' ? 'rl_theirs' : k === 'ladder' ? 'rl_ladder' : 'history';
-      ceLeaveGuard(() => { rlCloseClauseEditor(); try { if (typeof window.pdEdTabLeave === 'function') window.pdEdTabLeave(face); } catch (_){}
+      ceLeaveGuard(() => { rlCloseClauseEditor(); try { if (typeof window.pdEdTabLeave === 'function') window.pdEdTabLeave(face); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:load (2)', _);}
         let n = 0; const go = () => {
           if (run === 'history'){ if (typeof window.caGo === 'function') window.caGo({ kind: 'go', place: 'history', cid: c.id }); return; }
           const b = document.querySelector(run === 'rl_ladder' ? '#ig-dock [data-rl-ladder]' : '[data-ig-red="theirs"]');
@@ -8903,7 +8903,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
          way back — the row's own (ceRowBack: the leave question, then the same row, landed on) */
       if (k === 'red' && ceRowMode() && !ceFromClauses()){ ceRowBack(); return; }
       /* ANOTHER TAB LEAVES THE EDITOR, asking first over an unfiled edit (ceLeaveGuard), then opens that tab */
-      ceLeaveGuard(() => { rlCloseClauseEditor(); try { if (typeof window.pdEdTabLeave === 'function') window.pdEdTabLeave(k); } catch (_){} });
+      ceLeaveGuard(() => { rlCloseClauseEditor(); try { if (typeof window.pdEdTabLeave === 'function') window.pdEdTabLeave(k); } catch (_){ globalThis.hatiQuiet?.('views/clauseeditor:load (3)', _);} });
       return;
     }
     const l = document.getElementById('ce-tlist'); if (l && !l.hidden && !t.closest('#ce-tlist')) l.hidden = true;

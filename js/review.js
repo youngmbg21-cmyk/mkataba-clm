@@ -108,7 +108,7 @@ const _rvMe = () => (window.currentUser ? window.currentUser() : null) || null;
 const _rvSay = (msg, kind) => { if (window.toast) window.toast(msg, kind); };
 /* The settings object, whichever way this context holds it. */
 function _rvState(){
-  try{ if (typeof state !== 'undefined' && state) return state; }catch(_){}
+  try{ if (typeof state !== 'undefined' && state) return state; }catch(_){ globalThis.hatiQuiet?.('review:_rvState', _);}
   return (typeof window !== 'undefined' && window.state) || null;
 }
 const _rvAudit = (c, action, detail) => { if (window.logAudit) window.logAudit(c, action, detail); };
@@ -512,7 +512,7 @@ function reviewCandidates(c){
   const folder = c && c.folder;
   const reaches = u => {
     if (!folder || typeof window.canAccessFolder !== 'function') return true;
-    try{ return canAccessFolder(folder, u); }catch(_){ return true; }
+    try{ return canAccessFolder(folder, u); }catch(_){ globalThis.hatiQuiet?.('review:reaches', _); return true; }
   };
   return (window.getUsers ? window.getUsers() : [])
     .filter(u => u && u.role !== 'viewer' && !(me && String(u.id) === String(me.id)) && reaches(u));
@@ -600,7 +600,7 @@ function reviewResolvePerson(q, c, pickedId){
      admin's does; the server refuses the same thing for everyone else. */
   if (c && c.folder && typeof window.canAccessFolder === 'function'){
     let reaches = true;
-    try{ reaches = canAccessFolder(c.folder, hit); }catch(_){ reaches = true; }
+    try{ reaches = canAccessFolder(c.folder, hit); }catch(_){ globalThis.hatiQuiet?.('review:reviewResolvePerson', _); reaches = true; }
     if (!reaches) return { ok: false, why: i18t('rv_who_no_stream', { who: hit.name }) };
   }
   return { ok: true, user: hit };
@@ -813,7 +813,7 @@ function reviewCancel(c, o = {}){
 /* a draft not yet sent and not signed, with no change to review and no whole-draft review already open */
 function reviewWholeOk(c){
   if (!c || String(c.status || 'Draft') !== 'Draft') return false;
-  try { if (typeof window.negoWordingFrozen === 'function' && window.negoWordingFrozen(c)) return false; } catch (_){ return false; }
+  try { if (typeof window.negoWordingFrozen === 'function' && window.negoWordingFrozen(c)) return false; } catch (_){ globalThis.hatiQuiet?.('review:reviewWholeOk', _); return false; }
   if (reviewScope(c).all.length) return false;
   return !reviewOpenList(c).some(r => !(r.changeIds || []).length);
 }
@@ -963,7 +963,7 @@ function saveReviewGateCfg(g){
     when: ['always', 'deviation', 'value'].includes(g.when) ? g.when : 'deviation',
     value: reviewThresholdOf(g.value),
     newChecked: g.newChecked === undefined ? reviewGateCfg().newChecked : !!g.newChecked };
-  if (window.saveSettings) window.saveSettings();
+  if (window.saveSettings) Promise.resolve(window.saveSettings()).catch(err => globalThis.hatiQuiet?.('review:saveReviewGateCfg', err));
   return st.settings.reviewGate;
 }
 /* ---- WHO IS CHECKED, AND BY WHOM ----
@@ -1140,7 +1140,7 @@ function reviewGateRefs(list){
 function reviewGateAskAction(c){
   if (typeof window === 'undefined' || !window.openReviewAskModal) return null;
   let fresh = [];
-  try { const g = reviewGate(c); if (!g.ok) fresh = reviewGateFresh(c, g); } catch (_){ fresh = []; }
+  try { const g = reviewGate(c); if (!g.ok) fresh = reviewGateFresh(c, g); } catch (_){ globalThis.hatiQuiet?.('review:reviewGateAskAction', _); fresh = []; }
   if (!fresh.length) return null;
   return { label: i18t('rv_card_ask'), onClick: () => window.openReviewAskModal(c, { ids: fresh.map(x => x.id) }) };
 }
@@ -1431,7 +1431,7 @@ function reviewWantsAttention(c){
     const st = reviewState(c);
     if (st.mine && st.mine.length) return true;
     return !!(st.waiting || []).filter(rv => reviewMaySee(rv)).length;
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('review:reviewWantsAttention', _); return false; }
 }
 /* The banner. Four states, and each one names the person it is waiting on —
    "in review" with no name is the status flip this feature exists to replace. */
@@ -1580,7 +1580,7 @@ function reviewBannerHtml(c, opts = {}){
 }
 function reviewWhen(at){
   if (!at) return '';
-  try{ return window.fmtDT ? window.fmtDT(at) : String(at).slice(0, 10); }catch(_){ return String(at).slice(0, 10); }
+  try{ return window.fmtDT ? window.fmtDT(at) : String(at).slice(0, 10); }catch(_){ globalThis.hatiQuiet?.('review:reviewWhen', _); return String(at).slice(0, 10); }
 }
 
 /* ============================================================
@@ -1887,7 +1887,7 @@ function reviewWirePicker(c, cfg = {}){
 function openReviewAskModal(c, opts = {}){
   if (!window.openModal) return;
   /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): asked before the door opens (readGateAsk) */
-  if (!opts._rgOk && typeof window.readGateOn === 'function' && window.readGateOn(c)){ window.readGateAsk(c).then(ok => { if (ok) openReviewAskModal(c, Object.assign({}, opts, { _rgOk: true })); }); return; }
+  if (!opts._rgOk && typeof window.readGateOn === 'function' && window.readGateOn(c)){ window.readGateAsk(c).then(ok => { if (ok) openReviewAskModal(c, Object.assign({}, opts, { _rgOk: true })); }).catch(err => globalThis.hatiQuiet?.('review:openReviewAskModal', err)); return; }
   window.openModal(reviewAskModalHtml(c, opts), { maxWidth: window.LGP_W || '480px', ownFrame: true, label: i18t('rv_modal_title') });
   const done = () => { if (typeof opts.after === 'function') opts.after(); };
   const picker = reviewWirePicker(c);
@@ -2226,7 +2226,7 @@ function reviewWireCards(c, host, opts = {}){
              which cancels a colleague's review. The long form stays on this
              one door. */
           confirmLabel: i18t('rv_cancel_confirm_do'), cancelLabel: i18t('rv_cancel_keep'),
-          danger: true }).then(go);
+          danger: true }).then(go).catch(err => globalThis.hatiQuiet?.('review:reviewWireCards', err));
       } else go(true);
       return;
     }

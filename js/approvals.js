@@ -17,7 +17,7 @@ function approvalRules(){
     cond:{type:'value',op:'>=',value:threshold}, approver:{kind:'role', role:legacy.approverRole==='legal'?'legal':'admin'} });
   return rules;
 }
-function saveApprovalRules(rules){ state.settings=state.settings||{}; state.settings.approvalRules=rules; delete state.settings.approval; saveSettings(); }
+function saveApprovalRules(rules){ state.settings=state.settings||{}; state.settings.approvalRules=rules; delete state.settings.approval; Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('approvals:saveApprovalRules', err)); }
 
 function contractForeignLaw(c){
   /* dismissed or not (Deep Check R6-8, twin srvForeignLaw): a dismissal hides a finding from the risk list, the rule asks its approver */
@@ -106,7 +106,7 @@ function approverForOf(a, u){
 function approvalAnswersFor(c, u){
   u=u||(typeof currentUser==='function'?currentUser():null);
   if(!c||!u) return null;
-  let d=null; try{ d=approvalDecidableNow(c, u); }catch(_){ d=null; }
+  let d=null; try{ d=approvalDecidableNow(c, u); }catch(_){ globalThis.hatiQuiet?.('approvals:approvalAnswersFor', _); d=null; }
   if(!d) return null;
   let fw=null;
   if(d.kind==='rule'&&d.step) fw=approverForOf(d.step.approver, u);
@@ -139,7 +139,7 @@ function approvalPrivateNobody(c, approver){
     const ids=new Set((Array.isArray(ps.ids)?ps.ids:(Array.isArray(ps.people)?ps.people.map(x=>x&&x.id):[])).map(String));
     const users=(typeof getUsers==='function'?getUsers():[])||[];
     return !users.some(u=>u&&ids.has(String(u.id))&&userCanApprove(approver,u));
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('approvals:approvalPrivateNobody', _); return false; }
 }
 
 /* ---- WHAT WAS ACTUALLY APPROVED ----
@@ -336,11 +336,11 @@ function approvalState(c){
    SAME decision applied to it, once; where that step is no longer this
    reader's to decide, that is said plainly. */
 async function approvalDecisionLands(c, ruleId, write){
-  const repaint=()=>{ try{ renderSignButton(c); renderAuditSection(c); }catch(_){} };
+  const repaint=()=>{ try{ renderSignButton(c); renderAuditSection(c); }catch(_){ globalThis.hatiQuiet?.('approvals:repaint (1)', _);} };
   write(c);
   let out=(typeof saveDecision==='function') ? await saveDecision(c) : (persist(c), { ok:true });
   if(out.conflict){
-    try{ if(typeof decisionFreshen==='function') await decisionFreshen(c); }catch(_){}
+    try{ if(typeof decisionFreshen==='function') await decisionFreshen(c); }catch(_){ globalThis.hatiQuiet?.('approvals:approvalDecisionLands', _);}
     const st=approvalState(c);
     if(!(st.next && !st.next.sa && st.canApproveNext && st.next.ruleId===ruleId)){
       repaint(); toast(i18t('ap_step_moved'),'warn'); return false;
@@ -353,7 +353,7 @@ async function approvalDecisionLands(c, ruleId, write){
   return true;
 }
 async function approveContract(c, comment){
-  try{ if(typeof decisionFreshen==='function') await decisionFreshen(c); }catch(_){}
+  try{ if(typeof decisionFreshen==='function') await decisionFreshen(c); }catch(_){ globalThis.hatiQuiet?.('approvals:approveContract', _);}
   const st=approvalState(c);
   if(!st.required){ return; }
   if(st.next && !st.next.sa && st.canApproveNext){
@@ -413,11 +413,11 @@ function approvalUndoable(c, ruleId){
   const at=Date.parse(s.at||'');
   if(!Number.isFinite(at)||Date.now()-at>AP_UNDO_MS) return false;
   if(chain.slice(i+1).some(x=>x.status==='approved')) return false;
-  try{ if(typeof negoAnySignature==='function'&&negoAnySignature(c)) return false; }catch(_){}
+  try{ if(typeof negoAnySignature==='function'&&negoAnySignature(c)) return false; }catch(_){ globalThis.hatiQuiet?.('approvals:approvalUndoable', _);}
   return true;
 }
 async function approvalUndo(c, ruleId){
-  try{ if(typeof decisionFreshen==='function') await decisionFreshen(c); }catch(_){}
+  try{ if(typeof decisionFreshen==='function') await decisionFreshen(c); }catch(_){ globalThis.hatiQuiet?.('approvals:approvalUndo (1)', _);}
   if(!approvalUndoable(c, ruleId)){ toast(i18t('ap_undo_gone'),'warn'); return false; }
   const u=currentUser();
   const step=(approvalState(c).chain||[]).find(q=>q&&!q.sa&&String(q.ruleId)===String(ruleId));
@@ -425,13 +425,13 @@ async function approvalUndo(c, ruleId){
   askRuleFor(c, ruleId, { approver:step&&step.approver, stamp:approvalStamp(c) });
   logAudit(c,'Approval undone',`Step "${(step&&step.name)||''}" — ${u.name} took back their approval; it is waiting again`);
   const out=(typeof saveDecision==='function')?await saveDecision(c):(persist(c),{ ok:true });
-  try{ renderSignButton(c); renderAuditSection(c); }catch(_){}
+  try{ renderSignButton(c); renderAuditSection(c); }catch(_){ globalThis.hatiQuiet?.('approvals:approvalUndo (2)', _);}
   if(!out.ok){ toast(i18t('ap_undo_gone'),'warn'); return false; }
   toast(i18t('ap_undo_done'),'ok');
   return true;
 }
 async function rejectApprovalStep(c, comment){
-  try{ if(typeof decisionFreshen==='function') await decisionFreshen(c); }catch(_){}
+  try{ if(typeof decisionFreshen==='function') await decisionFreshen(c); }catch(_){ globalThis.hatiQuiet?.('approvals:rejectApprovalStep', _);}
   const st=approvalState(c); if(!st.required) return;
   if(st.next && !st.next.sa && st.canApproveNext){
     /* A REFUSAL SAYS WHY (4 Oct 2026, the process review): one set of rules
@@ -476,10 +476,10 @@ function approvalDecidableNow(c, u){
      it is history, not work (needsYouOf said "Your approval is asked for" on
      Signed contracts, 9 Oct 2026). */
   if(!c||c.status==='Signed'||c.status==='Declined') return null;
-  let st=null; try{ st=approvalState(c); }catch(_){ st=null; }
+  let st=null; try{ st=approvalState(c); }catch(_){ globalThis.hatiQuiet?.('approvals:approvalDecidableNow (1)', _); st=null; }
   if(!st||!st.required) return null;
   if(st.next && !st.next.sa && st.canApproveNext) return { kind:'rule', step:st.next };
-  let mine=[]; try{ mine=signApprovalDecidable(c, u); }catch(_){ mine=[]; }
+  let mine=[]; try{ mine=signApprovalDecidable(c, u); }catch(_){ globalThis.hatiQuiet?.('approvals:approvalDecidableNow (2)', _); mine=[]; }
   return mine.length ? { kind:'sa', row:mine[0] } : null;
 }
 /* THE ONE ASKER for a rule step's refusal — the room's gate and the page
@@ -512,7 +512,7 @@ async function approvalRefuseWhy(){
    matches — nothing was ever asked, so nothing cleared. */
 function approvalRulesCleared(c){
   if(!c) return false;
-  const rules=approvalRules().filter(r=>{ try{ return ruleMatches(r,c); }catch(_){ return false; } });
+  const rules=approvalRules().filter(r=>{ try{ return ruleMatches(r,c); }catch(_){ globalThis.hatiQuiet?.('approvals:approvalRulesCleared', _); return false; } });
   if(!rules.length) return false;
   const chain=Array.isArray(c.approvalChain)?c.approvalChain:[];
   const light=!!(c._light&&!c._loaded);
@@ -523,7 +523,7 @@ async function approvalDecideAsk(c, verdict){
   if(!c) return false;
   /* A LIST ROW IS LIGHT: the decision is stamped against the wording, so the
      whole record is read first — the room's own reading of it. */
-  try{ if(typeof ensureFull==='function') await ensureFull(c); }catch(_){}
+  try{ if(typeof ensureFull==='function') await ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('approvals:approvalDecideAsk', _);}
   const d=approvalDecidableNow(c);
   if(!d){ toast(i18t('sa_gone'),'warn'); return false; }
   if(d.kind==='rule'){
@@ -607,10 +607,10 @@ function resubmitApproval(c, note){
    on save. An admin and local mode read the roster fresh, and the reader's
    OWN rule is always read fresh, so a lead who has just added themselves to
    the signing route sees their own approval at once. */
-function signApprovalLegacyOn(){ try{ return !!overseerCfg().on; }catch(_){ return false; } }
+function signApprovalLegacyOn(){ try{ return !!overseerCfg().on; }catch(_){ globalThis.hatiQuiet?.('approvals:signApprovalLegacyOn', _); return false; } }
 function signApprovalNeeds(c){
   if(!c || typeof saNeeds!=='function') return [];
-  let users=[]; try{ users=(typeof getUsers==='function'?getUsers():[])||[]; }catch(_){ users=[]; }
+  let users=[]; try{ users=(typeof getUsers==='function'?getUsers():[])||[]; }catch(_){ globalThis.hatiQuiet?.('approvals:signApprovalNeeds', _); users=[]; }
   const local=saNeeds(c, users, signApprovalLegacyOn());
   const me=(typeof currentUser==='function')?currentUser():null;
   const remote=(typeof API_MODE==='function')&&API_MODE();
@@ -647,8 +647,8 @@ function saStepName(n){
    side is the kind of thing a reader stops trusting. */
 function saMoney(c, n){
   if(n==null) return i18t('sa_no_money');
-  let cur=''; try{ cur=(typeof contractCurrency==='function')?contractCurrency(c):''; }catch(_){ cur=''; }
-  let loc; try{ loc=(typeof jxLocale==='function')?jxLocale():undefined; }catch(_){ loc=undefined; }
+  let cur=''; try{ cur=(typeof contractCurrency==='function')?contractCurrency(c):''; }catch(_){ globalThis.hatiQuiet?.('approvals:saMoney (1)', _); cur=''; }
+  let loc; try{ loc=(typeof jxLocale==='function')?jxLocale():undefined; }catch(_){ globalThis.hatiQuiet?.('approvals:saMoney (2)', _); loc=undefined; }
   return `${cur?cur+' ':''}${Number(n||0).toLocaleString(loc)}`;
 }
 /* WHAT MOVED, in the words a person uses, from the keys the reading gives. */
@@ -696,7 +696,7 @@ function signApprovalWaitsOn(c, u){
    for its own rows and would otherwise ask itself. */
 const SA_PAPER_KEYS=['negotiation','fields','placeholders','blanks','counterparty','value','hold'];
 function signApprovalPaperHolds(c){
-  let bl=[]; try{ bl=(typeof signBlockers==='function')?signBlockers(c,{ noSa:true }):[]; }catch(_){ bl=[]; }
+  let bl=[]; try{ bl=(typeof signBlockers==='function')?signBlockers(c,{ noSa:true }):[]; }catch(_){ globalThis.hatiQuiet?.('approvals:signApprovalPaperHolds', _); bl=[]; }
   return bl.filter(b=>b && SA_PAPER_KEYS.includes(b.key));
 }
 function signApprovalRequestable(c, u, state){
@@ -719,12 +719,12 @@ function signApprovalRound(c){
 function saFmtDay(iso){
   const d=String(iso||'').slice(0,10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
-  try{ return (typeof regDotDate==='function')?regDotDate(d):d; }catch(_){ return d; }
+  try{ return (typeof regDotDate==='function')?regDotDate(d):d; }catch(_){ globalThis.hatiQuiet?.('approvals:saFmtDay', _); return d; }
 }
 function saWhen(iso){
   const t=Date.parse(iso||'');
   if(!Number.isFinite(t)) return '';
-  try{ return (typeof fmtDT==='function')?fmtDT(iso):saFmtDay(iso); }catch(_){ return saFmtDay(iso); }
+  try{ return (typeof fmtDT==='function')?fmtDT(iso):saFmtDay(iso); }catch(_){ globalThis.hatiQuiet?.('approvals:saWhen', _); return saFmtDay(iso); }
 }
 /* One line saying what an approval is OF: the round, the money, the dates. */
 function saShowsLine(c, shows){
@@ -745,7 +745,7 @@ function saShowsLine(c, shows){
    and says so rather than pretending. */
 async function signApprovalNotify(c, kind, req){
   if(!(typeof API_MODE==='function' && API_MODE())) return { local:true, emailSent:false };
-  try{ if(typeof flushSaves==='function') await flushSaves(); }catch(_){}
+  try{ if(typeof flushSaves==='function') await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('approvals:signApprovalNotify', _);}
   try{
     return await api('contracts/'+c.id+'/sign-approval-notify','POST',{ kind, reqId:req.id }, { quiet:true });
   }catch(e){ return { emailSent:false, emailError:(e&&e.message)||'', failed:true }; }
@@ -855,7 +855,7 @@ async function signApprovalDecide(c, reqId, verdict, note){
   if(typeof saveDecision==='function'){
     let out=await saveDecision(c);
     if(out.conflict){
-      try{ if(typeof decisionFreshen==='function') await decisionFreshen(c); }catch(_){}
+      try{ if(typeof decisionFreshen==='function') await decisionFreshen(c); }catch(_){ globalThis.hatiQuiet?.('approvals:signApprovalDecide', _);}
       const again=signApprovalStateOf(c).rows.find(r=>r.req&&r.req.id===reqId);
       if(!again || again.status!=='pending' || !saMayDecide(again.req, me)){ saRepaint(c); toast(i18t('ap_step_moved'),'warn'); return false; }
       write(c); out=await saveDecision(c);
@@ -891,7 +891,7 @@ function signApprovalWithdraw(c, reqId){
 async function ruleStepRemind(c, who){
   if(!c||!(typeof API_MODE==='function'&&API_MODE())) return false;
   try{
-    try{ if(typeof flushSaves==='function') await flushSaves(); }catch(_){}
+    try{ if(typeof flushSaves==='function') await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('approvals:ruleStepRemind', _);}
     const out=await api('contracts/'+encodeURIComponent(c.id)+'/rule-remind','POST',{},{ quiet:true });
     if(out&&Array.isArray(out.ruleReminds)) c.ruleReminds=out.ruleReminds;
     if(out&&out.emailSent){ toast(i18t('apn_reminded_toast',{ who }),'ok'); return true; }
@@ -927,9 +927,9 @@ async function signApprovalRemind(c, reqId){
   return !!(out&&out.emailSent);
 }
 function saRepaint(c){
-  try{ if(typeof renderSignButton==='function') renderSignButton(c); }catch(_){}
-  try{ if(typeof renderAuditSection==='function') renderAuditSection(c); }catch(_){}
-  try{ if(typeof updateAlertBadge==='function') updateAlertBadge(); }catch(_){}
+  try{ if(typeof renderSignButton==='function') renderSignButton(c); }catch(_){ globalThis.hatiQuiet?.('approvals:saRepaint (1)', _);}
+  try{ if(typeof renderAuditSection==='function') renderAuditSection(c); }catch(_){ globalThis.hatiQuiet?.('approvals:saRepaint (2)', _);}
+  try{ if(typeof updateAlertBadge==='function') updateAlertBadge(); }catch(_){ globalThis.hatiQuiet?.('approvals:saRepaint (3)', _);}
 }
 
 /* ---- THE ROWS "BEFORE YOU SIGN" DRAWS ----
@@ -994,7 +994,7 @@ function openSignApprovalDialog(c){
   /* Our own side is named from the workspace where the record names no
      entity of ours — the paper does the same (contractParty). */
   const partiesShown=(shows.parties||[]).slice();
-  try{ const ours=(typeof contractParty==='function')?contractParty(c):''; if(ours && !partiesShown.includes(ours)) partiesShown.unshift(ours); }catch(_){}
+  try{ const ours=(typeof contractParty==='function')?contractParty(c):''; if(ours && !partiesShown.includes(ours)) partiesShown.unshift(ours); }catch(_){ globalThis.hatiQuiet?.('approvals:openSignApprovalDialog', _);}
   if(typeof lgpOpen!=='function') return false;
   lgpOpen({ id:'sa-dlg', title:i18t('sa_dlg_title'),
     subHtml:[window.refHtml?refHtml(c):e(c.id), e(c.name||''), e(c.counterparty||'')].filter(Boolean).join(' · '),
@@ -1048,14 +1048,14 @@ function signApprovalAskCardHtml(c){
   const lead=r.as==='approver'?i18t('sa_card_asks',{who:asker})
     :r.as==='backup'?i18t('sa_card_asks_backup',{who:asker, approver:req.approverName})
     :i18t('sa_card_asks_admin',{who:asker, approver:req.approverName||i18t('sa_admins')});
-  let open=0; try{ open=(typeof signReadiness==='function'?signReadiness(c).holds:[]).filter(x=>x.kind!=='signapproval').length; }catch(_){ open=0; }
+  let open=0; try{ open=(typeof signReadiness==='function'?signReadiness(c).holds:[]).filter(x=>x.kind!=='signapproval').length; }catch(_){ globalThis.hatiQuiet?.('approvals:signApprovalAskCardHtml (1)', _); open=0; }
   let readers=[]; try{
     const key=(typeof briefReadKey==='function')?briefReadKey(c):'';
     readers=key?Object.values(c.briefRead||{}).filter(x=>x&&x.key===key&&x.by).map(x=>x.by):[];
-  }catch(_){ readers=[]; }
+  }catch(_){ globalThis.hatiQuiet?.('approvals:signApprovalAskCardHtml (2)', _); readers=[]; }
   const checks=(open?i18tn('sa_card_checks_open',open,{n:open}):i18t('sa_card_checks_clear'))
     +(readers.length?' · '+i18t('sa_card_brief_read',{who:readers.join(', ')}):'');
-  let moved=null; try{ moved=(typeof briefMoved==='function')?briefMoved(c):null; }catch(_){ moved=null; }
+  let moved=null; try{ moved=(typeof briefMoved==='function')?briefMoved(c):null; }catch(_){ globalThis.hatiQuiet?.('approvals:signApprovalAskCardHtml (3)', _); moved=null; }
   const briefBtn=(c._brief&&!c._brief.truncated)?`<button type="button" class="ui-btn ui-btn-plain" data-kt-brief="open">${e(i18t('br_open'))}</button>`:'';
   return `<section class="sa-card" id="sa-card" data-sa-req="${e(req.id)}">
     <div class="sa-card-h"><span class="sa-card-t">${e(i18t('sa_card_head'))}</span><span class="sa-card-when">${e(saWhen(req.askedAt))}</span></div>
@@ -1556,7 +1556,7 @@ function srFold(v){ return String(v==null?'':v).toLowerCase().replace(/[^\p{L}\p
 /* The outside parties that SIGN — both involvements, never `none`. A contract
    whose parties module is not on the stage answers with its own counterparty. */
 function srSigningParties(c){
-  try{ if(typeof partiesSigning==='function') return partiesSigning(c)||[]; }catch(_){}
+  try{ if(typeof partiesSigning==='function') return partiesSigning(c)||[]; }catch(_){ globalThis.hatiQuiet?.('approvals:srSigningParties', _);}
   const nm=String((c&&c.counterparty)||'').trim();
   return nm ? [{ id:'py_them', name:nm }] : [];
 }
@@ -1564,7 +1564,7 @@ function srSigningParties(c){
    the first outside party wherever a row names none. */
 function srPartyOf(c, s){
   if(!s || s.party!=='counterparty') return null;
-  try{ if(typeof partyOfSigner==='function') return partyOfSigner(c, s); }catch(_){}
+  try{ if(typeof partyOfSigner==='function') return partyOfSigner(c, s); }catch(_){ globalThis.hatiQuiet?.('approvals:srPartyOf', _);}
   return srSigningParties(c)[0] || null;
 }
 /* IS THIS NAME A COMPANY RATHER THAN A PERSON? Any outside party's name, or
@@ -1574,7 +1574,7 @@ function signerIsCompany(c, s){
   if(!s || s.party!=='counterparty') return false;
   const n=srFold(s.name); if(!n) return false;
   let names=[c && c.counterparty];
-  try{ if(typeof partiesTheirs==='function') names=names.concat(partiesTheirs(c).map(p=>p && p.name)); }catch(_){}
+  try{ if(typeof partiesTheirs==='function') names=names.concat(partiesTheirs(c).map(p=>p && p.name)); }catch(_){ globalThis.hatiQuiet?.('approvals:signerIsCompany', _);}
   return names.some(x=>x && srFold(x)===n);
 }
 function signerHasEmail(s){ return SIGNER_EMAIL_RE.test(String((s&&s.email)||'').trim()); }
@@ -1701,7 +1701,7 @@ function openSignerPlanEditor(c, opts){
   const plan=(c.signerPlan||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
   if(!plan.length && typeof participantSignerRows==='function'){
     try{ participantSignerRows(c).forEach(r=>plan.push({ ...r,
-      id:'sg_'+Math.random().toString(36).slice(2,7), order:plan.length+1, signed:false })); }catch(_){}
+      id:'sg_'+Math.random().toString(36).slice(2,7), order:plan.length+1, signed:false })); }catch(_){ globalThis.hatiQuiet?.('approvals:openSignerPlanEditor', _);}
   }
   /* ---- IT OPENS ON THE QUESTION IT IS ASKING ----
      "It should ask for the owners and the counterparties that will sign."
@@ -1794,7 +1794,7 @@ function srReturnWhenClosed(win, opener, cid){
       if(opener && opener.isConnected){ opener.focus({ preventScroll:true }); return; }
       const b=[...document.querySelectorAll(`[data-pd-og-route="${CSS.escape(String(cid))}"]`)].find(x => x.getClientRects().length);
       if(b && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('[role="dialog"]'))) b.focus({ preventScroll:true });
-    }catch(_){ } }, 0); });
+    }catch(_){ globalThis.hatiQuiet?.('approvals:srReturnWhenClosed', _); } }, 0); });
   mo.observe(document.body, { childList:true, subtree:true });
 }
 function signerRouteWindow(c, plan, back){
@@ -1803,7 +1803,7 @@ function signerRouteWindow(c, plan, back){
   const ic=(n,cls)=>icon(n,cls||'w-3.5 h-3.5');
   const ini=n=>String(n||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'·';
   const newId=()=>'sg_'+Math.random().toString(36).slice(2,7);
-  let multi=false; try{ multi=(typeof partiesMulti==='function') && partiesMulti(c); }catch(_){ multi=false; }
+  let multi=false; try{ multi=(typeof partiesMulti==='function') && partiesMulti(c); }catch(_){ globalThis.hatiQuiet?.('approvals:signerRouteWindow', _); multi=false; }
   const usName=(typeof partyOurName==='function' && partyOurName(c))
     || (typeof contractParty==='function' && contractParty(c)) || i18t('mc_our_side');
   /* WHO A ROW MAY SIGN FOR: us, and every outside party that signs. A key is
@@ -1961,7 +1961,7 @@ function signerRouteWindow(c, plan, back){
     screenSync();
     paintSay();
     if(panel) panel.scrollTop=top;
-    if(focusSel){ const el=q(focusSel); if(el){ try{ el.focus({ preventScroll:false }); }catch(_){ el.focus(); } } }
+    if(focusSel){ const el=q(focusSel); if(el){ try{ el.focus({ preventScroll:false }); }catch(_){ globalThis.hatiQuiet?.('approvals:repaint (2)', _); el.focus(); } } }
   };
   /* TYPING NEVER REPAINTS THE WINDOW: only the hints, the empty places and the
      sentence beside Save follow it, so the caret stays where it is. */
@@ -2163,7 +2163,7 @@ function signerRouteWindow(c, plan, back){
   screenSync();
   /* the keyboard lands on the route's first line, with no ring (NO RING AFTER A PRESS); never on the close cross */
   const landFirst=()=>{ const f=q('[data-sp-edit], [data-sp-addfor], [data-sp-add]'); if(!f) return;
-    try{ (typeof fieldFocus==='function')?fieldFocus(f,{ focusVisible:false }):f.focus({ preventScroll:true, focusVisible:false }); }catch(_){} };
+    try{ (typeof fieldFocus==='function')?fieldFocus(f,{ focusVisible:false }):f.focus({ preventScroll:true, focusVisible:false }); }catch(_){ globalThis.hatiQuiet?.('approvals:landFirst', _);} };
   landFirst(); if(typeof requestAnimationFrame==='function') requestAnimationFrame(landFirst);
   document.getElementById('sp-cancel').addEventListener('click',()=>{ closeModal(); if(back) back(); });
   q('#sr-x')?.addEventListener('click',()=>q('#sp-cancel')?.click());
@@ -2244,13 +2244,13 @@ const APPROVAL_CLEAR_SAYS = {
 };
 function approvalClearRows(c){
   const rows=[];
-  let rules=[]; try{ rules=approvalRules()||[]; }catch(_){ rules=[]; }
+  let rules=[]; try{ rules=approvalRules()||[]; }catch(_){ globalThis.hatiQuiet?.('approvals:approvalClearRows (1)', _); rules=[]; }
   for(const r of rules.slice().sort((a,b)=>(a.order||99)-(b.order||99))){
     if(!r || !r.cond) continue;
-    let bit=false; try{ bit=ruleMatches(r,c); }catch(_){ bit=false; }
+    let bit=false; try{ bit=ruleMatches(r,c); }catch(_){ globalThis.hatiQuiet?.('approvals:approvalClearRows (2)', _); bit=false; }
     if(bit) continue;                       // it bit — the chain names it, not this card
     const say=APPROVAL_CLEAR_SAYS[r.cond.type];
-    let line=''; try{ line=say?String(say(r.cond,c)||''):''; }catch(_){ line=''; }
+    let line=''; try{ line=say?String(say(r.cond,c)||''):''; }catch(_){ globalThis.hatiQuiet?.('approvals:approvalClearRows (3)', _); line=''; }
     rows.push({ k:String(r.cond.type||''), said: line || String(r.name||'') });
   }
   /* THE OVERSEER IS A RULE TOO, and its absence is the same kind of fact: no
@@ -2258,7 +2258,7 @@ function approvalClearRows(c){
      product has somebody to have named. */
   /* Read off the SAME needs the chain draws (23 Sep 2026): nobody on this
      contract is marked as needing a named approval before signing. */
-  let needs=[]; try{ needs=signApprovalNeeds(c); }catch(_){ needs=[]; }
+  let needs=[]; try{ needs=signApprovalNeeds(c); }catch(_){ globalThis.hatiQuiet?.('approvals:approvalClearRows (4)', _); needs=[]; }
   if(!needs.length) rows.push({ k:'overseer', said:i18t('ap_clr_no_overseer') });
   /* AND THE READER'S OWN SIGNING LIMIT, which is checked in the same breath
      and holds nothing here. Only where a limit was actually answered — an
@@ -2271,7 +2271,7 @@ function approvalClearRows(c){
         rows.push({ k:'cap', said:i18t('ap_clr_in_cap',{
           amount:(typeof fmtMoneyShort==='function')?fmtMoneyShort(cap.limit):String(cap.limit) }) });
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('approvals:approvalClearRows (5)', _);}
   return rows;
 }
 function approvalClearHtml(c){
@@ -2417,12 +2417,12 @@ function signerRouteHtml(c, opts){
        WAITS while a personal approval is outstanding, and says so on its own
        line — an inline state, not a band. The counterparty's own send is
        greyed with the same sentence, because the server refuses the link. */
-    let saHold=null; try{ saHold=signApprovalHoldsLinks(c); }catch(_){ saHold=null; }
+    let saHold=null; try{ saHold=signApprovalHoldsLinks(c); }catch(_){ globalThis.hatiQuiet?.('approvals:signerRouteHtml (1)', _); saHold=null; }
     /* AND THE SEND ITSELF ASKS THE ONE ISSUING CHECK (signLinkRefusal,
        4 Oct 2026): greyed with the list's own sentence wherever HaTi can know
        before the press — the desk, the review, the rules, the check — not
        only where the personal approval holds. */
-    let sendNo=null; try{ const no=window.signLinkRefusal?signLinkRefusal(c):null; sendNo=no?no.why:null; }catch(_){ sendNo=null; }
+    let sendNo=null; try{ const no=window.signLinkRefusal?signLinkRefusal(c):null; sendNo=no?no.why:null; }catch(_){ globalThis.hatiQuiet?.('approvals:signerRouteHtml (2)', _); sendNo=null; }
     if(saHold) sendNo=saHold;
     /* A FILE THEY SIGN (26 Sep 2026): the route is who signs, and nothing
        more — nobody's turn comes in HaTi, no link goes out, nobody is told it
@@ -2430,7 +2430,7 @@ function signerRouteHtml(c, opts){
        handed over. */
     const theySign=!!(typeof signRouteOf==='function'&&signRouteOf(c)==='outside');
     const orgOf=s=>{ if(!manyParties) return '';
-      try{ const p=partyOfSigner(c,s); return p&&p.name?p.name:''; }catch(_){ return ''; } };
+      try{ const p=partyOfSigner(c,s); return p&&p.name?p.name:''; }catch(_){ globalThis.hatiQuiet?.('approvals:orgOf', _); return ''; } };
     const node=(state,label)=>`<span class="h-7 w-7 grid place-items-center rounded-full text-[11px] font-700 z-10 shrink-0 border-2 ${
       state==='done'?'bg-brand-600 border-brand-600 text-white':
       state==='cur'?'bg-white border-gold-500 text-gold-600 ring-4 ring-gold-100':
@@ -2547,7 +2547,7 @@ function signerRouteHtml(c, opts){
 }
 function wireApprovalPanel(c){
   /* every Approve offers the same optional note (approvalYesNote) */
-  document.getElementById('ap-approve')?.addEventListener('click',async()=>{ const n=await approvalYesNote(); if(n!=null) approveContract(c, n||undefined); });
+  document.getElementById('ap-approve')?.addEventListener('click',async()=>{ const n=await approvalYesNote(); if(n!=null) Promise.resolve(approveContract(c, n||undefined)).catch(err => globalThis.hatiQuiet?.('approvals:wireApprovalPanel (1)', err)); });
   /* A refusal with no reason on it is the thing that pushes the argument into
      email — the same reasoning js/versioning.js gives for the reply that
      travels with a rejected round. Asked here, once, and shown to the owner on
@@ -2556,7 +2556,7 @@ function wireApprovalPanel(c){
   document.getElementById('ap-reject')?.addEventListener('click',async()=>{
     const why=await approvalRefuseWhy();
     if(why==null) return;                    // dismissed, or nothing said — nothing was refused
-    rejectApprovalStep(c, why);
+    Promise.resolve(rejectApprovalStep(c, why)).catch(err => globalThis.hatiQuiet?.('approvals:wireApprovalPanel (2)', err));
   });
   document.getElementById('ap-resubmit')?.addEventListener('click',async()=>{
     let note='';
@@ -2575,7 +2575,7 @@ function wireApprovalPanel(c){
   document.querySelectorAll('[data-sp-send]').forEach(b=>b.addEventListener('click',async()=>{
     b.disabled=true; b.textContent='Sending…';
     let out=null;
-    try{ out=window.issueSigningRouteLinks?await issueSigningRouteLinks(c):null; }catch(e){ out=null; }
+    try{ out=window.issueSigningRouteLinks?await issueSigningRouteLinks(c):null; }catch(e){ globalThis.hatiQuiet?.('approvals:wireApprovalPanel (3)', e); out=null; }
     if(out&&(out.refused||out.heldForApproval)){
       toast(out.refused||out.heldForApproval,'warn');
     } else if(out&&out.links){
@@ -2594,8 +2594,8 @@ function wireApprovalPanel(c){
     try{
       if(typeof renderSignButton==='function') renderSignButton(c);
       if(typeof renderAuditSection==='function') renderAuditSection(c);
-      if(typeof renderSharesSection==='function') renderSharesSection(c);
-    }catch(_){}
+      if(typeof renderSharesSection==='function') Promise.resolve(renderSharesSection(c)).catch(err => globalThis.hatiQuiet?.('approvals:wireApprovalPanel (4)', err));
+    }catch(_){ globalThis.hatiQuiet?.('approvals:wireApprovalPanel (5)', _);}
   }));
   /* ---- AND THE INTERNAL ROW'S "TELL THEM" ----
      It names a ROW and nothing else: the address is the server's to resolve
@@ -2620,8 +2620,8 @@ function wireApprovalPanel(c){
         r&&r.ok ? 'ok' : (r&&r.emailConfigured===false ? 'warn' : 'err'));
     }catch(e){ toast((e&&e.message)||'The notice could not be sent','err'); }
     b.disabled=false; b.textContent=was;
-    try{ if(typeof renderSharesSection==='function') await renderSharesSection(c); }catch(_){}
-    try{ if(typeof renderSignButton==='function') renderSignButton(c); }catch(_){}
+    try{ if(typeof renderSharesSection==='function') await renderSharesSection(c); }catch(_){ globalThis.hatiQuiet?.('approvals:wireApprovalPanel (6)', _);}
+    try{ if(typeof renderSignButton==='function') renderSignButton(c); }catch(_){ globalThis.hatiQuiet?.('approvals:wireApprovalPanel (7)', _);}
   }));
 }
 
@@ -2684,7 +2684,7 @@ function signCapCfg(){
 function saveSignCapCfg(cfg){
   state.settings=state.settings||{};
   state.settings.signCap={ on: !!(cfg&&cfg.on) };
-  if(typeof saveSettings==='function') saveSettings();
+  if(typeof saveSettings==='function') Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('approvals:saveSignCapCfg', err));
   return signCapCfg();
 }
 const signCapEnforced = () => signCapCfg().on;
@@ -2817,7 +2817,7 @@ function saveSignFolderCfg(cfg){
   state.settings = state.settings || {};
   const cur = state.settings.signFolders || {};
   state.settings.signFolders = { ...cur, on: !!(cfg && cfg.on) };
-  if (typeof saveSettings === 'function') saveSettings();
+  if (typeof saveSettings === 'function') Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('approvals:saveSignFolderCfg', err));
   return signFolderCfg();
 }
 const signFolderEnforced = () => signFolderCfg().on;

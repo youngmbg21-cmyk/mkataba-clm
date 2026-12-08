@@ -5,6 +5,12 @@
    Run:  npm install && npm start   (http://localhost:3000)
    ============================================================ */
 const express = require('express');
+/* RULE 10 (security round 2, 7 Dec 2026): NO ERROR IS SWALLOWED SILENTLY. Where a catch carries on (a fallback, a
+   best-effort clean-up, a side record beside the main write) it says so through ONE writer, hatiQuiet — the place, a
+   reference, the error's kind, never contract words or a person (E13). Required FIRST, before anything that can catch;
+   it also sits on globalThis for the js/ files this server loads. A failure the person must hear about still goes
+   through srvFailLog and a fixed sentence (Rule 9). The lint rule hati/no-silent-catch holds every catch to it. */
+const { hatiQuiet } = require('../js/quiet.js');
 /* The market this workspace operates in — its law, its money, the statute a
    signature rests on. Required from js/jurisdiction.js rather than restated
    here: a second copy would drift from the browser's the first time either
@@ -96,7 +102,7 @@ const langForEmail = (email, fallback) => {
     const row = db.prepare('SELECT lang FROM users WHERE LOWER(email)=?')
       .get(String(email || '').trim().toLowerCase());
     if (row && row.lang && I18N_STRINGS[row.lang]) return row.lang;
-  } catch (e) {}
+  } catch (e) { hatiQuiet('server:langForEmail', e);}
   return (fallback && I18N_STRINGS[fallback]) ? fallback : I18N_DEFAULT;
 };
 const tFor = (lang, key, vars) => {
@@ -158,11 +164,11 @@ const db = new DatabaseSync(path.join(DATA_DIR, 'hati.db'));
    responsive under that contention rather than stalling. A small retry wrapper
    (txnRetry, below) covers the multi-statement public write paths as a belt to
    this braces. */
-try { db.exec('PRAGMA busy_timeout = 5000'); } catch (_) {}
-try { db.exec('PRAGMA journal_mode = WAL'); } catch (_) {}
+try { db.exec('PRAGMA busy_timeout = 5000'); } catch (_) { hatiQuiet('server:load (1)', _);}
+try { db.exec('PRAGMA journal_mode = WAL'); } catch (_) { hatiQuiet('server:load (2)', _);}
 /* WHAT IS DELETED OR REPLACED IS WIPED, NOT LEFT IN A FREE PAGE (security round 2, E11 + E2, 7 Dec 2026): a secret
    sealed on start, or a file deleted, would otherwise stay readable in the database file's unused space. */
-try { db.exec('PRAGMA secure_delete = ON'); } catch (_) {}
+try { db.exec('PRAGMA secure_delete = ON'); } catch (_) { hatiQuiet('server:load (3)', _);}
 
 /* ---------- SECRETS AND FILES ARE SEALED AT REST (security round 2, E11 "Secrets" + E2 "Encryption", 7 Dec 2026) ----
    ONE master key, from the host's secret store: HATI_SECRET_KEY (at least 32 characters; on Render a secret
@@ -193,15 +199,15 @@ const SECRET_KEYS = (() => {
   if (env && env.length < SECRET_MIN_CHARS) stop('HATI_SECRET_KEY');
   if (prev && prev.length < SECRET_MIN_CHARS) stop('HATI_SECRET_KEY_PREVIOUS');
   const file = process.env.HATI_SECRET_KEY_FILE || path.join(DATA_DIR, 'hati-secret.key');
-  const readFile = () => { try { return fs.readFileSync(file, 'utf8').trim(); } catch (_) { return ''; } };
+  const readFile = () => { try { return fs.readFileSync(file, 'utf8').trim(); } catch (_) { hatiQuiet('server:readFile', _); return ''; } };
   let fileRaw = readFile();
   if (!env && !fileRaw) {
-    try { fs.writeFileSync(file, crypto.randomBytes(32).toString('hex') + '\n', { mode: 0o600, flag: 'wx' }); } catch (_) { /* made by a second start at the same moment: read below */ }
+    try { fs.writeFileSync(file, crypto.randomBytes(32).toString('hex') + '\n', { mode: 0o600, flag: 'wx' }); } catch (_) { hatiQuiet('server:load (4)', _); /* made by a second start at the same moment: read below */ }
     fileRaw = readFile();
     if (!fileRaw) { console.error('[secrets] HATI_SECRET_KEY is not set and the key file ' + file + ' could not be made — HaTi will not keep secrets in plain text, so it stops here.'); process.exit(1); }
   }
   if (fileRaw && fileRaw.length < SECRET_MIN_CHARS) stop('The key in ' + file);
-  if (fileRaw) { try { if (fs.statSync(file).mode & 0o077) fs.chmodSync(file, 0o600); } catch (_) { /* a read-only mount: said below */ } }
+  if (fileRaw) { try { if (fs.statSync(file).mode & 0o077) fs.chmodSync(file, 0o600); } catch (_) { hatiQuiet('server:load (5)', _); /* a read-only mount: said below */ } }
   if (!env) console.warn('[secrets] HATI_SECRET_KEY is not set: secrets and files are sealed with the key file ' + file
     + ' (outside the database, readable by this server only). Move that key into the host\'s secret store as HATI_SECRET_KEY;'
     + ' on the next start everything is moved over and the file may be deleted.');
@@ -227,7 +233,7 @@ function secretOpenBytes(packed, ctx) {
       const d = crypto.createDecipheriv('aes-256-gcm', keys[i], iv);
       d.setAAD(Buffer.from(String(ctx), 'utf8')); d.setAuthTag(tag);
       return { buf: Buffer.concat([d.update(ct), d.final()]), old: i > 0 };
-    } catch (_) { /* not this key: the next, else refused */ }
+    } catch (_) { hatiQuiet('server:secretOpenBytes', _); /* not this key: the next, else refused */ }
   }
   return null;
 }
@@ -550,7 +556,7 @@ txn0(() => {
       json_object('record', json_object('before', CASE WHEN json_valid(old.json) THEN json(old.json) ELSE old.json END, 'after', NULL)));
   END`);
 });
-function txn0(fn) { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} throw e; } }
+function txn0(fn) { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) { hatiQuiet('server:txn0', _);} throw e; } }
 /* WHO IS WRITING: the request being answered (histCtx, set for every request once its body is read), read at the
    moment of the write — the signed-in person, else a link's party, else the route alone; no request = HaTi itself
    (the overnight run, a timer), naming the agent when one is running. */
@@ -568,7 +574,7 @@ function histActorNow() {
   const token = req.params && req.params.token;
   if (token) {
     let name = null;
-    try { const s = db.prepare('SELECT recipient_name FROM shares WHERE token=?').get(String(token)); name = (s && s.recipient_name) || null; } catch (_) {}
+    try { const s = db.prepare('SELECT recipient_name FROM shares WHERE token=?').get(String(token)); name = (s && s.recipient_name) || null; } catch (_) { hatiQuiet('server:histActorNow', _);}
     return { kind: 'link', link: histShort(token), name, via };
   }
   return { kind: 'request', via };
@@ -582,7 +588,7 @@ const HISTORY_WRITE_RE = /^\s*(?:INSERT|REPLACE|UPDATE|DELETE)\b[\s\S]*?\bcontra
 const _dbPrepare = db.prepare.bind(db);
 function histWrite(fn) {
   _histActorSet.run(JSON.stringify(histActorNow()));
-  try { return fn(); } finally { try { _histActorClear.run(); } catch (_) {} }
+  try { return fn(); } finally { try { _histActorClear.run(); } catch (_) { hatiQuiet('server:histWrite', _);} }
 }
 db.prepare = function prepareWithHistory(sql) {
   const st = _dbPrepare(sql);
@@ -680,7 +686,7 @@ const mailroomPublic = m => {
 };
 const getStore = k => { const r = db.prepare('SELECT json FROM store WHERE key=?').get(k); return r ? JSON.parse(r.json) : null; };
 const setStore = (k, v) => db.prepare('INSERT INTO store (key,json) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET json=excluded.json').run(k, JSON.stringify(v));
-const userPrefs = u => { try { return JSON.parse(u.prefs || '{}') || {}; } catch (_) { return {}; } };
+const userPrefs = u => { try { return JSON.parse(u.prefs || '{}') || {}; } catch (_) { hatiQuiet('server:userPrefs', _); return {}; } };
 const publicUser = u => ({ id: u.id, name: u.name, email: u.email, role: u.role, title: u.title || '',
   /* The language THIS PERSON reads the app in, and the one their email is
      written in. Null until they choose: the browser and an email both fall back to
@@ -837,7 +843,7 @@ const HEAVY = c => { // strip the big fields for list/index responses
 // in node:sqlite; the index is kept in sync on every upsert.
 let ftsOk = true;
 try { db.exec('CREATE VIRTUAL TABLE IF NOT EXISTS contracts_fts USING fts5(id UNINDEXED, name, counterparty, body)'); }
-catch (e) { ftsOk = false; }
+catch (e) { hatiQuiet('server:load (6)', e); ftsOk = false; }
 // Build a searchable text blob from whatever the stored JSON already holds
 // (no client change needed): names, parties, field values, uploaded text,
 // accepted redline, extracted metadata, obligations.
@@ -902,11 +908,11 @@ function syncFts(c) {
     db.prepare('DELETE FROM contracts_fts WHERE id=?').run(c.id);
     db.prepare('INSERT INTO contracts_fts (id,name,counterparty,body) VALUES (?,?,?,?)')
       .run(c.id, c.name || '', c.counterparty || '', contractSearchBody(c));
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:syncFts', _);}
 }
 function upsertContract(c, version) {
   /* a contract stored for the first time: the alerts on a question read it soon (Alert me when) */
-  if (version === 1 && typeof questionAlertsSoon === 'function') { try { questionAlertsSoon(); } catch (_) {} }
+  if (version === 1 && typeof questionAlertsSoon === 'function') { try { questionAlertsSoon(); } catch (_) { hatiQuiet('server:upsertContract', _);} }
   const j = JSON.stringify(c);
   const u = c.upload || {};
   db.prepare(`INSERT INTO contracts (id,json,name,counterparty,folder,status,value,expiry,is_upload,seq,version,updated_at,text_fingerprint,simhash,parent_id,template_id,template_version_id,contract_no)
@@ -942,10 +948,10 @@ function backfillFts() {
     const have = db.prepare('SELECT COUNT(*) n FROM contracts_fts').get().n;
     const total = db.prepare('SELECT COUNT(*) n FROM contracts').get().n;
     if (have >= total || total === 0) return;
-    txn(() => { for (const r of db.prepare('SELECT json FROM contracts').all()) { try { syncFts(JSON.parse(r.json)); } catch (_) {} } });
-  } catch (_) {}
+    txn(() => { for (const r of db.prepare('SELECT json FROM contracts').all()) { try { syncFts(JSON.parse(r.json)); } catch (_) { hatiQuiet('server:backfillFts (1)', _);} } });
+  } catch (_) { hatiQuiet('server:backfillFts (2)', _);}
 }
-function txn(fn) { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} throw e; } }
+function txn(fn) { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) { hatiQuiet('server:txn', _);} throw e; } }
 /* H-2: retry a write a few times if SQLite reports the file busy/locked. The
    busy_timeout PRAGMA already handles most contention inside a single statement;
    this covers the case where a whole operation needs re-running. Used on the
@@ -970,7 +976,7 @@ function srvFailLog(where, detail) {
   let d;
   if (detail instanceof Error) d = detail.stack || detail.message || String(detail);
   else if (typeof detail === 'string') d = detail;
-  else { try { d = JSON.stringify(detail); } catch (_) { d = String(detail); } }
+  else { try { d = JSON.stringify(detail); } catch (_) { hatiQuiet('server:srvFailLog', _); d = String(detail); } }
   console.error(`[hati] ${where || 'a request'} failed — reference ${ref}: ${d}`);
   return ref;
 }
@@ -1111,7 +1117,7 @@ addColumnIfMissing('sessions', 'ua', 'TEXT');
    cookie keeps working); deleted bytes are overwritten (secure_delete) and the log emptied once rows were rewritten, so
    the plain token is gone from the file, not only from the table. */
 function srvTokenKey(token) { return 'sha256:' + crypto.createHash('sha256').update(String(token)).digest('hex'); }
-try { db.exec('PRAGMA secure_delete = ON'); } catch (_) { /* older SQLite: the rows are still rewritten */ }
+try { db.exec('PRAGMA secure_delete = ON'); } catch (_) { hatiQuiet('server:load (7)', _); /* older SQLite: the rows are still rewritten */ }
 function srvHashPlainTokens(table) {
   const plain = db.prepare(`SELECT rowid AS rid, token FROM ${table} WHERE token IS NOT NULL AND token NOT LIKE 'sha256:%'`).all();
   if (!plain.length) return 0;
@@ -1121,7 +1127,7 @@ function srvHashPlainTokens(table) {
   catch (e) { db.exec('ROLLBACK'); throw e; }
   return plain.length;
 }
-if (srvHashPlainTokens('sessions')) { try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { /* the next checkpoint empties it */ } }
+if (srvHashPlainTokens('sessions')) { try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:load (8)', _); /* the next checkpoint empties it */ } }
 // E8-T5 multi-tenancy groundwork: a workspace/org id on the scoped tables.
 // Single-tenant today (one org in settings) so every row shares WORKSPACE_ID;
 // the column is here so future per-tenant scoping is an additive change.
@@ -1137,7 +1143,7 @@ addColumnIfMissing('contracts', 'parent_id', 'TEXT');
    lookup rather than a scan of every record's JSON. NULL on every row that has
    no number of its own — which is every MK record, whose id IS its number. */
 addColumnIfMissing('contracts', 'contract_no', 'TEXT');
-try { db.exec('CREATE INDEX IF NOT EXISTS idx_contracts_no ON contracts(contract_no)'); } catch (_) {}
+try { db.exec('CREATE INDEX IF NOT EXISTS idx_contracts_no ON contracts(contract_no)'); } catch (_) { hatiQuiet('server:load (9)', _);}
 db.exec('CREATE INDEX IF NOT EXISTS idx_contracts_fingerprint ON contracts(text_fingerprint)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_contracts_parent ON contracts(parent_id)');
 // why a message was refused, in the provider's own words (see sendEmail)
@@ -1231,7 +1237,7 @@ function secretsSealAtRest() {
   };
   for (const k of SECRET_SETTINGS) {
     const r = db.prepare('SELECT json FROM settings WHERE key=?').get(k);
-    let v = null; try { v = r ? JSON.parse(r.json) : null; } catch (_) { v = null; }
+    let v = null; try { v = r ? JSON.parse(r.json) : null; } catch (_) { hatiQuiet('server:secretsSealAtRest (1)', _); v = null; }
     if (typeof v !== 'string') continue;
     const next = textNext(v.trim() === v ? v : v.trim(), 'settings:' + k);
     if (next != null) db.prepare('UPDATE settings SET json=? WHERE key=?').run(JSON.stringify(next), k);
@@ -1266,7 +1272,7 @@ function secretsSealAtRest() {
   fileWork('files', FILE_CTX, asBytes);
   fileWork('intake_files', INTAKE_FILE_CTX, asBytes);
   if (n.sealed || n.moved) {
-    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { /* a reader holds the log: it is folded at its next checkpoint */ }
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:secretsSealAtRest (2)', _); /* a reader holds the log: it is folded at its next checkpoint */ }
     console.log(`[secrets] sealed ${n.sealed} value(s) kept in plain by an older HaTi, moved ${n.moved} to the current key.`);
   }
   if (n.refused) console.error(`[secrets] ${n.refused} stored value(s) do not open with this server's key and are not used.`);
@@ -1656,9 +1662,9 @@ addColumnIfMissing('users', 'title', 'TEXT');
 // backfill contract_id for shares created before the column existed
 try {
   for (const r of db.prepare('SELECT token, payload FROM shares WHERE contract_id IS NULL').all()) {
-    try { const cid = (JSON.parse(r.payload).contract || {}).id; if (cid) db.prepare('UPDATE shares SET contract_id=? WHERE token=?').run(cid, r.token); } catch (_) {}
+    try { const cid = (JSON.parse(r.payload).contract || {}).id; if (cid) db.prepare('UPDATE shares SET contract_id=? WHERE token=?').run(cid, r.token); } catch (_) { hatiQuiet('server:load (10)', _);}
   }
-} catch (_) {}
+} catch (_) { hatiQuiet('server:load (11)', _);}
 
 /* ============================================================
    WHO MAY SEE WHAT — the single enforcement point
@@ -2086,12 +2092,12 @@ function srvViewerNamedRefusal(prev, next) {
   const viewerBy = q => {
     const s = String(q || '').trim().toLowerCase(); if (!s) return null;
     let u = null;
-    try { u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(s) || db.prepare('SELECT * FROM users WHERE LOWER(name)=?').get(s); } catch (_) { u = null; }
+    try { u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(s) || db.prepare('SELECT * FROM users WHERE LOWER(name)=?').get(s); } catch (_) { hatiQuiet('server:viewerBy', _); u = null; }
     return u && !srvMayAct(u) ? u : null;
   };
   const po = prev && prev.owner, no = next && next.owner;
   if (no && no.id != null && String(no.id) !== String((po && po.id) || '')) {
-    let u = null; try { u = db.prepare('SELECT * FROM users WHERE id=?').get(String(no.id)); } catch (_) { u = null; }
+    let u = null; try { u = db.prepare('SELECT * FROM users WHERE id=?').get(String(no.id)); } catch (_) { hatiQuiet('server:srvViewerNamedRefusal', _); u = null; }
     if (u && !srvMayAct(u)) return `${u.name || u.email} is a Viewer and cannot own a contract. Choose a member who edits.`;
   }
   const was = new Map((Array.isArray(prev && prev.obligations) ? prev.obligations : []).filter(Boolean).map(o => [String(o.id), String(o.assignee || '')]));
@@ -2103,7 +2109,7 @@ function srvViewerNamedRefusal(prev, next) {
   }
   /* Round A (owner, 20 Nov 2026): nor named to SIGN for us, nor seated on a negotiation's desk — each is work a Viewer
      can do none of. Asked as a difference: a seat or a signer already there stands. */
-  const byId = id => { if (id == null || id === '') return null; try { return db.prepare('SELECT * FROM users WHERE id=?').get(String(id)); } catch (_) { return null; } };
+  const byId = id => { if (id == null || id === '') return null; try { return db.prepare('SELECT * FROM users WHERE id=?').get(String(id)); } catch (_) { hatiQuiet('server:byId', _); return null; } };
   const wasSign = new Set((Array.isArray(prev && prev.signerPlan) ? prev.signerPlan : []).filter(r => r && r.memberId != null).map(r => String(r.memberId)));
   for (const r of (Array.isArray(next && next.signerPlan) ? next.signerPlan : [])) {
     if (!r || r.memberId == null || wasSign.has(String(r.memberId))) continue;
@@ -2163,11 +2169,11 @@ function srvViewerHandOn(target, by, opts = {}) {
   /* THE DUTIES OF OURS THEY WATCH ARE SAID TOO (new-changes check G5-6): the handover lists them (on a signed contract
      too, where duties live); left unsaid, a Viewer's or a removed member's duties had nobody told to hand them on */
   for (const r of db.prepare("SELECT json FROM contracts WHERE status!='Declined'").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:srvViewerHandOn (1)', _); continue; }
     if (c && !c.archived) duties += srvDutiesWatchedBy(c, target).length;
   }
   for (const r of db.prepare("SELECT json FROM contracts WHERE status!='Signed' AND status!='Declined'").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:srvViewerHandOn (2)', _); continue; }
     if (!c || c.archived) continue;
     const d = c.desk || {};
     if ((c.owner && String(c.owner.id) === id) || (d.leadId && String(d.leadId) === id && !d.closedAt)) held++;
@@ -2185,7 +2191,7 @@ function srvViewerHandOn(target, by, opts = {}) {
   if (held) add('held', `still owns or leads ${held} open contract${held === 1 ? '' : 's'} — hand ${held === 1 ? 'it' : 'them'} on`, { n: held });
   if (signs) add('signs', `is still named to sign ${signs} open contract${signs === 1 ? '' : 's'} — a handover never passes a signer seat; change the signer on ${signs === 1 ? 'that contract\'s' : 'each contract\'s'} Signing route`, { n: signs });
   if (duties) add('duties', `watches ${duties} open dut${duties === 1 ? 'y' : 'ies'} of ours — hand ${duties === 1 ? 'it' : 'them'} on`, { n: duties });
-  try { acctRecord(by, target, removed ? 'removed' : 'viewer-hand-on', parts.join('; ') || 'nothing held'); } catch (_) {}
+  try { acctRecord(by, target, removed ? 'removed' : 'viewer-hand-on', parts.join('; ') || 'nothing held'); } catch (_) { hatiQuiet('server:srvViewerHandOn (3)', _);}
   return { say: parts.length ? `${who} ${removed ? 'was removed' : 'is now a Viewer'}: ${parts.join('; ')}.` : '',
     parts: keys, who, removed };
 }
@@ -2631,7 +2637,7 @@ function scBriefOf(contractId){
     if (!row) return null;
     const b = JSON.parse(row.json) || {};
     return { at: b.at || '', truncated: !!b.truncated };
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:scBriefOf', _); return null; }
 }
 /* The record rows, read exactly as the browser's signCheckRecord reads them:
    `metadata` is what was read OUT OF the wording, the fields beside it are what
@@ -2748,7 +2754,7 @@ function scRecordHeldSignature(contractId, why){
     if (trail.some(a => a && a.detail === detail && (Date.parse(a.at || '') || 0) >= recent)) return;
     cj.audit = trail.concat([{ at: now(), user: 'HaTi', action: 'Signature held', detail }]);
     db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), String(contractId));
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:scRecordHeldSignature', _);}
 }
 /* ============================================================
    APPROVAL BEFORE SIGNING — the server's half (23 Sep 2026)
@@ -2764,14 +2770,14 @@ function srvSaUsers() {
 }
 const srvSaLegacyOn = () => !!(((getSetting('appSettings') || {}).overseer || {}).on);
 function srvSignNeeds(c, users, signers) {
-  try { return saNeeds(c, users || srvSaUsers(), srvSaLegacyOn(), signers ? { signers } : undefined); } catch (_) { return []; }
+  try { return saNeeds(c, users || srvSaUsers(), srvSaLegacyOn(), signers ? { signers } : undefined); } catch (_) { hatiQuiet('server:srvSignNeeds', _); return []; }
 }
 /* A counterparty's signature lives on their share row until a browser applies
    it, so "has signing started" asks the shares table as well as the record. */
 function srvSaResponded(contractId) {
   if (!contractId) return false;
   for (const r of db.prepare(`SELECT response FROM shares WHERE contract_id=? AND response IS NOT NULL AND revoked_at IS NULL`).all(contractId)) {
-    try { if (JSON.parse(r.response).action === 'sign') return true; } catch (_) {}
+    try { if (JSON.parse(r.response).action === 'sign') return true; } catch (_) { hatiQuiet('server:srvSaResponded', _);}
   }
   return false;
 }
@@ -2783,7 +2789,7 @@ function srvSignStateTransport(c, needs) {
     const st = saState(c, needs, { responded: srvSaResponded(c && c.id) });
     return st.rows.map(r => ({ key: r.need.key, status: r.status, drift: r.drift, expired: r.expired,
       waited: r.waited, escalated: r.escalated }));
-  } catch (_) { return []; }
+  } catch (_) { hatiQuiet('server:srvSignStateTransport', _); return []; }
 }
 /* THE ONE REFUSAL the three walls ask — the in-app signature, a signing link,
    and the counterparty's own signature. Asked of the STORED contract, never
@@ -3531,7 +3537,7 @@ function srvFileWords(fileId) {
       .replace(/<w:del\b[^>]*\/>/g, '').replace(/<w:del\b[^>]*>[\s\S]*?<\/w:del>/g, '')
       .replace(/<w:(delText|instrText)\b[^>]*>[\s\S]*?<\/w:\1>/g, '')
       .replace(/<\/w:p>/g, '\n')) : null;
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:srvFileWords', _); return null; }
 }
 /* the same words, numbering, punctuation and spacing aside (a page's reading of one file against the server's) */
 const srvWordsOf = t => String(t || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w && !/^\d+$/.test(w)).join(' ');
@@ -3544,7 +3550,7 @@ function srvSignedCopyReading(prev, sc) {
   let same = false;
   /* the agreed lines as the page reads them — its title marked by the one shared rule, so their company beside the
      document's name is design, not a different word (ohAgreedLines, js/outside.js) */
-  try { same = !!(outsideCompare(ohAgreedLines(agreed, prev && prev.name), signed, {}) || {}).same; } catch (_) { same = srvSameWords(agreed, signed); }
+  try { same = !!(outsideCompare(ohAgreedLines(agreed, prev && prev.name), signed, {}) || {}).same; } catch (_) { hatiQuiet('server:srvSignedCopyReading', _); same = srvSameWords(agreed, signed); }
   return { same, text: signed.trim() };
 }
 /* The agreed Word file, kept in the files table so it can be sent again and
@@ -4328,24 +4334,24 @@ app.use((req, res, next) => {
       res.removeHeader('Content-Length');
       res.setHeader('Content-Encoding', 'gzip');
       gz = zlib.createGzip();
-      gz.on('data', chunk => { try { _write(chunk); } catch (_) {} });
-      gz.on('end', () => { try { _end(); } catch (_) {} });
+      gz.on('data', chunk => { try { _write(chunk); } catch (_) { hatiQuiet('server:decide (1)', _);} });
+      gz.on('end', () => { try { _end(); } catch (_) { hatiQuiet('server:decide (2)', _);} });
       /* THE ONE THAT HANGS IF IT IS MISSING, and it hung here first: a file is
          PIPED to the response, and pipe pauses its source whenever write()
          answers false, then waits for the RESPONSE to say 'drain'. Once write
          goes to the compressor it is the compressor that drains, so without
          this line the source is paused for ever, the compressor is never
          ended, and the reader gets ten bytes of gzip header and waits. */
-      gz.on('drain', () => { try { res.emit('drain'); } catch (_) {} });
+      gz.on('drain', () => { try { res.emit('drain'); } catch (_) { hatiQuiet('server:decide (3)', _);} });
       /* a compressor that fails mid-answer must still close the response, or the
          reader's browser waits for bytes that are never coming */
-      gz.on('error', () => { try { _end(); } catch (_) {} });
-    } catch (_) { gz = null; }
+      gz.on('error', () => { try { _end(); } catch (_) { hatiQuiet('server:decide (4)', _);} });
+    } catch (_) { hatiQuiet('server:decide (5)', _); gz = null; }
     return gz;
   };
   res.writeHead = function (status, a, b) {
     const hdrs = (a && typeof a === 'object') ? a : (b && typeof b === 'object') ? b : null;
-    if (hdrs) for (const k of Object.keys(hdrs)) { try { res.setHeader(k, hdrs[k]); } catch (_) {} }
+    if (hdrs) for (const k of Object.keys(hdrs)) { try { res.setHeader(k, hdrs[k]); } catch (_) { hatiQuiet('server:writeHead', _);} }
     decide();
     return (typeof a === 'string') ? _writeHead(status, a) : _writeHead(status);
   };
@@ -4774,7 +4780,7 @@ const aiToday = () => srvDayOf(Date.now());
    the decision's "1 day left" came on the deadline itself, and an automatic renewal was recorded on the wrong day.
    Every overnight count reads this day now: srvDayStart() is its midnight as a host-local Date, so
    `new Date(iso + 'T00:00:00') - srvDayStart()` counts whole workspace days whatever the host's zone. */
-function srvDayOf(ms) { const d = new Date(ms); try { return d.toLocaleDateString('en-CA', { timeZone: AI_DAY_TZ }); } catch (_) { return d.toISOString().slice(0, 10); } }
+function srvDayOf(ms) { const d = new Date(ms); try { return d.toLocaleDateString('en-CA', { timeZone: AI_DAY_TZ }); } catch (_) { hatiQuiet('server:srvDayOf', _); return d.toISOString().slice(0, 10); } }
 const srvDayStart = () => new Date(aiToday() + 'T00:00:00');
 
 /* ---------- the spend ledger (persisted) ----------
@@ -5030,7 +5036,7 @@ function recordAiSpend(feature, model, usage, { countRequest = true, allowance =
      runAgent() adds its price to that run, and to no other — the context
      follows the run's own awaits, so two agents running at once each count
      only their own calls. */
-  try { const run = agentRunCtx.getStore(); if (run) run.cost += p.cost; } catch (_) {}
+  try { const run = agentRunCtx.getStore(); if (run) run.cost += p.cost; } catch (_) { hatiQuiet('server:recordAiSpend', _);}
   try {
     upsertSpend.run(aiToday(), f, countRequest ? 1 : 0, 1, p.inT + p.cw + p.cr, p.outT, p.cw, p.cr, p.cost);
   } catch (e) { console.warn('[ai] could not write spend ledger:', e.message); }
@@ -5203,8 +5209,8 @@ async function resendError(r) {
   try {
     const t = (await r.text() || '').slice(0, 2000);
     try { const j = JSON.parse(t); return String(j.message || j.error || t).slice(0, 400); }
-    catch (_) { return t.slice(0, 400); }
-  } catch (_) { return ''; }
+    catch (_) { hatiQuiet('server:resendError (1)', _); return t.slice(0, 400); }
+  } catch (_) { hatiQuiet('server:resendError (2)', _); return ''; }
 }
 /* `opts.attachments` — [{ filename, content }] with content base64-encoded —
    rides through to the provider (Resend accepts exactly that shape). The
@@ -5281,7 +5287,7 @@ function mailReplyAddr(email) {
 }
 function mailReplyToUser(id) {
   if (!id) return null;
-  try { const u = db.prepare('SELECT email FROM users WHERE id=?').get(String(id)); return mailReplyAddr(u && u.email); } catch (_) { return null; }
+  try { const u = db.prepare('SELECT email FROM users WHERE id=?').get(String(id)); return mailReplyAddr(u && u.email); } catch (_) { hatiQuiet('server:mailReplyToUser', _); return null; }
 }
 function mailReplyFor(req, share, c) {
   return mailReplyAddr(req && req.user && req.user.email)
@@ -5388,7 +5394,7 @@ function srvOnceTake(rkey) {
   db.prepare('INSERT INTO reminders (rkey,created_at) VALUES (?,?)').run(rkey, now());
   return true;
 }
-function srvOnceGiveBack(rkey) { try { db.prepare('DELETE FROM reminders WHERE rkey=?').run(rkey); } catch (_) { /* the next run asks again */ } }
+function srvOnceGiveBack(rkey) { try { db.prepare('DELETE FROM reminders WHERE rkey=?').run(rkey); } catch (_) { hatiQuiet('server:srvOnceGiveBack', _); /* the next run asks again */ } }
 
 /* ---------- session handling (httpOnly cookie) ---------- */
 const COOKIE = 'hati_session';
@@ -5471,7 +5477,7 @@ const auth = (req, res, next) => {
    started with HATI_TWO_STEP_REQUIRED=on; off, nobody is asked and the People panel draws neither the line nor the
    switch (me.twoStepRule). */
 const srvTwoStepRuleOn = () => String(process.env.HATI_TWO_STEP_REQUIRED || '').toLowerCase() === 'on';
-const srvTwoStepAll = () => { try { return !!(getSetting('appSettings') || {}).twoStepAll; } catch (_) { return false; } };
+const srvTwoStepAll = () => { try { return !!(getSetting('appSettings') || {}).twoStepAll; } catch (_) { hatiQuiet('server:srvTwoStepAll', _); return false; } };
 const srvTwoStepOwed = u => !!u && !u.totp_secret && srvTwoStepRuleOn() && (u.role === 'admin' || srvTwoStepAll());
 const passwordCurrent = (req, res, next) => {
   if (userPrefs(req.user).mustChangePassword)
@@ -5526,7 +5532,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS code_names (contract_id TEXT PRIMARY KEY, co
 db.exec(`CREATE TABLE IF NOT EXISTS code_name_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL,
   by_id TEXT, by_name TEXT, contract_id TEXT, contract_ref TEXT, what TEXT)`);
 const CN_MAX = 60;
-const cnPeople = s => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (_) { return []; } };
+const cnPeople = s => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (_) { hatiQuiet('server:cnPeople', _); return []; } };
 /* ONE READING: every confidential deal and its family — id → { code, people
    (a Set), real (the names to hide), ref, folder, status, root } */
 function cnSpellings(name) {
@@ -5602,7 +5608,7 @@ function cnRequestIds(req) {
   /* a contract named in the path: /contracts/:id, and Discover's two by-contract reads (/columns/facts/:cid,
      /columns/unusual/:cid — Deep Check R24 fresh eyes: they served a confidential deal's answers and quotes to an outsider) */
   const m = /^\/(?:contracts|columns\/(?:facts|unusual))\/([^/?#]+)/.exec(req.path || '');
-  if (m) { try { add(decodeURIComponent(m[1])); } catch (_) { add(m[1]); } }
+  if (m) { try { add(decodeURIComponent(m[1])); } catch (_) { hatiQuiet('server:cnRequestIds', _); add(m[1]); } }
   const b = req.body && typeof req.body === 'object' ? req.body : {}, q = req.query || {};
   [b.id, b.contractId, b.contract && b.contract.id, b.payload && b.payload.contract && b.payload.contract.id, q.id, q.contractId].forEach(add);
   if (Array.isArray(b.ids)) b.ids.forEach(add);
@@ -5666,7 +5672,7 @@ function apiOpenFor(method, fullPath) {
 function apiServedPath(fullPath) {
   const stack = (app._router && app._router.stack) || [];
   try { return stack.some(l => (l.route || l.name === 'router') && l.match(fullPath)); }
-  catch (_) { return true; }
+  catch (_) { hatiQuiet('server:apiServedPath', _); return true; }
 }
 function apiDenyByDefault(req, res, next) {
   const full = (req.baseUrl || '') + (req.path || '');
@@ -5710,7 +5716,7 @@ function srvMailCodeOf(id) {
   const cn = id ? cnOf(id) : null;
   if (!cn || !cn.code) return {};
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(id));
-  let c = {}; try { c = row ? (JSON.parse(row.json) || {}) : {}; } catch (_) { c = {}; }
+  let c = {}; try { c = row ? (JSON.parse(row.json) || {}) : {}; } catch (_) { hatiQuiet('server:srvMailCodeOf', _); c = {}; }
   return { code: cn.code, ref: contractRef(c) || String(id) };
 }
 /* THE NAME A LETTER TO THE OTHER SIDE CALLS THE DEAL (Deep Check R3-7, 29 Nov 2026; owner: "go with your
@@ -5730,11 +5736,11 @@ function srvTheirNameOf(id, real) {
 function mailNameDecoded(name) {
   const s = String(name == null ? '' : name);
   if (!/%[0-9a-f]{2}/i.test(s)) return s;
-  try { return decodeURIComponent(s).replace(/\s+/g, ' ').trim(); } catch (_) { return s; }
+  try { return decodeURIComponent(s).replace(/\s+/g, ' ').trim(); } catch (_) { hatiQuiet('server:mailNameDecoded', _); return s; }
 }
 function mailNamesShown(parts) {
   let rows = [];
-  try { rows = db.prepare("SELECT DISTINCT name FROM contracts WHERE name LIKE '%\\%%' ESCAPE '\\'").all(); } catch (_) { rows = []; }
+  try { rows = db.prepare("SELECT DISTINCT name FROM contracts WHERE name LIKE '%\\%%' ESCAPE '\\'").all(); } catch (_) { hatiQuiet('server:mailNamesShown', _); rows = []; }
   const pairs = rows.map(r => String(r.name || '')).filter(n => n.length >= 3)
     .map(n => [n, mailNameDecoded(n)]).filter(([a, b]) => b && a !== b).sort((x, y) => y[0].length - x[0].length);
   if (!pairs.length) return parts;
@@ -5769,7 +5775,7 @@ function cnMailMask(to, parts) {
 app.put('/api/contracts/:id/code-name', auth, editor, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) {}
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:PUT /api/contracts/:id/code-name', _);}
   if (c.parentId) return res.status(400).json({ error: 'A code name is set on the agreement itself; what is filed under it follows.' });
   const ownerId = String((c.owner && c.owner.id) || '');
   if (!(req.user.role === 'admin' || (ownerId && ownerId === String(req.user.id))))
@@ -5991,7 +5997,7 @@ function s3SignedPut(store, key, body, when = new Date()) {
   return { url: url.href, headers: { 'x-amz-content-sha256': payloadHash, 'x-amz-date': amzDate, 'content-type': 'application/gzip',
     authorization: `AWS4-HMAC-SHA256 Credential=${store.keyId}/${scope}, SignedHeaders=${signed.join(';')}, Signature=${sig}` } };
 }
-const backupFilesOnDisk = () => { try { return fs.readdirSync(BACKUP_DIR).filter(f => /^hati-[0-9TZ-]+(?:-\d+)?\.db$/.test(f)).sort(); } catch (_) { return []; } };
+const backupFilesOnDisk = () => { try { return fs.readdirSync(BACKUP_DIR).filter(f => /^hati-[0-9TZ-]+(?:-\d+)?\.db$/.test(f)).sort(); } catch (_) { hatiQuiet('server:backupFilesOnDisk', _); return []; } };
 function backupPrune() {
   const files = backupFilesOnDisk();
   const drop = files.slice(0, Math.max(0, files.length - backupKeep()));
@@ -6013,7 +6019,7 @@ async function backupNow({ reason = 'schedule', by = null } = {}) {
   try {
     fs.mkdirSync(BACKUP_DIR, { recursive: true });
     const full = path.join(BACKUP_DIR, file), part = full + '.part';
-    try { fs.unlinkSync(part); } catch (_) {}
+    try { fs.unlinkSync(part); } catch (_) { hatiQuiet('server:backupNow (1)', _);}
     db.exec(`VACUUM INTO '${part.replace(/'/g, "''")}'`);
     fs.renameSync(part, full);
     const bytes = fs.statSync(full).size;
@@ -6034,7 +6040,7 @@ async function backupNow({ reason = 'schedule', by = null } = {}) {
       const gz = await new Promise((ok, no) => zlib.gzip(fs.readFileSync(path.join(BACKUP_DIR, file)), (e, b) => e ? no(e) : ok(b)));
       const put = s3SignedPut(store, key, gz);
       const r = await fetch(put.url, { method: 'PUT', headers: put.headers, body: gz, signal: AbortSignal.timeout(10 * 60 * 1000) });
-      if (!r.ok) { const err = new Error('the store answered ' + r.status + ' ' + String(await r.text().catch(() => '')).slice(0, 200)); err.status = r.status; throw err; }
+      if (!r.ok) { const err = new Error('the store answered ' + r.status + ' ' + String(await r.text().catch((err) => { hatiQuiet('server:backupNow (2)', err); return ''; })).slice(0, 200)); err.status = r.status; throw err; }
       db.prepare("UPDATE backups SET offsite='sent', offsite_key=? WHERE id=?").run(key, row.id);
     } catch (e) {
       /* RULE 9: the store's own words stay in the server log under a reference; the list says the sentence, the
@@ -6059,7 +6065,7 @@ async function runDailyBackup() {
   catch (e) { console.error('[backup] ' + e.message); return null; }
   finally { _backupRunning = false; }
 }
-setTimeout(() => { runDailyBackup(); setInterval(runDailyBackup, BACKUP_CHECK_MS).unref?.(); }, BACKUP_FIRST_MS).unref?.();
+setTimeout(() => { Promise.resolve(runDailyBackup()).catch(err => hatiQuiet('server:load (12)', err)); setInterval(runDailyBackup, BACKUP_CHECK_MS).unref?.(); }, BACKUP_FIRST_MS).unref?.();
 app.get('/api/backups', auth, admin, (req, res) => {
   const store = backupStore();
   res.json({ backups: db.prepare('SELECT * FROM backups ORDER BY id DESC LIMIT 60').all().map(backupView),
@@ -6110,7 +6116,7 @@ const totpOk = (secret, code) => {
 /* An unused recovery code, consumed on success — single-use is the whole
    point of a recovery code, or a leaked one is a permanent second key. */
 function totpSpendRecovery(u, code) {
-  let hashes; try { hashes = JSON.parse(u.totp_recovery || '[]') || []; } catch (_) { hashes = []; }
+  let hashes; try { hashes = JSON.parse(u.totp_recovery || '[]') || []; } catch (_) { hatiQuiet('server:totpSpendRecovery', _); hashes = []; }
   const want = sha(String(code || '').trim().toUpperCase());
   const hit = hashes.find(hh => typeof hh === 'string' && hh.length === want.length && safeEq(hh, want));
   if (!hit) return false;
@@ -6205,7 +6211,7 @@ app.post('/api/me/totp/disable', auth, (req, res) => {
    DISABLE keeps: an open session alone must not mint a second key. The old
    codes stop working the moment the new ones are written; the new ones are
    shown once and only their hashes are kept. */
-const totpRecoveryLeft = u => { try { return (JSON.parse(u.totp_recovery || '[]') || []).length; } catch (_) { return 0; } };
+const totpRecoveryLeft = u => { try { return (JSON.parse(u.totp_recovery || '[]') || []).length; } catch (_) { hatiQuiet('server:totpRecoveryLeft', _); return 0; } };
 app.get('/api/me/totp', auth, (req, res) => {
   res.json({ on: !!req.user.totp_secret, recoveryLeft: req.user.totp_secret ? totpRecoveryLeft(req.user) : null });
 });
@@ -6437,7 +6443,7 @@ app.get('/api/stats', auth, (req, res) => {
      than quietly under-reporting. Read in JS for the same reason the expiry
      loop below already is: the fact lives in the record, not a column. */
   const valued = db.prepare(`SELECT id, folder, status, expiry, value, parent_id, json FROM contracts ${w}`).all(...f.args)
-    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
+    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:GET /api/stats', _);} return { r, c }; });
   /* counted once, at its value as amended (Deep Check R18): the record as the lists read it */
   const dashViews = srvValueViews(valued.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
   const dashOf = r => dashViews.get(r.id);
@@ -6490,7 +6496,7 @@ app.get('/api/analytics', auth, (req, res) => {
      the monthly letter use. A currency with no rate is left out and named in
      `fxMissing`, never silently dropped. */
   const recs0 = db.prepare(`SELECT id, folder, status, counterparty, expiry, value, parent_id, json FROM contracts ${w}`).all(...f.args)
-    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
+    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:GET /api/analytics', _);} return { r, c }; });
   /* counted once, at its value as amended (Deep Check R18) */
   const anViews = srvValueViews(recs0.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
   const recs = recs0.map(({ r, c }) => ({ r, c, home: fxCounted(anViews.get(r.id)).v }));
@@ -6586,7 +6592,7 @@ function srvListDecorate(dbRows, user) {
        the memo; transport, stripped on save like _brief. Same ONE query. */
     const lite = new Map();
     for (const r of db.prepare('SELECT contract_id, json FROM briefs WHERE contract_id IN ' + inList(pageIds.length)).all(...pageIds)) {
-      let d = null; try { const b = JSON.parse(r.json); d = b && b.data; } catch (_) {}
+      let d = null; try { const b = JSON.parse(r.json); d = b && b.data; } catch (_) { hatiQuiet('server:srvListDecorate (1)', _);}
       lite.set(String(r.contract_id), d ? briefLiteOf(d) : null);
     }
     rows.forEach(c => { const k = String(c.id); if (lite.has(k)) { c._hasBrief = true; const l = lite.get(k); if (l) c._briefLite = l; } });
@@ -6608,7 +6614,7 @@ function srvListDecorate(dbRows, user) {
   if (pageIds.length) {
     const adv = new Map();
     for (const r of db.prepare('SELECT contract_id, json FROM renewal_advice WHERE contract_id IN ' + inList(pageIds.length)).all(...pageIds)) {
-      try { const a = JSON.parse(r.json); if (a && a.data) adv.set(String(r.contract_id), a.overnight ? 'night' : 'you'); } catch (_) {}
+      try { const a = JSON.parse(r.json); if (a && a.data) adv.set(String(r.contract_id), a.overnight ? 'night' : 'you'); } catch (_) { hatiQuiet('server:srvListDecorate (2)', _);}
     }
     rows.forEach(c => { const v = adv.get(String(c.id)); if (v) c._renewalPrep = v; });
   }
@@ -6624,7 +6630,7 @@ function srvListDecorate(dbRows, user) {
   if (pageIds.length) {
     const has = new Set(db.prepare('SELECT DISTINCT contract_id FROM round_prep WHERE contract_id IN ' + inList(pageIds.length))
       .all(...pageIds).map(x => String(x.contract_id)));
-    rows.forEach(c => { if (!has.has(String(c.id))) return; try { const rp = roundPrepFor(c); if (rp) c._roundPrep = rp; } catch (_) {} });
+    rows.forEach(c => { if (!has.has(String(c.id))) return; try { const rp = roundPrepFor(c); if (rp) c._roundPrep = rp; } catch (_) { hatiQuiet('server:srvListDecorate (3)', _);} });
   }
   /* ---- AND WHAT THE WORDING SAYS (Charts That Explain, rec 7) ----
      The overnight reading of the whole book (book_readings): each key term's
@@ -6709,7 +6715,7 @@ app.get('/api/contracts/changed', auth, (req, res) => {
     const bargs = { ...args }; delete bargs.since;
     const live = [];
     for (const r of db.prepare(`SELECT json FROM contracts ${bw}`).all(bargs)) {
-      let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+      let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:GET /api/contracts/changed', _); continue; }
       if (c && srvReachWanted(c)) live.push(c);
     }
     srvReachForRows(live);
@@ -6732,7 +6738,7 @@ app.get('/api/activity', auth, (req, res) => {
   const feed = [];
   const money = canViewValues(req.user);
   for (const r of rows) {
-    let c; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:GET /api/activity', _); continue; }
     const audit = Array.isArray(c.audit) ? (money ? c.audit : auditMasked(c.audit)) : [];
     for (const a of audit.slice(-40)) {
       feed.push({ id: c.id, contractNo: c.contractNo || undefined, name: c.name, action: a.action || '', detail: a.detail || '', at: a.at || '', user: a.user || '' });
@@ -6787,7 +6793,7 @@ app.get('/api/search', auth, (req, res) => {
     try {
       const wr = whereOf("(lower(c.id) = ? OR lower(COALESCE(c.contract_no,'')) = ?)", fs.sql);
       refRows = db.prepare(`SELECT c.id, c.contract_no, c.name, c.counterparty FROM contracts c ${wr} LIMIT 5`).all(refWant, refWant, ...fs.args);
-    } catch (_) { refRows = []; }
+    } catch (_) { hatiQuiet('server:GET /api/search (1)', _); refRows = []; }
   }
   try {
     const w = whereOf('contracts_fts MATCH ?', fs.sql);
@@ -6800,7 +6806,7 @@ app.get('/api/search', auth, (req, res) => {
       const get = db.prepare('SELECT json FROM contracts WHERE id=?');
       for (const r of rows) {
         if (seen.has(r.id)) continue;
-        let c = null; try { c = JSON.parse((get.get(r.id) || {}).json || 'null'); } catch (_) { c = null; }
+        let c = null; try { c = JSON.parse((get.get(r.id) || {}).json || 'null'); } catch (_) { hatiQuiet('server:GET /api/search (2)', _); c = null; }
         if (!c || !srvTextHits(moneyFreeContractText(c, keys), alts)) seen.add(r.id);
       }
     }
@@ -6808,7 +6814,7 @@ app.get('/api/search', auth, (req, res) => {
       .concat(rows.filter(r => !seen.has(r.id)).map(r => ({ id: r.id, contractNo: r.contract_no || undefined, name: r.name, counterparty: r.counterparty, snippet: snippets ? r.snippet : '' })))
       .slice(0, limit);
     res.json({ hits, fts: true, snippets });
-  } catch (e) {
+  } catch (e) { hatiQuiet('server:GET /api/search (3)', e);
     if (refRows.length) return res.json({ hits: refRows.map(r => ({ id: r.id, contractNo: r.contract_no || undefined, name: r.name, counterparty: r.counterparty, snippet: '' })), fts: true, snippets });
     res.status(200).json({ hits: [], fts: true, error: 'search parse' });
   }
@@ -6893,7 +6899,7 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   if (b) {
     try {
       out._brief = briefSeenBy(JSON.parse(b.json), req.user);
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:GET /api/contracts/:id (1)', _);}
   }
   /* The renewal recommendation rides the same way and under the same rules
      (W2-4): transport, never the record, stripped on PUT. */
@@ -6901,14 +6907,14 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   if (ra) {
     try {
       out._renewalAdvice = adviceSeenBy(JSON.parse(ra.json), req.user);
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:GET /api/contracts/:id (2)', _);}
   }
   /* The plain-English layer rides the same way (idea 7). No masking of its own:
      the prompt forbids a reading from restating an amount, so there is no money
      section here to hide — the figure stays on the paper, where canViewValues
      already governs it. */
   const pe = db.prepare('SELECT json FROM clause_readings WHERE contract_id=?').get(req.params.id);
-  if (pe) { try { out._readings = JSON.parse(pe.json); } catch (_) {} }
+  if (pe) { try { out._readings = JSON.parse(pe.json); } catch (_) { hatiQuiet('server:GET /api/contracts/:id (3)', _);} }
   /* What the wording says, read overnight (rec 7): transport, never record.
      The quotes ride the single record only, and only to a reader with the
      money (a cap's quote names an amount). */
@@ -6916,10 +6922,10 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   if (bk) out._book = canViewValues(req.user) ? bk : bookLite(bk);
   /* Whether the other side can still answer, and their signer still sign —
      the list's own reading, fresh for the one contract (srvReach). */
-  try { out._reach = srvReach(c); } catch (_) {}
+  try { out._reach = srvReach(c); } catch (_) { hatiQuiet('server:GET /api/contracts/:id (4)', _);}
   /* Copilot's prepared answers to their open asks — transport, never the
      record, never to the other side (runRoundPrep). */
-  try { const rp = roundPrepFor(c); if (rp) out._roundPrep = rp; } catch (_) {}
+  try { const rp = roundPrepFor(c); if (rp) out._roundPrep = rp; } catch (_) { hatiQuiet('server:GET /api/contracts/:id (5)', _);}
   res.json(out);
 });
 
@@ -6953,7 +6959,7 @@ app.get('/api/contracts/:id/state', auth, (req, res) => {
      never learned of one. `prepAt` is the newest answer's time — a stamp, not
      the answers; the page fetches the record only when it moves. */
   let prepAt = null;
-  try { prepAt = (db.prepare("SELECT MAX(COALESCE(json_extract(json,'$.at'), created_at)) AS t FROM round_prep WHERE contract_id=?").get(String(req.params.id)) || {}).t || null; } catch (_) { prepAt = null; }
+  try { prepAt = (db.prepare("SELECT MAX(COALESCE(json_extract(json,'$.at'), created_at)) AS t FROM round_prep WHERE contract_id=?").get(String(req.params.id)) || {}).t || null; } catch (_) { hatiQuiet('server:GET /api/contracts/:id/state', _); prepAt = null; }
   res.json({ version: r.version, updatedAt: r.updated_at || null, locks: srvLocksLive(r.json), prepAt });
 });
 
@@ -6986,7 +6992,7 @@ const srvLockAlive = l => !!(l && l.at && (Date.now() - Date.parse(l.at)) < SRV_
    damaged record: a contract whose json will not parse has no locks, which is
    the safe answer — a lock that cannot be read is a clause nobody is holding. */
 function srvLocksLive(json) {
-  let c = {}; try { c = JSON.parse(json) || {}; } catch (_) { return {}; }
+  let c = {}; try { c = JSON.parse(json) || {}; } catch (_) { hatiQuiet('server:srvLocksLive', _); return {}; }
   const out = {};
   Object.keys(c.locks || {}).forEach(k => { if (srvLockAlive(c.locks[k])) out[k] = c.locks[k]; });
   return out;
@@ -7000,7 +7006,7 @@ app.post('/api/contracts/:id/lock', auth, editor, (req, res) => {
   if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(clauseId)) return res.status(400).json({ error: 'That is not a clause of this contract.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/lock', _); return res.status(409).json({ error: 'Contract not readable' }); }
   /* A SEALED RECORD TAKES NO COURTESY WRITE — aiNoteRead's own lesson, one
      field along, and the browser refuses the editor on an executed contract
      anyway. Answering with the live map rather than an error keeps the reading
@@ -7146,7 +7152,7 @@ const srvHereOthers = (map, meId) => Object.keys(map || {})
   .sort((a, b) => String(a.at).localeCompare(String(b.at)));
 /* WHO A DUTY'S REMINDER WENT TO (owner, 21 Nov 2026): written where the reminder is sent, read by the side panel's timeline */
 function obRemindLog(cid, okey, kind, name, side){
-  try { db.prepare('INSERT INTO ob_reminds (cid,okey,kind,to_name,side,at) VALUES (?,?,?,?,?,?)').run(String(cid), String(okey), String(kind), String(name || '').slice(0, 120), side || 'ours', now()); } catch (_) {}
+  try { db.prepare('INSERT INTO ob_reminds (cid,okey,kind,to_name,side,at) VALUES (?,?,?,?,?,?)').run(String(cid), String(okey), String(kind), String(name || '').slice(0, 120), side || 'ours', now()); } catch (_) { hatiQuiet('server:obRemindLog', _);}
 }
 app.get('/api/contracts/:id/ob-reminders', auth, (req, res) => {
   const row = db.prepare('SELECT folder FROM contracts WHERE id=?').get(req.params.id);
@@ -7158,7 +7164,7 @@ app.get('/api/contracts/:id/ob-reminders', auth, (req, res) => {
 app.post('/api/contracts/:id/here', auth, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/here', _); return res.status(409).json({ error: 'Contract not readable' }); }
   const me = { id: req.user.id, name: req.user.name || '' };
   const live = srvHereLiveMap(c);
   if (isExecutedRow(c)) return res.json({ here: srvHereOthers(live, me.id) });
@@ -7282,7 +7288,7 @@ app.post('/api/contracts/:id/here', auth, (req, res) => {
 app.post('/api/contracts/:id/arrival', auth, editor, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/arrival', _); return res.status(409).json({ error: 'Contract not readable' }); }
   if (!c.arrivalOwed || isExecutedRow(c)) return res.json({ claimed: false });
   const next = { ...c }; delete next.arrivalOwed;
   db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(next), req.params.id);
@@ -7309,7 +7315,7 @@ app.post('/api/contracts/:id/points/:key/review', auth, editor, (req, res) => {
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
   const key = String(req.params.key || '');
   if (!PT_REVIEW_KEY_RE.test(key)) return res.status(400).json({ error: 'That point could not be found.' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/points/:key/review', _); return res.status(409).json({ error: 'Contract not readable' }); }
   const b = req.body || {}, undo = b.undo === true;
   const title = String(b.title == null ? '' : b.title).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160) || 'a point';
   const map = (c.pointReviews && typeof c.pointReviews === 'object' && !Array.isArray(c.pointReviews)) ? { ...c.pointReviews } : {};
@@ -7367,14 +7373,14 @@ function srvDutyAnswer(c, key, side, answer, who, o) {
 app.get('/api/contracts/:id/duties', auth, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:GET /api/contracts/:id/duties', _); return res.status(409).json({ error: 'Contract not readable' }); }
   res.json({ dutyTicks: c.dutyTicks || {} });
 });
 app.post('/api/contracts/:id/duties', auth, editor, (req, res) => {
   if (!srvMayAct(req.user)) return res.status(403).json({ error: 'You can read this contract but not answer for your side. Ask an editor or an admin.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/duties', _); return res.status(409).json({ error: 'Contract not readable' }); }
   const b = req.body || {}, key = String(b.key || ''), answer = String(b.answer || '');
   if (!DUTY_KEY_RE.test(key) || !['yes', 'no', 'clear'].includes(answer)) return res.status(400).json({ error: 'That answer could not be read.' });
   const r = srvDutyAnswer(c, key, 'ours', answer, req.user.name || '');
@@ -7388,7 +7394,7 @@ app.post('/api/contracts/:id/rule-remind', auth, editor, async (req, res) => {
   if (!srvMayAct(req.user)) return res.status(403).json({ error: 'You can read this contract but not remind anybody on it. Ask an editor or an admin.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/rule-remind (1)', _); return res.status(409).json({ error: 'Contract not readable' }); }
   if (!c.id) c.id = req.params.id;
   const told0 = Object.assign({}, c, { folder: row.folder });
   const step = ruleStepDueOf(c);
@@ -7418,7 +7424,7 @@ app.post('/api/contracts/:id/rule-remind', auth, editor, async (req, res) => {
   const rec = { ruleId: String(step.ruleId), step: String(rule.name || ''), at: now(), by: { id: String(req.user.id || ''), name: String(req.user.name || '') }, to: names.slice(0, 10), outbox: !rep.emailSent };
   const line = { at: rec.at, user: req.user.name || '', action: 'Reminded', detail: `Reminded ${names.join(', ') || rule.name} of the approval step "${rule.name || ''}"${rep.emailSent ? '' : ' (the email waits in the outbox)'}` };
   const fresh = db.prepare('SELECT json FROM contracts WHERE id=?').get(req.params.id);
-  let cur = c; try { cur = fresh ? JSON.parse(fresh.json) || c : c; } catch (_) { cur = c; }
+  let cur = c; try { cur = fresh ? JSON.parse(fresh.json) || c : c; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/rule-remind (2)', _); cur = c; }
   const list = (Array.isArray(cur.ruleReminds) ? cur.ruleReminds : []).concat([rec]).slice(-RULE_REMIND_MAX);
   const next = { ...cur, ruleReminds: list, audit: (Array.isArray(cur.audit) ? cur.audit : []).concat([line]) };
   db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(next), req.params.id);
@@ -7715,9 +7721,9 @@ function srvRaiserOf(c) {
    not — the one place a signature of theirs comes from. */
 function srvTheirSignAnswers(contractId) {
   const out = [];
-  const take = raw => { try { const r = JSON.parse(raw); if (r && r.action === 'sign') out.push(r); } catch (_) {} };
-  try { for (const r of db.prepare('SELECT response FROM shares WHERE contract_id=? AND response IS NOT NULL').all(String(contractId))) take(r.response); } catch (_) {}
-  try { for (const r of db.prepare('SELECT sr.response FROM share_responses sr JOIN shares s ON s.token=sr.token WHERE s.contract_id=?').all(String(contractId))) take(r.response); } catch (_) {}
+  const take = raw => { try { const r = JSON.parse(raw); if (r && r.action === 'sign') out.push(r); } catch (_) { hatiQuiet('server:take', _);} };
+  try { for (const r of db.prepare('SELECT response FROM shares WHERE contract_id=? AND response IS NOT NULL').all(String(contractId))) take(r.response); } catch (_) { hatiQuiet('server:srvTheirSignAnswers (1)', _);}
+  try { for (const r of db.prepare('SELECT sr.response FROM share_responses sr JOIN shares s ON s.token=sr.token WHERE s.contract_id=?').all(String(contractId))) take(r.response); } catch (_) { hatiQuiet('server:srvTheirSignAnswers (2)', _);}
   return out;
 }
 const srvSigIsTheirs = x => !!x && (x.party === 'counterparty' || x.party === 'external');
@@ -7756,7 +7762,7 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
   delete c._book;            // what the wording says, read overnight: its own table (runBookReading)
 
   let prev = null;
-  if (existing) { try { prev = JSON.parse(existing.json); } catch (_) { prev = null; } }
+  if (existing) { try { prev = JSON.parse(existing.json); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (1)', _); prev = null; } }
 
   /* ---- A STATUS THE PRODUCT KNOWS (R5-11) ---- asked when the save MOVES it */
   if ((!prev || String(prev.status || '') !== String(c.status || '')) && (prev || (c.status != null && c.status !== '')) && !CONTRACT_STATUSES.includes(String(c.status)))
@@ -7834,7 +7840,7 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
       const raiser = srvRaiserOf(prev);
       const self = no.id ? String(no.id) === String(req.user.id) : String(no.name || '') === String(req.user.name || '');
       /* the raiser by name, and an id that is theirs (fresh eyes: the raiser's name with one's own id) */
-      const idName = no.id ? ((() => { try { return (db.prepare('SELECT name FROM users WHERE id=?').get(String(no.id)) || {}).name; } catch (_) { return null; } })() || '') : null;
+      const idName = no.id ? ((() => { try { return (db.prepare('SELECT name FROM users WHERE id=?').get(String(no.id)) || {}).name; } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (2)', _); return null; } })() || '') : null;
       const isRaiser = !!raiser && String(no.name || '') === raiser && (idName === null || idName === raiser);
       if (!(isRaiser || (self && !raiser && prev.status !== 'Declined')))
         return res.status(403).json({ ownerMove: true,
@@ -7895,9 +7901,9 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
         /* only asks that WENT to them (fresh eyes): a draft still on our desk is nothing they could answer */
         const sentIds = new Set();
         try { for (const r of db.prepare('SELECT payload FROM shares WHERE contract_id=?').all(String(req.params.id))) {
-          let pl = null; try { pl = JSON.parse(r.payload); } catch (_) { pl = null; }
+          let pl = null; try { pl = JSON.parse(r.payload); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (3)', _); pl = null; }
           for (const x of ((pl && pl.contract && Array.isArray(pl.contract.changes)) ? pl.contract.changes : [])) if (x && x.id != null) sentIds.add(String(x.id));
-        } } catch (_) {}
+        } } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (4)', _);}
         const waiting = prev ? srvDsLive(prev).filter(x => x && x.status === 'pending' && x.authorSide === 'owner' && sentIds.has(String(x.id))).length : 0;
         if (waiting) return res.status(409).json({ openPoints: waiting,
           error: `${waiting === 1 ? 'One of our asks is' : waiting + ' of our asks are'} still waiting on their answer, so their signature cannot be entered over it. Settle the negotiation first.` });
@@ -8531,7 +8537,7 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
       const p = db.prepare('SELECT id, json, folder FROM contracts WHERE id=?').get(String(to));
       if (!p || !inScope(scope, p.folder))
         return res.status(404).json({ error: `${to} does not exist, or is not one you can see.` });
-      let pj = null; try { pj = JSON.parse(p.json); } catch (_) { pj = null; }
+      let pj = null; try { pj = JSON.parse(p.json); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (5)', _); pj = null; }
       /* A HELD AGREEMENT TAKES NOTHING NEW UNDER IT (Deep Check R18 fresh eyes, 30 Nov 2026): the hold freezes its
          wording, negotiation and signing, and a signed amendment filed under it changes the deal as surely — the
          page's amendmentShutWhy says so on every Amend door; this is the same refusal for a save that skips the page. */
@@ -9158,7 +9164,7 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
         if (!open && rule) askRuleFor(tmp, due.ruleId, { approver: rule.approver, keepStep: true, at: now(), stamp: srvApprovalStamp(c) });
         list.splice(0, list.length, ...tmp.asks);
       }
-    } catch (_) { /* the save is the thing that matters */ }
+    } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (6)', _); /* the save is the thing that matters */ }
     if (list.length || Array.isArray(prev && prev.asks)) c.asks = list; else delete c.asks;
   }
 
@@ -9293,30 +9299,30 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
       return nx ? String(nx.id) : '';
     };
     const chainCleared = !!prev && srvApprovalChainOpenOf(prev).length > 0 && !srvApprovalChainOpenOf(c, prev).length;
-    if (turnOf(c) && turnOf(prev) !== turnOf(c)) notifyInternalSignerTurn(req, c.id);
+    if (turnOf(c) && turnOf(prev) !== turnOf(c)) Promise.resolve(notifyInternalSignerTurn(req, c.id)).catch(err => hatiQuiet('server:PUT /api/contracts/:id (7)', err));
     /* ...and when this save GAVE the approval signing was waiting on, the turn
        that notice was holding is announced now (23 Sep 2026). */
-    else if (prev && srvSignApprovalRefusal(prev) && !srvSignApprovalRefusal(c)) notifyInternalSignerTurn(req, c.id);
+    else if (prev && srvSignApprovalRefusal(prev) && !srvSignApprovalRefusal(c)) Promise.resolve(notifyInternalSignerTurn(req, c.id)).catch(err => hatiQuiet('server:PUT /api/contracts/:id (8)', err));
     /* ...and the same when this save CLEARED THE LAST APPROVAL RULE STEP
        (4 Oct 2026, the process review): the internal signer whose notice
        notifyInternalSignerTurn held back for it is told now, and so is the
        contract's owner. Before this nobody was told at all. */
-    else if (chainCleared) notifyInternalSignerTurn(req, c.id);
-    if (chainCleared) ruleChainClearedTell(req, c, req.params.id);
+    else if (chainCleared) Promise.resolve(notifyInternalSignerTurn(req, c.id)).catch(err => hatiQuiet('server:PUT /api/contracts/:id (9)', err));
+    if (chainCleared) Promise.resolve(ruleChainClearedTell(req, c, req.params.id)).catch(err => hatiQuiet('server:PUT /api/contracts/:id (10)', err));
     /* A REFUSED RULE STEP REACHES THE OWNER (B5, 8 Oct 2026): only the
        Signing tab said so before — no mail, no bell, no checklist. Asked as a
        difference: a step this save moved to rejected. */
     if (prev) {
       const was = new Map((Array.isArray(prev.approvalChain) ? prev.approvalChain : []).filter(Boolean).map(s => [String(s.ruleId), s.status]));
       for (const s of (Array.isArray(c.approvalChain) ? c.approvalChain : []))
-        if (s && s.status === 'rejected' && was.get(String(s.ruleId)) !== 'rejected') ruleStepRefusedTell(req, c, s);
+        if (s && s.status === 'rejected' && was.get(String(s.ruleId)) !== 'rejected') Promise.resolve(ruleStepRefusedTell(req, c, s)).catch(err => hatiQuiet('server:PUT /api/contracts/:id (11)', err));
     }
     /* A RULE STEP THAT HAS BECOME SOMEBODY'S TO DECIDE is mailed to them —
        the named-yes rule, now the rule steps' too. See ruleStepDue. */
     const due = prev ? ruleStepDue(prev, c) : null;
-    if (due) ruleStepTell(req, c, due, 'due');
+    if (due) Promise.resolve(ruleStepTell(req, c, due, 'due')).catch(err => hatiQuiet('server:PUT /api/contracts/:id (12)', err));
     looksDone.forEach(a => lookTell(req, c, a, 'done'));
-  } catch (_) { /* the save is the thing that matters */ }
+  } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (13)', _); /* the save is the thing that matters */ }
   /* The save may have moved who is on the route, so the server's reading of
      the approvals it needs rides back with the answer — read with the whole
      roster, which a browser that is not an admin does not have. */
@@ -9329,20 +9335,20 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
       .filter(x => x && x.authorSide === 'counterparty' && x.status === 'pending').map(x => String(x.id)));
     if ((Array.isArray(c.changes) ? c.changes : []).some(x => x && x.authorSide === 'counterparty'
         && x.status === 'pending' && !x.withdrawn && !hadAsk.has(String(x.id)))) roundPrepKick(c.id);
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (14)', _);}
   /* …and a save that DECIDED an ask Jambo had answered says what became of
      his answer (agentRoundSettle): the house's points read it. */
-  try { agentRecordSettle(prev, c, { id: req.user.id, name: req.user.name || req.user.email }); } catch (_) {}
+  try { agentRecordSettle(prev, c, { id: req.user.id, name: req.user.name || req.user.email }); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (15)', _);}
   /* …and every answer this save gave for someone away is the server's own record (piece 9) */
-  try { awayAnswersRecord(prev, c); } catch (_) {}
+  try { awayAnswersRecord(prev, c); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (16)', _);}
   /* A REQUEST DRAFTED AS THIS CONTRACT IS DONE once the contract leaves Drafting. */
-  try { srvIntakeCloseOn(prev, c, req); } catch (_) {}
-  if (sealedNow) srvSendExecutedCopies(c.id, srvAppUrl(req));
+  try { srvIntakeCloseOn(prev, c, req); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (17)', _);}
+  if (sealedNow) Promise.resolve(srvSendExecutedCopies(c.id, srvAppUrl(req))).catch(err => hatiQuiet('server:PUT /api/contracts/:id (18)', err));
   /* LIVE NOTES B: every save pings our side in scope (never a link: our record is read by our side) — 'record' when the
      notes moved, else 'save', so a tab holding this contract takes the new version before its own next save (two people
      in one conversation write seen marks and replies to the same record; without it the second save met a conflict) */
   try { livePing(c.id, 'internal', liveNotesSig(prev, false) !== liveNotesSig(c, false) ? 'record' : 'save');
-    if (liveNotesSig(prev, true) !== liveNotesSig(c, true)) livePing(c.id, 'ours', 'record'); } catch (_) {}
+    if (liveNotesSig(prev, true) !== liveNotesSig(c, true)) livePing(c.id, 'ours', 'record'); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (19)', _);}
   res.json({ ok: true, version: next, signNeeds, ...((sealedNow || filedOutside) ? { sealed: true } : {}),
     /* The one ask record as stored — the browser takes it as given
        (asksTakeServer); money in a stamp masked for whoever may not see it. */
@@ -9366,7 +9372,7 @@ function logActivation(event, contractId, actor) {
   try {
     db.prepare('INSERT INTO activation (event,contract_id,actor,at) VALUES (?,?,?,?)')
       .run(event, contractId || null, actor || null, now());
-  } catch (_) { /* metrics must never break the write they observe */ }
+  } catch (_) { hatiQuiet('server:logActivation', _); /* metrics must never break the write they observe */ }
 }
 /* The pilot's north star, answerable before customers arrive: did this
    workspace send its first contract within seven days of being created?
@@ -9437,7 +9443,7 @@ function forgetContractRecords(id){
 app.delete('/api/contracts/:id', auth, editor, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = null; try { c = JSON.parse(row.json); } catch (_) {}
+  let c = null; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:DELETE /api/contracts/:id', _);}
   /* NOTHING ON LEGAL HOLD IS DELETED (piece 10) */
   if (c && c.hold && c.hold.at)
     return res.status(409).json({ legalHold: true, error: `${contractRef(c)} is on legal hold, so it cannot be deleted until the hold is released.` });
@@ -9928,8 +9934,8 @@ app.post('/api/board/feedback', auth, (req, res) => {
       req.user.id, req.user.name || '', now(), day);
   res.json({ ok: true, id });
 });
-const bfRow = r => ({ id: r.id, kind: r.kind, q: r.q || '', after: r.after || '', recipe: (() => { try { return r.recipe ? JSON.parse(r.recipe) : null; } catch (_) { return null; } })(),
-  said: r.said || '', changed: (() => { try { return r.changed ? JSON.parse(r.changed) : null; } catch (_) { return null; } })(), by: r.by_name || '', at: r.at, state: r.state });
+const bfRow = r => ({ id: r.id, kind: r.kind, q: r.q || '', after: r.after || '', recipe: (() => { try { return r.recipe ? JSON.parse(r.recipe) : null; } catch (_) { hatiQuiet('server:bfRow (1)', _); return null; } })(),
+  said: r.said || '', changed: (() => { try { return r.changed ? JSON.parse(r.changed) : null; } catch (_) { hatiQuiet('server:bfRow (2)', _); return null; } })(), by: r.by_name || '', at: r.at, state: r.state });
 app.get('/api/board/feedback', auth, admin, (req, res) => {
   const kind = BOARD_FEEDBACK_KINDS.includes(req.query.kind) ? req.query.kind : null;
   const rows = kind ? db.prepare('SELECT * FROM board_feedback WHERE kind=? ORDER BY at DESC LIMIT 200').all(kind)
@@ -10200,7 +10206,7 @@ app.post('/api/demo/clear', auth, admin, (req, res) => {
   const rows = db.prepare('SELECT id, json FROM contracts').all();
   const doomed = [];
   for (const r of rows) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:POST /api/demo/clear', _); continue; }
     if (c && c.seeded === true) doomed.push({ id: r.id, fileIds: contractFileIds(c) });
   }
   /* a file a kept contract holds too stays (Deep Check R20-3) */
@@ -10529,7 +10535,7 @@ function brainGitInfo(){
       { cwd: path.join(__dirname, '..'), timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
     const [commit, committedAt, ...subject] = out.split('\t');
     return commit ? { commit, committedAt: committedAt || '', subject: subject.join('\t').slice(0, 200) } : null;
-  } catch (_) { return null; }   // a deploy without git history still reads the code; it just cannot name the commit
+  } catch (_) { hatiQuiet('server:brainGitInfo', _); return null; }   // a deploy without git history still reads the code; it just cannot name the commit
 }
 function brainCodeFiles(){
   const root = path.join(__dirname, '..');
@@ -10632,13 +10638,13 @@ let _brainStack = null;
 function brainStackRead(codeLines){
   if (_brainStack) return _brainStack;
   const root = path.join(__dirname, '..');
-  const txt = rel => { try { return fs.readFileSync(path.join(root, rel), 'utf8'); } catch (_) { return null; } };
-  const count = (rel, re) => { try { return fs.readdirSync(path.join(root, rel)).filter(n => re.test(n)).length; } catch (_) { return null; } };
+  const txt = rel => { try { return fs.readFileSync(path.join(root, rel), 'utf8'); } catch (_) { hatiQuiet('server:txt', _); return null; } };
+  const count = (rel, re) => { try { return fs.readdirSync(path.join(root, rel)).filter(n => re.test(n)).length; } catch (_) { hatiQuiet('server:count', _); return null; } };
   const lineCount = rel => { const t = txt(rel); return t == null ? 0 : t.split('\n').length; };
   const srv = txt('server/server.js') || '';
   const tables = new Set([...srv.matchAll(/CREATE TABLE IF NOT EXISTS\s+([A-Za-z_][\w]*)/g)].map(m => m[1])).size;
   const routes = (srv.match(/\bapp\.(get|post|put|patch|delete)\(/g) || []).length;
-  let pkg = null; try { pkg = JSON.parse(txt('package.json') || 'null'); } catch (_) { pkg = null; }
+  let pkg = null; try { pkg = JSON.parse(txt('package.json') || 'null'); } catch (_) { hatiQuiet('server:brainStackRead', _); pkg = null; }
   const ry = txt('render.yaml');
   const yv = k => { const m = ry && ry.match(new RegExp('^\\s*' + k + ':\\s*([^\\s#]+)', 'm')); return m ? m[1].replace(/^["']|["']$/g, '') : null; };
   /* the .js lines were counted by the brain's reader while it had the files
@@ -12457,7 +12463,7 @@ const NOTES_AI_MSGS_MAX = 60, NOTES_AI_MSG_CHARS = 1200;
 function srvNotesConversation(cid, room, root) {
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(cid);
   if (!row) return null;
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return null; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:srvNotesConversation', _); return null; }
   const sc = srvMsgScope(cid, null);
   const key = String(root || '');
   const inConv = (id, replyTo) => String(id || '') === key || String(replyTo || '') === key;
@@ -12538,7 +12544,7 @@ app.post('/api/ai/request', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(cid);
-  let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { hatiQuiet('server:POST /api/ai/request', _); c = {}; }
   const all = Array.isArray(b.items) ? b.items : [];
   const items = all.slice(0, REQ_ITEMS_MAX).map(x => ({ what: clean(x && x.what).slice(0, REQ_ITEM_CHARS), where: clean(x && x.where).slice(0, REQ_ITEM_CHARS) })).filter(x => x.what);
   const them = String(c.counterparty || '').trim();
@@ -12645,7 +12651,7 @@ app.post('/api/ai/check', auth, editor, rlAiDeep, aiFeature('check'), aiBudgetGu
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(cid);
-  let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { hatiQuiet('server:POST /api/ai/check', _); c = {}; }
   const seen = canViewValues(req.user) ? c : maskContractValues(c, moneyFieldKeys());
   const full = String(contractFullBody(seen) || '');
   const ccut = full.length > CHECK_TEXT_MAX, ctext = full.slice(0, CHECK_TEXT_MAX);
@@ -13060,7 +13066,7 @@ function srvReadSigOf(c) {
 }
 function srvContractJson(cid) {
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(cid));
-  try { return row ? JSON.parse(row.json) : null; } catch (_) { return null; }
+  try { return row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:srvContractJson', _); return null; }
 }
 const srvReadSigned = c => !!(c && (c.status === 'Signed' || c.hash || (c.execution && c.execution.at)));
 /* may a person send without a read: Jambo cannot read now (no key, the ceiling), or its last read of this one failed */
@@ -13068,8 +13074,8 @@ function srvReadSkipOk(cid) {
   if (!aiKey()) return true;
   /* a paper with too little wording for a read (under 200 characters, the read's own floor) can never be read, so it may
      go with a reason (fresh-eyes check, 3 Dec 2026: the browser offered it; this refused it, "Jambo can read this now") */
-  try { const c = srvContractJson(cid); if (c && srvReadParas(c).join(' ').replace(/\s+/g, ' ').trim().length < 200) return true; } catch (_) { /* read on */ }
-  try { if (aiCeilingNow()) return true; } catch (_) { /* read on */ }
+  try { const c = srvContractJson(cid); if (c && srvReadParas(c).join(' ').replace(/\s+/g, ' ').trim().length < 200) return true; } catch (_) { hatiQuiet('server:srvReadSkipOk (1)', _); /* read on */ }
+  try { if (aiCeilingNow()) return true; } catch (_) { hatiQuiet('server:srvReadSkipOk (2)', _); /* read on */ }
   const r = db.prepare('SELECT * FROM contract_reads WHERE cid=?').get(String(cid));
   return !!(r && r.tried_at && (!r.at || String(r.tried_at) > String(r.at)));
 }
@@ -13081,7 +13087,7 @@ function srvReadState(cid, o) {
   const S = srvReadSigOf(c);
   const r = db.prepare('SELECT * FROM contract_reads WHERE cid=?').get(String(cid));
   if (r && r.sig === S.sig) return { state: r.kind === 'skip' ? 'skipped' : 'read', gate: true, at: r.at };
-  let had = []; try { had = r ? JSON.parse(r.paras || '[]') : []; } catch (_) { had = []; }
+  let had = []; try { had = r ? JSON.parse(r.paras || '[]') : []; } catch (_) { hatiQuiet('server:srvReadState', _); had = []; }
   const known = new Set(had);
   const changed = r ? S.paras.filter((p, i) => !known.has(S.marks[i])) : [];
   return { state: r && r.sig ? 'stale' : 'none', gate: true, changed, fillsChanged: !!(r && r.sig) && !changed.length, canSkip: srvReadSkipOk(cid) };
@@ -13184,7 +13190,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
      no model) is named, so the read cannot pass it by — weighed from our side like every other point */
   let priceFact = '';
   try { const PR = require('../js/pricerise.js').priceRiseRead({ text: String(text || ''), fields: {}, metadata: {} });
-    if (PR) priceFact = `\n\nHaTi READ THIS OFF THE PAPER (no guessing; include it as a point and weigh it from ${mine}): ${PR.sec ? '§' + PR.sec + ' ' : ''}"${PR.quote}" — ${PR.kind === 'notice' ? `a price rise one side may make on ${PR.noticeDays || 'short'} days' notice, with no cap or figure` : PR.kind === 'pct' ? `a price rise of ${PR.pct}%` : 'a price rise in line with an index'}.`; } catch (_) { priceFact = ''; }
+    if (PR) priceFact = `\n\nHaTi READ THIS OFF THE PAPER (no guessing; include it as a point and weigh it from ${mine}): ${PR.sec ? '§' + PR.sec + ' ' : ''}"${PR.quote}" — ${PR.kind === 'notice' ? `a price rise one side may make on ${PR.noticeDays || 'short'} days' notice, with no cap or figure` : PR.kind === 'pct' ? `a price rise of ${PR.pct}%` : 'a price rise in line with an index'}.`; } catch (_) { hatiQuiet('server:POST /api/ai/breakdown', _); priceFact = ''; }
   const prompt = `Read this whole contract from ${mine} and cut it into at most ten sections — groups of clauses that do one job (price, payment, term and exit, service levels, data, liability, law and general…). Every clause and schedule must sit in exactly one section; list each one's clause numbers. Say whether each section NEEDS the reader, is WORTH A LOOK, or is FINE. Then, as ONE company view (the legal risk and the money together, never split by department), list the points that matter most, worst first: where this wording leaves us exposed or hands the other side an edge, and anything a careful company would expect that is MISSING. Where a NUMBERED CLAUSE IS IN THE CONTRACT BUT LEFT EMPTY, give its number in clause and set blank — it is not a missing point. For each point give only its title, one line on what is at stake, its section and the key words verbatim — keep it short; the detail is asked for separately. Do not invent facts or numbers the text does not state.\n\n${side === 'theirs' ? '' : readRoleSays(role)}${plan.length ? `\n\nTHE READER ASKED this read to look for the following, numbered. For EACH one the contract speaks to, add a point that answers it and set plan to its number (it may also be one of the points above); where the contract says nothing about it, add a missing point with that plan number. Never answer one from outside the text.\n${plan.map((t, i) => (i + 1) + '. ' + t).join('\n')}\n\n${AI_GOVERNANCE_RULE}` : ''} Return via break_down.\n\n${stakesWriteRule(req)}${priceFact}\n\nCONTRACT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 6000, tools: [tool], tool_choice: { type: 'tool', name: 'break_down' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'breakdown', who: aiWho(req) });
@@ -13478,7 +13484,7 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(String(id));
   // out of scope reads exactly like "does not exist", as on every contract route
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) {}
+  let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/ai/brief (1)', _);}
   /* ONE BRIEF A CONTRACT, ONE FINGERPRINT (fresh eyes on Deep Check R4-1): the cache is keyed on the whole record's
      text whoever presses; a presser without money rights has the model read the record with its money taken out, so
      the two readers no longer overwrite each other's brief */
@@ -13497,7 +13503,7 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
     try {
       const b = JSON.parse(prev.json);
       if (b.inputHash === inputHash) return res.json({ brief: briefSeenBy(b, req.user), cached: true });
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:POST /api/ai/brief (2)', _);}
   }
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
@@ -13645,13 +13651,13 @@ function colMayUnkeep(req, r) {
 /* Does a kept answer state a figure the money-free text it would be read from does not hold? (its words or its quote
    carry an amount, and the quote is not in that text) */
 function colAnswerOwesMoney(r, sent) {
-  let a = {}; try { a = JSON.parse(r.json) || {}; } catch (_) { return false; }
+  let a = {}; try { a = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:colAnswerOwesMoney', _); return false; }
   const said = [a.answer, a.quote].filter(x => typeof x === 'string' && x).join(' ');
   if (!said || historyLineMoneyless(said) === said.trim() && !/\d{5,}/.test(said)) return false;
   return !(typeof a.quote === 'string' && a.quote.length >= 12 && String(sent || '').includes(a.quote));
 }
 function colAnswerOut(r) {
-  let a = {}; try { a = JSON.parse(r.json) || {}; } catch (_) {}
+  let a = {}; try { a = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:colAnswerOut', _);}
   return { ...a, checked: r.checked_at ? { by: r.checked_name || '', id: r.checked_by || '', at: r.checked_at } : null };
 }
 /* THE WORDING AN ANSWER IS READ FROM, as the brief reads it: the stored body
@@ -13679,8 +13685,8 @@ function colContract(req, id) {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(String(id));
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return null;
   /* a confidential deal this reader is outside of reads as not found here too (Deep Check R24 fresh eyes) */
-  try { if (cnOutsideFor(req.user).has(String(id))) return null; } catch (_) {}
-  try { return JSON.parse(row.json) || {}; } catch (_) { return null; }
+  try { if (cnOutsideFor(req.user).has(String(id))) return null; } catch (_) { hatiQuiet('server:colContract (1)', _);}
+  try { return JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:colContract (2)', _); return null; }
 }
 const colIds = v => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && x).map(String))];
 
@@ -13697,7 +13703,7 @@ const COLUMN_PACK_DD = { id: 'pk_due_diligence', name: 'Due diligence', question
 db.prepare('INSERT OR IGNORE INTO column_packs (id,name,questions,builtin,created_by,created_at) VALUES (?,?,?,1,NULL,?)')
   .run(COLUMN_PACK_DD.id, COLUMN_PACK_DD.name, JSON.stringify(COLUMN_PACK_DD.questions), now());
 function colPackOut(r) {
-  let qs = []; try { qs = JSON.parse(r.questions) || []; } catch (_) { qs = []; }
+  let qs = []; try { qs = JSON.parse(r.questions) || []; } catch (_) { hatiQuiet('server:colPackOut', _); qs = []; }
   return { id: r.id, name: r.name, questions: qs, builtin: !!r.builtin, by: r.created_by || '', byName: r.created_by_name || '', at: r.created_at || '' };
 }
 /* BUILD A PACK (owner, 15 Nov 2026: "you curate your bundle of due diligence questions coming from your standards …
@@ -13781,7 +13787,7 @@ app.get('/api/columns/summary', auth, (req, res) => {
     let read = 0, found = 0, risk = 0, last = '';
     for (const r of db.prepare('SELECT contract_id, json, created_at FROM column_answers WHERE ask_id=?').all(a.id)) {
       if (!folders.has(r.contract_id) || !inScope(scope, folders.get(r.contract_id))) continue;
-      let x = {}; try { x = JSON.parse(r.json) || {}; } catch (_) { x = {}; }
+      let x = {}; try { x = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:GET /api/columns/summary', _); x = {}; }
       if (x.noWording) continue;
       read++; if (x.found) found++;
       if (x.found && (x.verdict === 'out' || ((!x.verdict || x.verdict === 'norule') && x.tone === 'concern'))) risk++;
@@ -14096,7 +14102,7 @@ app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudget
   /* STOP MEANS STOP (the owner, 28 Oct 2026: "when it is running and I press stop it does not work"): a reader
      who presses Stop or goes away ends the stream and NO FURTHER read is started. The few already with Jambo
      finish here and are kept per wording — paid for once, free on Carry on — rather than cancelled half-spent */
-  const send = (event, data) => { if (!stream) return; try { res.write(`event: ${event}\ndata: ${JSON.stringify(cnStreamMasked(req, data))}\n\n`); } catch (_) {} };
+  const send = (event, data) => { if (!stream) return; try { res.write(`event: ${event}\ndata: ${JSON.stringify(cnStreamMasked(req, data))}\n\n`); } catch (_) { hatiQuiet('server:send (1)', _);} };
   const answersOf = id => Object.fromEntries(asks.filter(a => byAsk[a.id][id]).map(a => [a.id, byAsk[a.id][id]]));
   if (stream) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
@@ -14115,7 +14121,7 @@ app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudget
     const k = [t.id, t.hash, t.asks.map(a => a.id).join(',')].join('|');
     const already = COLUMN_INFLIGHT.get(k);
     if (already) {
-      await already.catch(() => {});
+      await already.catch((err) => { hatiQuiet('server:readOne', err);});
       for (const a of t.asks) {
         const prev = db.prepare('SELECT * FROM column_answers WHERE ask_id=? AND contract_id=?').get(a.id, t.id);
         if (prev && prev.input_hash === t.hash) { byAsk[a.id][t.id] = colAnswerOut(prev); cached++; }
@@ -14176,7 +14182,7 @@ function colRunRecord(req, run, asks, packId, ids, calls, cached, startedAt) {
      this person's answers with it */
   if (prev && String(prev.by_id || '') !== String(req.user.id)) { id = 'cr_' + crypto.randomBytes(8).toString('hex'); prev = null; }
   if (prev) {
-    let had = []; try { had = JSON.parse(prev.ids) || []; } catch (_) { had = []; }
+    let had = []; try { had = JSON.parse(prev.ids) || []; } catch (_) { hatiQuiet('server:colRunRecord', _); had = []; }
     const all = [...new Set(had.concat(ids))];
     const from = [prev.from_no, num(r.from)].filter(x => x != null), to = [prev.to_no, num(r.to)].filter(x => x != null);
     db.prepare('UPDATE column_reads SET last_at=?, ids=?, n=?, from_no=?, to_no=?, calls=calls+?, cached=cached+?, stopped=?, where_f=COALESCE(where_f,?), of_n=COALESCE(of_n,?) WHERE id=?')
@@ -14214,7 +14220,7 @@ app.delete('/api/columns/reads/:id', auth, editor, (req, res) => {
   const t = Date.now(); for (const [k, v] of COLUMN_RUNS_DROPPED) if (t - v.t > 3600000) COLUMN_RUNS_DROPPED.delete(k);
   COLUMN_RUNS_DROPPED.set(id, { t, by: String(r ? (r.by_id || '') : req.user.id) });
   if (!r) return res.json({ ok: true, answers: 0, asks: [] });
-  let askIds = [], ids = []; try { askIds = JSON.parse(r.ask_ids) || []; } catch (_) { askIds = []; } try { ids = JSON.parse(r.ids) || []; } catch (_) { ids = []; }
+  let askIds = [], ids = []; try { askIds = JSON.parse(r.ask_ids) || []; } catch (_) { hatiQuiet('server:DELETE /api/columns/reads/:id (1)', _); askIds = []; } try { ids = JSON.parse(r.ids) || []; } catch (_) { hatiQuiet('server:DELETE /api/columns/reads/:id (2)', _); ids = []; }
   const out = colThrowAway(askIds, ids, r.started_at, id);
   res.json({ ok: true, answers: out.n, asks: out.gone });
 });
@@ -14249,10 +14255,10 @@ app.get('/api/columns/reads', auth, (req, res) => {
   const rows = db.prepare('SELECT * FROM column_reads ORDER BY started_at DESC LIMIT 400').all();
   const reads = [], arrivals = {};
   for (const r of rows) {
-    let askIds = [], ids = []; try { askIds = JSON.parse(r.ask_ids) || []; } catch (_) { askIds = []; } try { ids = JSON.parse(r.ids) || []; } catch (_) { ids = []; }
+    let askIds = [], ids = []; try { askIds = JSON.parse(r.ask_ids) || []; } catch (_) { hatiQuiet('server:GET /api/columns/reads (1)', _); askIds = []; } try { ids = JSON.parse(r.ids) || []; } catch (_) { hatiQuiet('server:GET /api/columns/reads (2)', _); ids = []; }
     const mine = ids.filter(seen), n = mine.length;
     /* where it was asked, inside what THIS PERSON may see: a folder outside their scope is never named */
-    let where = null; try { where = r.where_f ? (JSON.parse(r.where_f) || []).filter(w => w === 'all' || inScope(scope, w)) : null; } catch (_) { where = null; }
+    let where = null; try { where = r.where_f ? (JSON.parse(r.where_f) || []).filter(w => w === 'all' || inScope(scope, w)) : null; } catch (_) { hatiQuiet('server:GET /api/columns/reads (3)', _); where = null; }
     if (r.kind === 'arrival') { for (const a of askIds) { const x = arrivals[a] || (arrivals[a] = { n: 0, calls: 0, last: '' }); x.n += n; x.calls += r.calls; if (r.last_at > x.last) x.last = r.last_at; } continue; }
     if (!n && !r.calls) continue;
     reads.push({ id: r.id, askIds, names: askIds.map(a => askName.get(a) || '').filter(Boolean), packId: r.pack_id || '', packName: r.pack_id ? (packName.get(r.pack_id) || '') : '',
@@ -14333,11 +14339,11 @@ app.get('/api/columns/unusual/:cid', auth, (req, res) => {
   const facts = db.prepare('SELECT * FROM column_asks WHERE fact=1 ORDER BY name').all();
   if (!kind || !facts.length) return res.json({ kind: full.category || full.type || '', lines: [] });
   const scope = folderScopeFor(req.user);
-  let outside = new Set(); try { outside = cnOutsideFor(req.user); } catch (_) { outside = new Set(); }
+  let outside = new Set(); try { outside = cnOutsideFor(req.user); } catch (_) { hatiQuiet('server:GET /api/columns/unusual/:cid (1)', _); outside = new Set(); }
   const peers = new Set();
   for (const r of db.prepare('SELECT id, folder, json FROM contracts').all()) {
     if (r.id === id || !inScope(scope, r.folder) || outside.has(r.id)) continue;
-    let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { f = {}; }
+    let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:GET /api/columns/unusual/:cid (2)', _); f = {}; }
     if (f.archived || colNorm(f.category || f.type) !== kind) continue;
     peers.add(r.id);
   }
@@ -14376,7 +14382,7 @@ const ptyKey = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
 function partyFactsFor(req, name) {
   const key = ptyKey(name); if (!key) return null;
   const scope = folderScopeFor(req.user);
-  let outside = new Set(); try { outside = cnOutsideFor(req.user); } catch (_) { outside = new Set(); }
+  let outside = new Set(); try { outside = cnOutsideFor(req.user); } catch (_) { hatiQuiet('server:partyFactsFor (1)', _); outside = new Set(); }
   const money = canViewValues(req.user), today = aiToday();
   /* AN AGREEMENT IS COUNTED AS THE PARTIES PAGE COUNTS IT, AND READ AS AMENDED (Deep Check R27-2, 30 Nov 2026): the
      agreements with this party (an amendment folds into its agreement, cuBook's rule), their family read through the
@@ -14386,7 +14392,7 @@ function partyFactsFor(req, name) {
   const seen = [], parsed = new Map();
   for (const r of db.prepare('SELECT id, parent_id, folder, status, expiry, json FROM contracts').all()) {
     if (!inScope(scope, r.folder) || outside.has(r.id)) continue;
-    let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { f = {}; }
+    let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:partyFactsFor (2)', _); f = {}; }
     if (f.archived) continue;
     seen.push(r); parsed.set(r.id, f);
   }
@@ -14463,7 +14469,7 @@ app.post('/api/ai/party-brief', auth, editor, rlAiDeep, aiFeature('partybrief'),
     const text = String((block && block.input && block.input.brief) || '').trim().slice(0, 2000);
     if (!text) return res.status(502).json({ error: 'Jambo gave no brief' });
     /* EVERY FIGURE CHECKED: a number not in the facts is said beside the brief, never passed off as checked */
-    let unchecked = []; try { const { numbersOutside } = require('./boardjudge.js'); unchecked = numbersOutside(text, [facts, aiToday()].join(' ')) || []; } catch (_) { unchecked = []; }
+    let unchecked = []; try { const { numbersOutside } = require('./boardjudge.js'); unchecked = numbersOutside(text, [facts, aiToday()].join(' ')) || []; } catch (_) { hatiQuiet('server:POST /api/ai/party-brief', _); unchecked = []; }
     const brief = { text, at: now(), by: req.user.name || '', unchecked, truncated: !!resp.truncated };
     db.prepare('INSERT INTO party_briefs (key,input_hash,json,created_at) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET input_hash=excluded.input_hash, json=excluded.json, created_at=excluded.created_at')
       .run(bkey, hash, JSON.stringify(brief), brief.at);
@@ -14602,7 +14608,7 @@ function readRowsGet(contractId, hashes){
     const part = want.slice(at, at + 400);
     const rows = db.prepare(`SELECT hash, json FROM clause_reading_rows WHERE contract_id=? AND hash IN (${part.map(() => '?').join(',')})`)
       .all(String(contractId), ...part);
-    rows.forEach(r => { try { const j = JSON.parse(r.json); out.set(r.hash, { plain: String(j.plain || ''), head: String(j.head || '') }); } catch (_) {} });
+    rows.forEach(r => { try { const j = JSON.parse(r.json); out.set(r.hash, { plain: String(j.plain || ''), head: String(j.head || '') }); } catch (_) { hatiQuiet('server:readRowsGet', _);} });
   }
   return out;
 }
@@ -14627,7 +14633,7 @@ function readRowsKeep(contractId, rows){
     try {
       if (String(r.plain || '').trim()) heal.run(json, at, String(contractId), r.hash);
       ins.run(String(contractId), r.hash, json, at);
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:readRowsKeep', _);}
   }
 }
 /* A KEPT CLAUSE WITH NO READING IS NO ANSWER: dropped from what the table
@@ -14941,7 +14947,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
           .map(it => ({ hash: hashes[it.i], plain: it.plain, head: it.head })));
         return res.json({ readings: r, cached: true });
       }
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:POST /api/ai/readings (1)', _);}
   }
 
   /* ---- ONE READING OF ONE WORDING AT A TIME (fix 6) ----
@@ -14961,7 +14967,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
       if (run) { other.runs.add(run); _readRuns.set(run, other); }
       return send(await other.promise);
     }
-    try { await other.promise; } catch (_) {}
+    try { await other.promise; } catch (_) { hatiQuiet('server:POST /api/ai/readings (2)', _);}
   }
 
   /* ---- EVERYTHING ALREADY READ IS KEPT (fix 6) ----
@@ -15425,7 +15431,7 @@ function ipIsPrivate(ip) {
 const IP_LITERAL = hn => /^\d{1,3}(\.\d{1,3}){3}$/.test(hn) || hn.includes(':');
 const PRIVATE_MSG = 'That address is inside a private network and cannot be reached from here';
 function webhookUrlRefusal(raw) {
-  let u; try { u = new URL(String(raw || '')); } catch (_) { return 'That is not a URL'; }
+  let u; try { u = new URL(String(raw || '')); } catch (_) { hatiQuiet('server:webhookUrlRefusal', _); return 'That is not a URL'; }
   if (u.protocol !== 'https:') return 'The address must start with https:// — a signed delivery over plain http is readable on the way';
   if (u.username || u.password) return 'Take the username and password out of the address — the signature is what proves it came from HaTi';
   /* NORMALISED BEFORE MATCHING. new URL keeps the trailing dot on a NAME (the
@@ -15473,7 +15479,7 @@ function webhookGuardedLookup(hostname, options, cb) {
    covers the WHOLE exchange rather than just the headers. */
 function webhookPost(url, body, headers) {
   return new Promise(resolve => {
-    let u; try { u = new URL(url); } catch (_) { return resolve({ ok: false, status: 'bad url' }); }
+    let u; try { u = new URL(url); } catch (_) { hatiQuiet('server:webhookPost', _); return resolve({ ok: false, status: 'bad url' }); }
     let settled = false;
     const finish = r => { if (!settled) { settled = true; resolve(r); } };
     let req;
@@ -15502,14 +15508,14 @@ function webhookTargetOk(url) { return !webhookUrlRefusal(url); }
 async function webhookFire(kind, factsFn) {
   if (!WEBHOOK_EVENTS.includes(kind)) return;
   let rows = [];
-  try { rows = db.prepare('SELECT * FROM webhooks WHERE active=1').all(); } catch (_) { return; }
+  try { rows = db.prepare('SELECT * FROM webhooks WHERE active=1').all(); } catch (_) { hatiQuiet('server:webhookFire (1)', _); return; }
   /* FAIL CLOSED. An endpoint subscribes to the events it NAMED; an empty
      list is "nothing yet", not "everything". The opposite reading meant a
      row created without a list quietly received every event in the product
      — which is how a webhook surface leaks by default. */
-  rows = rows.filter(r => { try { return JSON.parse(r.events || '[]').includes(kind); } catch (_) { return false; } });
+  rows = rows.filter(r => { try { return JSON.parse(r.events || '[]').includes(kind); } catch (_) { hatiQuiet('server:webhookFire (2)', _); return false; } });
   if (!rows.length) return;
-  let facts; try { facts = factsFn(); } catch (_) { return; }
+  let facts; try { facts = factsFn(); } catch (_) { hatiQuiet('server:webhookFire (3)', _); return; }
   if (!facts) return;
   const bump = (id, ok, status) => {
     /* ATOMIC, and the cutoff applies on EVERY failing path — computing
@@ -15545,7 +15551,7 @@ async function webhookFire(kind, factsFn) {
 /* Fire-and-forget by design: a customer's dead endpoint must never slow, fail
    or roll back the act that triggered it. */
 const webhookQueue = (kind, factsFn) => { Promise.resolve().then(() => webhookFire(kind, factsFn)).catch(() => {}); };
-const webhookPublic = r => ({ id: r.id, url: r.url, events: (() => { try { return JSON.parse(r.events || '[]'); } catch (_) { return []; } })(),
+const webhookPublic = r => ({ id: r.id, url: r.url, events: (() => { try { return JSON.parse(r.events || '[]'); } catch (_) { hatiQuiet('server:webhookPublic', _); return []; } })(),
   active: !!r.active, createdAt: r.created_at, createdBy: r.created_by || '',
   lastAt: r.last_at || null, lastOk: r.last_ok == null ? null : !!r.last_ok, lastStatus: r.last_status || '', fails: r.fails || 0 });
 app.get('/api/webhooks', auth, admin, (req, res) => {
@@ -15642,7 +15648,7 @@ const intakeRow = r => ({ id: r.id, title: r.title, need: r.need, counterparty: 
 /* Names and sizes only — never the bytes (see intake_files). */
 function intakeFilesOf(id) {
   try { return db.prepare('SELECT id, name, mime, size FROM intake_files WHERE request_id=? ORDER BY created_at').all(id); }
-  catch (_) { return []; }
+  catch (_) { hatiQuiet('server:intakeFilesOf', _); return []; }
 }
 const IK_FILES_MAX = 3, IK_FILE_MAX_MB = 5;
 /* The attachments a POST carried, checked before anything is written: at most
@@ -15664,7 +15670,7 @@ function intakeFilesRead(list) {
   return { files: out };
 }
 function intakeAnswersOf(r) {
-  let a = null; try { a = r && r.answers ? JSON.parse(r.answers) : null; } catch (_) { a = null; }
+  let a = null; try { a = r && r.answers ? JSON.parse(r.answers) : null; } catch (_) { hatiQuiet('server:intakeAnswersOf', _); a = null; }
   return intakeAnswersClean(a);
 }
 app.post('/api/intake', auth, passwordCurrent, rlIntake, async (req, res) => {   // a trigger path, so rationed
@@ -15720,9 +15726,9 @@ app.post('/api/intake', auth, passwordCurrent, rlIntake, async (req, res) => {  
      people who draft told: a request a rule drafted in the same breath is not
      waiting on anybody. */
   let laned = null;
-  try { laned = runIntakeLanes({ only: id, req }).cleared[0] || null; } catch (_) { laned = null; }
+  try { laned = runIntakeLanes({ only: id, req }).cleared[0] || null; } catch (_) { hatiQuiet('server:POST /api/intake (1)', _); laned = null; }
   let told = null;
-  if (!laned) { try { told = notifyIntakeRaised(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(id), req); } catch (_) { told = null; } }
+  if (!laned) { try { told = notifyIntakeRaised(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(id), req); } catch (_) { hatiQuiet('server:POST /api/intake (2)', _); told = null; } }
   res.json({ ok: true, request: intakeRow(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(id)),
     ...(told ? { told: told.n } : {}), ...(scan ? { scan } : {}) });
 });
@@ -15778,7 +15784,7 @@ function notifyIntakeDecision(row, actor, req) {
     + (row.note ? `\n${tFor(L, 'mail_ik_reason', { note: row.note })}\n` : '')
     + (link ? `\n${link}\n` : '')
     + `\n${tFor(L, 'mail_ik_where')}\n\n${tFor(L, 'mail_automated_notice')}`;
-  sendEmail(u.email, tFor(L, 'mail_ik_subject_' + k, { title: row.title }), body, 'intake decision');
+  Promise.resolve(sendEmail(u.email, tFor(L, 'mail_ik_subject_' + k, { title: row.title }), body, 'intake decision')).catch(err => hatiQuiet('server:notifyIntakeDecision', err));
   return true;
 }
 /* An editor moves a request along; the requester may only WITHDRAW their own.
@@ -16066,11 +16072,11 @@ function ikCheckPageFor(req, r, said) {
   const O = intakeCheckOpenable(r);
   if (O.ok) {
     const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(r.contract_id));
-    let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { c = {}; }
+    let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { hatiQuiet('server:ikCheckPageFor (1)', _); c = {}; }
     /* the server's one reader of the wording (srvReadParas: the working text, else the upload's, else a drawn paper's) */
     const text = srvReadParas(c).join('\n\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').slice(0, 200000);
     /* a private stream's contract read through the link is an open, kept like any other (opens logged) */
-    try { psRecordOpen(O.ct.folder, O.ct.id, O.asker); } catch (_) { /* the page still shows */ }
+    try { psRecordOpen(O.ct.folder, O.ct.id, O.asker); } catch (_) { hatiQuiet('server:ikCheckPageFor (2)', _); /* the page still shows */ }
     if (!text.trim()) draft = `<p style="color:#6E6E73">${E(tFor(L, 'ik_page_no_draft'))}</p>`;
     else draft = `<div style="background:#fff;border:1px solid #E3E3E8;border-radius:10px;padding:20px;margin:16px 0;font:15px/1.6 'Source Serif 4','Iowan Old Style',Georgia,serif;white-space:pre-wrap">${E(text)}</div>`;
   } else draft = `<p style="color:#6E6E73">${E(tFor(L, 'ik_page_no_draft'))}</p>`;
@@ -16144,7 +16150,7 @@ function notifyIntakeRaised(row, req) {
       /* a cap is a fact, never a silent trim (Deep Check R22-10): the cut is marked; the whole ask is behind the link */
       + `${tFor(L, 'mail_ik_new_need')}\n${mailQuoteCut(row.need)}\n\n`
       + `${tFor(L, 'mail_ik_new_where')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}`;
-    sendEmail(u.email, tFor(L, 'mail_ik_new_subject', { title: row.title }), body, 'intake raised');
+    Promise.resolve(sendEmail(u.email, tFor(L, 'mail_ik_new_subject', { title: row.title }), body, 'intake raised')).catch(err => hatiQuiet('server:notifyIntakeRaised', err));
   }
   return { n: to.length };
 }
@@ -16168,7 +16174,7 @@ function notifyLaneDrafted(row, c, laneName, req) {
     + tFor(L, 'mail_ik_lane_lead', { lane: laneName, id: c.id, who: row.by_name || tFor(L, 'cl_a_colleague'), title: row.title }) + '\n\n'
     + `${tFor(L, 'mail_ik_new_need')}\n${mailQuoteCut(row.need)}\n\n`
     + `${tFor(L, 'mail_ik_lane_where')}\n${contractUrl(req || null, c.id)}\n\n${tFor(L, 'mail_automated_notice')}`;
-  sendEmail(u.email, tFor(L, 'mail_ik_lane_subject', { title: row.title }), body, 'intake lane draft');
+  Promise.resolve(sendEmail(u.email, tFor(L, 'mail_ik_lane_subject', { title: row.title }), body, 'intake lane draft')).catch(err => hatiQuiet('server:notifyLaneDrafted', err));
   return true;
 }
 
@@ -16204,7 +16210,7 @@ const SRV_TEMPLATES = (() => {
     const lit = src.slice(i + head.length - 1, j + 2);
     const out = require('vm').runInNewContext('(' + lit + ')', {}, { timeout: 200 });
     return (out && typeof out === 'object') ? out : {};
-  } catch (_) { return {}; }
+  } catch (_) { hatiQuiet('server:load (13)', _); return {}; }
 })();
 /* Ten minutes. HATI_LANE_SWEEP_MS shortens it for a test that must watch the
    sweep (not only the request's own POST) clear a request — never below a
@@ -16301,12 +16307,12 @@ function runIntakeLanes(opts = {}) {
       db.prepare("UPDATE intake_requests SET status='drafted', contract_id=?, lane=?, decided_by=?, decided_at=?, updated_at=?, assignee_id=COALESCE(?, assignee_id), assignee_name=CASE WHEN ? IS NULL THEN assignee_name ELSE ? END WHERE id=? AND status='open' AND contract_id IS NULL")
         .run(c.id, laneName, '', at, at, own ? own.id : null, own ? own.id : null, own ? own.name : null, r.id);
       out.cleared.push(r.id);
-      try { notifyLaneDrafted(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id), c, laneName, opts.req); } catch (_) {}
+      try { notifyLaneDrafted(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id), c, laneName, opts.req); } catch (_) { hatiQuiet('server:runIntakeLanes', _);}
     } catch (e) { out.skipped.push({ id: r.id, why: srvFailSaid('a request lane', e).say }); break; }
   }
   return out;
 }
-setInterval(() => { try { runIntakeLanes(); } catch (_) {} }, IK_LANE_SWEEP_MS).unref?.();
+setInterval(() => { try { runIntakeLanes(); } catch (_) { hatiQuiet('server:load (14)', _);} }, IK_LANE_SWEEP_MS).unref?.();
 
 /* ---- A REQUEST CLOSES WHEN ITS CONTRACT LEAVES DRAFTING (4 Oct 2026) ----
    Asked on the save, as a DIFFERENCE against the stored record: only the save
@@ -16389,8 +16395,8 @@ function mailroomKeyOk(given) {
   if (!want || !given) return false;
   const a = Buffer.from(mailroomFp(given), 'utf8');
   const b = Buffer.from(want, 'utf8');
-  if (a.length !== b.length) { try { crypto.timingSafeEqual(b, b); } catch (_) {} return false; }
-  try { return crypto.timingSafeEqual(a, b); } catch (_) { return false; }
+  if (a.length !== b.length) { try { crypto.timingSafeEqual(b, b); } catch (_) { hatiQuiet('server:mailroomKeyOk (1)', _);} return false; }
+  try { return crypto.timingSafeEqual(a, b); } catch (_) { hatiQuiet('server:mailroomKeyOk (2)', _); return false; }
 }
 /* A name for the document, in the order that gives a person the most to go on:
    the attachment's own filename, then the subject, then the day. Never a
@@ -16401,7 +16407,7 @@ function srvFileTitleOf(name) {
   const whole = String(name || '');
   let s = whole.replace(/\.[^.\/\\]+$/, '');
   if (!s.replace(/[_\s]+/g, '')) s = whole;   /* only an extension (".pdf") keeps itself, never nothing (FE20-4) */
-  if (/%[0-9a-f]{2}/i.test(s)) { try { s = decodeURIComponent(s); } catch (_) { /* not an encoded name: keep it */ } }
+  if (/%[0-9a-f]{2}/i.test(s)) { try { s = decodeURIComponent(s); } catch (_) { hatiQuiet('server:srvFileTitleOf', _); /* not an encoded name: keep it */ } }
   return s.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 function mailroomName(filename, subject) {
@@ -16508,7 +16514,7 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
   for (const f of files.slice(0, MAILROOM_MAX_FILES)) {
     const name = clean(f && f.filename).slice(0, 200);
     let bytes = null;
-    try { bytes = Buffer.from(String((f && f.content) || ''), 'base64'); } catch (_) { bytes = null; }
+    try { bytes = Buffer.from(String((f && f.content) || ''), 'base64'); } catch (_) { hatiQuiet('server:POST /api/mailroom (1)', _); bytes = null; }
     if (!bytes || !bytes.length) { gated.push({ name, why: 'empty' }); continue; }
     if (bytes.length > MAILROOM_MAX_BYTES) { gated.push({ name, why: 'over ' + Math.round(MAILROOM_MAX_BYTES / 1048576) + ' MB' }); continue; }
     const kind = mailroomKindOf(bytes);
@@ -16523,7 +16529,7 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
   /* from here the handler runs start to end without waiting, so this look and the write below cannot interleave with a twin */
   const seen = messageId ? db.prepare('SELECT ids FROM mailroom_messages WHERE message_id=?').get(messageId) : null;
   if (seen) {
-    let ids = []; try { ids = JSON.parse(seen.ids) || []; } catch (_) { ids = []; }
+    let ids = []; try { ids = JSON.parse(seen.ids) || []; } catch (_) { hatiQuiet('server:POST /api/mailroom (2)', _); ids = []; }
     return res.json({ ok: true, filed: 0, duplicate: true, ids, skipped: [], note: 'This email was already received; nothing was filed again.' });
   }
   if (!files.length) return res.json({ ok: true, filed: 0, skipped: [{ why: 'no attachment' }] });
@@ -16641,7 +16647,7 @@ function dealPageHtml(D, org, opts) {
      the same four stops and the same reading; only the clothes change */
   const out = !!(opts && opts.out);
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
-  const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return String(d).slice(0, 10); } };
+  const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { hatiQuiet('server:day (1)', _); return String(d).slice(0, 10); } };
   const evText = x => x.kind === 'round' ? `Round ${x.round} closed`
     : x.kind === 'signed' ? `${x.party || 'A party'} signed`
       : x.kind === 'settled' ? `${clauseOf(x)} settled`
@@ -16750,12 +16756,12 @@ app.get('/deal/:token', (req, res) => {
   if (shareExpired(s)) return gone('This status page has expired. Ask the company that shared it for a new link.');
   const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
   if (!row) return gone('This contract is no longer available.');
-  let c; try { c = JSON.parse(row.json); } catch (_) { return gone('This contract could not be read.'); }
-  let D = null; try { D = srvDealStands(c); } catch (_) { D = null; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:GET /deal/:token (1)', _); return gone('This contract could not be read.'); }
+  let D = null; try { D = srvDealStands(c); } catch (_) { hatiQuiet('server:GET /deal/:token (2)', _); D = null; }
   if (!D) return gone('This contract could not be read.');
   /* a public page names a code-named deal by its code and number only (R3-7) */
   D.name = srvTheirNameOf(c.id, D.name);
-  let org = ''; try { org = ((getSetting('org') || {}).name) || ''; } catch (_) { org = ''; }
+  let org = ''; try { org = ((getSetting('org') || {}).name) || ''; } catch (_) { hatiQuiet('server:GET /deal/:token (3)', _); org = ''; }
   res.type('html').send(process.env.NEW_LOOK_PUBLIC === '1' ? dealPageDrawnHtml(c, D, org) : dealPageHtml(D, org, { out: outsideLookOn() }));
 });
 /* THE STATUS PAGE AS DRAWN (the new look; owner, 31 Oct 2026: "Both pages as drawn"): the same page the owner's tab
@@ -16764,7 +16770,7 @@ app.get('/deal/:token', (req, res) => {
 const DEAL_STAGE_WORDS = { arrive: 'Arrive', read: 'Read', fill: 'Fill', nego: 'Negotiate', sign: 'Sign', live: 'Live' };
 function dealPageDrawnHtml(c, D, org) {
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
-  const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return String(d).slice(0, 10); } };
+  const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { hatiQuiet('server:day (2)', _); return String(d).slice(0, 10); } };
   const P = dpPage(c, D, { shared: true });
   const dot = st => st.state === 'done' ? 'background:#1D1D1F;border:1.5px solid #1D1D1F' : st.state === 'now' ? 'background:#fff;border:2px solid #8A5A0A' : 'background:#fff;border:1.5px solid #C7C7CC';
   const sub = st => st.k === 'arrive' ? day(st.at) : st.k === 'nego' && st.state === 'now' ? ['round ' + st.round, st.move ? st.move + '’s move' : ''].filter(Boolean).join(' · ') : st.state === 'done' && st.k !== 'read' ? 'done' : '';
@@ -16939,16 +16945,16 @@ app.post('/api/ai/renewal', auth, editor, rlAiDeep, aiFeature('renewal'), aiBudg
   if (!id) return res.status(400).json({ error: 'id is required' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(String(id));
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) {}
+  let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/ai/renewal (1)', _);}
   // the family-aware term, read the same way both sweeps read it
   const kids = db.prepare('SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE parent_id=? OR id=?').all(String(id), String(id));
   const parsed = new Map();
-  for (const r of kids) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+  for (const r of kids) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:POST /api/ai/renewal (2)', _);} parsed.set(r.id, f); }
   const signals = renewalSignalsOf(String(id), full, kids, parsed);
   const inputHash = sha(JSON.stringify(signals));
   const prev = db.prepare('SELECT json FROM renewal_advice WHERE contract_id=?').get(String(id));
   if (prev && !force) {
-    try { const a = JSON.parse(prev.json); if (a.inputHash === inputHash) return res.json({ advice: adviceSeenBy(a, req.user), cached: true }); } catch (_) {}
+    try { const a = JSON.parse(prev.json); if (a.inputHash === inputHash) return res.json({ advice: adviceSeenBy(a, req.user), cached: true }); } catch (_) { hatiQuiet('server:POST /api/ai/renewal (3)', _);}
   }
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
@@ -17111,7 +17117,7 @@ function copilotGetJson(ctx, id) {
   // everywhere else — the model is told the contract was not found, so it
   // cannot report its existence back to the user.
   if (!r || !inScope(ctx.scope, r.folder)) return null;
-  try { return JSON.parse(r.json); } catch (_) { return null; }
+  try { return JSON.parse(r.json); } catch (_) { hatiQuiet('server:copilotGetJson', _); return null; }
 }
 const copilotDaysUntil = iso => { const t = Date.parse(String(iso) + 'T00:00:00'); return Number.isFinite(t) ? Math.ceil((t - Date.now()) / 86400000) : null; };
 // A compact card the client renders (matches what aiContractCard needs).
@@ -17329,13 +17335,13 @@ function copilotSearch(ctx, query, limit = 8) {
   const moneyless = !ctx.money;
   const keys = moneyless ? moneyFieldKeys() : null, alts = moneyless ? q.replace(/["]/g, ' ').split(/\s+/).filter(Boolean).map(t => [t]) : null;
   const full = moneyless ? db.prepare('SELECT json FROM contracts WHERE id=?') : null;
-  const standsWithoutMoney = id => { let c = null; try { c = JSON.parse((full.get(id) || {}).json || 'null'); } catch (_) { c = null; }
+  const standsWithoutMoney = id => { let c = null; try { c = JSON.parse((full.get(id) || {}).json || 'null'); } catch (_) { hatiQuiet('server:standsWithoutMoney', _); c = null; }
     return !!c && srvTextHits(moneyFreeContractText(c, keys), alts); };
   const out = [];
   let total = 0, scanned = 0, off = 0, more = true;
   while (more && scanned < COPILOT_SEARCH_SCAN) {
     let rows = [];
-    try { rows = page.all(match, COPILOT_SEARCH_PAGE, off); } catch (_) { return none; }
+    try { rows = page.all(match, COPILOT_SEARCH_PAGE, off); } catch (_) { hatiQuiet('server:copilotSearch', _); return none; }
     for (const r of rows) {
       const owned = own.get(r.id, ctx.org);
       if (!owned || !inScope(ctx.scope, owned.folder)) continue;
@@ -17359,7 +17365,7 @@ function copilotRows(ctx) {
   const fs = scopeFrag(ctx.scope);
   const out = (ctx && ctx.cnOut) || new Map();
   return db.prepare(`SELECT json FROM contracts ${whereOf('org_id=?', fs.sql)} ORDER BY seq`)
-    .all(ctx.org, ...fs.args).map(r => { try { return JSON.parse(r.json); } catch (_) { return null; } }).filter(Boolean)
+    .all(ctx.org, ...fs.args).map(r => { try { return JSON.parse(r.json); } catch (_) { hatiQuiet('server:copilotRows', _); return null; } }).filter(Boolean)
     .map(c => out.has(String(c.id)) ? cnStub(String(c.id), out.get(String(c.id))) : c);
 }
 function copilotList(ctx, filter = {}) {
@@ -17440,7 +17446,7 @@ function copilotList(ctx, filter = {}) {
    standard from the stored review, read from the briefs table / review /
    scan). Folder is the ID here (the server holds no names). */
 function copilotBriefIds(ctx) {
-  try { return new Set(db.prepare('SELECT contract_id FROM briefs').all().map(x => String(x.contract_id))); } catch (_) { return new Set(); }
+  try { return new Set(db.prepare('SELECT contract_id FROM briefs').all().map(x => String(x.contract_id))); } catch (_) { hatiQuiet('server:copilotBriefIds', _); return new Set(); }
 }
 function copilotObState(o) {
   if (!o) return 'open';
@@ -17469,7 +17475,7 @@ function copilotCardOf(c, briefIds, effOf) {
   const offStandard = rv ? rv.filter(v => v && (v.status === 'deviation' || v.status === 'missing')).length : null;
   const read = !!((briefIds && briefIds.has(String(c.id))) || rv || (c.scan && Array.isArray(c.scan.findings)));
   let move = null;
-  try { const n = copilotNegotiation(c); if (n && n.active) move = n.turn === 'counterparty' ? 'them' : 'you'; } catch (_) {}
+  try { const n = copilotNegotiation(c); if (n && n.active) move = n.turn === 'counterparty' ? 'them' : 'you'; } catch (_) { hatiQuiet('server:copilotCardOf', _);}
   return { id: c.id, contractNo: c.contractNo || undefined, name: c.name || c.id, counterparty: c.counterparty || '', folder: c.folder || '', kind: copilotContractKind(c),
     /* a salary carries no deal value, so it never matches a money cut (fxIsPay) */
     status: srvStatusOf(c), value: fxIsPay(c) ? null : (Number(c.value) || 0), expiry: (effOf && effOf(c)) || c.expiry || '', signedAt: contractSignedOn(c) || '',
@@ -17511,7 +17517,7 @@ function copilotObligations(ctx, filter = {}) {
   let cs;
   if (filter.id) { const one = copilotGetJson(ctx, filter.id); if (!one) return { id: filter.id, found: false, note: COPILOT_NOT_SEEN }; cs = [one]; }
   else cs = db.prepare(`SELECT json FROM contracts ${whereOf('org_id=?', fs.sql)} ORDER BY seq`).all(ctx.org, ...fs.args)
-    .map(r => { try { return JSON.parse(r.json); } catch (_) { return null; } }).filter(c => c && !c.archived && c.status !== 'Declined');
+    .map(r => { try { return JSON.parse(r.json); } catch (_) { hatiQuiet('server:copilotObligations', _); return null; } }).filter(c => c && !c.archived && c.status !== 'Declined');
   let rows = [];
   for (const c of cs) for (const o of (Array.isArray(c.obligations) ? c.obligations : [])) rows.push(copilotObligationRow(c, o, ctx));
   /* a duty on hold answers "overdue" by its band only: it is not late (both hosts alike) */
@@ -17833,7 +17839,7 @@ function copilotInsightsPanel(clientCtx, name) {
   try {
     if (JSON.stringify(d).length > COPILOT_PANEL_BYTES)
       return { panel: key, found: false, note: 'That panel came back too large to read from here — answer from the summary in the brief instead.' };
-  } catch (_) {
+  } catch (_) { hatiQuiet('server:copilotInsightsPanel', _);
     return { panel: key, found: false, note: 'That panel could not be read.' };
   }
   return Object.assign({ found: true }, d);
@@ -17859,7 +17865,7 @@ const COPILOT_HISTORY_DESC = 'The audit trail of one contract, newest first: who
    nothing, sends nothing. An admin's task is never offered to anybody else
    here, and never run for them there. Absent setting = ON; off, the field is
    not in the tool at all and the model is told to name the page in words. */
-const JM_TASKS_SRC = (() => { try { return fs.readFileSync(path.join(__dirname, '..', 'js', 'jambomap.js'), 'utf8'); } catch (_) { return ''; } })();
+const JM_TASKS_SRC = (() => { try { return fs.readFileSync(path.join(__dirname, '..', 'js', 'jambomap.js'), 'utf8'); } catch (_) { hatiQuiet('server:load (15)', _); return ''; } })();
 const JM_TASKS_BODY = (() => { const i = JM_TASKS_SRC.indexOf('const JM_TASKS = ['); return i < 0 ? '' : JM_TASKS_SRC.slice(i, JM_TASKS_SRC.indexOf('\n];', i)); })();
 const JM_TASK_KEYS = [...JM_TASKS_BODY.matchAll(/\{ k: '([a-z]+)'/g)].map(m => m[1]);
 const JM_TASK_ADMIN = [...JM_TASKS_BODY.matchAll(/\{ k: '([a-z]+)', admin: true/g)].map(m => m[1]);
@@ -17922,7 +17928,7 @@ function aiDoorOf(d, cx) {
           const lead = /^\s*(?:clause|section|article|§|klausul|artikel)?\s*(\d{1,3})(?:[.)]|\s)/i.exec(p.head || '');
           if (lead) num = lead[1];
         }
-      } catch (_) {}
+      } catch (_) { hatiQuiet('server:aiDoorOf (1)', _);}
     }
     return (num || quote || head) ? Object.assign({ kind: k, contractId: cid }, num ? { num } : {}, quote ? { quote } : {}, head ? { head } : {}) : null;
   }
@@ -17958,7 +17964,7 @@ function aiDoorOf(d, cx) {
     /* one of HaTi's own: its key, as its card on the shelf is keyed ("builtin:ND" → ND) */
     const bk = txt(d.templateId, 60).replace(/^builtin:/, '');
     if (/^[A-Z]{2,4}$/.test(bk) && SRV_TEMPLATES[bk]) return { kind: k, templateId: bk };
-    let t = null; try { t = db.prepare('SELECT * FROM templates WHERE id=?').get(txt(d.templateId, 60)); } catch (_) {}
+    let t = null; try { t = db.prepare('SELECT * FROM templates WHERE id=?').get(txt(d.templateId, 60)); } catch (_) { hatiQuiet('server:aiDoorOf (2)', _);}
     return t && tplVisibleTo(t, cx && cx.user) ? { kind: k, templateId: String(t.id) } : null;
   }
   if (k === 'obligation') { const cid = cidOf(d.contractId), oid = txt(d.obligationId, 60); return cid && oid ? { kind: k, contractId: cid, obligationId: oid } : null; }
@@ -18236,7 +18242,7 @@ async function runCopilotTool(ctx, name, input, aux) {
         const o = hatiSearch(ctx, a.query, { kinds: ['request', 'person', 'note', 'template', 'standard'], limit: 4 });
         if (o && o.hits && o.hits.length) r.alsoFound = { note: 'Not contracts, found by the same words: requests (asks still waiting on legal), people, notes, templates, standards. When the question is about someone who asked for, wants or needs something, the answer is usually one of these; search_hati reads more.',
           hits: o.hits.map(h => ({ kind: h.kind, ref: h.ref, title: h.title, snippet: h.snippet, ...(h.status ? { status: h.status } : {}) })) };
-      } catch (_) { /* the contract hits stand alone */ }
+      } catch (_) { hatiQuiet('server:runCopilotTool', _); /* the contract hits stand alone */ }
       return r;
     }
     if (name === 'search_hati') {
@@ -18536,7 +18542,7 @@ function copilotTextAnswer(txt) {
   const t = String(txt || '').trim();
   if (!/"answer"\s*:\s*"/.test(t) && !/"citations"\s*:\s*\[/.test(t)) return t;
   const at = t.indexOf('{');
-  if (at >= 0) { try { const j = JSON.parse(t.slice(at)); if (j && typeof j.answer === 'string') return j.answer.trim(); } catch (_) { /* salvage below */ } }
+  if (at >= 0) { try { const j = JSON.parse(t.slice(at)); if (j && typeof j.answer === 'string') return j.answer.trim(); } catch (_) { hatiQuiet('server:copilotTextAnswer', _); /* salvage below */ } }
   let s = t;
   const a = s.search(/"answer"\s*:\s*"/);
   if (a >= 0) s = s.slice(s.indexOf('"', s.indexOf(':', a)) + 1);
@@ -18555,7 +18561,7 @@ function copilotTextDeliver(txt) {
     const k = m[1]; if (out[k] != null) continue;
     const v = m[2].trim();
     if (k === 'answer') { out.answer = v.replace(/<\/?(?:parameter|invoke|deliver_answer|function_calls|antml:[a-z_]+)\b[^>]*>/g, '').trim(); continue; }
-    try { out[k] = JSON.parse(v); } catch (_) { out[k] = v; }
+    try { out[k] = JSON.parse(v); } catch (_) { hatiQuiet('server:copilotTextDeliver', _); out[k] = v; }
   }
   return out.answer ? out : null;
 }
@@ -18751,7 +18757,7 @@ function copilotTurnNote(turn, name, out) {
     if (name === 'get_contract') keep(out);
     if (name === 'compare_contracts' && Array.isArray(out.contracts)) out.contracts.forEach(keep);
     if (name === 'list_portfolio' && Array.isArray(out.contracts)) turn.list = { ids: out.contracts.map(r => String(r.id)), total: out.total, truncated: !!out.truncated };
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:copilotTurnNote', _);}
   return out;
 }
 /* AN ANSWER NAMES ITS SOURCE (stage 3b): an answer that names a contract Jambo read this turn, by its number or
@@ -18818,7 +18824,7 @@ function copilotTemplateDoor(cx, final) {
   const g = final && final.goto; if (!g || g.task !== 'ourpaper' || g.door) return;
   const said = String(final.answer || '').toLowerCase(); if (!said) return;
   const names = Object.entries(SRV_TEMPLATES || {}).map(([k, t]) => ({ id: 'builtin:' + k, name: String((t && t.name) || '') }));
-  try { db.prepare('SELECT id, name FROM templates').all().forEach(t => names.push({ id: String(t.id), name: String(t.name || '') })); } catch (_) {}
+  try { db.prepare('SELECT id, name FROM templates').all().forEach(t => names.push({ id: String(t.id), name: String(t.name || '') })); } catch (_) { hatiQuiet('server:copilotTemplateDoor', _);}
   const hit = names.filter(x => x.name.length >= 6 && said.includes(x.name.toLowerCase())).sort((a, b) => said.indexOf(a.name.toLowerCase()) - said.indexOf(b.name.toLowerCase()))[0];
   const door = hit ? aiDoorOf({ kind: 'template', templateId: hit.id }, cx) : null;
   if (door) g.door = door;
@@ -18874,7 +18880,7 @@ const COPILOT_WHY = {
 };
 function copilotWayForward(cx, question, why) {
   let hits = [];
-  try { hits = (hatiSearch(cx, question, { limit: 8 }).hits || []); } catch (_) { hits = []; }
+  try { hits = (hatiSearch(cx, question, { limit: 8 }).hits || []); } catch (_) { hatiQuiet('server:copilotWayForward (1)', _); hits = []; }
   const choices = [], seen = new Set();
   for (const h of hits) {
     const door = aiDoorOf(hsDoorOf(h), cx);
@@ -18882,7 +18888,7 @@ function copilotWayForward(cx, question, why) {
     /* a chapter is named in the reader's language only: its search title carries both books ("Parties … · Parter …"),
        which drew one long chip that ran out of the panel (owner, 16 Nov 2026) */
     let title = h.title || h.contractName || '';
-    if (h.kind === 'guide') { try { const ch = HBK.hbkChapterOf(h.ref); if (ch) title = HBK.hbkPlainOf(ch.title, cx && cx.user && cx.user.lang === 'sv' ? 'sv' : 'en', srvHbkWord); } catch (_) { /* the search title stands */ } }
+    if (h.kind === 'guide') { try { const ch = HBK.hbkChapterOf(h.ref); if (ch) title = HBK.hbkPlainOf(ch.title, cx && cx.user && cx.user.lang === 'sv' ? 'sv' : 'en', srvHbkWord); } catch (_) { hatiQuiet('server:copilotWayForward (2)', _); /* the search title stands */ } }
     const label = [title, h.contractId && h.kind !== 'contract' ? (h.contractNo || h.contractId) : ''].filter(Boolean).join(' · ').slice(0, 80);
     if (!label || seen.has(label)) continue;
     seen.add(label); choices.push({ label, door });
@@ -18915,7 +18921,7 @@ function copilotParamsSalvage(inp) {
   const js = a.search(/\\?"\s*,\s*\\?"(citations|goto|choices|compare)\\?"\s*:/);
   if (js >= 0){
     for (const end of ['', '}', '}}', ']}']){
-      try { const o = JSON.parse('{"answer":"' + a + end); if (o && typeof o.answer === 'string') return { ...inp, ...o, answer: o.answer.trim() }; } catch (_) {}
+      try { const o = JSON.parse('{"answer":"' + a + end); if (o && typeof o.answer === 'string') return { ...inp, ...o, answer: o.answer.trim() }; } catch (_) { hatiQuiet('server:copilotParamsSalvage (1)', _);}
     }
     return { ...inp, answer: a.slice(0, js).replace(/\\n/g, '\n').replace(/\\"/g, '"').trim() };
   }
@@ -18925,7 +18931,7 @@ function copilotParamsSalvage(inp) {
   for (const m of a.slice(at).matchAll(/<parameter name="(\w+)">([\s\S]*?)(?=<parameter name="|<\/invoke>|$)/g)) {
     const k = m[1]; if (k === 'answer' || out[k] != null) continue;
     const v = m[2].replace(/<\/parameter>\s*$/, '').trim();
-    try { out[k] = JSON.parse(v); } catch (_) { out[k] = v; }
+    try { out[k] = JSON.parse(v); } catch (_) { hatiQuiet('server:copilotParamsSalvage (2)', _); out[k] = v; }
   }
   return out;
 }
@@ -19227,7 +19233,7 @@ app.get('/api/ai/log', auth, admin, (req, res) => {
   const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
   const org = (req.user && req.user.org_id) || WORKSPACE_ID;
   const all = db.prepare('SELECT * FROM copilot_log WHERE org_id=? ORDER BY id DESC LIMIT ?').all(org, limit);
-  const arr = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
+  const arr = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch (_) { hatiQuiet('server:arr', _); return []; } };
   /* the stream wall, as on the outbox (R2-5): a turn citing or naming a contract this admin may not open is left out */
   const marks = outsideMarksFor(req.user), scope = folderScopeFor(req.user);
   const rows = all.filter(r => !namesOutside(marks, r.question, r.answer)
@@ -19390,13 +19396,13 @@ async function anthropicMessagesStream(key, tier, payload, meter = {}, { onToken
       }
     } catch (e) {
       // Book what we know before surfacing the abort/parse failure.
-      try { spend = book(); } catch (_) {}
+      try { spend = book(); } catch (_) { hatiQuiet('server:attempt (1)', _);}
       throw e;
     }
     spend = book();
     const content = blocks.filter(Boolean).map(b => {
       if (b.type !== 'tool_use') return b;
-      let input = {}; try { input = b._json ? JSON.parse(b._json) : {}; } catch (_) {}
+      let input = {}; try { input = b._json ? JSON.parse(b._json) : {}; } catch (_) { hatiQuiet('server:attempt (2)', _);}
       return { type: 'tool_use', id: b.id, name: b.name, input };
     });
     return { ok: true, data: { content, usage, stop_reason: stopReason || null }, model, truncated: stopReason === 'max_tokens', spend };
@@ -19474,7 +19480,7 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
   // From here on the response is an event stream — errors travel as events.
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
   if (typeof res.flushHeaders === 'function') res.flushHeaders();
-  const send = (event, data) => { try { res.write(`event: ${event}\ndata: ${JSON.stringify(cnStreamMasked(req, data))}\n\n`); } catch (_) {} };
+  const send = (event, data) => { try { res.write(`event: ${event}\ndata: ${JSON.stringify(cnStreamMasked(req, data))}\n\n`); } catch (_) { hatiQuiet('server:send (2)', _);} };
   /* The user closing the panel or navigating away aborts the in-flight
      provider call; whatever usage was received (or a conservative estimate)
      is booked by the stream reader, and the turn is still logged. */
@@ -19485,7 +19491,7 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
      answer said nothing — the browser then fell back to a second, unstreamed
      ask that could be paid for twice. An SSE comment line every 15 seconds
      keeps the line open; the reader skips frames that carry no data. */
-  const beat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch (_) {} }, 15000);
+  const beat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch (_) { hatiQuiet('server:POST /api/ai/chat/stream (1)', _);} }, 15000);
   if (typeof beat.unref === 'function') beat.unref();
   res.on('close', () => { clearInterval(beat); if (!res.writableEnded) { clientGone = true; ac.abort(); } });
   res.on('finish', () => clearInterval(beat));
@@ -19601,7 +19607,7 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
     if (clientGone || e.name === 'AbortError') {
       // The user left; usage was booked by the stream reader. Record the turn.
       logCopilotTurn(req, { question, answer: '[stream aborted by client]', toolsUsed, model: usedModel, steps });
-      try { res.end(); } catch (_) {}
+      try { res.end(); } catch (_) { hatiQuiet('server:POST /api/ai/chat/stream (2)', _);}
       return;
     }
     const f = aiFailSaid(srvWhere(req), e);
@@ -19640,7 +19646,7 @@ app.get('/api/export/workspace.zip', auth, admin, (req, res) => {
   if (!scopeIsAll(scope)) {
     const seen = new Set(contracts.map(c => String(c.id)));
     for (const r of db.prepare('SELECT json FROM contracts').all()) {
-      let c = null; try { c = JSON.parse(r.json); } catch (_) { c = null; }
+      let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:GET /api/export/workspace.zip', _); c = null; }
       if (c && !seen.has(String(c.id)) && !cnOut.has(String(c.id))) fileIdsOf(c);
     }
   }
@@ -19803,7 +19809,7 @@ function arUse(people) {
   for (const r of db.prepare('SELECT user_id, MAX(COALESCE(last_seen, created_at)) AS t FROM sessions GROUP BY user_id').all())
     if (out[r.user_id]) out[r.user_id].seen = trailIso(r.t) || '';
   for (const r of db.prepare('SELECT json FROM contracts').all()) {
-    let c; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:arUse', _); continue; }
     if (!c) continue;
     const f = String(c.folder || '');
     for (const a of (Array.isArray(c.audit) ? c.audit : [])) {
@@ -19889,7 +19895,7 @@ function clashSeenSoon(urgent) {
   _clashDue = Date.now() + wait;
   _clashTimer = setTimeout(() => {
     _clashTimer = null; _clashAt = Date.now();
-    try { clashSeenRefresh(); } catch (_) { /* the database may be closing: the next write asks again */ }
+    try { clashSeenRefresh(); } catch (_) { hatiQuiet('server:clashSeenSoon', _); /* the database may be closing: the next write asks again */ }
   }, wait);
   if (_clashTimer && typeof _clashTimer.unref === 'function') _clashTimer.unref();
 }
@@ -19994,7 +20000,7 @@ const awayEveryone = () => db.prepare(`SELECT * FROM away_rules WHERE ended_at I
 function meRoleFacts(u) {
   if (!u || !u.id) return {};
   let bizRole = null, by = u.role_by || null;
-  try { const book = bzBook(); bizRole = bzName(book, book.of[String(u.id)]) || null; } catch (_) { bizRole = null; }
+  try { const book = bzBook(); bizRole = bzName(book, book.of[String(u.id)]) || null; } catch (_) { hatiQuiet('server:meRoleFacts', _); bizRole = null; }
   if (!by) { const r = db.prepare('SELECT by_name FROM role_changes WHERE user_id=? ORDER BY id DESC LIMIT 1').get(String(u.id)); by = (r && r.by_name) || null; }
   return { bizRole, roleBy: by };
 }
@@ -20175,7 +20181,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS party_lookups (pkey TEXT PRIMARY KEY, name T
   by_id TEXT, by_name TEXT, at TEXT)`);
 const PL_MAX_SEARCHES = 5, PL_KEEP_DAYS = 30, PL_FACTS_MAX = 8;
 function plShape(w) {
-  let facts = []; try { facts = JSON.parse(w.facts || '[]') || []; } catch (_) { facts = []; }
+  let facts = []; try { facts = JSON.parse(w.facts || '[]') || []; } catch (_) { hatiQuiet('server:plShape', _); facts = []; }
   return { name: w.name || '', facts, missing: w.missing || '', uncited: Number(w.uncited || 0), searches: Number(w.searches || 0),
     by: w.by_name || '', at: w.at || '', lang: w.lang || 'en' };
 }
@@ -20310,7 +20316,7 @@ function kpBook(user, onlyFid, scopeOver) {
   const rows = db.prepare(`SELECT id, folder, status, expiry, parent_id, seq, version, json FROM contracts ${whereOf(f.sql)}`).all(...f.args)
     .filter(r => !onlyFid || String(r.folder || '') === onlyFid || r.parent_id);
   const parsed = new Map();
-  for (const r of rows) { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { c = {}; } parsed.set(r.id, c); }
+  for (const r of rows) { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:kpBook', _); c = {}; } parsed.set(r.id, c); }
   const { eff, kidsOf } = effExpiryReader(rows, parsed);
   const familyOf = id => { const out = [], seen = new Set(), walk = x => { for (const k of (kidsOf.get(x) || [])) if (!seen.has(k.id)) { seen.add(k.id); out.push(k); walk(k.id); } }; walk(id); return out; };
   const streams = {};
@@ -20420,7 +20426,7 @@ app.post('/api/keeping/:fid/run', auth, admin, (req, res) => {
           forgetContractRecords(mid);
           for (const x of fileIds) db.prepare('DELETE FROM files WHERE id=?').run(x);
           db.prepare('DELETE FROM contracts WHERE id=?').run(mid);
-          try { if (ftsOk) db.prepare('DELETE FROM contracts_fts WHERE id=?').run(mid); } catch (_) {}
+          try { if (ftsOk) db.prepare('DELETE FROM contracts_fts WHERE id=?').run(mid); } catch (_) { hatiQuiet('server:POST /api/keeping/:fid/run', _);}
         }
       });
       _storedBytes = null;
@@ -20509,7 +20515,7 @@ app.get('/api/me/copy', auth, (req, res) => {
   const f = scopeFrag(folderScopeFor(req.user));
   const contracts = [];
   for (const r of db.prepare(`SELECT id, folder, json FROM contracts ${whereOf(f.sql)} ORDER BY seq`).all(...f.args)) {
-    let c; try { c = dropSittingKeys(JSON.parse(r.json)); } catch (_) { continue; }
+    let c; try { c = dropSittingKeys(JSON.parse(r.json)); } catch (_) { hatiQuiet('server:GET /api/me/copy', _); continue; }
     if (!c) continue;
     psRecordOpen(r.folder, r.id, req.user);   // a private stream's contract taken is an open, kept
     contracts.push(visibleContract(c, req.user));
@@ -20554,7 +20560,7 @@ function trailAsk(req) {
   /* the names the reader's own screen gives its streams (the built-in six live
      in the browser's FOLDERS, not here): labels for the file, nothing more */
   let names = {};
-  try { const n = JSON.parse(String(q.names || '{}')); if (n && typeof n === 'object' && !Array.isArray(n)) names = n; } catch (_) { names = {}; }
+  try { const n = JSON.parse(String(q.names || '{}')); if (n && typeof n === 'object' && !Array.isArray(n)) names = n; } catch (_) { hatiQuiet('server:trailAsk', _); names = {}; }
   const clean = {};
   for (const [k, v] of Object.entries(names).slice(0, TRAIL_STREAMS_MAX)) {
     const name = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
@@ -20569,7 +20575,7 @@ function trailRows(ask) {
   const f = scopeFrag(ask.scope);
   const byId = new Map();
   for (const r of db.prepare(`SELECT json FROM contracts ${whereOf(f.sql)} ORDER BY seq`).all(...f.args)) {
-    let c; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:trailRows', _); continue; }
     if (!c || (ask.streams.length && !ask.streams.includes(String(c.folder || '')))) continue;
     byId.set(String(c.id), c);
   }
@@ -20759,7 +20765,7 @@ app.get('/api/export/contracts.csv', auth, (req, res) => {
   if (fs.sql) { where.push(fs.sql); Object.assign(args, fs.args); }
   if (req.query.status) { where.push('status=@status'); args.status = String(req.query.status); }
   const rows = db.prepare(`SELECT json FROM contracts ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY seq DESC`).all(args)
-    .map(r => { try { return JSON.parse(r.json); } catch (_) { return null; } }).filter(Boolean);
+    .map(r => { try { return JSON.parse(r.json); } catch (_) { hatiQuiet('server:GET /api/export/contracts.csv', _); return null; } }).filter(Boolean);
   /* MONEY IN ITS OWN CURRENCY, AND ONLY FOR WHO MAY SEE IT (Deep Check R4-11): each figure as written with its own
      currency beside it (a EUR deal was printed under "Value (KES)"); a salary is not deal value (fxIsPay — the
      browser's own cell is empty); a reader without money gets no money columns at all, not an empty one. */
@@ -20864,7 +20870,7 @@ function docBodyDesignCss() {
        data-doc-structure carries the page architecture. Scraped rather than
        duplicated so the executed copy can never drift from the screen. */
     _docBodyCssCache = (page.match(/[^{}]+\[data-doc-(?:body|structure)[^{}]*\{[^}]*\}/g) || []).join('\n');
-  } catch (_) { _docBodyCssCache = ''; }
+  } catch (_) { hatiQuiet('server:docBodyDesignCss', _); _docBodyCssCache = ''; }
   return _docBodyCssCache;
 }
 
@@ -20956,7 +20962,7 @@ function pdfPngImage(dataUrl) {
     } else if (ctype === 2) rgb.set(out);
     else for (let i = 0; i < w * h; i++) { rgb[i * 3] = rgb[i * 3 + 1] = rgb[i * 3 + 2] = out[i]; }
     return { w, h, rgb: zlib.deflateSync(rgb), alpha: alpha ? zlib.deflateSync(alpha) : null };
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:pdfPngImage', _); return null; }
 }
 /* JPEG logos embed as-is (/DCTDecode); only the pixel size must be read from
    the SOF marker. PNGs go through pdfPngImage. Anything else is skipped. */
@@ -20975,7 +20981,7 @@ function pdfJpegImage(dataUrl) {
       pos += 2 + buf.readUInt16BE(pos + 2);
     }
     return null;
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:pdfJpegImage', _); return null; }
 }
 const pdfImageFromDataUrl = u => pdfPngImage(u) || pdfJpegImage(u);
 // A circle as four beziers — PDF has no circle primitive.
@@ -21056,7 +21062,7 @@ function pdfSigTime(iso, c) {
       offMin = Math.round((walls - base) / 60000 / 15) * 15;
       label = sm[6] || '';
     }
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:pdfSigTime', _);}
   const d = new Date(t + offMin * 60000);
   const mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()];
   return `${d.getUTCDate()} ${mon} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}${label ? ' ' + label : ''}`;
@@ -21700,7 +21706,7 @@ function srvUploadFileWords(c) {
   const data = String((row && row.data) || u.dataUrl || '');
   const m = data.match(/^data:([^;,]*)(?:;[^,]*)?,(.*)$/s);
   if (!m) return null;
-  if (/^text\//i.test(m[1])) { try { return Buffer.from(m[2], /;base64/i.test(data.slice(0, data.indexOf(','))) ? 'base64' : 'utf8').toString('utf8'); } catch (_) { return null; } }
+  if (/^text\//i.test(m[1])) { try { return Buffer.from(m[2], /;base64/i.test(data.slice(0, data.indexOf(','))) ? 'base64' : 'utf8').toString('utf8'); } catch (_) { hatiQuiet('server:srvUploadFileWords', _); return null; } }
   if (row && /wordprocessingml|msword|\.docx$/i.test(String(m[1]) + ' ' + String(row.name || ''))) return srvFileWords(u.fileId);
   return null;
 }
@@ -21771,7 +21777,7 @@ function srvDrawSealPrep(c) {
   const was = (c.sealPrep && typeof c.sealPrep === 'object') ? c.sealPrep : {};
   let look = was.branding && was.branding.designId ? { ...was.branding } : null;
   if (!look && !(c.branding && c.branding.designId)) {
-    try { const lk = srvLookOf(db.prepare('SELECT * FROM org_branding WHERE org_id=?').get(WORKSPACE_ID), null, c.folder); if (lk && lk.designId) look = lk; } catch (_) { look = null; }
+    try { const lk = srvLookOf(db.prepare('SELECT * FROM org_branding WHERE org_id=?').get(WORKSPACE_ID), null, c.folder); if (lk && lk.designId) look = lk; } catch (_) { hatiQuiet('server:srvDrawSealPrep', _); look = null; }
   }
   c.sealPrep = { html, format: rich ? 'rich' : 'text', hashMode: SEAL_HASH_PLAIN, textHash: srvSha256(text),
     firstParty: String(c.party || ((getSetting('org') || {}).name) || ''), esignature: orgJx().esignatureShort || '',
@@ -21932,12 +21938,12 @@ function srvSignResponsesWaiting(contractId) {
   const out = [];
   for (const r of db.prepare(`SELECT token, response, responded_at AS at FROM shares
       WHERE contract_id=? AND durable=0 AND response IS NOT NULL AND applied=0 AND revoked_at IS NULL`).all(String(contractId))) {
-    let resp = null; try { resp = JSON.parse(r.response); } catch (_) { continue; }
+    let resp = null; try { resp = JSON.parse(r.response); } catch (_) { hatiQuiet('server:srvSignResponsesWaiting (1)', _); continue; }
     if (resp && resp.action === 'sign') out.push({ token: r.token, id: null, at: r.at, resp });
   }
   for (const r of db.prepare(`SELECT sr.id, sr.token, sr.response, sr.at FROM share_responses sr JOIN shares s ON s.token=sr.token
       WHERE s.contract_id=? AND sr.applied=0`).all(String(contractId))) {
-    let resp = null; try { resp = JSON.parse(r.response); } catch (_) { continue; }
+    let resp = null; try { resp = JSON.parse(r.response); } catch (_) { hatiQuiet('server:srvSignResponsesWaiting (2)', _); continue; }
     if (resp && resp.action === 'sign') out.push({ token: r.token, id: r.id, at: r.at, resp });
   }
   return out.sort((a, b) => String(a.at).localeCompare(String(b.at)));
@@ -22004,10 +22010,10 @@ const srvSealRouteDone = c => {
 };
 function runSealCatchUp(appUrl) {
   let rows = [];
-  try { rows = db.prepare(`SELECT id, json, version, seq FROM contracts WHERE status!='Signed' AND status!='Declined' AND (json LIKE '%Seal waiting%' OR json LIKE '%"signerPlan"%')`).all(); } catch (_) { rows = []; }
+  try { rows = db.prepare(`SELECT id, json, version, seq FROM contracts WHERE status!='Signed' AND status!='Declined' AND (json LIKE '%Seal waiting%' OR json LIKE '%"signerPlan"%')`).all(); } catch (_) { hatiQuiet('server:runSealCatchUp (1)', _); rows = []; }
   let sealed = 0;
   for (const row of rows) {
-    let c; try { c = JSON.parse(row.json); } catch (_) { continue; }
+    let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:runSealCatchUp (2)', _); continue; }
     if (!c || isExecutedRow(c) || (c.hold && c.hold.at) || !srvSealWanted(c)) continue;
     const noted = (Array.isArray(c.audit) ? c.audit : []).some(a => a && a.action === 'Seal waiting');
     if (!noted && !srvSealRouteDone(c)) continue;
@@ -22018,14 +22024,14 @@ function runSealCatchUp(appUrl) {
     sealed++;
     logActivation('signed', c.id, 'HaTi');
     webhookQueue('contract.signed', () => ({ contractId: c.id, status: 'Signed' }));
-    srvSendExecutedCopies(c.id, appUrl || srvAppUrl(null));
+    Promise.resolve(srvSendExecutedCopies(c.id, appUrl || srvAppUrl(null))).catch(err => hatiQuiet('server:runSealCatchUp (3)', err));
   }
   return { checked: rows.length, sealed };
 }
 function srvSealAfterTheirSignature(req, contractId) {
   const row = db.prepare('SELECT json, version, seq FROM contracts WHERE id=?').get(String(contractId));
   if (!row) return null;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return null; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:srvSealAfterTheirSignature (1)', _); return null; }
   if (isExecutedRow(c) || (c.hold && c.hold.at)) return null;
   const waiting = srvSignResponsesWaiting(contractId);
   if (!waiting.length) return null;
@@ -22050,7 +22056,7 @@ function srvSealAfterTheirSignature(req, contractId) {
   if (sealed) {
     logActivation('signed', c.id, 'HaTi');
     webhookQueue('contract.signed', () => ({ contractId: c.id, status: 'Signed' }));
-    srvSendExecutedCopies(c.id, srvAppUrl(req));
+    Promise.resolve(srvSendExecutedCopies(c.id, srvAppUrl(req))).catch(err => hatiQuiet('server:srvSealAfterTheirSignature (2)', err));
   }
   const after = sealed ? null : turnOf(c);
   return { sealed, ourTurn: !!(after && after.party !== 'counterparty' && (!before || String(before.id) !== String(after.id))) };
@@ -22144,8 +22150,8 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
      whole act (a file that is no Word document at all is refused below, in that check's own words) */
   let hoScan = null;
   if (act === 'hand' && b.file && typeof b.file.content === 'string' && b.file.content) {
-    let hb = null; try { hb = Buffer.from(b.file.content.replace(/\s+/g, ''), 'base64'); } catch (_) { hb = null; }
-    let isWord = false; try { isWord = !!(hb && tplZipEntry(hb, 'word/document.xml')); } catch (_) { isWord = false; }
+    let hb = null; try { hb = Buffer.from(b.file.content.replace(/\s+/g, ''), 'base64'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (1)', _); hb = null; }
+    let isWord = false; try { isWord = !!(hb && tplZipEntry(hb, 'word/document.xml')); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (2)', _); isWord = false; }
     if (isWord) {
       const g = await fileGate(hb, { name: clean(b.file.filename).slice(0, 120), mime: HO_DOCX_MIME, allow: FILE_KINDS_WORD, max: FILE_MAX_BYTES });
       if (!g.ok) return res.status(g.status).json({ error: g.error, fileRefused: true });
@@ -22157,7 +22163,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
   /* HANDING THE PAPER OUT TO BE SIGNED ELSEWHERE IS A SEND (brief 2 Dec 2026, "Send for signature"): asked like a link */
   if (act === 'hand' || act === 'send') { const g = srvReadGate(req.params.id); if (g) return res.status(409).json(g); }
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (3)', _); return res.status(409).json({ error: 'Contract not readable' }); }
   const me = { id: req.user.id, name: req.user.name || '' };
   const at = now();
   const lines = [];
@@ -22261,7 +22267,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
        first, and this is the wall behind it (tplZipEntry, the server's own
        minimal Word reader; a paragraph end is kept as a line so a blank can
        never be stitched across two paragraphs). */
-    const docXml = (() => { try { return tplZipEntry(Buffer.from(b64, 'base64'), 'word/document.xml'); } catch (_) { return null; } })();
+    const docXml = (() => { try { return tplZipEntry(Buffer.from(b64, 'base64'), 'word/document.xml'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (4)', _); return null; } })();
     if (!docXml) return res.status(400).json({ error: 'The agreed file is not a Word document, so nothing was handed over.' });
     const blanks = outsideBlanksIn(tplXmlText(String(docXml).replace(/<\/w:p>/g, '\n')));
     if (blanks.length) return res.status(409).json({ error: `The agreed words still carry ${blanks.length === 1 ? 'a blank' : blanks.length + ' blanks'}: ${blanks.slice(0, 4).join(', ')}${blanks.length > 4 ? ', …' : ''}. Fill ${blanks.length === 1 ? 'it' : 'them'} in through the negotiation before handing over.`, blanks });
@@ -22529,7 +22535,7 @@ function srvChaseShutWhy(c) {
 /* A NOTE WRITTEN ON THE SEND SCREEN rides the letter as its own paragraph, under the greeting (600 characters, the
    share note's own ceiling, never a silent cut: the screen counts them) */
 const CHASE_NOTE_MAX = 600;
-const srvRemindTheirsOn = () => { try { return !!((getSetting('appSettings') || {}).remindTheirs || {}).on; } catch (_) { return false; } };
+const srvRemindTheirsOn = () => { try { return !!((getSetting('appSettings') || {}).remindTheirs || {}).on; } catch (_) { hatiQuiet('server:srvRemindTheirsOn', _); return false; } };
 function srvChaseNoteIn(body, note) {
   const n = String(note || '').replace(/\r/g, '').trim();
   if (!n) return body;
@@ -22583,7 +22589,7 @@ function srvChaseMail(req, c, o, to, { firm = false } = {}) {
      the person pressing, for our company on this agreement (c.party, else the
      workspace) — the caller is looked up, never read from the body. */
   let party = String(c.party || '').trim();
-  if (!party) { try { party = String(((getSetting('org') || {}).name) || '').trim(); } catch (_) { party = ''; } }
+  if (!party) { try { party = String(((getSetting('org') || {}).name) || '').trim(); } catch (_) { hatiQuiet('server:srvChaseMail', _); party = ''; } }
   const m = chaseMailOf({ t: (k, v) => tFor(L, k, v), firm, dated: !!o.due, soon, vars, link: link || null,
     sender: (req && req.user && req.user.name) || '', party });
   return { ...m, link: !!link };
@@ -22597,7 +22603,7 @@ function srvChaseMail(req, c, o, to, { firm = false } = {}) {
 app.get('/api/contracts/:id/chase-preview', auth, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:GET /api/contracts/:id/chase-preview', _); c = {}; }
   const q = req.query || {};
   const o = (c.obligations || []).find(x => x && String(x.id) === String(q.obligationId || ''));
   if (!o) return res.status(404).json({ error: 'That obligation is no longer on the contract.' });
@@ -22623,7 +22629,7 @@ app.post('/api/contracts/:id/chase', auth, editor, async (req, res) => {
     return res.status(400).json({ error: 'This route resolves the counterparty’s address from the contract’s own record. Send obligationId, not an email address.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/chase (1)', _); c = {}; }
   const o = (c.obligations || []).find(x => x && String(x.id) === String(b.obligationId || ''));
   if (!o) return res.status(404).json({ error: 'That obligation is no longer on the contract.' });
   { const shut = srvChaseShutWhy(c); if (shut) return res.status(409).json({ error: shut, reason: 'shut' }); }
@@ -22669,7 +22675,7 @@ app.post('/api/contracts/:id/chase', auth, editor, async (req, res) => {
         cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([{ at: now(), user: by || 'System', ...trailLine }]);
         db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), req.params.id);
       }
-    } catch (_) { stamp = null; trailLine = null; }
+    } catch (_) { hatiQuiet('server:POST /api/contracts/:id/chase (2)', _); stamp = null; trailLine = null; }
   } else {
     /* a chase that did not go is said in History, and the duty is not marked Chased (owner, 30 Nov 2026) */
     const why = mailReport(r).emailError || 'the email did not go';
@@ -22716,7 +22722,7 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
     return res.status(400).json({ error: 'This route resolves each person’s address from the workspace’s own records. Send ids, not email addresses.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/mention', _); c = {}; }
   /* PEOPLE, NOT ADDRESSES. Each entry is an id and/or the name the note
      visibly carries — both are KEYS this server resolves against its own
      records, exactly as the chase route resolves an obligationId. The name is
@@ -22816,7 +22822,7 @@ app.post('/api/contracts/:id/escalate', auth, editor, async (req, res) => {
     return res.status(400).json({ error: 'This route resolves the colleague’s address from the workspace’s own records. Send a member id, not an email address.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/escalate', _); c = {}; }
   const memberId = String(b.memberId || '').trim();
   if (!memberId) return res.status(400).json({ error: 'memberId is required' });
   if (memberId === String(req.user.id)) return res.status(400).json({ error: 'An escalation goes to somebody else' });
@@ -22865,7 +22871,7 @@ app.post('/api/contracts/:id/pass', auth, editor, async (req, res) => {
     return res.status(400).json({ error: 'This route resolves the colleague’s address from the workspace’s own records. Send a member id, not an email address.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/pass (1)', _); c = {}; }
   const memberId = String(b.memberId || '').trim();
   if (!memberId) return res.status(400).json({ error: 'memberId is required' });
   if (memberId === String(req.user.id)) return res.status(400).json({ error: 'A contract is passed to somebody else' });
@@ -22915,7 +22921,7 @@ app.post('/api/contracts/:id/pass', auth, editor, async (req, res) => {
     cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([line]);
     asks = cj.asks;
     db.prepare('UPDATE contracts SET json=?, updated_at=? WHERE id=?').run(JSON.stringify(cj), now(), req.params.id);
-  } catch (_) { /* the email is said either way; a lost trail line is the one thing this cannot undo */ }
+  } catch (_) { hatiQuiet('server:POST /api/contracts/:id/pass (2)', _); /* the email is said either way; a lost trail line is the one thing this cannot undo */ }
   res.json({ ok: true, told: !!r3, why: r3 ? undefined : 'no-address', name: u.name, to: r3 ? to : undefined,
     ...mail, emailConfigured: EMAIL_ON(), asked: !!ask, askId: ask ? ask.id : null, asks: asks || undefined, audit: line || undefined });
 });
@@ -22942,7 +22948,7 @@ function saMailFacts(c, u) {
   const bits = [];
   if (c.counterparty) bits.push(String(c.counterparty));
   if (canViewValues(u) && c.valueType !== 'none' && Number(c.value) > 0) {
-    let cur = ''; try { cur = contractCurrency(c) || ''; } catch (_) { cur = ''; }
+    let cur = ''; try { cur = contractCurrency(c) || ''; } catch (_) { hatiQuiet('server:saMailFacts', _); cur = ''; }
     bits.push(`${cur ? cur + ' ' : ''}${Number(c.value).toLocaleString('en-GB')}`);
   }
   const f = c.fields || {}, m = c.metadata || {};
@@ -23012,7 +23018,7 @@ app.post('/api/contracts/:id/sign-approval-notify', auth, editor, async (req, re
   if (!['ask', 'remind', 'decided'].includes(kind)) return res.status(400).json({ error: 'That is not a notice this route sends.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/sign-approval-notify', _); c = {}; }
   const r = (Array.isArray(c.signApprovals) ? c.signApprovals : []).find(x => x && String(x.id) === String(b.reqId || ''));
   if (!r) return res.status(404).json({ error: 'That approval request is not on this contract.' });
   const all = db.prepare('SELECT * FROM users').all();
@@ -23076,8 +23082,8 @@ async function runNamedYesReminders() {
     return true;
   };
   for (const row of rows) {
-    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { continue; }
-    let st; try { st = saState(c, srvSignNeeds(c, shaped), { responded: srvSaResponded(c.id) }); } catch (_) { continue; }
+    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:runNamedYesReminders (1)', _); continue; }
+    let st; try { st = saState(c, srvSignNeeds(c, shaped), { responded: srvSaResponded(c.id) }); } catch (_) { hatiQuiet('server:runNamedYesReminders (2)', _); continue; }
     if (st.started) continue;
     for (const r of st.rows) {
       if (r.status !== 'pending' || !r.req) continue;
@@ -23193,7 +23199,7 @@ async function ruleChainClearedTell(req, c, id) {
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const sent = await sendEmail(own.email, tFor(L, 'mail_ar_clear_subject', { name: cName }), body, `approval rules cleared: ${id} -> ${own.email}`);
     return { n: sent && sent.sent ? 1 : 0, ...mailReport(sent) };
-  } catch (_) { return { n: 0 }; }
+  } catch (_) { hatiQuiet('server:ruleChainClearedTell', _); return { n: 0 }; }
 }
 /* A rule step refused: the owner hears it, with the reason, and what to do —
    revise and send it back (B5). Never the person who refused it; "sent"
@@ -23210,7 +23216,7 @@ async function ruleStepRefusedTell(req, c, step) {
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const sent = await sendEmail(own.email, tFor(L, 'mail_ar_refused_subject', v), body, `approval step refused: ${c.id} -> ${own.email}`);
     return { n: sent && sent.sent ? 1 : 0, ...mailReport(sent) };
-  } catch (_) { return { n: 0 }; }
+  } catch (_) { hatiQuiet('server:ruleStepRefusedTell', _); return { n: 0 }; }
 }
 /* ---- A COLLEAGUE ASKED TO LOOK (8 Oct 2026, the nine flow rules) ----
    The `look` questions the pass route opens. A save that moved one from open
@@ -23239,7 +23245,7 @@ async function lookTell(req, c, a, kind) {
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const sent = await sendEmail(u.email, tFor(L, `mail_look_${kind}_subject`, v), body, `look ${kind}: ${c.id} -> ${u.email}`);
     return { n: sent && sent.sent ? 1 : 0, ...mailReport(sent) };
-  } catch (_) { return { n: 0 }; }
+  } catch (_) { hatiQuiet('server:lookTell', _); return { n: 0 }; }
 }
 async function runLookReminders() {
   const rows = db.prepare(`SELECT id, folder, json FROM contracts WHERE status!='Declined' AND json LIKE '%"look"%'`).all();
@@ -23250,7 +23256,7 @@ async function runLookReminders() {
     return true;
   };
   for (const row of rows) {
-    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { continue; }
+    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:runLookReminders', _); continue; }
     if (!c.id) c.id = row.id;
     if (c.archived) continue;
     for (const a of asksDerive(c).filter(x => x.kind === 'look' && x.state === 'open' && x.at)) {
@@ -23284,7 +23290,7 @@ async function runRuleStepReminders() {
   };
   let sent = 0, checked = 0;
   for (const row of rows) {
-    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { continue; }
+    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:runRuleStepReminders (1)', _); continue; }
     if (!c.id) c.id = row.id;
     if (saStarted(c, { responded: srvSaResponded(c.id) })) continue;
     const step = ruleStepDueOf(c);
@@ -23310,7 +23316,7 @@ async function runRuleStepReminders() {
           askRuleFor(cj, step.ruleId, { approver: rule.approver, keepStep: true, at: now(), stamp: srvApprovalStamp(cj) });
           db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), String(c.id));
         }
-      } catch (_) { /* the mail is the thing that matters */ }
+      } catch (_) { hatiQuiet('server:runRuleStepReminders (2)', _); /* the mail is the thing that matters */ }
       const t = await ruleStepTell(null, c, step, 'due');
       sent += t.n || 0;
       /* "SENT" MEANS SENT (Deep Check R19-2): the question now stands on the record (it is the clock), so a first
@@ -23359,7 +23365,7 @@ async function runHandoverReminders(nowMs) {
     return true;
   };
   for (const row of rows) {
-    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { continue; }
+    let c; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:runHandoverReminders', _); continue; }
     const ho = handoverOf(c);
     if (!ho || !handoverActive(c) || c.archived || (c.hold && c.hold.at)) continue;
     const lead = hoLeadOf(c, users);
@@ -23429,7 +23435,7 @@ app.post('/api/contracts/:id/memo', auth, editor, async (req, res) => {
     return res.status(400).json({ error: 'This route resolves the colleague’s address from the workspace’s own records. Send toId, not an email address.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/memo', _); c = {}; }
   const u = b.toId ? db.prepare('SELECT * FROM users WHERE id=?').get(String(b.toId)) : null;
   if (!u) return res.status(404).json({ error: 'That colleague is not a member of this workspace' });
   if (!inScope(folderScopeFor(u), row.folder))
@@ -23521,7 +23527,7 @@ app.post('/api/contracts/:id/review-request', auth, editor, async (req, res) => 
      thing where it can see their scope; this refuses it for everyone. */
   if (!inScope(folderScopeFor(u), row.folder))
     return res.status(400).json({ error: `${u.name} does not have access to this contract's value stream, so they could never open it` });
-  const cName = (() => { try { return JSON.parse(row.json).name; } catch (_) { return req.params.id; } })();
+  const cName = (() => { try { return JSON.parse(row.json).name; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/review-request', _); return req.params.id; } })();
   /* ---- THE LINK LANDS ON THE CONTRACT, ON ITS NEGOTIATION ----
      It used to be the site root: somebody told that a NAMED set of changes on a
      NAMED agreement needs them, and then asked to go and find it. The internal
@@ -23767,7 +23773,7 @@ function srvHoldingsOf(target, reader) {
   const id = String(target.id), out = [], scope = folderScopeFor(reader), cnm = cnMap();
   let hidden = 0;
   for (const r of db.prepare("SELECT json FROM contracts").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:srvHoldingsOf', _); continue; }
     if (!c || c.archived || c.status === 'Declined') continue;
     const d = c.desk || {}, open = c.status !== 'Signed';
     const mine = [];
@@ -23829,7 +23835,7 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
     const u = p.to === 'queue' ? null : users.get(p.to);
     if (p.it.cid) {
       const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(p.it.cid);
-      let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+      let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:POST /api/users/:id/handover (1)', _); c = null; }
       if (!c) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: 'That contract is gone' }); continue; }
       if (!inScope(folderScopeFor(u), c.folder)) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: `${u.name || u.email} cannot see that contract's stream` }); continue; }
       if (cnOutsideFor(u, cnm).has(String(c.id))) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: `${u.name || u.email} is not named on that confidential deal` }); continue; }
@@ -23876,13 +23882,13 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
      one, rather than putting the old holder back without a word; the tabs on it are told at once (livePing) */
   for (const [cid, c] of byContract) {
     db.prepare('UPDATE contracts SET json=?, version=version+1, updated_at=? WHERE id=?').run(JSON.stringify(c), at, cid);
-    try { livePing(cid, 'internal', 'save'); } catch (_) {}
+    try { livePing(cid, 'internal', 'save'); } catch (_) { hatiQuiet('server:POST /api/users/:id/handover (2)', _);}
   }
   if (rulesMoved) setSetting('appSettings', st);
   if (moved.length) {
     const counts = {}; for (const m of moved) counts[m.kind] = (counts[m.kind] || 0) + 1;
     const said = Object.entries(counts).map(([k, n]) => `${n} ${k}${n === 1 ? '' : 's'}`).join(', ');
-    try { acctRecord(req.user, t, 'handover', `${said} handed over`); } catch (_) {}
+    try { acctRecord(req.user, t, 'handover', `${said} handed over`); } catch (_) { hatiQuiet('server:POST /api/users/:id/handover (3)', _);}
     /* BOTH ARE TOLD: each who takes over, what came to them; the person handing over, where it went */
     const told = [];
     const byTaker = new Map(); for (const m of moved) if (m.toId) byTaker.set(m.toId, (byTaker.get(m.toId) || 0) + 1);
@@ -23891,12 +23897,12 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
       const u = users.get(uid); if (!u || !u.email) continue;
       const L = langForEmail(u.email), vars = { n, from: t.name || t.email, by };
       try { const r = await sendEmail(u.email, tFor(L, 'mail_wh_to_subject', vars), `${tFor(L, 'mail_hello')} ${u.name || ''},\n\n${tFor(L, 'mail_wh_to_line', vars)}\n\n${link}\n\n${tFor(L, 'mail_automated_notice')}`, 'handover');
-        if (mailReport(r).emailSent) told.push(u.name || u.email); } catch (_) {}
+        if (mailReport(r).emailSent) told.push(u.name || u.email); } catch (_) { hatiQuiet('server:POST /api/users/:id/handover (4)', _);}
     }
     if (t.email) {
       const L = langForEmail(t.email), vars = { n: moved.length, by };
       try { const r = await sendEmail(t.email, tFor(L, 'mail_wh_from_subject', vars), `${tFor(L, 'mail_hello')} ${t.name || ''},\n\n${tFor(L, 'mail_wh_from_line', vars)}\n\n${tFor(L, 'mail_automated_notice')}`, 'handover');
-        if (mailReport(r).emailSent) told.push(t.name || t.email); } catch (_) {}
+        if (mailReport(r).emailSent) told.push(t.name || t.email); } catch (_) { hatiQuiet('server:POST /api/users/:id/handover (5)', _);}
     }
     return res.json({ ok: true, moved, refused, hidden: H.hidden, told });
   }
@@ -24060,7 +24066,7 @@ function settingsAskSend(row, req, again){
       `${tFor(L, 'mail_hello')}${a.name ? ' ' + a.name : ''},\n\n`
       + tFor(L, again ? 'mail_ska_ask_lead_again' : 'mail_ska_ask_lead', { who: row.by_name || '', what: row.what }) + '\n'
       + (row.why ? `\n"${row.why}"\n` : '') + (url ? `\n${url}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`,
-      again ? 'settings ask reminder' : 'settings ask').catch(() => null);
+      again ? 'settings ask reminder' : 'settings ask').catch((err) => { hatiQuiet('server:settingsAskSend', err); return null; });
   });
   return { n: admins.length, went: Promise.all(sends).then(rs => rs.filter(srvMailWent).length) };
 }
@@ -24107,10 +24113,10 @@ app.patch('/api/settings-asks/:id', auth, passwordCurrent, (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(r.by_id);
   if (u && validEmail(u.email)) {
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
-    sendEmail(u.email, tFor(L, 'mail_ska_answer_subject_' + status, { what: r.what }),
+    Promise.resolve(sendEmail(u.email, tFor(L, 'mail_ska_answer_subject_' + status, { what: r.what }),
       `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
       + tFor(L, 'mail_ska_answer_lead_' + status, { what: r.what, who: req.user.name || '' }) + '\n'
-      + (note ? `\n"${note}"\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'settings ask answered');
+      + (note ? `\n"${note}"\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'settings ask answered')).catch(err => hatiQuiet('server:PATCH /api/settings-asks/:id', err));
   }
   res.json({ ok: true, ask: settingsAskRow(after) });
 });
@@ -24165,7 +24171,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS map_finding_sends (
   created_at TEXT NOT NULL, reminded_at TEXT)`);
 const FINDING_IDS_MAX = 5000, FINDING_PARTS_MAX = 60, FINDING_RECIPE_MAX = 200000, FINDING_ASK_REMIND_DAYS = 3;
 const fdIds = v => [...new Set((Array.isArray(v) ? v : []).map(x => String(x == null ? '' : x).slice(0, 80)).filter(Boolean))].slice(0, FINDING_IDS_MAX);
-const fdJson = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (_) { return d; } };
+const fdJson = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (_) { hatiQuiet('server:fdJson', _); return d; } };
 /* the contract ids this reader may see, out of a list: inside their scope and still on the book */
 function fdVisible(user, ids) {
   if (!ids.length) return new Set();
@@ -24202,7 +24208,7 @@ function fdMailSend(u, key, vars, req) {
   const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
   const url = (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : '')) + '/#intel';
   return sendEmail(u.email, tFor(L, key + '_subject', vars), `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
-    + tFor(L, key + '_lead', vars) + '\n' + (vars.ask ? `\n"${vars.ask}"\n` : '') + (url ? `\n${url}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'map finding').catch(() => null);
+    + tFor(L, key + '_lead', vars) + '\n' + (vars.ask ? `\n"${vars.ask}"\n` : '') + (url ? `\n${url}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'map finding').catch((err) => { hatiQuiet('server:fdMailSend', err); return null; });
 }
 function fdMailTo(u, key, vars, req) { return !!fdMailSend(u, key, vars, req); }
 app.get('/api/findings', auth, (req, res) => {
@@ -24699,7 +24705,7 @@ function eraseDiscover(who) {
   };
   for (const e of who.emails) {
     const like = '%' + e.replace(/[\\%_]/g, '\\$&') + '%';
-    for (const r of db.prepare("SELECT json FROM contracts WHERE LOWER(json) LIKE ? ESCAPE '\\'").all(like)) { try { look(JSON.parse(r.json)); } catch (_) { /* a row that is not JSON names nobody */ } }
+    for (const r of db.prepare("SELECT json FROM contracts WHERE LOWER(json) LIKE ? ESCAPE '\\'").all(like)) { try { look(JSON.parse(r.json)); } catch (_) { hatiQuiet('server:eraseDiscover', _); /* a row that is not JSON names nobody */ } }
     for (const r of db.prepare("SELECT recipient_name FROM shares WHERE LOWER(recipient_email)=?").all(e)) if (r.recipient_name) names.add(String(r.recipient_name).trim());
   }
   return { names: [...names].filter(Boolean), phones: [...phones].filter(Boolean) };
@@ -24720,7 +24726,7 @@ function srvErasePerson(who, by) {
   /* 1. EVERY CONTRACT RECORD, one by one, under the agreement's own protections */
   for (const r of db.prepare('SELECT id, json, version, seq FROM contracts').all()) {
     if (!S.touches(r.json)) continue;
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:srvErasePerson (1)', _); continue; }
     const ref = contractRef(c) || r.id;
     if (kpHeld(c)) { out.kept.held.push(ref); heldIds.add(r.id); continue; }
     const rootKeep = isExecutedRow(c) ? new Set([...EXECUTED_IMMUTABLE, 'signerPlan']) : anySignatureRow(c) ? new Set(['signatures', 'signerPlan', ...SIGNED_WORDING_FROZEN]) : null;
@@ -24772,7 +24778,7 @@ function srvErasePerson(who, by) {
         const v = row[c]; if (typeof v !== 'string' || !v) continue;
         let w = v;
         if (/^\s*[[{]/.test(v)) {
-          let j; try { j = JSON.parse(v); } catch (_) { j = undefined; }
+          let j; try { j = JSON.parse(v); } catch (_) { hatiQuiet('server:srvErasePerson (2)', _); j = undefined; }
           w = j === undefined ? S.value(v) : (eraseWalk(j, S, who, null) ? JSON.stringify(j) : v);
         } else w = S.value(v);
         if (linked.has(c) && w === v) w = who.ph.name;
@@ -24932,7 +24938,7 @@ function fileZipPart(bytes, wanted) {
       }
       off += 46 + nl + xl + cl;
     }
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:fileZipPart', _); return null; }
   return null;
 }
 const FILE_ACTIVE_SVG = /<script[\s>/]|\son[a-z]+\s*=|javascript:|<foreignObject[\s>/]|<iframe[\s>/]|<embed[\s>/]|<object[\s>/]|(?:xlink:)?href\s*=\s*["']?\s*(?:https?:|\/\/|data:(?!image\/(?:png|jpeg|jpg|webp|gif)[;,]))|<!ENTITY/i;
@@ -25041,7 +25047,7 @@ function fileClamdScan(bytes, c) {
     const net = require('net');
     let out = Buffer.alloc(0), done = false;
     const s = c.socket ? net.createConnection(c.socket) : net.createConnection({ host: c.host, port: c.port });
-    const finish = r => { if (done) return; done = true; try { s.destroy(); } catch (_) { /* gone already */ } resolve(r); };
+    const finish = r => { if (done) return; done = true; try { s.destroy(); } catch (_) { hatiQuiet('server:finish', _); /* gone already */ } resolve(r); };
     const read = () => {
       const t = out.toString('utf8').split('\0')[0].trim();
       if (/:\s*OK$/.test(t)) return finish({ state: 'clean' });
@@ -25067,10 +25073,10 @@ async function fileHttpScan(bytes, c) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), c.timeoutMs);
   try {
     const r = await fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes, signal: ac.signal });
-    let j = null; try { j = await r.json(); } catch (_) { j = null; }
+    let j = null; try { j = await r.json(); } catch (_) { hatiQuiet('server:fileHttpScan (1)', _); j = null; }
     if (!r.ok || !j || typeof j.clean !== 'boolean') return { state: 'error', why: 'the virus scanner answered something HaTi could not read' };
     return j.clean ? { state: 'clean' } : { state: 'infected', threat: String(j.threat || 'a virus').slice(0, 120) };
-  } catch (_) { return { state: 'error', why: ac.signal.aborted ? 'the virus scanner did not answer in time' : 'the virus scanner could not be reached' };
+  } catch (_) { hatiQuiet('server:fileHttpScan (2)', _); return { state: 'error', why: ac.signal.aborted ? 'the virus scanner did not answer in time' : 'the virus scanner could not be reached' };
   } finally { clearTimeout(t); }
 }
 /* bytes already scanned clean (by their fingerprint) are not sent again for an hour: a link's copy is re-sent with
@@ -25104,7 +25110,7 @@ async function fileGate(bytes, opts = {}) {
 function fileDataUrlBytes(v) {
   const m = /^data:([^;,]*)((?:;[^;,=]+=[^;,]*)*);base64,([A-Za-z0-9+/=\s]*)$/s.exec(String(v || ''));
   if (!m) return null;
-  try { return { mime: m[1], bytes: Buffer.from(m[3].replace(/\s+/g, ''), 'base64') }; } catch (_) { return null; }
+  try { return { mime: m[1], bytes: Buffer.from(m[3].replace(/\s+/g, ''), 'base64') }; } catch (_) { hatiQuiet('server:fileDataUrlBytes', _); return null; }
 }
 const FILE_IMAGE_KEYS = new Set(['image', 'signatureImage']);
 const FILE_LOGO_KEYS = new Set(['logoUrl', 'logoBlackUrl']);
@@ -25135,7 +25141,7 @@ function inlineFilesGate(prevOf) {
   return async (req, res, next) => {
     try {
       let had = new Set();
-      try { const prev = prevOf ? prevOf(req) : null; if (prev) had = new Set(fileInlineOf(prev).map(x => x.value)); } catch (_) { had = new Set(); }
+      try { const prev = prevOf ? prevOf(req) : null; if (prev) had = new Set(fileInlineOf(prev).map(x => x.value)); } catch (_) { hatiQuiet('server:inlineFilesGate', _); had = new Set(); }
       const fresh = fileInlineOf(req.body || {}).filter(x => !had.has(x.value));
       let scan = null;
       for (const x of fresh) {
@@ -25174,7 +25180,7 @@ function storedBytes() {
   if (_storedBytes == null) {
     const r = db.prepare('SELECT COALESCE(SUM(LENGTH(data)),0) n FROM files').get();
     /* A REQUEST'S ATTACHMENTS ARE STORED FILES TOO (Deep Check R22-4): counted in the one total the ceiling asks */
-    let ik = 0; try { const q = db.prepare('SELECT COALESCE(SUM(LENGTH(data)),0) n FROM intake_files').get(); ik = Number(q && q.n) || 0; } catch (_) { ik = 0; }
+    let ik = 0; try { const q = db.prepare('SELECT COALESCE(SUM(LENGTH(data)),0) n FROM intake_files').get(); ik = Number(q && q.n) || 0; } catch (_) { hatiQuiet('server:storedBytes', _); ik = 0; }
     _storedBytes = (Number(r && r.n) || 0) + ik;
   }
   return _storedBytes;
@@ -25226,7 +25232,7 @@ function fileHeldElsewhere(fileId, exceptIds) {
     : db.prepare('SELECT id, json FROM contracts').all();
   for (const r of rows) {
     if (skip.has(String(r.id))) continue;
-    let c; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:fileHeldElsewhere', _); continue; }
     if (contractFileIds(c).includes(String(fileId))) return true;
   }
   return false;
@@ -25247,7 +25253,7 @@ function fileInScope(scope, fileId, exceptId) {
     : db.prepare('SELECT id, json, folder FROM contracts').all();
   for (const r of rows) {
     if (exceptId != null && String(r.id) === String(exceptId)) continue;   // the record being saved does not vouch for itself
-    let c; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:fileInScope', _); continue; }
     if (!contractFileIds(c).includes(String(fileId))) continue;
     referenced = true;
     if (inScope(scope, r.folder)) { allowed = true; break; }
@@ -25267,12 +25273,12 @@ function fileInScope(scope, fileId, exceptId) {
    template's original is never swept while its template stands. */
 function filesTemplatesHold() {
   try { return db.prepare("SELECT id, source_file_id FROM templates WHERE source_file_id IS NOT NULL AND source_file_id<>''").all(); }
-  catch (_) { return []; }
+  catch (_) { hatiQuiet('server:filesTemplatesHold', _); return []; }
 }
 function filesReferenced() {
   const referenced = new Set();
   for (const r of db.prepare('SELECT json FROM contracts').all()) {
-    try { contractFileIds(JSON.parse(r.json)).forEach(id => referenced.add(id)); } catch (_) {}
+    try { contractFileIds(JSON.parse(r.json)).forEach(id => referenced.add(id)); } catch (_) { hatiQuiet('server:filesReferenced', _);}
   }
   for (const t of filesTemplatesHold()) referenced.add(String(t.source_file_id));
   return referenced;
@@ -25353,7 +25359,7 @@ function srvTheirLinkFor(contractId, email) {
       AND LOWER(COALESCE(recipient_email,''))=? ORDER BY durable DESC, created_at DESC LIMIT 20`).all(String(contractId), em);
   /* …nor a signing link still held for its turn: that one goes out by itself when the turn comes (R9-3) */
   const heldForTurn = s => sharePurposeOf(s) === 'sign' && s.signer_id && !s.response
-    && (() => { try { const t = signerTurn(s.contract_id, s.signer_id); return !t.ok && t.reason === 'awaiting'; } catch (_) { return false; } })();
+    && (() => { try { const t = signerTurn(s.contract_id, s.signer_id); return !t.ok && t.reason === 'awaiting'; } catch (_) { hatiQuiet('server:heldForTurn', _); return false; } })();
   const live = rows.filter(s => !shareExpired(s) && !shareIsStatus(s) && !heldForTurn(s));
   /* one they can answer through first (negotiate, sign, advise); a read-only copy only where it is all they hold */
   return live.find(s => !shareIsReadOnly(s)) || live[0] || null;
@@ -25367,7 +25373,7 @@ function shareState(s) {
     if (last) {
       try { const a = JSON.parse(last.response).action;
         return a === 'sign' ? 'signed' : a === 'decline' ? 'declined' : a === 'accept' ? 'accepted' : 'changes'; }
-      catch (_) { return 'changes'; }
+      catch (_) { hatiQuiet('server:shareState (1)', _); return 'changes'; }
     }
     if (shareExpired(s)) return 'expired';
     return s.first_opened_at ? 'opened' : shareNotSentState(s) || 'sent';
@@ -25375,7 +25381,7 @@ function shareState(s) {
   if (s.response) {
     try { const a = JSON.parse(s.response).action;
       return a === 'sign' ? 'signed' : a === 'decline' ? 'declined' : a === 'accept' ? 'accepted' : 'changes'; }
-    catch (_) { return 'changes'; }
+    catch (_) { hatiQuiet('server:shareState (2)', _); return 'changes'; }
   }
   if (shareExpired(s)) return 'expired';
   if (s.first_opened_at) return 'opened';
@@ -25388,12 +25394,12 @@ function shareNotSentState(s) {
   if (!s || s.sent_at || !['email', 'word'].includes(s.channel || 'link')) return null;
   if (s.send_error) return 'unsent';
   if (sharePurposeOf(s) === 'sign' && s.signer_id) {
-    try { const t = signerTurn(s.contract_id, s.signer_id); if (!t.ok && t.reason === 'awaiting') return 'held'; } catch (_) { return null; }
+    try { const t = signerTurn(s.contract_id, s.signer_id); if (!t.ok && t.reason === 'awaiting') return 'held'; } catch (_) { hatiQuiet('server:shareNotSentState', _); return null; }
   }
   return null;
 }
 function shareInfo(s) {
-  let r = null; try { r = s.response ? JSON.parse(s.response) : null; } catch (_) {}
+  let r = null; try { r = s.response ? JSON.parse(s.response) : null; } catch (_) { hatiQuiet('server:shareInfo', _);}
   return {
     /* Both sides of the merge belong here: main's shareStateResolved upgrades a
        decided changes-share to 'reviewed' (it wraps shareState, so a durable
@@ -25462,7 +25468,7 @@ function srvStoredContract(contractId) {
   if (!contractId) return null;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(contractId));
   if (!row) return null;
-  try { return JSON.parse(row.json); } catch (_) { return null; }
+  try { return JSON.parse(row.json); } catch (_) { hatiQuiet('server:srvStoredContract', _); return null; }
 }
 const SRV_PARTY_INVOLVEMENT = ['negotiate', 'sign', 'none'];
 function srvPartyRow(p, i) {
@@ -25528,7 +25534,7 @@ function srvThreadsForShare(p, s) {
          contract with one outside party has one room */
       x.thread = x.thread.filter(m => !(m && m.partyId) || roomOf(m) === sc.partyId).map(m => { const { partyId, ...rest } = m; void partyId; return rest; });
     }
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:srvThreadsForShare', _);}
   return p;
 }
 function srvPartiesOnPayload(p, s) {
@@ -25543,7 +25549,7 @@ function srvPartiesOnPayload(p, s) {
     p.party = { id: mine ? mine.id : theirs[0].id, role: (mine && mine.role) || (p.party && p.party.role) || '',
       others: theirs.length - 1 };
     return p;
-  } catch (_) { return p; }
+  } catch (_) { hatiQuiet('server:srvPartiesOnPayload', _); return p; }
 }
 
 /* ============================================================
@@ -25592,7 +25598,7 @@ function srvDealStands(c) {
      between. Measured: the public page drew one party and said "A party asked
      about 9. Liability Cap" where the owner's tab said Highland. */
   let ourName = '';
-  try { ourName = ((getSetting('org') || {}).name) || ''; } catch (_) { ourName = ''; }
+  try { ourName = ((getSetting('org') || {}).name) || ''; } catch (_) { hatiQuiet('server:srvDealStands', _); ourName = ''; }
   const all = (srvContractParties(c) || []).map(p =>
     (p && p.side === 'ours' && !String(p.name || '').trim()) ? { ...p, name: ourName } : p);
   const parties = all.filter(p => p && p.name).map(p => ({
@@ -25677,7 +25683,7 @@ function signerRouteFor(contractId) {
   if (!contractId) return null;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return null;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return null; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:signerRouteFor (1)', _); return null; }
   const plan = (Array.isArray(c.signerPlan) ? c.signerPlan : [])
     .filter(s => s && s.id != null)
     .slice().sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -25687,7 +25693,7 @@ function signerRouteFor(contractId) {
     `SELECT signer_id, response FROM shares
       WHERE contract_id=? AND signer_id IS NOT NULL AND response IS NOT NULL AND revoked_at IS NULL`)
     .all(contractId)) {
-    try { if (JSON.parse(r.response).action === 'sign') responded.add(String(r.signer_id)); } catch (_) {}
+    try { if (JSON.parse(r.response).action === 'sign') responded.add(String(r.signer_id)); } catch (_) { hatiQuiet('server:signerRouteFor (2)', _);}
   }
   return { contract: c, plan, signedRow: s => !!s.signed || responded.has(String(s.id)) };
 }
@@ -25709,7 +25715,7 @@ function signingRouteOpen(contractId) {
   if (!contractId) return false;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return false;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return false; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:signingRouteOpen', _); return false; }
   /* BOTH SIDES, matching signingRouteOpen in js/approvals.js: an agreement is
      signed by two parties, and a route naming only one describes a document
      that executes with one signature on it. */
@@ -25721,7 +25727,7 @@ const contractIsExecuted = contractId => {
   if (!contractId) return false;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return false;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return false; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:contractIsExecuted', _); return false; }
   return c.status === 'Signed' || !!c.hash || !!(c.execution && c.execution.at);
 };
 /* Is it this signer's moment? Order-based rather than a special internal/
@@ -25745,7 +25751,7 @@ const srvSignerWas = (row, sentTo) => row ? JSON.stringify({ name: String(row.na
   email: String(row.email || sentTo || '').trim().toLowerCase() }) : null;
 function srvSignerStillNamed(s, row) {
   if (!s || !s.signer_was || !row) return true;   /* a link issued before this was kept: its id is the whole binding */
-  let was = null; try { was = JSON.parse(s.signer_was); } catch (_) { return true; }
+  let was = null; try { was = JSON.parse(s.signer_was); } catch (_) { hatiQuiet('server:srvSignerStillNamed', _); return true; }
   const fold = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
   /* a step that carries no address keeps the link that went to the typed one; one that gains the very address the link
      went to is still the same person (fresh eyes) */
@@ -25860,7 +25866,7 @@ function signerNoticesFor(contractId) {
          the sentence this file itself writes for exactly that case. */
       .map(n => ({ ...n, outbox: !n.sent && (n.provider === 'outbox'
         || (!n.provider && /in the outbox/i.test(String(n.detail || '')))) }));
-  } catch (_) { return []; }
+  } catch (_) { hatiQuiet('server:signerNoticesFor', _); return []; }
 }
 /* WHERE A COLLEAGUE'S POST GOES. The row is off the stored contract; the member
    record is the workspace's own answer and outranks it, because a route saved
@@ -25874,7 +25880,7 @@ function internalSignerRecipient(row) {
     if (row.memberId) u = db.prepare('SELECT * FROM users WHERE id=?').get(String(row.memberId));
     if (!u && row.email) u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?')
       .get(String(row.email).trim().toLowerCase());
-  } catch (_) { u = null; }
+  } catch (_) { hatiQuiet('server:internalSignerRecipient', _); u = null; }
   if (u && !srvMayAct(u)) return null;   // a Viewer signs nothing, so is never told it is their turn (Round A)
   if (u && /.+@.+\..+/.test(String(u.email || '')))
     return { email: u.email, name: row.name || u.name, lang: u.lang || null, from: 'member record' };
@@ -26007,7 +26013,7 @@ async function releaseNextSignerLink(req, contractId) {
     const stepNow = Math.min(...open.map(srvSignStep));
     const due = open.filter(s => srvSignStep(s) === stepNow);
     for (const next of due) await releaseOneSignerLink(req, contractId, rt, next);
-  } catch (_) { /* the signature that triggered this is safe regardless */ }
+  } catch (_) { hatiQuiet('server:releaseNextSignerLink', _); /* the signature that triggered this is safe regardless */ }
 }
 
 async function releaseOneSignerLink(req, contractId, rt, next) {
@@ -26029,9 +26035,9 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
     /* a link made earlier goes only while one person still signs for one side (f1365): the route may have moved since —
        held, and SAID on the signing card as not sent with the way forward (sent means sent) */
     if (srvSidesClashOf(srvStoredContract(contractId))) {
-      try { db.prepare('UPDATE shares SET send_error=? WHERE token=?').run('One person signs for one side only — fix the signing route, then send again.', ns.token); } catch (_) {}
+      try { db.prepare('UPDATE shares SET send_error=? WHERE token=?').run('One person signs for one side only — fix the signing route, then send again.', ns.token); } catch (_) { hatiQuiet('server:releaseOneSignerLink (1)', _);}
       return; }
-    let p = {}; try { p = JSON.parse(ns.payload) || {}; } catch (_) {}
+    let p = {}; try { p = JSON.parse(ns.payload) || {}; } catch (_) { hatiQuiet('server:releaseOneSignerLink (2)', _);}
     const mail = signerTurnEmail({ signer: next, plan: rt.plan, payload: p,
       link: shareUrl(req, ns.token), expiresAt: ns.expires_at,
       /* ---- THE COUNTERPARTY'S EMAIL FOLLOWS THE SENDER'S LANGUAGE ----
@@ -26045,7 +26051,7 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
     if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), ns.token);
     else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
       .run(String(r.detail || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), ns.token);
-  } catch (_) { /* the signature that triggered this is safe regardless */ }
+  } catch (_) { hatiQuiet('server:releaseOneSignerLink (3)', _); /* the signature that triggered this is safe regardless */ }
 }
 
 /* ============================================================
@@ -26193,7 +26199,7 @@ function srvSidesClashOf(stored) {
   const same = (a, b) => (!!a.email && !!b.email) ? norm(a.email) === norm(b.email) : (!ph(a.name) && norm(a.name) === norm(b.name));
   const both = theirs.find(t => ours.some(o => same(o, t)));
   if (both) return { kind: 'person', who: String(both.name) };
-  let users = []; try { users = db.prepare('SELECT name, email FROM users').all(); } catch (_) { users = []; }
+  let users = []; try { users = db.prepare('SELECT name, email FROM users').all(); } catch (_) { hatiQuiet('server:srvSidesClashOf', _); users = []; }
   const member = theirs.find(t => users.some(u => same(u, t)));
   if (member) return { kind: 'member', who: String(member.name) };
   const us = norm(stored.party || ((getSetting('org') || {}).name) || '');
@@ -26204,7 +26210,7 @@ function srvOurSideAddressOf(stored, email) {
   const e = String(email || '').trim().toLowerCase();
   if (!/.+@.+\..+/.test(e)) return null;
   let u = null;
-  try { u = db.prepare('SELECT name, email FROM users WHERE LOWER(TRIM(email))=?').get(e); } catch (_) { u = null; }
+  try { u = db.prepare('SELECT name, email FROM users WHERE LOWER(TRIM(email))=?').get(e); } catch (_) { hatiQuiet('server:srvOurSideAddressOf', _); u = null; }
   if (u) return String(u.name || u.email || e);
   const plan = Array.isArray(stored && stored.signerPlan) ? stored.signerPlan : [];
   const s = plan.find(x => x && x.party !== 'counterparty' && String(x.email || '').trim().toLowerCase() === e);
@@ -26393,7 +26399,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
      thing under suspicion. */
   const rvRow = shareId ? db.prepare('SELECT json FROM contracts WHERE id=?').get(shareId) : null;
   let rvStored = null;
-  if (rvRow) { try { rvStored = JSON.parse(rvRow.json); } catch (_) { rvStored = null; } }
+  if (rvRow) { try { rvStored = JSON.parse(rvRow.json); } catch (_) { hatiQuiet('server:POST /api/shares (1)', _); rvStored = null; } }
   /* The body may state it; the payload the reader will actually be served
      always does. They are the same value, and the payload is the one the page
      obeys, so it is the one that wins here — a row that disagreed with the
@@ -26514,7 +26520,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
      executed contract is exempt for the reason the check above gives. */
   if (purp === 'sign' && !contractIsExecuted(shareId)) {
     const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(shareId);
-    let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { stored = null; }
+    let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:POST /api/shares (2)', _); stored = null; }
     const held = stored ? srvSignApprovalRefusal(stored) : null;
     if (held) return res.status(409).json({ error: held, signApproval: true });
     /* AND THE APPROVAL RULES (27 Sep 2026): a signing link would let the other
@@ -26817,7 +26823,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
         cj.audit = trail.concat([trailLine]);
         db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), shareId);
       }
-    } catch (_) { trailLine = null; /* the share is made; a missing line must never fail the send */ }
+    } catch (_) { hatiQuiet('server:POST /api/shares (3)', _); trailLine = null; /* the share is made; a missing line must never fail the send */ }
   }
   res.json({ ok: true, token, link, expiresAt: expires, channel: ch, durable: !!isDurable,
     signerId: signerId || undefined, heldForTurn: signerId ? heldForTurn : undefined,
@@ -26901,7 +26907,7 @@ function shareStateResolved(s, cache) {
     try {
       const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
       full = row ? (JSON.parse(row.json) || null) : null;
-    } catch (_) { full = null; }
+    } catch (_) { hatiQuiet('server:shareStateResolved (1)', _); full = null; }
     if (cache) cache.set(s.contract_id, full);
   }
   if (!full) return st;
@@ -26913,7 +26919,7 @@ function shareStateResolved(s, cache) {
   const rounds = full.rounds || [];
   // the round this response created carries the response's own timestamp
   let mine = null;
-  try { const r = JSON.parse(s.response); mine = rounds.find(x => x.at === r.at) || null; } catch (_) {}
+  try { const r = JSON.parse(s.response); mine = rounds.find(x => x.at === r.at) || null; } catch (_) { hatiQuiet('server:shareStateResolved (2)', _);}
   if (mine && mine.status === 'open') return st;
   /* THE OTHER HALF OF THE NEGOTIATION, which this could not see at all.
 
@@ -26993,7 +26999,7 @@ function shareHandoverFact(contractId) {
   if (!contractId) return null;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return null;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return null; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:shareHandoverFact', _); return null; }
   const ho = handoverOf(c);
   if (ho) return { at: ho.at, fileName: (ho.file && ho.file.name) || '', live: handoverActive(c) };
   const past = Array.isArray(c.handoverHistory) ? c.handoverHistory : [];
@@ -27092,12 +27098,12 @@ function srvLinkOpenAsks(c) {
 }
 function srvSignOpenAsks(s) {
   if (!s || !s.contract_id) return [];
-  let p = null; try { p = JSON.parse(s.payload); } catch (_) { p = null; }
+  let p = null; try { p = JSON.parse(s.payload); } catch (_) { hatiQuiet('server:srvSignOpenAsks (1)', _); p = null; }
   const sent = new Set(((p && p.contract && Array.isArray(p.contract.changes)) ? p.contract.changes : [])
     .filter(Boolean).map(x => String(x.id)));
   if (!sent.size) return [];
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:srvSignOpenAsks (2)', _); c = null; }
   if (!c) return [];
   return srvDsLive(c).filter(x => x && x.status === 'pending' && x.authorSide === 'owner' && sent.has(String(x.id)));
 }
@@ -27105,7 +27111,7 @@ function shareLiveSignatures(s, lastR) {
   if (!s || !s.contract_id) return null;
   if ((s.purpose || '') !== 'sign' && !shareRetiredBySigning(s)) return null;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:shareLiveSignatures (1)', _); c = null; }
   if (!c) return null;
   const parties = srvContractParties(c);
   const ours = parties.find(p => p.side === 'ours');
@@ -27122,7 +27128,7 @@ function shareLiveSignatures(s, lastR) {
       verified: x.verified !== false };
   });
   if (lastR && lastR.applied !== 1 && lastR.applied !== true) {
-    let r = null; try { r = JSON.parse(lastR.response); } catch (_) { r = null; }
+    let r = null; try { r = JSON.parse(lastR.response); } catch (_) { hatiQuiet('server:shareLiveSignatures (2)', _); r = null; }
     if (r && r.action === 'sign' && !out.some(x => x.side === 'theirs' && x.name === r.name && x.at === r.at)) {
       let partyId = null;
       if (s.signer_id) {
@@ -27143,7 +27149,7 @@ function contractExecution(contractId) {
   if (!contractId) return null;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return null;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return null; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:contractExecution', _); return null; }
   const at = (c.execution && c.execution.at) || null;
   if (!(c.status === 'Signed' || c.hash || at)) return null;
   /* WHEN, and nothing else. This is served on a public no-login endpoint, so
@@ -27273,14 +27279,14 @@ const LINK_ASKS_MAX = 10;
 const rlLinkAsk = rateLimit('linkask', 5, 15 * 60 * 1000, { message: 'Too many requests. Try again in a few minutes.' });
 function shareLinkAsked(s) {
   try { const row = s && s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(String(s.contract_id)) : null;
-    const c = row ? JSON.parse(row.json) || {} : {}; return (Array.isArray(c.linkAsks) ? c.linkAsks : []).some(a => a && a.token === s.token); } catch (_) { return false; }
+    const c = row ? JSON.parse(row.json) || {} : {}; return (Array.isArray(c.linkAsks) ? c.linkAsks : []).some(a => a && a.token === s.token); } catch (_) { hatiQuiet('server:shareLinkAsked', _); return false; }
 }
 app.post('/api/shares/:token/ask-new', rlLinkAsk, async (req, res) => {
   const s = db.prepare('SELECT * FROM shares WHERE token=?').get(req.params.token);
   if (!s || s.revoked_at || !shareExpired(s) || !s.contract_id) return res.status(404).json({ error: 'This link cannot ask for a new one.' });
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(s.contract_id));
   if (!row) return res.status(404).json({ error: 'This link cannot ask for a new one.' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/shares/:token/ask-new', _); return res.status(409).json({ error: 'Not readable' }); }
   const asks = Array.isArray(c.linkAsks) ? c.linkAsks.filter(a => a && typeof a === 'object') : [];
   if (asks.some(a => a.token === s.token)) return res.json({ ok: true, already: true });
   const at = now(), who = String(s.recipient_name || s.recipient_email || '').slice(0, 120);
@@ -27303,7 +27309,7 @@ function shareGoneWho(s) {
     const p = JSON.parse((s && s.payload) || 'null') || {};
     return { contractName: String((p.contract && p.contract.name) || '').slice(0, 200),
       sender: String(p.sharedBy || '').slice(0, 120), org: String(p.org || '').slice(0, 160) };
-  } catch (_) { return {}; }
+  } catch (_) { hatiQuiet('server:shareGoneWho', _); return {}; }
 }
 app.get('/api/shares/:token', (req, res) => {                // public: counterparty portal
   /* every answer says whether the company shows people outside the new look (round 8): a boolean, nothing else */
@@ -27338,7 +27344,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
       /* With email off the code waits in the sender's outbox, so the page
          says who to ask (8 Oct 2026): whether mail goes, and the sender's
          name — nothing else about the deal. */
-      emailConfigured: EMAIL_ON(), sharedBy: (() => { try { return String((JSON.parse(s.payload) || {}).sharedBy || '').slice(0, 120); } catch (_) { return ''; } })() });
+      emailConfigured: EMAIL_ON(), sharedBy: (() => { try { return String((JSON.parse(s.payload) || {}).sharedBy || '').slice(0, 120); } catch (_) { hatiQuiet('server:GET /api/shares/:token (1)', _); return ''; } })() });
   /* WP-1.6: a derived view link dies with its parent — checked live, on every
      open, because a cascade WRITE at revoke time would miss a parent that
      merely expired. A derived ticket is strictly weaker than its source, and
@@ -27370,7 +27376,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
     if (turn.reason === 'already-signed')
       return res.status(410).json({ error: 'This signing step has already been completed — nothing on this link is left to do.', gone: 'revoked', ...shareGoneWho(s) });
     if (turn.reason === 'awaiting') {
-      let p = null; try { p = JSON.parse(s.payload); } catch (_) {}
+      let p = null; try { p = JSON.parse(s.payload); } catch (_) { hatiQuiet('server:GET /api/shares/:token (2)', _);}
       const w = turn.waitingOn;
       return res.json({ dormant: {
         /* An internal holdup is named as the organisation's, not as a
@@ -27416,7 +27422,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
       db.prepare('UPDATE shares SET first_opened_at=? WHERE token=?').run(at, s.token);
       s.first_opened_at = at;   /* this very answer says it was opened (their History's "Opened the link") */
     }
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:GET /api/shares/:token (3)', _);}
   /* A durable link is never superseded — it IS the current copy, refreshed in
      place — and answering it once does not shut it: the next round comes back
      through the same link. What it does report is the last answer this reader
@@ -27491,7 +27497,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
     lastResponse = { action: r.action, at: lastR.at, name: r.name,
       title: r.title ? String(r.title).slice(0, 120) : null,
       verified: r.action === 'sign' ? !!(r.verify || r.verified === true) : null,
-      applied: lastR.applied == null ? null : (lastR.applied === 1 || lastR.applied === 2) }; } catch (_) {} }   // 2: filed by the server (D4)
+      applied: lastR.applied == null ? null : (lastR.applied === 1 || lastR.applied === 2) }; } catch (_) { hatiQuiet('server:GET /api/shares/:token (4)', _);} }   // 2: filed by the server (D4)
   res.json({
     payload: srvThreadsForShare(srvPartiesOnPayload(JSON.parse(s.payload), s), s),
     // whether this server can send a verification code at all — the portal
@@ -27602,7 +27608,7 @@ function shareSuperseded(s) {
   const retired = shareRetiredBySigning(s);
   if (retired) return retired;
   let mine = '';
-  try { mine = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) {}
+  try { mine = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) { hatiQuiet('server:shareSuperseded (1)', _);}
   if (!mine.trim()) return null;        // nothing recorded to compare — do not guess at it
   const rows = db.prepare(
     `SELECT payload, created_at FROM shares
@@ -27610,7 +27616,7 @@ function shareSuperseded(s) {
       ORDER BY created_at DESC LIMIT 12`).all(s.contract_id, s.token, s.created_at);
   for (const r of rows) {
     let t = '';
-    try { t = String((JSON.parse(r.payload).contract || {}).docText || ''); } catch (_) {}
+    try { t = String((JSON.parse(r.payload).contract || {}).docText || ''); } catch (_) { hatiQuiet('server:shareSuperseded (2)', _);}
     if (t.trim() && !sameWording(t, mine)) return { at: r.created_at };
   }
   return null;
@@ -27694,7 +27700,7 @@ function shareFate(s) {
 const shareAnswersBack = s => !!s && sharePurposeOf(s) === 'negotiate' && shareFate(s).how === 'open';
 const reachUserName = id => {
   if (!id) return '';
-  try { const u = db.prepare('SELECT name FROM users WHERE id=?').get(id); return (u && u.name) || ''; } catch (_) { return ''; }
+  try { const u = db.prepare('SELECT name FROM users WHERE id=?').get(id); return (u && u.name) || ''; } catch (_) { hatiQuiet('server:reachUserName', _); return ''; }
 };
 const reachWho = s => ({ to: String((s && (s.recipient_name || s.recipient_email)) || ''),
   email: String((s && s.recipient_email) || '') });
@@ -27779,7 +27785,7 @@ function srvReach(c, opts = {}) {
      working is named here, and the agent lists it. A party that was never
      sent a copy is the send screen's business, not a stuck link. */
   let negParties = [];
-  try { negParties = srvPartiesNegotiating(c); } catch (_) { negParties = []; }
+  try { negParties = srvPartiesNegotiating(c); } catch (_) { hatiQuiet('server:srvReach (1)', _); negParties = []; }
   if (out.reply === 'live' && negParties.length > 1) {
     const stuckP = [];
     for (const p of negParties) {
@@ -27816,7 +27822,7 @@ function srvReach(c, opts = {}) {
     const stuck = [];
     if (signs.length) for (const row of theirs) {
       let turn = null;
-      try { turn = signerTurn(c.id, row.id); } catch (_) { turn = null; }
+      try { turn = signerTurn(c.id, row.id); } catch (_) { hatiQuiet('server:srvReach (2)', _); turn = null; }
       if (!turn || !turn.ok) continue;
       const mail = String(row.email || '').trim().toLowerCase();
       const mine = signs.filter(s => String(s.signer_id || '') === String(row.id)
@@ -27864,12 +27870,12 @@ function srvReachForRows(rows) {
     by.get(k).push(s);
   }
   for (const c of want) {
-    try { c._reach = srvReach(c, { rows: by.get(String(c.id)) || [] }); } catch (_) {}
+    try { c._reach = srvReach(c, { rows: by.get(String(c.id)) || [] }); } catch (_) { hatiQuiet('server:srvReachForRows', _);}
   }
 }
 /* One contract, off the stored record — what a send's answer carries back. */
 function srvReachOf(contractId) {
-  try { const c = srvStoredContract(contractId); return c ? srvReach(c) : null; } catch (_) { return null; }
+  try { const c = srvStoredContract(contractId); return c ? srvReach(c) : null; } catch (_) { hatiQuiet('server:srvReachOf', _); return null; }
 }
 
 /* A durable link is refreshed in place, so its earlier copies are not other
@@ -27878,7 +27884,7 @@ function srvReachOf(contractId) {
    what they are looking at now. Same rule as priorCopySeenBy, different store. */
 function priorCopyOfDurable(s) {
   let mine = '';
-  try { mine = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) {}
+  try { mine = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) { hatiQuiet('server:priorCopyOfDurable', _);}
   const rows = db.prepare(
     `SELECT at, doc_text, opened_at FROM share_payload_history
       WHERE token=? AND opened_at IS NOT NULL ORDER BY id DESC LIMIT 12`).all(s.token);
@@ -27910,7 +27916,7 @@ function priorCopySeenBy(s) {
       : String(r.recipient_name || '').toLowerCase() === name;
     if (!sameReader) continue;
     let text = '';
-    try { text = String((JSON.parse(r.payload).contract || {}).docText || ''); } catch (_) {}
+    try { text = String((JSON.parse(r.payload).contract || {}).docText || ''); } catch (_) { hatiQuiet('server:priorCopySeenBy', _);}
     if (!text.trim()) continue;   // sent before the wording was recorded — nothing to compare
     return { at: r.created_at, openedAt: r.first_opened_at, text };
   }
@@ -28018,7 +28024,7 @@ function srvKeepNoteReactions(prev, next) {
     if (r) m.reactions = r; else delete m.reactions;
   }
 }
-const msgMetaRead = s => { if (!s) return null; try { return msgMeta(JSON.parse(s), true); } catch (_) { return null; } };
+const msgMetaRead = s => { if (!s) return null; try { return msgMeta(JSON.parse(s), true); } catch (_) { hatiQuiet('server:msgMetaRead', _); return null; } };
 /* ---- A NOTE IS ITS WRITER'S, AND ONCE IT HAS GONE IT IS NOBODY'S (Deep Check R15-1, 30 Nov 2026) ----
    The page's own walls (negoEditNote, negoDeleteNote: "your own words only … an admin gets no exception"; "a note that
    has gone is not yours any more") asked as a DIFFERENCE against the stored record, so a save cannot do what the page
@@ -28046,7 +28052,7 @@ function srvNoteWordsRefusal(prev, next, user) {
   const onChannel = m => {
     if (!m || !m.id) return false;
     if (!chanIds) { chanIds = new Set(); try { for (const r of db.prepare('SELECT side, meta FROM share_messages WHERE contract_id=?').all(String(prev.id || next.id || ''))) {
-      const id = r.side === 'owner' ? (msgMetaRead(r.meta) || {}).id : null; if (id) chanIds.add(String(id)); } } catch (_) {} }
+      const id = r.side === 'owner' ? (msgMetaRead(r.meta) || {}).id : null; if (id) chanIds.add(String(id)); } } catch (_) { hatiQuiet('server:onChannel', _);} }
     return chanIds.has(String(m.id));
   };
   const said = m => `“${String((m && m.text) || '').replace(/\s+/g, ' ').trim().slice(0, 60)}”`;
@@ -28070,7 +28076,7 @@ function srvNoteWordsRefusal(prev, next, user) {
     for (const m of (Array.isArray(list) ? list : [])) {
       if (!m || typeof m !== 'object' || was.has(srvNoteKey(m)) || (m.side || 'owner') !== 'owner') continue;
       /* another member's id, or (with no id) another member's name: a colleague's name is never borrowed */
-      const otherMember = () => { try { return !!db.prepare('SELECT 1 FROM users WHERE lower(name)=lower(?) AND id<>?').get(String(m.who || '').trim(), String((user && user.id) || '')); } catch (_) { return false; } };
+      const otherMember = () => { try { return !!db.prepare('SELECT 1 FROM users WHERE lower(name)=lower(?) AND id<>?').get(String(m.who || '').trim(), String((user && user.id) || '')); } catch (_) { hatiQuiet('server:otherMember', _); return false; } };
       if ((m.byId && String(m.byId) !== String(user && user.id)) || (!m.byId && m.who && !srvNoteAuthoredBy(m, user) && otherMember()))
         return `A new note is filed in your own name, not ${m.who || 'a colleague'}'s.`;
     }
@@ -28113,7 +28119,7 @@ function srvMsgScope(contractId, shareRow) {
   if (!contractId) return none;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return none;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return none; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:srvMsgScope', _); return none; }
   const list = srvContractParties(c).filter(p => p.side !== 'ours');
   const first = list.length ? String(list[0].id) : '';
   const p = srvPartyOfShare(c, shareRow);
@@ -28129,7 +28135,7 @@ function srvPartyIdOn(contractId, want) {
   if (!contractId || !id) return null;
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(contractId);
   if (!row) return null;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return null; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:srvPartyIdOn', _); return null; }
   const hit = srvContractParties(c).filter(p => p.side !== 'ours').find(p => String(p.id) === id);
   return hit ? String(hit.id) : null;
 }
@@ -28222,11 +28228,11 @@ function liveOpen(req, res, conn) {
   conn.id = id; conn.res = res;
   LIVE_CONNS.set(id, conn);
   liveSend(conn, 'hello', { sid: id });
-  const ka = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch (_) {} }, LIVE_KEEPALIVE_MS);
+  const ka = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch (_) { hatiQuiet('server:liveOpen', _);} }, LIVE_KEEPALIVE_MS);
   if (typeof ka.unref === 'function') ka.unref();
   req.on('close', () => { clearInterval(ka); LIVE_CONNS.delete(id); });
 }
-function liveSend(conn, event, data) { try { conn.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch (_) {} }
+function liveSend(conn, event, data) { try { conn.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch (_) { hatiQuiet('server:liveSend', _);} }
 function liveUserMay(conn, cid) {
   if (!conn || conn.kind !== 'user' || !conn.user) return false;
   /* the stream asks the one session rule (E1): expired or idle, it hears nothing more */
@@ -28236,7 +28242,7 @@ function liveUserMay(conn, cid) {
      while the tab stayed open is asked at every ping, as every request asks it */
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(conn.user.id);
   if (!u) return false;
-  try { return idInScope(folderScopeFor(u), cid); } catch (_) { return false; }
+  try { return idInScope(folderScopeFor(u), cid); } catch (_) { hatiQuiet('server:liveUserMay', _); return false; }
 }
 /* a link's stream hears only while the link still opens (FE15-5): withdrawn or run out, it hears nothing more */
 function liveShareMay(conn) {
@@ -28307,7 +28313,7 @@ app.post('/api/shares/:token/messages', rlShare, (req, res) => {
     partyId: scope ? scope.partyId : null,
     author, topic: b.topic, topicLabel: b.topicLabel, body: b.body.trim(), meta: b.meta });
   if (!team) notifyMessage(s, m);
-  try { livePing(s.contract_id, team ? 'team:' + String(m.partyId || '') : liveRoomOfRow(s.contract_id, m), 'note'); } catch (_) {}
+  try { livePing(s.contract_id, team ? 'team:' + String(m.partyId || '') : liveRoomOfRow(s.contract_id, m), 'note'); } catch (_) { hatiQuiet('server:POST /api/shares/:token/messages', _);}
   res.json({ ok: true, message: m,
     messages: contractMessages(s.contract_id, adviser ? { adviserToken: s.token } : srvMsgScope(s.contract_id, s)) });
 });
@@ -28327,7 +28333,7 @@ function srvDutyViewOf(c, s) {
   const p = srvPartyOfShare(c, s);
   const theirs = p && list.length && String(p.id) !== String(list[0].id) ? 'theirs:' + String(p.id).slice(0, 40) : 'theirs';
   let sent = new Set();
-  try { const pl = JSON.parse(s.payload); sent = new Set(((pl && pl.contract && Array.isArray(pl.contract.changes)) ? pl.contract.changes : []).filter(Boolean).map(x => String(x.id))); } catch (_) {}
+  try { const pl = JSON.parse(s.payload); sent = new Set(((pl && pl.contract && Array.isArray(pl.contract.changes)) ? pl.contract.changes : []).filter(Boolean).map(x => String(x.id))); } catch (_) { hatiQuiet('server:srvDutyViewOf', _);}
   return { theirs: DUTY_THEIRS_RE.test(theirs) ? theirs : 'theirs', sent };
 }
 function srvDutiesForShare(s) {
@@ -28346,7 +28352,7 @@ app.post('/api/shares/:token/duties', rlShare, (req, res) => {
   if (!s.contract_id) return res.status(409).json({ error: 'This link carries no contract to answer on' });
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
   if (!row) return res.status(410).json({ error: 'This contract is no longer available' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/shares/:token/duties', _); return res.status(409).json({ error: 'Contract not readable' }); }
   const key = String(b.key || ''), answer = String(b.answer || '');
   if (!DUTY_KEY_RE.test(key) || !['yes', 'no', 'clear'].includes(answer)) return res.status(400).json({ error: 'That answer could not be read.' });
   const who = String(s.recipient_name || '').trim().slice(0, 120) || 'The other side';
@@ -28427,7 +28433,7 @@ app.post('/api/contracts/:id/messages', auth, editor, async (req, res) => {
     partyId: srvPartyIdOn(req.params.id, b.partyId),
     topic: b.topic, topicLabel: b.topicLabel, body: b.body.trim(), meta: b.meta });
   const sent = await notifyCounterpartyMessage(req.params.id, m);
-  try { livePing(req.params.id, liveRoomOfRow(req.params.id, m), 'note'); } catch (_) {}
+  try { livePing(req.params.id, liveRoomOfRow(req.params.id, m), 'note'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/messages', _);}
   res.json({ ok: true, message: m, messages: contractMessages(req.params.id, { adviser: true }),
     emailSent: sent.sent, emailConfigured: EMAIL_ON(), to: sent.to || null });
 });
@@ -28437,7 +28443,7 @@ app.patch('/api/contracts/:id/messages/:mid', auth, editor, (req, res) => {
   const b = req.body || {};
   const m = setMessageDone(req.params.id, req.params.mid, b.done !== false, req.user.name);
   if (!m) return res.status(404).json({ error: 'Message not found' });
-  try { livePing(req.params.id, liveRoomOfRow(req.params.id, m), 'done'); } catch (_) {}
+  try { livePing(req.params.id, liveRoomOfRow(req.params.id, m), 'done'); } catch (_) { hatiQuiet('server:PATCH /api/contracts/:id/messages/:mid', _);}
   res.json({ ok: true, message: m, messages: contractMessages(req.params.id, { adviser: true }) });
 });
 /* ---- A LIKE, FROM OUR SEAT (live notes A) ----
@@ -28468,7 +28474,7 @@ app.post('/api/contracts/:id/notes/react', auth, editor, (req, res) => {
      note's id, so the page sends that id as the key; a key that is not one of our notes is looked for on the channel */
   let chanId = (b.channelId != null && b.channelId !== '') ? b.channelId : null;
   if (chanId == null && b.key) {
-    const ours = (() => { const r0 = db.prepare('SELECT json FROM contracts WHERE id=?').get(req.params.id); try { return r0 ? srvNotesOf(JSON.parse(r0.json) || {}) : []; } catch (_) { return []; } })();
+    const ours = (() => { const r0 = db.prepare('SELECT json FROM contracts WHERE id=?').get(req.params.id); try { return r0 ? srvNotesOf(JSON.parse(r0.json) || {}) : []; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/notes/react (1)', _); return []; } })();
     if (!ours.some(x => String(x.m.id || '') === String(b.key))) {
       const r1 = db.prepare('SELECT id, meta, side FROM share_messages WHERE contract_id=?').all(req.params.id)
         .find(r => r.side !== MSG_SIDE_THEIR_TEAM && r.side !== MSG_SIDE_ADVISER && String((msgMetaRead(r.meta) || {}).id || '') === String(b.key));
@@ -28483,12 +28489,12 @@ app.post('/api/contracts/:id/notes/react', auth, editor, (req, res) => {
     if (rx) meta.reactions = rx; else delete meta.reactions;
     const clean = msgMeta(meta, true);
     db.prepare('UPDATE share_messages SET meta=? WHERE id=?').run(clean ? JSON.stringify(clean) : null, row.id);
-    try { livePing(req.params.id, liveRoomOfRow(req.params.id, row), 'like'); } catch (_) {}
+    try { livePing(req.params.id, liveRoomOfRow(req.params.id, row), 'like'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/notes/react (2)', _);}
     return res.json({ ok: true, reactions: rx || {}, messages: contractMessages(req.params.id, { adviser: true }) });
   }
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Contract not found' });
-  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
+  let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/contracts/:id/notes/react (3)', _); return res.status(409).json({ error: 'Contract not readable' }); }
   const key = String(b.key || '');
   const hit = key ? srvNotesOf(c).find(x => String(x.m.id || '') === key) : null;
   if (!hit) return res.status(404).json({ error: 'Note not found' });
@@ -28497,7 +28503,7 @@ app.post('/api/contracts/:id/notes/react', auth, editor, (req, res) => {
   db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(c), req.params.id);
   /* the wall: only a note that crossed carries its likes onto the channel */
   if (hit.m.visibility === 'shared') mirror(req.params.id, key, rx);
-  try { livePing(req.params.id, hit.m.visibility === 'shared' ? liveRoomOfRow(req.params.id, { party_id: hit.m.partyId }) : 'internal', 'like'); } catch (_) {}
+  try { livePing(req.params.id, hit.m.visibility === 'shared' ? liveRoomOfRow(req.params.id, { party_id: hit.m.partyId }) : 'internal', 'like'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/notes/react (4)', _);}
   res.json({ ok: true, reactions: rx || {} });
 });
 /* ---- LIVE NOTES B: THE STREAMS, THE BEATS, THE READ STAMP, THEIR LIKE ---- */
@@ -28562,7 +28568,7 @@ app.post('/api/shares/:token/read', rlShareLive, (req, res) => {
     db.prepare('UPDATE share_messages SET meta=? WHERE id=?').run(clean ? JSON.stringify(clean) : null, row.id);
     n++;
   }
-  if (n) try { livePing(s.contract_id, 'p:' + sc.partyId, 'read'); } catch (_) {}
+  if (n) try { livePing(s.contract_id, 'p:' + sc.partyId, 'read'); } catch (_) { hatiQuiet('server:POST /api/shares/:token/read', _);}
   res.json({ ok: true, stamped: n });
 });
 /* THEIR LIKE: on a message of their own room, the six faces, pressed again to take back — the link's own key */
@@ -28580,7 +28586,7 @@ app.post('/api/shares/:token/messages/:mid/react', rlShareLive, (req, res) => {
   if (rx) meta.reactions = rx; else delete meta.reactions;
   const clean = msgMeta(meta, true);
   db.prepare('UPDATE share_messages SET meta=? WHERE id=?').run(clean ? JSON.stringify(clean) : null, row.id);
-  try { livePing(s.contract_id, 'p:' + sc.partyId, 'like'); } catch (_) {}
+  try { livePing(s.contract_id, 'p:' + sc.partyId, 'like'); } catch (_) { hatiQuiet('server:POST /api/shares/:token/messages/:mid/react', _);}
   res.json({ ok: true, me: who, reactions: rx || {}, messages: contractMessages(s.contract_id, sc) });
 });
 /* Done, from theirs: the same checks as their post, on the same link. */
@@ -28595,7 +28601,7 @@ app.patch('/api/shares/:token/messages/:mid', rlShare, (req, res) => {
   const by = String(b.author || s.recipient_name || 'Counterparty').trim();
   const m = setMessageDone(s.contract_id, req.params.mid, b.done !== false, by, shareIsAdvice(s) ? { adviserToken: s.token } : srvMsgScope(s.contract_id, s));
   if (!m) return res.status(404).json({ error: 'Message not found' });
-  try { livePing(s.contract_id, liveRoomOfRow(s.contract_id, m), 'done'); } catch (_) {}
+  try { livePing(s.contract_id, liveRoomOfRow(s.contract_id, m), 'done'); } catch (_) { hatiQuiet('server:PATCH /api/shares/:token/messages/:mid', _);}
   res.json({ ok: true, message: m, messages: contractMessages(s.contract_id, shareIsAdvice(s) ? { adviserToken: s.token } : srvMsgScope(s.contract_id, s)) });
 });
 
@@ -28723,7 +28729,7 @@ app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShar
     const no = srvLinkRefusal(req, linkStored, sharePurposeOf(s), { payload, contractId: s.contract_id });
     if (no && !silent) return res.status(no.status).json(no.body);
     let holds = [];
-    try { const was = JSON.parse(s.payload || '{}'); holds = (was && was.contract && Array.isArray(was.contract.changes)) ? was.contract.changes : []; } catch (_) { holds = []; }
+    try { const was = JSON.parse(s.payload || '{}'); holds = (was && was.contract && Array.isArray(was.contract.changes)) ? was.contract.changes : []; } catch (_) { hatiQuiet('server:PUT /api/shares/:token/payload (1)', _); holds = []; }
     /* A QUIET CATCH-UP CARRIES NO UNREAD WORDING EITHER (fresh-eyes check, 3 Dec 2026: `silent` stepped round the read
        gate): where the read gate would refuse a send, the catch-up still goes, as for a table refusal, without our asks
        they have not seen */
@@ -28733,7 +28739,7 @@ app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShar
   /* THE ROUND SEND KEEPS WHAT THE FIRST SEND KEEPS (R3-5): the one allow-list, never a shorter list of its own */
   { const env = srvShareEnvelope(payload, linkStored); for (const k of Object.keys(payload)) delete payload[k]; Object.assign(payload, env); }
   let oldText = '';
-  try { oldText = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) {}
+  try { oldText = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) { hatiQuiet('server:PUT /api/shares/:token/payload (2)', _);}
   if (!silent)
     db.prepare('INSERT INTO share_payload_history (token,at,doc_text,opened_at) VALUES (?,?,?,?)')
       .run(s.token, s.created_at, oldText || null, s.first_opened_at || null);
@@ -28913,7 +28919,7 @@ function srvShareExtend(s, daysAsked, who) {
         action: 'Shared', detail: `Link for ${s.recipient_name || s.recipient_email || 'the other side'} kept open until ${until.slice(0, 10)}` }]);
       db.prepare('UPDATE contracts SET json=?, updated_at=? WHERE id=?').run(JSON.stringify(cj), now(), s.contract_id);
     }
-  } catch (_) { /* the link is extended; a missing trail line must never undo it */ }
+  } catch (_) { hatiQuiet('server:srvShareExtend', _); /* the link is extended; a missing trail line must never undo it */ }
   return until;
 }
 
@@ -28934,7 +28940,7 @@ app.post('/api/shares/:token/resend', auth, editor, rlShareSend, async (req, res
   const link = shareUrl(req, s.token);
   let emailSent = false, emailError = null;
   if ((s.channel || 'link') === 'email' && s.recipient_email) {
-    let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) {}
+    let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) { hatiQuiet('server:POST /api/shares/:token/resend', _);}
     const cName = (p.contract && p.contract.name) || s.contract_id || 'a contract';
     const L = outsideLookOn() ? srvReminderMail(s, p, req.user.name, req.user.title || '', !s.first_opened_at) : null;
     const r = L ? await sendEmail(s.recipient_email, L.subject, L.body, `share resend: ${link}`, { replyTo: mailReplyFor(req, s), html: L.html })
@@ -29020,7 +29026,7 @@ function srvTrailAdd(contractId, who, action, detail) {
     cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([{ at: now(), user: who || 'System', action, detail }]);
     db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), String(contractId));
     return { action, detail };
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:srvTrailAdd', _); return null; }
 }
 
 // E5-T4: engagement timeline for a contract (owner side)
@@ -29100,7 +29106,7 @@ app.post('/api/shares/:token/otp', rlOtp, rlOtpToken, async (req, res) => {     
      (mailReportPublic); what crosses is that it did not arrive. */
   /* THE CODE SAYS WHAT IT IS FOR (owner, 8 Nov 2026: the opening code said "to sign this contract"): the code
      screen asks with { for: 'open' } where the link must prove its inbox before it opens; otherwise it signs. */
-  let otpP = {}; try { otpP = JSON.parse(s.payload) || {}; } catch (_) {}
+  let otpP = {}; try { otpP = JSON.parse(s.payload) || {}; } catch (_) { hatiQuiet('server:POST /api/shares/:token/otp', _);}
   const cm = codeMailOf({ code, open: (req.body || {}).for === 'open' && shareNeedsCode(s), minutes: 10,
     cName: srvMailCodeOf(s.contract_id).code ? shareMailNameOf(srvMailCodeOf(s.contract_id)) : ((otpP.contract && otpP.contract.name) || ''),
     sender: otpP.sharedBy || '', drawn: outsideLookOn() });
@@ -29166,7 +29172,7 @@ app.get('/api/shares/:token/handover-file', rlShare, (req, res) => {
   /* AND BEHIND THE SAME CODE THE CONTRACT ITSELF ASKS (GET /api/shares/:token): the file is every word of it */
   if (refuseIfCodeOwed(s, req, res)) return;
   const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:GET /api/shares/:token/handover-file', _); c = null; }
   const ho = c ? handoverOf(c) : null;
   const f = ho ? hoFileRow(ho.file && ho.file.fileId) : null;
   if (!f) return res.status(404).json({ error: 'There is no agreed Word file on this link.' });
@@ -29249,7 +29255,7 @@ app.post('/api/shares/:token/respond', rlShare, inlineFilesGate(null), (req, res
      taken from the body. Our browser files an answer on getContract(response.id) and names its party by
      response.token, and a signature is dated by response.at: a page naming another contract, another link's token or
      its own date would otherwise answer on a deal it was never sent, as a party it is not, on a day it chose. */
-  { let pc = null; try { pc = (JSON.parse(s.payload) || {}).contract || null; } catch (_) { pc = null; }
+  { let pc = null; try { pc = (JSON.parse(s.payload) || {}).contract || null; } catch (_) { hatiQuiet('server:POST /api/shares/:token/respond (1)', _); pc = null; }
     r.id = String(s.contract_id || (pc && pc.id) || ''); r.token = s.token; r.at = now(); }
   /* ---- ONCE ANYBODY HAS SIGNED, THE LINK TAKES NO NEW WORDING AND NO DECISION (Deep Check R12, fresh eyes,
      30 Nov 2026) ---- the funnel refuses to file or decide a change once a signature stands (negoWordingFrozen) and
@@ -29258,7 +29264,7 @@ app.post('/api/shares/:token/respond', rlShare, inlineFilesGate(null), (req, res
      turned every one away in silence. Asked of the STORED contract; a restart of the signing lifts it. A signature, an
      acceptance, a decline and a withdrawal are not changes to the wording and stay open. */
   { const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
-    let st = null; try { st = row ? JSON.parse(row.json) : null; } catch (_) { st = null; }
+    let st = null; try { st = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:POST /api/shares/:token/respond (2)', _); st = null; }
     const many = x => Array.isArray(x) && x.length > 0;
     const moves = r.action === 'changes' || many(r.negoProposed) || many(r.negoDecisions)
       || (typeof r.proposedText === 'string' && r.proposedText.trim() !== '');
@@ -29319,7 +29325,7 @@ app.post('/api/shares/:token/respond', rlShare, inlineFilesGate(null), (req, res
       const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(s.contract_id));
       const j = row ? JSON.parse(row.json) : null;
       return !!(j && j.hold && j.hold.at);
-    } catch (_) { return false; } })();
+    } catch (_) { hatiQuiet('server:POST /api/shares/:token/respond (3)', _); return false; } })();
     if (held) return res.status(409).json({
       error: 'This contract has been put on hold while a dispute is dealt with, so it cannot be signed. The sender will be in touch when it is released.',
       heldFreeze: true });
@@ -29340,7 +29346,7 @@ app.post('/api/shares/:token/respond', rlShare, inlineFilesGate(null), (req, res
      the sender's fix, not theirs. */
   if (r.action === 'sign') {
     const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
-    let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { stored = null; }
+    let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:POST /api/shares/:token/respond (4)', _); stored = null; }
     /* a link minted before the value was owed (or before this rule): the same "not ready" (Deep Check R6-7, fresh eyes) */
     if (stored && srvValueOwed(stored)) {
       scRecordHeldSignature(s.contract_id, 'the contract\'s value is not filled in yet');
@@ -29351,7 +29357,7 @@ app.post('/api/shares/:token/respond', rlShare, inlineFilesGate(null), (req, res
        link's form (their autosave, POST …/template-values), the answers this signature carries, and either paper's
        fill-ins. They fill the boxes on the same page, so they are told which. */
     if (stored) {
-      let pk = null; try { pk = JSON.parse(s.payload); } catch (_) { pk = null; }
+      let pk = null; try { pk = JSON.parse(s.payload); } catch (_) { hatiQuiet('server:POST /api/shares/:token/respond (5)', _); pk = null; }
       const lk = (pk && pk.contract) || {};
       const tv = r.templateValues && typeof r.templateValues === 'object' && !Array.isArray(r.templateValues) ? r.templateValues : {};
       const owed = srvFormOwed(stored, { values: Object.assign({}, (lk.templateForm && lk.templateForm.values) || {}, tv), fills: lk.fills });
@@ -29378,7 +29384,7 @@ app.post('/api/shares/:token/respond', rlShare, inlineFilesGate(null), (req, res
      contract is not ready to be signed yet — never who has to approve it. */
   if (r.action === 'sign') {
     const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
-    let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { stored = null; }
+    let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:POST /api/shares/:token/respond (6)', _); stored = null; }
     /* The approval RULES too (27 Sep 2026), in the same neutral words: an open
        step is the sender's business. Asked only while signing has not begun. */
     if (stored && (srvSignApprovalRefusal(stored)
@@ -29511,7 +29517,7 @@ app.post('/api/shares/:token/respond', rlShare, inlineFilesGate(null), (req, res
       /* A bound link's next turn is announced by releaseNextSignerLink below;
          an unbound one's was announced by the owner's save, which no longer
          carries it — so it is announced here. */
-      if (out && out.ourTurn && !s.signer_id) notifyInternalSignerTurn(req, s.contract_id);
+      if (out && out.ourTurn && !s.signer_id) Promise.resolve(notifyInternalSignerTurn(req, s.contract_id)).catch(err => hatiQuiet('server:POST /api/shares/:token/respond (7)', err));
     }
     catch (e) { console.warn('[hati] filing a signature on the server failed: ' + (e && e.message)); }
   }
@@ -29527,7 +29533,7 @@ app.post('/api/shares/:token/respond', rlShare, inlineFilesGate(null), (req, res
      dormant link is waiting on. Fired from here — the moment the signature is
      STORED — so the route runs unattended whether or not the owner's browser
      ever opens. */
-  if (r.action === 'sign' && s.signer_id) releaseNextSignerLink(req, s.contract_id);
+  if (r.action === 'sign' && s.signer_id) Promise.resolve(releaseNextSignerLink(req, s.contract_id)).catch(err => hatiQuiet('server:POST /api/shares/:token/respond (8)', err));
   res.json({ ok: true });
 });
 
@@ -29582,7 +29588,7 @@ function responseIsWorthEmail(r) {
 function notifyShareResponse(s, r) {
   try {
     if (!responseIsWorthEmail(r)) return;
-    let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) {}
+    let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) { hatiQuiet('server:notifyShareResponse (1)', _);}
     const cName = (p.contract && p.contract.name) || s.contract_id || 'a contract';
     const who = r.name + (r.title ? `, ${r.title}` : '');
     /* Three subjects, because there are three events left. The "Decisions
@@ -29609,8 +29615,8 @@ function notifyShareResponse(s, r) {
           + `${(n || np) ? `\n\nThey ${answered} in the same step.` : ''}`
           + `\n\nNothing has been signed. Open the contract in HaTi and issue a signing link to take it forward.`;
     for (const to of shareOwnerEmails(s))
-      sendEmail(to, subject, `${detail}\n\nThe response has been recorded on the contract in HaTi.`, `share response: ${r.action}`);
-  } catch (_) {}
+      Promise.resolve(sendEmail(to, subject, `${detail}\n\nThe response has been recorded on the contract in HaTi.`, `share response: ${r.action}`)).catch(err => hatiQuiet('server:notifyShareResponse (2)', err));
+  } catch (_) { hatiQuiet('server:notifyShareResponse (3)', _);}
 }
 
 /* ---------- per-user notification preferences ----------
@@ -29857,7 +29863,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS home_gifts (
 /* a KEPT CHART is given by its name too (kind 'view', 11 Oct 2026, the
    board as drawn): its key, its title and how it is drawn travel in spec —
    never a figure; the colleague's own Home counts it over what they may see */
-try { db.exec("ALTER TABLE home_gifts ADD COLUMN spec TEXT NOT NULL DEFAULT ''"); } catch (_){}
+try { db.exec("ALTER TABLE home_gifts ADD COLUMN spec TEXT NOT NULL DEFAULT ''"); } catch (_){ hatiQuiet('server:load (16)', _);}
 function homeGiftSpec(b){
   const v = b && typeof b === 'object' ? b : null;
   const key = v && typeof v.key === 'string' ? v.key.trim().slice(0, 200) : '';
@@ -29892,7 +29898,7 @@ const HOME_GIFT_LENSES = ['all', 'suppliers', 'customers'];
 const HOME_GIFT_OPEN_MAX = 20;
 function homeGiftShape(g){
   const who = id => { const u = db.prepare('SELECT name FROM users WHERE id=?').get(id); return u ? u.name : ''; };
-  let spec = null; if (g.spec) try { spec = JSON.parse(g.spec); } catch (_){}
+  let spec = null; if (g.spec) try { spec = JSON.parse(g.spec); } catch (_){ hatiQuiet('server:homeGiftShape', _);}
   return { id: g.id, kind: g.kind, lens: g.lens, split: !!g.split, note: g.note || '', pid: g.pid || '', ...(spec ? { spec } : {}),
     fromId: g.from_id, fromName: who(g.from_id), toId: g.to_id, toName: who(g.to_id),
     at: g.created_at, seenAt: g.seen_at || null };
@@ -30005,7 +30011,7 @@ function bookSnapshotTake(now) {
   /* an empty book is not a picture: a new workspace waits for its contracts */
   if (!rows.length) return false;
   const byFolder = {};
-  const recs = rows.map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
+  const recs = rows.map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:bookSnapshotTake', _);} return { r, c }; });
   /* counted once, at its value as amended (Deep Check R18) */
   const views = srvValueViews(recs.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
   const { eff: effOfSnap } = effExpiryReader(rows, new Map(recs.map(({ r, c }) => [r.id, c])));
@@ -30030,7 +30036,7 @@ app.get('/api/book/snapshots', auth, (req, res) => {
   const scope = folderScopeFor(req.user), money = canViewValues(req.user);
   const rows = db.prepare('SELECT * FROM book_snapshots ORDER BY month DESC LIMIT ?').all(BOOK_SNAPSHOTS_SHOWN).reverse();
   res.json({ snapshots: rows.map(r => {
-    let f = {}; try { f = JSON.parse(r.by_folder) || {}; } catch (_) {}
+    let f = {}; try { f = JSON.parse(r.by_folder) || {}; } catch (_) { hatiQuiet('server:GET /api/book/snapshots', _);}
     /* LIVE IS SIGNED AND IN FORCE (owner, 1 Dec 2026): a picture taken before that count was kept has none, so it says
        null rather than its old count (drafts counted) under the new word */
     const kept = !Object.keys(f).length || Object.values(f).some(x => x && Object.prototype.hasOwnProperty.call(x, 'inForce'));   // an empty picture counts nothing either way
@@ -30149,7 +30155,7 @@ app.patch('/api/batches/:id', auth, editor, (req, res) => {
 // Batches that never reported a finish — the tab was closed or the page reloaded. The reader's own only.
 app.get('/api/batches/unfinished', auth, (req, res) => {
   const rows = db.prepare("SELECT * FROM batches WHERE status='running' AND by_id=? ORDER BY started_at DESC LIMIT 5").all(String(req.user.id))
-    .map(b => { let r = []; try { r = JSON.parse(b.rows_json) || []; } catch (_) {}
+    .map(b => { let r = []; try { r = JSON.parse(b.rows_json) || []; } catch (_) { hatiQuiet('server:GET /api/batches/unfinished', _);}
       return { id: b.id, startedAt: b.started_at, startedBy: b.started_by, rows: r }; });
   res.json({ batches: rows });
 });
@@ -30262,9 +30268,9 @@ function runShareNudges() {
     try {
       const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(s.contract_id));
       cur = row ? JSON.parse(row.json) : null;
-    } catch (_) { cur = null; }
+    } catch (_) { hatiQuiet('server:runShareNudges (1)', _); cur = null; }
     if (!cur || srvNudgeRefusal(s, cur)) continue;
-    let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) {}
+    let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) { hatiQuiet('server:runShareNudges (2)', _);}
     const cName = (p.contract && p.contract.name) || s.contract_id || 'a contract';
     const L = outsideLookOn() ? srvReminderMail(s, p, p.sharedBy || '', '', true) : null;
     const went = L ? sendEmail(s.recipient_email, L.subject, L.body, 'share nudge', { replyTo: mailReplyFor(null, s), html: L.html })
@@ -30275,7 +30281,7 @@ function runShareNudges() {
        of a server with no provider (honest delivery); a refused one is not stamped, so the next sweep tries again. */
     Promise.resolve(went).then(r => {
       if (r && (r.sent || r.provider === 'outbox')) db.prepare('UPDATE shares SET reminded_at=? WHERE token=?').run(now(), s.token);
-    }).catch(() => {});
+    }).catch((err) => { hatiQuiet('server:runShareNudges (3)', err);});
     queued++;
   }
   return queued;
@@ -30332,7 +30338,7 @@ function obligationRecipient(assignee, folder) {
   try {
     u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(q);
     if (!u) u = db.prepare('SELECT * FROM users WHERE LOWER(name)=?').get(q);
-  } catch (_) { u = null; }
+  } catch (_) { hatiQuiet('server:obligationRecipient', _); u = null; }
   if (u && folder !== undefined && !inScope(folderScopeFor(u), folder)) return null;
   /* WORK GOES ONLY TO WHO CAN DO IT (owner, 20 Nov 2026): a Viewer may do no duty, so no reminder names one —
      the caller's own fallback (the owner, else the admins) is told instead */
@@ -30406,7 +30412,7 @@ function srvAutoRenewTell(id, from) {
         const to = ent.to || '';
         const v = { name: c0.name || contractRef(c0), ref: contractRef(c0), end: from, to };
         const body = `${tFor(L, 'mail_hello')} ${u.name || ''},\n\n${tFor(L, to ? 'mail_autorenew_line' : 'mail_autorenew_unknown_line', v)}\n\n${tFor(L, 'mail_at_open')}\n${contractUrl(null, id, 'terms')}\n\n${tFor(L, 'mail_automated_notice')}`;
-        const r = await sendEmail(u.email, tFor(L, to ? 'mail_autorenew_subject' : 'mail_autorenew_unknown_subject', v), body, `auto-renewed: ${id} -> ${u.email}`).catch(() => null);
+        const r = await sendEmail(u.email, tFor(L, to ? 'mail_autorenew_subject' : 'mail_autorenew_unknown_subject', v), body, `auto-renewed: ${id} -> ${u.email}`).catch((err) => { hatiQuiet('server:srvAutoRenewTell (1)', err); return null; });
         const rep = mailReport(r);
         done = srvMailWent(r);
         detail = rep.emailSent ? `${u.name || 'The owner'} was emailed about it.` : rep.outbox
@@ -30420,7 +30426,7 @@ function srvAutoRenewTell(id, from) {
         ? (done ? (() => { const y = { ...x }; delete y.told; delete y.tries; return y; })() : { ...x, told: false, tries: (Number(x.tries) || 0) + 1 }) : x);
       if (detail) cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([{ at: now(), user: 'HaTi', action: 'Renewed', detail }]);
       db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), id);
-    } catch (_) { /* the trail already says it renewed; the next run asks again */ }
+    } catch (_) { hatiQuiet('server:srvAutoRenewTell (2)', _); /* the trail already says it renewed; the next run asks again */ }
     finally { if (!done) srvOnceGiveBack(rk); }
   })();
 }
@@ -30433,7 +30439,7 @@ function runAutoRenewals(nowMs) {
   if (!rows.length) return { checked: 0, renewed: 0 };
   const all = db.prepare("SELECT id, name, counterparty, expiry, status, parent_id, folder, json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
-  for (const r of all) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+  for (const r of all) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runAutoRenewals', _);} parsed.set(r.id, f); }
   const { eff } = effExpiryReader(all, parsed);
   let renewed = 0;
   for (const row of rows) {
@@ -30558,7 +30564,7 @@ function contractOwnerRecipient(full, folder) {
   const o = full && full.owner;
   if (!o) return null;
   let u = null;
-  try { if (o.id != null) u = db.prepare('SELECT * FROM users WHERE id=?').get(o.id); } catch (_) { u = null; }
+  try { if (o.id != null) u = db.prepare('SELECT * FROM users WHERE id=?').get(o.id); } catch (_) { hatiQuiet('server:contractOwnerRecipient (1)', _); u = null; }
   const who = (u && /.+@.+\..+/.test(String(u.email || '')))
     ? { email: u.email, name: u.name || o.name || '', lang: u.lang || null, row: u }
     : null;
@@ -30566,7 +30572,7 @@ function contractOwnerRecipient(full, folder) {
     const r = obligationRecipient(o.name || '');
     if (!r) return null;
     let row = null;
-    try { row = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(String(r.email).toLowerCase()); } catch (_) { row = null; }
+    try { row = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(String(r.email).toLowerCase()); } catch (_) { hatiQuiet('server:contractOwnerRecipient (2)', _); row = null; }
     return row ? { ...r, row } : null;
   })();
   if (!fallback || !fallback.row) return null;
@@ -30597,7 +30603,7 @@ async function runReminders() {
      beside this one already makes. */
   const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
-  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runReminders (1)', _);} parsed.set(r.id, f); }
   const { eff: effExpiry, noticeOf } = effExpiryReader(rows, parsed);
   const adminsAll = db.prepare("SELECT email FROM users WHERE role='admin'").all().map(u => u.email);
   if (!adminsAll.length) return { checked: 0, queued: nudged };
@@ -30622,7 +30628,7 @@ async function runReminders() {
   const fireTo = (rkey, addrs, mk, tag, went) => {
     if (!addrs.length) return false;
     if (!srvOnceTake(rkey)) return false;
-    pending.push(Promise.all(addrs.map(a => { const m = mk(a); return sendEmail(a, m.subject, m.body, tag).catch(() => null); }))
+    pending.push(Promise.all(addrs.map(a => { const m = mk(a); return sendEmail(a, m.subject, m.body, tag).catch((err) => { hatiQuiet('server:fireTo', err); return null; }); }))
       .then(rs => {
         if (!rs.some(srvMailWent)) { srvOnceGiveBack(rkey); return; }
         queued++;
@@ -30798,7 +30804,7 @@ async function runReminders() {
              mail always fell to the admins. The stored id first, the name second. */
           const ownerRec = full.owner || {};
           let ownerRow = null;
-          try { if (ownerRec.id != null) ownerRow = db.prepare('SELECT email FROM users WHERE id=?').get(ownerRec.id); } catch (_) {}
+          try { if (ownerRec.id != null) ownerRow = db.prepare('SELECT email FROM users WHERE id=?').get(ownerRec.id); } catch (_) { hatiQuiet('server:runReminders (2)', _);}
           const to = obligationRecipient((ownerRow && ownerRow.email) || ownerRec.name || '', c.folder || null);
           const vars = { desc: o.desc, name: c.name, id: contractRef(full.id ? full : c), due, step: (prev && prev.desc) || '' };
           const link = contractUrl(null, c.id);
@@ -30937,7 +30943,7 @@ const pushB64u = b => Buffer.from(b).toString('base64url');
 const pushUnB64u = s => Buffer.from(String(s || ''), 'base64url');
 /* tests point at a stand-in push service: an explicit prefix, never in production */
 function pushEndpointOk(endpoint) {
-  let u; try { u = new URL(String(endpoint || '')); } catch (_) { return false; }
+  let u; try { u = new URL(String(endpoint || '')); } catch (_) { hatiQuiet('server:pushEndpointOk', _); return false; }
   const test = String(process.env.PUSH_ENDPOINT_TEST_PREFIX || '');
   if (test && process.env.NODE_ENV !== 'production' && String(endpoint).startsWith(test)) return true;
   return u.protocol === 'https:' && !u.port && PUSH_HOSTS.some(re => re.test(u.hostname));
@@ -31000,7 +31006,7 @@ async function pushSendOne(sub, msg) {
     db.prepare('UPDATE push_subs SET last_ok=?, last_err=NULL WHERE endpoint=?').run(now(), sub.endpoint);
     return { ok: true };
   } catch (e) {
-    try { db.prepare('UPDATE push_subs SET last_err=? WHERE endpoint=?').run(`${now()} reference ${srvFailLog('a phone alert', e)}`, sub.endpoint); } catch (_) {}
+    try { db.prepare('UPDATE push_subs SET last_err=? WHERE endpoint=?').run(`${now()} reference ${srvFailLog('a phone alert', e)}`, sub.endpoint); } catch (_) { hatiQuiet('server:pushSendOne', _);}
     return { ok: false, why: 'error' };
   }
 }
@@ -31016,7 +31022,7 @@ async function pushTell(user, make) {
     let sent = 0;
     for (const s of subs) if ((await pushSendOne(s, msg)).ok) sent++;
     return { sent };
-  } catch (_) { return { sent: 0 }; }
+  } catch (_) { hatiQuiet('server:pushTell', _); return { sent: 0 }; }
 }
 const pushUserByEmail = email => email ? db.prepare('SELECT * FROM users WHERE lower(email)=lower(?)').get(String(email)) : null;
 /* the contract as an alert names it: its printed ref and its name, nothing of its wording */
@@ -31060,9 +31066,9 @@ function pushMorning(u, S, day) {
   if (!parts.length) return false;
   db.prepare('INSERT INTO reminders (rkey,created_at) VALUES (?,?)').run(rkey, now());
   const total = parts.reduce((n, [, x]) => n + x, 0);
-  pushTell(u, L => ({ kind: 'morning', tag: 'morning', url: (APP_URL() || `http://localhost:${PORT}`) + '/',
+  Promise.resolve(pushTell(u, L => ({ kind: 'morning', tag: 'morning', url: (APP_URL() || `http://localhost:${PORT}`) + '/',
     title: tFor(L, 'push_morning_title', { n: total }),
-    body: parts.map(([k, x]) => tFor(L, `push_m_${k}`, { n: x })).join(' · ') }));
+    body: parts.map(([k, x]) => tFor(L, `push_m_${k}`, { n: x })).join(' · ') }))).catch(err => hatiQuiet('server:pushMorning', err));
   return true;
 }
 
@@ -31116,7 +31122,7 @@ async function runDailyBriefs() {
   if (!members.length) return { day, sent: 0 };
   const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
-  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runDailyBriefs (1)', _);} parsed.set(r.id, f); }
   const { eff: effExpiry, ownExp, kidsOf, noticeOf } = effExpiryReader(rows, parsed);
   const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
@@ -31135,7 +31141,7 @@ async function runDailyBriefs() {
       if (!next || String(next.party || '') === 'counterparty') continue;
       const to = internalSignerRecipient(next);
       if (to) nextSignerEmail.set(r.id, String(to.email).toLowerCase());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:runDailyBriefs (2)', _);}
   }
   /* NO LINK TO SIGN rides the brief too (27 Sep 2026): each owner's stuck
      deals, read once for the whole book (linkStuckBook — the agent's own
@@ -31148,7 +31154,7 @@ async function runDailyBriefs() {
       if (!stuckByOwner.has(k)) stuckByOwner.set(k, []);
       for (const it of items) stuckByOwner.get(k).push({ c, it });
     }
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:runDailyBriefs (3)', _);}
   let sent = 0;
   for (const u of members) {
     /* WORK GOES ONLY TO WHO CAN DO IT (owner, 20 Nov 2026): every line of the brief is work owed, and a Viewer
@@ -31242,7 +31248,7 @@ async function runDailyBriefs() {
     /* "SENT" MEANS SENT (Deep Check R19-3): counted once it went; a brief the provider refused gives its day back,
        so the next sweep that day sends it */
     pending.push(sendEmail(u.email, tFor(L, K.subject, { n: total }), body, every === 'weekly' ? 'weekly brief' : 'daily brief')
-      .catch(() => null).then(r => { if (srvMailWent(r)) sent++; else srvOnceGiveBack(rkey); }));
+      .catch((err) => { hatiQuiet('server:runDailyBriefs (4)', err); return null; }).then(r => { if (srvMailWent(r)) sent++; else srvOnceGiveBack(rkey); }));
   }
   return Promise.all(pending).then(() => ({ day, sent }));
 }
@@ -31306,7 +31312,7 @@ async function runRenewalPrep() {
   const cap = renewalPrepMax();
   const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
-  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runRenewalPrep (1)', _);} parsed.set(r.id, f); }
   const { eff, noticeOf } = effExpiryReader(rows, parsed);
   const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => (iso ? Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000) : null);
@@ -31358,7 +31364,7 @@ async function runRenewalPrep() {
         out.prepared++; streak = 0;
         agentPieceAdd('renew', c.id, decideBy);
       } else { bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
-    } catch (e) { bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
+    } catch (e) { hatiQuiet('server:runRenewalPrep (2)', e); bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
   }
   return out;
 }
@@ -31416,7 +31422,7 @@ async function runPlaybookPrep() {
   const bump = k => { out.skipped[k] = (out.skipped[k] || 0) + 1; };
   for (const r of rows) {
     if (out.prepared >= cap) { out.cap = true; break; }
-    let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { continue; }
+    let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runPlaybookPrep (1)', _); continue; }
     if (psFolderPrivate(c.folder)) { bump('private'); continue; }   // waits for a press
     if (c.source !== 'upload' || !String(c.counterparty || '').trim()) continue;
     if (c.archived) continue;
@@ -31443,7 +31449,7 @@ async function runPlaybookPrep() {
          while the model was thinking is not overwritten. */
       const fresh = db.prepare('SELECT json FROM contracts WHERE id=?').get(r.id);
       if (!fresh) { bump('failed'); continue; }
-      let cur = {}; try { cur = JSON.parse(fresh.json) || {}; } catch (_) { bump('failed'); continue; }
+      let cur = {}; try { cur = JSON.parse(fresh.json) || {}; } catch (_) { hatiQuiet('server:runPlaybookPrep (2)', _); bump('failed'); continue; }
       if (isExecutedRow(cur)) { bump('executed'); continue; }
       /* A CHECK A PERSON KEPT WHILE THE MODEL WAS THINKING STANDS (Deep Check R16-1; the book reader's own rule) */
       if (cur.playbook && Array.isArray(cur.playbook.verdicts) && cur.playbook.verdicts.length) { bump('done'); continue; }
@@ -31453,7 +31459,7 @@ async function runPlaybookPrep() {
       db.prepare('UPDATE contracts SET json=?, updated_at=? WHERE id=?').run(JSON.stringify(cur), now(), r.id);
       out.prepared++;
       agentPieceAdd('paper', r.id);
-    } catch (e) { bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
+    } catch (e) { hatiQuiet('server:runPlaybookPrep (3)', e); bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
   }
   return out;
 }
@@ -31504,9 +31510,9 @@ function linkStuckLine(L, name, it) {
 function linkStuckBook() {
   const list = [];
   for (const r of db.prepare("SELECT id,json FROM contracts WHERE status!='Declined'").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:linkStuckBook (1)', _); continue; }
     if (!c || !srvReachWanted(c)) continue;
-    let R = null; try { R = srvReach(c); } catch (_) { R = null; }
+    let R = null; try { R = srvReach(c); } catch (_) { hatiQuiet('server:linkStuckBook (2)', _); R = null; }
     const items = linkStuckOf(c, R);
     list.push({ c, items });
   }
@@ -31602,7 +31608,7 @@ async function runLateChases() {
     return u && /.+@.+\..+/.test(String(u.email || '')) ? { email: u.email, name: u.name || '', lang: u.lang || null } : null;
   };
   for (const r of db.prepare("SELECT id,json,folder FROM contracts WHERE status!='Declined'").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:runLateChases', _); continue; }
     if (!c || c.archived || (c.hold && c.hold.at)) continue;
     for (const o of (Array.isArray(c.obligations) ? c.obligations : [])) {
       if (!o || String(o.party) !== 'theirs' || o.status === 'done') continue;
@@ -31704,7 +31710,7 @@ async function runOurPromises() {
     return true;
   };
   for (const r of db.prepare("SELECT id,name,folder,json FROM contracts WHERE status!='Declined'").all()) {
-    let full = null; try { full = JSON.parse(r.json); } catch (_) { continue; }
+    let full = null; try { full = JSON.parse(r.json); } catch (_) { hatiQuiet('server:runOurPromises', _); continue; }
     /* …nor a deal on hold, in dispute (FE17-2: the chase, the late promises and their reminders already stop) */
     if (!full || full.archived || (full.hold && full.hold.at)) continue;
     const c = { id: r.id, name: r.name || full.name || '', folder: r.folder || null };
@@ -31816,14 +31822,14 @@ function roundAsksOf(c) {
       .concat(db.prepare(`SELECT sr.response FROM share_responses sr JOIN shares s ON s.token=sr.token
         WHERE s.contract_id=? AND sr.applied=0`).all(String(c.id)));
     for (const r of waiting) {
-      let resp = null; try { resp = JSON.parse(r.response); } catch (_) { continue; }
+      let resp = null; try { resp = JSON.parse(r.response); } catch (_) { hatiQuiet('server:roundAsksOf (1)', _); continue; }
       for (const p of (Array.isArray(resp && resp.negoProposed) ? resp.negoProposed.slice(0, 200) : [])) {
         if (!p || !p.clauseId) continue;
         add({ clauseId: String(p.clauseId), clauseLabel: p.clauseLabel || '', oldText: String(p.oldText || ''),
           newText: String(p.newText == null ? '' : p.newText), why: p.why || '', type: p.changeType || 'modify' });
       }
     }
-  } catch (_) {}
+  } catch (_) { hatiQuiet('server:roundAsksOf (2)', _);}
   return [...out.values()];
 }
 /* The answers that belong to asks STILL on the table — the transport. */
@@ -31833,7 +31839,7 @@ function roundPrepFor(c) {
   if (!rows.length) return null;
   const want = new Set(roundAsksOf(c).map(a => a.pkey));
   const out = {};
-  for (const r of rows) { if (!want.has(r.pkey)) continue; try { out[r.pkey] = JSON.parse(r.json); } catch (_) {} }
+  for (const r of rows) { if (!want.has(r.pkey)) continue; try { out[r.pkey] = JSON.parse(r.json); } catch (_) { hatiQuiet('server:roundPrepFor', _);} }
   return Object.keys(out).length ? out : null;
 }
 async function aiRoundAnswers(key, { asks, playbook, kind, party, counterparty, note, before }, meter) {
@@ -31874,7 +31880,7 @@ async function runRoundPrep(cid, { force = false } = {}) {
   const key = aiKey();
   if (!key) return { ...out, noKey: true };
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(cid));
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:runRoundPrep (1)', _); c = null; }
   if (!c || c.archived || reachExecuted(c)) { bump('notLive'); return out; }
   if (psFolderPrivate(c.folder)) { bump('private'); return out; }   // waits for a press
   const have = new Set(db.prepare('SELECT pkey FROM round_prep WHERE contract_id=?').all(String(c.id)).map(r => r.pkey));
@@ -31893,7 +31899,7 @@ async function runRoundPrep(cid, { force = false } = {}) {
   const pb = workspacePlaybook();
   const resolved = pb ? copilotResolvePlaybook(pb, copilotPlaybookKey(pb, c)) : null;
   let party = '';
-  try { party = (srvContractParties(c).find(p => p.side === 'ours') || {}).name || ''; } catch (_) {}
+  try { party = (srvContractParties(c).find(p => p.side === 'ours') || {}).name || ''; } catch (_) { hatiQuiet('server:runRoundPrep (2)', _);}
   for (let i = 0; i < todo.length; i += ROUND_PREP_PER_CALL) {
     const stop = agentMaySpend('round');
     if (stop) { out[stop] = true; break; }
@@ -31903,7 +31909,7 @@ async function runRoundPrep(cid, { force = false } = {}) {
     try {
       r = await aiRoundAnswers(key, { asks: part, playbook: resolved, kind: copilotContractKind(c), party, counterparty: c.counterparty || '' },
         { who: { id: String(owner.id), name: owner.name || String(owner.id) } });
-    } catch (e) { r = null; }
+    } catch (e) { hatiQuiet('server:runRoundPrep (3)', e); r = null; }
     if (!r || !r.ok || r.resp.truncated) { bump(r && r.resp && r.resp.truncated ? 'cutShort' : 'failed'); continue; }
     for (const ans of r.answers) {
       const a = part[(Number(ans && ans.ask) || 0) - 1];
@@ -31921,7 +31927,7 @@ async function runRoundPrep(cid, { force = false } = {}) {
       agentPieceAdd('round', c.id, a.pkey);
     }
   }
-  if (out.prepared) try { db.prepare('UPDATE contracts SET updated_at=? WHERE id=?').run(now(), String(c.id)); } catch (_) {}
+  if (out.prepared) try { db.prepare('UPDATE contracts SET updated_at=? WHERE id=?').run(now(), String(c.id)); } catch (_) { hatiQuiet('server:runRoundPrep (4)', _);}
   return out;
 }
 /* RUN NOW: every live deal with an ask of theirs and no answer ready. */
@@ -31930,7 +31936,7 @@ async function runRoundPrepAll() {
   if (!agentCfg('round').on) return { ...out, off: true };
   if (!aiKey()) return { ...out, noKey: true };
   for (const r of db.prepare("SELECT id,json FROM contracts WHERE status!='Declined'").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:runRoundPrepAll', _); continue; }
     if (!c || c.archived || reachExecuted(c) || !roundAsksOf(c).length) continue;
     if (psFolderPrivate(c.folder)) { out.skipped.private = (out.skipped.private || 0) + 1; continue; }
     const one = await runRoundPrep(c.id);
@@ -31946,7 +31952,7 @@ async function runRoundPrepAll() {
    and left to finish — the request that caused it never waits on Copilot. */
 function roundPrepNeeded(cid) {
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(cid));
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { return false; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:roundPrepNeeded', _); return false; }
   if (!c || c.archived || reachExecuted(c)) return false;
   const have = new Set(db.prepare('SELECT pkey FROM round_prep WHERE contract_id=?').all(String(c.id)).map(r => r.pkey));
   const day = aiToday();
@@ -31955,10 +31961,10 @@ function roundPrepNeeded(cid) {
 }
 function roundPrepKick(cid) {
   if (!cid || !agentsAuto()) return;
-  try { if (!agentCfg('round').on || !aiKey() || !roundPrepNeeded(cid)) return; } catch (_) { return; }
+  try { if (!agentCfg('round').on || !aiKey() || !roundPrepNeeded(cid)) return; } catch (_) { hatiQuiet('server:roundPrepKick (1)', _); return; }
   /* a private folder's answer waits for a press, and leaves no run naming it */
-  try { const r = db.prepare('SELECT folder FROM contracts WHERE id=?').get(String(cid)); if (r && psFolderPrivate(r.folder)) return; } catch (_) { return; }
-  setImmediate(() => { runAgent('round', 'event', null, () => runRoundPrep(String(cid)), { subject: String(cid) }).catch(() => {}); });
+  try { const r = db.prepare('SELECT folder FROM contracts WHERE id=?').get(String(cid)); if (r && psFolderPrivate(r.folder)) return; } catch (_) { hatiQuiet('server:roundPrepKick (2)', _); return; }
+  setImmediate(() => { runAgent('round', 'event', null, () => runRoundPrep(String(cid)), { subject: String(cid) }).catch((err) => { hatiQuiet('server:roundPrepKick (3)', err);}); });
 }
 /* ============================================================================
    ARCHIVE IMPORT READS ON THE SERVER (27 Sep 2026: "move the reading to the
@@ -32060,7 +32066,7 @@ app.post('/api/import/read', auth, editor, (req, res) => {
     /* ONLY AN IMPORT IS READ HERE (Deep Check R2-2): the reading overwrites the record's details and may choose its
        stream, which is an import's first filing — never a way to rewrite or re-file a contract that is not one. */
     let stored = null;
-    try { const cr = db.prepare('SELECT json FROM contracts WHERE id=?').get(id); stored = cr ? JSON.parse(cr.json) : null; } catch (_) { stored = null; }
+    try { const cr = db.prepare('SELECT json FROM contracts WHERE id=?').get(id); stored = cr ? JSON.parse(cr.json) : null; } catch (_) { hatiQuiet('server:POST /api/import/read (1)', _); stored = null; }
     if (!stored || !stored.migration) continue;
     /* ONCE, ITS OWN WORDS (Deep Check R22 fresh eyes, FE22-2): only an import the page filed for the server to read
        (`migration.reading` 'queued', written by migBuildAndSave and cleared by the reading), not one already waiting in
@@ -32079,7 +32085,7 @@ app.post('/api/import/read', auth, editor, (req, res) => {
   }
   if (queued.length) {
     const who = { id: String(req.user.id), name: req.user.name || req.user.email || String(req.user.id) };
-    setImmediate(() => { runAgent('import', 'start', who, () => runImportQueue()).catch(() => {}); });
+    setImmediate(() => { runAgent('import', 'start', who, () => runImportQueue()).catch((err) => { hatiQuiet('server:POST /api/import/read (2)', err);}); });
   }
   res.json({ ok: true, queued });
 });
@@ -32121,9 +32127,9 @@ async function runImportQueue() {
     /* aiDocText is the ONE ceiling for one contract, and it says so in the
        text where it cuts (A CAP IS A FACT). */
     try { r = await aiExtractCall(key, { text: aiDocText(null, q.text) }, { allowance: useAllowance, who }); } catch (e) { r = { ok: false, resp: { error: e } }; }
-    if (useAllowance) try { drawAllowance(0, 1); } catch (_) {}
+    if (useAllowance) try { drawAllowance(0, 1); } catch (_) { hatiQuiet('server:runImportQueue (1)', _);}
     if (!r || !r.ok) { out.failed++; finish('failed', aiFailSaid('an import read', r && r.resp ? r.resp.error : 'no answer', { status: r && r.resp ? r.resp.status : undefined }).say); continue; }
-    let seed = null; try { seed = q.seed ? JSON.parse(q.seed) : null; } catch (_) { seed = null; }
+    let seed = null; try { seed = q.seed ? JSON.parse(q.seed) : null; } catch (_) { hatiQuiet('server:runImportQueue (2)', _); seed = null; }
     const meta = r.metadata || {};
     if (r.sourceSpans) meta.sourceSpans = r.sourceSpans;
     if (q.ocr) srvCapForOcr(meta);
@@ -32134,7 +32140,7 @@ async function runImportQueue() {
        in one synchronous step onto the copy as it stands at that moment and
        no save made while Copilot was thinking can be lost. */
     let peek = null;
-    try { const pr = db.prepare('SELECT json FROM contracts WHERE id=?').get(q.contract_id); peek = pr ? JSON.parse(pr.json) : null; } catch (_) { peek = null; }
+    try { const pr = db.prepare('SELECT json FROM contracts WHERE id=?').get(q.contract_id); peek = pr ? JSON.parse(pr.json) : null; } catch (_) { hatiQuiet('server:runImportQueue (3)', _); peek = null; }
     if (!peek) { bump('gone'); finish('failed', 'the contract is no longer there'); continue; }
     let standards = null;
     if (pb && !(peek.playbook && Array.isArray(peek.playbook.verdicts) && peek.playbook.verdicts.length)) {
@@ -32149,11 +32155,11 @@ async function runImportQueue() {
           if (v.ok && !v.resp.truncated && Array.isArray(v.verdicts))
             standards = { key: pkey, label: resolved.label, verdicts: v.verdicts, source: 'ai', overnight: true, at: now() };
           else bump('standardsFailed');
-        } catch (_) { bump('standardsFailed'); }
+        } catch (_) { hatiQuiet('server:runImportQueue (4)', _); bump('standardsFailed'); }
       } else if (!resolved) bump('noStandards');
     }
     const row = db.prepare('SELECT json, version FROM contracts WHERE id=?').get(q.contract_id);
-    let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+    let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:runImportQueue (5)', _); c = null; }
     if (!c) { bump('gone'); finish('failed', 'the contract is no longer there'); continue; }
     /* A PERSON'S CONFIRMATION WINS. Where somebody already checked this
        contract's details while it waited, their answers stand. */
@@ -32202,7 +32208,7 @@ async function runImportQueue() {
     let check = 0;
     for (const x of rows) {
       const cr = db.prepare('SELECT json FROM contracts WHERE id=?').get(x.contract_id);
-      try { const cj = cr ? JSON.parse(cr.json) : null; if (cj && cj.migration && cj.migration.needsReview) check++; } catch (_) {}
+      try { const cj = cr ? JSON.parse(cr.json) : null; if (cj && cj.migration && cj.migration.needsReview) check++; } catch (_) { hatiQuiet('server:runImportQueue (6)', _);}
     }
     const read = rows.filter(x => x.status === 'done').length, failed = rows.filter(x => x.status === 'failed').length;
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
@@ -32222,8 +32228,8 @@ setTimeout(() => {
   try {
     db.prepare("UPDATE import_queue SET status='queued' WHERE status='reading'").run();
     if (agentsAuto() && db.prepare("SELECT 1 FROM import_queue WHERE status='queued' LIMIT 1").get())
-      runAgent('import', 'start', null, () => runImportQueue()).catch(() => {});
-  } catch (_) {}
+      runAgent('import', 'start', null, () => runImportQueue()).catch((err) => { hatiQuiet('server:load (17)', err);});
+  } catch (_) { hatiQuiet('server:load (18)', _);}
 }, 20 * 1000).unref?.();
 /* ============================================================================
    SEND BACK WITH A NOTE (27 Sep 2026, from the "Work Board Options" drawing:
@@ -32241,16 +32247,16 @@ async function roundRedo(cid, pkey, note, who) {
   const out = { prepared: 0, skipped: {} };
   const key = aiKey(); if (!key) return { ...out, noKey: true };
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(cid));
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:roundRedo (1)', _); c = null; }
   if (!c) return { ...out, gone: true };
   const ask = roundAsksOf(c).find(a => a.pkey === pkey);
   if (!ask) return { ...out, gone: true };
   const stop = agentMaySpend('round'); if (stop) return { ...out, [stop]: true };
   const prevRow = db.prepare('SELECT json FROM round_prep WHERE contract_id=? AND pkey=?').get(String(c.id), pkey);
-  let before = null; try { before = prevRow ? JSON.parse(prevRow.json) : null; } catch (_) { before = null; }
+  let before = null; try { before = prevRow ? JSON.parse(prevRow.json) : null; } catch (_) { hatiQuiet('server:roundRedo (2)', _); before = null; }
   const pb = workspacePlaybook();
   const resolved = pb ? copilotResolvePlaybook(pb, copilotPlaybookKey(pb, c)) : null;
-  let party = ''; try { party = (srvContractParties(c).find(p => p.side === 'ours') || {}).name || ''; } catch (_) {}
+  let party = ''; try { party = (srvContractParties(c).find(p => p.side === 'ours') || {}).name || ''; } catch (_) { hatiQuiet('server:roundRedo (3)', _);}
   const r = await aiRoundAnswers(key, { asks: [ask], playbook: resolved, kind: copilotContractKind(c), party,
     counterparty: c.counterparty || '', note, before: before ? { verdict: before.verdict, why: before.why, wording: before.wording } : null }, { who });
   if (!r.ok || r.resp.truncated) return { ...out, failed: true };
@@ -32271,12 +32277,12 @@ async function renewRedo(cid, note, who) {
   const stop = agentMaySpend('renew'); if (stop) return { [stop]: true };
   const kids = db.prepare('SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE parent_id=? OR id=?').all(String(cid), String(cid));
   const parsed = new Map();
-  for (const r of kids) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+  for (const r of kids) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:renewRedo (1)', _);} parsed.set(r.id, f); }
   const full = parsed.get(String(cid));
   if (!full) return { gone: true };
   const signals = renewalSignalsOf(String(cid), full, kids, parsed);
   const prev = db.prepare('SELECT json FROM renewal_advice WHERE contract_id=?').get(String(cid));
-  let before = null; try { before = prev ? (JSON.parse(prev.json) || {}).data : null; } catch (_) { before = null; }
+  let before = null; try { before = prev ? (JSON.parse(prev.json) || {}).data : null; } catch (_) { hatiQuiet('server:renewRedo (2)', _); before = null; }
   const asker = who && who.id ? db.prepare('SELECT * FROM users WHERE id=?').get(String(who.id)) : null;
   const money = asker ? canViewValues(asker) : true;
   const r = await aiRenewalAdvice(key, { id: String(cid), signals, doc: aiDocText(null, contractFullBodyFor(full, money)),
@@ -32290,7 +32296,7 @@ async function paperRedo(cid, note, who, drawn) {
   const stop = agentMaySpend('paper'); if (stop) return { [stop]: true };
   const pb = workspacePlaybook();
   const row0 = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(cid));
-  let c0 = null; try { c0 = row0 ? JSON.parse(row0.json) : null; } catch (_) { c0 = null; }
+  let c0 = null; try { c0 = row0 ? JSON.parse(row0.json) : null; } catch (_) { hatiQuiet('server:paperRedo (1)', _); c0 = null; }
   if (!c0) return { gone: true };
   if (isExecutedRow(c0)) return { executed: true };
   const pkey = pb ? copilotPlaybookKey(pb, c0) : null;
@@ -32310,7 +32316,7 @@ async function paperRedo(cid, note, who, drawn) {
   /* Read back and written in one synchronous step, as a new version — the
      import reading's rule. */
   const row = db.prepare('SELECT json, version FROM contracts WHERE id=?').get(String(cid));
-  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+  let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:paperRedo (2)', _); c = null; }
   if (!c || isExecutedRow(c)) return { gone: true };
   c.playbook = { key: pkey, label: resolved.label, verdicts: srvInParentVerdicts(c, v.verdicts), source: 'ai', at: now(),
     sentBack: { note: String(note).slice(0, SENDBACK_NOTE_MAX), by: (who && who.name) || '' } };
@@ -32334,7 +32340,7 @@ app.post('/api/agents/:k/sendback', auth, editor, async (req, res) => {
     : k === 'renew' ? () => renewRedo(cid, note, who) : () => paperRedo(cid, note, who, typeof b.drawn === 'string' ? b.drawn : '');
   const out = await runAgent(k, 'sendback', who, go, { subject: cid });
   /* SENT BACK WITH A NOTE: a person changed what Jambo had prepared. */
-  if (out && out.prepared) try { agentPieceDecide(k, cid, 'changed', who, k === 'round' ? String(b.key || '') : ''); } catch (_) {}
+  if (out && out.prepared) try { agentPieceDecide(k, cid, 'changed', who, k === 'round' ? String(b.key || '') : ''); } catch (_) { hatiQuiet('server:POST /api/agents/:k/sendback', _);}
   if (out.busy) return res.status(409).json({ error: 'Jambo is already working on this one. Try again in a moment.', busy: true });
   if (out.ceiling || out.agentLimit) return res.status(429).json({ error: out.ceiling
     ? 'Today’s Jambo budget is used up, so Jambo did not redo it. An admin can raise it in Settings.'
@@ -32441,7 +32447,7 @@ const AGENT_AWAY_MAX = 300;
 function agentLevelFor(k, u) {
   const co = agentLevel(k);
   let mine = null;
-  try { const p = u ? userPrefs(u) : null; mine = p && p.agentLevels ? p.agentLevels[k] : null; } catch (_) { mine = null; }
+  try { const p = u ? userPrefs(u) : null; mine = p && p.agentLevels ? p.agentLevels[k] : null; } catch (_) { hatiQuiet('server:agentLevelFor', _); mine = null; }
   if (!AGENT_PERSON_LEVELS.includes(mine)) return co;
   return co === 'mine' ? 'mine' : mine;
 }
@@ -32510,7 +32516,7 @@ async function runAgent(k, trigger, who, fn, { subject = '' } = {}) {
         .run('ag_' + rid(6), 'admin', `A Jambo agent did not finish: ${AGENT_NAME_EN[k] || k}`,
           `The "${AGENT_NAME_EN[k] || k}" agent stopped part-way through this run, so some of its work was not done.\n\nReason: ${msg}`,
           'system', 'agent run failure', now());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:runAgent', _);}
     return { error: msg, runId: id, cost };
   } finally { _agentBusy.delete(busyKey); }
 }
@@ -32561,7 +32567,7 @@ function agentPieceAdd(k, contractId, ref) {
     db.prepare('INSERT INTO agent_pieces (id,agent,contract_id,ref,run_id,prepared_at) VALUES (?,?,?,?,?,?)')
       .run(id, k, contractId ? String(contractId) : null, String(ref || '').slice(0, 160), (run && run.k === k && run.id) || null, now());
     return id;
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:agentPieceAdd', _); return null; }
 }
 /* The newest OPEN piece of this agent on this contract (and this ref, where
    one is given) is decided; where there is none — a reading agent, or work
@@ -32601,7 +32607,7 @@ function agentRoundSettle(prev, c, who) {
     if (!before || before.status !== 'pending' || ch.status === 'pending') continue;
     const row = db.prepare('SELECT json FROM round_prep WHERE contract_id=? AND pkey=?').get(String(c.id), roundPrepKey(ch.clauseId, ch.newText));
     if (!row) continue;
-    let a = null; try { a = JSON.parse(row.json); } catch (_) { a = null; }
+    let a = null; try { a = JSON.parse(row.json); } catch (_) { hatiQuiet('server:agentRoundSettle', _); a = null; }
     if (!a || a.verdict === 'escalate') continue;
     const ours = now2.find(x => x && x.authorSide !== 'counterparty' && (String(x.counterOf || '') === String(ch.id) || String(ch.supersededBy || '') === String(x.id)));
     const decided = ch.status === 'accepted' ? 'accept' : ch.status === 'rejected' ? 'reject' : (ch.status === 'countered' || ch.status === 'superseded') && ours ? 'counter' : '';
@@ -32657,7 +32663,7 @@ function agentRunner(k) {
 /* THE CLOCK, IN THE WORKSPACE'S OWN HOURS (AI_DAY_TZ, the ledger's day). */
 function agentLocalHour() {
   try { return Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: AI_DAY_TZ }).format(new Date())) % 24; }
-  catch (_) { return new Date().getHours(); }
+  catch (_) { hatiQuiet('server:agentLocalHour', _); return new Date().getHours(); }
 }
 const agentRanOnScheduleToday = k => !!db.prepare("SELECT 1 FROM agent_runs WHERE agent=? AND trigger='schedule' AND day=? LIMIT 1").get(k, aiToday());
 function agentScheduleTick() {
@@ -32670,7 +32676,7 @@ function agentScheduleTick() {
     if (!cfg.on) continue;
     if (hour < (Number(cfg.at) || 0) || agentRanOnScheduleToday(k)) continue;
     const go = agentRunner(k);
-    if (go) runAgent(k, 'schedule', null, go).catch(() => {});
+    if (go) runAgent(k, 'schedule', null, go).catch((err) => { hatiQuiet('server:agentScheduleTick', err);});
   }
 }
 /* ============================================================
@@ -32691,7 +32697,7 @@ function boardAccuracyBook() {
   try {
     const bp = require('../test/board-precision.js');
     return { book: bp.readBook(), contracts: bp.bookContracts() };
-  } catch (_) { return null; }
+  } catch (_) { hatiQuiet('server:boardAccuracyBook', _); return null; }
 }
 const boardAccCard = c => ({ id: c.id, name: c.name, counterparty: c.counterparty, status: c.status, value: c.value, folder: c.folder,
   expiry: c.expiry || null, signedAt: c.signedAt || null, category: (c.metadata && c.metadata.category) || null, paymentTerms: (c.metadata && c.metadata.paymentTerms) || null });
@@ -32738,7 +32744,7 @@ async function runBoardAccuracy(who) {
   let keptHits = 0, keptAsked = 0;
   for (const k of kept) {
     if (stopped || agentMaySpend('board')) { stopped = stopped || agentMaySpend('board'); break; }
-    const wrong = (() => { try { return k.recipe ? JSON.parse(k.recipe) : null; } catch (_) { return null; } })();
+    const wrong = (() => { try { return k.recipe ? JSON.parse(k.recipe) : null; } catch (_) { hatiQuiet('server:runBoardAccuracy', _); return null; } })();
     const res = await boardAccuracyAsk(user, k.q, k.after || null, cards); keptAsked++;
     const a = res && Array.isArray(res.actions) ? res.actions.find(x => x && (x.do === 'add_card' || x.do === 'change_card')) : null;
     const same = a && wrong ? !recipeMisses(a.recipe || {}, Object.fromEntries(['split', 'pic', 'measure'].filter(x => wrong[x] != null).map(x => [x, wrong[x]]))).length : false;
@@ -32752,8 +32758,8 @@ function boardAccuracyTick() {
   try {
     const d = new Date(aiToday() + 'T00:00:00Z').getUTCDay();
     if (d !== BOARD_ACC_DAY || agentLocalHour() < BOARD_ACC_HOUR || boardAccRanThisWeek()) return;
-    runAgent('board', 'schedule', null, () => runBoardAccuracy(null)).catch(() => {});
-  } catch (_) { /* the clock never stops the others */ }
+    runAgent('board', 'schedule', null, () => runBoardAccuracy(null)).catch((err) => { hatiQuiet('server:boardAccuracyTick (1)', err);});
+  } catch (_) { hatiQuiet('server:boardAccuracyTick (2)', _); /* the clock never stops the others */ }
 }
 /* the same run on an admin's word (no button on the page; for the record
    and the tests) */
@@ -32768,7 +32774,7 @@ app.get('/api/board/accuracy', auth, admin, (req, res) => {
   const B = boardAccuracyBook();
   const free = B ? { total: B.book.requests.filter(r => r.road === 'free').length, passMark: (B.book.passMark || {}).free || null } : null;
   const last = db.prepare("SELECT * FROM agent_runs WHERE agent='board' AND finished_at IS NOT NULL ORDER BY started_at DESC LIMIT 1").get();
-  let run = null; if (last) { try { run = { at: last.started_at, result: last.result ? JSON.parse(last.result) : null, error: last.error || null, cost: last.cost }; } catch (_) { run = null; } }
+  let run = null; if (last) { try { run = { at: last.started_at, result: last.result ? JSON.parse(last.result) : null, error: last.error || null, cost: last.cost }; } catch (_) { hatiQuiet('server:GET /api/board/accuracy', _); run = null; } }
   const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
   const disconnects = db.prepare("SELECT COUNT(*) AS n FROM board_feedback WHERE kind='disconnect' AND day>=?").get(since).n;
   const rows = db.prepare("SELECT * FROM board_feedback WHERE kind IN ('wrong','fix') AND state='open' ORDER BY at DESC LIMIT 50").all().map(bfRow);
@@ -32863,8 +32869,8 @@ function bookLite(b) {
 }
 function bookReadingRow(r) {
   let terms = null, pb = null;
-  try { terms = r.terms ? JSON.parse(r.terms) : null; } catch (_) {}
-  try { pb = r.pb ? JSON.parse(r.pb) : null; } catch (_) {}
+  try { terms = r.terms ? JSON.parse(r.terms) : null; } catch (_) { hatiQuiet('server:bookReadingRow (1)', _);}
+  try { pb = r.pb ? JSON.parse(r.pb) : null; } catch (_) { hatiQuiet('server:bookReadingRow (2)', _);}
   if (!terms && !pb) return null;
   return { ...(terms ? { terms, at: r.at } : {}), ...(pb ? { pb } : {}) };
 }
@@ -32881,7 +32887,7 @@ async function runBookReading() {
   let streak = 0, done = 0;
   for (const r of rows) {
     if (done >= cap) { out.cap = true; break; }
-    let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { continue; }
+    let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runBookReading (1)', _); continue; }
     if (c.archived) continue;
     if (psFolderPrivate(c.folder)) { bump('private'); continue; }   // waits for a press
     const wording = copilotRecordWording(c);
@@ -32911,7 +32917,7 @@ async function runBookReading() {
             ON CONFLICT(contract_id) DO UPDATE SET hash=excluded.hash, at=excluded.at, terms=excluded.terms`).run(String(r.id), hash, now(), JSON.stringify(terms));
           out.read++;
         }
-      } catch (e) { bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
+      } catch (e) { hatiQuiet('server:runBookReading (2)', e); bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
     }
     if (needCheck) {
       const stop = agentMaySpend('book'); if (stop) { out[stop] = true; break; }
@@ -32920,7 +32926,7 @@ async function runBookReading() {
         if (!res.ok || res.resp.truncated || !Array.isArray(res.verdicts)) { bump('failed'); if (!res.ok && ++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } continue; }
         streak = 0;
         const fresh = db.prepare('SELECT json FROM contracts WHERE id=?').get(r.id);
-        let cur = {}; try { cur = JSON.parse((fresh && fresh.json) || '{}') || {}; } catch (_) { bump('failed'); continue; }
+        let cur = {}; try { cur = JSON.parse((fresh && fresh.json) || '{}') || {}; } catch (_) { hatiQuiet('server:runBookReading (3)', _); bump('failed'); continue; }
         const rec = { key: pkey, label: resolved.label, verdicts: srvInParentVerdicts(cur, res.verdicts), source: 'ai', overnight: true, at: now() };
         if (isExecutedRow(cur)) {
           /* a sealed record is never written: the check is kept beside it */
@@ -32934,7 +32940,7 @@ async function runBookReading() {
           db.prepare('UPDATE contracts SET json=?, updated_at=? WHERE id=?').run(JSON.stringify(cur), now(), r.id);
         }
         out.checked++;
-      } catch (e) { bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
+      } catch (e) { hatiQuiet('server:runBookReading (4)', e); bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } }
     }
   }
   return out;
@@ -32944,8 +32950,8 @@ function bookReadingTick() {
   try {
     const cfg = agentCfg('book');
     if (!cfg.on || agentLocalHour() < (Number(cfg.at) || 0) || bookRanToday()) return;
-    runAgent('book', 'schedule', null, () => runBookReading()).catch(() => {});
-  } catch (_) { /* the clock never stops the others */ }
+    runAgent('book', 'schedule', null, () => runBookReading()).catch((err) => { hatiQuiet('server:bookReadingTick (1)', err);});
+  } catch (_) { hatiQuiet('server:bookReadingTick (2)', _); /* the clock never stops the others */ }
 }
 /* THE DRAWER (admins): the switch, the hour, how many a night, this
    reading's own daily money limit, how much of the book is read, the last run */
@@ -32961,7 +32967,7 @@ app.get('/api/board/reading', auth, admin, (req, res) => {
   const checked = db.prepare(`SELECT COUNT(*) AS n FROM book_readings b LEFT JOIN contracts c ON c.id=b.contract_id WHERE b.pb IS NOT NULL${notPf('c.folder')}`).get(...pf).n
     + db.prepare(`SELECT COUNT(*) AS n FROM contracts WHERE status!='Declined' AND json_extract(json,'$.playbook.verdicts[0]') IS NOT NULL${notPf('folder')}`).get(...pf).n;
   const last = db.prepare("SELECT * FROM agent_runs WHERE agent='book' AND finished_at IS NOT NULL ORDER BY started_at DESC LIMIT 1").get();
-  let run = null; if (last) { try { run = { at: last.started_at, result: last.result ? JSON.parse(last.result) : null, error: last.error || null, cost: last.cost }; } catch (_) { run = null; } }
+  let run = null; if (last) { try { run = { at: last.started_at, result: last.result ? JSON.parse(last.result) : null, error: last.error || null, cost: last.cost }; } catch (_) { hatiQuiet('server:GET /api/board/reading', _); run = null; } }
   res.json({ on: !!cfg.on, at: Number(cfg.at) || 0, max: Number(cfg.max) || 50, limit: Number(cfg.limit) || 0, total, read, checked: Math.min(checked, total), noKey: !aiKey(), run });
 });
 app.put('/api/board/reading', auth, admin, (req, res) => {
@@ -33002,7 +33008,7 @@ function agentRunCounts(result) {
   return out;
 }
 function agentRunRow(r, money, scope) {
-  let result = null; try { result = r.result ? JSON.parse(r.result) : null; } catch (_) {}
+  let result = null; try { result = r.result ? JSON.parse(r.result) : null; } catch (_) { hatiQuiet('server:agentRunRow', _);}
   result = agentRunCounts(result);
   const sub = String(r.subject || '');
   const outside = !!(sub && scope && !scopeIsAll(scope) && db.prepare('SELECT 1 FROM contracts WHERE id=?').get(sub) && !idInScope(scope, sub));
@@ -33072,7 +33078,7 @@ app.get('/api/agents/pieces', auth, (req, res) => {
   const names = new Map();
   if (mayIds.size) {
     const q = db.prepare('SELECT id, name, counterparty, json FROM contracts WHERE id=?');
-    for (const id of mayIds) { const r = q.get(id); if (!r) continue; let no = ''; try { no = (JSON.parse(r.json) || {}).contractNo || ''; } catch (_) {}
+    for (const id of mayIds) { const r = q.get(id); if (!r) continue; let no = ''; try { no = (JSON.parse(r.json) || {}).contractNo || ''; } catch (_) { hatiQuiet('server:GET /api/agents/pieces', _);}
       names.set(id, { no: no || id, name: r.name || '', cp: r.counterparty || '' }); }
   }
   const pieces = rows.slice(0, AGENT_PIECES_MAX).filter(r => !r.contract_id || mayIds.has(r.contract_id)).map(r => ({
@@ -33160,7 +33166,7 @@ function agentRebuild(days, write) {
   for (const r of db.prepare('SELECT agent, MIN(prepared_at) AS t FROM agent_pieces WHERE rebuilt=0 GROUP BY agent').all()) firstLive[r.agent] = r.t;
   const out = {}, all = [];
   const C = new Map(), cOf = id => { if (!id) return null; if (C.has(id)) return C.get(id); let v = null; const r = db.prepare('SELECT json, status FROM contracts WHERE id=?').get(id);
-    if (r) { try { v = JSON.parse(r.json) || null; } catch (_) { v = null; } if (v && !v.status) v.status = r.status; } C.set(id, v); return v; };
+    if (r) { try { v = JSON.parse(r.json) || null; } catch (_) { hatiQuiet('server:cOf', _); v = null; } if (v && !v.status) v.status = r.status; } C.set(id, v); return v; };
   const exists = db.prepare('SELECT 1 FROM agent_pieces WHERE agent=? AND contract_id IS ? AND ref=? LIMIT 1');
   const add = (k, cid, ref, at, outcome, decidedAt, byName) => {
     if (!at || at < from || (firstLive[k] && at >= firstLive[k]) || at > now()) return;
@@ -33173,7 +33179,7 @@ function agentRebuild(days, write) {
   // round
   for (const r of db.prepare('SELECT contract_id, pkey, json, created_at FROM round_prep WHERE created_at>=?').all(from)) {
     const c = cOf(r.contract_id); if (!c) continue;
-    let a = null; try { a = JSON.parse(r.json); } catch (_) { a = null; } if (!a) continue;
+    let a = null; try { a = JSON.parse(r.json); } catch (_) { hatiQuiet('server:agentRebuild', _); a = null; } if (!a) continue;
     const ch = (Array.isArray(c.changes) ? c.changes : []).find(x => x && x.authorSide === 'counterparty' && roundPrepKey(x.clauseId, x.newText) === r.pkey);
     if (!ch) continue;
     if (ch.status === 'pending') { add('round', c.id, r.pkey, r.created_at); continue; }
@@ -33341,7 +33347,7 @@ function reminderSweep() {
         .run('rem_' + rid(6), 'admin', 'Renewal reminders did not run',
           `The automatic renewal-reminder sweep failed and no reminders went out this cycle.\n\nReason: ${msg}\n\nRenewal, notice and expiry alerts are paused until this is resolved. Check the most recently edited contract's dates.`,
           'system', 'reminder sweep failure', now());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:reminderSweep (1)', _);}
   });
   /* APPROVAL BEFORE SIGNING's own reminders ride the same timer, under their
      OWN catch and their own admin-visible note — the M-6 lesson again. Async
@@ -33355,7 +33361,7 @@ function reminderSweep() {
         .run('sa_' + rid(6), 'admin', 'Approval reminders did not run',
           `HaTi could not send this cycle's reminders about contracts waiting on an approval before signing.\n\nReason: ${msg}`,
           'system', 'sign approval reminder failure', now());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:reminderSweep (2)', _);}
   });
   /* THE HANDOVER'S OWN REMINDERS (26 Sep 2026) ride the same timer under
      their OWN catch and note — the M-6 lesson once more. Async, started and
@@ -33368,7 +33374,7 @@ function reminderSweep() {
         .run('ho_' + rid(6), 'admin', 'Handover reminders did not run',
           `HaTi could not send this cycle's reminders about contracts out with the other side for signature.\n\nReason: ${msg}`,
           'system', 'handover reminder failure', now());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:reminderSweep (3)', _);}
   });
   /* The daily brief rides the same timer under its OWN catch: neither sweep
      may take the other down, and its failure is recorded where an admin can
@@ -33383,7 +33389,7 @@ function reminderSweep() {
         .run('db_' + rid(6), 'admin', 'The daily brief did not run',
           `The daily-brief sweep failed and no briefs went out this cycle.\n\nReason: ${msg}`,
           'system', 'daily brief failure', now());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:reminderSweep (4)', _);}
   });
   /* THE RENEWAL PREPARATION AND THE STANDARDS REVIEW ON INCOMING PAPER NO
      LONGER RIDE THIS TIMER (27 Sep 2026). They are two of Copilot's agents
@@ -33450,7 +33456,7 @@ function buildMonthlyReport(month, reader) {
   const priv = privateStreamsAll();
   const parsedAll = db.prepare('SELECT id,name,counterparty,status,expiry,value,folder,parent_id,json FROM contracts').all()
     .filter(r => !psOn(priv[String(r.folder || '')]) && (!rScope || inScope(rScope, r.folder)))
-    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
+    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:buildMonthlyReport', _);} return { r, c }; });
   // the archive shelf stays out of the monthly letter (WO-5) — filed away
   // means off every figure an admin acts on
   const parsed = parsedAll.filter(x => !x.c.archived);
@@ -33611,7 +33617,7 @@ async function monthlyReportSweep() {
         .run('mr_' + rid(6), 'admin', 'The monthly report did not go out',
           `Building or sending the monthly report failed this cycle.\n\nReason: ${msg}\n\nIt will be retried on the next sweep; nothing else is affected.`,
           'system', 'monthly report failure', now());
-    } catch (_) {}
+    } catch (_) { hatiQuiet('server:monthlyReportSweep', _);}
   }
 }
 // Shortly after boot (so a restart never skips a month-close), then every 6h.
@@ -33718,7 +33724,7 @@ function myItemClean(kind, b, user, prev){
   }
   return { error: 'Unknown kind.' };
 }
-const myRow = r => { let j = {}; try { j = JSON.parse(r.json) || {}; } catch (_) { j = {}; } return { ...j, id: r.id, kind: r.kind, updatedAt: r.updated_at }; };
+const myRow = r => { let j = {}; try { j = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:myRow', _); j = {}; } return { ...j, id: r.id, kind: r.kind, updatedAt: r.updated_at }; };
 app.get('/api/me/items', auth, (req, res) => {
   const kind = String(req.query.kind || '');
   const rows = MY_KINDS.includes(kind)
@@ -33766,9 +33772,9 @@ db.exec(`
     id TEXT PRIMARY KEY, shelf TEXT NOT NULL, owner_id TEXT, json TEXT NOT NULL, updated_at TEXT);
   CREATE INDEX IF NOT EXISTS idx_notebook_owner ON notebook_docs(shelf, owner_id);
 `);
-const nbDocOf = r => { let j = {}; try { j = JSON.parse(r.json) || {}; } catch (_) { j = {}; } return { ...j, id: r.id, shelf: r.shelf, ownerId: r.owner_id || null, updatedAt: r.updated_at }; };
+const nbDocOf = r => { let j = {}; try { j = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:nbDocOf', _); j = {}; } return { ...j, id: r.id, shelf: r.shelf, ownerId: r.owner_id || null, updatedAt: r.updated_at }; };
 /* may this reader see this row (the wall) */
-const nbGone = r => { try { return !!(JSON.parse(r.json) || {}).deletedAt; } catch (_) { return false; } };
+const nbGone = r => { try { return !!(JSON.parse(r.json) || {}).deletedAt; } catch (_) { hatiQuiet('server:nbGone', _); return false; } };
 const nbSees = (u, r) => !!u && !nbGone(r) && (r.shelf === 'company' || String(r.owner_id) === String(u.id));
 /* may this reader change it: the company's by an admin, theirs by its writer */
 const nbMayWrite = (u, r) => !!u && (r.shelf === 'company' ? u.role === 'admin' : String(r.owner_id) === String(u.id));
@@ -33940,7 +33946,7 @@ function nbCitedRecord(cx, answer) {
       db.prepare('UPDATE notebook_docs SET json=? WHERE id=?').run(JSON.stringify({ ...keep, quoted: (Number(keep.quoted) || 0) + 1, bySec,
         last: { n: nb.n, words: h.quote || '', cid: cx._nbCid || null, at: now() } }), r.id);
     }
-  } catch (_) { /* counting never fails an answer */ }
+  } catch (_) { hatiQuiet('server:nbCitedRecord', _); /* counting never fails an answer */ }
 }
 /* "OPEN s. 48" UNDER THE ANSWER (owner, 24 Nov 2026, "build all three"): each section the answer quoted waits under
    it as one press that opens the document at that section, through the same door buttons a chapter uses
@@ -33952,7 +33958,7 @@ function copilotNotebookButton(cx, final) {
     const add = cited.map(h => ({ label: ((lang === 'sv' ? 'Öppna ' : 'Open ') + h.notebook.n + ' · ' + (h.notebook.name || '')).slice(0, 80),
       door: { kind: 'notebook', doc: h.notebook.doc, n: h.notebook.n } }));
     final.choices = (Array.isArray(final.choices) ? final.choices : []).concat(add);
-  } catch (_) { /* a button never fails an answer */ }
+  } catch (_) { hatiQuiet('server:copilotNotebookButton', _); /* a button never fails an answer */ }
 }
 /* ============================================================
    JAMBO'S STANDING WATCHES (owner, 21 Oct 2026: "build the chatbot as
@@ -33991,13 +33997,13 @@ const WATCH_HITS_MAX = 400;           // the standing kinds remember what they a
 const WATCH_SWEEP_MS = 5 * 60 * 1000;
 ACCT_KINDS.watch_on = 'Started a Jambo watch';
 ACCT_KINDS.watch_off = 'Stopped a Jambo watch';
-const watchJson = s => { try { const j = JSON.parse(s || '{}'); return j && typeof j === 'object' ? j : {}; } catch (_) { return {}; } };
+const watchJson = s => { try { const j = JSON.parse(s || '{}'); return j && typeof j === 'object' ? j : {}; } catch (_) { hatiQuiet('server:watchJson', _); return {}; } };
 /* a contract this person may watch: in their streams, and not a confidential deal they are outside of */
 function watchContractOk(user, id) {
   if (!id) return '';
   const ok = myContractOk(user, id);
   if (!ok) return null;
-  try { if (cnOutsideFor(user).has(ok)) return null; } catch (_) {}
+  try { if (cnOutsideFor(user).has(ok)) return null; } catch (_) { hatiQuiet('server:watchContractOk', _);}
   return ok;
 }
 function watchClean(b, user) {
@@ -34048,7 +34054,7 @@ function watchRow(r, user) {
      left their streams is not shown at all (watchesOf) */
   if (user && f && f.cid) {
     let may = false;
-    try { may = idInScope(folderScopeFor(user), f.cid) && !cnOutsideFor(user).has(String(f.cid)); } catch (_) { may = false; }
+    try { may = idInScope(folderScopeFor(user), f.cid) && !cnOutsideFor(user).has(String(f.cid)); } catch (_) { hatiQuiet('server:watchRow', _); may = false; }
     if (!may) { out.fired = null; out.unseen = false; }
   }
   return out;
@@ -34175,7 +34181,7 @@ function watchQuestionOut(w, user) {
   const p = w.params || {};
   const ask = db.prepare('SELECT * FROM column_asks WHERE id=?').get(String(p.askId || ''));
   let scope = null, outside = new Set();
-  try { scope = user ? folderScopeFor(user) : null; outside = user ? cnOutsideFor(user) : new Set(); } catch (_) { outside = new Set(); }
+  try { scope = user ? folderScopeFor(user) : null; outside = user ? cnOutsideFor(user) : new Set(); } catch (_) { hatiQuiet('server:watchQuestionOut', _); outside = new Set(); }
   const may = cid => !!scope && idInScope(scope, cid) && !outside.has(String(cid));
   const found = (Array.isArray(p.found) ? p.found : []).filter(h => h && may(h.cid)).slice().reverse();
   const unread = (Array.isArray(p.unread) ? p.unread : []).filter(x => x && may(x.cid));
@@ -34222,7 +34228,7 @@ async function questionAlertsOnce() {
     const ask = db.prepare('SELECT * FROM column_asks WHERE id=?').get(String(p.askId || ''));
     if (!ask) continue;
     const scope = folderScopeFor(u);
-    let outside = new Set(); try { outside = cnOutsideFor(u); } catch (_) { outside = new Set(); }
+    let outside = new Set(); try { outside = cnOutsideFor(u); } catch (_) { hatiQuiet('server:questionAlertsOnce (1)', _); outside = new Set(); }
     const upto = Number(p.upto) || 0;
     const again = [...new Set((Array.isArray(p.unread) ? p.unread : []).map(x => String(x.cid)))];
     const fresh = db.prepare('SELECT id, folder, seq, json FROM contracts WHERE seq > ? ORDER BY seq').all(upto);
@@ -34237,7 +34243,7 @@ async function questionAlertsOnce() {
       if (!inScope(scope, row.folder) || outside.has(String(row.id))) continue;
       if (p.folders && p.folders.length && !p.folders.includes(String(row.folder || ''))) continue;
       if (found.some(h => String(h.cid) === String(row.id))) continue;
-      let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) { full = {}; }
+      let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:questionAlertsOnce (2)', _); full = {}; }
       if (full.archived || full.status === 'Declined') continue;
       const miss = why => { unread.push({ cid: row.id, why, at: now() }); res.unread++; };
       if (psFolderPrivate(row.folder)) { miss('private'); continue; }
@@ -34254,12 +34260,12 @@ async function questionAlertsOnce() {
         const at = now();
         let R = null;
         try { R = await colReadContract({ id: row.id, full, sent: wd.sent, hash, capped: wd.capped, asks: [ask] }, key, { id: String(u.id), name: u.name || u.email || String(u.id) }, orgJx()); }
-        catch (_) { R = null; }
+        catch (_) { hatiQuiet('server:questionAlertsOnce (3)', _); R = null; }
         res.read++;
         a = R && R.answers[ask.id];
         if (!a) { miss('provider'); continue; }
         /* the read is on Discover's own record of reads, as a contract read on arrival */
-        try { colRunRecord({ user: u }, null, [ask], null, [row.id], 1, 0, at); } catch (_) {}
+        try { colRunRecord({ user: u }, null, [ask], null, [row.id], 1, 0, at); } catch (_) { hatiQuiet('server:questionAlertsOnce (4)', _);}
       }
       if (!watchQuestionHits(p, a)) continue;
       found.push({ cid: row.id, answer: a.found ? String(a.answer || '').slice(0, 60) : '', found: !!a.found, verdict: a.verdict || '',
@@ -34299,7 +34305,7 @@ function runWatches(opts) {
     if (book) return book;
     const cs = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
     const parsed = new Map();
-    for (const r of cs) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
+    for (const r of cs) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:readBook', _);} parsed.set(r.id, f); }
     const { eff, ownExp, kidsOf, noticeOf } = effExpiryReader(cs, parsed);
     return (book = { cs, parsed, eff, ownExp, kidsOf, noticeOf });
   };
@@ -34328,7 +34334,7 @@ function runWatches(opts) {
       const rowsA = db.prepare('SELECT a.contract_id, a.json, a.created_at, c.folder FROM column_answers a JOIN contracts c ON c.id=a.contract_id WHERE a.ask_id=? AND a.created_at > ? ORDER BY a.created_at').all(ask.id, w.created_at);
       for (const r of rowsA) {
         if (!inScope(scope, r.folder)) continue;
-        try { if (cnOutsideFor(u).has(r.contract_id)) continue; } catch (_) {}
+        try { if (cnOutsideFor(u).has(r.contract_id)) continue; } catch (_) { hatiQuiet('server:runWatches (1)', _);}
         const x = watchJson(r.json);
         const risk = x.found && (x.verdict === 'out' || ((!x.verdict || x.verdict === 'norule') && x.tone === 'concern'));
         const k = `${r.contract_id}:${r.created_at}`;
@@ -34345,7 +34351,7 @@ function runWatches(opts) {
         if (w.contract_id ? r.id !== w.contract_id : !inScope(scope, r.folder)) continue;
         const f = B.parsed.get(r.id) || {};
         if (f.archived) continue;
-        try { if (cnOutsideFor(u).has(r.id)) continue; } catch (_) {}
+        try { if (cnOutsideFor(u).has(r.id)) continue; } catch (_) { hatiQuiet('server:runWatches (2)', _);}
         if (w.kind === 'renewal') {
           if (r.parent_id) continue;
           /* only the amendments this person may open set the term they are alerted to (R2-1) */
@@ -34377,14 +34383,14 @@ function runWatches(opts) {
     if (/.+@.+\..+/.test(String(u.email || '')) && briefCadence(u) !== 'off') {
       const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
       const cr = hit.cid ? db.prepare('SELECT id,name,counterparty,json FROM contracts WHERE id=?').get(hit.cid) : null;
-      let full = {}; try { full = cr ? (JSON.parse(cr.json) || {}) : {}; } catch (_) { full = {}; }
+      let full = {}; try { full = cr ? (JSON.parse(cr.json) || {}) : {}; } catch (_) { hatiQuiet('server:runWatches (3)', _); full = {}; }
       const vars = { ref: cr ? contractRef(full.id ? full : cr) : '', name: cr ? (cr.name || '') : '', who: cr ? (cr.counterparty || tFor(L, 'wt_mail_them')) : '',
         day: hit.day || hit.due || hit.on || '', what: p.what || '', n: hit.days == null ? '' : hit.days, fact: hit.fact || '', answer: hit.answer || '' };
       const line = tFor(L, 'wt_mail_' + hit.what + (hit.what === 'remind' && !cr ? '_bare' : '') + (hit.what === 'obligation' && hit.late ? '_late' : ''), vars);
       const link = cr ? contractUrl(null, cr.id) : (APP_URL() || `http://localhost:${PORT}`) + '/';
       sendEmail(u.email, tFor(L, 'wt_mail_subject', { line: line.length > 90 ? line.slice(0, 89) + '…' : line }),
         `${tFor(L, 'mail_hello')},\n\n${line}\n\n${link}\n\n${tFor(L, 'wt_mail_why')}\n\n${tFor(L, 'mail_automated_notice')}`, 'jambo watch')
-        .catch(() => {});
+        .catch((err) => { hatiQuiet('server:runWatches (4)', err);});
       mailed++;   // handed to the one mail path; its outbox row says whether it went
     }
   }
@@ -34441,7 +34447,7 @@ function settingsWhyContract(user, q){
   }
   if (!best) return null;
   const row = db.prepare('SELECT * FROM contracts WHERE id=?').get(best.id);
-  let c = {}; try { c = JSON.parse(row.json || '{}') || {}; } catch (_) { c = {}; }
+  let c = {}; try { c = JSON.parse(row.json || '{}') || {}; } catch (_) { hatiQuiet('server:settingsWhyContract', _); c = {}; }
   const money = canViewValues(user) && row.value != null ? `${c.currency || ''} ${Number(row.value).toLocaleString('en')}`.trim() : 'not shown to this person';
   const signers = (Array.isArray(c.signerPlan) ? c.signerPlan : []).map(x => x && (x.name || x.email)).filter(Boolean).slice(0, 6);
   return { name: row.name, text: `"${row.name}" with ${row.counterparty || 'the other party'}: status ${row.status || 'unknown'}; value ${money}; stream ${row.folder || 'none'}; signers named: ${signers.length ? signers.join(', ') : 'none yet'}.` };
@@ -34528,7 +34534,7 @@ function myCalLevel(userId){
     const row = db.prepare("SELECT json FROM my_items WHERE user_id=? AND kind='pref'").get(String(userId));
     const j = row ? JSON.parse(row.json || '{}') : {};
     return MY_CAL_LEVELS.includes(j.copilotLevel) ? j.copilotLevel : 'ask';
-  } catch (_) { return 'ask'; }
+  } catch (_) { hatiQuiet('server:myCalLevel', _); return 'ask'; }
 }
 app.post('/api/ai/plan', auth, passwordCurrent, rlAiDeep, aiFeature('plan'), aiBudgetGuard, capAiInput, async (req, res) => {
   const key = aiKey();
@@ -34925,7 +34931,7 @@ let hsOk = true;
 try {
   /* an index built before the kind words (stage 1's) is rebuilt whole: it is a reading, never a record */
   try { const cols = db.prepare('PRAGMA table_info(hs_docs)').all().map(c => c.name);
-    if (cols.length && !cols.includes('tags')) { db.exec('DROP TABLE IF EXISTS hati_search_v; DROP TABLE IF EXISTS hati_search; DROP TABLE IF EXISTS hs_docs;'); db.prepare("DELETE FROM settings WHERE key='hsBuilt'").run(); } } catch (_) {}
+    if (cols.length && !cols.includes('tags')) { db.exec('DROP TABLE IF EXISTS hati_search_v; DROP TABLE IF EXISTS hati_search; DROP TABLE IF EXISTS hs_docs;'); db.prepare("DELETE FROM settings WHERE key='hsBuilt'").run(); } } catch (_) { hatiQuiet('server:load (19)', _);}
   db.exec(`CREATE TABLE IF NOT EXISTS hs_docs (rowid INTEGER PRIMARY KEY, kind TEXT NOT NULL, ref TEXT NOT NULL,
       cid TEXT, owner TEXT, title TEXT, body TEXT, meta TEXT, tags TEXT);
     CREATE INDEX IF NOT EXISTS idx_hs_docs_cid ON hs_docs(cid);
@@ -34955,7 +34961,7 @@ try {
   db.exec(hsMarkSql("'k:template'"));
   /* …and the Handbook rides with the code too: read again once each start, so a chapter written today is found today */
   db.exec(hsMarkSql("'k:guide'"));
-} catch (e) { hsOk = false; }
+} catch (e) { hatiQuiet('server:load (20)', e); hsOk = false; }
 const hsText = (v, n) => String(v == null ? '' : v).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, ' ').trim().slice(0, n || 20000);
 /* A THING IS ALSO FOUND BY WHAT IT IS ("open requests", "our duties", "the templates"): the kind's own words,
@@ -34991,7 +34997,7 @@ function hsIndexContract(id) {
   hsDrop('cid = ?', id);
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(id);
   if (!row) return;
-  let c; try { c = JSON.parse(row.json); } catch (_) { return; }
+  let c; try { c = JSON.parse(row.json); } catch (_) { hatiQuiet('server:hsIndexContract', _); return; }
   const ref = c.contractNo || c.id;
   /* THE NAME AS A PERSON SEES IT (new-changes check G1, 1 Dec 2026): a link-spelled name is indexed and said as words
      (mailNameDecoded, the page's contractNameShow rule); the stored spelling rides in the body, so either finds it */
@@ -35032,19 +35038,19 @@ function hsIndexKind(k) {
   } else if (k === 'mine') {
     hsDrop("kind = 'mine'");
     for (const r of db.prepare("SELECT id, user_id, json FROM my_items WHERE kind = 'note'").all()) {
-      let n; try { n = JSON.parse(r.json); } catch (_) { continue; }
+      let n; try { n = JSON.parse(r.json); } catch (_) { hatiQuiet('server:hsIndexKind (1)', _); continue; }
       hsPut('mine', r.id, null, r.user_id, n.title || '', [n.title, n.text, n.body].filter(Boolean).join('  '), { contractId: n.contractId || null });
     }
   } else if (k === 'template') {
     hsDrop("kind = 'template'");
     let tpls = [];
-    try { tpls = db.prepare('SELECT id, name, description, category FROM templates').all(); } catch (_) {}
+    try { tpls = db.prepare('SELECT id, name, description, category FROM templates').all(); } catch (_) { hatiQuiet('server:hsIndexKind (2)', _);}
     for (const t of tpls) {
       let words = '';
       try {
         const v = db.prepare('SELECT id FROM template_versions WHERE template_id=? ORDER BY version_number DESC LIMIT 1').get(t.id);
         if (v) words = db.prepare('SELECT content FROM template_blocks WHERE template_version_id=? ORDER BY order_index').all(v.id).map(b => b.content || '').join('\n');
-      } catch (_) {}
+      } catch (_) { hatiQuiet('server:hsIndexKind (3)', _);}
       hsPut('template', t.id, null, null, t.name || '', [t.description, t.category, words].filter(Boolean).join('\n'));
     }
     /* HaTi'S OWN TEMPLATES (the built-in shelf, js/templates.js read as SRV_TEMPLATES): found like a saved one —
@@ -35133,7 +35139,7 @@ function hatiSearch(ctx, q, opts) {
   const user = ctx.user || null, out = ctx.cnOut || new Map();
   const folders = new Map(db.prepare('SELECT id, folder, contract_no, name FROM contracts WHERE org_id=?').all(ctx.org).map(r => [r.id, r]));
   const reqs = new Map(db.prepare('SELECT id, by_id, folder, status, assignee_id FROM intake_requests').all().map(r => [r.id, r]));
-  let tplOf = new Map(); try { tplOf = new Map(db.prepare('SELECT id, status, folder FROM templates').all().map(t => [t.id, t])); } catch (_) {}
+  let tplOf = new Map(); try { tplOf = new Map(db.prepare('SELECT id, status, folder FROM templates').all().map(t => [t.id, t])); } catch (_) { hatiQuiet('server:hatiSearch (1)', _);}
   let nbMemo = null;
   const nbDocs = () => nbMemo || (nbMemo = new Map(db.prepare('SELECT * FROM notebook_docs').all().map(r => [r.id, nbDocOf(r)])));
   const partyKeys = (kinds.length === 0 || kinds.includes('party')) && user ? prVisibleKeys(user) : new Set();
@@ -35158,7 +35164,7 @@ function hatiSearch(ctx, q, opts) {
     } else rows = db.prepare(`SELECT d.rowid, d.kind, d.ref, d.cid, d.owner, d.title, d.meta,
         snippet(hati_search, 1, '[', ']', '…', 14) AS snip, bm25(hati_search, 4.0, 1.0, 0.5) AS rank
       FROM hati_search JOIN hs_docs d ON d.rowid = hati_search.rowid WHERE hati_search MATCH ? ORDER BY rank LIMIT ?`).all(match, HS_SCAN + 1);
-  } catch (e) { return { ...none, searched: terms, error: 'search parse' }; }
+  } catch (e) { hatiQuiet('server:hatiSearch (2)', e); return { ...none, searched: terms, error: 'search parse' }; }
   const scanCapped = rows.length > HS_SCAN;
   /* without money rights a contract's own hit, or its history's, must stand on its text without the figures
      (srvTextHits): every spelling the match asked for, the root and any word it was read as */
@@ -35168,7 +35174,7 @@ function hatiSearch(ctx, q, opts) {
     const keys = moneyFieldKeys(), get = db.prepare('SELECT json FROM contracts WHERE id=?'), memo = new Map();
     moneyHides = r => {
       if (!r.cid || (r.kind !== 'contract' && r.kind !== 'history')) return false;
-      if (!memo.has(r.cid)) { let c = null; try { c = JSON.parse((get.get(r.cid) || {}).json || 'null'); } catch (_) { c = null; }
+      if (!memo.has(r.cid)) { let c = null; try { c = JSON.parse((get.get(r.cid) || {}).json || 'null'); } catch (_) { hatiQuiet('server:moneyHides', _); c = null; }
         memo.set(r.cid, !c || !srvTextHits(moneyFreeContractText(c, keys), alts)); }
       return memo.get(r.cid);
     };
@@ -35185,7 +35191,7 @@ function hatiSearch(ctx, q, opts) {
     if (seen.has(key)) continue;
     seen.add(key); total++;
     if (hits.length >= want) continue;
-    const meta = (() => { try { return r.meta ? JSON.parse(r.meta) : {}; } catch (_) { return {}; } })();
+    const meta = (() => { try { return r.meta ? JSON.parse(r.meta) : {}; } catch (_) { hatiQuiet('server:hatiSearch (3)', _); return {}; } })();
     const f = r.cid ? folders.get(r.cid) : null;
     const hidden = !!r.cid && !ctx.money && kind !== 'party';
     const h = { kind, ref: r.ref, title: hidden && kind === 'obligation' ? 'An obligation' : (r.title || ''), snippet: hidden ? '' : (r.snip || '') };
@@ -35331,7 +35337,7 @@ const { DOC_DESIGNS, DESIGN_LOGO_POSITIONS, normalizeDesignBranding, pageMarksCl
    question — fieldLibValidate answers it first and separately. */
 const tplParseOptions = raw => {
   if (Array.isArray(raw)) return raw.map(String);
-  try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch (_) { return []; }
+  try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch (_) { hatiQuiet('server:tplParseOptions', _); return []; }
 };
 const TPL_KEY_RE = /^[a-z][a-z0-9_]{0,63}$/;
 const tplSlugKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^([0-9])/, 'f$1').slice(0, 64) || 'field';
@@ -35441,7 +35447,7 @@ function tplListView(t) {
   };
 }
 function tplSkippedOf(t) {
-  let a = []; try { a = JSON.parse((t && t.skipped_standards) || '[]'); } catch (_) { a = []; }
+  let a = []; try { a = JSON.parse((t && t.skipped_standards) || '[]'); } catch (_) { hatiQuiet('server:tplSkippedOf', _); a = []; }
   return Array.isArray(a) ? a.map(x => String(x)).filter(Boolean).slice(0, 50) : [];
 }
 function tplTouch(id) { db.prepare('UPDATE templates SET updated_at=? WHERE id=?').run(now(), id); }
@@ -36039,7 +36045,7 @@ function tplOrgValues() {
      label ("between Our company (the Client)"). The workspace's name is the
      same fact the app already prints as us everywhere else (FIRST_PARTY). */
   if (!String(base.company_name || '').trim()) {
-    let ws = ''; try { ws = String(((getSetting('org') || {}).name) || '').trim(); } catch (_) { ws = ''; }
+    let ws = ''; try { ws = String(((getSetting('org') || {}).name) || '').trim(); } catch (_) { hatiQuiet('server:tplOrgValues', _); ws = ''; }
     if (ws) base.company_name = ws;
   }
   return base;
@@ -36239,7 +36245,7 @@ app.post('/api/shares/:token/template-values', rlShare, (req, res) => {
   /* ONCE ONE PARTY HAS SIGNED, THE BLANKS ARE WHAT WAS SIGNED (Deep Check R21-2): read off the STORED contract, as
      the owner's save is refused the same move (the first-signature freeze, templateForm) */
   { const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
-    let live = null; try { live = row ? JSON.parse(row.json) : null; } catch (_) { live = null; }
+    let live = null; try { live = row ? JSON.parse(row.json) : null; } catch (_) { hatiQuiet('server:POST /api/shares/:token/template-values', _); live = null; }
     if (live && anySignatureRow(live))
       return res.status(409).json({ error: 'This contract has already been signed by one party, so its blanks can no longer change. Ask the person who sent it if something needs correcting.', signedFrozen: true }); }
   const incoming = (req.body || {}).values;
@@ -36421,7 +36427,7 @@ function tplPdfInflatedChunks(bytes) {
     try {
       const inflated = zlib.inflateSync(hay.subarray(start, end));
       out.push(inflated.toString('latin1'));
-    } catch (_) { /* not Flate, or truncated — nothing to read here */ }
+    } catch (_) { hatiQuiet('server:tplPdfInflatedChunks', _); /* not Flate, or truncated — nothing to read here */ }
     re.lastIndex = end;
   }
   return out;
@@ -36660,7 +36666,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
   const m = /^data:([\w.+-]+\/[\w.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
   if (!m) return res.status(400).json({ error: 'Send the document as a base64 data URL' });
   let bytes;
-  try { bytes = Buffer.from(m[2], 'base64'); } catch (_) { return res.status(400).json({ error: 'The file could not be decoded' }); }
+  try { bytes = Buffer.from(m[2], 'base64'); } catch (_) { hatiQuiet('server:POST /api/templates/upload', _); return res.status(400).json({ error: 'The file could not be decoded' }); }
   if (bytes.length > TPL_UPLOAD_MAX) return res.status(400).json({ error: `Keep the document under ${Math.round(TPL_UPLOAD_MAX / 1024 / 1024)} MB` });
   /* The real file signature, not the extension. Two doors now: a .docx is a PK
      zip carrying word/document.xml, a PDF starts %PDF-. Anything else is
@@ -36804,7 +36810,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
 /* the stored looks by stream, read once; a broken store reads as none (never guessed) */
 function srvStreamLooksOf(r){
   if (!r || !r.stream_looks) return {};
-  try { const m = JSON.parse(r.stream_looks); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; } catch (_) { return {}; }
+  try { const m = JSON.parse(r.stream_looks); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; } catch (_) { hatiQuiet('server:srvStreamLooksOf', _); return {}; }
 }
 /* WHICH LOOK A NEW OR MOVED CONTRACT WEARS (owner, 14 Nov 2026): the paper's own look (published with "Design it now"),
    else its stream's look, else the company look. `lookFrom` says which, so a move to another stream before signing can
@@ -36812,12 +36818,12 @@ function srvStreamLooksOf(r){
 /* the stored colours, cleaned again; a broken store reads as none */
 function srvPaletteOf(r){
   if (!r || !r.brand_palette) return null;
-  try { return brPaletteClean(JSON.parse(r.brand_palette)).palette; } catch (_) { return null; }
+  try { return brPaletteClean(JSON.parse(r.brand_palette)).palette; } catch (_) { hatiQuiet('server:srvPaletteOf', _); return null; }
 }
 /* the stored page marks, read once and cleaned again; a broken store reads as none */
 function srvPageMarksOf(r){
   if (!r || !r.page_marks) return null;
-  try { return pageMarksClean(JSON.parse(r.page_marks)).marks; } catch (_) { return null; }
+  try { return pageMarksClean(JSON.parse(r.page_marks)).marks; } catch (_) { hatiQuiet('server:srvPageMarksOf', _); return null; }
 }
 function srvLookOf(branding, tplDesign, folder){
   const b = branding || {}, t = tplDesign || {};

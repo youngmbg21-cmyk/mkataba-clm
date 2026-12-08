@@ -66,7 +66,7 @@ function apRuleText(st){
    chain's row exactly as it was. */
 function apSaWaiting(c){
   const me=(typeof currentUser==='function')?currentUser():null;
-  try{ return (typeof signApprovalWaitsOn==='function')?(signApprovalWaitsOn(c,me)[0]||null):null; }catch(_){ return null; }
+  try{ return (typeof signApprovalWaitsOn==='function')?(signApprovalWaitsOn(c,me)[0]||null):null; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apSaWaiting', _); return null; }
 }
 /* ---- WHO ASKED, AND SINCE WHEN — OFF THE ONE ASK RECORD (4 Oct 2026) ----
    js/asks.js keeps one row per question, whatever its kind: a named
@@ -79,7 +79,7 @@ function apAskOf(c, req, next){
   try{
     if(req && typeof askById==='function') return askById(c, req.id);
     if(next && !next.sa && typeof askOpenFor==='function') return askOpenFor(c, 'rule', next.ruleId);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apAskOf', _);}
   return null;
 }
 function apApprovalRows(){
@@ -123,8 +123,8 @@ function apSignatureRows(){
 function approvalsDoorCount(){
   /* THE NUMBER ON THE DOOR IS THE LIST BEHIND IT (Deep Check FE16-8): Mine lists and counts the departures and the
      changes to our standards waiting on you (apnPiles), so the door counts them too */
-  let piles=0; try{ piles=(typeof apnDepRows==='function'?apnDepRows().length:0)+(typeof apnStdRows==='function'?apnStdRows().length:0); }catch(_){ piles=0; }
-  try{ return apApprovalRows().filter(r=>r.mine).length + apSignatureRows().length + piles; }catch(_){ return 0; }
+  let piles=0; try{ piles=(typeof apnDepRows==='function'?apnDepRows().length:0)+(typeof apnStdRows==='function'?apnStdRows().length:0); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:approvalsDoorCount (1)', _); piles=0; }
+  try{ return apApprovalRows().filter(r=>r.mine).length + apSignatureRows().length + piles; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:approvalsDoorCount (2)', _); return 0; }
 }
 
 function apValueCell(c){
@@ -141,7 +141,7 @@ function apOpenSigning(id, land){
   if(window.roomTabHome&&roomTabHome(c,'sign')){ if(typeof jlLand==='function') jlLand(land==='road'?'road':'sign'); return; }
   openWorkspace(id);
   /* the head is built by the render; the tab is pressed after it lands */
-  setTimeout(()=>{ try{ roomGoTab(c,'sign'); }catch(_){} },80);
+  setTimeout(()=>{ try{ roomGoTab(c,'sign'); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apOpenSigning', _);} },80);
 }
 /* (apTableHtml went with the two tabs: the one list draws its own table, round 15) */
 /* ═══ THE LIST INSPECTOR ON THIS PAGE (Young asked for it 26 Sep 2026, with
@@ -178,7 +178,7 @@ function apSinceLook(r){
     if(was.value!==''&&was.value!=null&&Number(was.value)!==Number(now.value)) return 'value';
     const moved=Object.keys(was.fields||{}).some(k=>String((now.fields||{})[k]==null?'':now.fields[k])!==String(was.fields[k]));
     return moved?'terms':'same';
-  }catch(_){ return 'unknown'; }
+  }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apSinceLook', _); return 'unknown'; }
 }
 const AP_SINCE_WORDS={ same:'jl_ap_since_same', wording:'jl_ap_since_wording', value:'jl_ap_since_value', terms:'jl_ap_since_terms', unknown:'jl_ap_since_unknown' };
 /* "Erik Ström · 3 days ago" */
@@ -238,7 +238,7 @@ function apLeadJlHtml(tab, r, acts){
     ...(signs?[{ k:'signs', label:i18t('jl_ap_signs_h'), v:esc(signs)+(aw&&aw.to?`<span class="sub">${esc(i18t('jl_ap_back_sub',{day:jlDayWord(apDayAfter(aw.to))}))}</span>`:'') }]:[]),
     ...(money?[{ k:'value', label:i18t('ins_f_value'), v:esc(val) }]:[])];
   let holds=[];
-  try{ if(r.kind!=='ready'){ if(typeof window.signReadinessFor==='function') holds=(window.signReadinessFor(r.c).holds||[]); else if(typeof signReadiness==='function') holds=(signReadiness(r.c,{light:!!r.c._light}).holds||[]); } }catch(_){ holds=[]; }
+  try{ if(r.kind!=='ready'){ if(typeof window.signReadinessFor==='function') holds=(window.signReadinessFor(r.c).holds||[]); else if(typeof signReadiness==='function') holds=(signReadiness(r.c,{light:!!r.c._light}).holds||[]); } }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apLeadJlHtml', _); holds=[]; }
   const list=holds.map(h=>String(h.short||h.label||h.title||'').trim()).filter(Boolean);
   return (typeof insRowsHtml==='function'?insRowsHtml(rows):'')+apSignRuleHtml(r, acts)+(list.length?insSecHtml(i18t('ins_sg_sec'),'',`<ul class="ins-log ins-holds">${list.slice(0,3).map(t=>`<li><span class="t" title="${esc(t)}">${esc(t)}</span></li>`).join('')}</ul>${
     list.length>3?`<p class="ins-note">${esc(i18tn('ins_more_asks',list.length-3,{n:list.length-3}))}</p>`:''}`,'ins-lead'):'');
@@ -260,7 +260,7 @@ function apWhatParts(c){
   const out = { money:'', ends:'', dep:[], depMore:0, depUnread:false, asked:null, brief:'', briefKept:false };
   if(!c) return out;
   if(!(typeof canViewValues==='function'&&!canViewValues())){
-    let cur=''; try{ cur=(typeof contractCurrency==='function')?contractCurrency(c):''; }catch(_){ cur=''; }
+    let cur=''; try{ cur=(typeof contractCurrency==='function')?contractCurrency(c):''; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apWhatParts', _); cur=''; }
     if(Number(c.value)>0&&typeof fmtMoneyShortIn==='function') out.money=fmtMoneyShortIn(Number(c.value),cur);
   }
   if(/^\d{4}-\d{2}-\d{2}/.test(String(c.expiry||''))) out.ends=String(c.expiry).slice(0,10);
@@ -324,7 +324,7 @@ function apWhatRepaint(c){
 }
 if(typeof document!=='undefined'&&!document._apWhatWired){
   document._apWhatWired=true;
-  document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-ap-what-brief]'):null; if(!b) return; e.preventDefault(); apWhatBrief(b.getAttribute('data-ap-what-brief')); });
+  document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-ap-what-brief]'):null; if(!b) return; e.preventDefault(); Promise.resolve(apWhatBrief(b.getAttribute('data-ap-what-brief'))).catch(err => globalThis.hatiQuiet?.('views/approvalsview:load (1)', err)); });
 }
 function apLeadHtml(tab, r){
   if(!r) return '';
@@ -343,7 +343,7 @@ function apLeadHtml(tab, r){
      light record says so rather than guessing (`light`, the list's own rule). */
   if(r.kind==='ready') return insSecHtml(i18t('ins_sg_sec'),'',`<p class="ins-note">${esc(i18t('ap_pg_ready_sign',{who:r.by||r.c.counterparty||''}))}</p>`,'ins-lead');
   let holds=[];
-  try{ if(typeof window.signReadinessFor==='function') holds=(window.signReadinessFor(r.c).holds||[]); else if(typeof signReadiness==='function') holds=(signReadiness(r.c,{light:!!r.c._light}).holds||[]); }catch(_){ holds=[]; }
+  try{ if(typeof window.signReadinessFor==='function') holds=(window.signReadinessFor(r.c).holds||[]); else if(typeof signReadiness==='function') holds=(signReadiness(r.c,{light:!!r.c._light}).holds||[]); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apLeadHtml', _); holds=[]; }
   const say=h=>String(h.short||h.label||h.title||'').trim();
   const list=holds.map(say).filter(Boolean);
   return insSecHtml(i18t('ins_sg_sec'),'',`<p class="ins-note">${esc(r.n?i18tn('ap_pg_to_settle',r.n,{n:r.n}):i18t('ap_pg_ready_to_sign'))}</p>${
@@ -354,7 +354,7 @@ function apLeadHtml(tab, r){
    the reader's own rows: a row raised BY them is theirs to watch. */
 function apMayDecide(r){
   if(!r||!r.mine||typeof approvalDecidableNow!=='function') return null;
-  try{ return approvalDecidableNow(r.c); }catch(_){ return null; }
+  try{ return approvalDecidableNow(r.c); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apMayDecide', _); return null; }
 }
 /* Approve or Refuse, then the list is read again — the row leaves the page
    when the decision is made, which is the confirmation (with the act's own
@@ -364,11 +364,11 @@ async function apDecide(id, verdict){
   if(typeof approvalDecideAsk!=='function'){ apOpenSigning(id); return; }
   const before=apApprovalRows(), idx=before.findIndex(r=>r.c.id===id);
   let ruleId=null;
-  try{ const d=approvalDecidableNow(c); if(d&&d.kind==='rule'){ const nx=approvalState(c).next; ruleId=nx?nx.ruleId:null; } }catch(_){}
+  try{ const d=approvalDecidableNow(c); if(d&&d.kind==='rule'){ const nx=approvalState(c).next; ruleId=nx?nx.ruleId:null; } }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apDecide (1)', _);}
   const ok=await approvalDecideAsk(c, verdict);
   if(ok && verdict==='approved' && idx>=0) _apDone.set(id,{ row:before[idx], idx, ruleId, at:new Date().toISOString() });
   if(ok && state.view==='approvals'){
-    try{ if(typeof updateSidebarCounts==='function') updateSidebarCounts(); }catch(_){}
+    try{ if(typeof updateSidebarCounts==='function') updateSidebarCounts(); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apDecide (2)', _);}
     renderApprovalsPage();
   }
 }
@@ -379,7 +379,7 @@ async function apUndo(id){
   const ok=await approvalUndo(c, d.ruleId);
   if(ok) _apDone.delete(id);
   if(state.view==='approvals'){
-    try{ if(typeof updateSidebarCounts==='function') updateSidebarCounts(); }catch(_){}
+    try{ if(typeof updateSidebarCounts==='function') updateSidebarCounts(); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apUndo', _);}
     renderApprovalsPage();
   }
 }
@@ -435,7 +435,7 @@ function apSignAway(r){
 function apSignRuleHtml(r, acts){
   const aw=apSignAway(r); if(!aw) return '';
   const who=String((r.signer&&r.signer.name)||'').split(/\s+/)[0]||String((r.signer&&r.signer.name)||'');
-  let shut=false; try{ shut=(typeof signingLocked==='function')&&!!signingLocked(r.c); }catch(_){ shut=false; }
+  let shut=false; try{ shut=(typeof signingLocked==='function')&&!!signingLocked(r.c); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apSignRuleHtml', _); shut=false; }
   const door=(acts||[]).filter(a=>a&&a.inBody&&a.k==='sign');
   return `<section class="ins-sec jl-answer jl-sign-rule" data-jl-sign-rule><h3>${esc(i18t('jl_ap_sign_rule_h'))}</h3><p class="ins-note jl-rec">${
     esc(i18t(shut?'jl_ap_sign_rule_shut':'jl_ap_sign_rule',{who,day:jlDayWord(apDayAfter(aw.to))}))}</p>${
@@ -470,16 +470,16 @@ function apOtherSignRows(){
   const cs=(state.contracts||[]).filter(c=>c&&!c.archived&&!c._codeNamed&&c.status!=='Signed'&&c.status!=='Declined'
     &&!(window.signRouteOf&&signRouteOf(c)==='outside'));
   const mineOwn=c=>{ try{ if(c.owner&&c.owner.id!=null&&String(c.owner.id)===String(me.id)) return true;
-    const l=(typeof deskLead==='function')?deskLead(c):null; return !!(l&&l.id!=null&&String(l.id)===String(me.id)); }catch(_){ return false; } };
+    const l=(typeof deskLead==='function')?deskLead(c):null; return !!(l&&l.id!=null&&String(l.id)===String(me.id)); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:mineOwn', _); return false; } };
   const out=[];
   cs.forEach(c=>{
     if(!mineOwn(c)||typeof nextSigner!=='function') return;
-    let ns=null; try{ ns=nextSigner(c); }catch(_){ ns=null; }
+    let ns=null; try{ ns=nextSigner(c); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apOtherSignRows (1)', _); ns=null; }
     if(!ns||ns.party==='counterparty'||ns.signed) return;
     if((ns.memberId&&String(ns.memberId)===String(me.id))||(ns.email&&me.email&&String(ns.email).toLowerCase()===String(me.email).toLowerCase())) return;
-    let st=null; try{ st=(typeof approvalState==='function')?approvalState(c):null; }catch(_){ st=null; }
+    let st=null; try{ st=(typeof approvalState==='function')?approvalState(c):null; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apOtherSignRows (2)', _); st=null; }
     if(st&&st.required&&st.next) return;                       /* an approval still waits: its own row says so */
-    let n=0; try{ n=(window.signReadinessFor?signReadinessFor(c):signReadiness(c,{ light:!!(c._light&&!c._loaded) })).n||0; }catch(_){ n=0; }
+    let n=0; try{ n=(window.signReadinessFor?signReadinessFor(c):signReadiness(c,{ light:!!(c._light&&!c._loaded) })).n||0; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apOtherSignRows (3)', _); n=0; }
     out.push({ c, kind:'other', n, signer:ns, idle:apSignIdle(c, st) });
   });
   return out;
@@ -492,7 +492,7 @@ function apOtherSignRows(){
    guessed. */
 function apSignIdle(c, st0){
   if(!c) return null;
-  let st=st0; if(st===undefined){ try{ st=(typeof approvalState==='function')?approvalState(c):null; }catch(_){ st=null; } }
+  let st=st0; if(st===undefined){ try{ st=(typeof approvalState==='function')?approvalState(c):null; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apSignIdle', _); st=null; } }
   const at=x=>{ const t=Date.parse(x); return Number.isFinite(t)?t:null; };
   const yes=[...((st&&st.chain)||[]).filter(x=>x&&x.status==='approved'&&x.at).map(x=>x.at),
     ...((c.signatures||[]).filter(x=>x&&x.at).map(x=>x.at))].map(at).filter(t=>t!=null);
@@ -523,7 +523,7 @@ const AP_SORTS=['wait','value','ref'];
 const AP_SORT_WORDS={ wait:'jl_ap_sort_wait', value:'jl_ap_sort_value', ref:'jl_ap_sort_ref' };
 function apSortRows(list){
   const k=AP_SORTS.includes(_apSort)?_apSort:'wait';
-  const val=r=>{ try{ return (typeof fxHomeValue==='function')?Number(fxHomeValue(r.c))||0:Number(r.c.value)||0; }catch(_){ return 0; } };
+  const val=r=>{ try{ return (typeof fxHomeValue==='function')?Number(fxHomeValue(r.c))||0:Number(r.c.value)||0; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:val', _); return 0; } };
   const ref=r=>String((window.contractRef?contractRef(r.c):r.c.id)||'');
   const by={ wait:(a,b)=>(Number(b.idle)||0)-(Number(a.idle)||0), value:(a,b)=>val(b)-val(a), ref:(a,b)=>ref(a).localeCompare(ref(b)) }[k];
   if(by) list.sort(by);
@@ -553,7 +553,7 @@ function apListAtRest(){
    rows under them read the same answer; a paint of the page reads it fresh */
 let _apBookMemo=null;
 function apBook(){
-  if(!_apBookMemo){ _apBookMemo=apWorkRows(); Promise.resolve().then(()=>{ _apBookMemo=null; }); }
+  if(!_apBookMemo){ _apBookMemo=apWorkRows(); Promise.resolve().then(()=>{ _apBookMemo=null; }).catch(err => globalThis.hatiQuiet?.('views/approvalsview:apBook', err)); }
   return _apBookMemo;
 }
 const apKindOf=r=>r&&r.type==='signature'?'signature':'approval';
@@ -566,7 +566,7 @@ function apStreamName(id){
    agreement, why it waits, whose turn and its kind */
 function apRowWords(r){
   const ref=(typeof contractRef==='function')?contractRef(r.c):r.c.id;
-  let why=[]; try{ why=apWhyLines(r); }catch(_){ why=[]; }
+  let why=[]; try{ why=apWhyLines(r); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apRowWords', _); why=[]; }
   return [ref, r.c.id, r.c.counterparty, r.c.name, ...why, apTurnText(r), i18t(apKindOf(r)==='signature'?'ap_wl_kind_sig':'ap_wl_kind_appr')]
     .filter(Boolean).join(' ').toLowerCase();
 }
@@ -585,7 +585,7 @@ function apTurnKey(r){
   if(r.done) return 'approved';
   if(r.mine){ const fw=typeof apForWho==='function'?apForWho(r):null; return fw?'you-for:'+idOf(fw.id, fw.name):'you'; }
   if(r.notAsked) return 'you-send';
-  let a=null; try{ a=r.st&&r.st.next&&r.st.next.approver; }catch(_){ a=null; }
+  let a=null; try{ a=r.st&&r.st.next&&r.st.next.approver; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apTurnKey', _); a=null; }
   if(a&&a.kind==='member') return 'waits:m:'+idOf(a.id, a.name);
   if(a&&a.role) return 'waits:r:'+String(a.role);
   return 'waits:'+String(r.waitsOn||'');
@@ -680,7 +680,7 @@ function apPlacePut(p){
    list does not hold changes nothing */
 function apShowRow(id){
   const q=String(id==null?'':id); if(!q) return false;
-  let L=null; try{ L=apListNow(); }catch(_){ return false; }
+  let L=null; try{ L=apListNow(); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apShowRow', _); return false; }
   if(!L.W.rows.some(r=>String(r.c.id)===q)||L.rows.some(r=>String(r.c.id)===q)) return false;
   apListAtRest();
   return true;
@@ -694,7 +694,7 @@ function apRowTab(r){ return r&&r.type==='signature'?'signatures':'approvals'; }
 function apWhyLines(r){
   if(r.type==='signature'){
     if(r.kind==='ready') return [i18t('ap_pg_ready_sign',{who:r.by||r.c.counterparty||''}), ''];
-    let st=null; try{ st=(typeof approvalState==='function')?approvalState(r.c):null; }catch(_){ st=null; }
+    let st=null; try{ st=(typeof approvalState==='function')?approvalState(r.c):null; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apWhyLines (1)', _); st=null; }
     const yes=((st&&st.chain)||[]).filter(x=>x&&x.status==='approved'&&x.at).sort((a,b)=>String(a.at).localeCompare(String(b.at))).pop();
     const ready=r.n?i18tn('jl_ap_settle',r.n,{n:r.n}):i18t('jl_ap_ready');
     if(yes&&yes.by) return [i18t('jl_ap_approved_on',{who:String(yes.by).split(/\s+/)[0],day:(typeof regDotDate==='function'?regDotDate(String(yes.at).slice(0,10)):String(yes.at).slice(0,10))}), r.n?ready:i18t('jl_ap_ready_l2')];
@@ -708,7 +708,7 @@ function apWhyLines(r){
      Value ≥ SEK 5M, but this contract is KES 3.5M"): with no rate on file the value cannot be compared, and the rule asks
      to be safe (W2-1); the second line names that, so the approver knows the figure was never measured */
   try{ const h=(typeof fxHome==='function')?fxHome(r.c):null;
-    if(h&&h.missing&&/\d/.test(String(r.rule||''))&&!r.ruleSub) return [r.rule, i18t('ap_rule_norate',{ cur:h.code, home:(typeof fxHomeCode==='function'?fxHomeCode():'') })]; }catch(_){}
+    if(h&&h.missing&&/\d/.test(String(r.rule||''))&&!r.ruleSub) return [r.rule, i18t('ap_rule_norate',{ cur:h.code, home:(typeof fxHomeCode==='function'?fxHomeCode():'') })]; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apWhyLines (2)', _);}
   return [r.rule, !r.waitsOn?'':apApproverMe(r)?i18t('jl_ap_you_approve'):i18t('jl_ap_approves',{who:apWaitsShort(r)})];
 }
 /* WHO IT WAITS ON, AS THE LIST SAYS IT (round 15: "Sara approves", Whose turn
@@ -719,13 +719,13 @@ function apWhyLines(r){
    is the person reading — never said in the third person */
 function apApproverMe(r){
   const me=(typeof currentUser==='function')?currentUser():null; if(!me||!r) return false;
-  try{ const a=r.st&&r.st.next&&r.st.next.approver; if(a&&a.kind==='member'&&a.id!=null&&String(a.id)===String(me.id)) return true; }catch(_){}
-  try{ if(r.ruleSub){ const sa=apSaWaiting(r.c); const id=sa&&sa.req&&sa.req.approverId; if(id&&String(id)===String(me.id)) return true; } }catch(_){}
+  try{ const a=r.st&&r.st.next&&r.st.next.approver; if(a&&a.kind==='member'&&a.id!=null&&String(a.id)===String(me.id)) return true; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apApproverMe (1)', _);}
+  try{ if(r.ruleSub){ const sa=apSaWaiting(r.c); const id=sa&&sa.req&&sa.req.approverId; if(id&&String(id)===String(me.id)) return true; } }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apApproverMe (2)', _);}
   return false;
 }
 function apWaitsShort(r){
   const w=String((r&&r.waitsOn)||'');
-  let member=false; try{ const nx=r&&r.st&&r.st.next; member=!!(nx&&nx.approver&&nx.approver.kind==='member'); }catch(_){ member=false; }
+  let member=false; try{ const nx=r&&r.st&&r.st.next; member=!!(nx&&nx.approver&&nx.approver.kind==='member'); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apWaitsShort', _); member=false; }
   return member?(w.split(/\s+/)[0]||w):w;
 }
 function apWhyHtml(r){
@@ -739,14 +739,14 @@ function apWhyHtml(r){
 function apForWho(r){
   if(!r||r.type!=='approval'||!r.mine||r.done) return null;
   const me=(typeof currentUser==='function')?currentUser():null; if(!me) return null;
-  let d=null; try{ d=(typeof approvalDecidableNow==='function')?approvalDecidableNow(r.c):null; }catch(_){ d=null; }
+  let d=null; try{ d=(typeof approvalDecidableNow==='function')?approvalDecidableNow(r.c):null; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apForWho (1)', _); d=null; }
   if(!d) return null;
   try{
     if(d.kind==='rule') return (typeof approverForOf==='function')?approverForOf(d.step.approver, me):null;
     const req=d.row&&d.row.req;
     if(req&&typeof saMayDecide==='function'&&saMayDecide(req, me)==='deputy'&&typeof awayForOf==='function')
       return awayForOf(me, req.approverId)||awayForOf(me, req.backupId);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apForWho (2)', _);}
   return null;
 }
 /* WHOSE TURN — you, or who the approval waits on */
@@ -852,7 +852,7 @@ function apInsPaint(rows){
    approved, on Done) in the paper's words with §; a timeline. Jambo's box and its links stay at the foot. Every word a
    reading this page already makes; nothing is spent. */
 function apnRemindReq(c){
-  try{ const rows=typeof signApprovalRows==='function'?signApprovalRows(c):[]; const x=rows.find(y=>y&&y.status==='pending'&&y.req); return x?x.req:null; }catch(_){ return null; }
+  try{ const rows=typeof signApprovalRows==='function'?signApprovalRows(c):[]; const x=rows.find(y=>y&&y.status==='pending'&&y.req); return x?x.req:null; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnRemindReq', _); return null; }
 }
 /* THE RULE STEP THAT WAITS, when a company rule (not one named person) asked for the yes: its rule id where the reader may
    remind its approver (may act, is not an approver of it) — or, with `any`, whoever reads */
@@ -870,7 +870,7 @@ function apnRuleStepOf(r, any){
     if(!me||(typeof mayActOn==='function'&&!mayActOn(r.c, me))) return '';
     if(typeof userCanApprove==='function'&&userCanApprove(nx.approver, me)) return '';
     return String(nx.ruleId);
-  }catch(_){ return ''; }
+  }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnRuleStepOf', _); return ''; }
 }
 /* the press: the room's own writer sends it (ruleStepRemind, js/approvals.js — the page itself writes nothing); the
    panel is drawn again with the server's record */
@@ -887,7 +887,7 @@ function apnShortDay(iso){
   const d=new Date(t), now=new Date();
   if(d.toDateString()===now.toDateString()) return i18t('home_today');
   const loc=(typeof langLocale==='function')?langLocale():'en-GB';
-  try{ return d.toLocaleDateString(loc, Object.assign({ day:'numeric', month:'short' }, d.getFullYear()!==now.getFullYear()?{ year:'numeric' }:{})); }catch(_){ return String(iso).slice(0,10); }
+  try{ return d.toLocaleDateString(loc, Object.assign({ day:'numeric', month:'short' }, d.getFullYear()!==now.getFullYear()?{ year:'numeric' }:{})); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnShortDay', _); return String(iso).slice(0,10); }
 }
 /* when it was asked: the ask's own day, else the days it has waited counted back */
 function apnAskedDay(r){
@@ -960,7 +960,7 @@ function apnLeadFiveHtml(r, rule){
   tl.push({ tone:'accent', t:r.who?i18t('apn_tl_asked_for',{ who:String(r.who).split(/\s+/)[0] }):i18t('apn_tl_asked_for_none'), s:apnAskedDay(r) });
   /* SINCE IT WAS ASKED: a value, wording or terms that moved after the question was put is a step of its own (amber),
      read from the question's own stamp (apSinceLook) — never lost from the panel */
-  if(!r.done){ let since=''; try{ since=typeof apSinceLook==='function'?apSinceLook(r):''; }catch(_){ since=''; }
+  if(!r.done){ let since=''; try{ since=typeof apSinceLook==='function'?apSinceLook(r):''; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnLeadFiveHtml (1)', _); since=''; }
     if(since==='value'||since==='wording'||since==='terms') tl.push({ tone:'amber', t:i18t(AP_SINCE_WORDS[since]), s:'' }); }
   if(r.done){ const why=apnYesWhy(c);
     tl.push({ tone:'green', t:(you||!who?(why?i18t('apn_tl_you_approved_q',{ q:why }):i18t('apn_step_you_approved')):(why?i18t('apn_tl_who_approved_q',{ who, q:why }):i18t('apn_tl_approved',{ who }))), s:apnDecidedDay(r) });
@@ -973,7 +973,7 @@ function apnLeadFiveHtml(r, rule){
     /* A LIMIT WITH NO RATE ON FILE ASKS, AND SAYS SO (owner's ruling, 2 Dec 2026), as the Dossier's stop says it */
     try{ const rid0=apnRuleStepOf(r,true), rule=rid0&&typeof approvalRules==='function'?approvalRules().find(x=>x&&String(x.id)===String(rid0)):null;
       const h=rule&&rule.cond&&rule.cond.type==='value'&&typeof fxHome==='function'&&typeof approvalValueView==='function'?fxHome(approvalValueView(c)):null;
-      if(h&&h.missing) tl.push({ tone:'amber', t:i18t('pd_rd_no_rate',{ cur:h.code||'' }), s:'' }); }catch(_){ }
+      if(h&&h.missing) tl.push({ tone:'amber', t:i18t('pd_rd_no_rate',{ cur:h.code||'' }), s:'' }); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnLeadFiveHtml (2)', _); }
     /* the server's record of a hand reminder on the step that waits now: "Reminded Joseph · 21 Nov" */
     const rid=apnRuleStepOf(r,true), rm=rid?(Array.isArray(c.ruleReminds)?c.ruleReminds:[]).filter(x=>x&&String(x.ruleId)===rid).pop():null;
     if(rm) tl.push({ tone:'steel', t:i18t('apn_tl_reminded',{ who:(Array.isArray(rm.to)&&rm.to.length?rm.to.map(n=>String(n).split(/\s+/)[0]).join(', '):String(rm.step||'')) }), s:apnShortDay(rm.at) });
@@ -1016,11 +1016,11 @@ function apnLeadHtml(r, acts){
   const row=(k,v,src)=>`<div class="apn-pr"><b>${esc(k)}</b><span>${v}</span><i>${esc(src||'')}</i></div>`;
   /* AS DRAWN: each standard the paper departs from (its own words, its §), the standards' reading with its day, the
      value with the reader's signing cap and whether the asker's covers it — all read off the record, no call */
-  const deps=apnDepartures(c).slice(0,2).map(v=>{ let sec=''; try{ const qq=v.quote&&typeof pd2QuoteOf==='function'?pd2QuoteOf(c,[String(v.quote)]):null; sec=qq?qq.sec:''; }catch(_){ sec=''; }
+  const deps=apnDepartures(c).slice(0,2).map(v=>{ let sec=''; try{ const qq=v.quote&&typeof pd2QuoteOf==='function'?pd2QuoteOf(c,[String(v.quote)]):null; sec=qq?qq.sec:''; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnLeadHtml (1)', _); sec=''; }
     return row(String(v.category||i18t('apn_p_std')), esc(String(v.position||v.quote||'')), sec); }).join('');
   const chk=c.playbook&&c.playbook.at?i18t('apn_p_checked',{ d:(typeof regDotDate==='function'?regDotDate(String(c.playbook.at).slice(0,10)):String(c.playbook.at).slice(0,10)) }):'';
   const me=(typeof currentUser==='function'&&currentUser())||{};
-  let cap=''; try{ const k=typeof signCapOf==='function'?signCapOf(me):null; if(k&&k.answered&&k.limit!=null) cap=i18t('apn_p_your_cap',{ v:(typeof fmtMoneyShort==='function'?fmtMoneyShort(k.limit):String(k.limit)) }); }catch(_){ cap=''; }
+  let cap=''; try{ const k=typeof signCapOf==='function'?signCapOf(me):null; if(k&&k.answered&&k.limit!=null) cap=i18t('apn_p_your_cap',{ v:(typeof fmtMoneyShort==='function'?fmtMoneyShort(k.limit):String(k.limit)) }); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnLeadHtml (2)', _); cap=''; }
   const valLine=[typeof fmtMoneyShortOf==='function'?fmtMoneyShortOf(c):String(c.value||''), cap].filter(Boolean).join(' · ');
   const rows=[deps,
     row(i18t('apn_p_std'), typeof stdRowWordsHtml==='function'?stdRowWordsHtml(c):'', chk),
@@ -1044,7 +1044,7 @@ function apnGo(go, id){
   const c=typeof getContract==='function'?getContract(id):null; if(!c) return;
   if(go==='hist'){ if(typeof hbStripBring==='function') hbStripBring(id,'hist'); return; }
   if(go==='ask'){ const r=(apWorkRows().rows||[]).find(x=>x.c.id===id); const first=String((r&&r.who)||'').split(/\s+/)[0];
-    if(typeof openShareModal==='function') openShareModal(c,{ purpose:'colleague', colleagues:r&&r.whoId?[{ id:r.whoId, name:r.who }]:undefined, note:i18t('apn_l_ask_note',{ who:first, name:c.name||'' }) }); return; }
+    if(typeof openShareModal==='function') Promise.resolve(openShareModal(c,{ purpose:'colleague', colleagues:r&&r.whoId?[{ id:r.whoId, name:r.who }]:undefined, note:i18t('apn_l_ask_note',{ who:first, name:c.name||'' }) })).catch(err => globalThis.hatiQuiet?.('views/approvalsview:apnGo', err)); return; }
   /* the clause: the paper on Home, then the quoted words found and brought into view (bounded) */
   const q=apnQuote(c); if(typeof roomHomeLand==='function') roomHomeLand(id);
   if(!q||typeof igQuoteGo!=='function') return;
@@ -1066,7 +1066,7 @@ function apForPillHtml(fw){
 function apSayFive(W){
   const yours=W.yours.length, others=W.others.length, late=W.rows.filter(apLate).length;
   const signed=(typeof jov5Signed==='function')?jov5Signed():[];
-  let rules=[]; try{ rules=((typeof approvalRules==='function')?approvalRules():[])||[]; }catch(_){ rules=[]; }
+  let rules=[]; try{ rules=((typeof approvalRules==='function')?approvalRules():[])||[]; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apSayFive', _); rules=[]; }
   const admin=(typeof isAdmin==='function'&&isAdmin()&&typeof openSettingsAt==='function');
   const rulesRun=()=>{ if(admin) openSettingsAt('platform','approvals'); else apRulesSay(); };
   const recent=signed.slice(0,3).map(x=>jov5ContractRow(x.c, typeof jlDayWord==='function'?jlDayWord(x.day):''));
@@ -1158,12 +1158,12 @@ function apPaintHead(){
    rule 7b). Read from the rules the browser already holds (approvalRules);
    nothing is spent, nothing changes. */
 function apRulesSay(){
-  let rules=[]; try{ rules=((typeof approvalRules==='function')?approvalRules():[])||[]; }catch(_){ rules=[]; }
+  let rules=[]; try{ rules=((typeof approvalRules==='function')?approvalRules():[])||[]; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apRulesSay', _); rules=[]; }
   rules=rules.slice().sort((x,y)=>(x.order||99)-(y.order||99));
   const me=(typeof currentUser==='function')?currentUser():null;
   const line=r=>{ const ap=r.approver||{};
     if(ap.kind==='member'&&me&&ap.id!=null&&String(ap.id)===String(me.id)) return i18t('jl_ap_why_rule_you',{rule:r.name||''});
-    let who=''; try{ who=(typeof approverLabelOf==='function')?approverLabelOf(ap):(ap.name||''); }catch(_){ who=ap.name||''; }
+    let who=''; try{ who=(typeof approverLabelOf==='function')?approverLabelOf(ap):(ap.name||''); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:line', _); who=ap.name||''; }
     return i18t('jl_ap_why_rule',{rule:r.name||'',who}); };
   const head=rules.length?i18tn('jl_ap_rules_say',rules.length,{n:rules.length}):i18t('jl_ap_rules_none');
   const door=(typeof aiRuleDoorHtml==='function')?aiRuleDoorHtml({ kind:'ask_admin', rule:'approvals' }, i18t('ap_pg_rules')):'';
@@ -1338,9 +1338,9 @@ function apnDepartures(c){ return ((c&&c.playbook&&Array.isArray(c.playbook.verd
 function apnQuote(c){
   if(typeof pd2QuoteOf!=='function') return null;
   const d=apnDepartures(c).find(v=>v.quote);
-  if(d){ try{ const q=pd2QuoteOf(c,[String(d.quote)]); if(q) return Object.assign({ why:String(d.position||'') },q); }catch(_){ } }
+  if(d){ try{ const q=pd2QuoteOf(c,[String(d.quote)]); if(q) return Object.assign({ why:String(d.position||'') },q); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnQuote (1)', _); } }
   const fig=Number(c&&c.value)||0; if(!fig) return null;
-  try{ return pd2QuoteOf(c, [fig.toLocaleString('en-US'), String(fig)]); }catch(_){ return null; }
+  try{ return pd2QuoteOf(c, [fig.toLocaleString('en-US'), String(fig)]); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnQuote (2)', _); return null; }
 }
 /* THE WORDS SHOWN, NEVER A SUM (P-30: no money anywhere on the page; the drawing quotes "The Client shall pay the
    Contractor the fees set out in Schedule 1" with no figure): the paper's own words up to the first amount, ending in
@@ -1358,7 +1358,7 @@ function apnQuoteShown(c){
   const q=apnQuote(c); if(!q) return null;
   const t=String(q.quote||''); if(!APN_SUM_RE.test(t)) return q;
   /* 1 · the clause's next sentence that carries no sum (the one before it where none follows) */
-  let S=[]; try{ S=typeof pd2Sentences==='function'?pd2Sentences(c):[]; }catch(_){ S=[]; }
+  let S=[]; try{ S=typeof pd2Sentences==='function'?pd2Sentences(c):[]; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnQuoteShown', _); S=[]; }
   const inSec=S.filter(x=>x&&x.sec===q.sec), key=t.replace(/^…|…$/g,'').trim().slice(0,30).toLowerCase();
   /* a real sentence of the clause: four words or more, ending as a sentence does (a signature line "For Highland Corporate Ltd" is not one) */
   const ok=x=>!!x&&!APN_SUM_RE.test(x.t)&&x.t.split(/\s+/).length>=APN_QUOTE_WORDS&&/[.;:!?]$/.test(x.t.trim());
@@ -1400,7 +1400,7 @@ function apnApproverOf(r){
   if(r.type==='receipt') return '';
   if(r.type==='signature'){ if(r.kind==='other') return String((r.signer&&r.signer.name)||''); return me.name||''; }
   if(r.mine||apApproverMe(r)) return me.name||'';
-  let nm=''; try{ const sa=r.ruleSub&&typeof signApprovalRows==='function'?signApprovalRows(r.c).find(x=>x&&x.status==='pending'&&x.req):null; nm=sa&&sa.req&&sa.req.approverName||''; }catch(_){ nm=''; }
+  let nm=''; try{ const sa=r.ruleSub&&typeof signApprovalRows==='function'?signApprovalRows(r.c).find(x=>x&&x.status==='pending'&&x.req):null; nm=sa&&sa.req&&sa.req.approverName||''; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnApproverOf', _); nm=''; }
   return nm||r.waitsOn||'';
 }
 function apnApproverHtml(r){
@@ -1408,7 +1408,7 @@ function apnApproverHtml(r){
   const me=(typeof currentUser==='function'&&currentUser())||{};
   const say=me.name&&String(nm).trim()===String(me.name).trim()?i18t('ap_wl_you'):nm;
   /* whose turn, in the list's own words ("You for Jonas", "Jonas signs · back …"), on the cell's hover */
-  let turn=''; try{ turn=r.type==='approval'||r.type==='signature'?apTurnText(r):''; }catch(_){ turn=''; }
+  let turn=''; try{ turn=r.type==='approval'||r.type==='signature'?apTurnText(r):''; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnApproverHtml', _); turn=''; }
   const fw=r.type==='approval'&&r.mine&&!r.done?apForWho(r):null;
   return `<span class="apn-who${say!==nm?' is-you':''}"${turn?` title="${esc(turn)}"`:''}>${apAvHtml(nm)}<span>${esc(fw?turn:say)}</span></span>`;
 }
@@ -1527,7 +1527,7 @@ function apnPileStatusOf(r){
 /* a departure's own words on the paper, with their § (never a sum: the same rule as every quote on this page) */
 function apnDepWords(r){
   const c=r.c, q=String((r.v&&r.v.quote)||'').trim(); if(!q) return { quote:'', sec:'' };
-  let sec=''; try{ const qq=typeof pd2QuoteOf==='function'?pd2QuoteOf(c,[q]):null; sec=qq?qq.sec:''; }catch(_){ sec=''; }
+  let sec=''; try{ const qq=typeof pd2QuoteOf==='function'?pd2QuoteOf(c,[q]):null; sec=qq?qq.sec:''; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnDepWords', _); sec=''; }
   return { quote:apnSumFree(q), sec };
 }
 /* LAND ON A PILE ROW (the one door, 17 Nov 2026): the Standards page's "Decide in Approvals ›" and Jambo's "Open in
@@ -1548,7 +1548,7 @@ function apnLandRow(key){
 function apnPileAct(kind, key){
   if(kind==='std'){ if(typeof ldDecideOpen==='function') ldDecideOpen(key); return; }
   const m=/^dep:(.+):(\d+)$/.exec(String(key||'')); if(!m||typeof ldDepRun!=='function') return;
-  ldDepRun(m[1], +m[2], kind);
+  Promise.resolve(ldDepRun(m[1], +m[2], kind)).catch(err => globalThis.hatiQuiet?.('views/approvalsview:apnPileAct', err));
 }
 function apnPileOpen(key){
   const k=String(key||'');
@@ -1582,7 +1582,7 @@ function apnPeekRowOf(key){
   if(k.startsWith('dep:')) return apnPeekOf(k);
   const id=k.startsWith('c:')?k.slice(2):''; const c=id&&typeof getContract==='function'?getContract(id):null;
   if(!c) return null;
-  let q=null; try{ q=apnQuote(c); }catch(_){ q=null; }
+  let q=null; try{ q=apnQuote(c); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnPeekRowOf', _); q=null; }
   return { type:'contract', key:k, c, v:{ quote:q?String(q.quote||''):'' }, s:null };
 }
 /* THE PAPER AS THE DOSSIER DRAWS IT (owner, 18 Nov 2026: "the pop up of the paper looks broken … the backdrop should be
@@ -1594,18 +1594,18 @@ function apnPeekPaperHtml(c){
   let h='';
   try{
     if(red){
-      if(typeof window.negoEnsureStyle==='function') try{ negoEnsureStyle(); }catch(_){ }
-      if(typeof window.redlineLayoutCss==='function') try{ redlineLayoutCss(); }catch(_){ }
+      if(typeof window.negoEnsureStyle==='function') try{ negoEnsureStyle(); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnPeekPaperHtml (1)', _); }
+      if(typeof window.redlineLayoutCss==='function') try{ redlineLayoutCss(); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnPeekPaperHtml (2)', _); }
       h=`<div class="ig-redpaper nego-onpaper" style="padding:20px 0 40px"><article id="apn-pk-doc" class="doc-surface rl-paper" style="max-width:var(--doc-sheet-max,860px);margin:0 auto">${redlineDocHtml(c,{ side:'owner', readonly:true })}</article></div>`;
     } else if(typeof docSheetHtml==='function') h=docSheetHtml(c,{ copy:'work', canvasId:'apn-pk-doc', readOnly:true });
-  }catch(_){ h=''; }
+  }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnPeekPaperHtml (3)', _); h=''; }
   return h||`<p class="apn-pk-empty">${esc(i18t('sc_no_clause'))}</p>`;
 }
 function apnPeekPages(c){
   const cv=document.getElementById('apn-pk-cv'); if(!cv||!window.pagesWatch) return;
   const sheet=cv.querySelector('.pg-sheet:not(.pg-sign)')||cv.querySelector('.ig-redpaper .rl-zoom > .rl-paper')||cv.querySelector('.ig-redpaper > article.rl-paper');
   if(!sheet) return;
-  try{ pagesWatch(sheet,{ mode:'work', gap:window.PG_GAP, corners:true, marks:window.pagesMarksFor?pagesMarksFor(c):null, name:window.pagesLetterheadName?pagesLetterheadName(c):'', ref:(window.contractRef?contractRef(c):c.id)||'' }); }catch(_){ }
+  try{ pagesWatch(sheet,{ mode:'work', gap:window.PG_GAP, corners:true, marks:window.pagesMarksFor?pagesMarksFor(c):null, name:window.pagesLetterheadName?pagesLetterheadName(c):'', ref:(window.contractRef?contractRef(c):c.id)||'' }); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnPeekPages', _); }
 }
 function apnPeekHead(r){
   const c=r.c, theirs=(typeof window.contractParties==='function'?window.contractParties(c):[]).filter(p=>p&&p.side!=='ours'&&p.name).map(p=>p.name);
@@ -1633,15 +1633,15 @@ async function apnPeekOpen(key){
 function apnPeekNotes(c, r){
   const zoom=document.getElementById('apn-pk-cv'), cv=document.getElementById('apn-pk-doc')||(zoom&&zoom.querySelector('.doc-surface')), sc=document.getElementById('apn-pk-scroll');
   if(!zoom||!cv||!sc) return;
-  try{ if(typeof pd2NotesPaint==='function') pd2NotesPaint(c,{ zoom, cv }); }catch(_){ }
+  try{ if(typeof pd2NotesPaint==='function') pd2NotesPaint(c,{ zoom, cv }); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnPeekNotes (1)', _); }
   const f=zoom.offsetHeight?zoom.getBoundingClientRect().height/zoom.offsetHeight:1;
   /* LAND ON IT: the words the row quotes, else the top */
   const q=String(r.v&&r.v.quote||'').replace(/\s+/g,' ').trim();
-  let hit=null; try{ hit=q.length>=12&&typeof pd2Find==='function'?pd2Find(cv,{ text:[q.slice(0,60), (q.split(/\d/)[0]||'').trim()].filter(t=>t.length>=12) }):null; }catch(_){ hit=null; }
+  let hit=null; try{ hit=q.length>=12&&typeof pd2Find==='function'?pd2Find(cv,{ text:[q.slice(0,60), (q.split(/\d/)[0]||'').trim()].filter(t=>t.length>=12) }):null; }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnPeekNotes (2)', _); hit=null; }
   const node=hit&&(hit.el||(hit.range&&hit.range.startContainer));
   const el=node?(node.nodeType===1?node:node.parentElement).closest('section, p, li, div'):null;
   /* the paper takes the keyboard (arrows and Page Down scroll it), never the head's link: no ring on arrival */
-  try{ sc.focus({ preventScroll:true }); }catch(_){}
+  try{ sc.focus({ preventScroll:true }); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnPeekNotes (3)', _);}
   if(el){ const y=(el.getBoundingClientRect().top-sc.getBoundingClientRect().top)/f+sc.scrollTop-APN_PK_LAND_TOP; sc.scrollTop=Math.max(0,y);
     if(typeof landOn==='function') landOn(el,{ block:'nearest', focus:false }); }
 }
@@ -1740,7 +1740,7 @@ function apnPilePanel(r){
 if(typeof document!=='undefined'&&document.addEventListener&&!document._apnPileOpenWired){
   document._apnPileOpenWired=true;
   document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-apn-pile-open]'):null; if(!b) return; e.preventDefault(); apnPileOpen(b.getAttribute('data-apn-pile-open')); });
-  document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-apn-pile-peek]'):null; if(!b) return; e.preventDefault(); e.stopPropagation(); apnPeekOpen(b.getAttribute('data-apn-pile-peek')); });
+  document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-apn-pile-peek]'):null; if(!b) return; e.preventDefault(); e.stopPropagation(); Promise.resolve(apnPeekOpen(b.getAttribute('data-apn-pile-peek'))).catch(err => globalThis.hatiQuiet?.('views/approvalsview:load (2)', err)); });
 }
 /* ---- A PRESS THAT ONLY CHANGES WHICH ROWS SHOW REDRAWS ONLY THE ROWS ----
    (10 Nov 2026, off the owner's "why is the app slow" review; the same change
@@ -1849,7 +1849,7 @@ function apnRender(W, o){
     <div class="ap-body is-ins"><section class="ap-card apn-card" id="ap-scroll">${title}${head}${table}${foot}</section><aside id="ins-panel" class="ins-panel" aria-label="${esc(i18t('ins_panel_label'))}"></aside></div>
   </div>`;
     { const t=document.querySelector('#ap-scroll .apn-table'); if(t) t._apnSrc=tblSrc; }
-    if(qAt!=null){ const n=document.getElementById('apn-q'); if(n){ n.focus(); try{ n.setSelectionRange(qAt,qAt); }catch(_){} } }
+    if(qAt!=null){ const n=document.getElementById('apn-q'); if(n){ n.focus(); try{ n.setSelectionRange(qAt,qAt); }catch(_){ globalThis.hatiQuiet?.('views/approvalsview:apnRender', _);} } }
   }
   apPaintHead();
   apInsPaint(shown);
@@ -1873,7 +1873,7 @@ if(typeof document!=='undefined'&&document.addEventListener&&!document._apnWired
     const rl=t.closest('.apn-page [data-apn-rule]'); if(rl){ e.preventDefault(); _apnRule=rl.getAttribute('data-apn-rule')||''; renderApprovalsPage(); return; }
     { const open=document.querySelector('.apn-page .apn-rule-menu:not([hidden])'); if(open&&!t.closest('.apn-rule-w')){ open.hidden=true; } }
     const tab=t.closest('.apn-page [data-apn-tab]'); if(tab){ e.preventDefault(); _apnTab=tab.getAttribute('data-apn-tab'); renderApprovalsPage({ rows:true }); return; }
-    const no=t.closest('.apn-table [data-ap-refuse]'); if(no){ e.preventDefault(); e.stopPropagation(); apDecide(no.getAttribute('data-ap-refuse'),'refused'); return; }
+    const no=t.closest('.apn-table [data-ap-refuse]'); if(no){ e.preventDefault(); e.stopPropagation(); Promise.resolve(apDecide(no.getAttribute('data-ap-refuse'),'refused')).catch(err => globalThis.hatiQuiet?.('views/approvalsview:load (3)', err)); return; }
     const op=t.closest('.apn-table [data-ap-open]'); if(op){ e.preventDefault(); e.stopPropagation(); apOpenSigning(op.getAttribute('data-ap-open')); return; }
   });
 }
@@ -1884,9 +1884,9 @@ function apPaintList(){ return renderApprovalsPage({ listOnly:true }); }
 function apListWire(INS, W){
   if(INS){ apInsPaint(W.rows); return; }
   document.querySelectorAll('[data-ap-open]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); apOpenSigning(b.getAttribute('data-ap-open')); }));
-  document.querySelectorAll('[data-ap-approve]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); apDecide(b.getAttribute('data-ap-approve'),'approved'); }));
-  document.querySelectorAll('[data-ap-refuse]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); apDecide(b.getAttribute('data-ap-refuse'),'refused'); }));
-  document.querySelectorAll('[data-ap-undo]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); apUndo(b.getAttribute('data-ap-undo')); }));
+  document.querySelectorAll('[data-ap-approve]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); Promise.resolve(apDecide(b.getAttribute('data-ap-approve'),'approved')).catch(err => globalThis.hatiQuiet?.('views/approvalsview:apListWire (1)', err)); }));
+  document.querySelectorAll('[data-ap-refuse]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); Promise.resolve(apDecide(b.getAttribute('data-ap-refuse'),'refused')).catch(err => globalThis.hatiQuiet?.('views/approvalsview:apListWire (2)', err)); }));
+  document.querySelectorAll('[data-ap-undo]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); Promise.resolve(apUndo(b.getAttribute('data-ap-undo'))).catch(err => globalThis.hatiQuiet?.('views/approvalsview:apListWire (3)', err)); }));
   document.querySelectorAll('[data-ap-row]').forEach(tr=>tr.addEventListener('click',()=>apOpenSigning(tr.getAttribute('data-ap-row'))));
 }
 /* beside the panel the rows are repainted under the inspector's own wiring:
@@ -1895,7 +1895,7 @@ if(typeof document!=='undefined'&&document.addEventListener&&!document._apOkWire
   document._apOkWired=true;
   document.addEventListener('click',e=>{
     const b=e.target&&e.target.closest?e.target.closest('.ap-table.ap-ins [data-ap-approve]'):null; if(!b) return;
-    e.preventDefault(); e.stopPropagation(); apDecide(b.getAttribute('data-ap-approve'),'approved');
+    e.preventDefault(); e.stopPropagation(); Promise.resolve(apDecide(b.getAttribute('data-ap-approve'),'approved')).catch(err => globalThis.hatiQuiet?.('views/approvalsview:load (4)', err));
   });
 }
 /* THE SORT, AT THE CHIP ROW'S END: one listener on the document, bound once

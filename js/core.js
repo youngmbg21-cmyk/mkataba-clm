@@ -177,9 +177,9 @@ function sampleContracts(){
    Administration fold permanently — resurfacing them at a threshold would
    give them two homes, which is the exact fault WO N1 removed. */
 const NAV_EARN_AT={ intel:5 };
-function navShowEverything(){ try{ return localStorage.getItem('hati.v1.nav-all')==='1'; }catch(e){ return false; } }
+function navShowEverything(){ try{ return localStorage.getItem('hati.v1.nav-all')==='1'; }catch(e){ globalThis.hatiQuiet?.('core:navShowEverything', e); return false; } }
 function navSetShowEverything(on){
-  try{ localStorage.setItem('hati.v1.nav-all', on?'1':'0'); }catch(e){}
+  try{ localStorage.setItem('hati.v1.nav-all', on?'1':'0'); }catch(e){ globalThis.hatiQuiet?.('core:navSetShowEverything', e);}
   if(window.updateSidebarCounts) updateSidebarCounts();
 }
 function navEarned(view, total){
@@ -188,8 +188,8 @@ function navEarned(view, total){
 }
 /* An unreadable store answers "seen" — a broken localStorage must never pin
    a permanent "New" tag on the nav. */
-const navSeen=view=>{ try{ return localStorage.getItem('hati.v1.nav-seen.'+view)==='1'; }catch(e){ return true; } };
-const navMarkSeen=view=>{ try{ localStorage.setItem('hati.v1.nav-seen.'+view,'1'); }catch(e){} };
+const navSeen=view=>{ try{ return localStorage.getItem('hati.v1.nav-seen.'+view)==='1'; }catch(e){ globalThis.hatiQuiet?.('core:navSeen', e); return true; } };
+const navMarkSeen=view=>{ try{ localStorage.setItem('hati.v1.nav-seen.'+view,'1'); }catch(e){ globalThis.hatiQuiet?.('core:navMarkSeen', e);} };
 
 /* ---- DOES MONEY PASS UNDER THIS CONTRACT ----
    ONE FUNCTION, and everything asks it: the register's value column, the key
@@ -347,7 +347,7 @@ function wireEmailSetupBanner(){
        through every branch of the switch and drew the workspace, so the one
        button on the one banner that says email is broken opened a contract.
        It lands on the outbox now, which is where the instructions already are. */
-    try{ if(window.openSettingsAt) openSettingsAt('build','mail'); else setView('team'); }catch(_){}
+    try{ if(window.openSettingsAt) openSettingsAt('build','mail'); else setView('team'); }catch(_){ globalThis.hatiQuiet?.('core:wireEmailSetupBanner', _);}
   });
 }
 
@@ -462,7 +462,7 @@ function contractExpired(c){
      its new end date (runAutoRenewals) */
   /* the decision is read as the overnight run reads it: a "let it lapse" recorded against an older end date is stale
      (renewalDecisionOf → renewalRecordedOf; a served notice is itself the decision) */
-  let dec=null; try{ dec=(typeof renewalDecisionOf==='function')?renewalDecisionOf(c):null; }catch(_){ dec=null; }
+  let dec=null; try{ dec=(typeof renewalDecisionOf==='function')?renewalDecisionOf(c):null; }catch(_){ globalThis.hatiQuiet?.('core:contractExpired', _); dec=null; }
   const lapse=(typeof renewalDecisionOf==='function')?!!(dec&&dec.answer==='lapse')
     :!!((c.renewalDecision&&c.renewalDecision.answer==='lapse')||(c.notice&&c.notice.servedOn));
   if(typeof contractRenewsItself==='function' && contractRenewsItself(c) && !lapse) return false;
@@ -532,7 +532,7 @@ const contractStage = c => contractOnHold(c) ? 'On hold'
 function cpReadyToSign(c){
   if(!c || (c.status!=='Under Review' && c.status!=='In Review')) return false;
   if(typeof window==='undefined' || typeof window.negoReadySignal!=='function') return false;
-  let sig=null; try{ sig=window.negoReadySignal(c,'counterparty'); }catch(_){ sig=null; }
+  let sig=null; try{ sig=window.negoReadySignal(c,'counterparty'); }catch(_){ globalThis.hatiQuiet?.('core:cpReadyToSign', _); sig=null; }
   return !!(sig && !sig.stale);
 }
 /* ---- THE OTHER SIDE AGREED TO THE WORDING (Young said yes, 27 Sep 2026) ----
@@ -555,13 +555,13 @@ function cpAcceptedWording(c){
   if(!a || !a.at) return null;
   if(c.archived || c.status==='Declined' || c.status==='Signed') return null;
   if(typeof window==='undefined') return a;
-  try{ if(typeof window.negoExecuted==='function' && window.negoExecuted(c)) return null; }catch(_){}
-  try{ if(typeof window.negoAnySignature==='function' && window.negoAnySignature(c)) return null; }catch(_){}
+  try{ if(typeof window.negoExecuted==='function' && window.negoExecuted(c)) return null; }catch(_){ globalThis.hatiQuiet?.('core:cpAcceptedWording (1)', _);}
+  try{ if(typeof window.negoAnySignature==='function' && window.negoAnySignature(c)) return null; }catch(_){ globalThis.hatiQuiet?.('core:cpAcceptedWording (2)', _);}
   try{
     const moved = (typeof window.signCheckBriefAt==='function') ? window.signCheckBriefAt(c) : 0;
     const at = Date.parse(String(a.at)) || 0;
     if(moved && at && moved > at) return null;
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('core:cpAcceptedWording (3)', _);}
   return a;
 }
 const READY_META = _stMeta('status_cp_ready', 'Counterparty ready to sign', 'var(--st-green-dot)', 'var(--st-green-bg)', 'var(--st-green-fg)', 'var(--st-green-line)');
@@ -929,7 +929,7 @@ function toastPlace(root){
       if(r.right>=W-2 && r.left>W*0.45 && r.height>H*0.5) right=Math.min(right, r.left);
     }
     root.style.left=Math.round(right/2)+'px';
-  }catch(e){ /* a stage with no layout keeps the sheet's centre */ }
+  }catch(e){ globalThis.hatiQuiet?.('core:toastPlace', e); /* a stage with no layout keeps the sheet's centre */ }
 }
 /* ---- AN ALERT BELONGS TO THE PAGE IT WAS RAISED ON (owner, 22 Nov 2026) ----
    An alert knew nothing of where it was raised: it stayed over the next page,
@@ -951,11 +951,11 @@ function toastWhere(){
     const st=(typeof state!=='undefined'&&state)||null; if(!st) return '';
     let k=String(st.view||'');
     if(k==='dashboard'){
-      try{ if(typeof window.hbS==='function') k+='|'+((window.hbS()||{}).face||''); }catch(_){}
-      try{ const p=typeof window.pdContract==='function'?window.pdContract():null; if(p&&p.id) k+='|'+p.id; }catch(_){}
+      try{ if(typeof window.hbS==='function') k+='|'+((window.hbS()||{}).face||''); }catch(_){ globalThis.hatiQuiet?.('core:toastWhere (1)', _);}
+      try{ const p=typeof window.pdContract==='function'?window.pdContract():null; if(p&&p.id) k+='|'+p.id; }catch(_){ globalThis.hatiQuiet?.('core:toastWhere (2)', _);}
     } else if(st.activeId&&(k==='workspace'||k==='doc'||k==='redline')) k+='|'+st.activeId;
     return k;
-  }catch(e){ return ''; }
+  }catch(e){ globalThis.hatiQuiet?.('core:toastWhere (3)', e); return ''; }
 }
 function toastSweepStart(root){
   if(_toastSweep||typeof setInterval!=='function') return;
@@ -968,7 +968,7 @@ function toastSweepStart(root){
         if(el._tKeep||el._tWhere===undefined||el._tWhere===here) return;
         if(now-el._tAt>TOAST_RIDE_MS) el.remove(); else el._tWhere=here;
       });
-    }catch(e){ /* a sweep that cannot read the page leaves the alerts to their own clocks */ }
+    }catch(e){ globalThis.hatiQuiet?.('core:toastSweepStart', e); /* a sweep that cannot read the page leaves the alerts to their own clocks */ }
   },TOAST_SWEEP_MS);
 }
 /* WHICH CONTRACT, WHEN IT IS NOT THE ONE IN FRONT: news or a failure about a
@@ -979,7 +979,7 @@ function toastAbout(c,msg){
     if((typeof contractOnScreen==='function'&&contractOnScreen(c))||(typeof contractOnHome==='function'&&contractOnHome(c))) return msg;
     const ref=(typeof window!=='undefined'&&typeof window.contractRef==='function')?window.contractRef(c):c.id;
     return ref&&String(msg).indexOf(String(ref))<0 ? ref+': '+msg : msg;
-  }catch(e){ return msg; }
+  }catch(e){ globalThis.hatiQuiet?.('core:toastAbout', e); return msg; }
 }
 function toast(msg,kind,opts){
   const root=document.getElementById('toast-root');
@@ -1006,7 +1006,7 @@ function toast(msg,kind,opts){
   try{
     if(opts&&opts.limit) _toastLimitAt=Date.now();
     else if(k==='err' && Date.now()-_toastLimitAt<TOAST_LIMIT_MS && root.querySelector('[data-toast-limit]')) return;
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('core:toast (1)', e);}
   const el=document.createElement('div');
   el.className='toast-in';
   /* ---- EVERY DOM CALL BEYOND THE OLD FOUR IS GUARDED ----
@@ -1016,8 +1016,8 @@ function toast(msg,kind,opts){
      kind marker, the role and the wiring below are new, and an unguarded
      `el.dataset` threw inside applyResponse on exactly those stages: a toast is
      the last thing that should be able to take an act down with it. */
-  try{ el.setAttribute('role', k==='err' ? 'alert' : 'status'); }catch(e){}
-  try{ el.dataset.toastKind=k; }catch(e){}
+  try{ el.setAttribute('role', k==='err' ? 'alert' : 'status'); }catch(e){ globalThis.hatiQuiet?.('core:toast (2)', e);}
+  try{ el.dataset.toastKind=k; }catch(e){ globalThis.hatiQuiet?.('core:toast (3)', e);}
   el.style.cssText='display:flex;align-items:center;gap:10px;border-radius:var(--radius);'
     +'border:1px solid color-mix(in srgb,#fff 20%,transparent);'
     +'background:'+spec.bg+';color:#fff;cursor:pointer;'
@@ -1055,11 +1055,11 @@ function toast(msg,kind,opts){
       ev.stopPropagation();
       /* The act runs, THEN the toast goes — a message that vanished before its
          own button had finished would leave nothing saying whether it worked. */
-      try{ act.onClick&&act.onClick(); }catch(e){}
+      try{ act.onClick&&act.onClick(); }catch(e){ globalThis.hatiQuiet?.('core:toast (4)', e);}
       go();
     });
     el.addEventListener('click',go);        // a press always dismisses
-  }catch(e){ /* see the note above: a stand-in element still gets its message */ }
+  }catch(e){ globalThis.hatiQuiet?.('core:toast (5)', e); /* see the note above: a stand-in element still gets its message */ }
   /* ---- THE SAME SENTENCE TWICE IS ONE SENTENCE ----
      Not reported, found beside the report above and fixed with it: pressing a
      blocked button twice stacked two identical red boxes, and the second told
@@ -1074,11 +1074,11 @@ function toast(msg,kind,opts){
     root.querySelectorAll('[data-toast-msg]').forEach(old => {
       if(old.dataset.toastMsg===String(msg) && old.dataset.toastKind===k) old.remove();
     });
-  }catch(e){ /* stand-in elements in test stages have no dataset — see above */ }
+  }catch(e){ globalThis.hatiQuiet?.('core:toast (6)', e); /* stand-in elements in test stages have no dataset — see above */ }
   /* the wait this alert answers stops turning */
-  try{ root.querySelectorAll('[data-toast-busy]').forEach(old => old.remove()); }catch(e){}
+  try{ root.querySelectorAll('[data-toast-busy]').forEach(old => old.remove()); }catch(e){ globalThis.hatiQuiet?.('core:toast (7)', e);}
   const ownDwell = !!(opts && Number(opts.dwell) > 0), busyAuto = !!(opts && opts.busy && !ownDwell);
-  try{ if(busyAuto) el.dataset.toastBusy='1'; if(opts&&opts.limit) el.dataset.toastLimit='1'; }catch(e){}
+  try{ if(busyAuto) el.dataset.toastBusy='1'; if(opts&&opts.limit) el.dataset.toastLimit='1'; }catch(e){ globalThis.hatiQuiet?.('core:toast (8)', e);}
   el._tAt=Date.now(); el._tWhere=toastWhere(); el._tKeep=!!(act||ownDwell);
   toastPlace(root);
   root.appendChild(el);
@@ -1115,12 +1115,12 @@ let _sha256Degraded=false;
 const sha256IsReal = () => {
   if(_sha256Degraded) return false;
   try{ return !!(crypto && crypto.subtle && typeof crypto.subtle.digest==='function'); }
-  catch(e){ return false; }
+  catch(e){ globalThis.hatiQuiet?.('core:sha256IsReal', e); return false; }
 };
 async function sha256(str){
   try{ const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));
     return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
-  }catch(e){
+  }catch(e){ globalThis.hatiQuiet?.('core:sha256', e);
     _sha256Degraded=true;
     let h=0; for(let i=0;i<str.length;i++){h=(h*31+str.charCodeAt(i))>>>0;} return h.toString(16).padStart(8,'0').repeat(8).slice(0,64); }
 }
@@ -1134,7 +1134,7 @@ Object.assign(window,{shareSentLabel,shareMailOpen,toastAbout,toastWhere,NAV_EAR
    where a hosted backend API slots in later (swap for fetch()).
    ============================================================ */
 const LS = { org:'hati.v1.org', users:'hati.v1.users', session:'hati.v1.session', data:'hati.v1.data', ui:'hati.v1.ui' };
-const lsGet = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
+const lsGet = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ globalThis.hatiQuiet?.('core:lsGet', e); return null; } };
 const lsSet = (k,v) => localStorage.setItem(k, JSON.stringify(v));
 
 /* ---------- optional backend (API mode) ----------
@@ -1156,7 +1156,7 @@ function fileTitleOf(name){
   /* A NAME THAT IS ONLY ITS EXTENSION KEEPS ITSELF (Deep Check round 20, fresh eyes FE20-4): ".pdf" went to nothing and
      filed a contract with no name at all; it is filed as ".pdf", the file's own name, and can be renamed */
   if(!s.replace(/[_\s]+/g,'')) s=whole;
-  if(/%[0-9a-f]{2}/i.test(s)){ try{ s=decodeURIComponent(s); }catch(_){ /* not an encoded name: keep it */ } }
+  if(/%[0-9a-f]{2}/i.test(s)){ try{ s=decodeURIComponent(s); }catch(_){ globalThis.hatiQuiet?.('core:fileTitleOf', _); /* not an encoded name: keep it */ } }
   return s.replace(/_+/g,' ').replace(/\s+/g,' ').trim();
 }
 Object.assign(window,{LS,REMOTE,lsGet,lsSet,fileTitleOf});
@@ -1206,16 +1206,16 @@ function contractSignedLabel(c){
   const day = (typeof window.contractSignedAt === 'function') ? contractSignedAt(c) : null;
   if(!day) return typeof c.signedAt === 'string' ? c.signedAt : '';
   try{ return new Date(day + 'T00:00:00').toLocaleDateString(langLocale(),
-    {day:'2-digit',month:'short',year:'numeric'}); }catch(_){ return day; }
+    {day:'2-digit',month:'short',year:'numeric'}); }catch(_){ globalThis.hatiQuiet?.('core:contractSignedLabel', _); return day; }
 }
 /* The offset this browser is in, recorded at signing so the evidence PDF can
    print the signer's own wall clock without reverse-engineering it out of a
    display string. getTimezoneOffset is minutes BEHIND UTC, so it is negated. */
-const signedTzOffsetMin = () => { try{ return -new Date().getTimezoneOffset(); }catch(_){ return 0; } };
+const signedTzOffsetMin = () => { try{ return -new Date().getTimezoneOffset(); }catch(_){ globalThis.hatiQuiet?.('core:signedTzOffsetMin', _); return 0; } };
 const signedTzLabel = () => { try{
   const p = new Intl.DateTimeFormat('en-GB',{timeZoneName:'short'}).formatToParts(new Date());
   return (p.find(x => x.type === 'timeZoneName') || {}).value || '';
-}catch(_){ return ''; } };
+}catch(_){ globalThis.hatiQuiet?.('core:signedTzLabel', _); return ''; } };
 Object.assign(window,{contractSignedLabel,signedTzOffsetMin,signedTzLabel});
 
 const fval = id => (document.getElementById(id)?.value||'').trim();
@@ -1238,7 +1238,7 @@ function persist(c){
        holding the old one would send it over the new — the answer a person had just typed went with it. */
     if(c && c.id){ const live=getContract(c.id); dirty.set(c.id,live||c); clearTimeout(saveTimer); saveTimer=setTimeout(flushSaves,400);
       /* a saved change is read again by Jambo, quietly, a minute after the typing stops (owner, 2 Dec 2026) */
-      try{ if(typeof window.readAutoSoon==='function') window.readAutoSoon(c.id); }catch(_){} }
+      try{ if(typeof window.readAutoSoon==='function') window.readAutoSoon(c.id); }catch(_){ globalThis.hatiQuiet?.('core:persist', _);} }
     return;
   }
   lsSet(LS.data, { uid, rlUid, contracts:state.contracts, settings:state.settings, view:state.view, activeId:state.activeId, folderId:state.folderId });
@@ -1277,7 +1277,7 @@ async function deleteContract(id){
      its "of N total" all print (see refreshStats). AWAITED, so the page the
      caller repaints next is drawn from the figures after the delete, not before
      it (measured: the list said 29 rows "of 30 total"). */
-  if(API_MODE() && window.refreshStats){ try{ await refreshStats(); }catch(_){} }
+  if(API_MODE() && window.refreshStats){ try{ await refreshStats(); }catch(_){ globalThis.hatiQuiet?.('core:deleteContract', _);} }
   /* A DONE DELETE IS NEWS, NOT A FAILURE (SAP pop-ups, owner's go 10 Oct
      2026): it was a red error toast, so a delete that worked read as one that
      had not. The calm kind; red stays for the refusals above. */
@@ -1390,7 +1390,7 @@ async function contractDecline(c,why){
   if(typeof window.handoverActive==='function'&&window.handoverActive(c)){ toast(i18t('end_decline_out'),'warn'); return false; }
   const text=String(why==null?'':why).trim().slice(0,HOLD_WHY_MAX);
   if(!text){ toast(i18t('end_decline_needs_why'),'warn'); return false; }
-  try{ await ensureFull(c); }catch(_){}
+  try{ await ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('core:contractDecline', _);}
   c.status='Declined'; c.lastAction=todayStr();
   logAudit(c,'Declined',`Declined and closed by ${(currentUser()||{}).name||'System'} — “${text}”`);
   persist(c);
@@ -1417,7 +1417,7 @@ async function contractReopen(c,why){
   if(!contractMayReopen(c)){ toast(i18t('end_reopen_who'),'err'); return false; }
   const text=String(why==null?'':why).trim().slice(0,HOLD_WHY_MAX);
   if(!text){ toast(i18t('end_reopen_needs_why'),'warn'); return false; }
-  try{ await ensureFull(c); }catch(_){}
+  try{ await ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('core:contractReopen', _);}
   const me=currentUser()||{};
   const back=['Draft','Under Review'].includes(c.declinedFrom) ? c.declinedFrom
     : ((Array.isArray(c.changes)&&c.changes.length)||(Array.isArray(c.rounds)&&c.rounds.length)||(c.negotiation&&c.negotiation.turnAt)) ? 'Under Review' : 'Draft';
@@ -1485,7 +1485,7 @@ async function contractSetRenewalDecision(c, answer, why){
      would save it. The card only ever holds the whole record, but the act is
      published and the next caller might not. ensureFull is a no-op in local
      mode and on a record already loaded. */
-  if(typeof ensureFull==='function'){ try{ await ensureFull(c); }catch(_){ /* offline keeps what it has */ } }
+  if(typeof ensureFull==='function'){ try{ await ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('core:contractSetRenewalDecision (1)', _); /* offline keeps what it has */ } }
   const u = (typeof currentUser==='function' && currentUser()) || null;
   const text = String(why==null?'':why).trim().slice(0, RN_WHY_MAX);
   c.renewalDecision = { answer, at:new Date().toISOString(),
@@ -1503,7 +1503,7 @@ async function contractSetRenewalDecision(c, answer, why){
   toast(i18t('rn_decided_toast'),'ok');
   /* The bell counts renewals that still need deciding, so it moves the moment
      one stops needing it. Painted on the same beat as every other save. */
-  if(window.updateAlertBadge) try{ updateAlertBadge(); }catch(_){}
+  if(window.updateAlertBadge) try{ updateAlertBadge(); }catch(_){ globalThis.hatiQuiet?.('core:contractSetRenewalDecision (2)', _);}
   return true;
 }
 /* ---- ONE SAVE AT A TIME, OR THE CONTRACT CONFLICTS WITH ITSELF (Young
@@ -1568,7 +1568,7 @@ function contractSavePending(c){ return !!(c && c.id!=null && (dirty.has(c.id) |
 async function flushSaves(){
   if(_flushing){
     _flushAgain=true;
-    try{ await _flushDone; }catch(_){}
+    try{ await _flushDone; }catch(_){ globalThis.hatiQuiet?.('core:flushSaves (1)', _);}
     if(dirty.size && !_flushing) return flushSaves();
     return;
   }
@@ -1584,7 +1584,7 @@ async function flushSaves(){
     } finally { _flushing=false; _saving.clear(); }
   })();
   try{ await _flushDone; }
-  finally { refreshStats(); }  // keep portfolio KPIs current after status/value changes
+  finally { Promise.resolve(refreshStats()).catch(err => globalThis.hatiQuiet?.('core:flushSaves (2)', err)); }  // keep portfolio KPIs current after status/value changes
 }
 async function saveContract(c){
   // A light row is a register summary, not a contract: the server strips audit,
@@ -1594,7 +1594,7 @@ async function saveContract(c){
   // a merge, not a reload, so the caller's own changes are never discarded.
   if(c._light && !c._loaded){
     try{ await restoreHeavyFields(c); }
-    catch(e){ toast(`Could not load ${(window.contractRef?contractRef(c):c.id)}'s history before saving — the change was not written`,'err'); return; }
+    catch(e){ globalThis.hatiQuiet?.('core:saveContract (1)', e); toast(`Could not load ${(window.contractRef?contractRef(c):c.id)}'s history before saving — the change was not written`,'err'); return; }
   }
   /* `_raisedBy` / `_raisedAt` ride down with a LIGHT row so the dashboard can
      ask who raised a contract without the audit trail it was stripped of. They
@@ -1693,7 +1693,7 @@ async function saveContract(c){
        it rather than guessed at here. */
     if(r && r.sealed){
       try{ const fresh=await api('contracts/'+c.id);
-        if(fresh){ Object.assign(c,fresh); c._v=fresh._v; c._loaded=true; c._light=false; } }catch(_){}
+        if(fresh){ Object.assign(c,fresh); c._v=fresh._v; c._loaded=true; c._light=false; } }catch(_){ globalThis.hatiQuiet?.('core:saveContract (2)', _);}
     }
   }catch(e){
     /* A DECISION IS NOT AN EDIT TO MERGE (B3): an approval pressed in a tab
@@ -1709,14 +1709,14 @@ async function saveContract(c){
          and the user decides: keep theirs and overwrite, or discard and load the
          server's version. A background flush (not the open contract) never pops a
          modal over unrelated work — it keeps the edit in memory and warns once. */
-      let fresh=null; try{ fresh=await api('contracts/'+c.id); }catch(_){}
+      let fresh=null; try{ fresh=await api('contracts/'+c.id); }catch(_){ globalThis.hatiQuiet?.('core:saveContract (3)', _);}
       /* D4: WHAT MOVED ON THE SERVER WAS THE SEAL. The last signature landed
          and HaTi sealed the record; nothing typed here can be saved over a
          sealed record, so there is nothing to choose between — the page takes
          the sealed record and says so. */
       if(fresh && fresh.status==='Signed' && c.status!=='Signed'){
         Object.assign(c,fresh); c._v=fresh._v; c._loaded=true; c._light=false;
-        try{ if(window.contractOnScreen && (contractOnScreen(c)||contractOnHome(c)) && typeof renderWorkspace==='function') renderWorkspace(); }catch(_){}
+        try{ if(window.contractOnScreen && (contractOnScreen(c)||contractOnHome(c)) && typeof renderWorkspace==='function') renderWorkspace(); }catch(_){ globalThis.hatiQuiet?.('core:saveContract (4)', _);}
         toast(i18t('co_sealed_meanwhile',{ ref:(window.contractRef?contractRef(c):c.id) }),'ok');
         return;
       }
@@ -1741,13 +1741,13 @@ async function saveContract(c){
          without the reader knowing why (measured). The reason is said, the
          record on file is loaded back, and the page is drawn from it, so what
          the reader sees is what is saved. */
-      let fresh=null; try{ fresh=await api('contracts/'+c.id); }catch(_){}
+      let fresh=null; try{ fresh=await api('contracts/'+c.id); }catch(_){ globalThis.hatiQuiet?.('core:saveContract (5)', _);}
       if(fresh){
         Object.assign(c,fresh); c._v=fresh._v; c._loaded=true; c._light=false;
         try{
           if(window.contractOnScreen && (contractOnScreen(c)||contractOnHome(c)) && typeof renderWorkspace==='function') renderWorkspace();
           else if(state.view==='redline' && window.redlineHeldId && String(redlineHeldId())===String(c.id) && window.renderRedline) renderRedline();
-        }catch(_){}
+        }catch(_){ globalThis.hatiQuiet?.('core:saveContract (6)', _);}
       }
       toast(toastAbout(c,i18t('co_save_refused',{why:e.message})),'err');
     } else toast(toastAbout(c,i18t('co_save_failed')+e.message),'err');
@@ -1771,7 +1771,7 @@ async function saveDecision(c){
 }
 async function decisionFreshen(c){
   if(!API_MODE() || !c || contractSavePending(c)) return false;
-  let fresh=null; try{ fresh=await api('contracts/'+c.id,'GET',undefined,{ quiet:true }); }catch(_){ return false; }
+  let fresh=null; try{ fresh=await api('contracts/'+c.id,'GET',undefined,{ quiet:true }); }catch(_){ globalThis.hatiQuiet?.('core:decisionFreshen', _); return false; }
   if(!fresh || Number(fresh._v)===Number(c._v)) return false;
   Object.keys(c).forEach(k=>{ if(!(k in fresh) && k.charAt(0)!=='_') delete c[k]; });
   Object.assign(c,fresh); c._v=fresh._v; c._loaded=true; c._light=false;
@@ -1823,7 +1823,7 @@ async function refreshOrgBranding(){
     } else {
       window.ORG_BRANDING=(state.settings&&state.settings.branding&&window.normalizeDesignBranding)?normalizeDesignBranding(state.settings.branding):null;
     }
-  }catch(e){ /* no branding yet is a normal state — render paths fall back to the legacy letterhead */ }
+  }catch(e){ globalThis.hatiQuiet?.('core:refreshOrgBranding', e); /* no branding yet is a normal state — render paths fall back to the legacy letterhead */ }
 }
 async function saveOrgBranding(b){
   /* A PARTIAL SAVE LEAVES THE REST ALONE, in both modes and for the same
@@ -1860,7 +1860,7 @@ async function ensureFull(c){
   /* a confidential deal's stand-in has no record to read (piece 11): every door stops at codeNameStop */
   if(c && c._codeNamed) throw Object.assign(new Error(i18t('cn_stop',{code:c.name})),{ codeName:true });
   if(!API_MODE() || !c || c._loaded) return;
-  if(contractSavePending(c)){ try{ await flushSaves(); }catch(_){} if(c._loaded) return; }
+  if(contractSavePending(c)){ try{ await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('core:ensureFull', _);} if(c._loaded) return; }
   const full=await api('contracts/'+c.id);
   if(c._loaded) return;
   if(contractSavePending(c)){ fillHeavyFrom(c, full); _repairMetadata(c); return; }
@@ -2045,7 +2045,7 @@ function _repairMetadata(c){
     if(!c || !c.metadata || typeof c.metadata!=='object' || typeof window.metaUnleak!=='function') return c;
     const r=window.metaUnleak(c.metadata);
     if(r && r.repaired) c.metadata=r.meta;
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('core:_repairMetadata', _);}
   return c;
 }
 function migrateContract(c){
@@ -2106,7 +2106,7 @@ const jamboChipsOn = () => !((currentUser()||{}).prefs && currentUser().prefs.ja
    The old look's code stays until its removal is asked for by name;
    prefs.newLook is no longer read. */
 const newLookOn = () => { const u = (typeof currentUser === 'function') ? currentUser() : null; return !!u; };
-const newLookApply = () => { try { document.documentElement.classList.toggle('lg-new', newLookOn()); } catch (_) {} };
+const newLookApply = () => { try { document.documentElement.classList.toggle('lg-new', newLookOn()); } catch (_) { globalThis.hatiQuiet?.('core:newLookApply', _);} };
 const contractOpensOn = () => { const v = String(((currentUser()||{}).prefs||{}).opensOn || ''); return OPENS_ON.includes(v) ? v : 'jambo'; };
 /* ---- WHO MAY MAKE NEW PAPER (Young ruled 18 Sep 2026) ----
    THE ONE READING, and it takes a person so a drawer can ask it about somebody
@@ -2167,7 +2167,7 @@ const contractIsLive = c => !!c && !c.archived && !c.parentId && c.status !== 'D
 /* A COLLEAGUE'S ADDRESS IN A PICKER IS AN ADMIN'S TO SEE (fix brief, 2 Dec 2026, #12; owner's pick "Name + role, email to
    admins"): every list that offers our own people to pick (a reviewer, the desk, our signer) shows each by name and role;
    the address only to an admin. ONE rule, asked by each picker's row. */
-const colleagueEmailShown = () => { try{ return typeof isAdmin === 'function' && !!isAdmin(); }catch(_){ return false; } };
+const colleagueEmailShown = () => { try{ return typeof isAdmin === 'function' && !!isAdmin(); }catch(_){ globalThis.hatiQuiet?.('core:colleagueEmailShown', _); return false; } };
 /* THE BOOK'S NUMBERS IN THIS BROWSER: js/bookcount.js holds the definitions and the browser's readers
    (bookBrowserOpts); these three names are what every page asks (owner, 2 Dec 2026) */
 const bookOpts = () => (typeof bookBrowserOpts === 'function') ? bookBrowserOpts() : {};
@@ -2386,7 +2386,7 @@ const csvMoneyHead = () => canViewValues() ? ['Value', 'Currency'] : [];
    (effectiveValueView, effectiveExpiry: a signed amendment's figure and term, an automatic renewal), so every export
    writes the same, never the paper's own */
 const csvMoneyCells = c => { if (!canViewValues()) return []; const v = (typeof effectiveValueView === 'function') ? (effectiveValueView(c) || c) : c; return [csvValueCell(v), csvValueCell(v) === '' ? '' : ((typeof contractCurrency === 'function') ? contractCurrency(v) : jxCurrency())]; };
-const csvEndCell = c => { let e = null; try { e = (typeof effectiveExpiry === 'function') ? effectiveExpiry(c) : null; } catch (_) { e = null; }
+const csvEndCell = c => { let e = null; try { e = (typeof effectiveExpiry === 'function') ? effectiveExpiry(c) : null; } catch (_) { globalThis.hatiQuiet?.('core:csvEndCell', _); e = null; }
   return String(e || c.expiry || '').slice(0, 10); };
 /* WHEN YOU'RE AWAY (piece 9) — the browser's reading of the server's
    awayCovers, from what the bootstrap carried for the person signed in
@@ -2492,7 +2492,7 @@ function renderAuth(mode){
     /* HaTi's own dropdown here too (owner's yes, Round 1, 24 Oct 2026): this
        screen paints before startApp arms the body, so it arms it itself and
        dresses its one select's face. */
-    try{ selectMenuSweep(); selectFaceDress(root); }catch(_){}
+    try{ selectMenuSweep(); selectFaceDress(root); }catch(_){ globalThis.hatiQuiet?.('core:renderAuth (1)', _);}
     /* Applied on CHANGE, not at submit, so the sample label under it tells the
        truth about what is on the other side of the button. */
     document.getElementById('su-market')?.addEventListener('change',e=>{
@@ -2501,7 +2501,7 @@ function renderAuth(mode){
       if(lbl) lbl.textContent=jx().sampleLabel;
     });
     document.getElementById('su-go').addEventListener('click',doSetup);
-    root.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')doSetup();}));
+    root.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')Promise.resolve(doSetup()).catch(err => globalThis.hatiQuiet?.('core:renderAuth (2)', err));}));
   } else if(mode==='login' && typeof outsideLookOn==='function' && outsideLookOn()){
     /* THE NEW LOOK (round 8, as drawn; the company's "new look for people outside"): the black bar with the language, one
        quiet column — the wordmark, what HaTi is, the fields, Sign in and Forgot the password, what stays inside. The code
@@ -2517,10 +2517,10 @@ function renderAuth(mode){
         <p id="li-err" class="hidden lin-err"></p>
         <p class="lin-foot">${esc(i18t('lin_foot',{ org }))}</p></main></div>`;
     document.getElementById('li-go').addEventListener('click',doLogin);
-    root.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();}));
+    root.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')Promise.resolve(doLogin()).catch(err => globalThis.hatiQuiet?.('core:renderAuth (3)', err));}));
     document.getElementById('li-forgot')?.addEventListener('click',()=>renderAuth('forgot'));
     document.getElementById('li-lang')?.addEventListener('change',e=>{ if(typeof langSet==='function') langSet(e.target.value); renderAuth('login'); });
-    try{ selectMenuSweep(); selectFaceDress(root); }catch(_){}
+    try{ selectMenuSweep(); selectFaceDress(root); }catch(_){ globalThis.hatiQuiet?.('core:renderAuth (4)', _);}
   } else if(mode==='login'){
     root.innerHTML = shell(`
       <h1 style="${H1};margin-bottom:18px;">${i18t('co_sign_in_to',{org:getOrg()?.name||i18t('co_your_workspace')})}</h1>
@@ -2532,7 +2532,7 @@ function renderAuth(mode){
       ${REMOTE?'':`<button id="li-reset" style="${LINKBTN}">${i18t('co_reset_workspace')}</button>`}`,
       { say:window.esc(i18t('co_li_say')), foot:window.esc(i18t('co_li_private',{org:getOrg()?.name||i18t('co_your_workspace')})) });
     document.getElementById('li-go').addEventListener('click',doLogin);
-    root.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();}));
+    root.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')Promise.resolve(doLogin()).catch(err => globalThis.hatiQuiet?.('core:renderAuth (5)', err));}));
     document.getElementById('li-forgot')?.addEventListener('click',()=>renderAuth('forgot'));
     document.getElementById('li-reset')?.addEventListener('click',async()=>{
       if(await confirmDialog({get title(){ return i18t('co_reset_workspace_q'); }, get message(){ return i18t('co_erase_msg'); }, get confirmLabel(){ return i18t('co_erase_everything'); }, danger:true})){
@@ -2628,7 +2628,7 @@ let _liTicket=null;
    open before anyone signs in (GET /api/status) and to the other side's links (GET /api/shares/:token) */
 /* on for everyone, no switch (owner, 16 Nov 2026): the sign-in page and every page the other side opens */
 function outsideLookOn(){ return true; }
-function outsideLookApply(){ try{ document.documentElement.classList.toggle('lg-out', outsideLookOn()); }catch(_){ /* no page yet */ } }
+function outsideLookApply(){ try{ document.documentElement.classList.toggle('lg-out', outsideLookOn()); }catch(_){ globalThis.hatiQuiet?.('core:outsideLookApply', _); /* no page yet */ } }
 let _liTempPass='';
 async function doLogin(){
   if(_loginBusy) return;
@@ -2650,7 +2650,7 @@ async function doLogin(){
       const r=await api('login','POST',{ email, password:pass });
       // two-step sign-in (WO-6): a correct password earned a ticket, not a
       // session — the code turns it into one
-      if(r&&r.twoStep&&document.getElementById('li-code-f')){ _liTicket=r.ticket; const f=document.getElementById('li-code-f'); f.hidden=false; const ci=document.getElementById('li-code'); if(ci) try{ ci.focus(); }catch(_){} return; }
+      if(r&&r.twoStep&&document.getElementById('li-code-f')){ _liTicket=r.ticket; const f=document.getElementById('li-code-f'); f.hidden=false; const ci=document.getElementById('li-code'); if(ci) try{ ci.focus(); }catch(_){ globalThis.hatiQuiet?.('core:doLogin', _);} return; }
       if(r&&r.twoStep) return doLoginTotp(r.ticket, err);
       /* THE PASSWORD JUST TYPED, HELD FOR ONE SCREEN (beta test, 2 Dec 2026: a first-day user was asked for the
          temporary password again straight after signing in with it): in memory only, read once by the choose-your-
@@ -2690,8 +2690,8 @@ async function doLoginTotp(ticket, err){
 }
 function logout(){
   /* LIVE NOTES B: the tab's one notes stream closes on sign-out */
-  if(typeof window.liveNotesStop==='function'){ try{ window.liveNotesStop(); }catch(_){ } }
-  if(REMOTE){ api('logout','POST').catch(()=>{}).finally(()=>location.reload()); return; }
+  if(typeof window.liveNotesStop==='function'){ try{ window.liveNotesStop(); }catch(_){ globalThis.hatiQuiet?.('core:logout (1)', _); } }
+  if(REMOTE){ api('logout','POST').catch((err)=>{ globalThis.hatiQuiet?.('core:logout (2)', err);}).finally(()=>location.reload()); return; }
   localStorage.removeItem(LS.session); location.reload();
 }
 
@@ -2756,7 +2756,7 @@ function renderTwoStepRequired(){
   const card=inner=>`<div style="min-height:100vh;display:grid;place-items:center;background:var(--color-bg);padding:0 var(--s-4);">
       <div id="tsr-card" style="background:var(--color-surface);border:1px solid var(--color-divider);box-shadow:var(--shadow-lg);border-radius:var(--radius);padding:30px;max-width:27rem;width:100%;">${inner}
         <p style="text-align:center;margin:var(--s-4) 0 0"><button type="button" class="ui-link" id="tsr-out">${esc(i18t('tsr_sign_out'))}</button></p></div></div>`;
-  const wireOut=()=>document.getElementById('tsr-out')?.addEventListener('click',()=>{ try{ logout(); }catch(_){ location.reload(); } });
+  const wireOut=()=>document.getElementById('tsr-out')?.addEventListener('click',()=>{ try{ logout(); }catch(_){ globalThis.hatiQuiet?.('core:wireOut', _); location.reload(); } });
   const head=`<h1 style="font-family:var(--font-heading);font-weight:var(--w-strong);font-size:20px;color:var(--color-text);margin:0 0 6px;">${esc(i18t('tsr_title'))}</h1>
         <p style="font-size:var(--t-body);color:var(--color-neutral-700);margin:0 0 var(--s-4);line-height:1.55;">${esc(i18t(me.role==='admin'?'tsr_why_admin':'tsr_why_all'))}</p>`;
   authRoot.innerHTML=card(`${head}<button id="tsr-start" class="ui-btn ui-btn-lg ui-btn-primary" style="width:100%">${esc(i18t('tsr_start'))}</button>
@@ -2773,7 +2773,7 @@ function renderTwoStepRequired(){
         <button id="tsr-confirm" class="ui-btn ui-btn-lg ui-btn-primary" style="width:100%">${esc(i18t('ts_confirm'))}</button>
         <p id="tsr-err" class="hidden" style="text-align:center;font-size:var(--t-meta);color:var(--st-ruby-dot);margin-top:var(--s-3);"></p>`);
     wireOut();
-    const code=document.getElementById('tsr-code'); try{ code.focus(); }catch(_){}
+    const code=document.getElementById('tsr-code'); try{ code.focus(); }catch(_){ globalThis.hatiQuiet?.('core:renderTwoStepRequired (1)', _);}
     const confirm=async()=>{
       const b=document.getElementById('tsr-confirm'); if(b.disabled) return; b.disabled=true;
       let r=null; try{ r=await api('me/totp/verify','POST',{ code:String(code.value||'').trim() }); }
@@ -2788,7 +2788,7 @@ function renderTwoStepRequired(){
       document.getElementById('tsr-done').addEventListener('click',()=>{ toast(i18t('ts_on_done'),'ok'); startApp(); });
     };
     document.getElementById('tsr-confirm').addEventListener('click',confirm);
-    code.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); confirm(); } });
+    code.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); Promise.resolve(confirm()).catch(err => globalThis.hatiQuiet?.('core:renderTwoStepRequired (2)', err)); } });
   });
 }
 function startApp(){
@@ -2817,7 +2817,7 @@ function startApp(){
   window.renderNewMenu&&renderNewMenu();
   window.applyPanelLayout&&applyPanelLayout();
   // the company design loads async; if the first paint was a contract, repaint it dressed
-  refreshOrgBranding().then(()=>{ if(window.ORG_BRANDING&&state.view==='workspace'&&window.renderWorkspace) renderWorkspace(); });
+  refreshOrgBranding().then(()=>{ if(window.ORG_BRANDING&&state.view==='workspace'&&window.renderWorkspace) renderWorkspace(); }).catch(err => globalThis.hatiQuiet?.('core:startApp (1)', err));
   // resume where the user left off
   window.hydrateAdvice&&hydrateAdvice();   // Advice Desk queue (static mode; server mode loads async below)
   window.jamboLessonsLoad&&jamboLessonsLoad();   // the phrases an admin taught Jambo (round 8): they move like a page's name
@@ -2832,7 +2832,7 @@ function startApp(){
      in"; REVERSES the Counter of 17 Oct): signed in just now, the page is Home's Board face, whose head greets you
      (hbBoardHeadHtml). A refresh still keeps the page it was on. The Counter stays a place you can name. */
   const _landBoard=!!(window._cnSignedIn && window.deskShellOn && deskShellOn());
-  if(_landBoard){ state.view='dashboard'; try{ if(typeof window.hbS==='function'){ hbS().face='board'; if(typeof window.hbSave==='function') hbSave(); } }catch(_){} }
+  if(_landBoard){ state.view='dashboard'; try{ if(typeof window.hbS==='function'){ hbS().face='board'; if(typeof window.hbSave==='function') hbSave(); } }catch(_){ globalThis.hatiQuiet?.('core:startApp (2)', _);} }
   window._cnSignedIn=false;
   /* landing on the Board is a fresh arrival: the last sitting's tab or scroll is not put back over it */
   const _place=(!_landBoard&&window.placeResume)?placeResume():null;
@@ -2840,16 +2840,16 @@ function startApp(){
   if(_place&&window.placeScrollBack) placeScrollBack(_place);
   /* MY OWN EVENTS AND NOTES (10 Oct 2026): loaded once, so the rail's count
      and the bell know what is due before either page is opened. */
-  if(window.mineLoad) mineLoad(true).then(()=>{ if(window.paintMyNotesCount) paintMyNotesCount(); });
+  if(window.mineLoad) mineLoad(true).then(()=>{ if(window.paintMyNotesCount) paintMyNotesCount(); }).catch(err => globalThis.hatiQuiet?.('core:startApp (3)', err));
   /* JAMBO'S WATCHES (21 Oct 2026): what fired reaches the bell and Needs you from the start */
   if(window.watchLoad) watchLoad(true);
   /* THE NOTEBOOK (24 Nov 2026): what is due a check reaches the bell from the start */
   if(window.nbLoadForAlerts&&API_MODE()) nbLoadForAlerts();
-  if(API_MODE()){ refreshStats(); refreshShareOverview(); refreshWaitingQuestions(); pollPendingResponses(); refreshAiUsage(); sealCatchUpPage();
+  if(API_MODE()){ Promise.resolve(refreshStats()).catch(err => globalThis.hatiQuiet?.('core:startApp (4)', err)); Promise.resolve(refreshShareOverview()).catch(err => globalThis.hatiQuiet?.('core:startApp (5)', err)); Promise.resolve(refreshWaitingQuestions()).catch(err => globalThis.hatiQuiet?.('core:startApp (6)', err)); pollPendingResponses(); refreshAiUsage(); sealCatchUpPage();
     /* asks to an admin, and their answers, reach the bell from the start */
-    if(window.stAsksLoad){ _asksAt=Date.now(); try{ stAsksLoad(); }catch(_){} }
+    if(window.stAsksLoad){ _asksAt=Date.now(); try{ Promise.resolve(stAsksLoad()).catch(err => globalThis.hatiQuiet?.('core:startApp (7)', err)); }catch(_){ globalThis.hatiQuiet?.('core:startApp (8)', _);} }
     /* findings on the map sent to this reader, and replies to their questions (Explorer stage 4) */
-    if(window.igFindingsLoad) try{ igFindingsLoad(); }catch(_){}
+    if(window.igFindingsLoad) try{ Promise.resolve(igFindingsLoad()).catch(err => globalThis.hatiQuiet?.('core:startApp (9)', err)); }catch(_){ globalThis.hatiQuiet?.('core:startApp (10)', _);}
     /* Discover's reads and answers, fetched quietly once the app is idle, so the page is ready when opened (owner, 20 Nov 2026) */
     if(window.dsnWarm) try{ dsnWarm(); }catch(_){}
     schedulePolling();
@@ -2857,18 +2857,18 @@ function startApp(){
     if(!window._pollFocusBound){
       window._pollFocusBound=true;
       window.addEventListener('focus',()=>pollNow('focus'));
-      document.addEventListener('visibilitychange',()=>{ if(!document.hidden) pollNow('visible'); });
+      document.addEventListener('visibilitychange',()=>{ if(!document.hidden) Promise.resolve(pollNow('visible')).catch(err => globalThis.hatiQuiet?.('core:startApp (11)', err)); });
     }
     /* Armed ONCE for the life of the page — a second start (a double press on
        Sign in, or signing in again after signing out) used to add a second
        set of these three and every one of them ran twice from then on. */
     if(!window._refreshTimersArmed){ window._refreshTimersArmed=true;
       setInterval(refreshShareOverview,60000); setInterval(refreshWaitingQuestions,60000); setInterval(refreshAiUsage,30000); }
-    window.loadAdviceRequests&&loadAdviceRequests().then(()=>{ updateSidebarCounts(); if(state.view==='advice') renderAdviceDesk(); }).catch(()=>{});
+    window.loadAdviceRequests&&loadAdviceRequests().then(()=>{ updateSidebarCounts(); if(state.view==='advice') renderAdviceDesk(); }).catch((err)=>{ globalThis.hatiQuiet?.('core:startApp (12)', err);});
     window.loadIntake&&loadIntake().then(()=>{ updateSidebarCounts(); if(state.view==='intake') renderIntake();
       /* The book and the queue are both in hand: a draft a lane made while
          nobody was looking is read now, as one made by hand is on arrival. */
-      if(window.intakeLaneArrivals) intakeLaneArrivals().catch(()=>{}); }).catch(()=>{});
+      if(window.intakeLaneArrivals) intakeLaneArrivals().catch((err)=>{ globalThis.hatiQuiet?.('core:startApp (13)', err);}); }).catch((err)=>{ globalThis.hatiQuiet?.('core:startApp (14)', err);});
     /* AND THE INTAKE LANES RUN ON THEIR OWN BEAT (21 Sep 2026): they used to
        fire only when somebody opened the Requests page, so a request a rule
        would have cleared in seconds waited for a human to look. */
@@ -2881,10 +2881,10 @@ function startApp(){
     try{
       const org=getOrg(), local=(typeof lsGet==='function'&&lsGet(JX_LS))||null;
       if(isAdmin()&&org&&!org.jurisdiction&&local&&window.JURISDICTIONS&&JURISDICTIONS[local]&&local!==JX_DEFAULT)
-        api('org/jurisdiction','PUT',{ jurisdiction:local }).then(()=>{ org.jurisdiction=local; }).catch(()=>{});
-    }catch(_){}
+        api('org/jurisdiction','PUT',{ jurisdiction:local }).then(()=>{ org.jurisdiction=local; }).catch((err)=>{ globalThis.hatiQuiet?.('core:startApp (15)', err);});
+    }catch(_){ globalThis.hatiQuiet?.('core:startApp (16)', _);}
   }
-  repairMigratedSignatories();
+  Promise.resolve(repairMigratedSignatories()).catch(err => globalThis.hatiQuiet?.('core:startApp (17)', err));
   openFromHash();
 }
 
@@ -2919,7 +2919,7 @@ function openFromHash(){
   /* ASK AN ADMIN's email links here (16 Oct 2026): #settings opens Settings,
      on Company for an admin — nothing secret rides the link */
   if(String(location.hash||'')==='#settings'){
-    try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){ location.hash=''; }
+    try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){ globalThis.hatiQuiet?.('core:openFromHash (1)', _); location.hash=''; }
     if(typeof window.openSettingsAt==='function' && typeof isAdmin==='function' && isAdmin()) openSettingsAt('company'); else setView('team');
     return true;
   }
@@ -2931,27 +2931,27 @@ function openFromHash(){
      signed in, and the request opens on the Requests page — only for who may see it (the server's list) */
   const rq=String(location.hash||'').match(/^#request=([A-Za-z0-9-]{1,40})$/);
   if(rq){
-    try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){ location.hash=''; }
-    if(typeof window.intakeLinkGo==='function') intakeLinkGo(decodeURIComponent(rq[1]));
+    try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){ globalThis.hatiQuiet?.('core:openFromHash (2)', _); location.hash=''; }
+    if(typeof window.intakeLinkGo==='function') Promise.resolve(intakeLinkGo(decodeURIComponent(rq[1]))).catch(err => globalThis.hatiQuiet?.('core:openFromHash (3)', err));
     return true;
   }
   const hm=String(location.hash||'').match(/^#home&go=([a-z]+)&card=([a-z]+(?:\.mine)?)$/i);
   if(hm){
     const g=HASH_GO[String(hm[1]).toLowerCase()]||null;
-    try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){ location.hash=''; }
+    try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){ globalThis.hatiQuiet?.('core:openFromHash (4)', _); location.hash=''; }
     if(!g||!g.home) return false;
     let opened=false;
-    if(typeof window.hbOpenFromLink==='function'){ try{ opened=hbOpenFromLink(hm[2]); }catch(_){} }
+    if(typeof window.hbOpenFromLink==='function'){ try{ opened=hbOpenFromLink(hm[2]); }catch(_){ globalThis.hatiQuiet?.('core:openFromHash (5)', _);} }
     setView('dashboard');
     /* to the chart, as the shelf's own Open does */
-    if(opened&&typeof window.hbPaintBoard==='function'){ try{ hbPaintBoard({ jump:'focus' }); }catch(_){} }
+    if(opened&&typeof window.hbPaintBoard==='function'){ try{ hbPaintBoard({ jump:'focus' }); }catch(_){ globalThis.hatiQuiet?.('core:openFromHash (6)', _);} }
     return true;
   }
   const m=String(location.hash||'').match(/^#contract=([^&]+)(?:&tab=([a-z]+))?(?:&go=([a-z]+))?$/i);
   if(!m) return false;
   const id=decodeURIComponent(m[1]), tab=String(m[2]||'').toLowerCase();
   const go=HASH_GO[String(m[3]||'').toLowerCase()]||null;
-  try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){ location.hash=''; }
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){ globalThis.hatiQuiet?.('core:openFromHash (7)', _); location.hash=''; }
   /* A link may carry the working reference or the contract number the file
      took when it was filed; both open the one file (26 Sep 2026). */
   const c=(state.contracts||[]).find(x=>x&&(x.id===id||(x.contractNo&&x.contractNo===id)));
@@ -2984,7 +2984,7 @@ function openFromHash(){
      contract's strip on the Board, and 'terms' or 'stands' turn it to its
      Overview or Where we are (roomGoTab asks roomRetiredLand). */
   if(!home && tab && window.roomGoTab && ['terms','stands','docs','sign','history','redline'].includes(tab)){
-    try{ roomGoTab(c, tab); }catch(_){}
+    try{ roomGoTab(c, tab); }catch(_){ globalThis.hatiQuiet?.('core:openFromHash (8)', _);}
   }
   /* AFTER THE ROOM HAS PAINTED, and asked of the screen rather than assumed:
      a reader whose decision is already made, or who is not the approver, has
@@ -2992,7 +2992,7 @@ function openFromHash(){
      Signing tab's own cards are built by two other modules and a reader who
      never gets one must not leave a timer running for ever. */
   if(go){
-    if(!home && go.tab && window.roomGoTab && go.tab!==tab){ try{ roomGoTab(c, go.tab); }catch(_){} }
+    if(!home && go.tab && window.roomGoTab && go.tab!==tab){ try{ roomGoTab(c, go.tab); }catch(_){ globalThis.hatiQuiet?.('core:openFromHash (9)', _);} }
     /* A LANDING IS SEEN, NOT ANNOUNCED — and since LAND ON IT (owner, 18 Oct
        2026) it is the house's one lander: the card brought into view, lit the
        one way every arrival is, until the reader's next press. No band;
@@ -3020,9 +3020,9 @@ async function repairMigratedSignatories(){
       c.signatory=null;
       logAudit(c,'Corrected',`Removed "${was}" as recorded signatory — this contract was executed outside HaTi and no signature was taken here`);
       persist(c);
-    }catch(e){ /* leave it for the next load; the panel already reads honestly */ }
+    }catch(e){ globalThis.hatiQuiet?.('core:repairMigratedSignatories (1)', e); /* leave it for the next load; the panel already reads honestly */ }
   }
-  try{ await flushSaves(); }catch(e){}
+  try{ await flushSaves(); }catch(e){ globalThis.hatiQuiet?.('core:repairMigratedSignatories (2)', e);}
   if(state.view==='workspace' && window.renderWorkspace) renderWorkspace();
 }
 function renderSideUser(){
@@ -3109,7 +3109,7 @@ async function refreshAiUsage(){
       if(sub) sub.textContent=reqLine;   // the cap is already the figure's denominator
     }
     box.style.display='flex';
-  }catch(e){ box.style.display='none'; }
+  }catch(e){ globalThis.hatiQuiet?.('core:refreshAiUsage', e); box.style.display='none'; }
 }
 // folders/quick-create moved into the Register + New-contract menu; no rail list.
 function renderSideFolders(){ /* rail has no folder list in the light-theme redesign */ }
@@ -3253,17 +3253,17 @@ function renderNegotiationSection(c){
         toast(i18t('co_round_on_standing_link',{who}),'ok');
       } else if(out.channel==='whatsapp' && out.recipient.phone){
         // the same route the first share uses — nothing sends WhatsApp for us
-        try{ window.open(waShareLink(out.recipient.phone, shareMessageText(c, out.link, '', null)),'_blank'); }catch(_){}
+        try{ window.open(waShareLink(out.recipient.phone, shareMessageText(c, out.link, '', null)),'_blank'); }catch(_){ globalThis.hatiQuiet?.('core:renderNegotiationSection (1)', _);}
         toast(i18t('co_reshare_whatsapp',{who}),'ok');
       } else {
         reshareNotSentModal(c, out, who);
       }
-      renderAuditSection(c); renderSharesSection(c); refreshShareOverview();
+      renderAuditSection(c); Promise.resolve(renderSharesSection(c)).catch(err => globalThis.hatiQuiet?.('core:renderNegotiationSection (2)', err)); Promise.resolve(refreshShareOverview()).catch(err => globalThis.hatiQuiet?.('core:renderNegotiationSection (3)', err));
     }catch(err){
       // nobody on record to send to — fall back to the full dialog rather than
       // leaving a pressed button that did nothing
       toast(err.message,'err');
-      try{ openShareModal(c); }catch(_){}
+      try{ Promise.resolve(openShareModal(c)).catch(err => globalThis.hatiQuiet?.('core:renderNegotiationSection (4)', err)); }catch(_){ globalThis.hatiQuiet?.('core:renderNegotiationSection (5)', _);}
     }
     btn.disabled=false; btn.innerHTML=restore;
   });
@@ -3561,7 +3561,7 @@ function dragDialog(panel, opts = {}){
     panel.style.touchAction = 'none';
     panel.style.userSelect = 'none';
     e.preventDefault();
-    try { panel.setPointerCapture(e.pointerId); } catch (_){}
+    try { panel.setPointerCapture(e.pointerId); } catch (_){ globalThis.hatiQuiet?.('core:down', _);}
     /* ON DOCUMENT, NOT ON THE PANEL: the pointer routinely leaves a small window
        during a fast drag, and where capture is unavailable the panel would stop
        hearing about it half way across the screen. */
@@ -3579,7 +3579,7 @@ function dragDialog(panel, opts = {}){
   const up = () => {
     if (!on) return;
     on = false;
-    try { if (pid != null) panel.releasePointerCapture(pid); } catch (_){}
+    try { if (pid != null) panel.releasePointerCapture(pid); } catch (_){ globalThis.hatiQuiet?.('core:up', _);}
     pid = null;
     panel.style.touchAction = '';
     panel.style.userSelect = '';
@@ -3775,7 +3775,7 @@ function selectMenuOpen(sel){
     }
   });
   const lit = box.querySelector('.hati-selmenu-row.on');
-  if (lit && lit.scrollIntoView) { try{ lit.scrollIntoView({ block: 'nearest' }); }catch(_){} }
+  if (lit && lit.scrollIntoView) { try{ lit.scrollIntoView({ block: 'nearest' }); }catch(_){ globalThis.hatiQuiet?.('core:selectMenuOpen', _);} }
   return true;
 }
 /* ONE LISTENER FOR THE WHOLE DOCUMENT, armed once: closing is a question about
@@ -3933,7 +3933,7 @@ function fieldFocus(el, opts){
   if (el.tagName === 'SELECT' && _lastPress !== 'mouse' && _lastPress !== 'key') return false;
   const o = Object.assign({}, opts || {});
   if (_lastPress !== 'key' && !FOCUS_TYPED.test(el.tagName) && !el.isContentEditable && o.focusVisible == null) o.focusVisible = false;
-  try { el.focus(o); } catch (_) { try { el.focus(); } catch (__) { return false; } }
+  try { el.focus(o); } catch (_) { globalThis.hatiQuiet?.('core:fieldFocus (1)', _); try { el.focus(); } catch (__) { globalThis.hatiQuiet?.('core:fieldFocus (2)', __); return false; } }
   return true;
 }
 function selectMenuSweep(root){
@@ -3942,11 +3942,11 @@ function selectMenuSweep(root){
   selectMenuWire(host, SELECT_MENU_SEL);
 }
 function selectMenuStandsDown(){
-  try { if (typeof PORTAL_MODE !== 'undefined' && PORTAL_MODE) return true; } catch (_) {}
+  try { if (typeof PORTAL_MODE !== 'undefined' && PORTAL_MODE) return true; } catch (_) { globalThis.hatiQuiet?.('core:selectMenuStandsDown (1)', _);}
   try {
     const sm = (typeof BP === 'object' && BP && BP.sm) ? BP.sm : 768;
     if (typeof window !== 'undefined' && window.innerWidth < sm) return true;
-  } catch (_) {}
+  } catch (_) { globalThis.hatiQuiet?.('core:selectMenuStandsDown (2)', _);}
   return false;
 }
 const DLG_W = Object.freeze({ s: '400px', m: '520px', l: '640px', xl: '760px' });
@@ -3990,7 +3990,7 @@ function datePickWords(iso){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(String(iso||''))) return '';
   const d=new Date(iso+'T00:00:00'); if(isNaN(d)) return '';
   try{ return d.toLocaleDateString((typeof langLocale==='function')?langLocale():'en-GB',{ day:'numeric', month:'short', year:'numeric' }); }
-  catch(_){ return iso; }
+  catch(_){ globalThis.hatiQuiet?.('core:datePickWords', _); return iso; }
 }
 const _dpValue=(typeof HTMLInputElement!=='undefined')?Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value'):null;
 function datePickDress(root){
@@ -4025,7 +4025,7 @@ function datePickDress(root){
        lands on the face the reader can see. */
     inp.focus=()=>face.focus();
     inp.addEventListener('input',paint); inp.addEventListener('change',paint);
-    try{ new MutationObserver(paint).observe(inp,{ attributes:true, attributeFilter:['disabled'] }); }catch(_){}
+    try{ new MutationObserver(paint).observe(inp,{ attributes:true, attributeFilter:['disabled'] }); }catch(_){ globalThis.hatiQuiet?.('core:datePickDress', _);}
     /* Out of sight IN ITS OWN INLINE STYLE: the box was built with the
        field's inline clothes (width, height), which no sheet rule outranks. */
     inp.classList.add('dp-native'); inp.tabIndex=-1; inp.setAttribute('aria-hidden','true');
@@ -4045,7 +4045,7 @@ let _dpPop=null;
 function datePickClose(back){
   if(!_dpPop) return;
   const p=_dpPop; _dpPop=null;
-  try{ p._off&&p._off(); }catch(_){}
+  try{ p._off&&p._off(); }catch(_){ globalThis.hatiQuiet?.('core:datePickClose', _);}
   p.remove();
   if(back && p._face && p._face.isConnected) p._face.focus();
 }
@@ -4123,8 +4123,8 @@ function datePickOpen(inp,face){
 }
 /* ONE CALL DRESSES A POP-UP: its closed dropdowns and its dates. */
 function popupControlsDress(root){
-  try{ selectFaceDress(root); }catch(_){}
-  try{ datePickDress(root); }catch(_){}
+  try{ selectFaceDress(root); }catch(_){ globalThis.hatiQuiet?.('core:popupControlsDress (1)', _);}
+  try{ datePickDress(root); }catch(_){ globalThis.hatiQuiet?.('core:popupControlsDress (2)', _);}
 }
   /* The coloured strip on top of every dialog (21 Sep 2026) went with the
      SAP dialog frame (10 Oct 2026): the drawings carry none. */
@@ -4251,7 +4251,7 @@ function openModal(html, opts={}){
      A first open, and a page-sized dialog, behave exactly as before. */
   const kept=replacing ? modalKeptOf(root) : null;
   const opener=stacked ? openerNow : ((replacing && _modalOpener) || document.activeElement);
-  if(_modalRelease){ try{ _modalRelease(); }catch(e){} _modalRelease=null; }
+  if(_modalRelease){ try{ _modalRelease(); }catch(e){ globalThis.hatiQuiet?.('core:openModal', e);} _modalRelease=null; }
   /* WHAT A CLOSE MUST ALSO PUT AWAY (opts.onClose; the send screen's face of
      Jambo's panel, round 11's gaps): a dialog replaced by another is closed
      too, so its own put-away runs first */
@@ -4349,7 +4349,7 @@ let _modalGuard=null;
 /* answers false when the guard kept the dialog up, true once it is closed */
 async function closeModalGuarded(){
   const g=_modalGuard;
-  if(g){ let ok=true; try{ ok=await g(); }catch(_){ ok=true; }
+  if(g){ let ok=true; try{ ok=await g(); }catch(_){ globalThis.hatiQuiet?.('core:closeModalGuarded', _); ok=true; }
     if(ok===false) return false; }
   _modalLastBack=!!closeModal();
   return true;
@@ -4365,14 +4365,14 @@ function closeModalFirst(){
   const g=_modalGuard;
   /* a move puts away the page under a pop-up too (layers): each layer through its own guard */
   if(!g){ return closeModal() ? closeModalFirst() : true; }
-  let r; try{ r=g(); }catch(_){ r=true; }
+  let r; try{ r=g(); }catch(_){ globalThis.hatiQuiet?.('core:closeModalFirst', _); r=true; }
   if(r===false) return false;
   if(!r || typeof r.then!=='function'){ return closeModal() ? closeModalFirst() : true; }
   const end=ok=>{ if(ok===false) return false; if(panel && !panel.isConnected) return true; if(_modalGuard!==g) return true; return closeModal() ? closeModalFirst() : true; };
   return Promise.resolve(r).then(end, ()=>end(true));
 }
 
-function modalOnCloseRun(){ const f=_modalOnClose; _modalOnClose=null; if(f){ try{ f(); }catch(_){} } }
+function modalOnCloseRun(){ const f=_modalOnClose; _modalOnClose=null; if(f){ try{ f(); }catch(_){ globalThis.hatiQuiet?.('core:modalOnCloseRun', _);} } }
 /* ---- A DIALOG'S BUTTONS STAY IN VIEW WHILE ITS BODY SCROLLS (the Compact
    ladder, 26 Sep 2026 — rule 8 of the button review: "always in view while the
    body scrolls") ----
@@ -4511,7 +4511,7 @@ function dlgPinFoot(panel){
        picture. Idempotent — a Cancel already last is left where it is, so the
        observer's own mutation settles at once. */
     popupControlsDress(panel);
-    try{ dlgSapFrame(panel); }catch(_){}
+    try{ dlgSapFrame(panel); }catch(_){ globalThis.hatiQuiet?.('core:paint', _);}
     panel.querySelectorAll('[data-dlg-cancel]').forEach(b=>{
       const row=b.parentElement; if(!row) return;
       if(row.lastElementChild!==b) row.appendChild(b);
@@ -4545,7 +4545,7 @@ function modalScreenKey(panel){
 function modalKeptOf(root){
   const panel=root&&root.querySelector('[role="dialog"]'); if(!panel) return null;
   const tops=[];
-  try{ panel.querySelectorAll('[id]').forEach(el=>{ if(el.scrollTop) tops.push([el.id, el.scrollTop]); }); }catch(_){}
+  try{ panel.querySelectorAll('[id]').forEach(el=>{ if(el.scrollTop) tops.push([el.id, el.scrollTop]); }); }catch(_){ globalThis.hatiQuiet?.('core:modalKeptOf', _);}
   return { key:modalScreenKey(panel), top:panel.scrollTop||0, tops };
 }
 function modalKeptPut(panel, kept){
@@ -4553,7 +4553,7 @@ function modalKeptPut(panel, kept){
      no id on its first part cannot be told from another, so it is treated as another (any doubt = from the top) */
   if(!panel||!kept||kept.key==='|'||modalScreenKey(panel)!==kept.key) return false;
   try{ if(kept.top) panel.scrollTop=kept.top;
-    for(const [id,top] of kept.tops){ const el=document.getElementById(id); if(el&&panel.contains(el)) el.scrollTop=top; } }catch(_){}
+    for(const [id,top] of kept.tops){ const el=document.getElementById(id); if(el&&panel.contains(el)) el.scrollTop=top; } }catch(_){ globalThis.hatiQuiet?.('core:modalKeptPut', _);}
   return true;
 }
 function closeModal(){
@@ -4590,7 +4590,7 @@ function modalParkPage(root){
   const node=root && root.firstElementChild;
   const panel=node && node.querySelector('.modal-in[role="dialog"]');
   if(!panel || !panel.hasAttribute('data-dlg-page')) return false;
-  if(_modalRelease){ try{ _modalRelease(); }catch(_){} _modalRelease=null; }
+  if(_modalRelease){ try{ _modalRelease(); }catch(_){ globalThis.hatiQuiet?.('core:modalParkPage', _);} _modalRelease=null; }
   _modalLayers.push({ node, panel, guard:_modalGuard, drag:_modalDrag, pin:_modalPin, onClose:_modalOnClose, opener:_modalOpener, esc:_rootEsc });
   if(_rootEsc){ document.removeEventListener('keydown',_rootEsc); _rootEsc=null; }
   _modalGuard=null; _modalDrag=null; _modalPin=null; _modalOnClose=null; _modalOpener=null;
@@ -4609,7 +4609,7 @@ function modalUnparkPage(){
   if(L.panel && L.panel.isConnected && typeof trapFocus==='function') _modalRelease=trapFocus(L.panel,{ opener:L.opener });
   if(L.esc) rootEscSet(L.esc);
   /* the page is told it stands again, so it redraws what the pop-up may have changed (Key terms: pdKtMidRepaint) */
-  try{ document.dispatchEvent(new CustomEvent('hati:layer-back',{ detail:{ panel:L.panel } })); }catch(_){}
+  try{ document.dispatchEvent(new CustomEvent('hati:layer-back',{ detail:{ panel:L.panel } })); }catch(_){ globalThis.hatiQuiet?.('core:modalUnparkPage', _);}
   return true;
 }
 /* every layer put away at once, asking nothing (a clean slate for code that means it: sign-out, a test's fresh start);
@@ -4658,7 +4658,7 @@ function openSidePanel(html, opts={}){
   document.getElementById('side-panel-x').addEventListener('click',closeModal);
   /* The contract it was opened beside, so a navigation to another contract can
      take it down (see setView, 26 Sep 2026). */
-  try{ const sp=document.getElementById('side-panel'); if(sp && state.activeId!=null) sp.dataset.cid=String(state.activeId); }catch(_){}
+  try{ const sp=document.getElementById('side-panel'); if(sp && state.activeId!=null) sp.dataset.cid=String(state.activeId); }catch(_){ globalThis.hatiQuiet?.('core:openSidePanel', _);}
   rootEscSet(function(e){
     if(e.key!=='Escape') return;
     /* A question on top of the panel owns this Escape (see confirmDialog). */
@@ -4741,8 +4741,8 @@ function confirmDialog(opts={}){
     const undrag = (typeof dragDialog==='function')
       ? dragDialog(ov.querySelector('[role="alertdialog"]')) : null;
     const done=val=>{
-      if(release){ try{ release(); }catch(_){} }
-      if(undrag){ try{ undrag(); }catch(_){} }
+      if(release){ try{ release(); }catch(_){ globalThis.hatiQuiet?.('core:done (1)', _);} }
+      if(undrag){ try{ undrag(); }catch(_){ globalThis.hatiQuiet?.('core:done (2)', _);} }
       ov.remove(); document.removeEventListener('keydown',onKey); resolve(val); };
     ov._settle=done;
     /* ENTER DOES NOT CONFIRM FROM HERE (fixed 25 Aug 2026, by the UI audit).
@@ -4831,8 +4831,8 @@ function promptDialog(opts={}){
     const undrag = (typeof dragDialog==='function')
       ? dragDialog(ov.querySelector('[role="dialog"]')) : null;
     const done=val=>{
-      if(release){ try{ release(); }catch(_){} }
-      if(undrag){ try{ undrag(); }catch(_){} }
+      if(release){ try{ release(); }catch(_){ globalThis.hatiQuiet?.('core:done (3)', _);} }
+      if(undrag){ try{ undrag(); }catch(_){ globalThis.hatiQuiet?.('core:done (4)', _);} }
       ov.remove(); document.removeEventListener('keydown',onKey,true); resolve(val); };
     ov._settle=done;
     function onKey(e){
@@ -4848,7 +4848,7 @@ function promptDialog(opts={}){
     ov.addEventListener('click',e=>{ if(e.target===ov||e.target===ov.firstElementChild) done(null); });
     /* A DAY IS CHOSEN, NOT TYPED (opts.date — Requests' Promise a day, round
        20): HaTi's own calendar dresses it, as every date box */
-    if(opts.date && typeof datePickDress==='function'){ try{ datePickDress(ov); }catch(_){} }
+    if(opts.date && typeof datePickDress==='function'){ try{ datePickDress(ov); }catch(_){ globalThis.hatiQuiet?.('core:promptDialog', _);} }
     input.focus(); if (input.select && !opts.multiline && !opts.date) input.select();
   });
 }
@@ -5009,7 +5009,7 @@ async function verifySeal(c){
     const e=c.execution; let url=e.dataUrl||null;
     if(!url && e.fileId && API_MODE()){
       try{ const r=await api('files/'+encodeURIComponent(e.fileId)); url=r&&(r.dataUrl||r.data)||null; }
-      catch(_){ toast(i18t('co_seal_copy_unread'),'err'); return; }
+      catch(_){ globalThis.hatiQuiet?.('core:verifySeal (1)', _); toast(i18t('co_seal_copy_unread'),'err'); return; }
     }
     if(!url){ toast(i18t('co_seal_copy_unread'),'err'); return; }
     const ph=await sha256(url);
@@ -5026,7 +5026,7 @@ async function verifySeal(c){
     let url=f.dataUrl||null;
     if(!url && f.fileId && API_MODE()){
       try{ const r=await api('files/'+encodeURIComponent(f.fileId)); url=r&&(r.dataUrl||r.data)||null; }
-      catch(_){ toast(i18t('co_seal_copy_unread'),'err'); return; }
+      catch(_){ globalThis.hatiQuiet?.('core:verifySeal (2)', _); toast(i18t('co_seal_copy_unread'),'err'); return; }
     }
     if(!url){ toast(i18t('co_seal_copy_unread'),'err'); return; }
     if(await sha256(url)!==f.sha256){ toast(i18t('co_seal_mismatch_copy'),'err'); return; }
@@ -5185,7 +5185,7 @@ function downloadEvidence(c){
       if(typeof window.aiTracePack!=='function') return null;
       const p=aiTracePack(c);
       return (p&&(p.proposals||p.readings))?p:null;
-    }catch(_){ return null; } })(),
+    }catch(_){ globalThis.hatiQuiet?.('core:downloadEvidence', _); return null; } })(),
     auditTrail:c.audit||[],
   },null,2));
   logAudit(c,'Exported','Evidence pack downloaded'); persist(c); renderAuditSection(c);
@@ -5212,7 +5212,7 @@ function contractPlaceholders(c){
     const d=document.createElement('div');
     d.innerHTML=readOnlyDocHtml(html);
     text=d.innerText||'';
-  }catch(e){
+  }catch(e){ globalThis.hatiQuiet?.('core:contractPlaceholders', e);
     text=(typeof c.redlineText==='string'?c.redlineText:'')||'';
   }
   const hits=String(text).match(PLACEHOLDER_RE)||[];
@@ -5233,10 +5233,10 @@ function contractReadiness(c){
     add('warn','term',i18t('sgx_rd_term'));
   /* WORDING THAT CONTRADICTS ITSELF (user testing, 2 Dec 2026: "Before publishing or sending, check for contradictions,
      duplicate topics, unclear dispute wording"): each finding a line worth knowing, never a block (clashcheck.js) */
-  try{ if(typeof wordingClashesOfContract==='function') wordingClashesOfContract(c).forEach(f=>add('warn','clash',clashSay(f))); }catch(_){ /* nothing read, nothing said */ }
+  try{ if(typeof wordingClashesOfContract==='function') wordingClashesOfContract(c).forEach(f=>add('warn','clash',clashSay(f))); }catch(_){ globalThis.hatiQuiet?.('core:contractReadiness (1)', _); /* nothing read, nothing said */ }
   /* THE PERSON WHO ASKED CONFIRMS FIRST (owner's pick, 2 Dec 2026: "Hold, with send anyway"): a contract drafted for a
      colleague's request holds until they said Looks right (intakeSendHold); the tick lets it through */
-  try{ const h=(typeof intakeSendHold==='function')?intakeSendHold(c):''; if(h) add('block','requester',h); }catch(_){ /* no request, no hold */ }
+  try{ const h=(typeof intakeSendHold==='function')?intakeSendHold(c):''; if(h) add('block','requester',h); }catch(_){ globalThis.hatiQuiet?.('core:contractReadiness (2)', _); /* no request, no hold */ }
   /* ---- AN EMPTY BOX IN OUR OWN PAPER HOLDS, LIKE A [NAME] DOES (Young's go,
      23 Sep 2026) ----
      From the recommendation the owner approved: *"Empty boxes in our own paper: flag them at the first send, using the
@@ -5254,7 +5254,7 @@ function contractReadiness(c){
      the right place. It NAMES them, because "2 fields are empty" is something
      you press through, and "Start date, Material" is something you can judge. */
   let boxes=[];
-  try{ boxes=(typeof window!=='undefined'&&window.contractBoxesOpen)?(contractBoxesOpen(c)||[]):[]; }catch(_){ boxes=[]; }
+  try{ boxes=(typeof window!=='undefined'&&window.contractBoxesOpen)?(contractBoxesOpen(c)||[]):[]; }catch(_){ globalThis.hatiQuiet?.('core:contractReadiness (3)', _); boxes=[]; }
   /* ONE FACT, SAID ONCE: where the empty box IS the start date, the block below
      already names it, and a second line under "also worth knowing" repeating it
      is the same fact printed twice. */
@@ -5286,7 +5286,7 @@ function contractReadiness(c){
      holds like an empty box (the tick to send anyway); optional and still open
      is worth checking, never a hold. Named, like the boxes. */
   let formOpen=[];
-  try{ formOpen=(typeof window!=='undefined'&&window.tplFormOpenFields)?(tplFormOpenFields(c,{ all:true })||[]):[]; }catch(_){ formOpen=[]; }
+  try{ formOpen=(typeof window!=='undefined'&&window.tplFormOpenFields)?(tplFormOpenFields(c,{ all:true })||[]):[]; }catch(_){ globalThis.hatiQuiet?.('core:contractReadiness (4)', _); formOpen=[]; }
   const formNames=list=>{
     const NAMED=3;
     const names=list.slice(0,NAMED).map(f=>String(f.label||f.fieldKey||'').trim()).filter(Boolean);
@@ -5339,7 +5339,7 @@ function contractReadiness(c){
       else add('warn','approval',
         i18t('sgx_ap_waiting',{name:nextRule.name,who:ap.approverLabel||i18t('sgx_an_approver')})+' '+i18t('sgx_rd_ap_hold'));
     }
-  }catch(_){ /* a readiness list that cannot be built is not a reason to block */ }
+  }catch(_){ globalThis.hatiQuiet?.('core:contractReadiness (5)', _); /* a readiness list that cannot be built is not a reason to block */ }
   /* AND THE OTHER GATE, THE EARLIER ONE. Approval above governs SIGNING; this
      governs the redlines going out at all. It is a block rather than a warning
      for the reason the refusal case above is: the workspace has said in its own
@@ -5365,7 +5365,7 @@ function contractReadiness(c){
       const rm=reviewGateMessage(c);
       if(rm) add('block','review',rm);
     }
-  }catch(_){ /* same: an unreadable gate must not take the panel down with it */ }
+  }catch(_){ globalThis.hatiQuiet?.('core:contractReadiness (6)', _); /* same: an unreadable gate must not take the panel down with it */ }
   if(c.status==='Draft') add('warn','status',i18t('sgx_rd_draft'));
   /* ---- A WARNING THAT COULD NEVER FIRE, REMOVED (23 Aug 2026) ----
      It was `if(window.SIGN_ROUTE_ON && !sig.length)`, and SIGN_ROUTE_ON is set
@@ -5390,12 +5390,12 @@ const readinessBlocks = c => contractReadiness(c).filter(x=>x.severity==='block'
 if(typeof document!=='undefined' && document.addEventListener) document.addEventListener('click',e=>{
   const b=e.target&&e.target.closest?e.target.closest('[data-rd-rule]'):null; if(!b) return;
   e.preventDefault();
-  try{ if(typeof closeModal==='function') closeModal(); }catch(_){}
+  try{ if(typeof closeModal==='function') closeModal(); }catch(_){ globalThis.hatiQuiet?.('core:load (1)', _);}
   if(window.openSettingsAt) openSettingsAt('company', b.getAttribute('data-rd-rule'));
 });
 /* ---------- counterparty share links ---------- */
 const b64e = obj => btoa(unescape(encodeURIComponent(JSON.stringify(obj)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const b64d = str => { try{ return JSON.parse(decodeURIComponent(escape(atob(String(str).trim().replace(/-/g,'+').replace(/_/g,'/'))))); }catch(e){ return null; } };
+const b64d = str => { try{ return JSON.parse(decodeURIComponent(escape(atob(String(str).trim().replace(/-/g,'+').replace(/_/g,'/'))))); }catch(e){ globalThis.hatiQuiet?.('core:b64d', e); return null; } };
 
 // Prefilled WhatsApp deep link: opens the sender's own WhatsApp with the
 // message ready to send — no Business API needed, and the recipient sees a
@@ -5584,7 +5584,7 @@ const ADVISE_LINK_DAYS = 14;
 function shareAdviseBlockHtml(c, purposeSel){
   const on = purposeSel === 'advise';
   let cls = [];
-  try{ cls = (typeof adviserClauses === 'function') ? adviserClauses(c) : []; }catch(_){ cls = []; }
+  try{ cls = (typeof adviserClauses === 'function') ? adviserClauses(c) : []; }catch(_){ globalThis.hatiQuiet?.('core:shareAdviseBlockHtml', _); cls = []; }
   const rows = cls.length
     ? cls.map((cl,i)=>(typeof adviserClauseRowHtml==='function')?adviserClauseRowHtml(cl,i):'').join('')
     : `<p style="margin:6px 0 0;font-size:var(--t-label);color:var(--color-neutral-600);line-height:1.5">${
@@ -5648,7 +5648,7 @@ function sharePurposePickerHtml(c, sel, o={}){
      "What goes" and "To" — so their two buttons stay in the markup, hidden,
      as the targets those doors press (one door each, the same wiring). */
   if(o.menu){
-    let open=0; try{ open=(c && typeof negoAlignment==='function') ? negoAlignment(c).outstanding.length : 0; }catch(_){ open=0; }
+    let open=0; try{ open=(c && typeof negoAlignment==='function') ? negoAlignment(c).outstanding.length : 0; }catch(_){ globalThis.hatiQuiet?.('core:sharePurposePickerHtml', _); open=0; }
     const row=(k, hide)=>{ const on=sel===k, m=SHARE_PURPOSE_COPY[k];
       const warn=(k==='sign' && open) ? `<span class="sh-opt-warn" data-sh-opt-warn>${esc(i18tn('sh_opt_sign_open', open, { n:open }))}</span>` : '';
       return `<button type="button" class="sh-opt${hide?' hidden':''}" role="menuitemradio" data-share-purpose="${k}" data-share-purpose-seg="1" aria-pressed="${on?'true':'false'}" aria-checked="${on?'true':'false'}"${shut(k)}>
@@ -5736,7 +5736,7 @@ async function shareSendExtras(c, o){
     /* A SIGNING LINK BELONGS TO ONE STEP (Deep Check R7-1): an extra address the signing order does not carry is not
        sent a signing link — said by its reason, not counted as a failure */
     if(o.payloadObj && o.payloadObj.purpose==='sign' && typeof signLinkRefusal==='function'){
-      let no=null; try{ no=signLinkRefusal(c,{ email:p.email }); }catch(_){ no=null; }
+      let no=null; try{ no=signLinkRefusal(c,{ email:p.email }); }catch(_){ globalThis.hatiQuiet?.('core:shareSendExtras (1)', _); no=null; }
       if(no){ toast((p.name||p.email)+': '+no.why,'warn'); failed++; continue; }
     }
     try{
@@ -5752,7 +5752,7 @@ async function shareSendExtras(c, o){
       const reached=o.ch==='link' || o.ch==='whatsapp' || !!(r && (r.emailSent || r.alreadySentAt || r.heldForTurn));
       if(reached) sent++; else failed++;
       touched=true;
-    }catch(_){ failed++; }
+    }catch(_){ globalThis.hatiQuiet?.('core:shareSendExtras (2)', _); failed++; }
   }
   if(touched) persist(c);
   /* A CAP OR A FAILURE IS A FACT, NEVER A SILENT TRIM. */
@@ -5773,7 +5773,7 @@ async function shareSendExtras(c, o){
    by itself — `sharePartyPick` is the one place that is decided. */
 function sharePartyBoxHtml(c){
   if(typeof partiesMulti!=='function' || !partiesMulti(c)) return '';
-  let rows=[]; try{ rows=partiesTheirs(c)||[]; }catch(_){ return ''; }
+  let rows=[]; try{ rows=partiesTheirs(c)||[]; }catch(_){ globalThis.hatiQuiet?.('core:sharePartyBoxHtml', _); return ''; }
   if(rows.length<2) return '';
   const LBL2='font-size:var(--t-label);color:var(--color-neutral-600)';
   /* `attr` is a local inside openShareModal; this builder is its own function
@@ -5796,7 +5796,7 @@ function sharePartyBoxHtml(c){
 function sharePartyPick(c){
   const el=(typeof document!=='undefined')?document.getElementById('sh-party-sel'):null;
   if(!el) return null;
-  try{ return partyById(c, el.value); }catch(_){ return null; }
+  try{ return partyById(c, el.value); }catch(_){ globalThis.hatiQuiet?.('core:sharePartyPick', _); return null; }
 }
 
 function shareNoteBoxHtml(c, hist){
@@ -5822,7 +5822,7 @@ if(typeof document!=='undefined' && document.addEventListener) document.addEvent
   const who=String(fval('sh-name')||'').trim().split(/\s+/)[0]||theirSendName(c);
   /* f1041: straight to Jambo — never the typing reader, which heard "send" and opened the send screen */
   if(typeof window.igAskBrain==='function') igAskBrain(i18t('sh_nl_write_q', { who }), { note:true });
-  else if(typeof intelAsk==='function') intelAsk(i18t('sh_nl_write_q', { who }), { typed:true });
+  else if(typeof intelAsk==='function') Promise.resolve(intelAsk(i18t('sh_nl_write_q', { who }), { typed:true })).catch(err => globalThis.hatiQuiet?.('core:load (2)', err));
 });
 /* ============================================================
    THE LETTER (round 11 of the redesign: the owner picked "The letter" by
@@ -5936,7 +5936,7 @@ function shareScreenSays(){
       to:String(fval('sh-name')||'').trim() || c.counterparty || '', subject:subj?String(subj.value||''):String(L.subject||''),
       by:L.wa?'WhatsApp':L.file?'a Word file by email':'email', goes, note:String(fval('sh-summary')||'').trim(),
       noteMax:(typeof SHARE_MAIL_NOTE_MAX==='number')?SHARE_MAIL_NOTE_MAX:1000 };
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('core:shareScreenSays', _); return null; }
 }
 /* THE NOTE'S LIMIT IS SAID, NEVER A SILENT CUT (owner, 14 Nov 2026: "fix the long note"; a cap is a fact): the box
    holds what the email carries (SHARE_MAIL_NOTE_MAX; a colleague's note PASS_NOTE_MAX), typing stops there
@@ -5966,7 +5966,7 @@ function shareNoteFill(id, text){
   if(!now || !now.c || String(now.c.id)!==String(id) || !ta || !words || words.length>max) return false;
   ta.value=words;
   ta.dispatchEvent(new Event('input', { bubbles:true }));
-  try{ shareLetterNoteFit(); }catch(_){}
+  try{ shareLetterNoteFit(); }catch(_){ globalThis.hatiQuiet?.('core:shareNoteFill', _);}
   /* lands on the box (landOn), the words ready to read and change; nothing pressed */
   if(typeof landOn==='function') landOn(ta, { focus:false, block:'center' });
   if(typeof fieldFocus==='function') fieldFocus(ta);
@@ -6013,13 +6013,13 @@ function shareNlLinesPaint(c, s, set, host){
     let e=document.getElementById(id); if(!e){ e=document.createElement('p'); e.id=id; e.className='sh-lt-say2'; v0.appendChild(e); }
     if(e.textContent!==v) e.textContent=v; e.hidden=!v;
     if(tone) e.setAttribute('data-tone', tone); else e.removeAttribute('data-tone'); };
-  let A=null; try{ A=shareAnswersOf((s.payload&&s.payload.contract)||c, c); }catch(_){ A=null; }
+  let A=null; try{ A=shareAnswersOf((s.payload&&s.payload.contract)||c, c); }catch(_){ globalThis.hatiQuiet?.('core:shareNlLinesPaint (1)', _); A=null; }
   const n=((A&&A.lines)||[]).length+((A&&A.own)||[]).length;
-  let held=0; try{ held=(typeof shareStaysRows==='function')?shareStaysRows(c).length:0; }catch(_){ held=0; }
+  let held=0; try{ held=(typeof shareStaysRows==='function')?shareStaysRows(c).length:0; }catch(_){ globalThis.hatiQuiet?.('core:shareNlLinesPaint (2)', _); held=0; }
   if(n) set('what', i18tn('sh_nl_what', n, { n }));
   /* SAID ONCE (owner picked "Said Once", 12 Nov 2026): the first send of our own paper goes out clean
      (negoFoldOwnFirstSend), and the line says so, once — no control, the rule has no exception */
-  let fold=0; try{ fold=(p!=='advise' && typeof negoFoldWouldTake==='function')?negoFoldWouldTake(c):0; }catch(_){ fold=0; }
+  let fold=0; try{ fold=(p!=='advise' && typeof negoFoldWouldTake==='function')?negoFoldWouldTake(c):0; }catch(_){ globalThis.hatiQuiet?.('core:shareNlLinesPaint (3)', _); fold=0; }
   if(fold){ set('what', i18t('sh_nl_clean_face', { n:(c.negotiation&&c.negotiation.round)||1 }));
     say('sh-lt-what-row', 'sh-nl-what-say', i18tn('sh_nl_clean_say', fold, { n:fold }), ''); }
   else say('sh-lt-what-row', 'sh-nl-what-say', held?i18tn('sh_nl_held', held, { n:held }):i18t('sh_nl_held_none'), held?'warn':'');
@@ -6224,7 +6224,7 @@ function shareColReset(c, o){
   shareColAttr(false);
 }
 function shareColOn(){ return typeof document!=='undefined' && document.documentElement.hasAttribute('data-sh-col'); }
-function shareColAttr(on){ try{ document.documentElement.toggleAttribute('data-sh-col', !!on); }catch(_){} }
+function shareColAttr(on){ try{ document.documentElement.toggleAttribute('data-sh-col', !!on); }catch(_){ globalThis.hatiQuiet?.('core:shareColAttr', _);} }
 function shareColBoxHtml(){
   return `<div class="sh-col" id="sh-col"><div class="sh-col-in"><span id="sh-col-chips"></span><input id="sh-col-q" type="text" autocomplete="off" aria-label="${esc(i18t('sh_col_add'))}" placeholder="${esc(i18t('sh_col_add'))}"/></div>
     <div class="ca-pop sh-col-pop hidden" id="sh-col-pop"></div></div>`;
@@ -6474,7 +6474,7 @@ function shareLetterPaint(c, st){
   host._shAsPaint=()=>shareLetterAsPaint(c, st);
   /* the whole letter again, from where every choice stood last (Jambo's face
      coming back, pdSendBack) */
-  host._shPaint=()=>{ try{ shareLetterPaint(c, st); }catch(_){} };
+  host._shPaint=()=>{ try{ shareLetterPaint(c, st); }catch(_){ globalThis.hatiQuiet?.('core:_shPaint', _);} };
   /* what is on the screen now, for Jambo (shareScreenSays) */
   host._shNow=()=>({ c, st });
   /* the checks stand beside the letter, whichever paint comes first */
@@ -6592,10 +6592,10 @@ function shareLetterPaint(c, st){
    after Send (shareSentWords): each change the review keeps out, with who
    holds it where the review lets this reader see (reviewMaySee) */
 function shareStaysRows(c){
-  let back=null; try{ back=(typeof reviewWithheldIds==='function')?reviewWithheldIds(c):null; }catch(_){ back=null; }
+  let back=null; try{ back=(typeof reviewWithheldIds==='function')?reviewWithheldIds(c):null; }catch(_){ globalThis.hatiQuiet?.('core:shareStaysRows (1)', _); back=null; }
   if(!back || !back.size) return [];
   const all=(window.negoUnsentAsks?negoUnsentAsks(c,'owner'):[]);
-  let sum=null; try{ sum=(typeof negoChangeSummary==='function')?negoChangeSummary(c):null; }catch(_){ sum=null; }
+  let sum=null; try{ sum=(typeof negoChangeSummary==='function')?negoChangeSummary(c):null; }catch(_){ globalThis.hatiQuiet?.('core:shareStaysRows (2)', _); sum=null; }
   return all.filter(x=>back.has(x.id)).map(x=>{
     const held=(typeof reviewHeld==='function') && reviewHeld(x);
     const rv=(!held && typeof reviewOpenFor==='function') ? reviewOpenFor(c, x) : null;
@@ -6625,7 +6625,7 @@ function shareSentWords(c, o){
   if(purpose==='history') items.push(i18t('sh_sent_history'));
   else if(purpose==='status') items.push(i18t('sh_sent_status'));
   else {
-    let A=null; try{ A=shareAnswersOf((x.payload&&x.payload.contract)||{}, c); }catch(_){ A=null; }
+    let A=null; try{ A=shareAnswersOf((x.payload&&x.payload.contract)||{}, c); }catch(_){ globalThis.hatiQuiet?.('core:shareSentWords (1)', _); A=null; }
     const nums=[];
     for(const l of [...((A&&A.lines)||[]), ...((A&&A.own)||[])]){
       const k=shareClauseParts(String(l.clause||'').replace(/^Clause\s+/i,'')).n;
@@ -6637,7 +6637,7 @@ function shareSentWords(c, o){
   const join=L=>L.length<=1 ? (L[0]||'') : i18t('sh_sent_and',{ a:L.slice(0,-1).join(', '), b:L[L.length-1] });
   const out=[items.length ? i18t('sh_sent_by_email',{ who, what:join(items) }) : i18t('sh_sent_by_email_bare',{ who })];
   if(purpose!=='history' && purpose!=='status'){
-    let rows=[]; try{ rows=shareStaysRows(c); }catch(_){ rows=[]; }
+    let rows=[]; try{ rows=shareStaysRows(c); }catch(_){ globalThis.hatiQuiet?.('core:shareSentWords (2)', _); rows=[]; }
     for(const r of rows){ if(!r.num) continue;
       out.push(r.first ? i18t('sh_sent_stays_by',{ n:r.num, who:r.first }) : i18t('sh_sent_stays',{ n:r.num })); }
   }
@@ -6670,7 +6670,7 @@ if(typeof document!=='undefined') document.addEventListener('click',e=>{
   const r=t.closest('[data-sh-lt-remind]');
   if(r){ e.preventDefault(); const id=r.closest('[data-sh-c]')?.getAttribute('data-sh-c');
     const c=id&&typeof getContract==='function'?getContract(id):null;
-    if(c && typeof reviewRemind==='function'){ r.disabled=true; Promise.resolve(reviewRemind(c, { reviewId:r.getAttribute('data-sh-lt-remind') })).finally(()=>{ r.disabled=false; }); }
+    if(c && typeof reviewRemind==='function'){ r.disabled=true; Promise.resolve(reviewRemind(c, { reviewId:r.getAttribute('data-sh-lt-remind') })).finally(()=>{ r.disabled=false; }).catch(err => globalThis.hatiQuiet?.('core:load (3)', err)); }
     return; }
   const vg=t.closest('[data-sh-v-go]');
   if(vg){ e.preventDefault(); const b=document.querySelector(`#share-purpose [data-share-purpose="${vg.getAttribute('data-sh-v-go')}"]`);
@@ -6758,7 +6758,7 @@ function shareMailOpen(N){
   const link=/^https?:\/\//.test(N.url||'') ? N.url : '';
   const subj=encodeURIComponent(N.subject||'');
   const body=encodeURIComponent(link ? i18t('sh_ns_mail_body', { link }) : '');
-  try{ window.location.href=`mailto:${encodeURI(String(N.email).trim())}?subject=${subj}&body=${body}`; }catch(_){}
+  try{ window.location.href=`mailto:${encodeURI(String(N.email).trim())}?subject=${subj}&body=${body}`; }catch(_){ globalThis.hatiQuiet?.('core:shareMailOpen', _);}
 }
 function shareVerdictPaint(c, st){
   const v=document.getElementById('sh-lt-verdict'); if(!v || !c) return;
@@ -6766,7 +6766,7 @@ function shareVerdictPaint(c, st){
   if(typeof newLookOn==='function' && newLookOn()){ const ns=shareNotSentHtml(c); if(ns){ if(v.innerHTML!==ns) v.innerHTML=ns; v.classList.remove('hidden'); v.classList.add('is-warn','is-notsent'); return; } }
   v.classList.remove('is-notsent');
   const p=(st && st.purpose) || 'negotiate';
-  let open=0; try{ open=(typeof negoAlignment==='function') ? negoAlignment(c).outstanding.length : 0; }catch(_){ open=0; }
+  let open=0; try{ open=(typeof negoAlignment==='function') ? negoAlignment(c).outstanding.length : 0; }catch(_){ globalThis.hatiQuiet?.('core:shareVerdictPaint (1)', _); open=0; }
   const rd=document.getElementById('share-readiness');
   const blocked=!!(rd && rd.classList.contains('is-block') && !rd.closest('.hidden'));
   let html='', warn=false;
@@ -6775,7 +6775,7 @@ function shareVerdictPaint(c, st){
     html=`<h4><i class="sh-v-dot" aria-hidden="true"></i>${esc(i18t('sh_v_sign_h'))}</h4><p>${esc(i18tn('sh_v_sign', open, { n:open }))}</p>
       <div class="sh-lt-acts"><button type="button" class="sh-lt-change" data-sh-v-go="negotiate">${esc(i18t('sh_v_sign_go'))}</button></div>`;
   } else if(!blocked && p!=='colleague' && !(p==='sign' && typeof shareNeedsSigners==='function' && shareNeedsSigners(c))){
-    let held=0; if(p!=='history' && p!=='status'){ try{ held=shareStaysRows(c).length; }catch(_){ held=0; } }
+    let held=0; if(p!=='history' && p!=='status'){ try{ held=shareStaysRows(c).length; }catch(_){ globalThis.hatiQuiet?.('core:shareVerdictPaint (2)', _); held=0; } }
     const said=(p==='history'||p==='status') ? i18t('sh_v_ready_rec') : held ? i18tn('sh_v_ready_held', held, { n:held }) : i18t('sh_v_ready');
     /* P-54, THE STRIPE WAY (owner, 27 Nov 2026): in the new look the count ring says it (shareStripePaint) and What goes
        says what is held back, so "Ready to send." is not said twice */
@@ -6803,7 +6803,7 @@ function shareGoesPaint(c, st, who){
   /* the first send of our own paper goes out clean (negoFoldOwnFirstSend): the one sentence the "What goes" line says */
   else if(typeof negoFoldWouldTake==='function' && negoFoldWouldTake(c)) items.push(i18t('sh_goes_clean'));
   else {
-    let A=null; try{ A=shareAnswersOf((st && st.payload && st.payload.contract) || c, c); }catch(_){ A=null; }
+    let A=null; try{ A=shareAnswersOf((st && st.payload && st.payload.contract) || c, c); }catch(_){ globalThis.hatiQuiet?.('core:shareGoesPaint', _); A=null; }
     const raw=Array.isArray(c.changes)?c.changes:[];
     for(const l of ((A && A.lines) || [])){
       const x=raw.find(r=>r && String(r.id)===String(l.id));
@@ -6825,9 +6825,9 @@ function shareStripePaint(c, st, who){
   const p=(st && st.purpose) || 'negotiate';
   const put=(el, v, html)=>{ if(!el) return; if(html){ if(el.innerHTML!==v) el.innerHTML=v; } else if(el.textContent!==v) el.textContent=v; };
   /* what goes: the changes on the copy that travels, and what the review keeps here */
-  let A=null; try{ A=shareAnswersOf((st && st.payload && st.payload.contract) || c, c); }catch(_){ A=null; }
+  let A=null; try{ A=shareAnswersOf((st && st.payload && st.payload.contract) || c, c); }catch(_){ globalThis.hatiQuiet?.('core:shareStripePaint (1)', _); A=null; }
   const n=((A && A.lines) || []).length + ((A && A.own) || []).length;
-  let held=0; if(p!=='history' && p!=='status'){ try{ held=shareStaysRows(c).length; }catch(_){ held=0; } }
+  let held=0; if(p!=='history' && p!=='status'){ try{ held=shareStaysRows(c).length; }catch(_){ globalThis.hatiQuiet?.('core:shareStripePaint (2)', _); held=0; } }
   const ul=document.getElementById('sh-lt-goes-l');
   const first=ul && ul.querySelector('li') ? ul.querySelector('li').textContent : '';
   const goesSay=(p==='history'||p==='status'||!n) ? first : i18tn('sh_sp_goes_n', n, { n })+' · '+(held ? i18tn('sh_sp_held_n', held, { n:held }) : i18t('sh_sp_held_none'));
@@ -6857,7 +6857,7 @@ function shareStripePaint(c, st, who){
        never asked = said so, not ticked. Read off the review record itself (reviewRequests / reviewOpenList). */
     let rvOpen=0, rvBack=false;
     try{ rvOpen=(typeof reviewOpenList==='function') ? reviewOpenList(c).length : 0;
-      rvBack=(typeof reviewRequests==='function') && reviewRequests(c).some(r=>r && r.status==='returned'); }catch(_){ rvOpen=0; rvBack=false; }
+      rvBack=(typeof reviewRequests==='function') && reviewRequests(c).some(r=>r && r.status==='returned'); }catch(_){ globalThis.hatiQuiet?.('core:shareStripePaint (3)', _); rvOpen=0; rvBack=false; }
     const rvStep=rvOpen ? li('', i18t('sh_sp_t_inreview'), held ? i18tn('sh_sp_held_n', held, { n:held }) : '')
       : rvBack ? li('is-done', i18t('sh_sp_t_reviewed'), held ? i18tn('sh_sp_held_n', held, { n:held }) : i18t('sh_sp_held_none'))
       : li('', i18t('sh_sp_t_notreviewed'), held ? i18tn('sh_sp_held_n', held, { n:held }) : '');
@@ -6876,7 +6876,7 @@ function shareSideHtml(c, part){
      its way forward (shareVerdictPaint) */
   if(part==='top') return `<div class="sh-lt-jb">${(typeof aiFaceHtml==='function')?aiFaceHtml():''}<b>${esc(i18t('sh_lt_before'))}</b></div>
     <div class="sh-lt-card sh-lt-verdict hidden" id="sh-lt-verdict"></div>`;
-  const histOk=(()=>{ try{ const s=negoChangeSummary(c); return !!(s && s.lines && s.lines.length); }catch(_){ return false; } })();
+  const histOk=(()=>{ try{ const s=negoChangeSummary(c); return !!(s && s.lines && s.lines.length); }catch(_){ globalThis.hatiQuiet?.('core:shareSideHtml', _); return false; } })();
   /* P-54, THE STRIPE WAY (owner's pick, 27 Nov 2026; only the panel's cards change): a count ring, each check a row with
      its soft badge (What goes · the paper's checks · Mail · Names), then How it goes; painted by shareStripePaint */
   if(typeof newLookOn==='function' && newLookOn()) return `<div class="sh-sp-ring" id="sh-sp-ring"></div>
@@ -6926,7 +6926,7 @@ function shareLeadTitle(c, s, purposeSel){
   /* THE NEW LOOK, AS DRAWN: "Send to Parcelway" and, quieter, "Parcel Delivery SaaS · your 2 answers to their round 2" */
   if(typeof newLookOn==='function' && newLookOn() && purposeSel!=='history' && purposeSel!=='status'){
     const short=theirSendName(c)||who;
-    let A=null; try{ A=(typeof shareAnswersOf==='function')?shareAnswersOf(c, c):null; }catch(_){ A=null; }
+    let A=null; try{ A=(typeof shareAnswersOf==='function')?shareAnswersOf(c, c):null; }catch(_){ globalThis.hatiQuiet?.('core:shareLeadTitle', _); A=null; }
     const n=((A&&A.lines)||[]).length, r=(c.negotiation&&Number(c.negotiation.round))||1;
     const sub=n?i18tn('sh_nl_sub', n, { name:c.name||ref, n, r }):(c.name||ref);
     return `${esc(i18t('sh_nl_title', { who:short }))} <span class="sh-hd-to">${esc(sub)}</span>`;
@@ -7232,7 +7232,7 @@ function rdFromRequestOf(c){
   let pre={};
   try{ const asked=(typeof window.intakeAskedOf==='function')?window.intakeAskedOf(r):'';
     const facts=(typeof window.draftWordsRead==='function')?window.draftWordsRead(asked):[];
-    pre=Object.assign({}, (typeof window.draftWordsPrefill==='function')?window.draftWordsPrefill(facts):{}, (typeof window.intakePrefillOf==='function')?window.intakePrefillOf(r):{}); }catch(_){ pre={}; }
+    pre=Object.assign({}, (typeof window.draftWordsPrefill==='function')?window.draftWordsPrefill(facts):{}, (typeof window.intakePrefillOf==='function')?window.intakePrefillOf(r):{}); }catch(_){ globalThis.hatiQuiet?.('core:rdFromRequestOf', _); pre={}; }
   const f=c.fields||{}, out=[];
   RD_REQ_FACTS.forEach(k=>{ const v=String(pre[k]==null?'':pre[k]).trim(); if(v&&!String(f[k]==null?'':f[k]).trim()) out.push([k,v]); });
   const val=Number(pre.value); if(val>0&&!(Number(c.value)>0)) out.push(['value',val]);
@@ -7243,7 +7243,7 @@ function rdFillFromRequest(c){
   c.fields=c.fields||{}; c.metadata=c.metadata||{};
   L.forEach(([k,v])=>{ if(k==='value'){ c.value=v; c.metadata.value=v; } else c.fields[k]=String(v);
     if(k==='effDate') c.metadata.effectiveDate=String(v); if(k==='expiry'){ c.expiry=String(v); c.metadata.expiryDate=String(v); } });
-  try{ if(typeof window.pdTplSync==='function') window.pdTplSync(c); }catch(_){}
+  try{ if(typeof window.pdTplSync==='function') window.pdTplSync(c); }catch(_){ globalThis.hatiQuiet?.('core:rdFillFromRequest', _);}
   persist(c);
   return L.length;
 }
@@ -7253,7 +7253,7 @@ if(typeof document!=='undefined' && !document._rdFixWired){ document._rdFixWired
     if(k==='fromreq'){ const n=rdFillFromRequest(c); toast(n?i18tn('rd_fix_fromreq_done',n,{ n }):i18t('rd_fix_fromreq_none'), n?'ok':'warn');
       /* the list is drawn again in place, the way it stood (the Send screen's card, its Stripe row, or the plain box) */
       try{ const rd=document.getElementById('share-readiness'); if(rd){ const o2=rd.classList.contains('sh-sp-row')?{ card:true, sp:true }:rd.classList.contains('sh-lt-check')?{ card:true }:{};
-        const w=document.createElement('div'); w.innerHTML=readinessPanelHtml(c,o2); const nn=w.firstElementChild; if(nn) rd.replaceWith(nn); } }catch(_){} return; }
+        const w=document.createElement('div'); w.innerHTML=readinessPanelHtml(c,o2); const nn=w.firstElementChild; if(nn) rd.replaceWith(nn); } }catch(_){ globalThis.hatiQuiet?.('core:load (4)', _);} return; }
     if(k==='requester'){ const r=window.intakeOfContract&&window.intakeOfContract(c); if(r&&typeof window.intakeCheckSend==='function'){ closeModalAll(); window.intakeCheckSend(r.id); } return; }
     closeModalAll();
     if(k==='fill'&&typeof window.pdFillGo==='function') window.pdFillGo(c.id);
@@ -7395,7 +7395,7 @@ function quickSendStepHtml(c, pre, purpose, warns){
 /* The allow-list that decides what a counterparty is shown. Everything the
    portal renders has to be in here; anything not in here does not exist as far
    as the other side is concerned. */
-const shareDocText = c => { try{ return (typeof docPlainText==='function') ? docPlainText(c) : ''; }catch(_){ return ''; } };
+const shareDocText = c => { try{ return (typeof docPlainText==='function') ? docPlainText(c) : ''; }catch(_){ globalThis.hatiQuiet?.('core:shareDocText', _); return ''; } };
 /* The version history a counterparty is entitled to.
 
    Both sides now read the SAME list — same numbers, same captions, same
@@ -7477,7 +7477,7 @@ function saveLinkCodeCfg(g){
   if(!state) return null;
   state.settings=state.settings||{};
   state.settings.linkCode={ on:!!(g&&g.on) };
-  if(window.saveSettings) saveSettings();
+  if(window.saveSettings) Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('core:saveLinkCodeCfg', err));
   return state.settings.linkCode;
 }
 /* ---- WHAT STAYS HOME, ONE READING (bug log, 27 Oct 2026) ----
@@ -7506,7 +7506,7 @@ function shareHeldBackIds(c, opts){
        their verdict worthless — it arrives about something the counterparty has
        already seen. The screens tell the two apart (ruby for a refusal, amber
        for in flight); the payload does not need to. */
-    try{ for (const id of reviewWithheldIds(c)) heldBack.add(id); }catch(_){}
+    try{ for (const id of reviewWithheldIds(c)) heldBack.add(id); }catch(_){ globalThis.hatiQuiet?.('core:shareHeldBackIds (1)', _);}
   }
   /* AND WHAT A SOLO SEND CHOSE TO KEEP BACK (16 Aug 2026) — unconditionally,
      for exactly the reason the review's holds are: reshareToLastRecipient,
@@ -7514,7 +7514,7 @@ function shareHeldBackIds(c, opts){
      options, and a flag-gated filter would push a deliberately held draft
      down the ordinary path. See negoHeldBackIds. */
   if (window.negoHeldBackIds){
-    try{ for (const id of negoHeldBackIds(c)) heldBack.add(id); }catch(_){}
+    try{ for (const id of negoHeldBackIds(c)) heldBack.add(id); }catch(_){ globalThis.hatiQuiet?.('core:shareHeldBackIds (2)', _);}
   }
   /* AND WHAT A COLLEAGUE ONLY SUGGESTED (4 Oct 2026) — unconditionally, for
      the third time and the same reason the two sets above are unconditional.
@@ -7524,7 +7524,7 @@ function shareHeldBackIds(c, opts){
      nobody accountable had agreed to. deskSuggestedIds is empty wherever the
      desk rule is off, which is everywhere by default. */
   if (window.deskSuggestedIds){
-    try{ for (const id of deskSuggestedIds(c)) heldBack.add(id); }catch(_){}
+    try{ for (const id of deskSuggestedIds(c)) heldBack.add(id); }catch(_){ globalThis.hatiQuiet?.('core:shareHeldBackIds (3)', _);}
   }
   return heldBack;
 }
@@ -7559,7 +7559,7 @@ function buildSharePayload(c, docHash, who, opts){
       const want=String((opts&&opts.partyId)||'').trim();
       const hit=want?them.find(p=>String(p.id)===want):null;
       return { mine:String((hit||them[0]).id), first, all:them.map(p=>String(p.id)) };
-    }catch(_){ return null; }
+    }catch(_){ globalThis.hatiQuiet?.('core:buildSharePayload (1)', _); return null; }
   })();
   /* BOTH SIDES RESOLVE BEFORE THEY ARE COMPARED, and the NOTE's absent party
      resolves to the FIRST outside party — not to whichever link is asking.
@@ -7818,7 +7818,7 @@ function buildSharePayload(c, docHash, who, opts){
         /* AND WHICH PARTY IT IS (owner's D2, 8 Oct 2026): their sheet names
            itself by this id. The server re-reads it off the link's row. */
         return { id:p.id, role:p.role||'', others:Math.max(0, them.length-1) };
-      }catch(_){ return undefined; }
+      }catch(_){ globalThis.hatiQuiet?.('core:buildSharePayload (2)', _); return undefined; }
     })(),
     purpose:purpose, purposeChosen:purposeChosen,
     /* ---- WHETHER ANYTHING ON THIS LINK CAN BE SIGNED ----
@@ -7955,7 +7955,7 @@ function buildSharePayload(c, docHash, who, opts){
          because a share must not fail over a preview — a missing body is a
          sentence on their page, not a link that never went. */
       viewBody:(!c.redlineText && typeof window!=='undefined' && window.docBody)
-        ? (()=>{ try{ return docBody(c,{ marks:false })||undefined; }catch(_){ return undefined; } })()
+        ? (()=>{ try{ return docBody(c,{ marks:false })||undefined; }catch(_){ globalThis.hatiQuiet?.('core:buildSharePayload (3)', _); return undefined; } })()
         : undefined,
       /* ---- AN ADVISER SEES THE CLAUSES THEY WERE ASKED ABOUT (upgrade 9) ----
          The narrowing is done HERE, in the builder, and not on their page: a
@@ -8004,9 +8004,9 @@ function shareAdviceNarrow(out){
 function shareAdviceBody(c, ids){
   if(typeof window==='undefined' || typeof window.clauseSegment!=='function') return '';
   let body='';
-  try{ body = (window.docBody ? docBody(c,{ marks:false }) : '') || c.redlineText || ''; }catch(_){ body = c.redlineText||''; }
+  try{ body = (window.docBody ? docBody(c,{ marks:false }) : '') || c.redlineText || ''; }catch(_){ globalThis.hatiQuiet?.('core:shareAdviceBody (1)', _); body = c.redlineText||''; }
   if(!body) return '';
-  let segs=[]; try{ segs=clauseSegment(body)||[]; }catch(_){ return ''; }
+  let segs=[]; try{ segs=clauseSegment(body)||[]; }catch(_){ globalThis.hatiQuiet?.('core:shareAdviceBody (2)', _); return ''; }
   /* THE SAME HANDLE THE PICKER OFFERED — the stored id where a clause has one,
      its position where it does not (see adviserClauseKey). Asked through
      `window` with the rule written out as the fallback, because js/core.js
@@ -8119,7 +8119,7 @@ function sharePrefillNote(pre){
 async function contractShares(c){
   if(!API_MODE()) return [];
   try{ const r=await api('contracts/'+c.id+'/shares'); reachTake(c, r); return r.shares||[]; }
-  catch(e){ return []; }
+  catch(e){ globalThis.hatiQuiet?.('core:contractShares', e); return []; }
 }
 /* ---- CAN THE OTHER SIDE STILL ANSWER? THE SERVER SAYS, AND THIS TAKES IT ----
    (Young ruled 27 Sep 2026, with the "No link to sign" agent.) `_reach` is the
@@ -8154,7 +8154,7 @@ function reachTake(c, r){
    the company's WHOLE name. Never one word cut off a company. */
 function theirSendName(c){
   const co=String((c&&c.counterparty)||'').trim();
-  let n=''; try{ const m=(typeof contactMain==='function') ? contactMain(c) : null; n=String((m&&m.name)||'').trim(); }catch(_){ n=''; }
+  let n=''; try{ const m=(typeof contactMain==='function') ? contactMain(c) : null; n=String((m&&m.name)||'').trim(); }catch(_){ globalThis.hatiQuiet?.('core:theirSendName', _); n=''; }
   return (n && n.toLowerCase()!==co.toLowerCase()) ? n : co;
 }
 function counterpartyContact(c, shares){
@@ -8373,7 +8373,7 @@ function shareRememberRecipient(c, info){
 function reviewActorSendBlock(c){
   if(!window.reviewActorBlockMessage) return false;
   let msg=null;
-  try{ msg=reviewActorBlockMessage(c); }catch(_){ return false; }
+  try{ msg=reviewActorBlockMessage(c); }catch(_){ globalThis.hatiQuiet?.('core:reviewActorSendBlock', _); return false; }
   if(!msg) return false;
   toast(msg,'err');
   return true;
@@ -8386,7 +8386,7 @@ function reviewActorSendBlock(c){
 function deskSendBlockToast(c){
   if(!window.deskSendBlock) return false;
   let msg=null;
-  try{ msg=deskSendBlock(c); }catch(_){ return false; }
+  try{ msg=deskSendBlock(c); }catch(_){ globalThis.hatiQuiet?.('core:deskSendBlockToast', _); return false; }
   if(!msg) return false;
   toast(msg,'err');
   return true;
@@ -8397,7 +8397,7 @@ function deskSendBlockToast(c){
    another kind; absent, it is the negotiation send it always was. */
 function reviewSendBlock(c, purpose){
   let no=null;
-  try{ no=linkRefusal(c,{ purpose:purpose||'negotiate' }); }catch(_){ no=null; }
+  try{ no=linkRefusal(c,{ purpose:purpose||'negotiate' }); }catch(_){ globalThis.hatiQuiet?.('core:reviewSendBlock', _); no=null; }
   if(!no) return false;
   /* A refusal carries its way forward: the review dialog, on the changes
      nobody was asked about (9 Oct 2026 review). */
@@ -8438,8 +8438,8 @@ function contractLeavesDrafting(c, why){
   c.status='Under Review';
   c.lastAction=todayStr();
   logAudit(c,'Status changed',`Draft \u2192 Under Review \u2014 ${why}`);
-  try{ if(typeof updateStatusUI==='function') updateStatusUI(c); }catch(_){}
-  try{ if(typeof renderActionBar==='function') renderActionBar(c); }catch(_){}
+  try{ if(typeof updateStatusUI==='function') updateStatusUI(c); }catch(_){ globalThis.hatiQuiet?.('core:contractLeavesDrafting (1)', _);}
+  try{ if(typeof renderActionBar==='function') renderActionBar(c); }catch(_){ globalThis.hatiQuiet?.('core:contractLeavesDrafting (2)', _);}
   /* ---- AND COPILOT READS IT, WHATEVER DOOR MADE IT (Young ruled 17 Sep 2026) ----
      "Make sure no matter which door, where you create a contract and it is
      pulled into the documents tab for negotiation or signing, copilot reads
@@ -8469,14 +8469,14 @@ function contractLeavesDrafting(c, why){
 
      Guarded on the published name because js/views/contract.js is not on the
      counterparty's script list, and this file is. */
-  try{ if(window.triageAndPaint) triageAndPaint(c); }catch(_){}
+  try{ if(window.triageAndPaint) triageAndPaint(c); }catch(_){ globalThis.hatiQuiet?.('core:contractLeavesDrafting (3)', _);}
   /* ---- AND A REQUEST DRAFTED AS THIS CONTRACT IS DONE (4 Oct 2026) ----
      A request is "drafted, not yet sent" until its contract goes to the other
      side; this is that moment. The server closes it on the save that carries
      the move and mails the person who asked; the page is told here so it says
      so at once. Guarded: the counterparty's page carries this file, not the
      Requests page. */
-  try{ if(window.intakeContractSent) intakeContractSent(c); }catch(_){}
+  try{ if(window.intakeContractSent) intakeContractSent(c); }catch(_){ globalThis.hatiQuiet?.('core:contractLeavesDrafting (4)', _);}
   return true;
 }
 async function reshareToLastRecipient(c, opts={}){
@@ -8501,7 +8501,7 @@ async function reshareToLastRecipient(c, opts={}){
   const shares=opts.shares||await contractShares(c);
   const last=counterpartyContact(c, shares);
   if(!last) throw new Error('This contract has not been shared with anyone yet');
-  try{ await ensureFull(c); }catch(_){}
+  try{ await ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('core:reshareToLastRecipient (1)', _);}
   const docHash=await sha256(canonicalDoc(c));
   /* Asked before anything is built, while the record still says what is about
      to leave — see roundTurnMail. */
@@ -8646,7 +8646,7 @@ async function reshareToLastRecipient(c, opts={}){
        kind of copy — refreshLiveShareQuietly keeps those on their own. */
     for(const s of standingNegotiation(shares)){
       if(!s || s.token===live.token) continue;
-      try{ await api('shares/'+s.token+'/payload','PUT',{ payload, silent:true }); }catch(e){}
+      try{ await api('shares/'+s.token+'/payload','PUT',{ payload, silent:true }); }catch(e){ globalThis.hatiQuiet?.('core:reshareToLastRecipient (2)', e);}
     }
     return record(r||{}, true);
   }
@@ -8673,7 +8673,7 @@ function roundTurnMail(c, h){
   const n=c && c.negotiation;
   const at=(n && n.turnAt) || '';
   let unsent=[];
-  if(n && window.negoUnsentAsks){ try{ unsent=negoUnsentAsks(c,'owner')||[]; }catch(_){ unsent=[]; } }
+  if(n && window.negoUnsentAsks){ try{ unsent=negoUnsentAsks(c,'owner')||[]; }catch(_){ globalThis.hatiQuiet?.('core:roundTurnMail', _); unsent=[]; } }
   if(n && n.turn==='counterparty' && !unsent.length && !opt.sentAnyway) return null;
   const held=new Set((n && window.negoHeldBackIds) ? (negoHeldBackIds(c)||[]) : []);
   const asks=unsent.filter(x=>x && !held.has(x.id)).length + (Number(opt.released)||0);
@@ -8697,7 +8697,7 @@ function roundTurnMail(c, h){
 function roundHandedOver(c, by){
   let moved=null;
   try{ if(window.negoHandOver) moved=negoHandOver(c,{ to:'counterparty', by:by||(currentUser()||{}).name }); }
-  catch(_){ moved=null; }
+  catch(_){ globalThis.hatiQuiet?.('core:roundHandedOver', _); moved=null; }
   persist(c);
   return moved;
 }
@@ -8716,7 +8716,7 @@ async function resendRoundFresh(c, opts={}){
 async function roundReachedByHand(c, out, opts={}){
   if(!c || !out || out.reached!==false) return false;
   const link=out.link||null;
-  if(link){ try{ await navigator.clipboard.writeText(link); }catch(_){} }
+  if(link){ try{ await navigator.clipboard.writeText(link); }catch(_){ globalThis.hatiQuiet?.('core:roundReachedByHand (1)', _);} }
   const who=(out.recipient && (out.recipient.name||out.recipient.email)) || c.counterparty || 'the counterparty';
   const me=(currentUser()||{}).name||'Someone';
   out.reached=true;
@@ -8727,7 +8727,7 @@ async function roundReachedByHand(c, out, opts={}){
   if(opts.turn===false) persist(c); else roundHandedOver(c, opts.by||me);
   /* the record above keeps English; the reader's line names them in the reader's words */
   const whoSaid=(out.recipient && (out.recipient.name||out.recipient.email)) || c.counterparty || i18t('ng_the_counterparty');
-  if(opts.say!==false) try{ if(typeof toast==='function') toast(i18t('co_by_hand_done',{ who:whoSaid }),'ok'); }catch(_){}
+  if(opts.say!==false) try{ if(typeof toast==='function') toast(i18t('co_by_hand_done',{ who:whoSaid }),'ok'); }catch(_){ globalThis.hatiQuiet?.('core:roundReachedByHand (2)', _);}
   return true;
 }
 
@@ -8837,10 +8837,10 @@ function sidesClashOf(c){
   const same=(a,b)=>(!!a.email&&!!b.email)?norm(a.email)===norm(b.email):(!ph(a.name)&&norm(a.name)===norm(b.name));
   const both=theirs.find(t=>ours.some(o=>same(o,t)));
   if(both) return { kind:'person', who:String(both.name) };
-  let users=[]; try{ users=(typeof getUsers==='function'?getUsers():[])||[]; }catch(_){ users=[]; }
+  let users=[]; try{ users=(typeof getUsers==='function'?getUsers():[])||[]; }catch(_){ globalThis.hatiQuiet?.('core:sidesClashOf (1)', _); users=[]; }
   const member=theirs.find(t=>users.some(u=>u&&same(u,t)));
   if(member) return { kind:'member', who:String(member.name) };
-  let us=''; try{ us=(typeof contractParty==='function'?contractParty(c):'')||FIRST_PARTY||''; }catch(_){ us=''; }
+  let us=''; try{ us=(typeof contractParty==='function'?contractParty(c):'')||FIRST_PARTY||''; }catch(_){ globalThis.hatiQuiet?.('core:sidesClashOf (2)', _); us=''; }
   if(norm(us)&&norm(us)===norm(c.counterparty)) return { kind:'entity', who:String(c.counterparty) };
   return null;
 }
@@ -8849,11 +8849,11 @@ function linkRefusal(c, opts={}){
   const purpose=opts.purpose||'negotiate';
   const asks=new Set(linkAsks(purpose, opts.keep));
   const sign=purpose==='sign';
-  const ask=f=>{ try{ return f()||null; }catch(_){ return null; } };
+  const ask=f=>{ try{ return f()||null; }catch(_){ globalThis.hatiQuiet?.('core:ask', _); return null; } };
   const executed=ask(()=>window.negoExecuted&&negoExecuted(c)) || String(c.status||'')==='Signed';
   if(executed) return null;
   let started=false;
-  if(sign){ try{ started=!!(window.saStarted&&saStarted(c)); }catch(_){ started=false; } }
+  if(sign){ try{ started=!!(window.saStarted&&saStarted(c)); }catch(_){ globalThis.hatiQuiet?.('core:linkRefusal', _); started=false; } }
   if(asks.has('hold') && ask(()=>window.contractOnHold&&contractOnHold(c)))
     return { kind:'hold', why:i18t(sign?'sl_on_hold':'sl_on_hold_link',{ ref:(window.contractRef?contractRef(c):c.id) }) };
   if(asks.has('desk') && !started){
@@ -8964,13 +8964,13 @@ const WORDING_PURPOSES=['sign','negotiate','view','history'];
 function ourSideAddressOf(c, email){
   const e=String(email||'').trim().toLowerCase();
   if(!/.+@.+\..+/.test(e)) return null;
-  let users=[]; try{ users=(typeof getUsers==='function'?getUsers():[])||[]; }catch(_){ users=[]; }
+  let users=[]; try{ users=(typeof getUsers==='function'?getUsers():[])||[]; }catch(_){ globalThis.hatiQuiet?.('core:ourSideAddressOf (1)', _); users=[]; }
   const u=users.find(x=>x && String(x.email||'').trim().toLowerCase()===e);
   if(u) return String(u.name||u.email||e);
   const plan=Array.isArray(c&&c.signerPlan)?c.signerPlan:[];
   const s=plan.find(x=>x && x.party!=='counterparty' && String(x.email||'').trim().toLowerCase()===e);
   if(s) return String(s.name||e);
-  let mine=''; try{ mine=(typeof partyOurEmail==='function'?partyOurEmail(c):'')||''; }catch(_){ mine=''; }
+  let mine=''; try{ mine=(typeof partyOurEmail==='function'?partyOurEmail(c):'')||''; }catch(_){ globalThis.hatiQuiet?.('core:ourSideAddressOf (2)', _); mine=''; }
   if(mine && mine.trim().toLowerCase()===e) return (c.owner&&c.owner.name)||e;
   return null;
 }
@@ -8979,8 +8979,8 @@ function ourSideAddressOf(c, email){
    colleague's unadopted suggestion. The server's twin is srvLinkOpenAsks. */
 function linkOpenAsks(c){
   let keep=new Set();
-  try{ if(window.deskSuggestedIds) keep=new Set([...deskSuggestedIds(c)].map(String)); }catch(_){}
-  try{ if(window.reviewHeldIds) for(const id of reviewHeldIds(c)) keep.add(String(id)); }catch(_){}
+  try{ if(window.deskSuggestedIds) keep=new Set([...deskSuggestedIds(c)].map(String)); }catch(_){ globalThis.hatiQuiet?.('core:linkOpenAsks (1)', _);}
+  try{ if(window.reviewHeldIds) for(const id of reviewHeldIds(c)) keep.add(String(id)); }catch(_){ globalThis.hatiQuiet?.('core:linkOpenAsks (2)', _);}
   return (Array.isArray(c&&c.changes)?c.changes:[]).filter(x=>x && x.status==='pending'
     && x.authorSide!=='counterparty' && !x.withdrawn && !keep.has(String(x.id)));
 }
@@ -8999,7 +8999,7 @@ async function issueSigningRouteLinks(c){
      400 ms timer — the same overtaking that once had /distribute refuse a
      contract its own screen had just sealed. The plan must be on disk before
      the first share request reads it back. */
-  try{ await ensureFull(c); }catch(_){}
+  try{ await ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('core:issueSigningRouteLinks (1)', _);}
   /* the first send of our own paper goes out clean (negoFoldOwnFirstSend), on disk before the links are made */
   /* …and put back if no link could be made (Deep Check R9-9): said in History only once a link exists */
   const foldHold={};
@@ -9028,7 +9028,7 @@ async function issueSigningRouteLinks(c){
   /* And the round closes, as every signing door closes it — see
      negoRoundClosesForSigning (4 Oct 2026). */
   if(links.length && window.negoRoundClosesForSigning){
-    try{ if(negoRoundClosesForSigning(c, (currentUser()||{}).name)) persist(c); }catch(_){}
+    try{ if(negoRoundClosesForSigning(c, (currentUser()||{}).name)) persist(c); }catch(_){ globalThis.hatiQuiet?.('core:issueSigningRouteLinks (2)', _);}
   }
   /* ONE LINE A LINK, THE ROUTE'S OWN (Deep Check R9-1, fresh eyes on the fix): each new link's line was written by the
      route, and the page added a summary naming them all again; now the page adds the route's words, nothing more. A
@@ -9040,7 +9040,7 @@ async function issueSigningRouteLinks(c){
     else if(x.reused && x.emailSent){ logAudit(c,'Shared',`Signing link for ${bit(x)} — the link already issued, sent now its turn has come`); wrote=true; }
   }
   if(wrote) persist(c);
-  try{ await sharesRefresh(c); }catch(_){}
+  try{ await sharesRefresh(c); }catch(_){ globalThis.hatiQuiet?.('core:issueSigningRouteLinks (3)', _);}
   return { links };
 }
 
@@ -9166,7 +9166,7 @@ function shareBesideJambo(){
   if(typeof window.hbFace==='function' && window.hbFace()==='calendar') return false;
   const dock=document.getElementById('ig-dock');
   /* drawn on the desk: a box the browser lays out (a stand-in without one is not) */
-  let shown=false; try{ shown=!!(dock && typeof dock.getClientRects==='function' && dock.getClientRects().length); }catch(_){ shown=false; }
+  let shown=false; try{ shown=!!(dock && typeof dock.getClientRects==='function' && dock.getClientRects().length); }catch(_){ globalThis.hatiQuiet?.('core:shareBesideJambo', _); shown=false; }
   return shown && typeof window.pdSendOpen==='function';
 }
 function shareLetterPagePlace(){
@@ -9211,12 +9211,12 @@ function shareLetterPage(c){
     const dock=document.getElementById('ig-dock');
     if(dock && typeof ResizeObserver==='function'){ frame._shRo=new ResizeObserver(()=>frame._shPlace()); frame._shRo.observe(dock); }
   }
-  if(typeof window.deskBarPaint==='function') try{ window.deskBarPaint(); }catch(_){}
+  if(typeof window.deskBarPaint==='function') try{ window.deskBarPaint(); }catch(_){ globalThis.hatiQuiet?.('core:shareLetterPage', _);}
   return true;
 }
 function shareLetterPageOff(){
   if(typeof window.pdSendClose==='function') window.pdSendClose();
-  if(typeof window.deskBarPaint==='function') try{ window.deskBarPaint(); }catch(_){}
+  if(typeof window.deskBarPaint==='function') try{ window.deskBarPaint(); }catch(_){ globalThis.hatiQuiet?.('core:shareLetterPageOff', _);}
 }
 function shareFillModal(html){
   const panel=document.querySelector('#modal-root .modal-in');
@@ -9243,10 +9243,10 @@ function shareHandOver(c, o={}){
   if(c.status!=='Signed' && window.captureVersion)
     captureVersion(c, `Sent to ${o.who||'them'}${o.purpose==='sign'?' for signature':''}`, by, { auto:true, listed:true });
   if(o.purpose!=='sign' && c.status!=='Signed' && window.negoHandOver){
-    try{ negoHandOver(c, { to:'counterparty', by }); }catch(_){}
+    try{ negoHandOver(c, { to:'counterparty', by }); }catch(_){ globalThis.hatiQuiet?.('core:shareHandOver (1)', _);}
   }
   if(o.purpose==='sign' && window.negoRoundClosesForSigning){
-    try{ negoRoundClosesForSigning(c, by); }catch(_){}
+    try{ negoRoundClosesForSigning(c, by); }catch(_){ globalThis.hatiQuiet?.('core:shareHandOver (2)', _);}
   }
   return contractLeavesDrafting(c, `sent to ${o.who||'them'}`);
 }
@@ -9271,7 +9271,7 @@ async function openShareModal(c, opts={}){
      the old room, opened only by name, keeps its own letter */
   if(c && !shareBesideJambo() && typeof window!=='undefined' && window.state && state.view!=='dashboard' && state.view!=='workspace' && !window.PORTAL_MODE
     && (window.innerWidth||0)>=1024 && typeof window.deskShellOn==='function' && window.deskShellOn() && typeof window.roomHomeLand==='function'){
-    let landed=false; try{ landed=!!window.roomHomeLand(c.id); }catch(_){ landed=false; }
+    let landed=false; try{ landed=!!window.roomHomeLand(c.id); }catch(_){ globalThis.hatiQuiet?.('core:openShareModal (1)', _); landed=false; }
     if(landed){ for(let i=0;i<40 && !shareBesideJambo();i++) await new Promise(r=>setTimeout(r,50)); }
   }
   // An uploaded document carries its file; that only fits through the server,
@@ -9581,7 +9581,7 @@ async function openShareModal(c, opts={}){
       confirmLabel:i18t('sh_leave_go'), cancelLabel:i18t('sh_leave_stay'), danger:true, leave:true })).then(x=>!!x) });
   shareLetterChecksPlace();
   if(_onDesk) shareLetterPage(c);
-  try{ shareLetterPaint(c, { purpose:purposeSel, ch:'email' }); }catch(_){}
+  try{ shareLetterPaint(c, { purpose:purposeSel, ch:'email' }); }catch(_){ globalThis.hatiQuiet?.('core:openShareModal (2)', _);}
   shareWireOpening(_pending, c, () => purposeSel,
     k => { purposeSel = k === 'history' ? 'history'
       : SHARE_PURPOSE(k) || (SHARE_PURPOSE(opts.purpose) || defaultSharePurpose(c)); },
@@ -9589,7 +9589,7 @@ async function openShareModal(c, opts={}){
   // A share copies the contract out of the building, so it must be copied
   // whole: a record loaded for a list view carries neither its uploaded file's
   // bytes nor its round history, and both are things the payload publishes.
-  try{ await ensureFull(c); }catch(_){}
+  try{ await ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('core:openShareModal (3)', _);}
   /* EVERY WAY OUT TAKES THE OPENING'S LISTENER WITH IT (see shareWireOpening). */
   if(_superseded()){ if(_openAbort) _openAbort.abort(); return; }
   let docHash=await sha256(canonicalDoc(c));
@@ -9690,7 +9690,7 @@ async function openShareModal(c, opts={}){
   /* THE LETTER IS PAINTED FROM WHERE EVERY CHOICE STANDS (round 11): each
      painter below ends by repainting it, and so does every keystroke in the
      boxes it quotes. Bound once per panel (a dataset flag). */
-  function letterPaint(){ try{ shareLetterPaint(c, { purpose:purposeSel, ch, signerSel, payload:payloadObj }); }catch(_){} }
+  function letterPaint(){ try{ shareLetterPaint(c, { purpose:purposeSel, ch, signerSel, payload:payloadObj }); }catch(_){ globalThis.hatiQuiet?.('core:letterPaint', _);} }
   { const pn=document.querySelector('#modal-root .modal-in');
     if(pn && !pn.dataset.shLetter){ pn.dataset.shLetter='1';
       pn.addEventListener('input', e=>{ const id=(e.target && e.target.id)||''; if(/^sh-(name|email|phone|summary)$/.test(id)) letterPaint(); });
@@ -9899,7 +9899,7 @@ async function openShareModal(c, opts={}){
          the To name and address, how it goes and how long the link works all dropped on the way to the route
          editor and back. `sh-msg` was not even a box on this screen, so the "note" carried was always empty. */
       const keep=shareFormTake();
-      openSignerPlanEditor(c, { onDone(){ openShareModal(c, { ...opts, purpose:'sign', resume:keep }); } });
+      openSignerPlanEditor(c, { onDone(){ Promise.resolve(openShareModal(c, { ...opts, purpose:'sign', resume:keep })).catch(err => globalThis.hatiQuiet?.('core:onDone', err)); } });
     });
   }
   document.querySelectorAll('#share-purpose [data-share-purpose]').forEach(b=>
@@ -10051,7 +10051,7 @@ async function openShareModal(c, opts={}){
   /* COMING BACK FROM THE ROUTE EDITOR — the whole form the sender had, put back once the fields and the channel's
      one setter both exist (the two-field `resume` of earlier shapes still lands, shareFormPut reads both). */
   if(opts.resume) shareFormPut(opts.resume, setCh);
-  document.getElementById('share-close').addEventListener('click',()=>{ closeModalGuarded(); });
+  document.getElementById('share-close').addEventListener('click',()=>{ Promise.resolve(closeModalGuarded()).catch(err => globalThis.hatiQuiet?.('core:openShareModal (4)', err)); });
 
   /* Set when the send refreshed a link the recipient already had rather than
      minting another. It sits ABOVE whatever the channel reports, because "which
@@ -10071,7 +10071,7 @@ async function openShareModal(c, opts={}){
     </div>`;
   const wireCopy=()=>document.getElementById('share-copy')?.addEventListener('click',async()=>{
     const ta=document.getElementById('share-link'); ta.select();
-    try{ await navigator.clipboard.writeText(ta.value); }catch(e){ document.execCommand('copy'); }
+    try{ await navigator.clipboard.writeText(ta.value); }catch(e){ globalThis.hatiQuiet?.('core:wireCopy', e); document.execCommand('copy'); }
     toast(i18t('co_share_copied'),'ok');
   });
 
@@ -10092,7 +10092,7 @@ async function openShareModal(c, opts={}){
     if(typeof caPassSend!=='function'){ toast(i18t('ca_failed', { who:picks.map(p=>p.name).join(', ') }),'err'); return 'failed'; }
     const outs=[];
     for(const p of picks) outs.push(Object.assign({ name:p.name }, await caPassSend(c, p, note, { fromJambo:_shCol.fromJambo, review:_shCol.review, door:'send' })));
-    persist(c); try{ renderAuditSection(c); }catch(_){}
+    persist(c); try{ renderAuditSection(c); }catch(_){ globalThis.hatiQuiet?.('core:shareColSend', _);}
     const bad=outs.filter(o=>o.state==='failed');
     if(bad.length===outs.length){ toast(bad.map(o=>o.said||o.why).filter(Boolean).join(' ')||i18t('ca_failed', { who:picks.map(p=>p.name).join(', ') }),'err'); return 'failed'; }
     const allSent=outs.every(o=>o.state==='sent');
@@ -10307,13 +10307,13 @@ async function openShareModal(c, opts={}){
          its fingerprint and the copy are taken again, and the record is on disk before the link is made */
       /* …put back when the route refuses (R9-9): said in History once the send reached them (handOver) */
       const foldHold={};
-      const unfold=()=>{ if(foldHold.undo && foldHold.undo()){ persist(c); try{ flushSaves(); }catch(_){} } };
+      const unfold=()=>{ if(foldHold.undo && foldHold.undo()){ persist(c); try{ Promise.resolve(flushSaves()).catch(err => globalThis.hatiQuiet?.('core:unfold (1)', err)); }catch(_){ globalThis.hatiQuiet?.('core:unfold (2)', _);} } };
       if(payloadObj.purpose!=='advise' && payloadObj.purpose!=='colleague' && typeof negoFoldOwnFirstSend==='function' && negoFoldOwnFirstSend(c, { hold:foldHold })){
         const pc=payloadObj.purposeChosen;
         docHash=await sha256(canonicalDoc(c));
         payloadObj=buildSharePayload(c, docHash, null, { purpose:payloadObj.purpose });
         payloadObj.purposeChosen=pc;
-        persist(c); try{ await flushSaves(); }catch(_){}
+        persist(c); try{ await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('core:doSend (1)', _);}
       }
       /* ADVISE IS NOT REUSED EITHER. Putting an advice payload onto a standing
          NEGOTIATE link would change what the person already holding that link
@@ -10482,7 +10482,7 @@ async function openShareModal(c, opts={}){
         if(foldHold.say) foldHold.say();   /* the clean copy is said once it reached them (R9-9) */
         logAudit(c,'Shared',line);
         persist(c); renderAuditSection(c);
-        refreshShareOverview(); renderSharesSection(c);
+        Promise.resolve(refreshShareOverview()).catch(err => globalThis.hatiQuiet?.('core:handOver (1)', err)); Promise.resolve(renderSharesSection(c)).catch(err => globalThis.hatiQuiet?.('core:handOver (2)', err));
         /* ---- AND EVERYONE ELSE WHO WAS TICKED (Young ruled 21 Sep 2026) ----
            ONE SEND, ONE ROUND, SEVERAL LINKS, after the primary and only once it
            landed: a round nobody received is not a round to copy to three more
@@ -10491,12 +10491,12 @@ async function openShareModal(c, opts={}){
           expiryDays:Number(fval('sh-exp'))||14, durable:wantDurable, file:wordFile||undefined });
         if(typeof opts.onSent==='function')
           try{ opts.onSent({ channel:ch, recipient:rcptLabel, link:r.link||null,
-            emailSent:!!r.emailSent, emailConfigured:!!r.emailConfigured }); }catch(e){}
+            emailSent:!!r.emailSent, emailConfigured:!!r.emailConfigured }); }catch(e){ globalThis.hatiQuiet?.('core:handOver (3)', e);}
       };
       if(reached){
         if(_shNotSent){ shareNotSentSet(null); const rh=document.getElementById(qsActive?'qs-result':'sh-result'); if(rh) rh.classList.remove('is-ns-folded'); }
         /* "Copy the link" copies it: the link channel puts the made link in the reader's hands (Round 3) */
-        if(ch==='link'&&r.link){ try{ await navigator.clipboard.writeText(r.link); }catch(_){} }
+        if(ch==='link'&&r.link){ try{ await navigator.clipboard.writeText(r.link); }catch(_){ globalThis.hatiQuiet?.('core:doSend (2)', _);} }
         /* what the confirmation after Send says (round 11's gaps, second pass) */
         _shSent={ ch, name, email, msg, purpose:payloadObj.purpose, payload:payloadObj, mailed:!!(r.emailSent||r.alreadySentAt), held:!!(held||r.heldForTurn), turn:!!(r.heldForTurn && !r.emailSent) };
         /* a new link's line is the route's own, word for word, so History holds one line a send (R9-1) */
@@ -10510,7 +10510,7 @@ async function openShareModal(c, opts={}){
         ? 'email is not set up on this server; the message is waiting in the outbox'
         : (r.emailError||'the mail provider refused it')}${purposeSel==='sign'?' (signing link)':''}. Nothing was handed over.`);
       persist(c); renderAuditSection(c);
-      refreshShareOverview(); renderSharesSection(c);
+      Promise.resolve(refreshShareOverview()).catch(err => globalThis.hatiQuiet?.('core:doSend (3)', err)); Promise.resolve(renderSharesSection(c)).catch(err => globalThis.hatiQuiet?.('core:doSend (4)', err));
       /* The person's own act is the hand-over: the press that puts the link (or
          the file) in their hands to pass on. Inside the result box the send
          just drew — never a band. */
@@ -10521,8 +10521,8 @@ async function openShareModal(c, opts={}){
         const bh=document.getElementById('share-by-hand');
         bh?.addEventListener('click',async()=>{
           if(bh.disabled) return; bh.disabled=true;
-          if(ch==='word'){ try{ downloadFile(wordRaw.name, wordRaw.bytes, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); }catch(_){} }
-          else { try{ await navigator.clipboard.writeText(r.link); }catch(_){} }
+          if(ch==='word'){ try{ downloadFile(wordRaw.name, wordRaw.bytes, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); }catch(_){ globalThis.hatiQuiet?.('core:doSend (5)', _);} }
+          else { try{ await navigator.clipboard.writeText(r.link); }catch(_){ globalThis.hatiQuiet?.('core:doSend (6)', _);} }
           const me=currentUser()?.name||'Someone';
           await handOver(`${me} ${ch==='word'?'downloaded the Word file':'copied the link'} to send to ${rcptLabel}${addr} themselves — HaTi's email did not go${purposeSel==='sign'?' (signing link)':''}`);
           toast(i18t('co_by_hand_done',{ who:rcptLabel }),'ok');
@@ -10530,10 +10530,10 @@ async function openShareModal(c, opts={}){
       }
       /* the new look says it in Before you send, as drawn; the result box folds (its by-hand button stays the door) */
       if(typeof newLookOn==='function' && newLookOn()){
-        let at=''; try{ at=new Date().toLocaleTimeString(langLocale(),{ hour:'2-digit', minute:'2-digit' }); }catch(_){ at=''; }
+        let at=''; try{ at=new Date().toLocaleTimeString(langLocale(),{ hour:'2-digit', minute:'2-digit' }); }catch(_){ globalThis.hatiQuiet?.('core:doSend (7)', _); at=''; }
         shareNotSentSet(c, { queued, why:r.emailError||'', link:!!(canHand && document.getElementById('share-by-hand')), at, email:(ch==='email'?email:''), subject:c.name||'', url:r.link||'' });
         if(host) host.classList.add('is-ns-folded');
-        try{ shareVerdictPaint(c, { purpose:payloadObj.purpose }); }catch(_){}
+        try{ shareVerdictPaint(c, { purpose:payloadObj.purpose }); }catch(_){ globalThis.hatiQuiet?.('core:doSend (8)', _);}
       }
       return queued ? 'queued' : 'failed';
     } else {
@@ -10551,7 +10551,7 @@ async function openShareModal(c, opts={}){
         partyId:((typeof sharePartyPick==='function'&&sharePartyPick(c))||{}).id||undefined });
       logAudit(c,'Shared',`Review link ${ch==='link'?'generated':'sent via '+ch} for ${rcptLabel}`);
       if(typeof opts.onSent==='function')
-        try{ opts.onSent({ channel:ch, recipient:rcptLabel, link, emailSent:false, emailConfigured:false }); }catch(e){}
+        try{ opts.onSent({ channel:ch, recipient:rcptLabel, link, emailSent:false, emailConfigured:false }); }catch(e){ globalThis.hatiQuiet?.('core:doSend (9)', e);}
       persist(c); renderAuditSection(c);
       return true;
     }
@@ -10598,7 +10598,7 @@ async function openShareModal(c, opts={}){
       if(went && went.colleague){
         closeModal();
         if(typeof toast==='function') toast(went.words, went.kind);
-        if(typeof went.onSent==='function') try{ went.onSent(went.out); }catch(_){}
+        if(typeof went.onSent==='function') try{ went.onSent(went.out); }catch(_){ globalThis.hatiQuiet?.('core:openShareModal (5)', _);}
         return;
       }
       if(_onDesk && went && went.ch==='email' && went.mailed){
@@ -10672,11 +10672,11 @@ function reshareNotSentModal(c, out, who){
   document.getElementById('rs-close').addEventListener('click',closeModal);
   document.getElementById('rs-copy').addEventListener('click',async()=>{
     const ta=document.getElementById('rs-link'); ta.select();
-    try{ await navigator.clipboard.writeText(ta.value); }catch(e){ document.execCommand('copy'); }
+    try{ await navigator.clipboard.writeText(ta.value); }catch(e){ globalThis.hatiQuiet?.('core:reshareNotSentModal (1)', e); document.execCommand('copy'); }
     toast(i18t('co_link_copied'),'ok');
     /* D1: copying the link to send it yourself IS the hand-over the email
        could not make — the contract leaves Draft on this press, not before. */
-    try{ await roundReachedByHand(c, out, { turn:false, say:false }); renderAuditSection(c); }catch(_){}
+    try{ await roundReachedByHand(c, out, { turn:false, say:false }); renderAuditSection(c); }catch(_){ globalThis.hatiQuiet?.('core:reshareNotSentModal (2)', _);}
   });
 }
 
@@ -10841,7 +10841,7 @@ function ensureSharesCached(c){
   _shareFetching.add(c.id);
   return contractShares(c).then(list=>{ _shareCache.set(c.id, list||[]);
     _shareFetching.delete(c.id); return list||[]; })
-    .catch(()=>{ _shareFetching.delete(c.id); return []; });
+    .catch((err)=>{ globalThis.hatiQuiet?.('core:ensureSharesCached', err); _shareFetching.delete(c.id); return []; });
 }
 /* ---- AND THE INTERNAL HALF OF THE SAME ANSWER ----
    A counterparty signer's progress is a fact about their SHARE; an internal
@@ -10859,25 +10859,25 @@ const cachedSignerNotices = c => _noticeCache.get(c&&c.id)||[];
 async function sharesRefresh(c){
   if(!c || !c.id || !API_MODE()) return;
   try{ const r=await api('contracts/'+c.id+'/shares'); _shareCache.set(c.id, r.shares||[]); _noticeCache.set(c.id, r.signerNotices||[]); reachTake(c, r); }
-  catch(_){ /* the next paint asks again */ }
+  catch(_){ globalThis.hatiQuiet?.('core:sharesRefresh', _); /* the next paint asks again */ }
 }
 async function renderSharesSection(c){
   const host=document.getElementById('shares-section'); if(!host) return;
   if(!API_MODE()){ host.innerHTML=''; return; }
   let shares=[], notices=[];
   try{ const r=await api('contracts/'+c.id+'/shares'); shares=r.shares||[]; notices=r.signerNotices||[]; reachTake(c, r); }
-  catch(e){ host.innerHTML=''; return; }
+  catch(e){ globalThis.hatiQuiet?.('core:renderSharesSection (1)', e); host.innerHTML=''; return; }
   _shareCache.set(c.id, shares);
   _noticeCache.set(c.id, notices);
   /* The Signature-progress rows read this cache (signerLinkState) to say
      whether each signer's link is unsent / sent / opened. The sign area
      painted BEFORE this fetch answered, so repaint it now the truth is in —
      otherwise the panel keeps route-order guesses until the next full render. */
-  try{ if((c.signerPlan||[]).length && typeof renderSignButton==='function') renderSignButton(c); }catch(_){}
+  try{ if((c.signerPlan||[]).length && typeof renderSignButton==='function') renderSignButton(c); }catch(_){ globalThis.hatiQuiet?.('core:renderSharesSection (2)', _);}
   /* THE CLAUSES DRAWER IS TOLD (the Drawer, 5 Oct 2026): this card fills
      after its fetch, and whether the Document tab has a Form & links panel
      to land on — and a door to the clauses — turns on it. */
-  const told=()=>{ try{ if(window.docThreadPanelMoved) docThreadPanelMoved(c); }catch(_){} };
+  const told=()=>{ try{ if(window.docThreadPanelMoved) docThreadPanelMoved(c); }catch(_){ globalThis.hatiQuiet?.('core:told', _);} };
   if(!shares.length){ host.innerHTML=''; told(); return; }
   const esc=s=>String(s==null?'':s).replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
   const chLabel={email:'Email',whatsapp:'WhatsApp',link:'Link'};
@@ -10914,7 +10914,7 @@ async function renderSharesSection(c){
             ${s.channel==='email'?(()=>{
               /* A REMINDER IS A SEND (4 Oct 2026): the one link check's keeping
                  rows — the hold and the desk — greyed with its own sentence. */
-              let no=null; try{ no=linkRefusal(c,{ purpose:SHARE_PURPOSE(s.purpose)||'negotiate', keep:true }); }catch(_){ no=null; }
+              let no=null; try{ no=linkRefusal(c,{ purpose:SHARE_PURPOSE(s.purpose)||'negotiate', keep:true }); }catch(_){ globalThis.hatiQuiet?.('core:renderSharesSection (3)', _); no=null; }
               /* a signing link held for its turn goes out by itself (R9-3): its Resend is grey, with why */
               if(!no && s.state==='held') no={ why:i18t('co_sh_held_why') };
               /* …and none on a deal that is over (R9-14): the route's own three refusals, said before the press */
@@ -10928,13 +10928,13 @@ async function renderSharesSection(c){
         </div>`; }).join('')}
     </div></div>`;
   told();
-  document.getElementById('seen-resend')?.addEventListener('click',e=>shareSendAgainRun(c, e.currentTarget, ()=>{ renderAuditSection(c); renderSharesSection(c); }));
+  document.getElementById('seen-resend')?.addEventListener('click',e=>shareSendAgainRun(c, e.currentTarget, ()=>{ renderAuditSection(c); Promise.resolve(renderSharesSection(c)).catch(err => globalThis.hatiQuiet?.('core:renderSharesSection (4)', err)); }));
   host.querySelectorAll('[data-sh-copy]').forEach(b=>b.addEventListener('click',async()=>{
     /* COPYING A LINK IS SENDING IT (owner, 3 Dec 2026, the gaps list: "Copying an existing share link is not blocked"):
        a link copied to pass on asks the same read as every other sending door, Read now beside it */
     if(typeof readGateOn==='function' && readGateOn(c) && !(await readGateAsk(c))) return;
     const link=location.origin+location.pathname+'#share=t:'+b.getAttribute('data-sh-copy');
-    try{ await navigator.clipboard.writeText(link); }catch(e){}
+    try{ await navigator.clipboard.writeText(link); }catch(e){ globalThis.hatiQuiet?.('core:renderSharesSection (5)', e);}
     toast(i18t('co_share_copied'),'ok');
   }));
   host.querySelectorAll('[data-sh-resend]').forEach(b=>b.addEventListener('click',async()=>{
@@ -10951,7 +10951,7 @@ async function renderSharesSection(c){
       if(r.emailSent) toast(i18t('co_resend_sent'),'ok');
       else if(r.outbox||r.emailConfigured===false) toast(i18t('co_resend_outbox'),'warn');
       else toast(i18t('co_resend_refused',{why:r.emailError||''}),'err');
-      renderSharesSection(c);
+      Promise.resolve(renderSharesSection(c)).catch(err => globalThis.hatiQuiet?.('core:renderSharesSection (6)', err));
     }catch(e){ toast(e.message,'err'); }
     finally{ b.disabled=false; b.textContent=was; }
   }));
@@ -10960,7 +10960,7 @@ async function renderSharesSection(c){
     try{ const rv=await api('shares/'+b.getAttribute('data-sh-revoke')+'/revoke','POST',{});
       reachTake(c, rv);
       logAudit(c,'Share revoked','A counterparty share link was revoked'); persist(c); renderAuditSection(c);
-      toast(i18t('co_share_revoked'),'ok'); renderSharesSection(c); refreshShareOverview();
+      toast(i18t('co_share_revoked'),'ok'); Promise.resolve(renderSharesSection(c)).catch(err => globalThis.hatiQuiet?.('core:renderSharesSection (7)', err)); Promise.resolve(refreshShareOverview()).catch(err => globalThis.hatiQuiet?.('core:renderSharesSection (8)', err));
     }catch(e){ toast(e.message,'err'); }
   }));
 }
@@ -10979,7 +10979,7 @@ async function refreshShareOverview(){
     state._shareOverviewJson=j;
     state.shareOverview=r; state.shareByContract=r.byContract||{};
     if(changed && state.view==='dashboard') renderDashboard();
-  }catch(e){ /* transient — next refresh retries */ }
+  }catch(e){ globalThis.hatiQuiet?.('core:refreshShareOverview', e); /* transient — next refresh retries */ }
 }
 
 /* Questions the counterparty asked that nobody has answered. Loaded beside the
@@ -10996,7 +10996,7 @@ async function refreshWaitingQuestions(){
     state._waitingQuestionsJson=j;
     state.waitingQuestions=r;
     if(changed && state.view==='dashboard') renderDashboard();
-  }catch(e){ /* transient — next refresh retries */ }
+  }catch(e){ globalThis.hatiQuiet?.('core:refreshWaitingQuestions', e); /* transient — next refresh retries */ }
 }
 
 function openImportModal(c){
@@ -11030,7 +11030,7 @@ function openImportModal(c){
   document.getElementById('imp-cancel').addEventListener('click',closeModal);
   /* A SIGNED CONTRACT TAKES NO RETURNED FILE, SAID BEFORE A FILE IS CHOSEN (22 Nov 2026, bug log): the refusal was read
      only after the pick; the button is grey with the reason under it (a dead button says why). The pick keeps its own check. */
-  { let shut=false; try{ shut=!!(c&&((c.execution&&c.execution.at)||(typeof isExternallyExecuted==='function'&&isExternallyExecuted(c)))); }catch(_){ shut=false; }
+  { let shut=false; try{ shut=!!(c&&((c.execution&&c.execution.at)||(typeof isExternallyExecuted==='function'&&isExternallyExecuted(c)))); }catch(_){ globalThis.hatiQuiet?.('core:openImportModal (1)', _); shut=false; }
     if(shut){ const b=document.getElementById('imp-docx-go'), note=document.getElementById('imp-docx-note');
       if(b){ b.disabled=true; b.setAttribute('aria-disabled','true'); }
       if(note) note.textContent=i18t('co_import_executed',{id:(window.contractRef?contractRef(c):c.id)}); } }
@@ -11062,7 +11062,7 @@ function openImportModal(c){
               topicLabel:cm.topicLabel, body:cm.text, viaWordComment:true,
               author:cm.author||c.counterparty||'Counterparty' });
             c._messages=(r&&r.messages)||c._messages; attached++;
-          }catch(_){ /* counted below by what actually landed */ }
+          }catch(_){ globalThis.hatiQuiet?.('core:openImportModal (2)', _); /* counted below by what actually landed */ }
         }else{
           c._messages=c._messages||[];
           c._messages.push({ id:'wc'+Date.now()+'_'+attached, side:'counterparty', author,
@@ -11118,7 +11118,7 @@ function respPartyId(c, r, opts){
     if(!tok || typeof cachedShares!=='function') return '';
     const sh=(cachedShares(c)||[]).find(x=>x && String(x.token||'')===tok);
     return sh ? String(sh.partyId||'') : '';
-  }catch(_){ return ''; }
+  }catch(_){ globalThis.hatiQuiet?.('core:respPartyId', _); return ''; }
 }
 
 async function applyResponse(c, r, opts={}){
@@ -11134,7 +11134,7 @@ async function applyResponse(c, r, opts={}){
   // function appends to the record and persists the whole object, so acting on
   // a light row would write those absences back over the full record and
   // destroy the audit trail at the exact moment a counterparty responds.
-  try{ await ensureFull(c); }catch(e){
+  try{ await ensureFull(c); }catch(e){ globalThis.hatiQuiet?.('core:applyResponse (1)', e);
     toast(i18t('co_could_not_load_full'),'err');
     return false;
   }
@@ -11289,9 +11289,9 @@ async function applyResponse(c, r, opts={}){
       /* D4: THE SERVER SEALS, as HaTi. This page only hands it the frozen copy
          it draws, on the save that carries the last signature. */
       c.lastAction=todayStr();
-      try{ await sealPrepStamp(c); }catch(_){}
+      try{ await sealPrepStamp(c); }catch(_){ globalThis.hatiQuiet?.('core:applyResponse (2)', _);}
       persist(c);
-      try{ await flushSaves(); }catch(_){}
+      try{ await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('core:applyResponse (3)', _);}
       return true;
     }
     if((routeDone || bothDone) && c.status!=='Signed' && window.finalizeExecution){
@@ -11528,7 +11528,7 @@ async function applyResponse(c, r, opts={}){
         }
         await negoFileProposal(c, r.proposedText, { side:'counterparty', author:who,
           baseText:base, roundN:c.rounds.length, notes, via:'the counterparty’s link' });
-      }catch(e){ /* the round is filed either way — the fingerprints are the bonus, not the record */ }
+      }catch(e){ globalThis.hatiQuiet?.('core:applyResponse (4)', e); /* the round is filed either way — the fingerprints are the bonus, not the record */ }
     }
     toast(toastAbout(c,i18t('co_arr_changes',{ who:r.name })),'ok');
   } else if(r.action==='decline'){
@@ -11552,7 +11552,7 @@ async function applyResponse(c, r, opts={}){
 
      Draining the queue here makes the write happen while the object still holds
      what arrived. */
-  try{ await flushSaves(); }catch(_){}
+  try{ await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('core:applyResponse (5)', _);}
   if(opts.background) setView(state.view||'dashboard'); else renderWorkspace();
   /* THE ROOM IS A LAYER OVER THE PAGE, and the repaint above rebuilds the page
      UNDER it. So an owner sitting in the negotiation watched a change stay
@@ -11569,7 +11569,7 @@ async function applyResponse(c, r, opts={}){
 
      Caught up quietly: no email, no "sent" mark, no reset of whether they have
      opened the current wording. Telling them stays a deliberate act. */
-  refreshLiveShareQuietly(c);
+  Promise.resolve(refreshLiveShareQuietly(c)).catch(err => globalThis.hatiQuiet?.('core:applyResponse (6)', err));
   return true;
 }
 
@@ -11606,9 +11606,9 @@ async function refreshLiveShareQuietly(c){
          SEND path never sets this, because there everything pending is
          precisely what is being sent. */
       const payload=buildSharePayload(c, docHash, null, { purpose:s.purpose||undefined, holdUnsent:true, partyId:s.partyId||undefined });
-      try{ await api('shares/'+s.token+'/payload','PUT',{ payload, silent:true }); }catch(e){}
+      try{ await api('shares/'+s.token+'/payload','PUT',{ payload, silent:true }); }catch(e){ globalThis.hatiQuiet?.('core:refreshLiveShareQuietly (1)', e);}
     }
-  }catch(e){ /* the record is right either way; the link catches up next time */ }
+  }catch(e){ globalThis.hatiQuiet?.('core:refreshLiveShareQuietly (2)', e); /* the record is right either way; the link catches up next time */ }
 }
 
 /* WHOSE MOVE IT IS, after they answer.
@@ -11703,7 +11703,7 @@ async function applyNegoProposals(c, r, who){
      each attempt, so the first reason the funnel gives for one of these is kept here — never one left over from
      another contract — and handed back for the caller's toast below. */
   let why=null, whyRec=null;     // said in the reader's language; written into the history in English (Deep Check R12, fresh eyes)
-  try{ window.negoLastRefusal=null; }catch(_){}
+  try{ window.negoLastRefusal=null; }catch(_){ globalThis.hatiQuiet?.('core:applyNegoProposals (1)', _);}
   for(const p of list){
     if(!p || !p.clauseId){ if(p) unplaced.push(p); continue; }
     const type=p.changeType==='deleteClause'||p.changeType==='insertClause'?p.changeType:'modify';
@@ -11738,7 +11738,7 @@ async function applyNegoProposals(c, r, who){
        formatting-only ask on it — so a text-only match would swallow a real
        proposal as a duplicate. Canonical comparison, so serialisation noise
        does not un-duplicate a genuine retry. */
-    const canonB=h=>{ try{ return window.canonicalRich?canonicalRich(String(h||'')):String(h||''); }catch(_){ return String(h||''); } };
+    const canonB=h=>{ try{ return window.canonicalRich?canonicalRich(String(h||'')):String(h||''); }catch(_){ globalThis.hatiQuiet?.('core:canonB', _); return String(h||''); } };
     /* OUR id for the clause, never theirs. Where the ask arrived on a stale id
        and was recovered by its wording above, filing it under the id they sent
        would anchor the change on a clause this contract does not have — the
@@ -11792,7 +11792,7 @@ async function applyNegoProposals(c, r, who){
            field the card does not read. */
         { side:'counterparty', author:who, why:p.why||null, note:p.note||null, quiet:true,
           via:`their link${p.id?` as ${p.id}`:''}` });
-    }catch(e){ ch=null; }
+    }catch(e){ globalThis.hatiQuiet?.('core:applyNegoProposals (2)', e); ch=null; }
     if(!ch){ unplaced.push(p); if(!why && window.negoLastRefusal){ why=String(window.negoLastRefusal); whyRec=String(window.negoLastRefusalRecord||why); } continue; }
     filed.push(ch.id);
     logAudit(c,'Negotiation',`#${ch.id} proposed by ${who} through their link — “${ch.summary}”`
@@ -11813,7 +11813,7 @@ async function applyNegoProposals(c, r, who){
       +` through their link ${whyRec ? `could not be filed — ${whyRec} —` : 'could NOT be matched to a clause on this contract and'}`
       +` ${unplaced.length===1?'was':'were'} not filed`
       +` — ${unplaced.map(p=>`${p.clauseLabel||p.clauseId||'an unnamed clause'}: “${String(p.newText||'').slice(0,300)}”`).join(' | ')}`);
-  try{ window.negoLastRefusal=why; window.negoLastRefusalRecord=whyRec; }catch(_){}
+  try{ window.negoLastRefusal=why; window.negoLastRefusalRecord=whyRec; }catch(_){ globalThis.hatiQuiet?.('core:applyNegoProposals (3)', _);}
   return filed;
 }
 
@@ -11876,21 +11876,21 @@ async function responseFiledOnServer(c, item){
   if(!c || _filedSeen.has(key)) return false;
   if(typeof contractSavePending==='function' && contractSavePending(c)) return false;
   let fresh=null;
-  try{ fresh=await api('contracts/'+c.id,'GET',undefined,{ quiet:true }); }catch(_){ return false; }
+  try{ fresh=await api('contracts/'+c.id,'GET',undefined,{ quiet:true }); }catch(_){ globalThis.hatiQuiet?.('core:responseFiledOnServer (1)', _); return false; }
   if(!fresh || _filedSeen.has(key)) return false;
   _filedSeen.add(key);
   if(Number(fresh._v)<=Number(c._v||0) && (fresh.status===c.status)) return false;
   Object.assign(c,fresh); c._v=fresh._v; c._loaded=true; c._light=false;
   if(c.status!=='Signed' && canEdit() && window.allSigned && allSigned(c) && window.sealPrepStamp
      && !(c.execution&&c.execution.at)){
-    try{ await sealPrepStamp(c); persist(c); await flushSaves(); }catch(_){}
+    try{ await sealPrepStamp(c); persist(c); await flushSaves(); }catch(_){ globalThis.hatiQuiet?.('core:responseFiledOnServer (2)', _);}
   }
   toast(toastAbout(c,i18t(c.status==='Signed'?'co_arr_signed_sealed':'co_arr_signed',{ who:r.name||c.counterparty||'' })),'ok');
   try{
     if(window.contractOnScreen && (contractOnScreen(c)||contractOnHome(c)) && typeof renderWorkspace==='function') renderWorkspace();
     else if(state.view==='redline' && window.redlineHeldId && String(redlineHeldId())===String(c.id) && window.renderRedline) renderRedline();
     if(window.updateAlertBadge) updateAlertBadge();
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('core:responseFiledOnServer (3)', _);}
   return true;
 }
 /* THE SEALS ONLY A PAGE CAN DRAW (owner, 10 Nov 2026: "fix the template
@@ -11926,7 +11926,7 @@ async function sealCatchUpPage(){
       persist(c);
       await flushSaves();
       if(c.status==='Signed') sealed++;
-    }catch(_){ /* the next sitting tries again; the record is untouched */ }
+    }catch(_){ globalThis.hatiQuiet?.('core:sealCatchUpPage', _); /* the next sitting tries again; the record is untouched */ }
   }
   return sealed;
 }
@@ -11943,12 +11943,12 @@ async function pollPendingResponses(){
     /* D4: a signature the SERVER filed (and, if it was the last, sealed). This
        page catches up with the record and says so; it files nothing, and it
        acknowledges nothing, so every other tab catches up too. */
-    if(item.serverFiled){ if(c) { try{ await responseFiledOnServer(c, item); }catch(_){} } continue; }
+    if(item.serverFiled){ if(c) { try{ await responseFiledOnServer(c, item); }catch(_){ globalThis.hatiQuiet?.('core:pollPendingResponses (1)', _);} } continue; }
     let ok=false;
     /* the link the SERVER listed it under names its party (respPartyId), never a token the answer carries (Deep Check
        round 11, fresh eyes) */
     if(c){ try{ ok=await applyResponse(c, item.response, {background:true, token:item.token}); }
-           catch(e){ ok=false; } }
+           catch(e){ globalThis.hatiQuiet?.('core:pollPendingResponses (2)', e); ok=false; } }
     if(ok){
       /* THE FACE BESIDE HOME'S PAPER CATCHES UP TOO (stage 5): an answer
          applied for the contract on it is drawn there, once the round's
@@ -11963,7 +11963,7 @@ async function pollPendingResponses(){
            /* An answer on a one-time link spends it — whether they can answer
               the NEXT round is read again here (reachTake). */
            reachTake(c, ack);
-           refreshShareOverview(); }catch(e){ /* the row stays unmarked; next beat re-acknowledges */ }
+           Promise.resolve(refreshShareOverview()).catch(err => globalThis.hatiQuiet?.('core:pollPendingResponses (3)', err)); }catch(e){ globalThis.hatiQuiet?.('core:pollPendingResponses (4)', e); /* the row stays unmarked; next beat re-acknowledges */ }
       continue;
     }
     const n=(_pollTrouble.get(key)||0)+1;
@@ -11979,14 +11979,14 @@ async function pollPendingResponses(){
         who:String((item.response&&item.response.name)||'') });
     }
   }
-  if(homeTouched&&state.view==='dashboard'&&typeof renderWorkspace==='function'){ try{ renderWorkspace(); }catch(_){} }
+  if(homeTouched&&state.view==='dashboard'&&typeof renderWorkspace==='function'){ try{ renderWorkspace(); }catch(_){ globalThis.hatiQuiet?.('core:pollPendingResponses (5)', _);} }
   /* The panel is not repainted on a beat that changed nothing — this loop runs
      every twelve seconds on a watched contract, and rebuilding the open panel
      each time would fight a reader scrolling it. */
   if(_pollStuck.size!==before){
-    try{ if(window.updateAlertBadge) updateAlertBadge(); }catch(_){}
+    try{ if(window.updateAlertBadge) updateAlertBadge(); }catch(_){ globalThis.hatiQuiet?.('core:pollPendingResponses (6)', _);}
     try{ if(window.renderContextPanel && state.panelOpen && window.panelFace
-      && panelFace()==='alerts') renderContextPanel(); }catch(_){}
+      && panelFace()==='alerts') renderContextPanel(); }catch(_){ globalThis.hatiQuiet?.('core:pollPendingResponses (7)', _);}
   }
 }
 /* ---------- how often to look ----------
@@ -12086,7 +12086,7 @@ async function pollThreadMessages(){
       }
       else if(!painted && window.renderDiscussSection) renderDiscussSection(c);
     }
-  }catch(e){ /* transient — the next tick retries */ }
+  }catch(e){ globalThis.hatiQuiet?.('core:pollThreadMessages', e); /* transient — the next tick retries */ }
 }
 async function pollNow(reason){
   const t=Date.now();
@@ -12096,7 +12096,7 @@ async function pollNow(reason){
   await pollThreadMessages();
   /* ASK AN ADMIN (16 Oct 2026): a colleague's ask reaches an admin's bell, and
      the answer the asker's, during the sitting — read at most every two minutes */
-  if(window.stAsksLoad && t-_asksAt>=ASKS_EVERY_MS){ _asksAt=t; try{ stAsksLoad(); }catch(_){} if(window.igFindingsLoad) try{ igFindingsLoad(); }catch(_){} }
+  if(window.stAsksLoad && t-_asksAt>=ASKS_EVERY_MS){ _asksAt=t; try{ Promise.resolve(stAsksLoad()).catch(err => globalThis.hatiQuiet?.('core:pollNow (1)', err)); }catch(_){ globalThis.hatiQuiet?.('core:pollNow (2)', _);} if(window.igFindingsLoad) try{ Promise.resolve(igFindingsLoad()).catch(err => globalThis.hatiQuiet?.('core:pollNow (3)', err)); }catch(_){ globalThis.hatiQuiet?.('core:pollNow (4)', _);} }
 }
 const ASKS_EVERY_MS=120000;
 let _asksAt=0;
@@ -12105,7 +12105,7 @@ function schedulePolling(){
   if(_pollEvery===want && _pollTimer) return;
   _pollEvery=want;
   clearInterval(_pollTimer);
-  _pollTimer=setInterval(()=>{ pollNow('tick'); schedulePolling(); }, want);
+  _pollTimer=setInterval(()=>{ Promise.resolve(pollNow('tick')).catch(err => globalThis.hatiQuiet?.('core:schedulePolling', err)); schedulePolling(); }, want);
 }
 
 /* ============================================================
@@ -12139,7 +12139,7 @@ function endOrPauseAnswers(c){
   return END_ANSWERS.map(k => ({ k, ok: !why[k], why: why[k] ? i18t(why[k]) : '', needs: k !== 'archive' }));
 }
 /* the door is drawn where at least one answer can be given */
-function endOrPauseOffered(c){ try { return !!c && endOrPauseAnswers(c).some(a => a.ok); } catch (_){ return false; } }
+function endOrPauseOffered(c){ try { return !!c && endOrPauseAnswers(c).some(a => a.ok); } catch (_){ globalThis.hatiQuiet?.('core:endOrPauseOffered', _); return false; } }
 function endOrPauseOpen(c, opts = {}){
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
   return new Promise(resolve => {
@@ -12192,13 +12192,13 @@ function endOrPauseOpen(c, opts = {}){
     const release = (typeof trapFocus === 'function') ? trapFocus(box, { focus: false }) : null;
     const undrag = (typeof dragDialog === 'function') ? dragDialog(box) : null;
     const done = val => {
-      if (release){ try { release(); } catch (_){} }
-      if (undrag){ try { undrag(); } catch (_){} }
+      if (release){ try { release(); } catch (_){ globalThis.hatiQuiet?.('core:done (5)', _);} }
+      if (undrag){ try { undrag(); } catch (_){ globalThis.hatiQuiet?.('core:done (6)', _);} }
       ov.remove(); document.removeEventListener('keydown', onKey, true); resolve(val); };
     ov._settle = done;
     function onKey(ev){ if (ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); done(false); } }
     document.addEventListener('keydown', onKey, true);
-    ov.querySelectorAll('input[name="end-a"]').forEach(r => r.addEventListener('change', () => { paint(); try { note.focus(); } catch (_){} }));
+    ov.querySelectorAll('input[name="end-a"]').forEach(r => r.addEventListener('change', () => { paint(); try { note.focus(); } catch (_){ globalThis.hatiQuiet?.('core:endOrPauseOpen (1)', _);} }));
     note.addEventListener('input', paint);
     ov.querySelector('#end-cancel').addEventListener('click', () => done(false));
     ov.addEventListener('click', ev => { if (ev.target === ov || ev.target === ov.firstElementChild) done(false); });
@@ -12212,12 +12212,12 @@ function endOrPauseOpen(c, opts = {}){
           : k === 'archive' ? await contractSetArchived(c, true, why)
           : await contractSetHold(c, true, why);
       } catch (err){ ok = false; if (typeof toast === 'function') toast((err && err.message) || String(err), 'err'); }
-      if (ok){ done(true); if (typeof opts.after === 'function') try { opts.after(k); } catch (_){} }
+      if (ok){ done(true); if (typeof opts.after === 'function') try { opts.after(k); } catch (_){ globalThis.hatiQuiet?.('core:endOrPauseOpen (2)', _);} }
       else paint();
     });
     paint();
     const first = ov.querySelector('input[name="end-a"]:checked') || ov.querySelector('input[name="end-a"]:not([disabled])');
-    try { (first || go).focus(); } catch (_){}
+    try { (first || go).focus(); } catch (_){ globalThis.hatiQuiet?.('core:endOrPauseOpen (3)', _);}
   });
 }
 Object.assign(window,{END_ANSWERS,endOrPauseAnswers,endOrPauseOffered,endOrPauseOpen});
@@ -12257,6 +12257,6 @@ function shareFormPut(keep, setCh){
   if(keep.exp != null){ const exp=document.getElementById('sh-exp'); if(exp) exp.value=keep.exp; }
   /* how it goes is a choice, not a box: it is put back through the screen's own one setter, so the boxes that
      follow it (the address, or WhatsApp's number) follow too */
-  if(keep.ch && typeof setCh==='function') try{ setCh(keep.ch); }catch(_){}
+  if(keep.ch && typeof setCh==='function') try{ setCh(keep.ch); }catch(_){ globalThis.hatiQuiet?.('core:shareFormPut', _);}
 }
 Object.assign(window, { shareFormTake, shareFormPut, SH_FORM_FIELDS });

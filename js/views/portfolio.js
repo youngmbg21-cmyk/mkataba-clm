@@ -608,7 +608,7 @@ function pfRiskRoom(host, grows){
   if(row.style.minHeight!==want) row.style.minHeight=want;
 }
 function pfRiskFit(again){
-  if(_pfRiskRO){ try{ _pfRiskRO.disconnect(); }catch(_){} _pfRiskRO=null; }
+  if(_pfRiskRO){ try{ _pfRiskRO.disconnect(); }catch(_){ globalThis.hatiQuiet?.('views/portfolio:pfRiskFit', _);} _pfRiskRO=null; }
   const host=document.getElementById('pf-risk-plot');
   if(!host) return;
   const draw=bind=>{
@@ -674,7 +674,7 @@ function wirePortfolioFrame(rerender){
     F[el.getAttribute('data-pf-unfilter')]=null; again(); }));
   document.querySelector('[data-pf-clear]')?.addEventListener('click',()=>{ F.cat=null; F.cp=null; F.stage=null; again(); });
   document.querySelector('[data-pf-fixcats]')?.addEventListener('click',()=>{
-    if(typeof runMetaBackfill==='function') runMetaBackfill({missingCategory:true});
+    if(typeof runMetaBackfill==='function') Promise.resolve(runMetaBackfill({missingCategory:true})).catch(err => globalThis.hatiQuiet?.('views/portfolio:wirePortfolioFrame', err));
   });
   document.querySelectorAll('[data-pf-open]').forEach(el=>el.addEventListener('click',()=>{
     pfOpenContract(el.getAttribute('data-pf-open'), el.getAttribute('data-pf-find')||''); }));
@@ -710,10 +710,10 @@ function pfOpenContract(id, findingId){
   const open=()=>{ if(typeof openWorkspace==='function') openWorkspace(id);
     else { state.activeId=id; if(typeof setView==='function') setView('workspace'); } };
   if(!findingId || !c || typeof openCheckPanel!=='function'){ open(); return; }
-  try{ if(window.scanUI && scanUI.expanded && scanUI.expanded.add) scanUI.expanded.add(findingId); }catch(_){}
+  try{ if(window.scanUI && scanUI.expanded && scanUI.expanded.add) scanUI.expanded.add(findingId); }catch(_){ globalThis.hatiQuiet?.('views/portfolio:pfOpenContract (1)', _);}
   open();
-  try{ if(typeof roomGoTab==='function') roomGoTab(c,'docs'); }catch(_){}
-  try{ openCheckPanel(c,'scan'); }catch(_){ return; }
+  try{ if(typeof roomGoTab==='function') roomGoTab(c,'docs'); }catch(_){ globalThis.hatiQuiet?.('views/portfolio:pfOpenContract (2)', _);}
+  try{ openCheckPanel(c,'scan'); }catch(_){ globalThis.hatiQuiet?.('views/portfolio:pfOpenContract (3)', _); return; }
   pfMarkFinding(findingId);
 }
 /* ---- LIGHT RED, THREE TIMES, THEN IT STOPS ----
@@ -769,14 +769,14 @@ function pfMonthOf(iso){
 function pfMonthLabel(off){
   const abs=pfMonth0()+off, d=new Date(Math.floor(abs/12), abs%12, 1);
   try{ return d.toLocaleDateString(langLocale(),{month:'short',year:'numeric'}); }
-  catch(e){ return String(abs%12+1)+'/'+Math.floor(abs/12); }
+  catch(e){ globalThis.hatiQuiet?.('views/portfolio:pfMonthLabel', e); return String(abs%12+1)+'/'+Math.floor(abs/12); }
 }
 /* A date the way this reader writes dates. A raw 2026-02-12 in the middle of a
    sentence is the machine's format leaking onto the screen. */
 function pfDate(iso){
   const t=Date.parse(String(iso||'')+'T00:00:00'); if(isNaN(t)) return String(iso||'');
   try{ return new Date(t).toLocaleDateString(langLocale(),{day:'2-digit',month:'short',year:'numeric'}); }
-  catch(e){ return String(iso); }
+  catch(e){ globalThis.hatiQuiet?.('views/portfolio:pfDate', e); return String(iso); }
 }
 const pfAddDays = (iso,n) => { const t=Date.parse(String(iso||'')+'T00:00:00');
   if(isNaN(t)) return null; return new Date(t+n*864e5).toISOString().slice(0,10); };
@@ -1382,7 +1382,7 @@ function pfPanelData(name){
    a round trip through a tool the model has to think of calling. */
 function pfPanelsData(){
   const out={};
-  pfPanelsForShape().forEach(k=>{ try{ out[k]=PF_PANEL_DATA[k](); }catch(e){} });
+  pfPanelsForShape().forEach(k=>{ try{ out[k]=PF_PANEL_DATA[k](); }catch(e){ globalThis.hatiQuiet?.('views/portfolio:pfPanelsData', e);} });
   return out;
 }
 

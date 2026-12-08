@@ -255,7 +255,7 @@ async function docxReadParts(bytes, entries, docName){
       else if(e.method === 8) raw = await inflateRawBytes(zipEntryBytes(bytes, e));
       else continue;
       out[name] = new TextDecoder().decode(raw);
-    }catch(_){ /* a damaged part reads as absent — it must never take an
+    }catch(_){ globalThis.hatiQuiet?.('docx:docxReadParts', _); /* a damaged part reads as absent — it must never take an
                   import down, and the document itself is guarded above */ }
   }
   return out;
@@ -1335,7 +1335,7 @@ async function docxReadLayout(bytes, entries, xml, parts){
       else if(e.method === 8) raw = await inflateRawBytes(zipEntryBytes(bytes, e));
       else return '';
       return new TextDecoder().decode(raw);
-    }catch(_){ return ''; }
+    }catch(_){ globalThis.hatiQuiet?.('docx:read', _); return ''; }
   };
   try{
     const secs = String(xml || '').match(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/g) || [];
@@ -1357,7 +1357,7 @@ async function docxReadLayout(bytes, entries, xml, parts){
       footer: fName ? docxBandText(await read(fName)) : null };
     const theme = await read('word/theme/theme1.xml');
     return docxLayoutOf(xml, parts && parts['word/styles.xml'], theme, bands);
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('docx:docxReadLayout', _); return null; }
 }
 
 async function docxExtractRich(bytes){
@@ -1376,7 +1376,7 @@ async function docxExtractRich(bytes){
   if(!out.text) throw new Error('no readable text found in this Word document');
   /* The file's own page, beside the structure (see docxLayoutOf). Never a
      reason to refuse a file: a page that cannot be read is simply absent. */
-  try{ const lay = await docxReadLayout(bytes, entries, xml, parts); if(lay && out.report) out.report.layout = lay; }catch(_){}
+  try{ const lay = await docxReadLayout(bytes, entries, xml, parts); if(lay && out.report) out.report.layout = lay; }catch(_){ globalThis.hatiQuiet?.('docx:docxExtractRich', _);}
   return out;
 }
 
@@ -2061,7 +2061,7 @@ function docxTrackedParagraphXml(p, state){
       const q = String(cm.quote || '').split('\n').map(l => l.replace(/\s+/g, ' ').trim())
         .sort((a, b) => b.length - a.length)[0] || '';
       if (!q) continue;
-      let re; try { re = new RegExp(q.split(' ').map(esc).join('\\s+'), 'i'); } catch (e){ continue; }
+      let re; try { re = new RegExp(q.split(' ').map(esc).join('\\s+'), 'i'); } catch (e){ globalThis.hatiQuiet?.('docx:docxTrackedParagraphXml', e); continue; }
       const m = re.exec(full);
       if (!m) continue;
       const a = m.index, b = a + m[0].length;
@@ -2408,7 +2408,7 @@ function docxCommentQuote(docXml, id){
 }
 async function docxComments(bytes){
   let entries;
-  try{ entries = zipEntries(bytes); }catch(_){ return []; }
+  try{ entries = zipEntries(bytes); }catch(_){ globalThis.hatiQuiet?.('docx:docxComments', _); return []; }
   /* The same decode docxExtract trusts: stored entries read in place,
      deflated ones inflate — and any part that will not read cleanly reads as
      absent, because a damaged margin must never take the import down with it. */
@@ -2421,7 +2421,7 @@ async function docxComments(bytes){
       else if (e.method === 8) raw = await inflateRawBytes(zipEntryBytes(bytes, e));
       else return '';
       return new TextDecoder().decode(raw);
-    }catch(_){ return ''; }
+    }catch(_){ globalThis.hatiQuiet?.('docx:readPart', _); return ''; }
   };
   const xml = await readPart('word/comments.xml');
   if (!xml) return [];

@@ -194,11 +194,11 @@ function jxId(){
   try{
     const org = (typeof getOrg === 'function' && getOrg()) || null;
     if (org && org.jurisdiction && JURISDICTIONS[org.jurisdiction]) return org.jurisdiction;
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('jurisdiction:jxId (1)', e);}
   try{
     const v = (typeof lsGet === 'function' && lsGet(JX_LS)) || null;
     if (typeof v === 'string' && JURISDICTIONS[v]) return v;
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('jurisdiction:jxId (2)', e);}
   return JX_DEFAULT;
 }
 const jx = () => JURISDICTIONS[jxId()] || JURISDICTIONS[JX_DEFAULT];
@@ -215,8 +215,8 @@ function jxSet(id){
      Since 25 Nov 2026 (f1237) an unchosen language is always English, so the
      market no longer moves it and this keep never has to fire. */
   let langWas = null;
-  try{ if (typeof window !== 'undefined' && typeof window.langId === 'function') langWas = window.langId(); }catch(e){}
-  try{ if (typeof lsSet === 'function') lsSet(JX_LS, id); }catch(e){}
+  try{ if (typeof window !== 'undefined' && typeof window.langId === 'function') langWas = window.langId(); }catch(e){ globalThis.hatiQuiet?.('jurisdiction:jxSet (1)', e);}
+  try{ if (typeof lsSet === 'function') lsSet(JX_LS, id); }catch(e){ globalThis.hatiQuiet?.('jurisdiction:jxSet (2)', e);}
   /* Kept on the org too, where there is one, so every member of a workspace
      sees the same market rather than whichever they last set on their laptop. */
   try{
@@ -224,7 +224,7 @@ function jxSet(id){
     if (org){ org.jurisdiction = id;
       if (typeof REMOTE !== 'undefined' && REMOTE && REMOTE.org) REMOTE.org.jurisdiction = id;
       else if (typeof lsSet === 'function' && typeof LS === 'object') lsSet(LS.org, org); }
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('jurisdiction:jxSet (3)', e);}
   /* AND ON THE SERVER, which is the half that was missing: the choice lived
      only in this browser, so every server-built artefact — the executed PDF's
      statute line, the Copilot's market, the playbook's law — fell back to the
@@ -236,18 +236,18 @@ function jxSet(id){
      in the console. The choice is in the local store above, and the first
      admin's start teaches it to the server once (the heal in core.js). */
   let signedIn = false;
-  try{ signedIn = typeof window !== 'undefined' && typeof window.currentUser === 'function' && !!window.currentUser(); }catch(e){}
+  try{ signedIn = typeof window !== 'undefined' && typeof window.currentUser === 'function' && !!window.currentUser(); }catch(e){ globalThis.hatiQuiet?.('jurisdiction:jxSet (4)', e);}
   try{
     if (signedIn && typeof window.API_MODE === 'function' && window.API_MODE()
         && typeof window.api === 'function')
-      window.api('org/jurisdiction', 'PUT', { jurisdiction: id }).catch(() => {});
-  }catch(e){}
+      window.api('org/jurisdiction', 'PUT', { jurisdiction: id }).catch((err) => { globalThis.hatiQuiet?.('jurisdiction:jxSet (5)', err);});
+  }catch(e){ globalThis.hatiQuiet?.('jurisdiction:jxSet (6)', e);}
   try{
     if (langWas && typeof window.langId === 'function' && window.langId() !== langWas){
       if (signedIn && typeof window.langSet === 'function') window.langSet(langWas, { repaint: false });
       else if (typeof lsSet === 'function') lsSet(window.I18N_LS || 'hati.v1.lang', langWas);
     }
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('jurisdiction:jxSet (7)', e);}
   return true;
 }
 
@@ -515,7 +515,7 @@ const fxMajor = (m) => moneyMajor(m, fxHomeCode());
    the surfaces print — a silent trim is the fault the insights panels were
    rebuilt to stop). */
 /** @type {() => Record<string, HatiFxRate>} */
-let FX_RATES_READ = () => { try { return (state && state.settings && state.settings.fxRates) || {}; } catch (_) { return {}; } };
+let FX_RATES_READ = () => { try { return (state && state.settings && state.settings.fxRates) || {}; } catch (_) { globalThis.hatiQuiet?.('jurisdiction:FX_RATES_READ', _); return {}; } };
 /** @type {() => string} */
 let FX_HOME_READ = () => jxCurrency();
 /** @param {unknown} fn */
@@ -523,7 +523,7 @@ const fxSetRatesReader = fn => { if (typeof fn === 'function') FX_RATES_READ = /
 /** @param {unknown} fn */
 const fxSetHomeReader = fn => { if (typeof fn === 'function') FX_HOME_READ = /** @type {() => string} */ (fn); };
 /** @returns {string} */
-const fxHomeCode = () => { try { return FX_HOME_READ() || jxCurrency(); } catch (_) { return jxCurrency(); } };
+const fxHomeCode = () => { try { return FX_HOME_READ() || jxCurrency(); } catch (_) { globalThis.hatiQuiet?.('jurisdiction:fxHomeCode', _); return jxCurrency(); } };
 /* The record wins where it said something readable; anything else — blank,
    prose, a typo — falls back to the workspace currency, which is exactly
    yesterday's behaviour, so no existing book moves. */
@@ -613,14 +613,14 @@ function fxPickerCodes(opts = {}){
    reads it. Both hosts run this, like the rates: the browser reads the
    stream list off its settings, the server injects the stored one. */
 /** @type {() => Record<string, { on?: boolean } | undefined>} */
-let FX_PRIVATE_READ = () => { try { return (state && state.settings && state.settings.privateStreams) || {}; } catch (_) { return {}; } };
+let FX_PRIVATE_READ = () => { try { return (state && state.settings && state.settings.privateStreams) || {}; } catch (_) { globalThis.hatiQuiet?.('jurisdiction:FX_PRIVATE_READ', _); return {}; } };
 /** @param {unknown} fn */
 const fxSetPrivateReader = fn => { if (typeof fn === 'function') FX_PRIVATE_READ = /** @type {() => Record<string, { on?: boolean } | undefined>} */ (fn); };
 /** @param {HatiMoneyRecord | null | undefined} c @returns {boolean} */
 const fxPrivate = c => {
   const f = String((c && c.folder) || ''); if (!f) return false;
   /** @type {{ on?: boolean } | null | undefined} */
-  let p = null; try { p = (FX_PRIVATE_READ() || {})[f]; } catch (_) { p = null; }
+  let p = null; try { p = (FX_PRIVATE_READ() || {})[f]; } catch (_) { globalThis.hatiQuiet?.('jurisdiction:fxPrivate', _); p = null; }
   return !!(p && p.on);
 };
 /* ---- PAY IS NOT DEAL VALUE (owner picked "Pay section — the SAP way",
@@ -692,7 +692,7 @@ let FX_AMENDED_READ = c => { const g = /** @type {{ effectiveValueView?: unknown
 /** @param {unknown} fn */
 const fxSetAmendedReader = fn => { if (typeof fn === 'function') FX_AMENDED_READ = /** @type {(c: HatiMoneyRecord) => HatiMoneyRecord} */ (fn); };
 /** @param {HatiMoneyRecord | null | undefined} c @returns {HatiMoneyRecord | null | undefined} */
-const fxAsAmended = c => { let v = c; try { v = (c && c.id && !c.parentId) ? (FX_AMENDED_READ(c) || c) : c; } catch (_) { v = c; } return v; };
+const fxAsAmended = c => { let v = c; try { v = (c && c.id && !c.parentId) ? (FX_AMENDED_READ(c) || c) : c; } catch (_) { globalThis.hatiQuiet?.('jurisdiction:fxAsAmended', _); v = c; } return v; };
 /* THE ONE READING FOR A FIGURE THAT ADDS: fxHome over the value as amended, unless the contract is in a
    private stream or is somebody's pay — then nothing, and not "missing"
    either (no rate is owed) — or is an amendment whose value its agreement already carries. */
@@ -726,7 +726,7 @@ const fxRankDesc = (a, b) => { const A = fxRankValue(a), B = fxRankValue(b);
 /** @param {ReadonlyArray<HatiMoneyRecord | null | undefined> | null} [list] @returns {Record<string, number>} */
 function fxMissing(list) {
   let cs = list;
-  if (!cs) { try { cs = (state && state.contracts) || []; } catch (_) { cs = []; } }
+  if (!cs) { try { cs = (state && state.contracts) || []; } catch (_) { globalThis.hatiQuiet?.('jurisdiction:fxMissing', _); cs = []; } }
   /** @type {Record<string, number>} */
   const out = {};
   for (const c of cs) {

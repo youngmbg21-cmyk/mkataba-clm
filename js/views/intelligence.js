@@ -316,17 +316,17 @@ function graphNodeFacts(c){
      node saying a decision is owed on a renewal somebody answered is the one
      fault class this codebase pays for most — two screens disagreeing about
      what the product did — and the answer was one word away. */
-  try{ if(typeof renewalWindow==='function'){ const rw=renewalWindow(c); if(rw&&rw.inWindow&&!rw.decided){ out.decideDays=rw.days; out.missed=!!rw.missed; } } }catch(_){}
-  try{ if(typeof negoMoveSay==='function'){ const m=negoMoveSay(c); if(m&&m.k&&m.k!=='clear'){ out.whose=m.word; out.whoseSay=m.say||''; } } }catch(_){}
+  try{ if(typeof renewalWindow==='function'){ const rw=renewalWindow(c); if(rw&&rw.inWindow&&!rw.decided){ out.decideDays=rw.days; out.missed=!!rw.missed; } } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphNodeFacts (1)', _);}
+  try{ if(typeof negoMoveSay==='function'){ const m=negoMoveSay(c); if(m&&m.k&&m.k!=='clear'){ out.whose=m.word; out.whoseSay=m.say||''; } } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphNodeFacts (2)', _);}
   try{
     /* a deal on hold reads "On hold", never late (owner, 30 Nov 2026: obligationWaits = held back or on hold) */
     const late=(c.obligations||[]).filter(o=>o&&(typeof obState==='function'?obState(o):o.status)==='overdue'&&!(typeof obligationWaits==='function'?obligationWaits(o,c):(typeof obligationBlocked==='function'&&obligationBlocked(o,c))));
     out.overdue=late.length;
     const money=(typeof canViewValues!=='function')||canViewValues();
     if(money&&late.length){ let v=0,any=false; late.forEach(o=>{ const n=(typeof obligationAmount==='function')?obligationAmount(o):null; if(n!==null){ v+=n; any=true; } }); out.overdueValue=any?v:null; }
-  }catch(_){}
-  try{ if(typeof deviationSummary==='function'){ const sm=deviationSummary(c); if(sm&&sm.total) out.offStandard=sm.dev+sm.miss; } }catch(_){}
-  try{ if(typeof copilotRead==='function') out.unread=!copilotRead(c); }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphNodeFacts (3)', _);}
+  try{ if(typeof deviationSummary==='function'){ const sm=deviationSummary(c); if(sm&&sm.total) out.offStandard=sm.dev+sm.miss; } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphNodeFacts (4)', _);}
+  try{ if(typeof copilotRead==='function') out.unread=!copilotRead(c); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphNodeFacts (5)', _);}
   return out;
 }
 /* THE THIRD LINE ON THE NODE: at most THREE facts, in the order a negotiator
@@ -421,11 +421,11 @@ function graphPartyStats(name){
      comes back rather than trusted whole. */
   try{ if(typeof intelFrictionStats==='function'){ const fs=intelFrictionStats({counterparty:out.name});
     const row=(fs.counterparties||[]).find(cp=>_gFold(cp.name)===key);
-    if(row&&row.deals) out.rounds={ deals:row.deals, avg:Math.round(row.avgRounds*10)/10 }; } }catch(_){}
+    if(row&&row.deals) out.rounds={ deals:row.deals, avg:Math.round(row.avgRounds*10)/10 }; } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphPartyStats (1)', _);}
   mine.forEach(c=>(c.obligations||[]).forEach(o=>{ const t=(typeof obligationOnTime==='function')?obligationOnTime(o):null; if(t===null) return; out.onTime.answered++; if(t) out.onTime.met++; }));
   try{ if(typeof payTermsData==='function'){ const rows=(payTermsData().rows||[]).filter(r=>_gFold(r.counterparty)===key);
     if(rows.length){ const sides=[...new Set(rows.map(r=>r.side))], stds=[...new Set(rows.map(r=>r.standard))];
-      out.pay={ side:sides.length===1?sides[0]:'mixed', days:Math.round(rows.reduce((a,r)=>a+r.days,0)/rows.length), standard:stds.length===1?stds[0]:null, over:rows.filter(r=>r.over).length, n:rows.length }; } } }catch(_){}
+      out.pay={ side:sides.length===1?sides[0]:'mixed', days:Math.round(rows.reduce((a,r)=>a+r.days,0)/rows.length), standard:stds.length===1?stds[0]:null, over:rows.filter(r=>r.over).length, n:rows.length }; } } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphPartyStats (2)', _);}
   return out;
 }
 /* Every party on the live book, keyed by folded name — the table that rides
@@ -614,15 +614,15 @@ function graphCopilotContext(){
   const out={};
   try{ const flow=graphStreamFlow(); const streams={};
     Object.values(flow).forEach(S=>{ streams[S.folder]={ name:FOLDERS[S.folder]?.name||'Other', n:S.n, in:S.in, out:S.out, net:S.net, missing:S.missing, unsided:S.unsided, sided:S.sided }; });
-    if(Object.keys(streams).length) out.streams=streams; }catch(_){}
-  try{ const cliff=graphCliffQuarters(); if(cliff.length) out.cliff=cliff; }catch(_){}
+    if(Object.keys(streams).length) out.streams=streams; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphCopilotContext (1)', _);}
+  try{ const cliff=graphCliffQuarters(); if(cliff.length) out.cliff=cliff; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphCopilotContext (2)', _);}
   try{ const facts={}; let n=0, omitted=0;
     (state.contracts||[]).forEach(c=>{ if(!graphLiveContract(c)) return; const f=graphNodeFacts(c);
       if(f.decideDays==null&&!f.whose&&!f.overdue&&f.offStandard==null&&!f.unread) return;
       if(n>=GRAPH_CTX_FACTS_MAX){ omitted++; return; } n++;
       facts[c.id]={ ...(c.contractNo?{contractNo:c.contractNo}:{}), decideDays:f.decideDays, missed:f.missed, whose:f.whose, overdue:f.overdue, overdueValue:f.overdueValue, offStandard:f.offStandard, unread:f.unread }; });
-    if(n){ out.facts=facts; if(omitted) out.factsOmitted=omitted; } }catch(_){}
-  try{ const lenses=graphLensesNow(); if(lenses.length) out.lenses=lenses; }catch(_){}
+    if(n){ out.facts=facts; if(omitted) out.factsOmitted=omitted; } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphCopilotContext (3)', _);}
+  try{ const lenses=graphLensesNow(); if(lenses.length) out.lenses=lenses; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphCopilotContext (4)', _);}
   return Object.keys(out).length?out:null;
 }
 /* Link width from value: bounded, sqrt of the share of the largest, so one
@@ -704,7 +704,7 @@ const IG_DOCK_W0 = 384, IG_DOCK_MIN = 340, IG_LEFT_MIN = 420, IG_DOCK_FOLDED = 4
 const IG_SPLIT_KEY = 'hati.v1.igDockW';
 /* null = nobody has chosen, which is what lets the resting place be a width. */
 function _igDockPref(){
-  try{ const v=Number(localStorage.getItem(IG_SPLIT_KEY)); if(v>0&&isFinite(v)) return Math.round(v); }catch(_){ return null; }
+  try{ const v=Number(localStorage.getItem(IG_SPLIT_KEY)); if(v>0&&isFinite(v)) return Math.round(v); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:_igDockPref (1)', _); return null; }
   /* THE OLD WIDEN BUTTON'S CHOICE IS CARRIED ACROSS ONCE (the owner's list,
      27 Sep 2026): someone who had widened the panel opened at the default
      width the first time after the divider replaced the button. The old
@@ -713,16 +713,16 @@ function _igDockPref(){
   try{
     const wide=(typeof lsGet==='function')?lsGet('hati.v1.intelWide'):localStorage.getItem('hati.v1.intelWide');
     if(wide!=null){
-      try{ localStorage.removeItem('hati.v1.intelWide'); }catch(_){}
+      try{ localStorage.removeItem('hati.v1.intelWide'); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:_igDockPref (2)', _);}
       if(wide&&wide!=='false'){
         const w=Math.max(380, Math.min(660, Math.round((window.innerWidth||1200)*0.45)));
         _igDockSave(w); return w;
       }
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/intelligence:_igDockPref (3)', _);}
   return null;
 }
-function _igDockSave(w){ try{ if(w==null) localStorage.removeItem(IG_SPLIT_KEY); else localStorage.setItem(IG_SPLIT_KEY,String(Math.round(w))); }catch(_){ } }
+function _igDockSave(w){ try{ if(w==null) localStorage.removeItem(IG_SPLIT_KEY); else localStorage.setItem(IG_SPLIT_KEY,String(Math.round(w))); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:_igDockSave', _); } }
 /* HOME IS A CLIENT OF THE ONE SLIDER (owner, 19 Oct 2026: "all the new
    jambo panels do not have a slider like in the redline page. They should
    all have one."). The mechanism this page grew moved, unchanged, into the
@@ -943,7 +943,7 @@ function igLensMoneyOf(c){
   const uncapped=String(m.liabilityCapped||'').toLowerCase()==='uncapped', open=m.priceReview==='open';
   return { v:igHomeValue(c), uncapped, open, exposed:uncapped||open };
 }
-function igLensOwnerOf(c){ let o=null; try{ o=(typeof contractOwnerName==='function')?contractOwnerName(c):null; }catch(_){} return o||null; }
+function igLensOwnerOf(c){ let o=null; try{ o=(typeof contractOwnerName==='function')?contractOwnerName(c):null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLensOwnerOf', _);} return o||null; }
 function igLensInitials(name){ const p=String(name||'').trim().split(/\s+/).filter(Boolean); return ((p[0]||'')[0]||'').toUpperCase()+((p.length>1?p[p.length-1]:'')[0]||'').toUpperCase(); }
 function igLensBucketOf(c, lens){
   lens=lens||intel.lens;
@@ -983,7 +983,7 @@ function igLensCounts(lens){
 let _igLensTone=null, _igLensToneAt=0;
 function igLensTone(){
   const now=Date.now(); if(_igLensTone&&now-_igLensToneAt<500) return _igLensTone;
-  const pg=document.getElementById('ig-page'); let cs=null; try{ cs=pg?getComputedStyle(pg):null; }catch(_){}
+  const pg=document.getElementById('ig-page'); let cs=null; try{ cs=pg?getComputedStyle(pg):null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLensTone', _);}
   const v=(k,d)=>{ const x=cs&&cs.getPropertyValue(k).trim(); return x||d; };
   _igLensTone={ ruby:v('--hb-ruby',IGB_FACT_TONE.ruby), amber:v('--hb-amber',IGB_FACT_TONE.amber), green:v('--hb-green','rgb(98,210,145)'),
     glow:v('--hb-glow','rgb(111,155,234)'), mute:v('--hb-mute','rgb(143,165,204)'), ink:v('--hb-ink','rgb(230,237,248)'),
@@ -1055,10 +1055,10 @@ function igLensSet(k, opts){
 }
 function igLensPaint(){
   igLensBarPaint();
-  try{ igWake(); }catch(_){}
-  try{ if(IG&&IG._model) renderIntelLegend(IG._model); }catch(_){}
-  try{ igSugRepaint(); }catch(_){}
-  try{ if(typeof renderIntelDock==='function') renderIntelDock(); }catch(_){}
+  try{ igWake(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLensPaint (1)', _);}
+  try{ if(IG&&IG._model) renderIntelLegend(IG._model); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLensPaint (2)', _);}
+  try{ igSugRepaint(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLensPaint (3)', _);}
+  try{ if(typeof renderIntelDock==='function') renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLensPaint (4)', _);}
 }
 function igLensBarHtml(){
   const on=intel.lens||'off';
@@ -1156,7 +1156,7 @@ function igLegendPickAttrs(key,label){ const on=igLegendPickOn(); const p=!!(on&
 function igLegendPickIds(key){
   const [kind,a,b]=String(key).split(':');
   const was=intel.lenses; intel.lenses=(intel.lenses||[]).filter(l=>l.kind!=='legend');
-  let cs=[]; try{ cs=(buildGraphModel().nodes||[]).filter(n=>n&&n.kind==='contract').map(n=>n.c||getContract(n.id)).filter(Boolean); }catch(_){ cs=[]; } finally{ intel.lenses=was; }
+  let cs=[]; try{ cs=(buildGraphModel().nodes||[]).filter(n=>n&&n.kind==='contract').map(n=>n.c||getContract(n.id)).filter(Boolean); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLegendPickIds', _); cs=[]; } finally{ intel.lenses=was; }
   let hit=()=>false;
   if(kind==='status') hit=c=>c.status===a;
   else if(kind==='colour'){ const key2=GRAPH_GROUP_KEYS.includes(intel.colourBy)?intel.colourBy:'status'; hit=c=>groupLabelOf(c,key2,key2===intel.groupBy?intel.groups:null)===a; }
@@ -1209,7 +1209,7 @@ async function igLensScanAll(){
   for(const id of ids){
     if(run.stop) break;
     const c=(typeof getContract==='function')?getContract(id):null; let n=false;
-    try{ n=c?await runScanFor(c,{ quiet:true }):false; }catch(_){ n=false; }
+    try{ n=c?await runScanFor(c,{ quiet:true }):false; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLensScanAll (1)', _); n=false; }
     if(n===false) run.failed++; else if(igLensBucketOf(c,'risk')==='high') run.high++;
     run.k++; igLensScanPaint();
   }
@@ -1218,12 +1218,12 @@ async function igLensScanAll(){
   let say=run.stop&&run.k<ids.length?i18t('int_lens_scan_stopped',{ k:run.k, n:ids.length }):i18tn('int_lens_scan_done',did,{ n:did, h:run.high });
   if(run.failed) say+=' '+i18tn('int_lens_scan_failed',run.failed,{ n:run.failed });
   if(typeof toast==='function') toast(say, run.failed?'warn':'ok');
-  try{ rebuildIntelGraph(); }catch(_){}
+  try{ rebuildIntelGraph(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLensScanAll (2)', _);}
   igLensScanPaint();
   return true;
 }
 function igLensScanStop(){ if(_igLensScan) _igLensScan.stop=true; }
-function igLensScanPaint(){ try{ igWake(); }catch(_){} try{ if(IG&&IG._model) renderIntelLegend(IG._model); }catch(_){} }
+function igLensScanPaint(){ try{ igWake(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLensScanPaint (1)', _);} try{ if(IG&&IG._model) renderIntelLegend(IG._model); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLensScanPaint (2)', _);} }
 /* the card's and the hover's rows for the lens on (igFactRowsHtml, one builder for both) */
 function igLensFactRows(c, row){
   const L=intel.lens; if(!L||!c) return '';
@@ -1344,10 +1344,10 @@ document.addEventListener('click',e=>{
   const t=e.target&&e.target.closest&&e.target.closest('[data-ig-lens],[data-ig-lens-door],[data-ig-lens-why],[data-ig-lens-scan],[data-ig-lens-scan-stop]'); if(!t) return;
   if(t.hasAttribute('data-ig-lens')){ e.preventDefault(); igLensSet(t.getAttribute('data-ig-lens')); return; }
   if(t.hasAttribute('data-ig-lens-door')){ e.preventDefault(); e.stopPropagation(); igLensDoorGo(t.getAttribute('data-ig-lens-door'), t.getAttribute('data-ig-lens-id')); return; }
-  if(t.hasAttribute('data-ig-lens-scan')){ e.preventDefault(); if(!t.disabled) igLensScanAll(); return; }
+  if(t.hasAttribute('data-ig-lens-scan')){ e.preventDefault(); if(!t.disabled) Promise.resolve(igLensScanAll()).catch(err => globalThis.hatiQuiet?.('views/intelligence:load (1)', err)); return; }
   if(t.hasAttribute('data-ig-lens-scan-stop')){ e.preventDefault(); igLensScanStop(); return; }
   if(t.hasAttribute('data-ig-lens-why')){ e.preventDefault(); const L=intel.lens, x=t.getAttribute('data-ig-lens-why');
-    if(L) intelAsk(i18t('int_lens_why_'+L,{ x }), { typed:true }); }
+    if(L) Promise.resolve(intelAsk(i18t('int_lens_why_'+L,{ x }), { typed:true })).catch(err => globalThis.hatiQuiet?.('views/intelligence:load (2)', err)); }
 });
 const graphGroupingOf=k=>GRAPH_GROUPINGS.find(g=>g.k===k)||null;
 /* The caption's word for a grouping — the dropdown's own label, lower-cased,
@@ -1356,9 +1356,9 @@ const graphGroupingOf=k=>GRAPH_GROUPINGS.find(g=>g.k===k)||null;
    e.g. the Customers page's Active | Expired; BUGLOG 10 Oct 2026) */
 const graphGroupingWord=k=>k==='custom'?((typeof intel==='object'&&intel&&intel.groups&&intel.groups._name)||'Jambo grouping'):((graphGroupingOf(k)||{}).label||String(k||'')).toLowerCase();
 const GRAPH_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const _gSignedDay=c=>{ try{ return (typeof contractSignedAt==='function')?(contractSignedAt(c)||null):null; }catch(_){ return null; } };
+const _gSignedDay=c=>{ try{ return (typeof contractSignedAt==='function')?(contractSignedAt(c)||null):null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:_gSignedDay', _); return null; } };
 const _gExpiryDay=c=>{ const e=(typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry); return e?String(e).slice(0,10):null; };
-const _gCreatedDay=c=>{ try{ if(typeof repRaisedAt!=='function') return null; const t=repRaisedAt(c); if(t==null||isNaN(t)) return null; const d=new Date(t); return isNaN(d.getTime())?null:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }catch(_){ return null; } };
+const _gCreatedDay=c=>{ try{ if(typeof repRaisedAt!=='function') return null; const t=repRaisedAt(c); if(t==null||isNaN(t)) return null; const d=new Date(t); return isNaN(d.getTime())?null:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:_gCreatedDay', _); return null; } };
 const _gQuarterOfDay=d=>`Q${Math.floor((Number(d.slice(5,7))-1)/3)+1} ${d.slice(0,4)}`;
 function groupLabelOf(c, groupBy, override){
   if(override && override[c.id]) return override[c.id];
@@ -1406,10 +1406,10 @@ function groupLabelOf(c, groupBy, override){
     case 'createdMonth': { const d=_gCreatedDay(c); return d?`${GRAPH_MONTHS[Number(d.slice(5,7))-1]} ${d.slice(0,4)}`:'No created date'; }
     case 'liability': { const v=String((c.metadata&&c.metadata.liabilityCapped)||'').toLowerCase();
       return v==='capped'?'Liability capped':v==='uncapped'?'Liability uncapped':v==='unclear'?'Cap unclear':'Cap not read'; }
-    case 'law': { let l=''; try{ l=(typeof contractGoverningLaw==='function')?contractGoverningLaw(c):String((c.metadata&&c.metadata.governingLaw)||''); }catch(_){} return String(l||'').trim()||'Law not read'; }
-    case 'owner': { let o=null; try{ o=(typeof contractOwnerName==='function')?contractOwnerName(c):null; }catch(_){} return o||'Nobody owns this'; }
+    case 'law': { let l=''; try{ l=(typeof contractGoverningLaw==='function')?contractGoverningLaw(c):String((c.metadata&&c.metadata.governingLaw)||''); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:groupLabelOf (1)', _);} return String(l||'').trim()||'Law not read'; }
+    case 'owner': { let o=null; try{ o=(typeof contractOwnerName==='function')?contractOwnerName(c):null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:groupLabelOf (2)', _);} return o||'Nobody owns this'; }
     case 'obligations': { const k=igObOpenOf(c); return !k?'No open obligations':k<=2?'1–2 open':'3 or more open'; }
-    case 'read': { let u=null; try{ u=graphNodeFacts(c).unread; }catch(_){} return u?'Not read yet':'Read'; }
+    case 'read': { let u=null; try{ u=graphNodeFacts(c).unread; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:groupLabelOf (3)', _);} return u?'Not read yet':'Read'; }
     /* an Import page contract is Imported, never folded into Uploaded paper
        (owner, 18 Oct 2026) */
     case 'source': return c.migration?'Imported':c.source==='upload'?'Uploaded paper'
@@ -1704,14 +1704,14 @@ const IG_RECIPE_V=2;
    BEFORE the first paint. */
 function intelPlace(){
   const p={ tab:intel.tab };
-  if(intel.tab==='map'){ try{ p.recipe=igRecipeNow(); p.cam=intel.cam?{ ...intel.cam, w:intel.cam.w.slice() }:null; }catch(_){} }
+  if(intel.tab==='map'){ try{ p.recipe=igRecipeNow(); p.cam=intel.cam?{ ...intel.cam, w:intel.cam.w.slice() }:null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelPlace', _);} }
   return p;
 }
 function intelPlacePut(p){
   if(!p) return;
   if(IG_TABS.includes(p.tab)) intel.tab=p.tab;
   if(p.recipe&&p.recipe.rv!==IG_RECIPE_V){ igLandingSet(); return; }
-  if(p.recipe){ try{ igRecipeSet(p.recipe); }catch(_){} }
+  if(p.recipe){ try{ igRecipeSet(p.recipe); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelPlacePut', _);} }
   if(p.cam&&Array.isArray(p.cam.w)&&p.cam.w.length===IGB_NV) intel.cam={ ...p.cam, w:p.cam.w.slice(), spin:false };
 }
 function igRecipeSet(r){
@@ -1746,10 +1746,10 @@ function igRecipeUndo(){
    (aiPageContext) and by "what am I looking at" (aiHereSays). Counts nothing of its own: the drawn model's. */
 function igMapNow(){
   const out={ shown:null, total:null, by:'', says:[] };
-  try{ const model=igDrawnModel(); out.shown=model.shown; }catch(_){ out.shown=null; }
-  try{ out.total=igBookTotal(); }catch(_){ out.total=null; }
-  try{ out.by=intel.groupBy?graphGroupingWord(intel.groupBy):''; }catch(_){ out.by=''; }
-  try{ out.says=igRecipeSays(); }catch(_){ out.says=[]; }
+  try{ const model=igDrawnModel(); out.shown=model.shown; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igMapNow (1)', _); out.shown=null; }
+  try{ out.total=igBookTotal(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igMapNow (2)', _); out.total=null; }
+  try{ out.by=intel.groupBy?graphGroupingWord(intel.groupBy):''; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igMapNow (3)', _); out.by=''; }
+  try{ out.says=igRecipeSays(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igMapNow (4)', _); out.says=[]; }
   return out;
 }
 function igRecipeSays(){
@@ -1922,13 +1922,13 @@ function igConditions(text){
   /* brought in through Import (the imports trial, 18 Oct 2026): its words and
      its reading are the one fact list's (caHereFact, js/copilotacts.js) */
   { const f=(typeof window.caHereFact==='function')?caHereFact('imported'):null; const m=f&&t.match(f.re); if(m) add('imported', f.of, 'imported', m[0].trim()); }
-  { const h=hit(/ (?:waiting on us|our move|mine to answer|väntar på oss|vårt drag) /); if(h) add('waiting on us', c=>{ try{ const w=negWhoseMove(c); return !!w&&w.k==='you'; }catch(_){ return false; } }, 'move', h); }
-  { const h=hit(/ (?:waiting on them|their move|with the other side|väntar på dem|deras drag) /); if(h) add('waiting on them', c=>{ try{ const w=negWhoseMove(c); return !!w&&w.k==='them'; }catch(_){ return false; } }, 'move', h); }
+  { const h=hit(/ (?:waiting on us|our move|mine to answer|väntar på oss|vårt drag) /); if(h) add('waiting on us', c=>{ try{ const w=negWhoseMove(c); return !!w&&w.k==='you'; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igConditions (1)', _); return false; } }, 'move', h); }
+  { const h=hit(/ (?:waiting on them|their move|with the other side|väntar på dem|deras drag) /); if(h) add('waiting on them', c=>{ try{ const w=negWhoseMove(c); return !!w&&w.k==='them'; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igConditions (2)', _); return false; } }, 'move', h); }
   /* DEAL FACTS (5 Oct 2026, the board's Part 8). "Stalled" is said as what
      HaTi can know — a live negotiation with a move owed by one side — never a
      guessed number of quiet days; "negotiations" is the contracts that have
      one, read RAW off the record (READING MUST NOT WRITE: never negoInit). */
-  { const h=hit(/ (?:stalled|stuck|fastnade|fastnat|stillastående) /); if(h) add('waiting on a side', c=>{ try{ const w=negWhoseMove(c); return !!w&&(w.k==='you'||w.k==='them'); }catch(_){ return false; } }, 'stalled', h); }
+  { const h=hit(/ (?:stalled|stuck|fastnade|fastnat|stillastående) /); if(h) add('waiting on a side', c=>{ try{ const w=negWhoseMove(c); return !!w&&(w.k==='you'||w.k==='them'); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igConditions (3)', _); return false; } }, 'stalled', h); }
   { const h=hit(/ (?:negotiations|förhandlingar|förhandlingarna) /); if(h) add('in negotiation', c=>live(c)&&c.status!=='Signed'&&((Array.isArray(c.changes)&&c.changes.length>0)||!!c.negotiation), 'nego', h); }
   { const h=hit(/ (?:not read|unread|never read|inte lästa|olästa|oläst) /); if(h) add('not read yet', c=>graphNodeFacts(c).unread===true, 'read', h); }
   { const h=hit(/ (?:off[- ]standard|departing|deviat\w*|avvik\w*) /); if(h) add('off standard', c=>graphNodeFacts(c).offStandard>0, 'offStandard', h); }
@@ -1964,7 +1964,7 @@ function igConditions(text){
   Object.values(FOLD).forEach(f=>{ const n=fold(f.name), first=n.split(' ')[0];
     const h=t.includes(' '+n+' ')?n:(first.length>=4&&t.includes(' '+first+' '))?first:null;
     if(h) add(f.name, c=>FOLD[c.folder]&&FOLD[c.folder].name===f.name, 'folder', h); });
-  const kindOf=c=>{ try{ return (typeof cKind==='function')?cKind(c):''; }catch(_){ return ''; } };
+  const kindOf=c=>{ try{ return (typeof cKind==='function')?cKind(c):''; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:kindOf', _); return ''; } };
   const kinds=[...new Set((state.contracts||[]).map(kindOf).filter(Boolean))];
   kinds.forEach(k=>{ const n=_igNorm(k), pl=n.endsWith('s')?n:n+'s';
     if(n==='contract'||n==='agreement'||n.length<3) return;      // "contracts" names nothing
@@ -2003,7 +2003,7 @@ function igLeftover(text, conds){
 function igIdsWhere(conds, base){
   const groups={}; (conds||[]).forEach(x=>{ const f=x.field||x.label; (groups[f]||(groups[f]=[])).push(x); });
   const gs=Object.values(groups);
-  return (base||state.contracts||[]).filter(c=>gs.every(g=>g.some(x=>{ try{ return x.fn(c); }catch(_){ return false; } }))).map(c=>c.id);
+  return (base||state.contracts||[]).filter(c=>gs.every(g=>g.some(x=>{ try{ return x.fn(c); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igIdsWhere', _); return false; } }))).map(c=>c.id);
 }
 /* ---- THE TOP N: "top 10 by value", "the 3 biggest in each stream" ---- */
 const IG_TOP_BY={ value:c=>igHomeValue(c), payterms:c=>(typeof payDays==='function'?payDays(c):null), obligations:c=>((c.obligations)||[]).filter(o=>o&&!o.completedAt&&!o.done).length, renewal:c=>{ const d=graphDecisionOf(c).days; return d==null?null:-d; } };
@@ -2286,7 +2286,7 @@ function igUntilRead(q0){
 }
 /* the day a date line stands at, in the reader's language */
 function igDayWord(iso){ const t=Date.parse(String(iso||'')+'T00:00:00'); if(isNaN(t)) return String(iso||'');
-  try{ return dateFmtOf((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short', year:'numeric' }).format(new Date(t)); }catch(_){ return String(iso); } }
+  try{ return dateFmtOf((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short', year:'numeric' }).format(new Date(t)); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igDayWord', _); return String(iso); } }
 /* WHICH CONTRACTS THE LINE LIGHTS: dated on the timeline's own date
    (igbTimeOf) on or before the day — from today on for the dates ahead
    (a renewal decision, an expiry), every one for the dates behind (signed,
@@ -2555,13 +2555,13 @@ function igChoiceButtons(fact){
    Without a server (static mode) they stay in this browser. Reading never writes. */
 const IG_VIEWS_CARRIED_KEY='hati.v1.igViewsCarried';
 function igViewsOnServer(){ return typeof window.API_MODE==='function'&&API_MODE()&&typeof window.currentUser==='function'&&!!currentUser(); }
-function igViewsLocal(){ try{ const v=JSON.parse(localStorage.getItem(IG_VIEWS_KEY)||'[]'); return Array.isArray(v)?v:[]; }catch(_){ return []; } }
+function igViewsLocal(){ try{ const v=JSON.parse(localStorage.getItem(IG_VIEWS_KEY)||'[]'); return Array.isArray(v)?v:[]; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igViewsLocal', _); return []; } }
 function igViewsRaw(){
   if(igViewsOnServer()){ const p=(currentUser().prefs)||{}; if(Array.isArray(p.igViews)) return p.igViews; }
   return igViewsLocal();
 }
 function igViewsRead(){ try{ const v=igViewsRaw(); if(!Array.isArray(v)) return [];
-  const seen=new Set(); return v.slice().reverse().filter(x=>{ if(!x||!x.name) return false; const k=_igNorm(x.name); if(seen.has(k)) return false; seen.add(k); return true; }).reverse(); }catch(_){ return []; } }
+  const seen=new Set(); return v.slice().reverse().filter(x=>{ if(!x||!x.name) return false; const k=_igNorm(x.name); if(seen.has(k)) return false; seen.add(k); return true; }).reverse(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igViewsRead', _); return []; } }
 /* HOW MANY THE MAP SHOWS: the head line's own number ("Showing k of n") —
    the filter lenses' intersection, else the whole book. */
 function igShownOf(act){ return (act&&act.ids&&act.action==='filter')?act.ids.size:igBookTotal(); }
@@ -2575,21 +2575,21 @@ function igViewsWrite(list){
   if(igViewsOnServer()){
     const u=currentUser(), p=u.prefs||{};
     /* the first save on the server carries this browser's own views up with it, once (a namesake: the newer wins) */
-    let carried=false; try{ carried=localStorage.getItem(IG_VIEWS_CARRIED_KEY)==='1'; }catch(_){ carried=true; }
+    let carried=false; try{ carried=localStorage.getItem(IG_VIEWS_CARRIED_KEY)==='1'; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igViewsWrite (1)', _); carried=true; }
     if(!carried){ const have=new Set(L.map(v=>_igNorm(v&&v.name))); L=igViewsLocal().filter(v=>v&&v.name&&!have.has(_igNorm(v.name))).concat(L); }
     L=L.slice(-IG_VIEWS_MAX);
     const was=p.igViews;
     u.prefs=Object.assign({},p,{ igViews:L });
     if(typeof window.stPrefSet==='function') Promise.resolve(stPrefSet('igViews',L)).then(ok=>{
-      if(ok){ try{ localStorage.setItem(IG_VIEWS_CARRIED_KEY,'1'); }catch(_){} }
+      if(ok){ try{ localStorage.setItem(IG_VIEWS_CARRIED_KEY,'1'); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igViewsWrite (2)', _);} }
       else { const cu=currentUser(); if(cu) cu.prefs=Object.assign({},cu.prefs||{},{ igViews:was }); }
-      setTimeout(()=>{ try{ igDayRepaint(); }catch(_){} },0);
-    }).catch(()=>{});
-    setTimeout(()=>{ try{ igDayRepaint(); }catch(_){} },0);
+      setTimeout(()=>{ try{ igDayRepaint(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igViewsWrite (3)', _);} },0);
+    }).catch((err)=>{ globalThis.hatiQuiet?.('views/intelligence:igViewsWrite (4)', err);});
+    setTimeout(()=>{ try{ igDayRepaint(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igViewsWrite (5)', _);} },0);
     return true;
   }
   try{ localStorage.setItem(IG_VIEWS_KEY, JSON.stringify(L.slice(-IG_VIEWS_MAX)));
-  setTimeout(()=>{ try{ igDayRepaint(); }catch(_){} },0); return true; }catch(_){ return false; } }
+  setTimeout(()=>{ try{ igDayRepaint(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igViewsWrite (6)', _);} },0); return true; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igViewsWrite (7)', _); return false; } }
 function igViewName(){ const bits=[graphGroupingWord(intel.groupBy)].concat(igRecipeSays()).concat(intel.lenses.filter(l=>l.on).map(l=>l.label)); const s=bits.join(' · '); return s.charAt(0).toUpperCase()+s.slice(1); }
 /* Recipes are saved without their ids' badges' prose, and a lens keeps its
    ids: a saved view opened next week shows the same contracts it named. */
@@ -2611,7 +2611,7 @@ function igViewFind(name){ const n=_igNorm(name), L=igViewsRead().slice().revers
 function igLandingSet(){
   ['floorsBy','columnsBy','colourBy','sizeBy','labelBy','timeBy','sortBy','lastRole','names','bubbleBy','shadeBy','lobeShade','lobeSize','tlUntil','asOf','bundles','edgeNames','foldWant','lens','groupOrder'].forEach(k=>{ intel[k]=null; });
   intel.dotScale=1; intel.groupBy='folder'; intel.groups=null; intel.folds={}; intel.cellOpen={};
-  if(typeof igPaintGroupSelect==='function') try{ igPaintGroupSelect(); }catch(_){}
+  if(typeof igPaintGroupSelect==='function') try{ igPaintGroupSelect(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLandingSet', _);}
 }
 function igRecipeRun(parsed, opts){
   const said=[]; let choices=null, list=null, listTitle=null, changed=false, lensNote=null, doorRan=false;
@@ -2637,7 +2637,7 @@ function igRecipeRun(parsed, opts){
     if('names' in a){ intel.names=a.names;
       /* names asked for are names shown: a group folded away (small groups
          start folded on a crowded map) is opened for the contracts named */
-      if(a.names&&a.names.mode==='only'&&IG&&IG.hubs){ let ids=[]; try{ ids=igIdsWhere(igConditions(a.names.q)); }catch(_){} const set=new Set(ids), F=intel.folds||(intel.folds={});
+      if(a.names&&a.names.mode==='only'&&IG&&IG.hubs){ let ids=[]; try{ ids=igIdsWhere(igConditions(a.names.q)); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igRecipeRun (1)', _);} const set=new Set(ids), F=intel.folds||(intel.folds={});
         IG.hubs.forEach(h=>{ if(h.folded&&(h.kids||[]).some(n=>set.has(n.id))) F[h.foldKey]=false; }); }
       said.push(!a.names?i18t('int_did_names_all'):a.names.mode==='none'?i18t('int_did_names_none')
       :i18t(a.names.mode==='only'?'int_did_names_only':'int_did_names_hide',{ x:a.names.label||a.names.q })); changed=true; continue; }
@@ -2716,7 +2716,7 @@ function igRecipeRun(parsed, opts){
       changed=true; continue; }
     /* ONE BUBBLE FOR CONTRACTS NAMED ACROSS GROUPS ("fold all Juno contracts
        into one bubble"): the grouping is left exactly as it was */
-    if(a.bundle){ let ids=[]; try{ ids=igIdsWhere(igConditions(a.bundle.q)); }catch(_){}
+    if(a.bundle){ let ids=[]; try{ ids=igIdsWhere(igConditions(a.bundle.q)); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igRecipeRun (2)', _);}
       if(ids.length<2){ said.push(i18t(ids.length?'int_bundle_single':'int_bundle_nomatch',{ x:a.bundle.label||a.bundle.q })); continue; }
       const B=(Array.isArray(intel.bundles)?intel.bundles:[]).filter(b=>_igNorm(b.q)!==_igNorm(a.bundle.q));
       B.push({ q:a.bundle.q, label:a.bundle.label||a.bundle.q }); intel.bundles=B.slice(-IG_BUNDLES_MAX); intel.walk=null;
@@ -2802,7 +2802,7 @@ function igRecipeRun(parsed, opts){
   }
   if(lensNote) said.push(lensNote);
   if(changed) rebuildIntelGraph();
-  for(let i=0;i<said.length;i++) if(typeof said[i]==='function'){ try{ said[i]=said[i](); }catch(_){ said[i]=''; } }
+  for(let i=0;i<said.length;i++) if(typeof said[i]==='function'){ try{ said[i]=said[i](); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igRecipeRun (3)', _); said[i]=''; } }
   /* quiet: the words were said already, in one line, by the reader that moved
      here (caMapNarrow, 19 Oct 2026: "go to explorer and show me the drafts") */
   /* a door says its own words: nothing more is said for it alone */
@@ -2826,7 +2826,7 @@ function igLookActs(look){
   if(look.bubbles==='none') acts.push({ fold:'none' }); else if(look.bubbles==='all') acts.push({ fold:'all' });
   if(look.dots==='small') acts.push({ small:true }); else if(look.dots==='bigger') acts.push({ dots:IG_DOT_STEP });
   else if(look.dots==='smaller') acts.push({ dots:1/IG_DOT_STEP }); else if(look.dots==='normal') acts.push({ dots:'reset' });
-  if(typeof look.bundle==='string'&&look.bundle.trim()){ const q=_igNorm(look.bundle.trim().slice(0,80)); let c=[]; try{ c=igConditions(q); }catch(_){}
+  if(typeof look.bundle==='string'&&look.bundle.trim()){ const q=_igNorm(look.bundle.trim().slice(0,80)); let c=[]; try{ c=igConditions(q); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLookActs', _);}
     acts.push(c.length?{ bundle:{ q, label:c.map(x=>x.label).join(' · ') } }:{ namesUnknown:look.bundle.trim().slice(0,80) }); }
   return acts;
 }
@@ -2861,7 +2861,7 @@ function igStepActs(steps){
   const list=(Array.isArray(steps)?steps:[]).filter(s=>s&&IG_STEP_DOS.includes(s.do)).slice(0,8);
   list.sort((x,y)=>(IG_STEP_FIRST.includes(y.do)?1:0)-(IG_STEP_FIRST.includes(x.do)?1:0));
   /* words that narrow: null = none given, false = given and not read */
-  const conds=w=>{ const q=_igNorm(String(w||'')).trim(); if(!q) return null; let c=[]; try{ c=igConditions(q); }catch(_){ c=[]; } return c.length?c:false; };
+  const conds=w=>{ const q=_igNorm(String(w||'')).trim(); if(!q) return null; let c=[]; try{ c=igConditions(q); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:conds', _); c=[]; } return c.length?c:false; };
   list.forEach(s=>{
     const k=s.do;
     if(k==='lens'){ if(s.lens==='off'||IG_LENSES.includes(s.lens)) acts.push({ lens:s.lens }); else unread.push(String(s.lens||k)); return; }
@@ -2942,7 +2942,7 @@ function igFreeReading(q0){
     if(IG_WALK_RE.test(rest)){ acts.push({ door:'walk' }); rest=rest.replace(all(IG_WALK_RE),' '); }
     if(IG_OUTLIER_RE.test(rest)){ acts.push({ door:'outliers' }); rest=rest.replace(all(IG_OUTLIER_RE),' '); }
     rest=rest.replace(/\s+/g,' ').trim();
-    let p=null; try{ p=rest?igRecipeParse(rest):null; }catch(_){ p=null; }
+    let p=null; try{ p=rest?igRecipeParse(rest):null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igFreeReading', _); p=null; }
     if(p&&p.acts&&p.acts.length&&!p.rest&&!p.unknown&&!p.acts.some(a=>a.ask||a.unknownFact||a.namesUnknown||a.foldUnknown||a.lobeShadeNo)) acts.push(...p.acts);
     else if(rest){ const left=rest.replace(/\b(?:and|then|please|me|the|them|these|those|which|what|are|is|show|find|contracts?|och|dem|dessa|vilka|visa|avtal(?:en)?)\b/gi,' ').replace(/[?.!,;]/g,' ').trim();
       if(left||!acts.length) return null; }
@@ -3098,7 +3098,7 @@ function igMapSentenceHonest(text, total){
   try{ const act=intelActive(), key=intel.columnsBy||intel.groupBy, own=key===intel.groupBy?intel.groups:null;
     if(act.ids&&act.action==='filter'&&key&&key!=='custom'){ shown=new Set(); all=new Set();
       (state.contracts||[]).forEach(c=>{ if(!c||c.archived) return; const g=groupLabelOf(c,key,own); all.add(g); if(act.ids.has(c.id)) shown.add(g); }); }
-    drawn=igCountsDrawn(total); }catch(_){ shown=null; }
+    drawn=igCountsDrawn(total); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igMapSentenceHonest', _); shown=null; }
   const names=l=>[String(l)].concat(String(l).split(/\s*(?:&|\band\b)\s*/)).map(x=>x.trim()).filter(x=>x.length>=5);
   const gone=shown?[...all].filter(l=>!shown.has(l)).flatMap(names).filter(n=>![...shown].some(sl=>names(sl).includes(n))):[];
   const ok=snt=>{
@@ -3129,7 +3129,7 @@ async function intelMapLocal(q){
   if(IG_BRIEF_RE.test(String(q||'').trim())){ igBriefStart(); return ''; }
   if(IG_TOUR_RE.test(String(q||'').trim())){ igTourStart(); return ''; }
   /* "copy the picture" (stage 5): the view on screen, as a picture */
-  if(IG_PIC_RE.test(String(q||'').trim())){ igPicturePress(); return ''; }
+  if(IG_PIC_RE.test(String(q||'').trim())){ Promise.resolve(igPicturePress()).catch(err => globalThis.hatiQuiet?.('views/intelligence:intelMapLocal', err)); return ''; }
   const walk=IG_WALK_RE.test(q), outl=IG_OUTLIER_RE.test(q);
   const all=re=>new RegExp(re.source,'gi');
   let rest=q; if(walk) rest=rest.replace(all(IG_WALK_RE),' '); if(outl) rest=rest.replace(all(IG_OUTLIER_RE),' ');
@@ -3172,9 +3172,9 @@ function igAskBrain(q, o){
   /* THE ANSWER IS WRITTEN WHERE IT CAN BE SEEN (owner-reported 1 Dec 2026: "Write it for me" in the email did nothing
      at first, then worked): a press that asks Jambo on the reader's behalf opens his panel when it was folded away —
      else his draft was written into a closed panel and the press looked dead (intelAskReady does the same) */
-  if(typeof intel==='object'&&intel&&!intel.dockOpen){ intel.dockOpen=true; try{ renderIntelDock(); igSyncDockWidth(); }catch(_){} }
+  if(typeof intel==='object'&&intel&&!intel.dockOpen){ intel.dockOpen=true; try{ renderIntelDock(); igSyncDockWidth(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igAskBrain (1)', _);} }
   _igReadyAsk=q; _igReadyNote=!!(o&&o.note);
-  intelAsk(q, { typed:true });
+  Promise.resolve(intelAsk(q, { typed:true })).catch(err => globalThis.hatiQuiet?.('views/intelligence:igAskBrain (2)', err));
   return true;
 }
 function intelAskReady(q){
@@ -3185,7 +3185,7 @@ function intelAskReady(q){
   if(had.trim() && had.trim()!==_igReadyAsk && had!==_igStrandLastAsk) return false;
   inp.value=q; _igReadyAsk=q;
   if(window.chatFieldGrow) chatFieldGrow(inp);
-  try{ inp.focus({ preventScroll:true }); inp.setSelectionRange(q.length,q.length); }catch(_){}
+  try{ inp.focus({ preventScroll:true }); inp.setSelectionRange(q.length,q.length); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAskReady', _);}
   return true;
 }
 /* a question the Board answered by DRAWING (a q: card or a follow-up over one), with Jambo available: his words go
@@ -3216,7 +3216,7 @@ function igNextUnderWords(from){
     if(!m) return;
     m.nextKey=key;
     for(let j=from-1;j>=0;j--){ const b=h[j]; if(b&&b.reading){ if(b.reading.key===key) b.nextMoved=true; break; } }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igNextUnderWords', _);}
 }
 /* the row is live while the chart is still open and no later answer drew another */
 function igNextLive(i){
@@ -3353,7 +3353,7 @@ async function intelAsk(qRaw, opts){
   if(intel.busy){ if(typeof jamboAskLater==='function') jamboAskLater(q, ()=>intel.busy, w=>intelAsk(w, opts)); return; }
   /* "add … as the contact" opens the one contact sheet filled in from the words (cuContactAsk, owner 19 Nov 2026) */
   if(typeof window.caCmdTyped==='function'&&caCmdTyped(q, 'ig')) return;
-  if(typeof cuContactAsk==='function'){ let pc=false; try{ pc=cuContactAsk(q); }catch(_){ pc=false; } if(pc) return; }
+  if(typeof cuContactAsk==='function'){ let pc=false; try{ pc=cuContactAsk(q); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (1)', _); pc=false; } if(pc) return; }
   /* "I'M NEW" (owner, 23 Nov 2026; js/teach.js): the person says so, Jambo answers in HaTi's own words, free,
      with the first steps as chips — read before the brain and before any reader that takes "new" for a draft */
   if(typeof window.teachSay==='function'){ const tt=teachSay(q);
@@ -3431,21 +3431,21 @@ async function intelAsk(qRaw, opts){
      that names no place is still answered where you stand when the screen in
      front reads it whole: the map or the Contracts place (caHereRead), the
      Board's own list (hbParse). */
-  let und=null; try{ und=(typeof window.caUnderstand==='function')?caUnderstand(q,{ box:'home' }):null; }catch(_){ und=null; }
+  let und=null; try{ und=(typeof window.caUnderstand==='function')?caUnderstand(q,{ box:'home' }):null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (2)', _); und=null; }
   /* a question naming a contract several share ("how many contracts do we have with Juno", "hur många…") asks
      something of them all: Jambo answers it, rather than "which did you mean" (AI first, stage 3b) */
-  try{ if(und&&und.kind==='cpick'&&window.CA_WH_Q&&CA_WH_Q.test(q)&&window.caAiFirst&&caAiFirst()) und=null; }catch(_){}
+  try{ if(und&&und.kind==='cpick'&&window.CA_WH_Q&&CA_WH_Q.test(q)&&window.caAiFirst&&caAiFirst()) und=null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (3)', _);}
   if(und&&und.here){
     let mine=false;
-    try{ mine=!!(typeof window.caHereRead==='function'&&caHereRead(q)); }catch(_){ mine=false; }
-    try{ if(!mine&&state.view==='dashboard'&&typeof window.hbFace==='function'&&hbFace()==='board'&&typeof window.hbParse==='function'){ const r=hbParse(q); mine=!!(r&&['dig','lens','panel','card','openc'].includes(r.act)); } }catch(_){}
+    try{ mine=!!(typeof window.caHereRead==='function'&&caHereRead(q)); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (4)', _); mine=false; }
+    try{ if(!mine&&state.view==='dashboard'&&typeof window.hbFace==='function'&&hbFace()==='board'&&typeof window.hbParse==='function'){ const r=hbParse(q); mine=!!(r&&['dig','lens','panel','card','openc'].includes(r.act)); } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (5)', _);}
     if(mine) und=null;
   }
   /* a question asked OF a named contract on Explorer is the map's own (its
      Copilot answers with the passages cited, insights-panels 16a) */
-  try{ if(und&&und.kind==='ask'&&typeof window.caHereScreen==='function'&&caHereScreen()==='explorer') und=null; }catch(_){}
+  try{ if(und&&und.kind==='ask'&&typeof window.caHereScreen==='function'&&caHereScreen()==='explorer') und=null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (6)', _);}
   /* a lens named on Explorer is the map's own, with a past day too ("risk lens as of 3 months ago", the Guide's then-and-now row) */
-  try{ if(und&&typeof window.caHereScreen==='function'&&caHereScreen()==='explorer'&&igLensRead(q)) und=null; }catch(_){}
+  try{ if(und&&typeof window.caHereScreen==='function'&&caHereScreen()==='explorer'&&igLensRead(q)) und=null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (7)', _);}
   if(und&&typeof window.caHomeRun==='function'&&caHomeRun(q,und)) return;
   const tplAsk=IG_TEMPLATE_RE.test(q);
   /* ANSWER WHERE YOU STAND — ONE RULE, EVERY SCREEN (owner, 18 Oct 2026): a
@@ -3474,7 +3474,7 @@ async function intelAsk(qRaw, opts){
      with a card that waits for a press (js/copilotacts.js). Nothing spends,
      nothing is sent; anything else goes on exactly as before. */
   if(!hereMap&&typeof window.caActOf==='function'){
-    let act=null; try{ act=mapOwn?null:caActOf(q); }catch(_){ act=null; }
+    let act=null; try{ act=mapOwn?null:caActOf(q); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (8)', _); act=null; }
     if(act){
       /* LAND ON IT (owner, 18 Oct 2026): a card a word answers with (draft,
          share, what's next, help) is drawn ONCE per conversation — a second
@@ -3518,7 +3518,7 @@ async function intelAsk(qRaw, opts){
   /* THE READING, AS CHIPS (the board that answers right, Part 4): a reply
      that drew or changed the open chart carries how it was read */
   const rdSnap=(state.view==='dashboard'&&typeof window.hbReadingSnap==='function')?hbReadingSnap():null;
-  const rdOf=()=>{ try{ const r=rdSnap?hbReadingAfter(rdSnap):null; return r?{ reading:r }:{}; }catch(_){ return {}; } };
+  const rdOf=()=>{ try{ const r=rdSnap?hbReadingAfter(rdSnap):null; return r?{ reading:r }:{}; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:rdOf', _); return {}; } };
   /* ON HOME'S PAPER SIDE THE QUESTION IS ABOUT THE PAPER (Young, 8 Oct 2026:
      "when the copilot output appears, I can click on the output and it take
      me to that location on the paper"): the board's own reader is skipped, so
@@ -3538,8 +3538,8 @@ async function intelAsk(qRaw, opts){
      beside the paper too before any model, free (hbBringOf, the one reader;
      the Board's own reader then lands it, hbAsk → hbStripBring) */
   if(state.view==='dashboard' && (onPaperSide||heldId) && typeof window.hbBringOf==='function' && typeof window.hbAsk==='function'){
-    let br=null; try{ br=hbBringOf(q); }catch(_){ br=null; }
-    let said=null; if(br){ try{ said=hbAsk(q); }catch(_){ said=null; } }
+    let br=null; try{ br=hbBringOf(q); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (9)', _); br=null; }
+    let said=null; if(br){ try{ said=hbAsk(q); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (10)', _); said=null; } }
     if(said){ intel.history.push({role:'user', text:q}); intel.history.push(Object.assign({role:'assistant', text:said}, typeof window.hbTakeMeta==='function'?hbTakeMeta():{})); renderIntelDock(); return; }
   }
   /* AI FIRST ON THE BOARD (stage 3b): a QUESTION ("what ends this quarter", "which customer is worth the most")
@@ -3556,7 +3556,7 @@ async function intelAsk(qRaw, opts){
   const boardDraw=!boardCmd&&(typeof window.hbDrawAsk==='function')&&hbDrawAsk(q);
   /* …a question about the Board ITSELF ("why does the dashboard say 851 SEK…") keeps the Board's own checked
      answer (hbWhyCheck over its numbers; the board that answers right, Part 4), never a guess from the book */
-  let boardWhy=false; try{ const A0=(typeof window.hbAskReadingOf==='function')?hbAskReadingOf(q):null; boardWhy=!!(A0&&A0.why); }catch(_){ boardWhy=false; }
+  let boardWhy=false; try{ const A0=(typeof window.hbAskReadingOf==='function')?hbAskReadingOf(q):null; boardWhy=!!(A0&&A0.why); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (11)', _); boardWhy=false; }
   /* …only with the Board IN FRONT: on Explorer a question keeps the map's route, whose model hands wording to the chat itself (res.kind 'wording'); imported-on-the-map 1d, explorer-stage-three 4 */
   /* …a QUESTION or a brain-verb sentence ("tell me…", "create a table…") is the chat's; a plain phrase the free
      reader could not read ("top 2 by value", "the deals our CFO cares about") keeps the Board's drawing model */
@@ -3566,8 +3566,8 @@ async function intelAsk(qRaw, opts){
   if(!heldId && state.view==='dashboard' && !onPaperSide && !tplAsk && !hereMap && (boardCmd||boardDraw) && typeof window.hbAsk==='function'){
     /* the Board draws the SUBJECT of "tell me more about …" (hbDrawWordsOf); the brain is asked the words as typed */
     const drawQ=(boardDraw&&typeof window.hbDrawWordsOf==='function')?hbDrawWordsOf(q):q;
-    let A=null; try{ A=(typeof window.hbAskReadingOf==='function')?hbAskReadingOf(drawQ):null; }catch(_){ A=null; }
-    let said=null; try{ said=hbAsk(drawQ); }catch(e){ said=null; }
+    let A=null; try{ A=(typeof window.hbAskReadingOf==='function')?hbAskReadingOf(drawQ):null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (12)', _); A=null; }
+    let said=null; try{ said=hbAsk(drawQ); }catch(e){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (13)', e); said=null; }
     if(said){ intel.history.push({role:'user', text:q}); intel.history.push(Object.assign({role:'assistant', text:said}, typeof window.hbTakeMeta==='function'?hbTakeMeta():{}, rdOf(), typeof window.hbBoardReplyMeta==='function'?hbBoardReplyMeta():{})); renderIntelDock();
       /* ACT FIRST, THEN EXPLAIN (owner, 24 Oct 2026): a question the Board read as a card to DRAW ("what ends this
          quarter", "which customers are worth the most") is drawn, free, and then Jambo says what it shows, under
@@ -3609,7 +3609,7 @@ async function intelAsk(qRaw, opts){
     let mapListy=false;
     /* …but a QUESTION handed to the Board's Jambo (boardQ, AI first) is his: the map's word reader read "which
        customer is worth the most" as a lens and lit nothing (stage 3d) */
-    if(igBoardNow()&&!boardQ){ try{ const pz=igRecipeParse(q); mapListy=!!(pz&&pz.acts.some(x=>x.top||x.narrow||x.compare||x.linked||x.linkedParty||x.families||x.sort)); }catch(_){ mapListy=false; } }
+    if(igBoardNow()&&!boardQ){ try{ const pz=igRecipeParse(q); mapListy=!!(pz&&pz.acts.some(x=>x.top||x.narrow||x.compare||x.linked||x.linkedParty||x.families||x.sort)); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (14)', _); mapListy=false; } }
     /* …and beside a page brought up on the desk (heldId) the Board is up too:
        its question goes with that contract's wording, never to the map */
     const boardUp=(!!igBoardNow()&&!IG_WALK_RE.test(q)&&!IG_OUTLIER_RE.test(q)&&!mapListy)||!!heldId;
@@ -3635,14 +3635,14 @@ async function intelAsk(qRaw, opts){
   }
   if(boardQ) igNextUnderWords(h0);
   intel.busy=false;
-  { const g=(typeof window.aiGotoTake==='function')?aiGotoTake(goSince):null; if(g&&typeof window.aiGotoRun==='function') try{ aiGotoRun(g, q); }catch(_){} }
+  { const g=(typeof window.aiGotoTake==='function')?aiGotoTake(goSince):null; if(g&&typeof window.aiGotoRun==='function') try{ aiGotoRun(g, q); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (15)', _);} }
   /* THE ONE PREPARED PRESS under an answer about one contract (js/jambopress.js):
      its Show me is the answer's own Open on Paper (igDoorsHtml, THE ONE DOOR),
      and the paper on screen carries its next steps as chips already */
   if(typeof window.jpPressOf==='function'){ const m=intel.history.slice(h0).reverse().find(x=>x&&x.role==='assistant'&&!x.err);
     if(m&&!m.press&&!m.act){ const ids=igAnswerIds(m);
       const onPaper=ids.length===1&&igPaperUp()&&intel.paper&&String(intel.paper.id)===String(ids[0]);
-      if(!onPaper){ try{ const p=jpPressOf({ ids, q, text:m.text, noShow:true }); if(p) m.press=p; }catch(_){} } } }
+      if(!onPaper){ try{ const p=jpPressOf({ ids, q, text:m.text, noShow:true }); if(p) m.press=p; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (16)', _);} } } }
   /* the page that also holds what the map now shows is a door under the answer;
      the Contracts list opens on the same set the map shows (none shown, no door)
      — and where the map's answer already carries its own door to that list
@@ -3660,7 +3660,7 @@ async function intelAsk(qRaw, opts){
     const m=intel.history.slice(h0).reverse().find(x=>x&&x.role==='assistant'&&Array.isArray(x.listIds)&&x.listIds.length);
     if(m){ try{ hbShowFound(m.listIds, m.listTitle||'', m.listChart||null);
       /* the reply is written from what the board now draws (the honest reply) */
-      if(igBoardNow()&&typeof window.hbFoundSay==='function'){ const say=hbFoundSay(q); if(say){ m.text=say; renderIntelDock(); } } }catch(_){} }
+      if(igBoardNow()&&typeof window.hbFoundSay==='function'){ const say=hbFoundSay(q); if(say){ m.text=say; renderIntelDock(); } } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelAsk (17)', _);} }
     /* the Copilot reply that drew or changed the open chart carries its reading too */
     const last=intel.history.slice(h0).reverse().find(x=>x&&x.role==='assistant'&&!x.err);
     if(last&&!last.reading){ const r=rdOf(); if(r.reading){ last.reading=r.reading; renderIntelDock(); } }
@@ -3679,7 +3679,7 @@ async function igBoardTalkAsk(q){
   if(typeof window.hbAnalyticAsk==='function'&&hbAnalyticAsk(q)) return igTalkRun(q, async ()=>{
     /* WHAT THE BOARD LOOKS LIKE NOW: the cards on it AND the chart that is open — a card ADDED opens no list, so a
        reading's key alone would read as "nothing drawn" and ask the brain the same question a second time (f999). */
-    const board=()=>{ try{ return (typeof window.hbS==='function')?JSON.stringify((hbS().panels||[]).map(p=>[p&&p.key,p&&p.title,p&&p.recipe])):''; }catch(_){ return ''; } };
+    const board=()=>{ try{ return (typeof window.hbS==='function')?JSON.stringify((hbS().panels||[]).map(p=>[p&&p.key,p&&p.title,p&&p.recipe])):''; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:board', _); return ''; } };
     const h0=intel.history.length, key0=(typeof window.hbOpenListKey==='function')?hbOpenListKey():null, sig0=(typeof window.hbReadingSnap==='function')?hbReadingSnap().sig:'', b0=board(), c0=intel.chatAsks||0;
     await intelGraphAsk(q);
     const last=intel.history.slice(h0).reverse().find(x=>x&&x.role==='assistant');
@@ -3693,7 +3693,7 @@ async function igBoardTalkAsk(q){
        answer stands; asking again would spend twice and overwrite it (board-talk-first I). */
     const said=!!(last&&(last.preview||(last.choices&&last.choices.length)||(last.listIds&&last.listIds.length)));
     if(!drew&&!said&&intel.chatAsks===c0){ intel.history.length=h0; await intelChatAsk(q, { draw:true }); return; }
-    if(drew&&typeof window.hbQuestionAsk==='function'&&hbQuestionAsk(q)){ try{ await intelChatAsk(q, { explain:true }); }catch(_){} }
+    if(drew&&typeof window.hbQuestionAsk==='function'&&hbQuestionAsk(q)){ try{ await intelChatAsk(q, { explain:true }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBoardTalkAsk', _);} }
   }, { stay:true });
   return igTalkRun(q, ()=>intelChatAsk(q, { draw:true }));
 }
@@ -3782,17 +3782,17 @@ async function igTalkRun(q, run, opts){
   catch(e){ intel.history.push({role:'assistant', text:'Something went wrong: '+igEsc(e.message), err:true}); }
   igNextUnderWords(h0);
   intel.busy=false;
-  { const g=(typeof window.aiGotoTake==='function')?aiGotoTake(goSince):null; if(g&&!(opts&&opts.stay)&&typeof window.aiGotoRun==='function') try{ aiGotoRun(g, q); }catch(_){} }
+  { const g=(typeof window.aiGotoTake==='function')?aiGotoTake(goSince):null; if(g&&!(opts&&opts.stay)&&typeof window.aiGotoRun==='function') try{ aiGotoRun(g, q); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igTalkRun (1)', _);} }
   if(typeof window.jpPressOf==='function'){ const m=intel.history.slice(h0).reverse().find(x=>x&&x.role==='assistant'&&!x.err);
-    if(m&&!m.press&&!m.act){ try{ const p=jpPressOf({ ids:igAnswerIds(m), q, text:m.text, noShow:true }); if(p) m.press=p; }catch(_){} } }
+    if(m&&!m.press&&!m.act){ try{ const p=jpPressOf({ ids:igAnswerIds(m), q, text:m.text, noShow:true }); if(p) m.press=p; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igTalkRun (2)', _);} } }
   igMapReadAfter(h0, q, topBefore);
   rebuildIntelGraph(); renderIntelDock();
   if(state.view!=='dashboard'||typeof window.hbShowFound!=='function') return;
   const m=intel.history.slice(h0).reverse().find(x=>x&&x.role==='assistant'&&Array.isArray(x.listIds)&&x.listIds.length);
   if(m){ try{ hbShowFound(m.listIds, m.listTitle||'', m.listChart||null);
-    if(igBoardNow()&&typeof window.hbFoundSay==='function'){ const say=hbFoundSay(q); if(say){ m.text=say; renderIntelDock(); } } }catch(_){} }
+    if(igBoardNow()&&typeof window.hbFoundSay==='function'){ const say=hbFoundSay(q); if(say){ m.text=say; renderIntelDock(); } } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igTalkRun (3)', _);} }
   const last=intel.history.slice(h0).reverse().find(x=>x&&x.role==='assistant'&&!x.err);
-  if(last&&!last.reading&&rdSnap){ try{ const r=hbReadingAfter(rdSnap); if(r){ last.reading=r; renderIntelDock(); } }catch(_){} }
+  if(last&&!last.reading&&rdSnap){ try{ const r=hbReadingAfter(rdSnap); if(r){ last.reading=r; renderIntelDock(); } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igTalkRun (4)', _);} }
   if(last&&typeof window.hbBoardReplyMeta==='function'&&hbBoardReplyMeta().boardReply&&!last.boardReply){ last.boardReply=true; renderIntelDock(); }
 }
 
@@ -3828,8 +3828,8 @@ function graphCopilotCard(c){
   const m=(c&&c.metadata&&typeof c.metadata==='object')?c.metadata:{};
   const dec=(typeof renewalDecisionDate==='function')?renewalDecisionDate(c):null;
   const pay=(typeof payDays==='function')?payDays(c):null;
-  let move=null; try{ if(typeof negWhoseMove==='function'){ const w=negWhoseMove(c); move=(w&&w.k)||null; } }catch(_){}
-  let live=null; try{ if(typeof negoIsLive==='function') live=!!negoIsLive(c); }catch(_){}
+  let move=null; try{ if(typeof negWhoseMove==='function'){ const w=negWhoseMove(c); move=(w&&w.k)||null; } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphCopilotCard (1)', _);}
+  let live=null; try{ if(typeof negoIsLive==='function') live=!!negoIsLive(c); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphCopilotCard (2)', _);}
   const card={ id:c.id, name:c.name, counterparty:c.counterparty||'', folder:FOLDERS[c.folder]?.name||'', kind:cKind(c), status:((typeof contractStatusOf==='function')?contractStatusOf(c):c.status)||'', /* ONE status, the server's srvStatusOf twin: a sealed "Draft" is Signed in both (fresh-eyes check, 3 Dec 2026) */
     side:(typeof paySide==='function'?paySide(c):null)||'',
     currency:(typeof contractCurrency==='function')?contractCurrency(c):'',
@@ -3847,7 +3847,7 @@ function graphCopilotCard(c){
     imported:!!(c&&c.migration) };
   /* A CITY ONLY WHERE THE PARTY'S RECORD HOLDS ONE (Explorer's Jambo audit, 9 Nov 2026): "group them by city" is
      grouped off what is recorded, never a city guessed from a name (partyCityOf, js/views/customers.js) */
-  try{ const city=(typeof partyCityOf==='function'&&typeof cuKeyOf==='function'&&c.counterparty)?partyCityOf(cuKeyOf(c.counterparty)):''; if(city) card.city=city; }catch(_){}
+  try{ const city=(typeof partyCityOf==='function'&&typeof cuKeyOf==='function'&&c.counterparty)?partyCityOf(cuKeyOf(c.counterparty)):''; if(city) card.city=city; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphCopilotCard (3)', _);}
   /* a salary carries no deal value, so it never matches a money cut (fxIsPay) */
   if(money&&!(typeof fxIsPay==='function'&&fxIsPay(c))) card.value=Number(c.value||0);
   return card;
@@ -3885,7 +3885,7 @@ function graphLensesNow(){
    while the Board is up carries what the board shows (hbBoardNow), so
    Copilot answers about the numbers in front of the reader, not the map. */
 function igBoardNow(){
-  try{ return (state.view==='dashboard' && typeof window.hbFace==='function' && hbFace()==='board' && typeof window.hbBoardNow==='function') ? (hbBoardNow()||'') : ''; }catch(_){ return ''; }
+  try{ return (state.view==='dashboard' && typeof window.hbFace==='function' && hbFace()==='board' && typeof window.hbBoardNow==='function') ? (hbBoardNow()||'') : ''; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBoardNow', _); return ''; }
 }
 /* THE BOARD'S JAMBO TAB READS WITH THE BRAIN FIRST (owner, 26 Oct 2026, a trial on the Board before any other
    page; reverses "one rule in every box" for this one tab): words typed while the panel's Jambo tab is open over
@@ -3901,7 +3901,7 @@ function igBoardTalkFirst(){
     /* ONE PANEL, TWO FACES (owner, 28 Oct 2026): no Jambo tab to be on — words TYPED in the box are his on the
        landing too (a page's one name already moved, intelAsk) */
     return !!(window.caAiFirst&&caAiFirst());
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBoardTalkFirst', _); return false; }
 }
 /* every Home face's Jambo tab but the Board's (igBoardTalkFirst) and the Calendar's (its own planner, calWireOwn) */
 function igTalkFirst(){
@@ -3911,12 +3911,12 @@ function igTalkFirst(){
     /* ONE PANEL, TWO FACES (owner, 28 Oct 2026): no Jambo tab to be on — words TYPED in the box are his on the
        landing too (a page's one name already moved, intelAsk) */
     return !!(window.caAiFirst&&caAiFirst());
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igTalkFirst', _); return false; }
 }
 /* THE WHOLE MAP ON SCREEN travels too (Explorer's Jambo audit, 9 Nov 2026): the view and every role, the lens, the
    date line, as of, names — so a follow-up changes what it names and keeps the rest (graphScreenSays clamps each) */
 function graphRecipeOnScreen(){
-  let view=null; try{ view=IGB_VIEWS[igbCam().view]||null; }catch(_){ view=null; }
+  let view=null; try{ view=IGB_VIEWS[igbCam().view]||null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphRecipeOnScreen', _); view=null; }
   return { view, floorsBy:intel.floorsBy||null, columnsBy:intel.columnsBy||null, colourBy:intel.colourBy||null, sizeBy:intel.sizeBy||null,
     labelBy:intel.labelBy||null, timeBy:intel.timeBy||null, sortBy:intel.sortBy||null, lens:intel.lens||null,
     dateLine:intel.tlUntil||null, asOf:intel.asOf||null, names:intel.names&&intel.names.mode==='none'?'none':null };
@@ -3929,7 +3929,7 @@ function graphAskScreen(){
 /* THE DATA GUIDE RIDES BESIDE THE BOARD (work order Part 3): what each field
    holds, so Copilot picks fields that work; on the board only */
 function igBoardGuide(){
-  try{ return (igBoardNow() && typeof window.hbDataGuide==='function') ? (hbDataGuide(hbS().lens)||'') : ''; }catch(_){ return ''; }
+  try{ return (igBoardNow() && typeof window.hbDataGuide==='function') ? (hbDataGuide(hbS().lens)||'') : ''; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBoardGuide', _); return ''; }
 }
 async function intelGraphAsk(q){
   const act=intelActive();
@@ -3969,7 +3969,7 @@ async function intelGraphAsk(q){
       let gap=off(res);
       if(gap.length&&payload){
         try{ const again=await api('ai/graph','POST',Object.assign({}, payload, { query:q+'\n\n'+igGapNote(free,gap), screen:graphAskScreen() }));
-          if(again){ if(typeof window.aiGotoNote==='function') aiGotoNote(again); res=again; gap=off(res); } }catch(_){}
+          if(again){ if(typeof window.aiGotoNote==='function') aiGotoNote(again); res=again; gap=off(res); } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelGraphAsk (1)', _);}
       }
       /* NOTHING TO CHOOSE BETWEEN (the owner's exam, 10 Nov 2026: "which contracts are single-sourced" asked
          "which did you mean?" with ONE button): where the AI's answer does nothing on the map and the free reader read
@@ -3997,7 +3997,7 @@ async function intelGraphAsk(q){
      call, and the panel says so */
   const retry=payload?(note=>api('ai/graph','POST',Object.assign({},payload,{ query:q+'\n\n'+note, screen:graphAskScreen() }))):null;
   if(res&&igBoardNow()&&typeof window.hbBoardTakes==='function'){
-    let said=null; try{ said=(typeof window.hbBoardTakesChecked==='function')?await hbBoardTakesChecked(res,retry,q):hbBoardTakes(res,q); }catch(_){ said=null; }
+    let said=null; try{ said=(typeof window.hbBoardTakesChecked==='function')?await hbBoardTakesChecked(res,retry,q):hbBoardTakes(res,q); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelGraphAsk (2)', _); said=null; }
     /* DIG DEEPER (Charts That Explain, rec 4): under Copilot's board answer,
        the press that hands the question to the analyst, its cost beside it */
     if(said){ intel.history.push(Object.assign({ role:'assistant', text:said+igNoticeHtml(res.notice), deeper:q }, typeof window.hbTakeMeta==='function'?hbTakeMeta():{})); return; }
@@ -4012,7 +4012,7 @@ async function intelGraphAsk(q){
      stays exactly as it was. Only a set (drawn as a list) or a question that
      asks for the map goes on to intelGraphApply. */
   if(res&&igBoardNow()&&typeof window.hbBoardNoMap==='function'){
-    let said=null; try{ said=await hbBoardNoMap(res,retry,q); }catch(_){ said=null; }
+    let said=null; try{ said=await hbBoardNoMap(res,retry,q); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelGraphAsk (3)', _); said=null; }
     if(said&&said.chat){ await intelChatAsk(q); return; }
     if(said){ intel.history.push(Object.assign({ role:'assistant', text:said+igNoticeHtml(res.notice) }, typeof window.hbTakeMeta==='function'?hbTakeMeta():{})); return; }
   }
@@ -4045,7 +4045,7 @@ function igGapNote(free, gap){
    person's own words — never the model's note ("· as graph") */
 function igBoardTitle(q,res){
   if(!igBoardNow()||typeof window.hbFoundTitle!=='function') return null;
-  try{ return hbFoundTitle(q,res&&res._top); }catch(_){ return null; }
+  try{ return hbFoundTitle(q,res&&res._top); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBoardTitle', _); return null; }
 }
 /* The counts HaTi drew on the map as it stands: the book, what is shown, and
    each group's size — the only numbers of contracts a sentence may state
@@ -4057,7 +4057,7 @@ function igCountsDrawn(total){
     out.add(model.shown);
     model.nodes.forEach(n=>{ if(n.kind==='contract') per[n.group]=(per[n.group]||0)+1; });
     Object.values(per).forEach(k=>out.add(k));
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igCountsDrawn', _);}
   return out;
 }
 function graphSaysMore(own, note, line){
@@ -4086,7 +4086,7 @@ function intelGraphApply(q, res, opts){
     if(cue) groupBy=cue; else refused=true;
   }
   /* Filters: the field filter wins, an id list is intersected with it. */
-  let whereIds=null; try{ whereIds=graphWhereIds(res.where); }catch(_){ whereIds=null; }
+  let whereIds=null; try{ whereIds=graphWhereIds(res.where); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelGraphApply', _); whereIds=null; }
   let ids=Array.isArray(res.visibleIds)?res.visibleIds.filter(id=>known.has(id)):null;
   if(whereIds){ ids=ids&&ids.length?whereIds.filter(id=>ids.includes(id)):whereIds; }
   if(refused){
@@ -4242,7 +4242,7 @@ function contractPlainText(c, opts){
        hash's path ({ marks:true }): the stamps on file were taken over the text as it was read then */
     if(!(opts&&opts.marks)) host.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,div,br,tr,td,th,blockquote,section,article').forEach(b=>b.insertAdjacentText('afterend',' '));
     return (host.textContent||'').replace(/\s+/g,' ').trim();
-  }catch(e){ return ''; }
+  }catch(e){ globalThis.hatiQuiet?.('views/intelligence:contractPlainText', e); return ''; }
 }
 function templateShortlist(q){
   const ql=q.toLowerCase();
@@ -4260,7 +4260,7 @@ async function intelTemplateAsk(q){
   if(!shortlist.length){ intel.history.push({role:'assistant', text:'There are no contracts to compare yet.'}); return; }
   if(API_MODE() && state.aiConfigured){
     try{
-      await Promise.all(shortlist.map(c=>ensureFull(c).catch(()=>{})));
+      await Promise.all(shortlist.map(c=>ensureFull(c).catch((err)=>{ globalThis.hatiQuiet?.('views/intelligence:intelTemplateAsk', err);})));
       const candidates=shortlist.map(c=>({id:c.id,name:c.name,kind:cKind(c),counterparty:c.counterparty||'',value:Number(c.value||0),status:c.status,expiry:c.expiry||'',text:contractPlainText(c)}));
       const res=await api('ai/template','POST',{query:q,candidates});
       applyTemplateResult(res.ranked, igFmtRich(res.answer||'').html); return;
@@ -4454,7 +4454,7 @@ if(typeof document!=='undefined') document.addEventListener('click',e=>{
   if(b.hasAttribute('data-ig-note-copy')){
     const ok=()=>{ if(typeof toast==='function') toast(i18t('sh_nl_copied'),'ok'); };
     try{ navigator.clipboard.writeText(d.words).then(ok, ()=>{ if(typeof toast==='function') toast(i18t('sh_nl_copy_no'),'warn'); }); }
-    catch(_){ if(typeof toast==='function') toast(i18t('sh_nl_copy_no'),'warn'); }
+    catch(_){ globalThis.hatiQuiet?.('views/intelligence:load (3)', _); if(typeof toast==='function') toast(i18t('sh_nl_copy_no'),'warn'); }
     intel.moreOpen=null; igOneRepaint(i); return;
   }
   if(b.hasAttribute('data-ig-note-drop')){
@@ -4473,7 +4473,7 @@ if(typeof document!=='undefined') document.addEventListener('click',e=>{
     igOneRepaint(i); return;
   }
   if(b.hasAttribute('data-ig-note-undo')){
-    if(ta){ ta.value=d.prev||''; ta.dispatchEvent(new Event('input', { bubbles:true })); try{ if(typeof window.shareLetterNoteFit==='function') shareLetterNoteFit(); }catch(_){ } }
+    if(ta){ ta.value=d.prev||''; ta.dispatchEvent(new Event('input', { bubbles:true })); try{ if(typeof window.shareLetterNoteFit==='function') shareLetterNoteFit(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:load (4)', _); } }
     d.put=false; d.prev='';
     igOneRepaint(i); return;
   }
@@ -4507,7 +4507,7 @@ async function intelChatAsk(q, opts){
       msgs[msgs.length-1]={ role:'user', content:'[The reader is on the Home board. What the board shows now:\n'+board+'\nAnswer from these numbers when the question is about the board.]\n\n'+msgs[msgs.length-1].content };
     /* ONE JAMBO (24 Oct 2026): the same context the ✦'s window sends — the page in front, the Board or the map as
        they stand, the book's snapshot — so an answer beside Home knows the screen as the window's does */
-    let ctx={ view:'intel' }; try{ if(typeof window.aiChatContext==='function') ctx=Object.assign(aiChatContext(), { view:'intel' }); }catch(_){ ctx={ view:'intel' }; }
+    let ctx={ view:'intel' }; try{ if(typeof window.aiChatContext==='function') ctx=Object.assign(aiChatContext(), { view:'intel' }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelChatAsk (1)', _); ctx={ view:'intel' }; }
     /* the Board's Jambo tab may DRAW (igBoardDrawn): the answer can carry the Board's own buttons */
     if(opts&&opts.draw) ctx.drawBoard=true;
     /* f1042: a note asked for on the send screen — the server asks once more if none comes back */
@@ -4515,7 +4515,7 @@ async function intelChatAsk(q, opts){
     if(opts&&opts.controls&&typeof window.lhControlsNow==='function'){ const C=lhControlsNow(); if(C) ctx.controls=C; }
     /* THE STATUS LINE: each step named as it runs (jamboStepSay); Stop ends the wait and drops a late answer */
     const gen=(typeof window.jamboStopOn==='function')?jamboStopOn(()=>{ intel.busy=false; intel.history.push({ role:'assistant', text:igEsc(i18t('jb_stopped')), choices:[{ label:i18t('ai_ask_again'), retry:String(q) }] }); renderIntelDock(); }):null;
-    const stepEv=ev=>{ if(ev&&ev.type==='progress'&&typeof window.jamboStepSay==='function') try{ jamboStepSay(ev.tool, { id:ev.ref }); }catch(_){} };
+    const stepEv=ev=>{ if(ev&&ev.type==='progress'&&typeof window.jamboStepSay==='function') try{ jamboStepSay(ev.tool, { id:ev.ref }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:stepEv', _);} };
     const res=await igLessonSettle(await copilotAsk(msgs, ctx, stepEv, IG_QUIET), msgs, ctx);
     if(gen!=null&&jamboStopGone(gen)) return;
     if(opts&&opts.draw&&await igBoardDrawn(res, q)) return;
@@ -4523,7 +4523,7 @@ async function intelChatAsk(q, opts){
     if(igLessonTake(res)) return;
     intelPushChatResult(res, q);
     if(opts&&opts.controls&&res&&Array.isArray(res.page)&&res.page.length&&typeof window.lhControlsRun==='function'){
-      let lines=[]; try{ lines=lhControlsRun(res.page)||[]; }catch(_){ lines=[]; }
+      let lines=[]; try{ lines=lhControlsRun(res.page)||[]; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelChatAsk (2)', _); lines=[]; }
       const m=intel.history[intel.history.length-1];
       if(lines.length&&m&&m.role==='assistant') m.text=String(m.text||'')+'<div class="ig-go-said">'+lines.map(igEsc).join('<br>')+'</div>';
     }
@@ -4543,7 +4543,7 @@ async function intelChatAsk(q, opts){
    button is said, never sent back. An answer with no buttons is an ordinary answer (false). */
 async function igBoardDrawn(res, q){
   if(!res||!Array.isArray(res.board)||!res.board.length||!igBoardNow()||typeof window.hbBoardTakesChecked!=='function') return false;
-  let said=null; try{ said=await hbBoardTakesChecked({ actions:res.board, actionsTotal:res.boardTotal, answer:String(res.answer||''), say:true }, null, q); }catch(_){ said=null; }
+  let said=null; try{ said=await hbBoardTakesChecked({ actions:res.board, actionsTotal:res.boardTotal, answer:String(res.answer||''), say:true }, null, q); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBoardDrawn', _); said=null; }
   if(!said) return false;
   intel.history.push(Object.assign({ role:'assistant', text:said+igNoticeHtml(res.notice)+(typeof window.aiDeepLineHtml==='function'?aiDeepLineHtml(res):'') }, typeof window.hbTakeMeta==='function'?hbTakeMeta():{}));
   return true;
@@ -4577,7 +4577,7 @@ async function intelComplianceScan(q){
   cs.forEach(c=>{
     let findings=[];
     try{ findings = c.scan ? (typeof openFindings==='function'?openFindings(c):[])
-                           : (typeof scanRules==='function'?scanRules(c):[]); }catch(_){ findings=[]; }
+                           : (typeof scanRules==='function'?scanRules(c):[]); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelComplianceScan', _); findings=[]; }
     // Genuine clause concerns only: risks, ambiguities and missing legal
     // protections. Exclude the generic data-entry gaps (ids "g-…": no value,
     // date, counterparty) — those are completeness prompts, not clause risk.
@@ -4808,7 +4808,7 @@ const IGB_IDLE='#2F6C63', IGB_WALK='#F2B24C', IGB_OTHER='#9FB9C9';
 let _igbToneAt=0, _igbTone=null;
 function igbTone(){
   const now=Date.now(); if(_igbTone&&now-_igbToneAt<250) return _igbTone;
-  const pg=document.getElementById('ig-page'); let cs=null; try{ cs=pg?getComputedStyle(pg):null; }catch(_){}
+  const pg=document.getElementById('ig-page'); let cs=null; try{ cs=pg?getComputedStyle(pg):null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igbTone', _);}
   const v=(k,d)=>{ const x=cs&&cs.getPropertyValue(k).trim(); return x||d; };
   _igbTone={ gw:v('--hb-gw','56,205,184'), ln:v('--hb-ln','160,220,210'), mute:v('--hb-mute','#8FB5AD'), ink:v('--hb-ink','#E6F2EF') };
   _igbToneAt=now; return _igbTone;
@@ -4889,7 +4889,7 @@ const igbStatusWord=st=>(typeof statusLabel==='function')?statusLabel(st):st;
 function igbTrim(s,n){ s=String(s==null?'':s); return s.length>n?s.slice(0,n-1)+'…':s; }
 function igbEl(tag,attrs,parent){ const e=document.createElementNS(SVG_NS,tag); if(attrs) for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
 function igbFloorOf(status){ const i=IGB_FLOOR_STATUS.indexOf(status); if(i>=0) return i; return /expir|terminat|cancel|closed|declin/i.test(String(status||''))?3:1; }
-function igbReduced(){ try{ return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(_){ return false; } }
+function igbReduced(){ try{ return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igbReduced', _); return false; } }
 /* THE CAMERA IS THE SITTING'S, in memory: a regroup or a new answer keeps the
    view the reader chose and the way they turned it. Nothing stores it. */
 function igbCam(){
@@ -4990,7 +4990,7 @@ function igbLayout(G){
 const IGB_FLOORS_MAX=10, IGB_COLS_MAX=14;
 function igbTimeOf(c, k){
   try{ if(k==='expiry') return _gExpiryDay(c); if(k==='signed') return _gSignedDay(c); if(k==='created') return _gCreatedDay(c);
-    const d=graphDecisionOf(c); return d&&d.date?String(d.date).slice(0,10):null; }catch(_){ return null; }
+    const d=graphDecisionOf(c); return d&&d.date?String(d.date).slice(0,10):null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igbTimeOf', _); return null; }
 }
 function igbBuckets(key, nodes){
   const lab=n=>groupLabelOf(n.c,key,key===intel.groupBy?intel.groups:null), count={};
@@ -5361,7 +5361,7 @@ function igNamesRule(){
   const n=intel.names; if(!n) return null;
   if(n.mode==='none') return { none:true };
   const key=n.mode+'|'+n.q; if(!IG) return null;
-  if(IG._nmKey!==key){ IG._nmKey=key; let ids=[]; try{ ids=igIdsWhere(igConditions(n.q)); }catch(_){} IG._nmSet=new Set(ids); }
+  if(IG._nmKey!==key){ IG._nmKey=key; let ids=[]; try{ ids=igIdsWhere(igConditions(n.q)); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igNamesRule', _);} IG._nmSet=new Set(ids); }
   return { mode:n.mode, set:IG._nmSet };
 }
 function igNameShows(id,R){ if(!R) return true; if(R.none) return false; return R.mode==='only'?R.set.has(id):!R.set.has(id); }
@@ -5382,7 +5382,7 @@ const IG_BUNDLES_MAX=6;
 function igBundleSets(){
   const B=Array.isArray(intel.bundles)?intel.bundles:[]; if(!IG) return [];
   const key=JSON.stringify(B.map(b=>b.q));
-  if(IG._bdKey!==key){ IG._bdKey=key; IG._bdSets=B.map(b=>{ let ids=[]; try{ ids=igIdsWhere(igConditions(b.q)); }catch(_){} return new Set(ids); }); }
+  if(IG._bdKey!==key){ IG._bdKey=key; IG._bdSets=B.map(b=>{ let ids=[]; try{ ids=igIdsWhere(igConditions(b.q)); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBundleSets', _);} return new Set(ids); }); }
   return IG._bdSets||[];
 }
 function igBundleOf(id){ const S=igBundleSets(); for(let i=0;i<S.length;i++) if(S[i].has(id)) return i; return -1; }
@@ -5789,7 +5789,7 @@ if(typeof document!=='undefined'&&typeof document.addEventListener==='function'&
     igMiniWake(); });
   document.addEventListener('pointerdown',e=>{ const cv=e.target&&e.target.closest&&e.target.closest('canvas[data-hb-brain-cv]');
     if(!cv||e.pointerType!=='mouse'||e.button!==0) return;
-    _igMini.hold={ x:e.clientX, y:e.clientY }; try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+    _igMini.hold={ x:e.clientX, y:e.clientY }; try{ cv.setPointerCapture(e.pointerId); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:load (5)', _);}
     if(!_igMini.on){ _igMini.on=true; _igMini.last=performance.now(); requestAnimationFrame(igMiniTick); } else igMiniWake(); });
   document.addEventListener('pointermove',e=>{ const h=_igMini.hold; if(!h) return;
     /* THE HAND LEADS, AS ON THE EXPLORER (igTurnBy's own signs and rates; owner, 13 Nov 2026: "moving in the opposite
@@ -5812,7 +5812,7 @@ if(typeof document!=='undefined'&&typeof document.addEventListener==='function'&
    before its press becomes a turn. A mouse keeps its 8px and its 4px. */
 const IG_TAP_R_TOUCH=22, IG_TAP_SLOP_TOUCH=12;
 let _igCoarse=null;
-function igTapCoarse(){ if(_igCoarse==null){ try{ _igCoarse=!!(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches); }catch(_){ _igCoarse=false; } } return _igCoarse; }
+function igTapCoarse(){ if(_igCoarse==null){ try{ _igCoarse=!!(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igTapCoarse', _); _igCoarse=false; } } return _igCoarse; }
 const IGB_HUB_STEPS=Object.freeze([[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,1],[1,-1],[-1,-1],[0,2],[0,-2],[2,0],[-2,0],[2,1],[-2,1],[2,-1],[-2,-1],[0,3],[0,-3],[2,2],[-2,2],[2,-2],[-2,-2]].map(Object.freeze));
 function igbSet(el,k,v){ if(el['_'+k]!==v){ el['_'+k]=v; el.setAttribute(k,v); } }
 function igbShow(el,on){ const v=on?'':'none'; if(el._disp!==v){ el._disp=v; el.style.display=v; } }
@@ -6042,7 +6042,7 @@ function makeIntelGraph(model){
   const adj={}; nodes.forEach(n=>adj[n.id]=new Set()); edges.forEach(e=>{ adj[e.from].add(e.to); adj[e.to].add(e.from); });
   const G={ svg, vp, nodes, edges, byId, adj, W, H, view:{x:0,y:0,k:1}, dragging:null, dragMoved:false, linear:!!model.linear, prev:IG,
     cv:document.getElementById('ig-cv'), ctx:null, sel:(IG&&IG.sel)||null, hover:null, turning:false };
-  try{ G.ctx=G.cv&&G.cv.getContext?G.cv.getContext('2d'):null; }catch(_){ G.ctx=null; }
+  try{ G.ctx=G.cv&&G.cv.getContext?G.cv.getContext('2d'):null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:makeIntelGraph', _); G.ctx=null; }
   if(was&&IG.wb) G.wb={ cx:IG.wb.cx, cy:IG.wb.cy, s:IG.wb.s };   // the Wiring's framing, eased from where it stood (igbWiring)
   igbLayout(G); G.prev=null;   // the old graph is read once, never held
   /* A LINK SAYS WHAT KIND OF LINK IT IS, in its own dress: a family edge is
@@ -6319,7 +6319,7 @@ function igMorePlace(){
     const row=m.closest('.igd-one'), rw=row?row.getBoundingClientRect().width:0;
     put(m, m.closest('.hb-rd-wrap'), rw?Math.min(IG_MENU_MIN_W, rw):IG_MENU_MIN_W);
   });
-  if(waiting&&_igMenuTicks<60&&typeof requestAnimationFrame==='function'){ _igMenuTicks++; requestAnimationFrame(()=>{ try{ igMorePlace(); }catch(_){ } }); }
+  if(waiting&&_igMenuTicks<60&&typeof requestAnimationFrame==='function'){ _igMenuTicks++; requestAnimationFrame(()=>{ try{ igMorePlace(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igMorePlace', _); } }); }
   else if(!waiting) _igMenuTicks=0;
 }
 /* A CHIP'S MENU DOES NOT REBUILD THE PANEL (owner, 11 Nov 2026: "the page stutters"): a full repaint glides
@@ -6330,13 +6330,13 @@ function igOneRepaint(i){
   const r=document.querySelector(`#ig-dock .igd-one[data-ig-one="${i}"]`), m=intel.history[i];
   if(!r||!m||typeof igOneHtml!=='function'){ renderIntelDock(); return; }
   const html=igOneHtml(m,i); if(!html){ renderIntelDock(); return; }
-  r.outerHTML=html; try{ igMorePlace(); }catch(_){ }
+  r.outerHTML=html; try{ igMorePlace(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igOneRepaint', _); }
 }
 function igMrRepaint(i){
   const g=document.querySelector(`#ig-dock [data-ig-mr-turn="${i}"]`), m=intel.history[i];
   if(!g||!m||!m.mapRead||typeof igMapReadHtml!=='function'){ renderIntelDock(); return; }
   g.outerHTML=igMapReadHtml(m,i,{ part:'chips' });
-  try{ igMorePlace(); }catch(_){ }
+  try{ igMorePlace(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igMrRepaint', _); }
 }
 /* THE TURNS ARE MOVED, NOT REBUILT (jamboTurnsTake: one conversation, taken off the other hosts), so a node
    inside them outlives the render that bound a listener to it — bind twice and one press toggles twice, which
@@ -6346,12 +6346,12 @@ document.addEventListener('click',e=>{ if(typeof intel==='undefined'||!e.target|
   const dock=document.getElementById('ig-dock'); if(!dock) return;
   const c=e.target.closest('#ig-dock [data-ig-mr]');
   if(c){ e.stopPropagation(); const k=c.getAttribute('data-ig-mr'); intel.mrOpen=intel.mrOpen===k?null:k; igMrRepaint(Number(String(k).split(':')[0]));
-    const fresh=document.querySelector(`#ig-dock [data-ig-mr="${k}"]`); if(fresh&&intel.mrOpen) try{ fresh.focus({ preventScroll:true, focusVisible:false }); }catch(_){} return; }
+    const fresh=document.querySelector(`#ig-dock [data-ig-mr="${k}"]`); if(fresh&&intel.mrOpen) try{ fresh.focus({ preventScroll:true, focusVisible:false }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:load (6)', _);} return; }
   const st=e.target.closest('#ig-dock [data-ig-mrset]');
   if(st){ e.stopPropagation(); const v=String(st.getAttribute('data-ig-mrset')||''), a=v.indexOf(':'), z=v.indexOf(':',a+1);
     if(igMapReadSet(Number(v.slice(0,a)), v.slice(a+1,z), v.slice(z+1))){ renderIntelDock(); updateIntelNote(); } else { intel.mrOpen=null; renderIntelDock(); } return; }
   const tc=e.target.closest('#ig-dock [data-ig-mrteach]');
-  if(tc){ e.stopPropagation(); igMapReadTeach(Number(tc.getAttribute('data-ig-mrteach'))); } });
+  if(tc){ e.stopPropagation(); Promise.resolve(igMapReadTeach(Number(tc.getAttribute('data-ig-mrteach')))).catch(err => globalThis.hatiQuiet?.('views/intelligence:load (7)', err)); } });
 /* ONE ROW: the ⋯ sits on a node the turns repaint in place (JB_TURN_HOSTS, jamboTurnsTake), so its press is
    DELEGATED on document at load — a listener bound inside renderIntelDock dies with its node. */
 document.addEventListener('click',e=>{ if(typeof intel==='undefined'||!e.target||!e.target.closest) return;
@@ -6372,14 +6372,14 @@ document.addEventListener('scroll',e=>{ const t=e.target;
   /* a scroll with no menu open costs one query and stops here */
   const dk=document.getElementById('ig-dock');
   if(!dk||!dk.querySelector('.hb-rd-menu,.igd-more-menu.is-open')) return;
-  try{ igMorePlace(); }catch(_){ } },true);
+  try{ igMorePlace(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:load (8)', _); } },true);
 /* ONE ROW's ⋯: a press outside it, or Esc, closes it */
 document.addEventListener('click',e=>{ if(!intel||!intel.moreOpen) return; if(e.target&&e.target.closest&&e.target.closest('.igd-more-wrap')) return;
   const i=Number(intel.moreOpen); intel.moreOpen=null; if(typeof igOneRepaint==='function') igOneRepaint(i); else renderIntelDock(); },true);
 document.addEventListener('keydown',e=>{ if(e.key!=='Escape'||!intel||!intel.moreOpen) return; e.stopPropagation(); const k=intel.moreOpen; intel.moreOpen=null; igOneRepaint(Number(k));
-  const b=document.querySelector(`[data-ig-more="${k}"]`); if(b) try{ b.focus({ preventScroll:true }); }catch(_){} },true);
+  const b=document.querySelector(`[data-ig-more="${k}"]`); if(b) try{ b.focus({ preventScroll:true }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:load (9)', _);} },true);
 document.addEventListener('keydown',e=>{ if(e.key!=='Escape'||!intel||!intel.mrOpen) return; e.stopPropagation(); const k=intel.mrOpen; intel.mrOpen=null; igMrRepaint(Number(String(k).split(':')[0]));
-  const b=document.querySelector(`[data-ig-mr="${k}"]`); if(b) try{ b.focus({ preventScroll:true }); }catch(_){} },true);
+  const b=document.querySelector(`[data-ig-mr="${k}"]`); if(b) try{ b.focus({ preventScroll:true }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:load (10)', _);} },true);
 document.addEventListener('change',e=>{ const s=e.target; if(!s||s.id!=='ig-group') return; intel.groupBy=s.value; intel.groups=null; igGroupShows(s.value); rebuildIntelGraph(); });
 function igPaintGroupSelect(){
   const sel=document.getElementById('ig-group'); if(!sel) return;
@@ -6422,7 +6422,7 @@ function igKeptKey(cs, groupBy, groups, lenses){
    the map by), else a fresh build. Never for a writer that changes the lenses first (igLegendPickIds builds its own). */
 function igDrawnModel(){
   try{ if(IG&&IG._model&&igMapUp()&&IG.svg===document.getElementById('ig-svg')
-    &&_igKept.key===igKeptKey(window.state&&state.contracts, intel.groupBy, intel.groups, intel.lenses)) return IG._model; }catch(_){}
+    &&_igKept.key===igKeptKey(window.state&&state.contracts, intel.groupBy, intel.groups, intel.lenses)) return IG._model; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igDrawnModel', _);}
   return buildGraphModel();
 }
 function igWake(){ _igWokeAt=Date.now(); if(IG){ IG._furn=null; }
@@ -6444,7 +6444,7 @@ function rebuildIntelGraph(){
     IG._settle=going?prev._settle:0; IG._kept=going?!!prev._kept:true;
   } else IG._settle=IG_SETTLE_ROUNDS;
   _igKept={ key, nodes:IG.nodes };
-  if(_igSizeWatch){ try{ _igSizeWatch.disconnect(); }catch(_){} _igSizeWatch=null; }
+  if(_igSizeWatch){ try{ _igSizeWatch.disconnect(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:rebuildIntelGraph', _);} _igSizeWatch=null; }
   if(IG.svg&&typeof ResizeObserver==='function'){ const G=IG; _igSizeWatch=new ResizeObserver(()=>{ G._sizeDirty=true; igWake(); }); _igSizeWatch.observe(IG.svg); }
   IG._sizeDirty=true;
   if(!IG._kept) igFitView();
@@ -6592,7 +6592,7 @@ function igCliffPinsDraw(G, pj, ctx, txt, a4){
     said.push(box); txt(t, q[0]+6, top+3, red, .95*a4, 10, 600, 'left');
     (G.reserve||(G.reserve=[])).push(box); });
 }
-function igDayShort(iso){ try{ return new Date(iso+'T00:00:00').toLocaleDateString((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short' }); }catch(_){ return iso; } }
+function igDayShort(iso){ try{ return new Date(iso+'T00:00:00').toLocaleDateString((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short' }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igDayShort', _); return iso; } }
 function igCliffCardClose(){ const el=document.getElementById('ig-cliff-card'); if(el) el.remove(); intel.cliffCard=null; }
 function igCliffCardOpen(hit, x, y){
   const s=hit.s, G=IG; if(!G||!G.tl) return;
@@ -6662,7 +6662,7 @@ function igWhatIfLinksHtml(){
 document.addEventListener('click',e=>{ const b=e.target&&e.target.closest&&e.target.closest('[data-ig-whatif]'); if(!b) return;
   const L=intel.lenses.find(l=>l.kind==='whatif'); if(!L) return;
   if(b.getAttribute('data-ig-whatif')==='list'){ if(typeof regShowOnly==='function') regShowOnly(L.ids.filter(id=>getContract(id)), L.label); return; }
-  intelAsk(i18t('int_whatif_ask_q',{ x:L.party||'' })); });
+  Promise.resolve(intelAsk(i18t('int_whatif_ask_q',{ x:L.party||'' }))).catch(err => globalThis.hatiQuiet?.('views/intelligence:load (11)', err)); });
 /* THE HEAD LINE'S OWN DOORS FOR WHAT CAME IN BY ANOTHER WAY (8 Nov 2026):
    a cut made from a Board figure has its way back to the Board; a briefing
    says its stop with ‹ › Stop and Pin; a what-if says the value at stake with
@@ -6732,7 +6732,7 @@ const IG_PIC_HEAD=58, IG_PIC_FOOT=28, IG_PIC_SCALE=2;
 const IG_PIC_STYLE=['fill','fill-opacity','stroke','stroke-width','stroke-opacity','stroke-dasharray','opacity','font-family','font-size','font-weight','letter-spacing','text-transform','text-anchor','dominant-baseline','paint-order','visibility','display'];
 function igPictureSvg(svg){
   const clone=svg.cloneNode(true), src=svg.querySelectorAll('*'), dst=clone.querySelectorAll('*');
-  for(let i=0;i<src.length;i++){ let cs=null; try{ cs=getComputedStyle(src[i]); }catch(_){ cs=null; } if(!cs) continue;
+  for(let i=0;i<src.length;i++){ let cs=null; try{ cs=getComputedStyle(src[i]); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPictureSvg', _); cs=null; } if(!cs) continue;
     dst[i].setAttribute('style',IG_PIC_STYLE.map(k=>k+':'+cs.getPropertyValue(k)).join(';')); }
   const r=svg.getBoundingClientRect();
   clone.setAttribute('xmlns','http://www.w3.org/2000/svg'); clone.setAttribute('width',String(Math.round(r.width))); clone.setAttribute('height',String(Math.round(r.height)));
@@ -6751,7 +6751,7 @@ async function igPictureBlob(){
   const r=wrap.getBoundingClientRect(), W=Math.round(r.width), H=Math.round(r.height), S=IG_PIC_SCALE;
   const out=document.createElement('canvas'); out.width=W*S; out.height=(H+IG_PIC_HEAD+IG_PIC_FOOT)*S;
   const ctx=out.getContext('2d'); ctx.scale(S,S);
-  let bg='#04191a'; try{ const b=getComputedStyle(wrap).backgroundColor; if(b&&!/rgba\(0, 0, 0, 0\)|transparent/.test(b)) bg=b; }catch(_){ }
+  let bg='#04191a'; try{ const b=getComputedStyle(wrap).backgroundColor; if(b&&!/rgba\(0, 0, 0, 0\)|transparent/.test(b)) bg=b; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPictureBlob', _); }
   ctx.fillStyle=bg; ctx.fillRect(0,0,W,H+IG_PIC_HEAD+IG_PIC_FOOT);
   const ink=igbTone().ink, mute=igbTone().mute, h=igPictureHead();
   ctx.fillStyle=ink; ctx.font='600 16px Geist, system-ui, sans-serif'; ctx.fillText(h.title,16,24);
@@ -6767,7 +6767,7 @@ async function igPictureBlob(){
 }
 async function igPictureCopy(){
   const blob=await igPictureBlob(); if(!blob) throw new Error(i18t('int_pic_none'));
-  try{ if(navigator.clipboard&&typeof ClipboardItem==='function'){ await navigator.clipboard.write([new ClipboardItem({ 'image/png':blob })]); return { copied:true, blob }; } }catch(_){ }
+  try{ if(navigator.clipboard&&typeof ClipboardItem==='function'){ await navigator.clipboard.write([new ClipboardItem({ 'image/png':blob })]); return { copied:true, blob }; } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPictureCopy', _); }
   const name='hati-explorer-'+IGB_VIEWS[igbCam().view]+'-'+todayISO()+'.png', a=document.createElement('a');
   a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   return { copied:false, name, blob };
@@ -6782,7 +6782,7 @@ async function igPicturePress(){
   catch(err){ if(typeof toast==='function') toast((err&&err.message)||String(err),'err'); }
   finally{ intel._picBusy=false; }
 }
-document.addEventListener('click',e=>{ const b=e.target&&e.target.closest&&e.target.closest('#ig-dock [data-ig-pic]'); if(!b) return; igPicturePress(); });
+document.addEventListener('click',e=>{ const b=e.target&&e.target.closest&&e.target.closest('#ig-dock [data-ig-pic]'); if(!b) return; Promise.resolve(igPicturePress()).catch(err => globalThis.hatiQuiet?.('views/intelligence:load (12)', err)); });
 /* ---- FINDINGS ON THE MAP (Explorer stage 4, 18 Oct 2026) ----
    "Pin this finding" keeps the view on screen — its recipe, the parts it is
    counted in (each with its contracts), Jambo's sentence and a note — on
@@ -6799,10 +6799,10 @@ async function igFindingsLoad(){
   if(_igFdAsking||!(typeof API_MODE==='function'&&API_MODE())) return;
   _igFdAsking=true;
   try{ const r=await api('findings'); _igFd={ findings:Array.isArray(r&&r.findings)?r.findings:[], sends:Array.isArray(r&&r.sends)?r.sends:[] };
-    if(typeof updateAlertBadge==='function') try{ updateAlertBadge(); }catch(_){ }
-    if(typeof state!=='undefined'&&state.panelOpen&&typeof renderContextPanel==='function') try{ renderContextPanel(); }catch(_){ }
-    if(igFindingsShows()) renderIntelDock(); else if(typeof window.pdTabCountPaint==='function') try{ pdTabCountPaint('findings'); }catch(_){ }
-  }catch(_){ /* the list stays as it was; nothing is claimed */ }
+    if(typeof updateAlertBadge==='function') try{ updateAlertBadge(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igFindingsLoad (1)', _); }
+    if(typeof state!=='undefined'&&state.panelOpen&&typeof renderContextPanel==='function') try{ renderContextPanel(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igFindingsLoad (2)', _); }
+    if(igFindingsShows()) renderIntelDock(); else if(typeof window.pdTabCountPaint==='function') try{ pdTabCountPaint('findings'); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igFindingsLoad (3)', _); }
+  }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igFindingsLoad (4)', _); /* the list stays as it was; nothing is claimed */ }
   finally{ _igFdAsking=false; }
 }
 const igFindings=()=>(_igFd&&_igFd.findings)||[];
@@ -6815,9 +6815,9 @@ function igFindingsOwed(){
     answered:S.filter(s=>String(s.from.id)===me&&s.status==='answered'&&!s.answerSeenAt) };
 }
 /* the tab stands on Explorer, beside Jambo, where the map is */
-function igFindingsTabOn(){ try{ return !!(typeof API_MODE==='function'&&API_MODE()&&state.view==='dashboard'&&typeof hbFace==='function'&&hbFace()==='explorer'&&!(window.pdOnPaper&&pdOnPaper())); }catch(_){ return false; } }
+function igFindingsTabOn(){ try{ return !!(typeof API_MODE==='function'&&API_MODE()&&state.view==='dashboard'&&typeof hbFace==='function'&&hbFace()==='explorer'&&!(window.pdOnPaper&&pdOnPaper())); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igFindingsTabOn', _); return false; } }
 /* the contract's Clauses tab is up on Home's panel (its links line is left off there) */
-function igOnClausesTab(){ try { return !!(window.pdShowsDesk && window.pdShowsDesk() && window.pdTab && window.pdTab() === 'doc'); } catch (_){ return false; } }
+function igOnClausesTab(){ try { return !!(window.pdShowsDesk && window.pdShowsDesk() && window.pdTab && window.pdTab() === 'doc'); } catch (_){ globalThis.hatiQuiet?.('views/intelligence:igOnClausesTab', _); return false; } }
 function igFindingsShows(){ return !!(intel.fdTab&&igFindingsTabOn()); }
 /* its count is the work owed, never the list's length */
 function igFindingsCount(){ const o=igFindingsOwed(), n=o.asked.length+o.sent.length+o.answered.length; return n?{ n, tone:o.asked.length?'amber':'brand' }:null; }
@@ -6828,13 +6828,13 @@ function igFindingsCount(){ const o=igFindingsOwed(), n=o.asked.length+o.sent.le
    exactly what typing its words does (intelAsk, the same reader, free); a row
    whose effect is already drawn reads "Showing" and presses nothing; a row
    only stands where its words are read. Press the tab again for Jambo. */
-function igGuideTabOn(){ try{ return !!(state.view==='dashboard'&&typeof hbFace==='function'&&hbFace()==='explorer'&&!(window.pdOnPaper&&pdOnPaper())); }catch(_){ return false; } }
+function igGuideTabOn(){ try{ return !!(state.view==='dashboard'&&typeof hbFace==='function'&&hbFace()==='explorer'&&!(window.pdOnPaper&&pdOnPaper())); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igGuideTabOn', _); return false; } }
 function igGuideShows(){ return !!(intel.gdTab&&igGuideTabOn()); }
 const IG_GD_OTHER=['int_gd_other_0','int_gd_other_1','int_gd_other_2','int_gd_other_3','int_gd_other_4'];
 function igGuideRows(){
   const vw=igbCam().view, G=IG||{}, mine=[], every=[];
   const money=(typeof canViewValues!=='function')||canViewValues();
-  const acts=q=>{ try{ const r=igRecipeParse(q); return (r&&r.acts)||[]; }catch(_){ return []; } };
+  const acts=q=>{ try{ const r=igRecipeParse(q); return (r&&r.acts)||[]; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:acts (1)', _); return []; } };
   const word=k=>i18t('int_sug_f_'+k), cap=s=>String(s||'').replace(/^./,c=>c.toUpperCase());
   const lensOn=f=>(intel.lenses||[]).some(l=>l.on&&f(l));
   /* a row: its title, the words it runs, whether they are read, whether their effect is drawn now */
@@ -6912,7 +6912,7 @@ function igGuideHtml(){
 /* the guide follows the view and the map: repainted in place, its scroll kept */
 function igGuideRepaint(){ const host=document.getElementById('ig-gd'); if(!host||!igGuideShows()) return; const top=host.scrollTop; host.innerHTML=igGuideHtml(); host.scrollTop=top; }
 document.addEventListener('click',e=>{ const t=e.target&&e.target.closest?e.target:null; if(!t||!t.closest('#ig-gd')) return;
-  const r=t.closest('[data-ig-gd]'); if(r){ if(!r.disabled) intelAsk(r.getAttribute('data-ig-gd'),{ guide:true }); return; }
+  const r=t.closest('[data-ig-gd]'); if(r){ if(!r.disabled) Promise.resolve(intelAsk(r.getAttribute('data-ig-gd'),{ guide:true })).catch(err => globalThis.hatiQuiet?.('views/intelligence:load (13)', err)); return; }
   const v=t.closest('[data-ig-gd-view-go]'); if(v){ igSetView(Number(v.getAttribute('data-ig-gd-view-go'))); igGuideRepaint(); } });
 /* every part of the view on screen, with its contracts — what a finding is counted in */
 function igPartsNow(){
@@ -6952,17 +6952,17 @@ function igFindingOpen(id){
   /* opening it is reading it: a finding sent without a question is done */
   const me=String(igMe().id||'');
   ((_igFd&&_igFd.sends)||[]).filter(s=>s.findingId===f.id&&String(s.to.id)===me&&!s.seenAt).forEach(s=>{ s.seenAt=new Date().toISOString(); if(!s.ask) s.status='seen';
-    api('findings/sends/'+encodeURIComponent(s.id),'PATCH',{ seen:true }).catch(()=>{}); });
+    api('findings/sends/'+encodeURIComponent(s.id),'PATCH',{ seen:true }).catch((err)=>{ globalThis.hatiQuiet?.('views/intelligence:igFindingOpen (1)', err);}); });
   ((_igFd&&_igFd.sends)||[]).filter(s=>s.findingId===f.id&&String(s.from.id)===me&&s.status==='answered'&&!s.answerSeenAt).forEach(s=>{ s.answerSeenAt=new Date().toISOString();
-    api('findings/sends/'+encodeURIComponent(s.id),'PATCH',{ seen:true }).catch(()=>{}); });
-  if(typeof updateAlertBadge==='function') try{ updateAlertBadge(); }catch(_){ }
+    api('findings/sends/'+encodeURIComponent(s.id),'PATCH',{ seen:true }).catch((err)=>{ globalThis.hatiQuiet?.('views/intelligence:igFindingOpen (2)', err);}); });
+  if(typeof updateAlertBadge==='function') try{ updateAlertBadge(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igFindingOpen (3)', _); }
   renderIntelDock(); return true;
 }
 /* "findings" asked by name: Explorer with its panel on the Findings tab (the bell row's own way in, igFindingGo, with no one finding) */
 function igFindingsShow(){
   if(typeof setView==='function') setView('dashboard');
   if(typeof hbSetFace==='function') hbSetFace('explorer');
-  intel.dockOpen=true; intel.fdTab=true; igFindingsLoad();
+  intel.dockOpen=true; intel.fdTab=true; Promise.resolve(igFindingsLoad()).catch(err => globalThis.hatiQuiet?.('views/intelligence:igFindingsShow', err));
   renderIntelDock(); return true;
 }
 /* A BELL ROW LANDS ON THE FINDING: Explorer, the panel open on Findings, the finding drawn and lit */
@@ -6973,11 +6973,11 @@ function igFindingGo(id){
   let n=0; const go=()=>{ if(window.IG&&IG.nodes&&igFinding(id)){ igFindingOpen(id); igSyncDockWidth();
       if(typeof landOn==='function') landOn(()=>document.querySelector(`#ig-fd [data-ig-fd="${CSS.escape(id)}"]`)); return; }
     if(++n<40) setTimeout(go,100); };
-  if(!igFinding(id)) igFindingsLoad(); go();
+  if(!igFinding(id)) Promise.resolve(igFindingsLoad()).catch(err => globalThis.hatiQuiet?.('views/intelligence:igFindingGo', err)); go();
 }
-function igFdDay(at){ const t=Date.parse(at||''); if(isNaN(t)) return ''; try{ return dateFmtOf((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short' }).format(new Date(t)); }catch(_){ return ''; } }
+function igFdDay(at){ const t=Date.parse(at||''); if(isNaN(t)) return ''; try{ return dateFmtOf((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short' }).format(new Date(t)); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igFdDay', _); return ''; } }
 function igFindingsHtml(){
-  if(!_igFd){ igFindingsLoad(); return `<p class="ig-fd-empty">${window.busyHtml?busyHtml(i18t('int_fd_loading')):igEsc(i18t('int_fd_loading'))}</p>`; }
+  if(!_igFd){ Promise.resolve(igFindingsLoad()).catch(err => globalThis.hatiQuiet?.('views/intelligence:igFindingsHtml', err)); return `<p class="ig-fd-empty">${window.busyHtml?busyHtml(i18t('int_fd_loading')):igEsc(i18t('int_fd_loading'))}</p>`; }
   const L=igFindings(), me=String(igMe().id||''), o=igFindingsOwed(), S=(_igFd&&_igFd.sends)||[];
   /* THE FIVE PARTS (owner, 15 Nov 2026, round 1): no findings is a headline, the three real steps a finding takes
      (ask the map · Pin this finding · colleagues open it here) and two questions to start with (intelAsk) */
@@ -7033,7 +7033,7 @@ function igPinFormHtml(i){
    press redraws the panel (and takes the pressed tab out of the page) */
 document.addEventListener('click',e=>{ const tab=e.target&&e.target.closest?e.target.closest('#ig-dock [data-pd-tab]'):null; if(!tab) return;
   const k=tab.getAttribute('data-pd-tab');
-  intel.fdTab=k==='findings'; if(intel.fdTab) igFindingsLoad();
+  intel.fdTab=k==='findings'; if(intel.fdTab) Promise.resolve(igFindingsLoad()).catch(err => globalThis.hatiQuiet?.('views/intelligence:load (14)', err));
   /* the Guide: pressed again, back to Jambo (PRESS IT AGAIN AND IT CLOSES) */
   intel.gdTab=k==='guide'?!intel.gdTab:false;
   /* Your day: pressed again, back to the Overview */
@@ -7042,7 +7042,7 @@ document.addEventListener('input',e=>{ const id=e.target&&e.target.id; if(id!=='
   const d=intel.fdPinDraft||(intel.fdPinDraft={ t:'', n:'' }); d[id==='ig-pin-t'?'t':'n']=String(e.target.value||''); });
 document.addEventListener('click',async e=>{
   const t=e.target&&e.target.closest?e.target:null; if(!t||!t.closest('#ig-dock')) return;
-  const pin=t.closest('[data-ig-pin-open]'); if(pin){ intel.fdPinning=Number(pin.getAttribute('data-ig-pin-open')); intel.fdPinDraft=null; renderIntelDock(); try{ document.getElementById('ig-pin-t')?.focus(); }catch(_){ } return; }
+  const pin=t.closest('[data-ig-pin-open]'); if(pin){ intel.fdPinning=Number(pin.getAttribute('data-ig-pin-open')); intel.fdPinDraft=null; renderIntelDock(); try{ document.getElementById('ig-pin-t')?.focus(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:load (15)', _); } return; }
   if(t.closest('[data-ig-pin-cancel]')){ intel.fdPinning=null; intel.fdPinDraft=null; renderIntelDock(); return; }
   const go=t.closest('[data-ig-pin-go]');
   if(go){ if(go.disabled) return; go.disabled=true;
@@ -7053,7 +7053,7 @@ document.addEventListener('click',async e=>{
   const op=t.closest('[data-ig-fd-open]'); if(op){ igFindingOpen(op.getAttribute('data-ig-fd-open')); return; }
   const ui=t.closest('[data-ig-fd-ui]');
   if(ui){ const [id,k]=ui.getAttribute('data-ig-fd-ui').split(':'); const U=intel.fdUi||(intel.fdUi={}); U[id]=U[id]===k?'':k; renderIntelDock();
-    try{ document.getElementById((U[id]==='send'?'ig-fd-to-':'ig-fd-rt-')+id)?.focus(); }catch(_){ } return; }
+    try{ document.getElementById((U[id]==='send'?'ig-fd-to-':'ig-fd-rt-')+id)?.focus(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:load (16)', _); } return; }
   const rp=t.closest('[data-ig-fd-reply]');
   if(rp){ const id=rp.getAttribute('data-ig-fd-reply'), text=String(document.getElementById('ig-fd-rt-'+id)?.value||'').trim();
     if(!text){ if(typeof toast==='function') toast(i18t('int_fd_reply_empty'),'warn'); return; }
@@ -7245,20 +7245,20 @@ const IG_BRIEF_RE=/^(?:please\s+)?(?:(?:give me|start|run|show me|open)\s+)?(?:m
 const IG_BRIEF_PIN_KEY='hati.v1.igBriefPin', IG_BRIEF_DAY_KEY='hati.v1.igBriefDay';
 const IG_BRIEF_STOPS=['needs','risk','duties','money','since','back'];
 const IG_BRIEF_ENDING_DAYS=90, IG_BRIEF_DUE_DAYS=30;
-function igBriefPinned(){ try{ return localStorage.getItem(IG_BRIEF_PIN_KEY)==='1'; }catch(_){ return false; } }
-function igBriefPinSet(on){ try{ if(on) localStorage.setItem(IG_BRIEF_PIN_KEY,'1'); else localStorage.removeItem(IG_BRIEF_PIN_KEY); }catch(_){}
+function igBriefPinned(){ try{ return localStorage.getItem(IG_BRIEF_PIN_KEY)==='1'; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBriefPinned', _); return false; } }
+function igBriefPinSet(on){ try{ if(on) localStorage.setItem(IG_BRIEF_PIN_KEY,'1'); else localStorage.removeItem(IG_BRIEF_PIN_KEY); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBriefPinSet', _);}
   if(typeof toast==='function') toast(i18t(on?'int_brief_pinned':'int_brief_unpinned'),'ok'); updateIntelNote(); }
 /* the book the briefing reads: every contract the map draws with nothing cut */
-function igBriefBook(){ try{ return (igDrawnModel().nodes||[]).filter(n=>n&&n.kind==='contract').map(n=>n.c||getContract(n.id)).filter(Boolean); }catch(_){ return []; } }
+function igBriefBook(){ try{ return (igDrawnModel().nodes||[]).filter(n=>n&&n.kind==='contract').map(n=>n.c||getContract(n.id)).filter(Boolean); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBriefBook', _); return []; } }
 function igBriefNeeds(book){
   const out={ n:0, late:0, oldest:null, ids:[] };
   if(typeof window.ndRead!=='function') return out;
-  let D=null; try{ D=ndRead(); }catch(_){ D=null; } if(!D) return out;
+  let D=null; try{ D=ndRead(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBriefNeeds (1)', _); D=null; } if(!D) return out;
   const on=new Set(book.map(c=>c.id)), ids=new Set();
   const cidOf=r=>r.it?(r.it.cid||(r.it.c&&r.it.c.id)):(r.y&&r.y.x&&r.y.x.c)?r.y.x.c.id:null;
   (D.jambo||[]).concat(D.you||[]).forEach(r=>{ const c=cidOf(r); if(c&&on.has(c)) ids.add(c); (r.bundle||[]).forEach(y=>{ const b=y&&y.x&&y.x.c&&y.x.c.id; if(b&&on.has(b)) ids.add(b); }); });
   /* the figure is the Board's own count (counterNeedsCount: the rows Needs you draws), never a second sum */
-  let n=0; try{ n=(typeof window.counterNeedsCount==='function')?(Number(counterNeedsCount())||0):0; }catch(_){ n=0; }
+  let n=0; try{ n=(typeof window.counterNeedsCount==='function')?(Number(counterNeedsCount())||0):0; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBriefNeeds (2)', _); n=0; }
   return { n, late:D.late||0, oldest:D.oldest, ids:[...ids] };
 }
 /* ---- YOUR DAY (owner picked "The SAP Way", 9 Nov 2026; replaces the six-stop walk) ----
@@ -7300,7 +7300,7 @@ function igDayData(){
 const IG_DAY_GO={ onmap:'int_day_go_map', map:'int_day_go_map' };
 function igDayHtml(){
   const T=igDayData(), pin=igBriefPinned(), now=new Date();
-  let day=''; try{ day=now.toLocaleDateString(typeof langLocale==='function'?langLocale():undefined,{ weekday:'long', day:'numeric', month:'long' }); }catch(_){ day=now.toDateString(); }
+  let day=''; try{ day=now.toLocaleDateString(typeof langLocale==='function'?langLocale():undefined,{ weekday:'long', day:'numeric', month:'long' }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igDayHtml (1)', _); day=now.toDateString(); }
   const at=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
   const tile=t=>{ const label=t.k==='duties'?i18t('int_day_duties',{ d:IG_BRIEF_DUE_DAYS }):i18t('int_day_'+t.k);
     const inner=`<span class="ig-day-n${t.tone?' is-'+t.tone:''}">${t.n}</span><span class="ig-day-l">${igEsc(label)}</span><span class="ig-day-s">${igEsc(t.sub||(t.n?'':i18t('int_day_none')))}</span>`;
@@ -7326,7 +7326,7 @@ function igDayHtml(){
     const today=[needs,risk,duties].filter(Boolean).map(t=>({ cls:'ig-day-b', mark:'', markText:String(t.n), tone:toneOf(t), t:word(t), s:t.sub||(t.n?'':i18t('int_day_none')), attr:may(t)?`data-ig-day="${t.k}"`:'' }));
     /* the first renewal's own notice words (the paper's, with its §), where its term is read */
     let quote=''; try{ const ids=renew&&renew.ids||[]; const first=ids.map(id=>getContract(id)).filter(Boolean).sort((a,b)=>String(graphDecisionOf(a).date||'').localeCompare(String(graphDecisionOf(b).date||'')))[0];
-      const q=first&&typeof window.hbRdnTermQuote==='function'?window.hbRdnTermQuote(first):null; if(q&&q.w) quote='\u201c'+q.w+'\u201d'+[q.sec,first.name||''].filter(Boolean).map(x=>' '+x).join(' \u00b7'); }catch(_){ quote=''; }
+      const q=first&&typeof window.hbRdnTermQuote==='function'?window.hbRdnTermQuote(first):null; if(q&&q.w) quote='\u201c'+q.w+'\u201d'+[q.sec,first.name||''].filter(Boolean).map(x=>' '+x).join(' \u00b7'); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igDayHtml (2)', _); quote=''; }
     const next=[renew&&{ cls:'ig-day-tl', mark:'', markText:'', tone:renew.n?'amber':'', t:renew.n?i18tn('int_day_ls_renew',renew.n,{ n:renew.n }):word(renew), s:(renew.n?i18t('int_day_in',{ d:IG_BRIEF_ENDING_DAYS, v:'' }):i18t('int_day_none'))+(quote?' \u00b7 '+quote:''), quote:!!quote, attr:may(renew)?`data-ig-day="renew"`:'' },
       since&&{ cls:'ig-day-tl', mark:'', markText:'', tone:since.n?'green':'', t:since.n?word(since):i18t('int_day_ls_nothing_new'), s:since.n?(since.sub||''):'', attr:may(since)?`data-ig-day="since"`:'' }].filter(Boolean);
     const pinRow={ mark:'target', tone:'green', t:i18t(pin?'int_brief_unpin':'int_brief_pin'), s:i18t('jov5_day_pin_say'), attr:`data-ig-day-pin aria-pressed="${pin}"` };
@@ -7353,8 +7353,8 @@ function igDayHtml(){
    browser, as before (igViewSave, the one writer). REVERSES the chips in the Board's head (15 and 18 Oct 2026). */
 let _igSvForm=false;
 function igSavedViewsHtml(){
-  let v=[]; try{ v=igViewsRead().slice().reverse(); }catch(_){ v=[]; }
-  const links=v.map(x=>{ let n=null; try{ n=igRecipeShown(x.recipe); }catch(_){ n=null; }
+  let v=[]; try{ v=igViewsRead().slice().reverse(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igSavedViewsHtml (1)', _); v=[]; }
+  const links=v.map(x=>{ let n=null; try{ n=igRecipeShown(x.recipe); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igSavedViewsHtml (2)', _); n=null; }
     return `<button type="button" class="ig-sv-a" data-ig-sv="${igEsc(x.name)}" title="${igEsc(i18t('hb_views_tip'))}"><span class="ig-sv-n">${igEsc(x.name)}</span>${n!=null?`<b>${n}</b>`:''}</button>`; }).join('');
   return `<div class="ig-sv" id="ig-sv"><div class="ig-sv-hd"><span class="ig-sv-l">${igEsc(i18t('int_saved_views'))}</span><button type="button" class="ig-sv-new" data-ig-sv-new>${igEsc(i18t('int_sv_new'))}</button></div>`
     +(links?`<div class="ig-sv-list">${links}</div>`:`<span class="ig-day-src">${igEsc(i18t('int_sv_none'))}</span>`)+`</div>`;
@@ -7365,13 +7365,13 @@ const IG_SV_NAME_MAX=60;
 function igSavedViewForm(on){
   _igSvForm=!!on;
   if(!_igSvForm){ if(document.getElementById('ig-sv-form')&&typeof closeModal==='function') closeModal(); return true; }
-  let nm=''; try{ nm=igViewName(); }catch(_){ nm=''; }
-  let n=null; try{ n=igRecipeShown(igRecipeNow()); }catch(_){ n=null; }
+  let nm=''; try{ nm=igViewName(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igSavedViewForm (1)', _); nm=''; }
+  let n=null; try{ n=igRecipeShown(igRecipeNow()); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igSavedViewForm (2)', _); n=null; }
   lgpOpen({ id:'ig-sv-form', title:i18t('int_sv_head'), sub:n!=null?i18t('int_sv_sub',{ n }):'',
     rows:[{ k:i18t('int_sv_name'), id:'ig-sv-name', value:nm, max:IG_SV_NAME_MAX }],
     html:`<p class="lgp-small">${igEsc(i18t('int_sv_mine'))}</p>`,
     primary:{ label:i18t('int_sv_save') }, onClose:()=>{ _igSvForm=false; } });
-  const i=document.getElementById('ig-sv-name'); if(i){ try{ i.select(); }catch(_){} }
+  const i=document.getElementById('ig-sv-name'); if(i){ try{ i.select(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igSavedViewForm (3)', _);} }
   return true;
 }
 /* the name typed is the name kept; an empty box keeps the view's own name; a namesake is replaced (igViewSave) */
@@ -7385,8 +7385,8 @@ function igSavedViewOpen(name){
   const v=igViewFind(name);
   if(!v){ if(typeof toast==='function') toast(i18t('hb_views_gone'),'warn'); igDayRepaint(); return false; }
   igRecipePush(); igRecipeSet(v.recipe);
-  try{ rebuildIntelGraph(); }catch(_){}
-  try{ updateIntelNote(); }catch(_){}
+  try{ rebuildIntelGraph(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igSavedViewOpen (1)', _);}
+  try{ updateIntelNote(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igSavedViewOpen (2)', _);}
   return true;
 }
 /* THE MAP'S OWN "Save view" IS THE SAME DOOR: it turns the panel to Your day with the name box open (where the panel
@@ -7419,14 +7419,14 @@ function igDayGo(k){
 /* "Brief me", the Guide's row, and the morning pin: the panel turns to Your day */
 function igBriefStart(){
   intel.tour=null; intel.walk=null; intel.fdTab=false; intel.gdTab=false; intel.dayTab=true;
-  try{ localStorage.setItem(IG_BRIEF_DAY_KEY,todayISO()); }catch(_){}
+  try{ localStorage.setItem(IG_BRIEF_DAY_KEY,todayISO()); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBriefStart', _);}
   renderIntelDock(); updateIntelNote(); return true;
 }
 function igBriefOffered(){ return !!(IG&&IG.nodes&&!igDayShows()&&!igPaperUp()&&!igBoardNow()&&state.view==='dashboard'&&typeof hbFace==='function'&&hbFace()==='explorer'); }
 /* pinned: the first time Explorer is drawn each day, it opens on Your day (free) */
 function igBriefAutoStart(){
   if(igDayShows()||!igBriefPinned()||!igBriefOffered()) return false;
-  let day=null; try{ day=localStorage.getItem(IG_BRIEF_DAY_KEY); }catch(_){ day=null; }
+  let day=null; try{ day=localStorage.getItem(IG_BRIEF_DAY_KEY); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igBriefAutoStart', _); day=null; }
   if(day===todayISO()) return false;
   return igBriefStart();
 }
@@ -7593,13 +7593,13 @@ const IG_SUG_GRID=[['folder','liability'],['folder','risk'],['kind','payterms']]
    the chip row under the panel draws none, so one suggestion is never offered twice */
 function igSugInRows(){
   try { return !!(typeof window.newLookOn==='function'&&window.newLookOn()&&typeof window.hbFace==='function'&&hbFace()==='explorer'
-    &&!intel.dayTab&&!intel.fdTab&&!intel.gdTab&&!(typeof window.pdTalkShows==='function'&&pdTalkShows())); } catch(_){ return false; }
+    &&!intel.dayTab&&!intel.fdTab&&!intel.gdTab&&!(typeof window.pdTalkShows==='function'&&pdTalkShows())); } catch(_){ globalThis.hatiQuiet?.('views/intelligence:igSugInRows', _); return false; }
 }
 function igSugOnMap(){ return !(state.view==='dashboard'&&typeof window.hbFace==='function')||hbFace()==='explorer'; }
 function igViewSuggestions(opts){
   const vw=igbCam().view, out=[], G=IG||{}, noMoney=!!(opts&&opts.noMoney);
   const money=(typeof canViewValues!=='function')||canViewValues();
-  const acts=q=>{ try{ const r=igRecipeParse(q); return (r&&r.acts)||[]; }catch(_){ return []; } };
+  const acts=q=>{ try{ const r=igRecipeParse(q); return (r&&r.acts)||[]; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:acts (2)', _); return []; } };
   const offer=(q,reads)=>{ if(out.length<2&&q&&reads(q)) out.push(q); };
   const word=k=>i18t('int_sug_f_'+k), cap=s=>String(s||'').replace(/^./,c=>c.toUpperCase());
   if(vw===0){
@@ -7640,7 +7640,7 @@ function igViewSuggestions(opts){
    (igViewSuggestions — the same words the chips carried, a row's press is the chip's, intelAsk) as rows with a line
    on what each does; the saved views (igSavedViewOpen) or the map's one Save door (igSaveViewDoor). The new look. */
 function igOverviewFive(shown, model){
-  let M=model||null; if(!M) try{ M=igDrawnModel(); }catch(_){ M=null; }
+  let M=model||null; if(!M) try{ M=igDrawnModel(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igOverviewFive (1)', _); M=null; }
   const cs=(typeof state!=='undefined'&&state&&Array.isArray(state.contracts))?state.contracts.filter(c=>c&&!c.archived):[];
   /* the parties and the overdue promises OF WHAT THE MAP DREW (P-40), never the whole book */
   const drawnIds=new Set(((M&&M.nodes)||[]).filter(n=>n.kind==='contract').map(n=>String(n.id||(n.c&&n.c.id)||'')));
@@ -7658,7 +7658,7 @@ function igOverviewFive(shown, model){
   /* AS DRAWN (P-40, owner 21 Nov 2026): each suggestion one line with its mark and a › that nudges; no line under it */
   /* AS DRAWN (P-40, 21 Nov 2026): the suggestions wear the ⌘ mark, "Explain this view" the spark, both soft green */
   const rows=sugs.map(s=>({ mark:s===tour?'mkSpark':'cmd', tone:'green', t:s, run:()=>intelAsk(s) }));
-  let v=[]; try{ v=igViewsRead().slice().reverse(); }catch(_){ v=[]; }
+  let v=[]; try{ v=igViewsRead().slice().reverse(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igOverviewFive (2)', _); v=[]; }
   const saved=v.length?v.slice(0,3).map(x=>({ mark:'star', t:x.name, run:()=>igSavedViewOpen(x.name) }))
     :[{ t:i18t('jov5_ig_sv_none_short'), link:{ label:i18t('jov5_ig_sv_save'), run:()=>igSaveViewDoor() } }];
   const fd=(typeof igFindingsTabOn==='function'&&igFindingsTabOn())?igFindingsCount():null;
@@ -7678,10 +7678,10 @@ function igOverviewFive(shown, model){
     +`<span class="igo-leg">${segs.map(g=>`<span><i style="background:${g.c}"></i>${igEsc(g.l)} · <b>${g.n}</b></span>`).join('')}<small>${igEsc([i18tn('jov5_ig_parties_n',parties,{ n:parties })].concat(late?[i18tn('jov5_ig_overdue_n',late,{ n:late })]:[]).join(' \u00b7 '))}</small></span></div>`:'';
   /* WHAT JAMBO SEES (P-40, the Legora reading, as drawn): one sentence on the drawn contract that ends first, with the
      paper's own words where its term is read (hbRdnTermQuote); only what the map DREW, nothing guessed */
-  const sees=(()=>{ const today=typeof todayISO==='function'?todayISO():''; const ex=c=>{ try{ return String((typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry)||'').slice(0,10); }catch(_){ return ''; } };
+  const sees=(()=>{ const today=typeof todayISO==='function'?todayISO():''; const ex=c=>{ try{ return String((typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry)||'').slice(0,10); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:ex', _); return ''; } };
     const f=drawnCs.filter(c=>{ const e=ex(c); return e&&e>=today; }).sort((a,b)=>ex(a).localeCompare(ex(b)))[0]; if(!f) return '';
     const q=typeof window.hbRdnTermQuote==='function'?window.hbRdnTermQuote(f):null;
-    let d=''; try{ d=new Date(ex(f)+'T00:00:00').toLocaleDateString(langLocale(),{ day:'numeric', month:'long', year:'numeric' }); }catch(_){ d=ex(f); }
+    let d=''; try{ d=new Date(ex(f)+'T00:00:00').toLocaleDateString(langLocale(),{ day:'numeric', month:'long', year:'numeric' }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igOverviewFive (3)', _); d=ex(f); }
     return q?`<p class="igo-sees">${igEsc(i18t('jov5_ig_sees_q',{ name:f.name||'' }))} <q>${igEsc(q.w)}</q>${q.sec?' '+igEsc(q.sec):''}.</p>`
       :`<p class="igo-sees">${igEsc(i18t('jov5_ig_sees',{ name:f.name||'', d }))}</p>`; })();
   return { title:i18t('jov5_ig_t2'), sub:i18t('jov5_ig_s2'),
@@ -7690,7 +7690,7 @@ function igOverviewFive(shown, model){
     src:'' };
 }
 function igOverviewHtml(){
-  let M=null, shown=0; try{ M=igDrawnModel(); shown=M.shown||0; }catch(_){ shown=0; }
+  let M=null, shown=0; try{ M=igDrawnModel(); shown=M.shown||0; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igOverviewHtml', _); shown=0; }
   if(typeof window.newLookOn==='function'&&window.newLookOn()&&typeof window.jamboOverviewHtml==='function') return `<div class="jl-words is-ov">${jamboOverviewHtml(igOverviewFive(shown, M),'ig')}</div>`;
   const facts=[{ k:i18t('jov_ig_map'), v:i18tn('jov_ig_map_v',shown,{ n:shown }) }];
   const fd=(typeof igFindingsTabOn==='function'&&igFindingsTabOn())?igFindingsCount():null;
@@ -7706,7 +7706,7 @@ function igSugRepaint(){
   if(window.pdChipsQuiet&&pdChipsQuiet()) return;
   /* where the view's questions are the Overview's own rows ("Try on the map"), the panel is drawn again so they follow the view (#762) */
   box.innerHTML=igSugInRows()?'':igViewSuggestions().map(igSugChipHtml).join('');
-  if(igSugInRows()){ try{ if(typeof renderIntelDock==='function') renderIntelDock(); }catch(_){ } return; }
+  if(igSugInRows()){ try{ if(typeof renderIntelDock==='function') renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igSugRepaint', _); } return; }
   box.querySelectorAll('[data-igsug]').forEach(b=>b.addEventListener('click',()=>intelAsk(b.getAttribute('data-igsug'))));
 }
 /* A FILTER ON THIS PAGE KEEPS THE READER'S PLACE; A TAB DOES NOT, and that is
@@ -8083,7 +8083,7 @@ function renderIntel(){
   setActiveNav(onHome?'dashboard':'intel');
   if(onHome) hbAfterMount();
   /* the briefing pinned as the morning view starts itself the first time each day (free) */
-  setTimeout(()=>{ if(intelRAF===myRAF) try{ igBriefAutoStart(); }catch(_){} },0);
+  setTimeout(()=>{ if(intelRAF===myRAF) try{ igBriefAutoStart(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntel', _);} },0);
 }
 
 /* ============================================================
@@ -8124,7 +8124,7 @@ const _igClauseName = s => {
      shape. clauseNameShown parses the number off first, which is the whole
      reason it exists. */
   try{ return window.clauseNameShown ? clauseNameShown(t)
-    : (window.clauseTitleCase ? clauseTitleCase(t) : t); }catch(_){ return t; }
+    : (window.clauseTitleCase ? clauseTitleCase(t) : t); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:_igClauseName', _); return t; }
 };
 function intelFrictionStats(filter){
   const f=filter||null;
@@ -8152,7 +8152,7 @@ function intelFrictionStats(filter){
   for(const c of list){
     if(!c||!c.negotiation||typeof window.negoAllChanges!=='function') continue;
     let all=[];
-    try{ all=negoAllChanges(c); }catch(_){ continue; }
+    try{ all=negoAllChanges(c); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:intelFrictionStats', _); continue; }
     if(!all.length) continue;
     /* The period filter reads ACTIVITY: a deal counts when any of its changes
        (or its opening) falls inside the window. */
@@ -8943,7 +8943,7 @@ function exposureData(){
   const money = (typeof canViewValues!=='function') || canViewValues();
   const rows = EXPOSURE_KINDS.map(kind=>{
     let hits=[];
-    try{ hits = live.filter(c=>{ try{ return !!kind.hit(c); }catch(_){ return false; } }); }catch(_){ hits=[]; }
+    try{ hits = live.filter(c=>{ try{ return !!kind.hit(c); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:exposureData (1)', _); return false; } }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:exposureData (2)', _); hits=[]; }
     const m = money ? _expMoney(hits) : { sum:null, left:0 };
     /* THE WORST ONE IS THE LARGEST BY VALUE, which is the only ordering this
        page can defend — there is no severity here to rank by, and inventing
@@ -9161,7 +9161,7 @@ function exposureHtml(){
   const P = exposureGridPick(G);
   const S = exposureCellData(G, P.k, P.g);
   const m = (G.money && _expPg.m==='v') ? 'v' : 'n';
-  const money = n => { if(n==null) return ''; try{ return (typeof fmtMoneyShort==='function')?fmtMoneyShort(n):Number(n).toLocaleString(jxLocale()); }catch(_){ return String(n); } };
+  const money = n => { if(n==null) return ''; try{ return (typeof fmtMoneyShort==='function')?fmtMoneyShort(n):Number(n).toLocaleString(jxLocale()); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:money', _); return String(n); } };
   /* In a square the currency is said once, in the column head. */
   const bare = n => money(n).replace(/^[^\d-]+/, '');
   const cur = (typeof jxCurrency==='function') ? jxCurrency() : '';
@@ -9605,7 +9605,7 @@ function obMonthLabel(key){
   if(!m) return String(key||'');
   const d=new Date(Number(m[1]), Number(m[2])-1, 1);
   try{ return d.toLocaleDateString(langLocale(),{month:'short',year:'numeric'}); }
-  catch(e){ return String(key); }
+  catch(e){ globalThis.hatiQuiet?.('views/intelligence:obMonthLabel', e); return String(key); }
 }
 const OB_OURS='var(--accent-solid,var(--color-accent))';
 const OB_THEIRS='var(--st-amber-dot,#f59e0b)';
@@ -10147,7 +10147,7 @@ function intelPayTermsHtml(){
      down. */
   const streamOf = r => {
     try{ return (FOLDERS[r.folder] && FOLDERS[r.folder].name) || i18t('pt_no_stream'); }
-    catch(e){ return i18t('pt_no_stream'); }
+    catch(e){ globalThis.hatiQuiet?.('views/intelligence:streamOf', e); return i18t('pt_no_stream'); }
   };
   const cell = (v, extra) => `<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${extra || ''}">${v}</span>`;
   const NUMCELL = 'font-family:var(--font-mono);font-size:var(--t-label);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap';
@@ -10237,7 +10237,7 @@ function igSyncDockWidth(){
   // the canvas flexes — re-measure and re-settle once the width transition lands
   setTimeout(()=>{ if(igMapUp()) rebuildIntelGraph(); },280);
   /* the ✦'s window, if nobody moved it, stands beside the panel's new width (aiFloatBeside, js/ai.js) */
-  if(typeof window.aiFloatBeside==='function'){ try{ aiFloatBeside(); }catch(_){} setTimeout(()=>{ try{ aiFloatBeside(); }catch(_){} },300); }
+  if(typeof window.aiFloatBeside==='function'){ try{ aiFloatBeside(); }catch(_){} setTimeout(()=>{ try{ aiFloatBeside(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igSyncDockWidth', _);} },300); }
 }
 function igMiniCard(id, extra){
   const c=getContract(id); if(!c) return '';
@@ -10322,7 +10322,7 @@ function igExportList(ids){
   try{ const blob=new Blob([igExportCsv(ids)],{ type:'text/csv;charset=utf-8' }), a=document.createElement('a');
     a.href=URL.createObjectURL(blob); a.download='explorer-'+((typeof todayISO==='function')?todayISO():'list')+'.csv';
     document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },0);
-  }catch(_){ if(typeof toast==='function') toast(i18t('int_export_failed'),'err'); }
+  }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igExportList', _); if(typeof toast==='function') toast(i18t('int_export_failed'),'err'); }
 }
 /* ⋯ — THE REST OF AN ANSWER'S CONTROLS (owner, 11 Nov 2026): one menu under the row. Its rows stay in the page
    while it is shut, so a press is all it takes; it opens UPWARD, because the row sits low in the panel and a menu
@@ -10468,7 +10468,7 @@ function igWalk(ids,at,opts){
   if(opts&&opts.tab&&typeof window.pdSetTab==='function') pdSetTab(opts.tab);
   /* a walk opened on the Deal tab shows their changes on the paper too */
   intel._redFor=(opts&&opts.tab==='deal')?L.slice():(intel.walk?intel._redFor:null);
-  igAnalyze(L[k]);
+  Promise.resolve(igAnalyze(L[k])).catch(err => globalThis.hatiQuiet?.('views/intelligence:igWalk', err));
 }
 function igWalkStep(d){
   const w=intel.walk; if(!w) return;
@@ -10505,7 +10505,7 @@ function igPrePaint(){
   const el=document.getElementById('igd-pre'), inp=document.getElementById('igd-input'); if(!el||!inp) return;
   /* on the Board's Jambo tab no free reader acts on the words (igBoardTalkFirst): the line never promises a move */
   if(igBoardTalkFirst()){ el.textContent=''; el.title=''; return; }
-  let t=''; try{ t=hbAskPreviewText(hbAskReadingOf(inp.value)); }catch(_){ t=''; }
+  let t=''; try{ t=hbAskPreviewText(hbAskReadingOf(inp.value)); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPrePaint (1)', _); t=''; }
   /* THE ONE READER'S OWN READING FIRST (19 Oct 2026), as intelAsk asks it:
      where it will go, free — or the contract a question is asked of, and
      what that question carries (its cost, before the press) */
@@ -10516,7 +10516,7 @@ function igPrePaint(){
     if(u&&u.kind==='ask'){ const c=getContract(u.cid); const P=c&&typeof igPaperCost==='function'?igPaperCost(c):null;
       if(c&&P) t=i18t('int_ask_contract_cost',{ ref:(window.contractRef?contractRef(c):c.id), n:Number(P.words||0).toLocaleString() }); }
     else if(u&&typeof window.caUnderstandSay==='function'){ const s=caUnderstandSay(u); if(s) t=[s,i18t('hb_pre_free')].filter(Boolean).join(' · '); }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPrePaint (2)', _);}
   el.textContent=t; el.title=t;
 }
 /* THE FOLDED PANEL IS A DOOR THAT LOOKS LIKE ONE (Young, 8 Oct 2026: "there
@@ -10547,7 +10547,7 @@ const _igJbSend = (a, l, o = {}) => (typeof jamboSendHtml === 'function') ? jamb
 function igDockFaceKey(){
   try{ if(!intel.dockOpen) return null;
     return [window.pdTab?pdTab():'', window.pdFaceNow?String(pdFaceNow()||''):'', window.pdTalkShows&&pdTalkShows()?'talk':'',
-      intel.fdTab?'fd':'', intel.gdTab?'gd':'', intel.dayTab?'day':'', intel.paper?String(intel.paper.id):''].join('|'); }catch(_){ return null; }
+      intel.fdTab?'fd':'', intel.gdTab?'gd':'', intel.dayTab?'day':'', intel.paper?String(intel.paper.id):''].join('|'); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igDockFaceKey', _); return null; }
 }
 let _igDockSwap=false;
 /* ONE PRESS, ONE PANEL (the glitch audit, 24 Oct 2026: opening a contract drew
@@ -10607,7 +10607,7 @@ function igDockWrite(dock, html, face){
       igDockWrite._kept=(igDockWrite._kept||0)+kept;
       return kept;
     }
-  }catch(_){ }
+  }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igDockWrite', _); }
   dock.innerHTML=html; return 0;
 }
 /* ONE PRESS, ONE ACT (14 Nov 2026, Jambo's panel holds still, step 1): the panel's frame binds its buttons on every
@@ -10627,7 +10627,7 @@ function igDockStamp(dock, html){
   _igDockSrc=own?String(html).replace(IG_DOCK_ACT_RE,''):null;
   if(typeof MutationObserver!=='function'){ _igDockSrc=null; return; }
   if(!_igDockWatch) _igDockWatch=new MutationObserver(()=>{ _igDockMoved=true; });
-  if(_igDockWatch._on!==dock){ try{ _igDockWatch.disconnect(); _igDockWatch.observe(dock,{ childList:true, subtree:true, attributes:true, characterData:true }); _igDockWatch._on=dock; }catch(_){ _igDockSrc=null; return; } }
+  if(_igDockWatch._on!==dock){ try{ _igDockWatch.disconnect(); _igDockWatch.observe(dock,{ childList:true, subtree:true, attributes:true, characterData:true }); _igDockWatch._on=dock; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igDockStamp', _); _igDockSrc=null; return; } }
   _igDockWatch.takeRecords(); _igDockMoved=false;
 }
 /* true when the panel standing is the one this build would write: nothing is written, the kept buttons re-numbered */
@@ -10742,7 +10742,7 @@ function renderIntelDock(){
   const say=talk||solo;
   if(say&&typeof window.jamboReadStamp==='function') jamboReadStamp();
   const _popped=!!(window.aiConvoInWindow?aiConvoInWindow():(window.aiPopped&&aiPopped()));
-  if(say&&_popped&&typeof window.renderAIFeed==='function') try{ renderAIFeed(!!intel.busy); }catch(_){ }
+  if(say&&_popped&&typeof window.renderAIFeed==='function') try{ renderAIFeed(!!intel.busy); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (4)', _); }
   const msgs=!say?'':_popped?`<p class="igd-popped">${igEsc(i18t('jb_in_window'))} <button type="button" class="ui-link" data-jb-popback>${igEsc(i18t('jb_bring_back'))}</button></p>`
     :!intel.history.length?'':`<div class="igd-turns" data-jb-turns>${intel.history.map((m,i,a)=>(typeof window.jamboTurnHtml==='function')?jamboTurnHtml(m,i,a,'ig'):igMsgHTML(m,i,a)).join('')}</div>`;
   const typing=intel.busy?`
@@ -10915,10 +10915,10 @@ function renderIntelDock(){
   if(igDockSame(dock,_html)){
     dock.classList.toggle('pd-face-up',!talk&&!!(window.pdFaceUp&&pdFaceUp()));
     dock.classList.toggle('is-talk',!!talk);
-    if(typeof window.deskBarPaint==='function') try{ deskBarPaint(); }catch(_){}
-    if(window.pdFillPaperMarks&&window.pdContract){ const pc=pdContract(); if(pc) try{ pdFillPaperMarks(pc); }catch(_){ } }
-    if(typeof window.shellCrumbHome==='function') try{ shellCrumbHome(); }catch(_){ }
-    try{ _igDockWatch.takeRecords(); _igDockMoved=false; }catch(_){ }
+    if(typeof window.deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (5)', _);}
+    if(window.pdFillPaperMarks&&window.pdContract){ const pc=pdContract(); if(pc) try{ pdFillPaperMarks(pc); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (6)', _); } }
+    if(typeof window.shellCrumbHome==='function') try{ shellCrumbHome(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (7)', _); }
+    try{ _igDockWatch.takeRecords(); _igDockMoved=false; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (8)', _); }
     return;
   }
   igDockWrite(dock,_html,[igDockFaceKey(),talk?1:0,solo?1:0,_sheet?1:0].join('#'));
@@ -10935,36 +10935,36 @@ function renderIntelDock(){
   dock.classList.toggle('pd-face-up',!talk&&!!(window.pdFaceUp&&pdFaceUp()));
   dock.classList.toggle('is-talk',!!talk);
   /* the bar's ‹ follows the trail (a face up is a step to go back from) */
-  if(typeof window.deskBarPaint==='function') try{ deskBarPaint(); }catch(_){}
+  if(typeof window.deskBarPaint==='function') try{ deskBarPaint(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (9)', _);}
   /* JAMBO, ALIVE (owner, 16 Oct 2026): he takes his seat on the chips row again */
   /* a contract number in an answer is a link to it (caRefLinkPaint) */
   if(typeof window.caRefLinkPaint==='function') caRefLinkPaint(feed);
   /* Jambo's sentence about the map points at its parts, its figures checked (stage 3) */
-  try{ igPointPaint(feed); }catch(_){ }
+  try{ igPointPaint(feed); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (10)', _); }
   /* THE DOCUMENT TAB IS THE CLAUSE LIST (10 Oct 2026): its host is drawn
      empty and filled by the Document tab's own painter. */
-  if(window.pdShowsDesk&&pdShowsDesk()&&window.pdTab&&pdTab()==='doc'&&typeof window.docThreadPaint==='function'){ const pc=pdContract(); if(pc) try{ docThreadPaint(pc); }catch(_){ } }
-  if(document.getElementById('pd-send-slot')&&typeof window.pdSendFacePaint==='function') try{ pdSendFacePaint(); }catch(_){ }
+  if(window.pdShowsDesk&&pdShowsDesk()&&window.pdTab&&pdTab()==='doc'&&typeof window.docThreadPaint==='function'){ const pc=pdContract(); if(pc) try{ docThreadPaint(pc); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (11)', _); } }
+  if(document.getElementById('pd-send-slot')&&typeof window.pdSendFacePaint==='function') try{ pdSendFacePaint(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (12)', _); }
   /* the Fill in face's parts, from their own painters (stage 2) */
-  if(document.getElementById('pd-fillface')&&typeof window.pdFillFacePaint==='function'){ const pc=pdContract(); if(pc) try{ pdFillFacePaint(pc); }catch(_){ } }
+  if(document.getElementById('pd-fillface')&&typeof window.pdFillFacePaint==='function'){ const pc=pdContract(); if(pc) try{ pdFillFacePaint(pc); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (13)', _); } }
   /* the Redlines face, wired by the Negotiate page's own wiring (stage 3) */
-  if(document.getElementById('pd-redface')&&typeof window.pdRedFacePaint==='function'){ const pc=pdContract(); if(pc) try{ pdRedFacePaint(pc,_redTop); }catch(_){ } }
+  if(document.getElementById('pd-redface')&&typeof window.pdRedFacePaint==='function'){ const pc=pdContract(); if(pc) try{ pdRedFacePaint(pc,_redTop); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (14)', _); } }
   /* the Before you sign face, filled by the Signing column's own painter (stage 5) */
-  if(document.getElementById('pd-amendface')&&typeof window.pdAmendFacePaint==='function') try{ pdAmendFacePaint(); }catch(_){ }
-  if(document.getElementById('pd-signface')&&typeof window.pdSignFacePaint==='function'){ const pc=pdContract(); if(pc) try{ pdSignFacePaint(pc); }catch(_){ } }
+  if(document.getElementById('pd-amendface')&&typeof window.pdAmendFacePaint==='function') try{ pdAmendFacePaint(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (15)', _); }
+  if(document.getElementById('pd-signface')&&typeof window.pdSignFacePaint==='function'){ const pc=pdContract(); if(pc) try{ pdSignFacePaint(pc); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (16)', _); } }
   /* the Overview tab's fill form, drawn by the room's own builder (owner, 11 Oct 2026) */
-  if(window.pdShowsDesk&&pdShowsDesk()&&window.pdTab&&pdTab()==='facts'&&typeof window.pdFillPaint==='function'){ const pc=pdContract(); if(pc) try{ pdFillPaint(pc); }catch(_){ } }
-  if(window.pdShowsDesk&&pdShowsDesk()&&window.pdTab&&pdTab()==='menu'&&typeof window.pdMenuWire==='function'){ const pc=pdContract(); if(pc) try{ pdMenuWire(pc); }catch(_){ } }
+  if(window.pdShowsDesk&&pdShowsDesk()&&window.pdTab&&pdTab()==='facts'&&typeof window.pdFillPaint==='function'){ const pc=pdContract(); if(pc) try{ pdFillPaint(pc); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (17)', _); } }
+  if(window.pdShowsDesk&&pdShowsDesk()&&window.pdTab&&pdTab()==='menu'&&typeof window.pdMenuWire==='function'){ const pc=pdContract(); if(pc) try{ pdMenuWire(pc); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (18)', _); } }
   /* "Next up" on the Overview, wired by the Menu's own wiring (owner, 20 Oct 2026) */
-  { const nx=dock.querySelector('.pd-nx'); if(nx&&typeof window.pdMenuWire==='function'){ const pc=pdContract(); if(pc) try{ pdMenuWire(pc, nx); }catch(_){ } } }
+  { const nx=dock.querySelector('.pd-nx'); if(nx&&typeof window.pdMenuWire==='function'){ const pc=pdContract(); if(pc) try{ pdMenuWire(pc, nx); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (19)', _); } } }
   /* the Still owed grid's boxes wear HaTi's own date and choice faces (the Legora way) */
-  { const og=dock.querySelector('#pd-og'); if(og&&typeof window.pdOgPaint==='function') try{ pdOgPaint(og); }catch(_){ } }
+  { const og=dock.querySelector('#pd-og'); if(og&&typeof window.pdOgPaint==='function') try{ pdOgPaint(og); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (20)', _); } }
   /* …and the paper's owed blanks wear amber while the grid asks them, not once it is put away */
-  if(window.pdFillPaperMarks&&window.pdContract){ const pc=pdContract(); if(pc) try{ pdFillPaperMarks(pc); }catch(_){ } }
+  if(window.pdFillPaperMarks&&window.pdContract){ const pc=pdContract(); if(pc) try{ pdFillPaperMarks(pc); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (21)', _); } }
   // charts in dock answers come back to life after every repaint
   if(typeof aiHydrateCharts==='function'){
     const blocks=intel.history.flatMap(m=>(m&&m.blocks)||[]);
-    if(blocks.length) aiHydrateCharts(blocks);
+    if(blocks.length) Promise.resolve(aiHydrateCharts(blocks)).catch(err => globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (22)', err));
   }
   // wiring
   igOnce(document.getElementById('igd-collapse'),'click','igd-collapse',()=>{ intel.dockOpen=false; renderIntelDock(); igSyncDockWidth(); });
@@ -10975,7 +10975,7 @@ function renderIntelDock(){
       /* the caret this write held is the fresher one while the reader's hand was in the box */
       if(_focus&&_sel&&_sel[0]!=null&&typeof window.jamboDraftSet==='function') jamboDraftSet(_keep,_sel);
       jamboDraftRestore(n,_focus);
-    } else if(n&&_keep){ n.value=_keep; if(_focus){ try{ n.focus(); if(_sel&&_sel[0]!=null) n.setSelectionRange(_sel[0],_sel[1],_sel[2]||'none'); }catch(_){ } } } }
+    } else if(n&&_keep){ n.value=_keep; if(_focus){ try{ n.focus(); if(_sel&&_sel[0]!=null) n.setSelectionRange(_sel[0],_sel[1],_sel[2]||'none'); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (23)', _); } } } }
   if(window.chatFieldWire) chatFieldWire(dock);
   /* A question asked while an answer is still coming leaves the box and waits
      its turn (intelAsk → jamboAskLater, 22 Oct 2026; was: it stayed in the box
@@ -10984,7 +10984,7 @@ function renderIntelDock(){
     if(!String(v||'').trim()) return;
     /* THE ONE PRESS THAT MAY EMPTY THE BOX: the words are used here, so the draft ends here and nowhere else */
     inp.value=''; if(typeof window.jamboDraftClear==='function') jamboDraftClear();
-    if(window.chatFieldGrow) chatFieldGrow(inp); intelAsk(v, { typed:true }); };
+    if(window.chatFieldGrow) chatFieldGrow(inp); Promise.resolve(intelAsk(v, { typed:true })).catch(err => globalThis.hatiQuiet?.('views/intelligence:go (1)', err)); };
   igOnce(document.getElementById('igd-go'),'click','igd-go',go);
   igOnce(document.getElementById('igd-input'),'keydown','igd-input',e=>{
     if(window.chatFieldSubmits ? chatFieldSubmits(e) : (e.key==='Enter'&&!e.shiftKey&&(e.preventDefault(),true))) go(); });
@@ -11027,7 +11027,7 @@ function renderIntelDock(){
     if(T&&typeof window.jamboTurnsTake==='function'){ jamboTurnsTake(T); if(typeof window.jamboTurnsAfter==='function') jamboTurnsAfter(T); }
   }
   /* the ⋯ menu is measured against the panel once it is painted, and flipped where it does not fit */
-  try{ igMorePlace(); }catch(_){ }
+  try{ igMorePlace(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (24)', _); }
   dock.querySelectorAll('[data-ig-mrnext]').forEach(b=>igOnce(b,'click','[data-ig-mrnext]',e=>{ e.stopPropagation();
     const [t,k]=String(b.getAttribute('data-ig-mrnext')||'').split(':').map(Number); const m=intel.history[t], R=m&&m.mapRead;
     if(!R||!igMapReadLive(t)) return; const x=igMapReadNext(R.top)[k]; if(!x) return;
@@ -11050,9 +11050,9 @@ function renderIntelDock(){
     if(c.nav&&typeof window.navChoicePress==='function'){ m.choices=null; navChoicePress(c); renderIntelDock(); return; }
     /* THE TWO READINGS (igChoicesTwoWays): Jambo's reading is carried out as it came, or the words go to his chat */
     if(c.graph){ m.choices=null; igRecipePush(); intelGraphApply(c.graph.q, c.graph.res, {}); rebuildIntelGraph(); renderIntelDock(); updateIntelNote(); return; }
-    if(c.chat){ m.choices=null; intel.busy=true; renderIntelDock(); Promise.resolve(intelChatAsk(c.chat)).catch(()=>{}).then(()=>{ intel.busy=false; renderIntelDock(); }); return; }
+    if(c.chat){ m.choices=null; intel.busy=true; renderIntelDock(); Promise.resolve(intelChatAsk(c.chat)).catch((err)=>{ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (25)', err);}).then(()=>{ intel.busy=false; renderIntelDock(); }).catch(err => globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (chain)', err)); return; }
     /* Ask again (never a dead end): the same words, asked through this box once more */
-    if(c.retry){ m.choices=null; intel.history.pop(); intelAsk(c.retry); return; }
+    if(c.retry){ m.choices=null; intel.history.pop(); Promise.resolve(intelAsk(c.retry)).catch(err => globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (26)', err)); return; }
     /* a choice on Home's board is that card's recipe, pressed through the board's one applier (work order Part 6) */
     if(Array.isArray(c.board)&&typeof window.hbChoicePress==='function'){ const out=hbChoicePress(c); if(out) intel.history.push(Object.assign({ role:'assistant', text:out.html }, out.undo?{ undo:out.undo }:{})); renderIntelDock(); return; }
     igRecipeRun({ acts:c.acts }); renderIntelDock(); updateIntelNote(); }));
@@ -11071,12 +11071,12 @@ function renderIntelDock(){
     const m=intel.history[Number(b.getAttribute('data-ig-board-go'))]; if(!m) return;
     const ids=igAnswerIds(m);
     if(typeof window.hbFace==='function'&&hbFace()!=='board'&&typeof window.hbSetFace==='function') hbSetFace('board');
-    if(typeof window.hbShowFound==='function') try{ hbShowFound(ids, m.listTitle||'', m.listChart||null); }catch(_){ } }));
-  dock.querySelectorAll('[data-ig-open]').forEach(b=>igOnce(b,'click','[data-ig-open]',e=>{ e.stopPropagation(); intel.walk=null; igAnalyze(b.getAttribute('data-ig-open')); }));
+    if(typeof window.hbShowFound==='function') try{ hbShowFound(ids, m.listTitle||'', m.listChart||null); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (27)', _); } }));
+  dock.querySelectorAll('[data-ig-open]').forEach(b=>igOnce(b,'click','[data-ig-open]',e=>{ e.stopPropagation(); intel.walk=null; Promise.resolve(igAnalyze(b.getAttribute('data-ig-open'))).catch(err => globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (28)', err)); }));
   dock.querySelectorAll('[data-ig-cite]').forEach(b=>igOnce(b,'click','[data-ig-cite]',e=>{
     if(e.target.closest&&e.target.closest('a,button:not([data-ig-cite]),input,textarea,select')) return;
     e.stopPropagation();
-    const [t,k]=String(b.getAttribute('data-ig-cite')||'').split(':').map(Number); igCiteGo(t,k); }));
+    const [t,k]=String(b.getAttribute('data-ig-cite')||'').split(':').map(Number); Promise.resolve(igCiteGo(t,k)).catch(err => globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (29)', err)); }));
   /* "See the list" — the register's ONE door onto a named set, carrying the
      chip that says what the list is and the way back. Never a second list
      drawn in the dock. */
@@ -11087,7 +11087,7 @@ function renderIntelDock(){
   // node-driven comparison: stage/unstage a contract, run or clear the tray
   dock.querySelectorAll('[data-ig-cmp]').forEach(b=>igOnce(b,'click','[data-ig-cmp]',e=>{ e.stopPropagation(); intelToggleCompare(b.getAttribute('data-ig-cmp')); }));
   igOnce(document.getElementById('igd-cmp-clear'),'click','igd-cmp-clear',()=>{ intel.compareSel=[]; igPaintIds(null); renderIntelDock(); });
-  dock.querySelectorAll('[data-ig-cmp-ask]').forEach(b=>igOnce(b,'click','[data-ig-cmp-ask]',e=>{ e.stopPropagation(); intelCompareWording(Number(b.getAttribute('data-ig-cmp-ask'))); }));
+  dock.querySelectorAll('[data-ig-cmp-ask]').forEach(b=>igOnce(b,'click','[data-ig-cmp-ask]',e=>{ e.stopPropagation(); Promise.resolve(intelCompareWording(Number(b.getAttribute('data-ig-cmp-ask')))).catch(err => globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (30)', err)); }));
   // clear the dock conversation (lenses are separate and survive on purpose)
   igOnce(document.getElementById('igd-history-clear'),'click','igd-history-clear',()=>{
     // cleared immediately — no confirm prompt (lenses are separate and survive)
@@ -11099,7 +11099,7 @@ function renderIntelDock(){
     if(typeof toast==='function') toast(i18t('int_conversation_deleted'));
   });
   /* the bar's way back to the Clauses tab, on the trip that began there (stage 5) */
-  if(typeof window.shellCrumbHome==='function') try{ shellCrumbHome(); }catch(_){ }
+  if(typeof window.shellCrumbHome==='function') try{ shellCrumbHome(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:renderIntelDock (31)', _); }
   /* what stands now is what a later ask is compared with (igDockSame) */
   igDockStamp(dock,_html);
 }
@@ -11298,8 +11298,8 @@ function igPaperChanges(c){
   /* The original: the first round's baseline, else the live one. */
   const base=String((rounds[0]&&rounds[0].baselineBody)||(n&&n.baselineBody)||'');
   let segs=[], front='';
-  try{ if(base&&typeof clauseSegment==='function') segs=clauseSegment(base)||[]; }catch(_){ segs=[]; }
-  try{ if(base&&typeof clauseFrontSplit==='function'&&typeof richToText==='function') front=richToText(clauseFrontSplit(base).front||''); }catch(_){ front=''; }
+  try{ if(base&&typeof clauseSegment==='function') segs=clauseSegment(base)||[]; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperChanges (1)', _); segs=[]; }
+  try{ if(base&&typeof clauseFrontSplit==='function'&&typeof richToText==='function') front=richToText(clauseFrontSplit(base).front||''); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperChanges (2)', _); front=''; }
   const isFront=id=>(typeof negoIsFrontId==='function')?negoIsFrontId(id):id==='front';
   const shown=s=>(typeof clauseNameShown==='function')?clauseNameShown(s):flat(s);
   const groups=new Map();
@@ -11423,7 +11423,7 @@ function igAsksOtherThan(q, id){
       const others=new Set((state.contracts||[]).filter(x=>x&&x.id!==c.id).flatMap(x=>words([x.name,x.counterparty].join(' '))).filter(w=>!mine.has(w)&&!['agreement','contract','services','supply','limited'].includes(w)));
       if(asked.some(w=>[...others].some(o=>hsEdit(w,o,w.length<8?1:2)<=(w.length<8?1:2)))) return true;
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igAsksOtherThan', _);}
   return false;
 }
 /* IS THE QUESTION ABOUT THE OPEN PAPER (stage 3b, 22 Oct 2026)? Only when it names nothing else AND says so —
@@ -11497,7 +11497,7 @@ async function igAnalyze(id){
   if(c._light&&!c._loaded&&typeof ensureFull==='function'){
     const was={ view:window.state&&state.view, face:igFaceNow() };
     intel.opening={ id:c.id }; igOpeningPaint(c.id);
-    try{ await ensureFull(c); }catch(_){ /* the light row stands */ }
+    try{ await ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igAnalyze', _); /* the light row stands */ }
     /* the reader chose again while it read: their newest choice stands */
     if(seq!==_igOpenSeq||(window.state&&state.view)!==was.view||igFaceNow()!==was.face){
       if(seq===_igOpenSeq) igOpeningClear();
@@ -11683,7 +11683,7 @@ function igPaperGoClause(clauseId){
      by the one lander, one way everywhere; it presses nothing and readies no
      button on the paper (focus:false) */
   if(typeof window.landOn==='function') landOn(el,{ block:'center', focus:false });
-  else try{ el.scrollIntoView({ block:'center' }); }catch(_){}
+  else try{ el.scrollIntoView({ block:'center' }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperGoClause', _);}
   return el;
 }
 /* ---- THE CLAUSES ON A PAPER THAT DRAWS NONE (Follow me on Home, round 6
@@ -11709,13 +11709,13 @@ function igPaperClauseMarks(c){
   if(!cv||!host||host.querySelector('[data-clause]')) return 0;
   if(typeof window.clauseSegment!=='function') return 0;
   const base=c.negotiation&&c.negotiation.baselineBody;
-  let list=[]; try{ list=base?clauseSegment(base).filter(k=>k&&k.clauseId):[]; }catch(_){ list=[]; }
+  let list=[]; try{ list=base?clauseSegment(base).filter(k=>k&&k.clauseId):[]; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperClauseMarks (1)', _); list=[]; }
   /* NEVER NEGOTIATED, OR NO LABELS ON THE RECORD (owner, 17 Nov 2026: "this part still does not work"): the
      paper's own headings, read by the ONE splitter off the paper as drawn, each given a mark of its own (its
      place and its words), so Follow me can walk to it and say where a reader is. Two screens read the same paper
      alike; where they do not, the heading's words find it (presenceLocalSpot). Marks on the page only. */
   if(!list.length){
-    try{ list=clauseSegment(cv.innerHTML).filter(k=>k&&(k.headingText||k.title)).map((k,i)=>Object.assign({},k,{clauseId:igPaperHeadMark(k,i)})); }catch(_){ list=[]; }
+    try{ list=clauseSegment(cv.innerHTML).filter(k=>k&&(k.headingText||k.title)).map((k,i)=>Object.assign({},k,{clauseId:igPaperHeadMark(k,i)})); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperClauseMarks (2)', _); list=[]; }
   }
   if(!list.length) return 0;
   const norm=t=>String(t||'').replace(/\s+/g,' ').trim().toLowerCase();
@@ -11757,7 +11757,7 @@ function igStripActsHtml(c){
   /* THE NEW LOOK'S REDLINES, AS DRAWN: "Send all · N not sent", no icon; with nothing drafted it stands grey and says why */
   let nlSend=null;
   if(may&&c.status!=='Declined'&&window.newLookOn&&newLookOn()&&window.pdFaceNow&&pdFaceNow()==='red'){
-    let n=0; try{ n=(c.negotiation&&typeof rlUnsentCount==='function')?rlUnsentCount(c,{}):0; }catch(_){ n=0; }
+    let n=0; try{ n=(c.negotiation&&typeof rlUnsentCount==='function')?rlUnsentCount(c,{}):0; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igStripActsHtml', _); n=0; }
     const w=n?i18tn('ig_send_all_n',n,{ n }):i18t('ig_send_all');
     nlSend=`<button type="button" id="ws-share" class="ui-btn ui-btn-sm ui-btn-primary" aria-label="${igEsc(w)}"${n?` data-ws-send-all title="${igEsc(i18t('pd_send_waiting_title'))}"`:` disabled title="${igEsc(i18t('ig_send_all_none'))}"`}><span class="ig-share-w">${igEsc(w)}</span></button>`;
   }
@@ -11804,19 +11804,19 @@ function igNegoRowsHtml(c){
 function igStripActsWire(c){
   const strip=document.getElementById('ig-strip'); if(!strip||!c) return;
   /* the line was drawn again: its page and size say where the signing copy stands */
-  if(strip.querySelector('[data-ig-sc]')){ try{ if(window.scApplyZoom) scApplyZoom(); if(window.scPaintPage) scPaintPage(); }catch(_){ } }
+  if(strip.querySelector('[data-ig-sc]')){ try{ if(window.scApplyZoom) scApplyZoom(); if(window.scPaintPage) scPaintPage(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igStripActsWire (1)', _); } }
   strip.querySelector('#ws-walk')?.addEventListener('click',()=>{ if(window.signWalkGo) signWalkGo(getContract(c.id)||c); });
   strip.querySelector('#ws-share')?.addEventListener('click',ev=>{ const k=getContract(c.id)||c;
     /* GREY WITH WHY, NEVER A DEAD PRESS (user testing, 3 Dec 2026): Share held for Jambo's read says so, Read now beside it */
     const go=()=>{ if(window.pdHasUnsent&&pdHasUnsent(k)&&window.pdSendWaiting){ pdSendWaiting(k); return; }
-      if(window.openShareModal) openShareModal(k); };
+      if(window.openShareModal) Promise.resolve(openShareModal(k)).catch(err => globalThis.hatiQuiet?.('views/intelligence:go (2)', err)); };
     /* a pass (a reason already given where Jambo cannot read) goes on to Share, never a second press (3 Dec 2026) */
     if(ev.currentTarget.hasAttribute('data-rg-held')){ if(window.readGateAsk) readGateAsk(k).then(ok=>{ if(ok) go(); }); return; }
     go(); });
   strip.querySelector('#ws-review')?.addEventListener('click',ev=>{ if(ev.currentTarget.disabled) return;
-    if(window.rlReviewDoor) rlReviewDoor(getContract(c.id)||c,()=>{ if(window.igPaintPaper) try{ igPaintPaper(); }catch(_){ } if(window.renderIntelDock) renderIntelDock(); }); });
+    if(window.rlReviewDoor) rlReviewDoor(getContract(c.id)||c,()=>{ if(window.igPaintPaper) try{ igPaintPaper(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igStripActsWire (2)', _); } if(window.renderIntelDock) renderIntelDock(); }); });
   strip.querySelector('#ig-actions')?.addEventListener('click',ev=>{ if(window.pdActsToggle) pdActsToggle(c.id,ev.currentTarget,{ short:true }); });
-  if(window.paintChatDoor) try{ paintChatDoor(); }catch(_){ }
+  if(window.paintChatDoor) try{ paintChatDoor(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igStripActsWire (3)', _); }
 }
 /* ---- ONE LINE (round 6 of the redesign; the owner picked "One line" by
    name, and "No" to the ⋯ coming back: its rows stay in Jambo's Menu tab) ----
@@ -11834,14 +11834,14 @@ function igLineRound(c){
 function igLineIdHtml(c,ref){
   const party=String(c.counterparty||'').trim();
   const n=igLineRound(c);
-  let pill=''; try{ pill=(typeof contractStatusTextHtml==='function')?contractStatusTextHtml(c,n?i18t('ig_line_round',{ n }):''):''; }catch(_){ pill=''; }
+  let pill=''; try{ pill=(typeof contractStatusTextHtml==='function')?contractStatusTextHtml(c,n?i18t('ig_line_round',{ n }):''):''; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLineIdHtml (1)', _); pill=''; }
   /* AMEND, AS DRAWN: "Executed · sealed 12 Sep · amendment 1, drafting" */
   try{ if(typeof window.pd2On==='function'&&pd2On()&&typeof window.pdAmendShows==='function'&&pdAmendShows()){
     const sd=String(c.signedAt||'').slice(0,10); const day=sd?new Date(sd+'T12:00:00').toLocaleDateString((typeof langLocale==='function')?langLocale():undefined,{ day:'numeric', month:'short' }):'';
     const n=(typeof window.pd2AmNo==='function')?pd2AmNo(c):1;
     /* AMEND L+S, AS DRAWN: two soft badges — "Executed" and "Amendment 1 · drafting" */
     pill=`<span class="ig-line-bdg is-green"><i aria-hidden="true"></i>${igEsc(i18t('ig_line_executed'))}</span><span class="ig-line-bdg is-amber"><i aria-hidden="true"></i>${igEsc(i18t('pd2_amls_badge',{ n }))}</span>`;
-  } }catch(_){ }
+  } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLineIdHtml (2)', _); }
   /* BEFORE YOU SIGN, AS DRAWN (the new look, round 5): while its face is up the line says where signing stands —
      "Ready to sign · Nandi signed 08:40" — off the one list (signBlockers) and the signatures on file */
   try{ if(typeof window.pd2On==='function'&&pd2On()&&typeof window.pdSignShows==='function'&&pdSignShows()&&c.status!=='Signed'){
@@ -11850,7 +11850,7 @@ function igLineIdHtml(c,ref){
     const when=th?new Date(th.at).toLocaleTimeString((typeof langLocale==='function')?langLocale():undefined,{ hour:'2-digit', minute:'2-digit' }):'';
     const said=[i18t(holds.length?'ig_line_sign_held':'ig_line_sign_ready'), th?i18t('ig_line_they_signed',{ who:String(party).split(/\s+/)[0], when }):''].filter(Boolean).join(' · ');
     pill=`<span class="ig-line-sg${holds.length?' is-held':''}"><i aria-hidden="true"></i>${igEsc(said)}</span>`;
-  } }catch(_){ }
+  } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLineIdHtml (3)', _); }
   const cn=c._codeName&&c._codeName.code?String(c._codeName.code):'';
   const mark=cn?`<span class="ig-line-cn" title="${igEsc(i18t('ig_line_cn_title',{ code:cn, ref }))}">${icon('lock','w-3 h-3')}${igEsc(cn)}</span>`:'';
   /* THE PARTY ONCE (owner, 21 Oct 2026): the bar above already names it, so
@@ -11860,7 +11860,7 @@ function igLineIdHtml(c,ref){
   /* THE REF ONCE (owner, 23 Oct 2026: "yes" to taking it off the line — the bar above carries it) */
   /* THE FAMILY ON THE LINE (Dossier L+S, the owner's "Build", 22 Nov 2026): "Amends MK-B1 ›" on an amendment, "Amendment No. 1 ·
      drafting ›" or "Amended by Amendment No. 1 ›" on its agreement — the one reading (famStateOf), a door to that paper */
-  let fam=''; try{ fam=(typeof window!=='undefined'&&typeof window.newLookOn==='function'&&newLookOn()&&typeof window.famTagHtml==='function')?famTagHtml(c):''; }catch(_){ fam=''; }
+  let fam=''; try{ fam=(typeof window!=='undefined'&&typeof window.newLookOn==='function'&&newLookOn()&&typeof window.famTagHtml==='function')?famTagHtml(c):''; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igLineIdHtml (4)', _); fam=''; }
   return `<span class="ig-strip-ref ig-line-id" title="${igEsc([ref,c.name,party].filter(Boolean).join(' · '))}"><span class="ig-line-t">${igEsc(kind)}</span></span>${fam}${mark}${pill?`<span class="ig-line-st">${pill}</span>`:''}`;
 }
 /* the line over Home's paper, drawn again in place (a face that changes what it says — Amend, Before you sign — asks it) */
@@ -11967,7 +11967,7 @@ function igWallStage(c){ return (typeof contractExpired==='function'&&contractEx
 /* who needs this reader — needsYouOf over the book once per paint, never per keystroke */
 function igWallNeedSet(){
   const s=new Set(); if(typeof needsYouOf!=='function') return s;
-  (state.contracts||[]).forEach(c=>{ try{ if(c&&!c.archived&&needsYouOf(c).length) s.add(String(c.id)); }catch(_){ /* a missing source adds nothing */ } });
+  (state.contracts||[]).forEach(c=>{ try{ if(c&&!c.archived&&needsYouOf(c).length) s.add(String(c.id)); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igWallNeedSet', _); /* a missing source adds nothing */ } });
   return s;
 }
 function igWallNeed(){ return _igWallNeed||(_igWallNeed=igWallNeedSet()); }
@@ -12008,7 +12008,7 @@ function igWallValue(c){
   if(c&&c._codeNamed){ const f=(typeof FOLDERS==='object'&&FOLDERS&&FOLDERS[c.folder])||null; return f&&f.name?f.name:''; }
   if(typeof canViewValues==='function'&&!canViewValues()) return '';
   const money=(typeof isMonetary==='function')?isMonetary(c):true;
-  let cv=c; try{ if(c&&typeof effectiveValueView==='function') cv=effectiveValueView(c)||c; }catch(_){ cv=c; }
+  let cv=c; try{ if(c&&typeof effectiveValueView==='function') cv=effectiveValueView(c)||c; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igWallValue', _); cv=c; }
   if(!money||!Number(cv&&cv.value)) return '\u2014';
   return (typeof fmtMoneyShortOf==='function')?fmtMoneyShortOf(cv):String(cv.value);
 }
@@ -12035,7 +12035,7 @@ function igWallCardHtml(c,need){
   if(window.newLookOn&&newLookOn()){
     void val;
     const tone=st==='expired'?'ruby':(typeof window.regStageTone==='function'?regStageTone(c).tone:'gray');
-    let end=''; try{ end=String((typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry)||'').slice(0,10); }catch(_){ end=String(c.expiry||'').slice(0,10); }
+    let end=''; try{ end=String((typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry)||'').slice(0,10); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igWallCardHtml', _); end=String(c.expiry||'').slice(0,10); }
     const endW=end?(typeof regDotDate==='function'?regDotDate(end):end):'';
     return `<button type="button" role="listitem" class="igw-card is-nl is-stripe${opening?' is-opening':''}${c._codeNamed?' is-coded':''}${chosen?' is-chosen':''}" data-ig-pick="${igEsc(c.id)}" aria-label="${igEsc(label)}"${chosen?' aria-current="true"':''}${opening?' aria-busy="true"':''}>
     ${igWallSheetHtml(c,opening)}${priv?`<span class="igw-lock igw2-lock" title="${igEsc(i18t('igw_private_title',{ s:fname }))}">${typeof icon==='function'?icon('lock','w-3 h-3'):''}${igEsc(fname)}</span>`:''}
@@ -12095,7 +12095,7 @@ let _igWallMore=0, _igWallKey=null;
 /* the narrowing the wall was last drawn for: a new one starts at twelve again */
 function igWallKeyOf(){
   const R=(window.state&&state.reg)||{};
-  try{ return JSON.stringify([R.query,R.stage,R.type,R.category,R.signed,R.payterms,R.docs,R.view,R.only,R.sort,R.dir]); }catch(_){ return ''; }
+  try{ return JSON.stringify([R.query,R.stage,R.type,R.category,R.signed,R.payterms,R.docs,R.view,R.only,R.sort,R.dir]); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igWallKeyOf', _); return ''; }
 }
 /* the papers drawn, in order, until twelve of the unit (twenty-four after one
    Show more…) are in: { shown, k: the unit drawn, n: the unit in the list } */
@@ -12132,7 +12132,7 @@ function igWallAppend(){
   const footHtml=(S.n>IG_WALL_STEP||S.shown.length<L.rows.length)&&typeof lhFootHtml==='function'?lhFootHtml('wall',S.k,S.n,IG_WALL_STEP,{ cls:'igw-foot' }):'';
   if(footEl&&typeof lhFootPut==='function') lhFootPut(footEl,footHtml);
   _igWallScrollAsked=false;
-  if(typeof placeSave==='function') try{ placeSave(); }catch(_){ }
+  if(typeof placeSave==='function') try{ placeSave(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igWallAppend', _); }
   return true;
 }
 /* ---- THE NEXT PAPERS FOLLOW AS YOU SCROLL (round 13 as drawn, pass 4: "In
@@ -12255,19 +12255,19 @@ function igWallChoose(id){
   _igChosen=String(c.id);
   if(!intel.dockOpen){ intel.dockOpen=true; igSyncDockWidth(); }
   igWallChosenPaint(); renderIntelDock();
-  if(typeof window.placeSave==='function') try{ placeSave(); }catch(_){ }
+  if(typeof window.placeSave==='function') try{ placeSave(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igWallChoose', _); }
   return true;
 }
 function igWallLetGo(){
   if(!_igChosen) return false;
   _igChosen=null; igWallChosenPaint(); renderIntelDock();
-  if(typeof window.placeSave==='function') try{ placeSave(); }catch(_){ }
+  if(typeof window.placeSave==='function') try{ placeSave(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igWallLetGo', _); }
   return true;
 }
 function igWallOpen(id){
   const c=(typeof getContract==='function')?getContract(id):null; if(!c) return false;
   _igChosen=null;
-  igAnalyze(c.id);
+  Promise.resolve(igAnalyze(c.id)).catch(err => globalThis.hatiQuiet?.('views/intelligence:igWallOpen', err));
   return true;
 }
 /* the press on a paper: the chosen one opens, any other is chosen; a paper
@@ -12412,7 +12412,7 @@ function igPaperKey(c){ return c.id+(igSignOn(c)?':sign':igTheirsOn(c)?':theirs'
    builder for the first drawing (igPaperHtml) and for the clause-by-clause redraw after it (igPaperPatch) */
 function igRedBodyHtml(c,clean){
   const hide=clean?(Array.isArray(c.changes)?c.changes:[]).filter(x=>x&&x.status!=='accepted').map(x=>x.id):null;
-  try{ return redlineDocHtml(c,igTheirsOn(c)?{ side:'counterparty', readonly:true, preview:true, look:false }:{ side:'owner', readonly:true, look:false, ...(hide?{ hiddenIds:hide }:{}) })||''; }catch(_){ return ''; }
+  try{ return redlineDocHtml(c,igTheirsOn(c)?{ side:'counterparty', readonly:true, preview:true, look:false }:{ side:'owner', readonly:true, look:false, ...(hide?{ hiddenIds:hide }:{}) })||''; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igRedBodyHtml', _); return ''; }
 }
 /* ---- ONLY THE CLAUSES THAT MOVED ARE DRAWN AGAIN (owner, 11 Nov 2026: "time it on GitHub first, then fix Accept and
    Reject") ----
@@ -12469,11 +12469,11 @@ function igPaperPatch(c){
 function igPaperHtml(c){
   let sheet='';
   const clean=igCleanOnRed(c);
-  if(igSignOn(c)){ try{ sheet=`<div class="ig-signpaper">${window.newLookOn&&newLookOn()?`<div class="ig-sg-cap">${igEsc(i18t('sg2_cap_same'))}</div>`:''}${signCopySheetHtml(c,{ canvasId:'ig-canvas', wrapId:'ig-signwrap' })}</div>`; }catch(_){ sheet=''; } }
+  if(igSignOn(c)){ try{ sheet=`<div class="ig-signpaper">${window.newLookOn&&newLookOn()?`<div class="ig-sg-cap">${igEsc(i18t('sg2_cap_same'))}</div>`:''}${signCopySheetHtml(c,{ canvasId:'ig-canvas', wrapId:'ig-signwrap' })}</div>`; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperHtml (1)', _); sheet=''; } }
   if(sheet){ /* the signing copy, drawn above */ }
   else if(igRedOn(c)||clean){
-    if(typeof window.negoEnsureStyle==='function') try{ negoEnsureStyle(); }catch(_){ }
-    if(typeof window.redlineLayoutCss==='function') try{ redlineLayoutCss(); }catch(_){ }
+    if(typeof window.negoEnsureStyle==='function') try{ negoEnsureStyle(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperHtml (2)', _); }
+    if(typeof window.redlineLayoutCss==='function') try{ redlineLayoutCss(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperHtml (3)', _); }
     const body=igRedBodyHtml(c,clean);
     sheet=`<div class="ig-redpaper nego-onpaper${clean?' is-clean':''}" style="padding:calc(20px / var(--ig-zf,1)) 0 40px"><article id="ig-canvas" class="doc-surface rl-paper" style="max-width:var(--doc-sheet-max,860px);margin:0 auto">${body}</article></div>`;
   }
@@ -12524,7 +12524,7 @@ function igApplyZoom(){
      is divided by it and stands 20 on screen at any zoom: the sheet 40 under its column on Home as on Negotiate and their
      page, whose room lies outside the zoom (one-paper-everywhere 1; at 100% = 90%, RL_ZOOM_BASE, it stood 38) */
   document.querySelectorAll('#ig-paper .ig-zoom').forEach(z=>{ const zf=z.querySelector('.ig-signpaper')?1:f; z.style.zoom=zf; z.style.setProperty('--ig-zf', String(zf)); });
-  try{ if(typeof igTrackPlace==='function') igTrackPlace(); }catch(_){ }
+  try{ if(typeof igTrackPlace==='function') igTrackPlace(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igApplyZoom', _); }
 }
 /* EVERY PAPER IN PAGES (owner, 9 Nov 2026: "the paper should be in pages with page breaks and not one full long paper.
    This needs to be fixed across the platform on all papers"): a negotiated contract's paper on Home — its Redline, its
@@ -12536,10 +12536,10 @@ function igPaperPaginate(c){
   if(!sheet||!window.pagesWatch) return;
   /* a watched sheet is cut once; a clause put back on it by igPaperPatch may be taller or shorter: cut again now, not
      when the watcher hears of it a moment later */
-  if(sheet._pgRO){ if(_igPatchLay&&typeof window.pagesRefresh==='function'){ _igPatchLay=false; try{ pagesRefresh(sheet); }catch(_){ } } return; }
+  if(sheet._pgRO){ if(_igPatchLay&&typeof window.pagesRefresh==='function'){ _igPatchLay=false; try{ pagesRefresh(sheet); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperPaginate (1)', _); } } return; }
   _igPatchLay=false;
   try{ pagesWatch(sheet,{ mode:'work', gap:window.PG_GAP, corners:true, marks:window.pagesMarksFor?pagesMarksFor(c):null,
-    name:window.pagesLetterheadName?pagesLetterheadName(c):'', ref:(window.contractRef?contractRef(c):c.id)||'' }); }catch(_){ }
+    name:window.pagesLetterheadName?pagesLetterheadName(c):'', ref:(window.contractRef?contractRef(c):c.id)||'' }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperPaginate (2)', _); }
 }
 /* THE ONE PAINTER: strip, paper, pins, map, focus. Called after every render
    of the graph tab and after every act on the paper. A missing host (another
@@ -12552,15 +12552,15 @@ function igPaperRefresh(){
   const sc=document.getElementById('ig-paper-scroll'); const top=sc?sc.scrollTop:0;
   /* the same paper, a few clauses moved: only those are put on the page (igPaperPatch); anything else is drawn whole */
   let patched=null; const p=intel.paper, c=p?getContract(p.id):null;
-  try{ patched=c?igPaperPatch(c):null; }catch(_){ patched=null; }
+  try{ patched=c?igPaperPatch(c):null; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperRefresh (1)', _); patched=null; }
   _igPaperPatched=patched;
   if(!patched) delete host.dataset.for;
   igPaintPaper();
   /* a patch after which the blanks' marks are owed on the clean paper's new blocks (the whole drawing paints them) */
-  if(patched&&patched.n&&c&&!igRedOn(c)&&!igSignOn(c)){ const cv=document.getElementById('ig-canvas'); try{ if(cv&&window.uploadBlanksPaint) uploadBlanksPaint(c,cv); }catch(_){ } }
+  if(patched&&patched.n&&c&&!igRedOn(c)&&!igSignOn(c)){ const cv=document.getElementById('ig-canvas'); try{ if(cv&&window.uploadBlanksPaint) uploadBlanksPaint(c,cv); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperRefresh (2)', _); } }
   const sc2=document.getElementById('ig-paper-scroll'); if(sc2) sc2.scrollTop=top;
   /* and a Clauses glide still in flight ends here, still, rather than pulling the paper away later (docThreadGlideStill) */
-  if(sc2&&typeof window.docThreadGlideStill==='function') try{ window.docThreadGlideStill(); }catch(_){ }
+  if(sc2&&typeof window.docThreadGlideStill==='function') try{ window.docThreadGlideStill(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperRefresh (3)', _); }
   /* THE PLACE IS KEPT ONCE THE PAGES ARE CUT AGAIN (22 Nov 2026, GitHub's run of decision-redraws-one-clause: 240 came back
      as 113): while a slow machine re-cuts the pages the paper is briefly shorter, and the browser clamps the place to what
      fits. Put back again over the next few frames, bounded, only while nobody has scrolled since the clamp */
@@ -12612,7 +12612,7 @@ function igPaintPaper(){
      Home (pdPresenceOn keeps a running one; pdPresenceLeft ends it when the
      paper goes), and the row is painted now, not at the next beat */
   if(homePaper===true){ if(typeof window.pdPresenceOn==='function') pdPresenceOn(c);
-    if(typeof window.presencePaint==='function') try{ presencePaint(c.id); }catch(_){ } }
+    if(typeof window.presencePaint==='function') try{ presencePaint(c.id); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaintPaper (1)', _); } }
   const up=p.mode==='paper';
   const focus=!!(up&&p.focus);
   if(page) page.classList.toggle('ig-focus',focus);
@@ -12627,34 +12627,34 @@ function igPaintPaper(){
   if(!up){ host.hidden=true; return; }
   if(host.dataset.for!==igPaperKey(c)){ host.innerHTML=igPaperHtml(c); host.dataset.for=igPaperKey(c); igPaperWire(host);
     /* each block of the wording keeps the markup it was built from (igPaperPatch compares against it) */
-    try{ igPaperStamp(host); }catch(_){ }
+    try{ igPaperStamp(host); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaintPaper (2)', _); }
     /* born at the width its notes leave it, before anything measures it (pd2SheetPre: one layout a press, not two) */
-    if(typeof window.pd2SheetPre==='function') try{ pd2SheetPre(c); }catch(_){ }
+    if(typeof window.pd2SheetPre==='function') try{ pd2SheetPre(c); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaintPaper (3)', _); }
     /* THE BLANKS ARE MARKED HERE TOO (11 Oct 2026, the Document tab gone): an
        upload's placeholders and our amendment's ruled lines, painted on the
        paper the Overview tab's form fills — never stored, as on the room's. */
     const cv=document.getElementById('ig-canvas');
-    if(cv&&!igRedOn(c)&&!igSignOn(c)){ try{ if(window.uploadBlanksPaint) uploadBlanksPaint(c,cv); }catch(_){ } try{ if(window.ownBlanksPaint) ownBlanksPaint(c,cv); }catch(_){ } }
+    if(cv&&!igRedOn(c)&&!igSignOn(c)){ try{ if(window.uploadBlanksPaint) uploadBlanksPaint(c,cv); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaintPaper (4)', _); } try{ if(window.ownBlanksPaint) ownBlanksPaint(c,cv); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaintPaper (5)', _); } }
     /* the signing copy's pages, places and signatures (stage 5) */
-    if(igSignOn(c)&&typeof window.pdSignPaperPaint==='function') try{ pdSignPaperPaint(c); }catch(_){ }
-    if(typeof window.pdAmendPaperPaint==='function') try{ pdAmendPaperPaint(); }catch(_){ }
+    if(igSignOn(c)&&typeof window.pdSignPaperPaint==='function') try{ pdSignPaperPaint(c); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaintPaper (6)', _); }
+    if(typeof window.pdAmendPaperPaint==='function') try{ pdAmendPaperPaint(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaintPaper (7)', _); }
     /* ONE READING OF "IS THIS FILE FLAT": the strip says so as soon as the
        paper is up, not only once the Clauses tab has painted (BUGLOG 11 Oct
        2026) — the same question the Clauses list asks (docThreadFlatSay). */
     if(cv&&c.upload&&document.querySelector('[data-up-struct="inferred"]')&&window.docXrayRows&&window.docThreadFlatSay){
-      try{ docThreadFlatSay(c,true,docXrayRows(c,cv)); }catch(_){ } } }
+      try{ docThreadFlatSay(c,true,docXrayRows(c,cv)); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaintPaper (8)', _); } } }
   /* Copilot's answer on Home's Redlined paper too (dashed marks; the glow is the Deal tab's door) */
-  if(igRedOn(c)&&window.rlPaintCopilotAnswers) try{ rlPaintCopilotAnswers(host,c,{ side:'owner', noGlow:true }); }catch(_){ }
+  if(igRedOn(c)&&window.rlPaintCopilotAnswers) try{ rlPaintCopilotAnswers(host,c,{ side:'owner', noGlow:true }); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaintPaper (9)', _); }
   host.hidden=false;
-  if(typeof window.pdPaint==='function') try{ pdPaint(c); }catch(_){ }
+  if(typeof window.pdPaint==='function') try{ pdPaint(c); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaintPaper (10)', _); }
   igPaperPaginate(c);
   igPinsPaint();
   igStrandPaint(c);
   /* the notes beside the paper (the new look's contract, as drawn): laid out after the paper is up */
-  if(typeof window.pd2NotesPaint==='function') try{ pd2NotesPaint(c); }catch(_){ }
+  if(typeof window.pd2NotesPaint==='function') try{ pd2NotesPaint(c); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaintPaper (11)', _); }
   /* the clause marks Follow me walks to, on a paper drawn without them, and
      the faces on the line drawn again now that they can (or cannot) be pressed */
-  if(igPaperClauseMarks(c)&&homePaper===true&&typeof window.presencePaint==='function') try{ presencePaint(c.id); }catch(_){ }
+  if(igPaperClauseMarks(c)&&homePaper===true&&typeof window.presencePaint==='function') try{ presencePaint(c.id); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaintPaper (12)', _); }
 }
 function igPaperWire(host){
   if(host.dataset.igBound) return; host.dataset.igBound='1';
@@ -12667,7 +12667,7 @@ function igPaperWire(host){
     igPinsPaint();
     /* ONE PANEL, TWO FACES (Door above the box, 28 Oct 2026): there is no Jambo tab to go back to, so the pin itself
        turns the panel to the conversation its answer stands in */
-    if(!(typeof window.pdTalkShows==='function'&&pdTalkShows())&&typeof window.pdTalkReopen==='function') try{ pdTalkReopen(); }catch(_){ }
+    if(!(typeof window.pdTalkShows==='function'&&pdTalkShows())&&typeof window.pdTalkReopen==='function') try{ pdTalkReopen(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperWire', _); }
     document.querySelectorAll('#ig-dock .ig-cite.is-on').forEach(x=>x.classList.remove('is-on'));
     const chip=document.querySelector(`#ig-dock .ig-cite[data-ig-cite="${pin.turn}:${pin.k}"]`); if(chip) chip.classList.add('is-on');
     const turn=document.querySelector(`#igd-feed [data-ig-turn="${pin.turn}"]`);
@@ -12717,7 +12717,7 @@ function igStrandPaint(c){
      would sit beside the wrong words */
   if(igSignOn(c)){ sp.hidden=true; sp.innerHTML=''; _igStrandRows=[]; return; }
   if(typeof docXrayRows!=='function'||typeof docXraySpineRows!=='function'){ sp.hidden=true; return; }
-  let rows=[]; try{ rows=docXrayRows(c,canvas)||[]; }catch(_){ rows=[]; }
+  let rows=[]; try{ rows=docXrayRows(c,canvas)||[]; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igStrandPaint', _); rows=[]; }
   /* THE ANSWERS' CLAUSES JOIN THE MAP in steel: a pinned passage marks the
      clause it sits in; the scan's and the playbook's marks keep their own
      tones and outrank it (worst tone on top is the X-ray's own rule). */
@@ -12837,7 +12837,7 @@ function igStrandPress(sp, b, i){
   if(window.pdRedShows&&pdRedShows()&&window.pdRedClose) pdRedClose();
   pdSetTab('doc');
   renderIntelDock();
-  if(typeof igPaintPaper==='function') try{ igPaintPaper(); }catch(_){}
+  if(typeof igPaintPaper==='function') try{ igPaintPaper(); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igStrandPress', _);}
   /* the repaint drew the Track afresh: the pressed block is marked again and the card put away */
   { const sp2=document.getElementById('ig-spine'), b2=sp2&&sp2.querySelector(`[data-xr-seg="${i}"]`);
     if(b2){ b2.classList.add('is-on'); b2.setAttribute('aria-pressed','true'); } _igTipQuiet=String(i); igStrandTip(null); }
@@ -12983,7 +12983,7 @@ function igTrackPlace(h){
   const svg=sp.querySelector('.ig-trk-svg'); if(!svg) return;
   const H=sp.clientHeight, top=IG_TRACK_PAD, bot=H-IG_TRACK_PAD, span=Math.max(1,bot-top), total=Math.max(1,sc.scrollHeight);
   const scTop=sc.getBoundingClientRect().top-sc.scrollTop;
-  const frac=el=>{ try{ const r=el.getBoundingClientRect(); return { y:(r.top-scTop)/total, h:r.height/total }; }catch(_){ return { y:0, h:0 }; } };
+  const frac=el=>{ try{ const r=el.getBoundingClientRect(); return { y:(r.top-scTop)/total, h:r.height/total }; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:frac', _); return { y:0, h:0 }; } };
   /* where the main body ends, off the painted rows */
   const data=h.data||[];
   const end=igTrackBodyEnd(data.map(x=>({ text:x&&x.el?String(x.el.textContent||'').replace(/\s+/g,' ').trim():'',
@@ -13038,7 +13038,7 @@ function igTrackFollow(h){
   if(!sp||sp.hidden||!sc||!els.length) return;
   igTrackWindow(h);
   const at=sc.getBoundingClientRect().top+24; let here=-1;
-  els.forEach((el,i)=>{ try{ if(el&&el.getBoundingClientRect().top<=at) here=i; }catch(_){} });
+  els.forEach((el,i)=>{ try{ if(el&&el.getBoundingClientRect().top<=at) here=i; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igTrackFollow', _);} });
   let lab=null; sp.querySelectorAll('.ig-trk-lab').forEach(b=>{ b.classList.remove('is-here'); if(Number(b.getAttribute('data-xr-seg'))<=here) lab=b; });
   if(lab) lab.classList.add('is-here');
 }
@@ -13048,7 +13048,7 @@ function igStrandFollow(){
   if(sp.classList.contains('is-track')){ igTrackFollow(); return; }
   const top=sc.getBoundingClientRect().top+24;
   let here=0;
-  _igStrandRows.forEach((el,i)=>{ try{ if(el&&el.getBoundingClientRect().top<=top) here=i; }catch(_){} });
+  _igStrandRows.forEach((el,i)=>{ try{ if(el&&el.getBoundingClientRect().top<=top) here=i; }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igStrandFollow', _);} });
   sp.querySelectorAll('.doc-xr-seg.is-here').forEach(b=>b.classList.remove('is-here'));
   let seg=null;
   sp.querySelectorAll('[data-xr-seg]').forEach(b=>{ if(Number(b.getAttribute('data-xr-seg'))<=here) seg=b; });
@@ -13068,7 +13068,7 @@ async function igPaperAsk(q,cid){
   /* No engine: intelChatAsk carries the one nudge this page gives for that. */
   if(!(typeof copilotAvailable==='function'&&copilotAvailable())) return intelChatAsk(q);
   /* The whole record, for the reason igAnalyze gives. */
-  if(c._light&&!c._loaded&&typeof ensureFull==='function'){ try{ await ensureFull(c); }catch(_){ } }
+  if(c._light&&!c._loaded&&typeof ensureFull==='function'){ try{ await ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:igPaperAsk', _); } }
   const ref=(window.contractRef?contractRef(c):c.id);
   const wording=igPaperText(c);
   if(!wording){ intel.history.push({role:'assistant', err:true, text:igEsc(i18t('int_paper_no_wording'))}); return; }

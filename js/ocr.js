@@ -101,7 +101,7 @@ function ocrNeeded(mime, extractedText){
 /* ---------- rasterize ---------- */
 function ocrCanvasToJpeg(canvas){
   try{ return canvas.toDataURL('image/jpeg', OCR_JPEG_QUALITY); }
-  catch(e){ return canvas.toDataURL('image/png'); }
+  catch(e){ globalThis.hatiQuiet?.('ocr:ocrCanvasToJpeg', e); return canvas.toDataURL('image/png'); }
 }
 /* Page count without rendering anything — used by the pre-flight estimate and
    to apply ocrMaxPages before a single Copilot call is made. */
@@ -109,7 +109,7 @@ async function ocrPdfPageCount(dataUrl){
   const pdfjs=await ocrLoadPdfjs();
   const doc=await pdfjs.getDocument({ data: dataUrlBytes(dataUrl), isEvalSupported: OCR_PDFJS_EVAL }).promise;
   const n=doc.numPages;
-  try{ await doc.destroy(); }catch(e){}
+  try{ await doc.destroy(); }catch(e){ globalThis.hatiQuiet?.('ocr:ocrPdfPageCount', e);}
   return n;
 }
 /* Render one page to a JPEG data URL. `doc` is a loaded pdf.js document. */
@@ -127,7 +127,7 @@ async function ocrRenderPage(doc, pageNo){
   await page.render({ canvasContext: ctx, viewport }).promise;
   const url=ocrCanvasToJpeg(canvas);
   canvas.width=canvas.height=0;     // release the backing store straight away
-  try{ page.cleanup(); }catch(e){}
+  try{ page.cleanup(); }catch(e){ globalThis.hatiQuiet?.('ocr:ocrRenderPage', e);}
   return url;
 }
 /* Downscale a standalone image if it is larger than the render cap. */
@@ -150,7 +150,7 @@ async function ocrPrepImage(dataUrl){
     ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(img,0,0,canvas.width,canvas.height);
     const out=ocrCanvasToJpeg(canvas); canvas.width=canvas.height=0; return out;
-  }catch(e){ return dataUrl; }
+  }catch(e){ globalThis.hatiQuiet?.('ocr:ocrPrepImage', e); return dataUrl; }
 }
 
 /* ---------- recognise ---------- */
@@ -177,7 +177,7 @@ async function ocrPageWithTesseract(pageDataUrl){
     confidence: (data&&data.confidence>=80)?'medium':'low', truncated:false };
 }
 /* Release the Tesseract worker — it holds a few tens of MB. */
-async function ocrRelease(){ if(_tessWorker){ try{ await _tessWorker.terminate(); }catch(e){} _tessWorker=null; } }
+async function ocrRelease(){ if(_tessWorker){ try{ await _tessWorker.terminate(); }catch(e){ globalThis.hatiQuiet?.('ocr:ocrRelease', e);} _tessWorker=null; } }
 
 /* ---------- the whole document ----------
    Returns { text, textSource, pages, skippedPages, totalPages, tier, illegible,
@@ -261,7 +261,7 @@ async function ocrDocument(dataUrl, mime, opts={}){
         if(page.truncated) out.partialPages++;
       }
     }
-  } finally { if(doc){ try{ await doc.destroy(); }catch(e){} } }
+  } finally { if(doc){ try{ await doc.destroy(); }catch(e){ globalThis.hatiQuiet?.('ocr:ocrDocument', e);} } }
 
   out.text=parts.join('\n\n').replace(/[ \t]+\n/g,'\n').replace(/\n{4,}/g,'\n\n\n').trim();
   // the *weakest* tier used decides the provenance — a document part-read by

@@ -708,7 +708,7 @@ function chaseDayWords(v, lang, today){
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return v || '';
   const sameYear = String(today || '').slice(0, 4) === iso.slice(0, 4);
   try { return new Date(iso + 'T00:00:00Z').toLocaleDateString(lang === 'sv' ? 'sv-SE' : 'en-GB',
-    Object.assign({ day: 'numeric', month: 'long', timeZone: 'UTC' }, sameYear ? {} : { year: 'numeric' })); } catch (_){ return iso; }
+    Object.assign({ day: 'numeric', month: 'long', timeZone: 'UTC' }, sameYear ? {} : { year: 'numeric' })); } catch (_){ globalThis.hatiQuiet?.('sharemail:chaseDayWords', _); return iso; }
 }
 const CHASE_MAIL_API = { chaseMailOf, chaseWhatOf, chaseDayWords, CHASE_ACT_RE };
 if (typeof window !== 'undefined') Object.assign(window, CHASE_MAIL_API);

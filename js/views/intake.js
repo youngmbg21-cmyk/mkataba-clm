@@ -75,7 +75,7 @@ async function loadIntake(){
      reading of which paper fits (ikFitOf) sees it */
   const lib=(typeof tplLibReady==='function')?tplLibReady().catch(()=>false):null;
   try{ const r=await api('intake'); _intake.list=(r&&r.requests)||[]; _intake.loaded=true; }
-  catch(e){ _intake.loaded=true; }
+  catch(e){ globalThis.hatiQuiet?.('views/intake:loadIntake', e); _intake.loaded=true; }
   if(lib) await lib;
 }
 
@@ -209,7 +209,7 @@ function intakePromise(r){
     return { k:'over', tone:'ruby', text:i18tn('ik_over_day',d,{n:d}) }; }
   const hours=Math.round(left/3600000);
   if(hours<=24) return { k:'soon', tone:'amber', text:i18tn('ik_left_hour',hours,{n:hours}) };
-  let when=''; try{ when=new Date(due).toLocaleDateString(langLocale(),{weekday:'short',day:'numeric',month:'short'}); }catch(_){ when=String(r.promisedAt).slice(0,10); }
+  let when=''; try{ when=new Date(due).toLocaleDateString(langLocale(),{weekday:'short',day:'numeric',month:'short'}); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakePromise', _); when=String(r.promisedAt).slice(0,10); }
   return { k:'ahead', tone:'ink', text:when };
 }
 /* Past its date, and still ours. Counted on the heading. */
@@ -243,7 +243,7 @@ function intakeAnswerLine(){
 function intakeTrackUrl(r){
   if(!r || !r.trackToken) return null;
   try{ return location.origin + '/track/' + encodeURIComponent(r.trackToken); }
-  catch(_){ return '/track/' + (r.trackToken||''); }
+  catch(_){ globalThis.hatiQuiet?.('views/intake:intakeTrackUrl', _); return '/track/' + (r.trackToken||''); }
 }
 
 /* ═══ CLEARANCE LANES (S3, 16 Sep 2026) ═══════════════════════════════════
@@ -262,7 +262,7 @@ function intakeTrackUrl(r){
    IT DOES NOT SIGN ANYTHING. The lane produces a draft on the ordinary
    creation path; every wall between a draft and a signature — the signers,
    the approval chain, the check, the cap — is untouched. */
-const intakeLanes = () => { try{ return (state.settings&&Array.isArray(state.settings.intakeLanes))?state.settings.intakeLanes:[]; }catch(_){ return []; } };
+const intakeLanes = () => { try{ return (state.settings&&Array.isArray(state.settings.intakeLanes))?state.settings.intakeLanes:[]; }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeLanes', _); return []; } };
 /* WHICH LANE WOULD CLEAR THIS REQUEST — the shared reading (js/intakelanes.js),
    asked of the book this reader can see. The SERVER runs the lanes now
    (runIntakeLanes); this page only reads the same rule. */
@@ -283,7 +283,7 @@ function intakeStatusKey(r){
   return (r && r.status) || 'open';
 }
 function ikRowHtml(r, opts={}){
-  const when=(()=>{ try{ return new Date(r.createdAt).toLocaleDateString(langLocale(),{day:'numeric',month:'short'}); }catch(_){ return ''; } })();
+  const when=(()=>{ try{ return new Date(r.createdAt).toLocaleDateString(langLocale(),{day:'numeric',month:'short'}); }catch(_){ globalThis.hatiQuiet?.('views/intake:ikRowHtml', _); return ''; } })();
   const may=(typeof canEdit==='function'&&canEdit());
   const me=currentUser();
   const isMine=!!(me&&r.by&&r.by.id===me.id);
@@ -425,7 +425,7 @@ function intakeWordsFill(){
   if(!words) return 0;
   const facts=(typeof draftWordsRead==='function')?draftWordsRead(words):[];
   const P=(typeof draftWordsPrefill==='function')?draftWordsPrefill(facts):{};
-  let who=''; try{ who=(typeof window.caDraftWith==='function')?String(window.caDraftWith(words)||'').trim():''; }catch(_){ who=''; }
+  let who=''; try{ who=(typeof window.caDraftWith==='function')?String(window.caDraftWith(words)||'').trim():''; }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeWordsFill', _); who=''; }
   const put=(id,v)=>{ const el=document.getElementById(id); if(!el||!v||String(el.value||'').trim()) return 0;
     el.value=String(v); el.dispatchEvent(new Event('input',{ bubbles:true })); el.dispatchEvent(new Event('change',{ bubbles:true })); return 1; };
   let n=put('ik-cp', who);
@@ -446,7 +446,7 @@ function intakeFitFolder(r){
     if(fit.kind==='tid') t=(typeof TEMPLATES==='object'&&TEMPLATES)?TEMPLATES[fit.id]:null;
     else if(fit.kind==='lib') t=(typeof tplLibPublished==='function'?tplLibPublished():[]).find(x=>String(x.id)===String(fit.id))||null;
     else t=(typeof customTemplates==='function'?customTemplates():[]).find(x=>String(x.id)===String(fit.id))||null;
-  }catch(_){ t=null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeFitFolder', _); t=null; }
   const f=t&&t.folder?String(t.folder):'';
   /* a stream the asker may file in, and only one this workspace has */
   if(!f||!(window.FOLDERS&&FOLDERS[f])) return '';
@@ -501,7 +501,7 @@ function openIntakeForm(pre){
   const ikAt=()=>Number(ikForm()?.getAttribute('data-lgp-at')||1);
   /* Next asks only what the first step must have (the two questions), in the same words Send uses */
   /* the library on the shelf before the words are read for a paper and its stream (intakeFitFolder) */
-  const libReady=(typeof tplLibReady==='function')?tplLibReady().catch(()=>false):Promise.resolve(false);
+  const libReady=(typeof tplLibReady==='function')?tplLibReady().catch((err)=> { globalThis.hatiQuiet?.('views/intake:openIntakeForm (1)', err); return false; }):Promise.resolve(false);
   document.getElementById('ik-next')?.addEventListener('click',async()=>{
     const err=document.getElementById('ik-err'); if(err) err.hidden=true;
     if(ikAt()===1 && (!(document.getElementById('ik-title')||{value:''}).value.trim()||!(document.getElementById('ik-need')||{value:''}).value.trim())){
@@ -540,7 +540,7 @@ function openIntakeForm(pre){
       closeModal();
       await loadIntake();
       /* A lane may have drafted it in the same breath — read it as it lands. */
-      if(made && made.request && made.request.lane) try{ intakeLaneArrivals().catch(()=>{}); }catch(_){}
+      if(made && made.request && made.request.lane) try{ intakeLaneArrivals().catch((err)=>{ globalThis.hatiQuiet?.('views/intake:openIntakeForm (2)', err);}); }catch(_){ globalThis.hatiQuiet?.('views/intake:openIntakeForm (3)', _);}
       /* ---- AND IT HANDS BACK THE TRACKER (upgrade 4) ----
          The asker can follow it without a seat and without asking anybody. The
          link is the record's own (intakeTrackUrl); where the server did not
@@ -571,7 +571,7 @@ function openIntakeTracker(url){
   document.getElementById('ik-track-done')?.addEventListener('click',closeModal);
   document.getElementById('ik-track-copy')?.addEventListener('click',()=>{
     const el=document.getElementById('ik-track-url'); if(!el) return;
-    el.select(); try{ navigator.clipboard.writeText(el.value); }catch(_){ try{ document.execCommand('copy'); }catch(__){} }
+    el.select(); try{ navigator.clipboard.writeText(el.value); }catch(_){ globalThis.hatiQuiet?.('views/intake:openIntakeTracker (1)', _); try{ document.execCommand('copy'); }catch(__){ globalThis.hatiQuiet?.('views/intake:openIntakeTracker (2)', __);} }
     toast(i18t('ik_track_copied'),'ok');
   });
 }
@@ -622,8 +622,8 @@ async function intakeClaimDraft(c){
   const r=(_intake.list||[]).find(x=>x.id===rid)||null;
   c.intakeRequestId=rid;
   { const b=ikBuildRead(); if(b && b.rid===rid) intakeBuildDone(); }
-  try{ logAudit(c,'Requested',`Raised from request ${rid} by ${(r&&r.by&&r.by.name)||'a colleague'}: ${(r&&r.title)||''}`); }catch(_){}
-  try{ persist(c); }catch(_){}
+  try{ logAudit(c,'Requested',`Raised from request ${rid} by ${(r&&r.by&&r.by.name)||'a colleague'}: ${(r&&r.title)||''}`); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeClaimDraft (1)', _);}
+  try{ persist(c); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeClaimDraft (2)', _);}
   try{
     /* THE DRAFT IS ON FILE BEFORE THE REQUEST NAMES IT (Deep Check R22-7): the server links only a contract it holds */
     if(typeof flushSaves==='function' && typeof API_MODE==='function' && API_MODE()) await flushSaves();
@@ -632,7 +632,7 @@ async function intakeClaimDraft(c){
     await loadIntake();
     if(window.updateSidebarCounts) updateSidebarCounts();
   }catch(e){ /* the draft exists either way; the request is not linked, and that is said (Deep Check R22-7) */
-    try{ toast((e&&e.message)||i18t('ik_failed'),'warn'); }catch(_){} }
+    try{ toast((e&&e.message)||i18t('ik_failed'),'warn'); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeClaimDraft (3)', _);} }
   return true;
 }
 /* the words a request was asked in, as one sentence for the drafting sheet's reader */
@@ -662,11 +662,11 @@ const IK_BUILD_KEY='hati.v1.ikBuilding', IK_BUILD_DAYS=14;
 const IK_BUILD_UNBOUND_MS=2*36e5;
 function ikBuildKey(){ const me=(typeof currentUser==='function')?currentUser():null; return IK_BUILD_KEY+'.'+String((me&&me.id)||'anon'); }
 function ikBuildRead(){ try{ const x=JSON.parse(localStorage.getItem(ikBuildKey())||'null'); const age=Date.now()-Number((x&&x.at)||0);
-  return x&&x.rid&&age<IK_BUILD_DAYS*864e5&&(x.tid||age<IK_BUILD_UNBOUND_MS)?x:null; }catch(_){ return null; } }
+  return x&&x.rid&&age<IK_BUILD_DAYS*864e5&&(x.tid||age<IK_BUILD_UNBOUND_MS)?x:null; }catch(_){ globalThis.hatiQuiet?.('views/intake:ikBuildRead', _); return null; } }
 let _ikBuildOb=null;
 /* the New agreement sheet that started the link closes with no Builder bound to it (nsOpen binds before it closes): let go */
 function ikBuildWatch(rid){
-  if(_ikBuildOb){ try{ _ikBuildOb.disconnect(); }catch(_){} _ikBuildOb=null; }
+  if(_ikBuildOb){ try{ _ikBuildOb.disconnect(); }catch(_){ globalThis.hatiQuiet?.('views/intake:ikBuildWatch (1)', _);} _ikBuildOb=null; }
   if(typeof MutationObserver!=='function' || typeof document==='undefined' || !document.body) return;
   let seen=!!document.getElementById('na-root');
   const from=Date.now();
@@ -678,14 +678,14 @@ function ikBuildWatch(rid){
     ob.disconnect(); if(_ikBuildOb===ob) _ikBuildOb=null;
     const x=ikBuildRead(); if(x && x.rid===String(rid) && !x.tid) intakeBuildDone();
   });
-  try{ ob.observe(document.body,{ childList:true, subtree:true }); _ikBuildOb=ob; }catch(_){ /* no watcher: the link lapses at IK_BUILD_UNBOUND_MS */ }
+  try{ ob.observe(document.body,{ childList:true, subtree:true }); _ikBuildOb=ob; }catch(_){ globalThis.hatiQuiet?.('views/intake:ikBuildWatch (2)', _); /* no watcher: the link lapses at IK_BUILD_UNBOUND_MS */ }
 }
-function intakeBuildStart(rid){ try{ localStorage.removeItem(IK_BUILD_KEY); localStorage.setItem(ikBuildKey(), JSON.stringify({ rid:String(rid), tid:null, at:Date.now() })); }catch(_){} ikBuildWatch(rid); }
-function intakeBuildBind(tid){ const x=ikBuildRead(); if(!x||x.tid||!tid) return; x.tid=String(tid); try{ localStorage.setItem(ikBuildKey(), JSON.stringify(x)); }catch(_){} }
+function intakeBuildStart(rid){ try{ localStorage.removeItem(IK_BUILD_KEY); localStorage.setItem(ikBuildKey(), JSON.stringify({ rid:String(rid), tid:null, at:Date.now() })); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeBuildStart', _);} ikBuildWatch(rid); }
+function intakeBuildBind(tid){ const x=ikBuildRead(); if(!x||x.tid||!tid) return; x.tid=String(tid); try{ localStorage.setItem(ikBuildKey(), JSON.stringify(x)); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeBuildBind', _);} }
 function intakeBuildingFor(tid){ const x=ikBuildRead(); if(!x || !x.tid || !tid || x.tid!==String(tid)) return null;
   const r=(_intake.list||[]).find(y=>y.id===x.rid); return (r&&!r.contractId)?x.rid:null; }
 function intakeById(id){ return (_intake.list||[]).find(x=>x&&x.id===id)||null; }
-function intakeBuildDone(){ try{ localStorage.removeItem(ikBuildKey()); localStorage.removeItem(IK_BUILD_KEY); }catch(_){} }
+function intakeBuildDone(){ try{ localStorage.removeItem(ikBuildKey()); localStorage.removeItem(IK_BUILD_KEY); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeBuildDone', _);} }
 async function intakeDraft(id, over){
   if(!canEdit()){ if(typeof draftWallToast==='function') draftWallToast(); else toast(i18t('ap_viewers_no_create'),'err'); return; }
   const r=(_intake.list||[]).find(x=>x.id===id); if(!r) return;
@@ -694,7 +694,7 @@ async function intakeDraft(id, over){
   if(r.contractId){ if(typeof openWorkspace==='function') openWorkspace(r.contractId); return; }
   /* THE SHELF IS READ WHOLE BEFORE "NOTHING FITS" IS SAID (user testing, 2 Dec 2026: a brand-new request said no paper
      fits while the company's papers were still on their way): the one wait the form's own Next and Send use */
-  try{ if(typeof window.tplLibReady==='function') await window.tplLibReady(); }catch(_){ }
+  try{ if(typeof window.tplLibReady==='function') await window.tplLibReady(); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeDraft', _); }
   /* the paper Jambo's line names (ikFitOf) — read, never asked of a model; or the template just built for it */
   const fit=(over&&over.id)?Object.assign({ strong:true }, over):ikFitOf(r);
   if(typeof openNewAgreement!=='function') return;
@@ -777,7 +777,7 @@ function intakeOpenHeld(r, open){
       setTimeout(()=>{ if(intakeHeldDraft()===r.id) intakeHoldDraft(null); }, IK_HOLD_AFTER_CREATE_MS);
     });
     ob.observe(document.body,{ childList:true, subtree:true });
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeOpenHeld', _);}
 }
 /* ---- ITS CONTRACT LEFT DRAFTING: THE REQUEST IS DONE ----
    Called by contractLeavesDrafting, the ONE act that takes a contract out of
@@ -790,8 +790,8 @@ function intakeContractSent(c){
   const r=(_intake.list||[]).find(x=>x.status==='drafted'&&(x.contractId===c.id||x.id===c.intakeRequestId));
   if(!r) return false;
   r.status='done'; r.decidedAt=new Date().toISOString();
-  try{ if(window.updateSidebarCounts) updateSidebarCounts(); }catch(_){}
-  try{ setTimeout(()=>{ intakeRefresh(); }, 5000); }catch(_){}
+  try{ if(window.updateSidebarCounts) updateSidebarCounts(); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeContractSent (1)', _);}
+  try{ setTimeout(()=>{ Promise.resolve(intakeRefresh()).catch(err => globalThis.hatiQuiet?.('views/intake:intakeContractSent (2)', err)); }, 5000); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeContractSent (3)', _);}
   return true;
 }
 /* ---- THE BELL'S DOOR: the Requests page, on that request ----
@@ -801,7 +801,7 @@ function intakeGoTo(id){
   const f=ikFilters(); Object.assign(f, IK_DEF);
   /* the list head's box says the words at rest too (a question typed there goes) */
   if(typeof lhBoxSet==='function') lhBoxSet(IK_SEAT, '');
-  try{ if(typeof window.insSelect==='function') window.insSelect('intake:team', String(id)); }catch(_){}
+  try{ if(typeof window.insSelect==='function') window.insSelect('intake:team', String(id)); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeGoTo', _);}
   /* THE NEW LOOK LANDS ON IT TOO (#762): the tab that lists it, the row chosen, then lit through the one lander */
   const nl=typeof window.newLookOn==='function'&&newLookOn();
   if(nl){ const keep=_ikn; const tab=['open','mine','drafted','advice'].find(k=>{ _ikn=k; return iknRows().list.some(r=>String(r.id)===String(id)); });
@@ -876,22 +876,22 @@ async function intakeLaneArrivals(){
       try{
         const row=await api('contracts/'+encodeURIComponent(r.contractId),'GET',undefined,{ quiet:true });
         if(row && row.id && typeof window.contractsTakeRow==='function' && await window.contractsTakeRow(row)) took = true;
-      }catch(_){ /* not ours to see, or not reachable: the next beat asks again */ }
+      }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeLaneArrivals (1)', _); /* not ours to see, or not reachable: the next beat asks again */ }
     }
     const owed = state.contracts.filter(c=>c && c.arrivalOwed);
     for(const c of owed){
-      try{ if(typeof window.ensureFull==='function') await window.ensureFull(c); }catch(_){ continue; }
+      try{ if(typeof window.ensureFull==='function') await window.ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeLaneArrivals (2)', _); continue; }
       let got = null;
-      try{ got = await api('contracts/'+encodeURIComponent(c.id)+'/arrival','POST',{},{ quiet:true }); }catch(_){ continue; }
+      try{ got = await api('contracts/'+encodeURIComponent(c.id)+'/arrival','POST',{},{ quiet:true }); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeLaneArrivals (3)', _); continue; }
       delete c.arrivalOwed;
       if(!got || !got.claimed) continue;
-      try{ if(typeof window.contractArrived==='function') window.contractArrived(c,{ elsewhere:true, read:false }); }catch(_){}
-      try{ if(typeof window.triageAndPaint==='function'){ await window.triageAndPaint(c); read++; } }catch(_){}
+      try{ if(typeof window.contractArrived==='function') window.contractArrived(c,{ elsewhere:true, read:false }); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeLaneArrivals (4)', _);}
+      try{ if(typeof window.triageAndPaint==='function'){ await window.triageAndPaint(c); read++; } }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeLaneArrivals (5)', _);}
     }
   } finally { _ikArriving = false; }
   if(took){
-    try{ if(window.updateSidebarCounts) updateSidebarCounts(); }catch(_){}
-    try{ if((state.view==='register' || (typeof window.regPlaceUp==='function' && window.regPlaceUp())) && typeof window.regRepaint==='function') window.regRepaint(); }catch(_){}
+    try{ if(window.updateSidebarCounts) updateSidebarCounts(); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeLaneArrivals (6)', _);}
+    try{ if((state.view==='register' || (typeof window.regPlaceUp==='function' && window.regPlaceUp())) && typeof window.regRepaint==='function') window.regRepaint(); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeLaneArrivals (7)', _);}
   }
   return read;
 }
@@ -914,19 +914,19 @@ const IK_SWEEP_MS = 10 * 60 * 1000;
 let _ikSweepOn = false;
 async function intakeRefresh(){
   if(typeof canEdit !== 'function' || !canEdit()) return false;
-  try{ await loadIntake(); }catch(_){ return false; }
-  try{ if(window.updateSidebarCounts) updateSidebarCounts(); }catch(_){}
-  try{ if(window.updateAlertBadge) updateAlertBadge(); }catch(_){}
-  try{ if(typeof state!=='undefined' && state.view==='intake') renderIntake(); }catch(_){}
+  try{ await loadIntake(); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeRefresh (1)', _); return false; }
+  try{ if(window.updateSidebarCounts) updateSidebarCounts(); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeRefresh (2)', _);}
+  try{ if(window.updateAlertBadge) updateAlertBadge(); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeRefresh (3)', _);}
+  try{ if(typeof state!=='undefined' && state.view==='intake') renderIntake(); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeRefresh (4)', _);}
   /* A draft a lane made since the last beat is taken in and read (not awaited:
      the readings take the better part of a minute and the beat is done). */
-  try{ intakeLaneArrivals().catch(()=>{}); }catch(_){}
+  try{ intakeLaneArrivals().catch((err)=>{ globalThis.hatiQuiet?.('views/intake:intakeRefresh (5)', err);}); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeRefresh (6)', _);}
   return true;
 }
 function intakeSweepStart(){
   if(_ikSweepOn) return;
   _ikSweepOn = true;
-  try{ setInterval(intakeRefresh, IK_SWEEP_MS); }catch(_){}
+  try{ setInterval(intakeRefresh, IK_SWEEP_MS); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeSweepStart', _);}
 }
 async function intakeSetStatus(id,status,opts={}){
   const r=(_intake.list||[]).find(x=>x.id===id); if(!r) return;
@@ -1051,7 +1051,7 @@ function ikAfterRender(may){
   /* The list is fetched once per sitting and repainted here when it lands —
      the same shape the Advice Desk uses, and the reason the empty state is a
      real sentence rather than a spinner. */
-  if(!_intake.loaded) loadIntake().then(()=>{ if(state.view==='intake') renderIntake(); });
+  if(!_intake.loaded) loadIntake().then(()=>{ if(state.view==='intake') renderIntake(); }).catch(err => globalThis.hatiQuiet?.('views/intake:ikAfterRender', err));
   /* The lanes are the server's (runIntakeLanes): nothing runs here. */
   void may;
 }
@@ -1254,7 +1254,7 @@ function ikPaintHead(){
   const a=document.getElementById('page-head-acts'); if(a){ a.innerHTML=_ikHead.acts;
     a.querySelector('#ik-new')?.addEventListener('click',()=>openIntakeForm()); }
 }
-const _ikMe = () => { try{ return (typeof currentUser==='function')?currentUser():null; }catch(_){ return null; } };
+const _ikMe = () => { try{ return (typeof currentUser==='function')?currentUser():null; }catch(_){ globalThis.hatiQuiet?.('views/intake:_ikMe', _); return null; } };
 const ikIsMine = r => { const me=_ikMe(); return !!(me&&r&&r.by&&r.by.id===me.id); };
 const ikHeldByMe = r => { const me=_ikMe(); return !!(me&&r&&r.assignee&&r.assignee.id===me.id); };
 /* A DAY AS A READER SAYS IT, in their own language. */
@@ -1269,7 +1269,7 @@ function ikDay(iso, o){
      own "Tue, 20 Oct" never cuts the Promised by column short */
   try{ const day=d.toLocaleDateString(langLocale(), opt);
     return (o&&o.weekday) ? `${d.toLocaleDateString(langLocale(), { weekday:'short' })} ${day}` : day; }
-  catch(_){ return s.slice(0,10); }
+  catch(_){ globalThis.hatiQuiet?.('views/intake:ikDay', _); return s.slice(0,10); }
 }
 /* How long, in the largest unit that is honest: minutes, hours, days. */
 function ikTookWords(min){
@@ -1555,10 +1555,10 @@ async function intakeFileGet(id, fid, name, o){
     if(tab && /^(application\/pdf|image\/(png|jpe?g|gif|webp)|text\/plain)(;|$)/.test(blob.type||'')){
       tab.location.href=url; setTimeout(()=>URL.revokeObjectURL(url), 60000); return;
     }
-    if(tab){ try{ tab.close(); }catch(_){} }
+    if(tab){ try{ tab.close(); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeFileGet (1)', _);} }
     const a=document.createElement('a'); a.href=url; a.download=name||'file';
     document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  }catch(e){ if(tab){ try{ tab.close(); }catch(_){} } toast((e&&e.message)||i18t('ik_file_get_failed'),'err'); }
+  }catch(e){ if(tab){ try{ tab.close(); }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeFileGet (2)', _);} } toast((e&&e.message)||i18t('ik_file_get_failed'),'err'); }
 }
 /* "Sent" must mean sent: the page promises an email only where one can go. */
 function ikMails(){
@@ -1585,7 +1585,7 @@ const ikFirst = n => String(n||'').trim().split(/\s+/)[0]||'';
    confirmed facts of a signed NDA, never the wording), in a few words */
 function ikCpNdaWords(name){
   if(!name || typeof window.cuNdaOf!=='function' || typeof window.cuKeyOf!=='function') return '';
-  let x=null; try{ x=cuNdaOf(cuKeyOf(name)); }catch(_){ x=null; }
+  let x=null; try{ x=cuNdaOf(cuKeyOf(name)); }catch(_){ globalThis.hatiQuiet?.('views/intake:ikCpNdaWords', _); x=null; }
   const day=iso=>(typeof regDotDate==='function')?regDotDate(iso):String(iso||'');
   if(!x || x.state==='none') return i18t('ik_cp_nda_none');
   if(x.state==='inforce') return i18t('ik_cp_nda_inforce',{ until:x.forGood?i18t('nda_for_good_lc'):i18t('nda_until',{ d:day(x.ends) }) });
@@ -1598,7 +1598,7 @@ function ikCpNdaWords(name){
 function ikCpHtml(r){
   const cp=String((r&&r.counterparty)||'').trim(); if(!cp) return '';
   let key='', door=false;
-  try{ key=typeof window.cuKeyOf==='function'?cuKeyOf(cp):''; const v=key&&typeof window.cuCustomerOf==='function'?cuCustomerOf(key):null; door=!!(v&&v.items&&v.items.length); }catch(_){ door=false; }
+  try{ key=typeof window.cuKeyOf==='function'?cuKeyOf(cp):''; const v=key&&typeof window.cuCustomerOf==='function'?cuCustomerOf(key):null; door=!!(v&&v.items&&v.items.length); }catch(_){ globalThis.hatiQuiet?.('views/intake:ikCpHtml', _); door=false; }
   const name=door?`<button type="button" class="ik-cp-go" data-ik-cp="${esc(key)}" title="${esc(i18t('ik_cp_go',{ cp }))}">${esc(cp)}</button>`:`<span class="ik-cp-n">${esc(cp)}</span>`;
   const nda=ikCpNdaWords(cp);
   return name+(nda?` <span class="ik-cp-nda">· ${esc(nda)}</span>`:'');
@@ -1650,7 +1650,7 @@ function ikHeadPillsHtml(r){
 function ikFitOf(r){
   if(!r || typeof window.caDraftRank!=='function' || typeof window.caDraftScore!=='function') return null;
   const words=`${r.title||''}\n${r.need||''}`;
-  let cands=[]; try{ cands=ikShelfOf(); }catch(_){ cands=[]; }
+  let cands=[]; try{ cands=ikShelfOf(); }catch(_){ globalThis.hatiQuiet?.('views/intake:ikFitOf', _); cands=[]; }
   if(!cands.length) return null;
   /* ONE READING OF "FITS" (owner, 3 Dec 2026, part B: Jambo's draft ask and a request decide alike): where the request's
      title names a kind of deal, only a paper whose title or type shares a word of that kind fits (caDraftStrong —
@@ -1717,11 +1717,11 @@ function ikTeamPanelOpts(r, o){
       pills:ikHeadPillsHtml(r), moreBesidePills:true, acts, menuHtml:menu, moreAria:i18t('reg_more_actions') },
     acts, body,
     onMenu:act=>{
-      if(act==='pick') intakePick(r.id);
-      else if(act==='promise') intakePromiseAsk(r.id);
-      else if(act==='decline') intakeSetStatus(r.id,'declined');
-      else if(act==='withdraw') intakeSetStatus(r.id,'withdrawn');
-      else if(act==='track') intakeTrackCopy(r.id);
+      if(act==='pick') Promise.resolve(intakePick(r.id)).catch(err => globalThis.hatiQuiet?.('views/intake:onMenu (1)', err));
+      else if(act==='promise') Promise.resolve(intakePromiseAsk(r.id)).catch(err => globalThis.hatiQuiet?.('views/intake:onMenu (2)', err));
+      else if(act==='decline') Promise.resolve(intakeSetStatus(r.id,'declined')).catch(err => globalThis.hatiQuiet?.('views/intake:onMenu (3)', err));
+      else if(act==='withdraw') Promise.resolve(intakeSetStatus(r.id,'withdrawn')).catch(err => globalThis.hatiQuiet?.('views/intake:onMenu (4)', err));
+      else if(act==='track') Promise.resolve(intakeTrackCopy(r.id)).catch(err => globalThis.hatiQuiet?.('views/intake:onMenu (5)', err));
     },
   };
 }
@@ -1820,11 +1820,11 @@ function ikPanelOpts(r, asker){
     head:{ eyebrow, title:r.title||'', sub, tone:st.tone, status:st.html, acts, menuHtml:menu, moreAria:i18t('reg_more_actions') },
     acts, body,
     onMenu:act=>{
-      if(act==='pick') intakePick(r.id);
-      else if(act==='promise') intakePromiseAsk(r.id);
-      else if(act==='decline') intakeSetStatus(r.id,'declined');
-      else if(act==='withdraw') intakeSetStatus(r.id,'withdrawn');
-      else if(act==='track') intakeTrackCopy(r.id);
+      if(act==='pick') Promise.resolve(intakePick(r.id)).catch(err => globalThis.hatiQuiet?.('views/intake:onMenu (6)', err));
+      else if(act==='promise') Promise.resolve(intakePromiseAsk(r.id)).catch(err => globalThis.hatiQuiet?.('views/intake:onMenu (7)', err));
+      else if(act==='decline') Promise.resolve(intakeSetStatus(r.id,'declined')).catch(err => globalThis.hatiQuiet?.('views/intake:onMenu (8)', err));
+      else if(act==='withdraw') Promise.resolve(intakeSetStatus(r.id,'withdrawn')).catch(err => globalThis.hatiQuiet?.('views/intake:onMenu (9)', err));
+      else if(act==='track') Promise.resolve(intakeTrackCopy(r.id)).catch(err => globalThis.hatiQuiet?.('views/intake:onMenu (10)', err));
     },
   };
 }
@@ -1900,7 +1900,7 @@ function ikColDefs(asker){
       { k:'promised', label:i18t('ik_f_promised'), w:136 }, { k:'files', label:i18t('ik_col_files'), w:56 }, { k:'asked', label:i18t('ik_col_asked'), w:66 }];
 }
 function ikRepaint(){ if(typeof keepScroll==='function') keepScroll(()=>renderIntake()); else renderIntake(); }
-const ikPlaceKeep = () => { if(typeof window!=='undefined'&&typeof window.placeSave==='function') try{ placeSave(); }catch(_){} };
+const ikPlaceKeep = () => { if(typeof window!=='undefined'&&typeof window.placeSave==='function') try{ placeSave(); }catch(_){ globalThis.hatiQuiet?.('views/intake:ikPlaceKeep', _);} };
 /* the head's box keeps the reader's caret across a repaint of the whole page
    (the list landing, the advice book landing, the ten-minute sweep) */
 function ikBoxKeep(){
@@ -1910,7 +1910,7 @@ function ikBoxKeep(){
   if(!(a&&a.matches&&a.matches(sel))) return ()=>{};
   const s=a.selectionStart, e=a.selectionEnd;
   return ()=>{ const b=document.querySelector(sel); if(!b||b===a) return;
-    try{ b.focus({ preventScroll:true }); b.setSelectionRange(s,e); }catch(_){} };
+    try{ b.focus({ preventScroll:true }); b.setSelectionRange(s,e); }catch(_){ globalThis.hatiQuiet?.('views/intake:ikBoxKeep', _);} };
 }
 function ikLhRegister(asker){
   if(typeof LC_PAGES==='object'&&LC_PAGES)
@@ -1996,7 +1996,7 @@ function iknByKey(r){ const b = (r && r.by) || {}; return b.id != null && b.id !
 function iknStands(r){
   if (r._adv) return { t: i18t('ikn_advice', { s: String(r.status || '') }) };
   if (r.contractId){ const c = typeof getContract === 'function' ? getContract(r.contractId) : null;
-    let m = null; try { m = c && typeof contractStatusMeta === 'function' ? contractStatusMeta(c) : null; } catch (_){ m = null; }
+    let m = null; try { m = c && typeof contractStatusMeta === 'function' ? contractStatusMeta(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/intake:iknStands', _); m = null; }
     return { t: c ? i18t('ikn_became', { name: c.name || '', ref: typeof contractRef === 'function' ? contractRef(c) : c.id, stage: String((m && m.label) || c.status || '').toLowerCase() }) : i18t('ikn_drafted') }; }
   const fit = ikFitOf(r);
   return { t: fit && fit.strong ? i18t('ikn_fits', { name: fit.name }) : i18t('ikn_open'), sub: r.assignee ? '' : i18t('ikn_needs_editor'), fit };
@@ -2040,7 +2040,7 @@ function iknDay(iso){
   const t = Date.parse(String(iso || '')); if (!isFinite(t)) return '';
   const d = new Date(t), n = new Date();
   if (d.toDateString() === n.toDateString()) return i18t('home_today');
-  try { return d.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : 'en-GB', { day: 'numeric', month: 'short' }); } catch (_){ return String(iso).slice(0, 10); }
+  try { return d.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : 'en-GB', { day: 'numeric', month: 'short' }); } catch (_){ globalThis.hatiQuiet?.('views/intake:iknDay', _); return String(iso).slice(0, 10); }
 }
 function iknIni(name){ const p = String(name || '').trim().split(/\s+/).filter(Boolean); return (((p[0] || '')[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); }
 /* AN ADVICE REQUEST'S CONTRACT (P-32: "About <contract>"): the agreement the asker named, read off the book by its name —
@@ -2268,7 +2268,7 @@ function iknPanelLs(r, may){
   const cp = String(r.counterparty || '').trim();
   if (!r._adv){
     let cpKey = '', cpDoor = false;
-    try { cpKey = cp && typeof window.cuKeyOf === 'function' ? cuKeyOf(cp) : ''; const v = cpKey && typeof window.cuCustomerOf === 'function' ? cuCustomerOf(cpKey) : null; cpDoor = !!(v && v.items && v.items.length); } catch (_){ cpDoor = false; }
+    try { cpKey = cp && typeof window.cuKeyOf === 'function' ? cuKeyOf(cp) : ''; const v = cpKey && typeof window.cuCustomerOf === 'function' ? cuCustomerOf(cpKey) : null; cpDoor = !!(v && v.items && v.items.length); } catch (_){ globalThis.hatiQuiet?.('views/intake:iknPanelLs', _); cpDoor = false; }
     if (cp) row(i18t('ikn_rd_party'), cpDoor ? `<button type="button" class="ikn-lg-a" data-ikn-cp="${E(cpKey)}" title="${E(i18t('ik_cp_go', { cp }))}">${E(cp)}</button>` : E(cp));
     const nda = cp ? ikCpNdaWords(cp) : '';
     if (nda) row(i18t('ikn_rd_nda'), E(nda === i18t('ik_cp_nda_none') ? i18t('ikn_nda_none') : nda), nda === i18t('ik_cp_nda_none') ? 'amber' : '');
@@ -2372,7 +2372,7 @@ function iknPanelHtml(r, may){
      Parties page's own reading), and each file with who added it */
   const cp = String(r.counterparty || '').trim();
   let cpKey = '', cpDoor = false;
-  try { cpKey = cp && typeof window.cuKeyOf === 'function' ? cuKeyOf(cp) : ''; const v = cpKey && typeof window.cuCustomerOf === 'function' ? cuCustomerOf(cpKey) : null; cpDoor = !!(v && v.items && v.items.length); } catch (_){ cpDoor = false; }
+  try { cpKey = cp && typeof window.cuKeyOf === 'function' ? cuKeyOf(cp) : ''; const v = cpKey && typeof window.cuCustomerOf === 'function' ? cuCustomerOf(cpKey) : null; cpDoor = !!(v && v.items && v.items.length); } catch (_){ globalThis.hatiQuiet?.('views/intake:iknPanelHtml', _); cpDoor = false; }
   const nda = cp && !r._adv ? ikCpNdaWords(cp) : '';
   const ndaOwed = nda && nda === i18t('ik_cp_nda_none');
   const who = ikIsMine(r) ? '' : String((r.by && r.by.name) || '').trim();
@@ -2407,22 +2407,22 @@ if (typeof document !== 'undefined' && !document._iknWired){ document._iknWired 
     if ((el = t.closest('[data-ikn-tab]'))){ e.preventDefault(); _ikn = el.getAttribute('data-ikn-tab'); _iknMoved = null; renderIntake({ rows: true }); return; }
     if ((el = t.closest('[data-ikn-adv]'))){ e.preventDefault(); e.stopPropagation(); if (typeof window.openAdviceModal === 'function') window.openAdviceModal(el.getAttribute('data-ikn-adv')); return; }
     if (t.closest('[data-ikn-adv-board]')){ e.preventDefault(); e.stopPropagation(); setView('advice'); return; }
-    if ((el = t.closest('[data-ikn-draft]'))){ e.preventDefault(); e.stopPropagation(); intakeDraft(el.getAttribute('data-ikn-draft')); return; }
+    if ((el = t.closest('[data-ikn-draft]'))){ e.preventDefault(); e.stopPropagation(); Promise.resolve(intakeDraft(el.getAttribute('data-ikn-draft'))).catch(err => globalThis.hatiQuiet?.('views/intake:load (1)', err)); return; }
     if ((el = t.closest('[data-ikn-ask]'))){ e.preventDefault(); e.stopPropagation(); intakeAskOpen(el.getAttribute('data-ikn-ask')); return; }
     if ((el = t.closest('[data-ikn-answer]'))){ e.preventDefault(); e.stopPropagation(); intakeAnswerOpen(el.getAttribute('data-ikn-answer')); return; }
     if ((el = t.closest('[data-ikn-check]'))){ e.preventDefault(); e.stopPropagation(); intakeCheckSend(el.getAttribute('data-ikn-check')); return; }
-    if ((el = t.closest('[data-ikn-ok]'))){ e.preventDefault(); e.stopPropagation(); intakeCheckAnswer(el.getAttribute('data-ikn-ok'), true); return; }
-    if ((el = t.closest('[data-ikn-change]'))){ e.preventDefault(); e.stopPropagation(); intakeCheckAnswer(el.getAttribute('data-ikn-change'), false); return; }
+    if ((el = t.closest('[data-ikn-ok]'))){ e.preventDefault(); e.stopPropagation(); Promise.resolve(intakeCheckAnswer(el.getAttribute('data-ikn-ok'), true)).catch(err => globalThis.hatiQuiet?.('views/intake:load (2)', err)); return; }
+    if ((el = t.closest('[data-ikn-change]'))){ e.preventDefault(); e.stopPropagation(); Promise.resolve(intakeCheckAnswer(el.getAttribute('data-ikn-change'), false)).catch(err => globalThis.hatiQuiet?.('views/intake:load (3)', err)); return; }
     if ((el = t.closest('[data-ikn-hand]'))){ e.preventDefault(); e.stopPropagation(); iknHandOn(el.getAttribute('data-ikn-hand')); return; }
     if (t.closest('[data-ikn-by-clear]')){ e.preventDefault(); _iknBy = ''; _iknSel = null; renderIntake({ rows: true }); ikPlaceKeep(); return; }
     if ((el = t.closest('[data-ikn-takedraft]'))){ e.preventDefault(); e.stopPropagation(); intakeTakeDraft(el.getAttribute('data-ikn-takedraft')); return; }
-    if ((el = t.closest('[data-ikn-pick]'))){ e.preventDefault(); e.stopPropagation(); intakePick(el.getAttribute('data-ikn-pick')); return; }
-    if ((el = t.closest('[data-ikn-back]'))){ e.preventDefault(); e.stopPropagation(); intakeSetStatus(el.getAttribute('data-ikn-back'), 'declined'); return; }
+    if ((el = t.closest('[data-ikn-pick]'))){ e.preventDefault(); e.stopPropagation(); Promise.resolve(intakePick(el.getAttribute('data-ikn-pick'))).catch(err => globalThis.hatiQuiet?.('views/intake:load (4)', err)); return; }
+    if ((el = t.closest('[data-ikn-back]'))){ e.preventDefault(); e.stopPropagation(); Promise.resolve(intakeSetStatus(el.getAttribute('data-ikn-back'), 'declined')).catch(err => globalThis.hatiQuiet?.('views/intake:load (5)', err)); return; }
     if ((el = t.closest('[data-ikn-cp]'))){ e.preventDefault(); e.stopPropagation(); if (typeof window.cuOpenCustomer === 'function'){ cuOpenCustomer(el.getAttribute('data-ikn-cp'));
       /* LAND ON IT: the party's own page, on its agreements (asked for once drawn, bounded) */
       let n = 0; const land = () => { const tb = document.querySelector('.cun-page[data-cu-screen="party"] .cunp-table');
         if (tb && typeof window.landOn === 'function'){ window.landOn(tb, { block: 'nearest', focus: false }); return; } if (++n < 30) setTimeout(land, 80); }; setTimeout(land, 0); } return; }
-    if ((el = t.closest('[data-ikn-file]'))){ e.preventDefault(); e.stopPropagation(); const r = (_intake.list || []).find(x => x && x.files && x.files.some(f => String(f.id) === el.getAttribute('data-ikn-file'))); if (r) intakeFileGet(r.id, el.getAttribute('data-ikn-file'), el.getAttribute('data-ikn-fname'), { open: true }); return; }
+    if ((el = t.closest('[data-ikn-file]'))){ e.preventDefault(); e.stopPropagation(); const r = (_intake.list || []).find(x => x && x.files && x.files.some(f => String(f.id) === el.getAttribute('data-ikn-file'))); if (r) Promise.resolve(intakeFileGet(r.id, el.getAttribute('data-ikn-file'), el.getAttribute('data-ikn-fname'), { open: true })).catch(err => globalThis.hatiQuiet?.('views/intake:load (6)', err)); return; }
     if ((el = t.closest('[data-ikn-open]'))){ e.preventDefault(); e.stopPropagation(); const id = el.getAttribute('data-ikn-open'); if (!(typeof pdOpenOnHome === 'function' && pdOpenOnHome(id, 'open')) && typeof openWorkspace === 'function') openWorkspace(id); return; }
     if ((el = t.closest('#ik-new')) && t.closest('.ikn-page')){ e.preventDefault(); openIntakeForm(); return; }
     /* A PRESS SELECTS, A DOUBLE PRESS OPENS (the list rule, insListWire; #762): the second press of a double press on the
@@ -2668,7 +2668,7 @@ function ikPaintRows(){
    (state.settings.intakeTargets); 0 is no target. Nothing is stored by reading it. */
 const IK_TARGET_DEFAULT = { take:2, draft:5, check:3 };
 function intakeTargets(){
-  let t={}; try{ t=(state.settings&&state.settings.intakeTargets)||{}; }catch(_){ t={}; }
+  let t={}; try{ t=(state.settings&&state.settings.intakeTargets)||{}; }catch(_){ globalThis.hatiQuiet?.('views/intake:intakeTargets', _); t={}; }
   const n=(v,d)=>{ const x=Number(v); return Number.isFinite(x)&&x>=0?Math.round(x):d; };
   return { take:n(t.take,IK_TARGET_DEFAULT.take), draft:n(t.draft,IK_TARGET_DEFAULT.draft), check:n(t.check,IK_TARGET_DEFAULT.check) };
 }
@@ -2778,7 +2778,7 @@ function intakeCheckSend(id){
   const r = (_intake.list || []).find(x => x && String(x.id) === String(id)); if (!r) return;
   /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): asked before the door opens (readGateAsk) */
   const rgC = r.contractId && typeof getContract === 'function' ? getContract(r.contractId) : null;
-  if (rgC && !intakeCheckSend._ok && typeof readGateOn === 'function' && readGateOn(rgC)){ readGateAsk(rgC).then(ok => { if (ok){ intakeCheckSend._ok = true; try { intakeCheckSend(id); } finally { intakeCheckSend._ok = false; } } }); return; }
+  if (rgC && !intakeCheckSend._ok && typeof readGateOn === 'function' && readGateOn(rgC)){ readGateAsk(rgC).then(ok => { if (ok){ intakeCheckSend._ok = true; try { intakeCheckSend(id); } finally { intakeCheckSend._ok = false; } } }).catch(err => globalThis.hatiQuiet?.('views/intake:intakeCheckSend', err)); return; }
   const first = ikFirst(r.by && r.by.name) || i18t('ikn_back_them');
   if (typeof lgpOpen !== 'function') return;
   lgpOpen({ id: 'ik-check', title: i18t('ikn_check_t', { first }), sub: i18t('ikn_check_s'),
@@ -2887,7 +2887,7 @@ async function intakeTrackCopy(id){
   const url=intakeTrackUrl(r);
   if(!url){ toast(i18t('ik_track_none'),'warn'); return; }
   try{ await navigator.clipboard.writeText(url); toast(i18t('ik_track_copied'),'ok'); }
-  catch(_){ try{ window.open(url,'_blank'); }catch(__){ toast(url,'warn'); } }
+  catch(_){ globalThis.hatiQuiet?.('views/intake:intakeTrackCopy (1)', _); try{ window.open(url,'_blank'); }catch(__){ globalThis.hatiQuiet?.('views/intake:intakeTrackCopy (2)', __); toast(url,'warn'); } }
 }
 
 Object.assign(window,{ikPlace,iknPanelLs,iknHandOn,iknAdvAbout,iknTitleOf,iknRows,ikPlacePut,iknTabSet,ikWithListHtml,ikFilesCellHtml,INTAKE_STATUS,IK_LIVE,IK_ROADS,IK_TONE,IK_MEDIAN_MIN,IK_STOPPED,

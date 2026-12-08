@@ -16,7 +16,7 @@ let _fm = { on: null };
 const FM_SEAT = 'flowmap';
 const _fmE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const _fmT = (k, v) => (typeof i18t === 'function') ? i18t(k, v) : k;
-const _fmLang = () => { try { return _fmT('hbk_lang') === 'sv' ? 'sv' : 'en'; } catch (_){ return 'en'; } };
+const _fmLang = () => { try { return _fmT('hbk_lang') === 'sv' ? 'sv' : 'en'; } catch (_){ globalThis.hatiQuiet?.('views/flowmap:_fmLang', _); return 'en'; } };
 const _fmW = v => { if (v == null) return ''; if (typeof v === 'string') return v; const l = _fmLang(); return String(v[l] != null ? v[l] : (v.en || '')); };
 /* a place's name: the Guide's row name where it has one, else the "/" word, else its first word in CA_PLACES —
    never a dictionary key (a key that is missing comes back as itself) */
@@ -25,7 +25,7 @@ const fmName = k => {
   const P = (typeof CA_PLACES !== 'undefined' && Array.isArray(CA_PLACES)) ? CA_PLACES.find(x => x.k === k) : null;
   const w = String((P && P.w && P.w[0]) || k); return w.charAt(0).toUpperCase() + w.slice(1);
 };
-const _fmKeep = () => { if (typeof placeSave === 'function'){ try { placeSave(); } catch (_){ /* a convenience */ } } };
+const _fmKeep = () => { if (typeof placeSave === 'function'){ try { placeSave(); } catch (_){ globalThis.hatiQuiet?.('views/flowmap:_fmKeep', _); /* a convenience */ } } };
 
 function fmPlace(){ return { on: _fm.on }; }
 function fmPlacePut(p){ _fm.on = (p && p.on && flowMapRow(p.on)) ? String(p.on) : null; }

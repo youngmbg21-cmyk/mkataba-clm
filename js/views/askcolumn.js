@@ -20,7 +20,7 @@
    2026): a press reads 50 or 100 (AC_SIZES, the reader's last choice kept in this browser), so the wall is 100 */
 const AC_MAX = 100;
 const AC_SIZES = [50, 100];
-function acSize(){ let v = 50; try { v = Number(localStorage.getItem('hati.v1.acSize')) || 50; } catch (_){ v = 50; } return AC_SIZES.includes(v) ? v : AC_SIZES[0]; }
+function acSize(){ let v = 50; try { v = Number(localStorage.getItem('hati.v1.acSize')) || 50; } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:acSize', _); v = 50; } return AC_SIZES.includes(v) ? v : AC_SIZES[0]; }
 /* how many answer columns stand beside the list at once */
 const AC_COLS_MAX = 3;
 /* STOP WHILE HE READS (owner, 26 Oct 2026: "need the ability to click on stop
@@ -84,7 +84,7 @@ function askColShown(){
      Discover page is in front and its New read has a choice, the read goes to exactly those, in the list's order */
   if (AC.scope && Array.isArray(AC.scope.ids) && typeof state !== 'undefined' && state.view === 'reads') return AC.scope.ids.slice();
   let cs = [];
-  try { cs = (typeof regFiltered === 'function') ? regFiltered() : []; } catch (_){ cs = []; }
+  try { cs = (typeof regFiltered === 'function') ? regFiltered() : []; } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColShown', _); cs = []; }
   return cs.filter(c => c && c.id && !c._codeNamed).map(c => String(c.id));
 }
 
@@ -96,7 +96,7 @@ function askColTexts(ids){
   for (const id of ids){
     const c = (typeof getContract === 'function') ? getContract(id) : null;
     if (!c || (typeof isUpload === 'function' && isUpload(c))) continue;
-    let t = ''; try { t = (typeof contractPlainText === 'function') ? contractPlainText(c) : ''; } catch (_){ t = ''; }
+    let t = ''; try { t = (typeof contractPlainText === 'function') ? contractPlainText(c) : ''; } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColTexts', _); t = ''; }
     if (t && t.length >= 120) out[id] = t;
   }
   return out;
@@ -127,7 +127,7 @@ function askColPlan(o){
 /* one press, named so its batches share a record on the server (colRunRecord) */
 function askColRunId(p){
   let hex = '';
-  try { const a = new Uint8Array(8); crypto.getRandomValues(a); hex = [...a].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_){ hex = Math.random().toString(16).slice(2, 18).padEnd(16, '0'); }
+  try { const a = new Uint8Array(8); crypto.getRandomValues(a); hex = [...a].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColRunId', _); hex = Math.random().toString(16).slice(2, 18).padEnd(16, '0'); }
   return { id: 'cr_' + hex, from: p.from, to: p.to };
 }
 function askColWhereText(p){
@@ -167,7 +167,7 @@ let _acReadsAt = 0, _acReadsP = null;
 async function askColReads(force){
   if (!force && AC.reads && Date.now() - _acReadsAt < 60000) return AC.reads;
   if (_acReadsP) return _acReadsP;
-  _acReadsP = (async () => { try { const r = await api('columns/reads'); AC.reads = r || { reads: [], arrivals: {} }; _acReadsAt = Date.now(); } catch (_){ AC.reads = AC.reads || { reads: [], arrivals: {} }; } finally { _acReadsP = null; } return AC.reads; })();
+  _acReadsP = (async () => { try { const r = await api('columns/reads'); AC.reads = r || { reads: [], arrivals: {} }; _acReadsAt = Date.now(); } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColReads', _); AC.reads = AC.reads || { reads: [], arrivals: {} }; } finally { _acReadsP = null; } return AC.reads; })();
   return _acReadsP;
 }
 
@@ -212,21 +212,21 @@ async function askColLoadMany(askIds, ids){
     if (need.length) try {
       const r2 = await api('columns/answers', 'POST', { askIds: ks, ids: need, texts: askColTexts(need) });
       Object.entries((r2 && r2.byAsk) || {}).forEach(([k, v]) => { const into = (r && r.byAsk && r.byAsk[k]); if (into && v) Object.assign(into.answers || (into.answers = {}), v.answers || {}); });
-    } catch (_){ /* said by the cells still empty */ }
+    } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColLoadMany (1)', _); /* said by the cells still empty */ }
     take(r);
     return true;
-  } catch (_){ return false; }
+  } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColLoadMany (2)', _); return false; }
 }
 async function askColTeam(){
   try { const r = await api('columns'); AC.team = (r && r.asks) || []; AC.packs = (r && r.packs) || []; (AC.team || []).forEach(a => { AC.asks[a.id] = AC.asks[a.id] || a; }); }
-  catch (_){ AC.team = AC.team || []; }
+  catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColTeam', _); AC.team = AC.team || []; }
   return AC.team;
 }
 /* ---- THE TABLE: a head and a cell per answer column ---- */
 function askColWhen(at){
   const d = new Date(at || ''); if (!Number.isFinite(d.getTime())) return '';
   const loc = (typeof langLocale === 'function') ? langLocale() : undefined;
-  try { return d.toLocaleString(loc, { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }); } catch (_){ return d.toISOString().slice(0, 16).replace('T', ' '); }
+  try { return d.toLocaleString(loc, { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }); } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColWhen', _); return d.toISOString().slice(0, 16).replace('T', ' '); }
 }
 /* THE CLAUSE AN ANSWER CAME FROM, AS ITS NUMBER ("11.2", "IV", "B"): one
    reading for the cell's § chip and the panel's "Go to clause N" */
@@ -424,7 +424,7 @@ function askColDeskNameOf(cid){
   const c = (typeof getContract === 'function') ? getContract(cid) : null;
   if (!c) return cid;
   let n = '';
-  try { if (typeof regShortTitle === 'function') n = String(regShortTitle(c) || ''); } catch (_){ n = ''; }
+  try { if (typeof regShortTitle === 'function') n = String(regShortTitle(c) || ''); } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColDeskNameOf', _); n = ''; }
   n = n || String(c.name || c.counterparty || cid);
   const party = String(c.counterparty || '').trim();
   return (party && !n.toLowerCase().includes(party.toLowerCase())) ? `${n} · ${party}` : n;
@@ -484,7 +484,7 @@ function askColDeskPaint(turned){
   const still = (typeof listGlideOff === 'function') ? listGlideOff() : true;
   const inner = desk.firstElementChild;
   if (turned && !still && inner && typeof inner.animate === 'function'){
-    try { inner.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: AC_DESK_SLIDE_MS, easing: 'ease-out' }); } catch (_){}
+    try { inner.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: AC_DESK_SLIDE_MS, easing: 'ease-out' }); } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColDeskPaint', _);}
   }
 }
 
@@ -503,7 +503,7 @@ async function askColSummary(force){
     AC.summary = (r && r.asks) || []; AC.others = (r && r.others) || 0;
     (AC.summary || []).forEach(a => { AC.asks[a.id] = Object.assign(AC.asks[a.id] || {}, a); });
   }
-  catch (_){ AC.summary = AC.summary || []; }
+  catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColSummary', _); AC.summary = AC.summary || []; }
   if (!AC.packs.length) await askColTeam();
   return AC.summary;
 }
@@ -630,7 +630,7 @@ function askColFactsState(){
 const _acKt = {};
 function askColFactsKtHtml(c){
   const id = String(c.id), got = _acKt[id];
-  if (!got){ askColFactsKtLoad(id); return ''; }
+  if (!got){ Promise.resolve(askColFactsKtLoad(id)).catch(err => globalThis.hatiQuiet?.('views/askcolumn:askColFactsKtHtml', err)); return ''; }
   if (!got.length) return '';
   const row = f => {
     const a = f.answer, no = a ? askColClauseNo(a) : '';
@@ -645,7 +645,7 @@ async function askColFactsKtLoad(id){
   if (_acKt[id] === null) return;
   _acKt[id] = null;
   let facts = [];
-  try { const r = await api('columns/facts/' + encodeURIComponent(id)); facts = (r && r.facts) || []; } catch (_){ facts = []; }
+  try { const r = await api('columns/facts/' + encodeURIComponent(id)); facts = (r && r.facts) || []; } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColFactsKtLoad', _); facts = []; }
   _acKt[id] = facts;
   const host = (typeof document !== 'undefined') ? document.querySelector(`[data-ac-facts-for="${CSS.escape(id)}"]`) : null;
   if (host) host.innerHTML = askColFactsKtHtml({ id });
@@ -656,7 +656,7 @@ async function askColFactsKtLoad(id){
 const _acOdd = {};
 function askColOddHtml(c){
   const id = String(c.id), got = _acOdd[id];
-  if (got === undefined){ askColOddLoad(id); return `<div class="ac-odd" data-ac-odd-for="${_acE(id)}"></div>`; }
+  if (got === undefined){ Promise.resolve(askColOddLoad(id)).catch(err => globalThis.hatiQuiet?.('views/askcolumn:askColOddHtml', err)); return `<div class="ac-odd" data-ac-odd-for="${_acE(id)}"></div>`; }
   return `<div class="ac-odd" data-ac-odd-for="${_acE(id)}">${askColOddInner(id)}</div>`;
 }
 function askColOddInner(id){
@@ -667,7 +667,7 @@ function askColOddInner(id){
 async function askColOddLoad(id){
   if (_acOdd[id] === null) return;
   _acOdd[id] = null;
-  let r = null; try { r = await api('columns/unusual/' + encodeURIComponent(id)); } catch (_){ r = null; }
+  let r = null; try { r = await api('columns/unusual/' + encodeURIComponent(id)); } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColOddLoad', _); r = null; }
   _acOdd[id] = r || { lines: [] };
   const host = (typeof document !== 'undefined') ? document.querySelector(`[data-ac-odd-for="${CSS.escape(id)}"]`) : null;
   if (host) host.innerHTML = askColOddInner(id);
@@ -742,7 +742,7 @@ function askColXlsx(askIds, only, title){
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     if (typeof toast === 'function') toast(_acT('ac_xlsx_done', { n: rows.length }), 'ok');
     return true;
-  } catch (_){ if (typeof toast === 'function') toast(_acT('ac_xlsx_failed'), 'warn'); return false; }
+  } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColXlsx', _); if (typeof toast === 'function') toast(_acT('ac_xlsx_failed'), 'warn'); return false; }
 }
 /* ONE TABLE, TWO WAYS OUT: the rows Copy puts on the clipboard and Download writes into an Excel file are one reading */
 function askColTableOf(askIds, only){
@@ -768,7 +768,7 @@ async function askColCopyMany(askIds, only){
       await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([tsv], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]);
     else await navigator.clipboard.writeText(tsv);
     if (typeof toast === 'function') toast(_acT('ac_copied'), 'ok');
-  } catch (_){ if (typeof toast === 'function') toast(_acT('ac_copy_failed'), 'warn'); }
+  } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColCopyMany', _); if (typeof toast === 'function') toast(_acT('ac_copy_failed'), 'warn'); }
 }
 /* AS ANSWERS LAND: Discover is drawn again, and Jambo's panel beside the page in front (the facts, Unusual for you) */
 function askColPaintPanel(){
@@ -798,7 +798,7 @@ async function askColReadRun(base, ids, opts){
   AC.lastRun = null; AC.stopped = null; AC.openQ = null; AC.qWalk = null; AC.moreOpen = null;
   /* A READ IS WATCHED WHERE IT RUNS (owner, 29 Oct 2026: "Next 50 … takes me to jambo and leaves me there"):
      the panel turns from his conversation back to its Overview, where the desk stands; the words are kept */
-  if (typeof jamboTalkBack === 'function') try { jamboTalkBack(); } catch (_){}
+  if (typeof jamboTalkBack === 'function') try { jamboTalkBack(); } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColReadRun (1)', _);}
   askColPaintPanel(); askColDeskStart();
   /* the questions are known: their columns stand on the list before the first answer (the stream says them first) */
   const takeAsks = (asks, part) => {
@@ -833,7 +833,7 @@ async function askColReadRun(base, ids, opts){
     const ac = (typeof AbortController === 'function') ? new AbortController() : null;
     AC.busy.ac = ac;
     try { r = (typeof apiStream === 'function') ? await apiStream('ai/column', { ...body, stream: true }, onEvent, ac ? { signal: ac.signal } : undefined) : null; }
-    catch (_){ r = null; }
+    catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColReadRun (2)', _); r = null; }
     if (AC.busy.stop){ got.calls += streamCalls; got.stopped = true; break; }
     if (!r){
       /* the calls the broken stream already spent are still spent: they are counted, never hidden */
@@ -889,10 +889,10 @@ function askColRunEnd(got, base, name){
   }
   _acSumAt = 0; _acReadsAt = 0;
   /* a stopped press says so on its record */
-  if (got.stopped && base && base.run && base.run.id) api(`columns/reads/${encodeURIComponent(base.run.id)}/stop`, 'POST', {}).catch(() => {});
+  if (got.stopped && base && base.run && base.run.id) api(`columns/reads/${encodeURIComponent(base.run.id)}/stop`, 'POST', {}).catch((err) => { globalThis.hatiQuiet?.('views/askcolumn:askColRunEnd (1)', err);});
   _acRegRepaint();
   askColPaintPanel();
-  Promise.all([askColSummary(true), askColReads(true)]).then(() => askColPaintPanel());
+  Promise.all([askColSummary(true), askColReads(true)]).then(() => askColPaintPanel()).catch(err => globalThis.hatiQuiet?.('views/askcolumn:askColRunEnd (2)', err));
 }
 /* STOP MEANS STOP: the stream is cancelled at once (the server starts no further read; the few already with
    Jambo finish there and are kept, free on Carry on),
@@ -900,7 +900,7 @@ function askColRunEnd(got, base, name){
 function askColStop(){
   const b = AC.busy; if (!b) return;
   b.stop = true; b.ids = [];
-  try { if (b.ac) b.ac.abort(); } catch (_){}
+  try { if (b.ac) b.ac.abort(); } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColStop', _);}
   askColListSoon(true); askColPaintPanel();
 }
 /* CARRY ON WITH THE REST: the same question, the contracts the stop left */
@@ -961,8 +961,8 @@ if (typeof document !== 'undefined' && !document._acWired){
       const go = () => { if (typeof window.discoverOpen === 'function') discoverOpen(); else if (typeof setView === 'function') setView('reads'); };
       if (!(typeof window.dkLeavePageThen === 'function' && window.dkLeavePageThen(go))) go();
       return; }
-    const ft = t.closest('[data-fa-tog]'); if (ft){ e.preventDefault(); const id = ft.getAttribute('data-fa-tog'); askColFactSet(id, ft.getAttribute('aria-pressed') !== 'true'); return; }
-    if (t.closest('[data-fa-readall]')){ e.preventDefault(); askColFactsReadAll(); return; }
+    const ft = t.closest('[data-fa-tog]'); if (ft){ e.preventDefault(); const id = ft.getAttribute('data-fa-tog'); Promise.resolve(askColFactSet(id, ft.getAttribute('aria-pressed') !== 'true')).catch(err => globalThis.hatiQuiet?.('views/askcolumn:load (1)', err)); return; }
+    if (t.closest('[data-fa-readall]')){ e.preventDefault(); Promise.resolve(askColFactsReadAll()).catch(err => globalThis.hatiQuiet?.('views/askcolumn:load (2)', err)); return; }
     const od = t.closest('[data-ac-odd-show]'); if (od){ e.preventDefault(); askColOddShow(od.getAttribute('data-ac-odd-show')); return; }
   });
   /* a rule is saved when its box is left with new words (a change event: once, never per key) */
@@ -970,7 +970,7 @@ if (typeof document !== 'undefined' && !document._acWired){
     const el = e.target && e.target.closest ? e.target : null; if (!el) return;
     const t = el.closest('[data-fa-rule]'); if (!t) return;
     const id = t.getAttribute('data-fa-rule'), a = (AC.summary || []).find(x => x.id === id);
-    if (a && String(a.rule || '') !== t.value.trim()) askColRuleSet(id, t.value.trim());
+    if (a && String(a.rule || '') !== t.value.trim()) Promise.resolve(askColRuleSet(id, t.value.trim())).catch(err => globalThis.hatiQuiet?.('views/askcolumn:load (3)', err));
   });
 }
 /* THE ASK FROM DISCOVER (owner, 12 Nov 2026): the same read (askColReadRun, the same route, the same record), started
@@ -1007,7 +1007,7 @@ async function askColAskHere(o){
   if (Array.isArray(o.where) && o.where.length) base.run.where = o.where.slice(0, 40);
   if (Number(o.of) > 0) base.run.of = Number(o.of);
   AC.form = null; AC.chosen = null;
-  if (typeof o.onRun === 'function') try { o.onRun(base.run.id); } catch (_){}
+  if (typeof o.onRun === 'function') try { o.onRun(base.run.id); } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:askColAskHere', _);}
   const got = await askColReadRun(base, plan.pick, { name, onFirst: o.onFirst });
   got.runId = base.run.id;
   const named = (!o.pack && got.asks[0] && got.asks[0].name) || name;
@@ -1025,7 +1025,7 @@ function _acRegRepaint(){
   regRepaint();
 }
 /* the Discover page is drawn again as answers land (it draws nothing unless it is the page in front) */
-function _acDiscoverLive(now){ if (typeof state !== 'undefined' && state.view === 'reads' && typeof window.discoverLive === 'function'){ try { discoverLive(now); } catch (_){} } }
+function _acDiscoverLive(now){ if (typeof state !== 'undefined' && state.view === 'reads' && typeof window.discoverLive === 'function'){ try { discoverLive(now); } catch (_){ globalThis.hatiQuiet?.('views/askcolumn:_acDiscoverLive', _);} } }
 
 Object.assign(window, { askColAskHere, askColShown, askColTeam, askColDrop, askColLoad, askColLoadMany, askColCopyMany, askColTableOf, askColXlsx, xlBook, xlZip, xlCrc, askColGo, askColCheck, askColMay, askColNameOf, AC, AC_MAX, AC_COLS_MAX, AC_BATCH, AC_SIZES, AC_DESK_TURN_MS, acSize, askColPlan, askColNextWords, askColDoneSay, askColDeskAt, askColDeskPast, askColDeskStop, askColUnread, askColWhereText, askColWhen, askColReads, askColPackAskIds, askColStop, askColCarryOn, askColKeep, askColDelete, askColIsPortfolio, askColReword, askColPackPicked,
   askColOn, askColClauseNo,

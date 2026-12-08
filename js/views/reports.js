@@ -117,7 +117,7 @@ const REPORT_METRICS=[
    two renderings of the same bar can never label it differently. */
 const repMonthLabel = m => { try{
     return new Date(m+'-01').toLocaleDateString(langLocale(),{month:'short',year:'numeric'});
-  }catch(e){ return String(m); } };
+  }catch(e){ globalThis.hatiQuiet?.('views/reports:repMonthLabel', e); return String(m); } };
 const DEFAULT_REPORT_METRICS=['avgCycle','ageReview','ageDraft','renewal'];
 function reportMetricSel(){
   const s=(state.settings&&Array.isArray(state.settings.reportMetrics))?state.settings.reportMetrics.slice():DEFAULT_REPORT_METRICS.slice();
@@ -205,7 +205,7 @@ function wireReportDropdowns(){
     state.settings=state.settings||{};
     if(kind==='metric'){ const arr=reportMetricSel(); arr[idx]=val; state.settings.reportMetrics=arr; }
     else { const arr=reportChartSel(); arr[idx]=val; state.settings.reportCharts=arr; }
-    if(typeof saveSettings==='function') saveSettings();
+    if(typeof saveSettings==='function') Promise.resolve(saveSettings()).catch(err => globalThis.hatiQuiet?.('views/reports:wireReportDropdowns', err));
     renderReports();
   }));
   // one global outside-click closer, registered once so renders don't stack it
@@ -260,20 +260,20 @@ async function repHydrateCharts(items){
   const bars=it=>{ const host=document.getElementById(it.key); if(host) host.innerHTML=it.fallback; };
   if(typeof aiChartLib!=='function'||typeof AI_CHARTS==='undefined'){ items.forEach(bars); return; }
   let Chart;
-  try{ Chart=await aiChartLib(); }catch(_){ items.forEach(bars); return; }
+  try{ Chart=await aiChartLib(); }catch(_){ globalThis.hatiQuiet?.('views/reports:repHydrateCharts (1)', _); items.forEach(bars); return; }
   for(const it of items){
     const host=document.getElementById(it.key); if(!host) continue;
     const canvas=host.querySelector('canvas');
     if(!canvas||!it.cfg){ bars(it); continue; }
     if(typeof aiChartDestroy==='function') aiChartDestroy(it.key);
     try{ AI_CHARTS.set(it.key, new Chart(canvas.getContext('2d'), it.cfg)); }
-    catch(_){ bars(it); }
+    catch(_){ globalThis.hatiQuiet?.('views/reports:repHydrateCharts (2)', _); bars(it); }
   }
 }
 function renderReports(){
   const r=computeReports();
   // this month's portfolio figures, banked for "what changed since last month"
-  if(typeof hatiRecordMonthlySnapshot==='function') try{ hatiRecordMonthlySnapshot(); }catch(_){}
+  if(typeof hatiRecordMonthlySnapshot==='function') try{ hatiRecordMonthlySnapshot(); }catch(_){ globalThis.hatiQuiet?.('views/reports:renderReports (1)', _);}
   // a repaint replaces the canvases wholesale — destroy the old instances first
   if(typeof AI_CHARTS!=='undefined'&&typeof aiChartDestroy==='function')
     for(const k of Array.from(AI_CHARTS.keys())) if(String(k).startsWith('repchart-')) aiChartDestroy(k);
@@ -312,7 +312,7 @@ function renderReports(){
   const chartSlot=(idx)=>{
     const ch=REPORT_CHARTS.find(x=>x.k===csel[idx])||REPORT_CHARTS[idx];
     const key=`repchart-${idx}`;
-    let cfg=null; try{ cfg=repChartConfig(ch.k, r); }catch(_){ cfg=null; }
+    let cfg=null; try{ cfg=repChartConfig(ch.k, r); }catch(_){ globalThis.hatiQuiet?.('views/reports:chartSlot', _); cfg=null; }
     const fallback=ch.render(r);
     chartItems.push({ key, cfg, fallback });
     const acts=(cfg&&typeof aiChartActionsHtml==='function')
@@ -375,7 +375,7 @@ function renderReports(){
     if(typeof openWeeklyReview==='function') openWeeklyReview(); });
   const hb=document.getElementById('rep-health');
   if(hb) hb.addEventListener('click',()=>{ if(typeof openHealthReport==='function') openHealthReport(); });
-  repHydrateCharts(chartItems.filter(it=>it.cfg));
+  Promise.resolve(repHydrateCharts(chartItems.filter(it=>it.cfg))).catch(err => globalThis.hatiQuiet?.('views/reports:renderReports (2)', err));
   setActiveNav('reports');
 }
 function exportReportsCsv(r){

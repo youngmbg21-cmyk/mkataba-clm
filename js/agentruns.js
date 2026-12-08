@@ -37,7 +37,7 @@ async function agentsStatusLoad(){
     const s = await api('agents/status', 'GET', undefined, { quiet: true });
     if (s && s.agents){ _arStatus = s; if (!_arSince) _arSince = s.at || ''; }
     return s;
-  } catch (_){ return null; }
+  } catch (_){ globalThis.hatiQuiet?.('agentruns:agentsStatusLoad', _); return null; }
 }
 async function agentRunNow(k){
   const r = await api('agents/' + encodeURIComponent(k) + '/run', 'POST', {});
@@ -148,7 +148,7 @@ async function contractsTakeRow(row){
     try {
       const full = await api('contracts/' + encodeURIComponent(row.id), 'GET', undefined, { quiet: true });
       if (full && !contractSavePending(cur)){ Object.assign(cur, full); cur._v = full._v; cur._loaded = true; cur._light = false; }
-    } catch (_){ return false; }
+    } catch (_){ globalThis.hatiQuiet?.('agentruns:contractsTakeRow', _); return false; }
     return true;
   }
   const next = (typeof migrateContract === 'function') ? migrateContract(row) : row;
@@ -162,7 +162,7 @@ async function contractsTakeChanged(opts){
   const o = opts || {};
   const q = 'contracts/changed?since=' + encodeURIComponent(_arSince || '') + (o.reach ? '&reach=1' : '');
   let r = null;
-  try { r = await api(q, 'GET', undefined, { quiet: true }); } catch (_){ return false; }
+  try { r = await api(q, 'GET', undefined, { quiet: true }); } catch (_){ globalThis.hatiQuiet?.('agentruns:contractsTakeChanged', _); return false; }
   if (!r) return false;
   let moved = false;
   for (const row of (Array.isArray(r.rows) ? r.rows : [])) if (await contractsTakeRow(row)) moved = true;
@@ -198,7 +198,7 @@ function agentsWatch(){
   if (_arTimer || typeof setInterval !== 'function') return;
   _arTimer = setInterval(() => {
     if (!state || state.view !== 'agents'){ clearInterval(_arTimer); _arTimer = null; return; }
-    agentsBeat(false).catch(() => {});
+    agentsBeat(false).catch((err) => { globalThis.hatiQuiet?.('agentruns:agentsWatch', err);});
   }, AR_BEAT_MS);
 }
 

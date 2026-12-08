@@ -38,7 +38,8 @@ function topLevelNames(dir, out = new Set()) {
     if (entry.isDirectory()) { topLevelNames(full, out); continue; }
     if (!entry.name.endsWith('.js')) continue;
     let src;
-    try { src = fs.readFileSync(full, 'utf8'); } catch { continue; }
+    /* Rule 10: an unreadable file is said, never skipped quietly (its names would then read as undefined everywhere) */
+    try { src = fs.readFileSync(full, 'utf8'); } catch (e) { throw new Error('eslint.config.js could not read ' + full + ': ' + e.message); }
     /* A binary-ish file (js/aimd.js carries embedded data) reads fine as utf8
        but has nothing to collect; the patterns simply find nothing. */
     /* THE SECOND WAY THIS APP MAKES A GLOBAL, and leaving it out is what made
@@ -172,6 +173,172 @@ const BROWSER = [
 const browserGlobals = {};
 for (const n of BROWSER) browserGlobals[n] = 'readonly';
 
+/* RULE 10 — NO ERROR IS SWALLOWED SILENTLY (security round 2, 7 Dec 2026: "Log in every catch; add no-empty and
+ * promise lint rules"). Two rules of HaTi's own, written here because the packages that carry them elsewhere
+ * (typescript-eslint's no-floating-promises needs the type checker over every file; eslint-plugin-promise is not
+ * installed) would be a new dependency for two small checks — these read the code the same way, with no types.
+ *
+ *   hati/no-silent-catch      a `catch` must USE what it caught — pass it on, reply with it, log it (hatiQuiet,
+ *                             srvFailLog) — or throw. A catch holding only a comment saying why is still silent; so is
+ *                             `catch (e) { return null; }` and `void e`. The same for `.catch(handler)`.
+ *   hati/no-floating-promise  a promise nobody waits for: a call to an async function (declared in the file, or one
+ *                             of the app's own async globals) or a `.then`/`.finally` chain with no rejection handler,
+ *                             standing alone as a statement. Await it, return it, or end it in `.catch(e => …)`.
+ *
+ * With no-empty (allowEmptyCatch: false) beside them, for server/ and js/. audit-tests/rule10-no-silent-errors.test.js
+ * stages each fault and holds the real code at zero. */
+const APP_ASYNC = new Set();
+(function asyncNames(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) { asyncNames(full); continue; }
+    if (!entry.name.endsWith('.js')) continue;
+    let src;
+    try { src = fs.readFileSync(full, 'utf8'); } catch (e) { throw new Error('eslint.config.js could not read ' + full + ': ' + e.message); }
+    for (const m of src.matchAll(/^async\s+function\s*([A-Za-z_$][\w$]*)/gm)) APP_ASYNC.add(m[1]);
+  }
+})(path.join(__dirname, 'js'));
+function r10Throws(node) {
+  let hit = false;
+  (function walk(n) {
+    if (hit || !n || typeof n.type !== 'string') return;
+    if (n.type === 'ThrowStatement') { hit = true; return; }
+    if (/Function/.test(n.type)) return;
+    for (const k of Object.keys(n)) {
+      if (k === 'parent') continue;
+      const v = n[k];
+      if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v);
+    }
+  })(node);
+  return hit;
+}
+function r10Uses(context, owner, param) {
+  if (!param) return false;
+  if (param.type !== 'Identifier') return true;
+  return context.sourceCode.getDeclaredVariables(owner).filter(v => v.name === param.name)
+    .some(v => v.references.some(r => r.isRead() && !(r.identifier.parent.type === 'UnaryExpression' && r.identifier.parent.operator === 'void')));
+}
+/* THE PLACES OLDER TESTS HOLD AS THEY ARE (Blocked – needs owner). Some existing tests read the source and pin a
+ * place's exact words (`catch (_) {}`, `.catch(() => {})`, a bare call); changing those words turns the test red, and
+ * the round may not edit an existing test. Each such place is named in test/rule10-blocked-known.json — file, rule,
+ * the function it sits in, its words, how many, and the tests that hold it — and only those are let through. The list
+ * ONLY SHRINKS: audit-tests/rule10-no-silent-errors.test.js fails on an entry whose place is gone or fixed, and on a
+ * count above what it says; a new silent place anywhere, or one more in a named function, is an error. */
+const R10_BLOCKED = (() => {
+  const file = path.join(__dirname, 'test', 'rule10-blocked-known.json');
+  let raw;
+  try { raw = fs.readFileSync(file, 'utf8'); } catch (e) { throw new Error('eslint.config.js could not read ' + file + ': ' + e.message); }
+  return JSON.parse(raw).blocked;
+})();
+function r10Where(node) {
+  for (let n = node.parent; n; n = n.parent) {
+    if (n.type === 'FunctionDeclaration' && n.id) return n.id.name;
+    if (/Function/.test(n.type)) {
+      const p = n.parent;
+      if (p && p.type === 'VariableDeclarator' && p.id.type === 'Identifier') return p.id.name;
+      if (p && (p.type === 'Property' || p.type === 'MethodDefinition') && p.key && p.key.type === 'Identifier') return p.key.name;
+      if (p && p.type === 'AssignmentExpression' && p.left.type === 'MemberExpression' && !p.left.computed) return p.left.property.name;
+    }
+  }
+  return '(top)';
+}
+function r10KeyOf(context, node, rule) {
+  const at = node.type === 'BlockStatement' && node.parent && node.parent.type === 'CatchClause' ? node.parent : node;
+  return { file: path.relative(__dirname, context.filename).split(path.sep).join('/'), rule, where: r10Where(at),
+    text: context.sourceCode.getText(at).replace(/\s+/g, ' ').trim() };
+}
+/* report(), through the blocked list: each entry lets through at most its count, per file, per run */
+function r10Report(context, used, rule, d) {
+  const k = r10KeyOf(context, d.node, rule);
+  const hit = R10_BLOCKED.find(b => b.file === k.file && b.rule === k.rule && b.where === k.where && b.text === k.text);
+  if (hit) {
+    const id = R10_BLOCKED.indexOf(hit);
+    used.set(id, (used.get(id) || 0) + 1);
+    R10_SEEN.set(id, (R10_SEEN.get(id) || 0) + 1);
+    if (used.get(id) <= hit.count) return;
+  }
+  context.report(d);
+}
+/* how many places each entry met, in this process (the audit test reads it: an entry meeting fewer than its count
+   is a place fixed or gone, and the list must shrink to match) */
+const R10_SEEN = new Map();
+const R10_CORE_NO_EMPTY = require('eslint/use-at-your-own-risk').builtinRules.get('no-empty');
+const HATI_PLUGIN = { rules: {
+  'no-silent-catch': {
+    meta: { type: 'problem', messages: {
+      clause: 'This catch swallows what it caught. Use it (pass it on, reply with it, or log it with hatiQuiet / srvFailLog) or throw — a comment alone does not say it to anyone (Rule 10).',
+      handler: 'This .catch handler swallows the rejection. Take the error and log it with hatiQuiet / srvFailLog, or rethrow (Rule 10).' } },
+    create(context) {
+      const used = new Map();
+      const report = d => r10Report(context, used, 'hati/no-silent-catch', d);
+      return {
+        CatchClause(node) {
+          if (r10Uses(context, node, node.param) || r10Throws(node.body)) return;
+          report({ node, messageId: 'clause' });
+        },
+        CallExpression(node) {
+          const c = node.callee;
+          if (c.type !== 'MemberExpression' || c.computed || c.property.name !== 'catch' || node.arguments.length !== 1) return;
+          const fn = node.arguments[0];
+          if (!/Function/.test(fn.type)) return;
+          if (r10Uses(context, fn, fn.params[0]) || (fn.body.type === 'BlockStatement' && r10Throws(fn.body))) return;
+          report({ node, messageId: 'handler' });
+        },
+      };
+    },
+  },
+  'no-floating-promise': {
+    meta: { type: 'problem', messages: {
+      floating: 'A promise nobody waits for: await it, return it, or end it in .catch(e => hatiQuiet(…, e)) — its failure would go unheard (Rule 10).' } },
+    create(context) {
+      const used = new Map();
+      const inApp = /[\\/]js[\\/]/.test(context.filename);
+      const isAsyncDef = v => v.defs.some(d => (d.type === 'FunctionName' && d.node.async)
+        || (d.type === 'Variable' && d.node.init && /Function/.test(d.node.init.type) && d.node.init.async));
+      function floats(e) {
+        if (e.type !== 'CallExpression') return false;
+        const c = e.callee;
+        /* the LAST link decides: .catch handles; .then(ok, fail) handles; .then(ok) can still reject (and ok can
+           throw); .finally passes a rejection through, so the link before it decides */
+        if (c.type === 'MemberExpression' && !c.computed && (c.property.name === 'then' || c.property.name === 'finally')) {
+          for (let x = e; ;) {
+            const p = x.callee.property.name;
+            if (p === 'catch') return false;
+            if (p === 'then') return x.arguments.length < 2;
+            const o = x.callee.object;
+            if (p === 'finally' && o.type === 'CallExpression' && o.callee.type === 'MemberExpression' && !o.callee.computed) { x = o; continue; }
+            return true;
+          }
+        }
+        if (c.type === 'Identifier') {
+          const ref = context.sourceCode.getScope(c).references.find(r => r.identifier === c);
+          if (ref && ref.resolved && ref.resolved.defs.length) return isAsyncDef(ref.resolved);
+          return inApp && APP_ASYNC.has(c.name);
+        }
+        return inApp && c.type === 'MemberExpression' && !c.computed && c.object.type === 'Identifier'
+          && c.object.name === 'window' && APP_ASYNC.has(c.property.name);
+      }
+      return {
+        ExpressionStatement(node) { if (floats(node.expression)) r10Report(context, used, 'hati/no-floating-promise', { node, messageId: 'floating' }); },
+      };
+    },
+  },
+  /* ESLint's own no-empty with allowEmptyCatch: false, run as it is — its reports on an empty catch pass the blocked list */
+  'no-empty': {
+    meta: { ...R10_CORE_NO_EMPTY.meta, defaultOptions: [{ allowEmptyCatch: false }] },
+    create(context) {
+      const used = new Map();
+      const through = Object.create(context, {
+        options: { value: [{ allowEmptyCatch: false }] },
+        /* only the empty CATCH bodies: every other empty block is ESLint's own no-empty, configured beside it */
+        report: { value: d => { if (d.node && d.node.parent && d.node.parent.type === 'CatchClause') r10Report(context, used, 'hati/no-empty', d); } },
+      });
+      return R10_CORE_NO_EMPTY.create(through);
+    },
+  },
+} };
+HATI_PLUGIN.blocked = { list: R10_BLOCKED, seen: R10_SEEN };
+
 /* THE RULES. Each one answers "will this misbehave when it runs?" */
 const BUG_RULES = {
   'no-undef': 'error',              // a name nothing defines — the reason this file exists
@@ -300,5 +467,17 @@ module.exports = [
     files: ['server/**/*.js', 'js/**/*.js'],
     ignores: ['js/components.js'],
     rules: { 'no-var': 'error' },
+  },
+
+  /* RULE 10 (security round 2, 7 Dec 2026): no error swallowed silently — see HATI_PLUGIN above. */
+  {
+    files: ['server/**/*.js', 'js/**/*.js'],
+    plugins: { hati: HATI_PLUGIN },
+    rules: {
+      'no-empty': ['error', { allowEmptyCatch: true }],   // every other empty block; an empty CATCH is hati/no-empty's
+      'hati/no-empty': ['error', { allowEmptyCatch: false }],
+      'hati/no-silent-catch': 'error',
+      'hati/no-floating-promise': 'error',
+    },
   },
 ];

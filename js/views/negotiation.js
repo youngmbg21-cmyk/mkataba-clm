@@ -87,11 +87,11 @@ const negoSetCleanView = on => { _negoClean = !!on; return _negoClean; };
 const negoSeenKey = (scope, id) => `hati.threadSeen.${scope || 'anon'}.${id}`;
 function negoThreadSeenAt(scope, id){
   try { return localStorage.getItem(negoSeenKey(scope, id)) || null; }
-  catch (e){ return null; }
+  catch (e){ globalThis.hatiQuiet?.('views/negotiation:negoThreadSeenAt', e); return null; }
 }
 function negoMarkThreadSeen(scope, id){
   const at = window.nowISO ? nowISO() : new Date().toISOString();
-  try { localStorage.setItem(negoSeenKey(scope, id), at); } catch (e){}
+  try { localStorage.setItem(negoSeenKey(scope, id), at); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:negoMarkThreadSeen', e);}
   return at;
 }
 /* Which store this reader's "seen" marks belong in. The owner is identified by
@@ -485,7 +485,7 @@ function openHistoryTimeline(c, f = {}, opts = {}){
      it: an export that merely claims the record is intact, without saying when
      that was checked, is the "Verified" pill fakery in file form. */
   document.getElementById('ht-export')?.addEventListener('click', async () => {
-    negoHistoryExportRun(c);
+    Promise.resolve(negoHistoryExportRun(c)).catch(err => globalThis.hatiQuiet?.('views/negotiation:openHistoryTimeline', err));
   });
 }
 /* Lifted out of the dialog's own handler so the History TAB presses the same
@@ -559,15 +559,15 @@ async function printWindowRun(build, failKey){
       asked = true;
       try {
         try { w.addEventListener('afterprint',
-          () => { try { w.close(); } catch (e2) {} }, { once: true }); } catch (e3) {}
+          () => { try { w.close(); } catch (e2) { globalThis.hatiQuiet?.('views/negotiation:ask (1)', e2);} }, { once: true }); } catch (e3) { globalThis.hatiQuiet?.('views/negotiation:ask (2)', e3);}
         w.focus();
         w.print();
-      } catch (e) {}
+      } catch (e) { globalThis.hatiQuiet?.('views/negotiation:ask (3)', e);}
     };
     w.onload = ask;
     setTimeout(ask, 350);
-  } catch (e){
-    try { w.close(); } catch (e2) {}
+  } catch (e){ globalThis.hatiQuiet?.('views/negotiation:printWindowRun (1)', e);
+    try { w.close(); } catch (e2) { globalThis.hatiQuiet?.('views/negotiation:printWindowRun (2)', e2);}
     if (window.toast) toast(i18t(failKey || 'ng_could_not_build_history'), 'err');
   }
 }
@@ -769,8 +769,8 @@ function negoRenumberOpen(cId){
     /* Repaint whichever surface the reader is on — the room if it is open,
        the workspace behind it either way. */
     let painted = false;
-    try{ painted = !!(window.negoRepaintOpenRoom && negoRepaintOpenRoom(c)); }catch(_){}
-    try{ if (!painted && window.renderWorkspace) renderWorkspace(); }catch(_){}
+    try{ painted = !!(window.negoRepaintOpenRoom && negoRepaintOpenRoom(c)); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoRenumberOpen (1)', _);}
+    try{ if (!painted && window.renderWorkspace) renderWorkspace(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoRenumberOpen (2)', _);}
   });
 }
 
@@ -873,7 +873,7 @@ function rlClauseShape(cl){
   try {
     return redlineShapeMap(rlHangRichHtml(
       (typeof negoRichBody === 'function') ? negoRichBody(cl) : `<p>${_ne(cl.text || '')}</p>`));
-  } catch (_){ return null; }
+  } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlClauseShape', _); return null; }
 }
 
 /* ---- A PAGE BANNER IS DRAWN AS A SECTION TITLE, NEVER AS A CLAUSE (Young
@@ -982,7 +982,7 @@ function negoDocHtml(c, opts){
     const raw = String(h || '').trim();
     if (!raw) return '';
     if (!window.clauseParseHeading) return raw;
-    try { return negoClauseLabel(clauseParseHeading(raw)) || raw; } catch (_){ return raw; }
+    try { return negoClauseLabel(clauseParseHeading(raw)) || raw; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:_headLabel', _); return raw; }
   };
   const head = (cl, ch) => {
     const ask = (typeof negoHeadingAsk === 'function') ? negoHeadingAsk(cl, ch) : null;
@@ -1892,11 +1892,11 @@ function rlSignNamesPaint(host, c){
 function negoAfterPaint(c, opts, host){
   try { if (host && c) rlPaintNoteMarks(host, c, opts || {}); } catch (e){}
   /* who signs, under the paper's signature lines, our Redlines page and their page alike (rlSignNamesPaint) */
-  try { if (host && c) rlSignNamesPaint(host, c); } catch (e){}
+  try { if (host && c) rlSignNamesPaint(host, c); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:negoAfterPaint (1)', e);}
   /* the column's own notes view, wired after its paint (round 9's gaps) */
-  try { if (host && c && typeof rlFaceNotesWire === 'function') rlFaceNotesWire(host, c, opts || {}); } catch (e){}
-  try { if (host && c) rlPaintCopilotAnswers(host, c, opts || {}); } catch (e){}
-  try { if (host && c) rlPaginate(host, c); } catch (e){}
+  try { if (host && c && typeof rlFaceNotesWire === 'function') rlFaceNotesWire(host, c, opts || {}); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:negoAfterPaint (2)', e);}
+  try { if (host && c) rlPaintCopilotAnswers(host, c, opts || {}); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:negoAfterPaint (3)', e);}
+  try { if (host && c) rlPaginate(host, c); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:negoAfterPaint (4)', e);}
   if (!host || !window.negoRefreshVerification) return;
   if (window.negoVerifyCached && negoVerifyCached(c)) return;
   negoRefreshVerification(c).then(() => {
@@ -1908,7 +1908,7 @@ function negoAfterPaint(c, opts, host){
       const pill = card.querySelector('.nego-st');
       if (ch && pill) pill.outerHTML = negoVerifyPill(c, ch);
     });
-  }).catch(() => {});
+  }).catch((err) => { globalThis.hatiQuiet?.('views/negotiation:negoAfterPaint (5)', err);});
 }
 
 /* ---- THE NEGOTIATE PAGE IS THE WORKING COPY TOO (Young ruled 25 Sep 2026) ----
@@ -2426,9 +2426,9 @@ function negoIndexSendHtml(c, opts = {}){
        exact failure the comment above says this branch exists to avoid. */
     if (rlActorHeld(c, opts)){
       let why = null;
-      if (window.deskSendBlock){ try{ why = deskSendBlock(c); }catch(_){ why = null; } }
+      if (window.deskSendBlock){ try{ why = deskSendBlock(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoIndexSendHtml (1)', _); why = null; } }
       if (!why && window.reviewActorBlockMessage){
-        try{ why = reviewActorBlockMessage(c); }catch(_){ why = null; }
+        try{ why = reviewActorBlockMessage(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoIndexSendHtml (2)', _); why = null; }
       }
       return why ? `<div class="nego-index-send"><span class="why">${_ne(why)}</span></div>` : '';
     }
@@ -2674,12 +2674,12 @@ function negoTabHtml(c, opts = {}){
 const NEGO_NAME_KEY = 'hati.v1.responderName';
 function negoRememberedName(){
   try { return String(localStorage.getItem(NEGO_NAME_KEY) || '').trim(); }
-  catch(e){ return ''; }
+  catch(e){ globalThis.hatiQuiet?.('views/negotiation:negoRememberedName', e); return ''; }
 }
 function negoRememberName(v){
   const s = String(v == null ? '' : v).trim();
   try { if (s) localStorage.setItem(NEGO_NAME_KEY, s); else localStorage.removeItem(NEGO_NAME_KEY); }
-  catch(e){}
+  catch(e){ globalThis.hatiQuiet?.('views/negotiation:negoRememberName', e);}
 }
 /* ONE LISTENER, ON THE DOCUMENT. The box is drawn in more places than any one
    host can see: the room's own top bar (negoRoomHtml), the workbench, and the
@@ -2929,7 +2929,7 @@ let _negoLayout = null;
 function negoLayout(){
   if (_negoLayout) return _negoLayout;
   let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(NEGO_LAYOUT_KEY)); } catch (e) {}
+  try { saved = JSON.parse(localStorage.getItem(NEGO_LAYOUT_KEY)); } catch (e) { globalThis.hatiQuiet?.('views/negotiation:negoLayout', e);}
   _negoLayout = {
     f: (saved && Number.isFinite(saved.f)) ? Math.min(NEGO_F_MAX, Math.max(NEGO_F_MIN, saved.f)) : NEGO_F0,
     c: (saved && Number.isFinite(saved.c)) ? Math.min(NEGO_C_MAX, Math.max(NEGO_C_MIN, saved.c)) : NEGO_C0,
@@ -2942,7 +2942,7 @@ function negoSetLayout(patch){
   if (patch.f != null) L.f = Math.min(NEGO_F_MAX, Math.max(NEGO_F_MIN, patch.f));
   if (patch.c != null) L.c = Math.min(NEGO_C_MAX, Math.max(NEGO_C_MIN, patch.c));
   if (patch.idxOff != null) L.idxOff = !!patch.idxOff;
-  try { localStorage.setItem(NEGO_LAYOUT_KEY, JSON.stringify(L)); } catch (e) {}
+  try { localStorage.setItem(NEGO_LAYOUT_KEY, JSON.stringify(L)); } catch (e) { globalThis.hatiQuiet?.('views/negotiation:negoSetLayout', e);}
   const work = document.getElementById('nego-work');
   if (work){
     work.style.setProperty('--nego-f', String(L.f));
@@ -3266,7 +3266,7 @@ function negoRiskOf(c, ch, side){
       if ((q && q.length > 6 && hay.includes(q)) || (cat && label.includes(cat)))
         why.push(`playbook deviation — ${v.category || 'flagged'}`);
     }
-  }catch(e){ why.push('the playbook could not be read'); }
+  }catch(e){ globalThis.hatiQuiet?.('views/negotiation:negoRiskOf (1)', e); why.push('the playbook could not be read'); }
   try{
     const scan = c && c.scan;
     const dismissed = new Set((scan && scan.dismissed) || []);
@@ -3276,7 +3276,7 @@ function negoRiskOf(c, ch, side){
       if (q && q.length > 6 && hay.includes(q))
         why.push(`open ${f.sev || ''} finding — ${f.title || f.kind || 'risk'}`.replace(/\s+/g, ' ').trim());
     }
-  }catch(e){ why.push('the scan could not be read'); }
+  }catch(e){ globalThis.hatiQuiet?.('views/negotiation:negoRiskOf (2)', e); why.push('the scan could not be read'); }
   return { risky: why.length > 0, why };
 }
 /* Split the pending set the way the two batch buttons need it. */
@@ -3404,7 +3404,7 @@ function _negoBarHidesHead(l, t, w, h){
       const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
       if (r.bottom > t && r.top < t + h && r.right > l && r.left < l + w) return true;
     }
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/negotiation:_negoBarHidesHead', _);}
   return false;
 }
 function _negoAnchor(rect, w, h, mode){
@@ -3579,7 +3579,7 @@ async function negoAiPropose(c, ctx){
     try{
       const v = ((c.playbook && c.playbook.verdicts) || []).filter(x => x.status === 'deviation');
       return v.length ? `Our playbook flags this contract for: ${v.map(x => x.category).join(', ')}.` : '';
-    }catch(_){ return ''; }
+    }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoAiPropose', _); return ''; }
   })();
   const messages = [{ role: 'user', content:
     `${action.ask}\n\n`
@@ -3765,7 +3765,7 @@ function _negoNodeText(node, mode){
     if (n.nodeType !== 1) return;
     const tag = n.tagName;
     if (tag === 'BR'){ out += '\n'; return; }
-    try { if (n.matches && n.matches(_NEGO_SEL_CHROME)) return; } catch (e){}
+    try { if (n.matches && n.matches(_NEGO_SEL_CHROME)) return; } catch (e){ globalThis.hatiQuiet?.('views/negotiation:walk', e);}
     const cls = n.classList;
     const isIns = tag === 'INS' || !!(cls && cls.contains('nego-ins'));
     const isDel = tag === 'DEL' || !!(cls && cls.contains('nego-del'));
@@ -3795,7 +3795,7 @@ function _negoRangeIn(range, el){
     if (r.compareBoundaryPoints(0, full) < 0) r.setStart(full.startContainer, full.startOffset);
     if (r.compareBoundaryPoints(2, full) > 0) r.setEnd(full.endContainer, full.endOffset);
     return r.collapsed ? null : r;
-  }catch(e){ return null; }
+  }catch(e){ globalThis.hatiQuiet?.('views/negotiation:_negoRangeIn', e); return null; }
 }
 /* Which occurrence of this wording the highlight sits on, counted over what the
    SCREEN shows — because that is the thing the reader was looking at when they
@@ -3815,7 +3815,7 @@ function _negoOccurrenceIn(range, clauseEl, needle){
     let n = 0;
     for (let i = seen.indexOf(want); i >= 0; i = seen.indexOf(want, i + 1)) n++;
     return n;
-  }catch(e){ return 0; }
+  }catch(e){ globalThis.hatiQuiet?.('views/negotiation:_negoOccurrenceIn', e); return 0; }
 }
 /* Everything the highlight knows about itself, read off the live Range.
    `root` bounds the search for clauses — the working pane, never the document,
@@ -3825,7 +3825,7 @@ function negoReadPassage(range, root){
     clauses: [], clauseIds: [], parts: [], multiRange: false };
   if (!range) return out;
   let frag = null;
-  try { frag = range.cloneContents(); } catch (e){ return out; }
+  try { frag = range.cloneContents(); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:negoReadPassage (1)', e); return out; }
   const read = mode => _negoNodeText(frag, mode).replace(/[ \t]+\n/g, '\n').trim();
   out.text = read(null);
   /* The two readings that make a clause under change findable at all. Offered
@@ -3843,7 +3843,7 @@ function negoReadPassage(range, root){
     out.hasMarks = !!(frag.querySelectorAll && [...frag.querySelectorAll(
       'ins, del, .nego-ins, .nego-del, [data-change-id]')]
       .some(n => String(n.textContent || '').trim()));
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('views/negotiation:negoReadPassage (2)', e);}
   const scope = root && root.querySelectorAll ? root : null;
   if (scope){
     for (const el of scope.querySelectorAll('[data-clause]')){
@@ -3986,10 +3986,10 @@ function wireNegotiationTab(c, opts = {}){
     if (opts.side === 'counterparty' || opts.readonly) return false;
     let msg = null;
     if (typeof window.deskSendBlock === 'function'){
-      try{ msg = deskSendBlock(c); }catch(_){ msg = null; }
+      try{ msg = deskSendBlock(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:postureOut (1)', _); msg = null; }
     }
     if (!msg && typeof window.reviewActorBlockMessage === 'function'){
-      try{ msg = reviewActorBlockMessage(c); }catch(_){ return false; }
+      try{ msg = reviewActorBlockMessage(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:postureOut (2)', _); return false; }
     }
     if (!msg) return false;
     if (window.toast) toast(msg, 'err');
@@ -4055,7 +4055,7 @@ function wireNegotiationTab(c, opts = {}){
        difference between a redline existing and not. rlNoteAskAfterFile decides
        whether to ask at all; this is the press arriving there. */
     rlNoteAskAfterFile(c, ch, { side, author: opts.by, persist: opts.persist })
-      .then(out => { if (out) again(); });
+      .then(out => { if (out) again(); }).catch(err => globalThis.hatiQuiet?.('views/negotiation:fileAndRepaint', err));
   };
 
   /* ---------- Ask Copilot ----------
@@ -4211,7 +4211,7 @@ function wireNegotiationTab(c, opts = {}){
        link: the hold, the desk, the reviewer's posture and the gate, in the
        words the send itself will refuse with. */
     if (window.linkRefusal){
-      let no = null; try{ no = linkRefusal(c, { purpose: 'negotiate' }); }catch(_){ no = null; }
+      let no = null; try{ no = linkRefusal(c, { purpose: 'negotiate' }); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:wireNegotiationTab (1)', _); no = null; }
       if (no){
         /* …with the Review door where changes nobody was asked about are the
            reason (9 Oct 2026 review). */
@@ -4235,7 +4235,7 @@ function wireNegotiationTab(c, opts = {}){
        review stays behind either way (reviewWithheldIds, buildSharePayload). */
     const toLetter = side === 'owner' && !_rlSoloSendId && typeof window.openShareModal === 'function';
     if (window.reviewSendWarning && !toLetter){
-      let warn = null; try{ warn = reviewSendWarning(c); }catch(_){ warn = null; }
+      let warn = null; try{ warn = reviewSendWarning(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:wireNegotiationTab (2)', _); warn = null; }
       if (warn && !_rlSendAcked(c, warn)){
         reviewConfirmSend(c, warn, {
           onRest: () => { _rlAckSend(c, warn); send.click(); },
@@ -4281,7 +4281,7 @@ function wireNegotiationTab(c, opts = {}){
             message: list.map(x => '• ' + [x.clauseLabel ? (window.clauseNameShown ? (clauseNameShown(x.clauseLabel) || x.clauseLabel) : x.clauseLabel) : '',
               String(x.summary || '').trim()].filter(Boolean).join(' — ')).join('\n'),
             confirmLabel: i18tn('ng_sendall_go', n, { n }), cancelLabel: i18t('act_cancel'), multiline: true })
-            .then(yes => { if (yes) opts.onSendDirect(c); });
+            .then(yes => { if (yes) opts.onSendDirect(c); }).catch(err => globalThis.hatiQuiet?.('views/negotiation:wireNegotiationTab (3)', err));
           return;
         }
       }
@@ -4323,7 +4323,7 @@ function wireNegotiationTab(c, opts = {}){
       },
     };
     if (typeof opts.onShareLink === 'function') opts.onShareLink(c, shareOpts);
-    else if (typeof window.openShareModal === 'function') openShareModal(c, shareOpts);
+    else if (typeof window.openShareModal === 'function') Promise.resolve(openShareModal(c, shareOpts)).catch(err => globalThis.hatiQuiet?.('views/negotiation:wireNegotiationTab (4)', err));
     else if (window.toast) toast(i18t('ng_sharing_unavailable'), 'err');
   });
 
@@ -4582,8 +4582,8 @@ function wireNegotiationTab(c, opts = {}){
          implementation of it is how the two came to speak different languages.
          richBarPress falls back to execCommand itself where there is no
          paragraph to act on, so nothing this bar could do before is lost. */
-      if (window.richBarPress){ try{ if (richBarPress(cmd)) return; }catch(_){} }
-      try{ document.execCommand(cmd); }catch(_){ /* an engine without execCommand still has the keyboard */ }
+      if (window.richBarPress){ try{ if (richBarPress(cmd)) return; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:wireNegotiationTab (5)', _);} }
+      try{ document.execCommand(cmd); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:wireNegotiationTab (6)', _); /* an engine without execCommand still has the keyboard */ }
     }));
     /* ---- SAVE IS ONE PRESS ----
        REVERSED IN PLACE 28 Aug 2026, owner-asked: "we need to remove the
@@ -4641,7 +4641,7 @@ function wireNegotiationTab(c, opts = {}){
       const headingText = headEl
         ? String(headEl.textContent || '').replace(/\s+/g, ' ').trim() : null;
       const headOpt = headingText == null ? {} : { headingText };
-      fileAndRepaint(() => (newAsk
+      Promise.resolve(fileAndRepaint(() => (newAsk
         ? negoReviseInsert(c, clauseId, { bodyHtml: holder.innerHTML, ...headOpt },
           { side, author: opts.by })
         : negoEditClause(c, clauseId, holder.innerHTML,
@@ -4656,7 +4656,7 @@ function wireNegotiationTab(c, opts = {}){
           /* a refusal is said in the bar as itself, never as "nothing changed" (Deep Check R14-1) */
           n.textContent = (r && r.refused) ? r.said : i18t('ng_nothing_changed_inline');
           if (!(r && r.refused) && window.toast) toast(i18t('ng_nothing_changed_no_fp'), 'warn');
-        });
+        })).catch(err => globalThis.hatiQuiet?.('views/negotiation:file', err));
     };
     /* ---- THE SPELL CHECK STANDS AT THIS SAVE TOO (28 Sep 2026) ----
        The clause editor's own reading, from the same file (js/spell.js), for
@@ -4838,9 +4838,9 @@ function wireNegotiationTab(c, opts = {}){
       const onPaper = !inCpEditorPane && !!(pane.closest && pane.closest('.rl-doc'));
       void theirSeat;
       let range;
-      try { range = sel.getRangeAt(0); } catch (e){ return; }
+      try { range = sel.getRangeAt(0); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:openSelMenu (1)', e); return; }
       let rect;
-      try { rect = range.getBoundingClientRect(); } catch (e){ return; }
+      try { rect = range.getBoundingClientRect(); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:openSelMenu (2)', e); return; }
       if (!rect || (!rect.width && !rect.height)) return;
       /* ---- READ THE RANGE, NOT THE STRING IT PRINTS TO ----
          negoReadPassage takes the page's furniture out of the wording, offers
@@ -4981,8 +4981,8 @@ function wireNegotiationTab(c, opts = {}){
         ev.preventDefault(); ev.stopPropagation();
         const action = NEGO_AI_ACTIONS.find(a => a.id === b.getAttribute('data-nego-ai'));
         _negoKillSelMenu();
-        if (action) negoAiPropose(c, { action, text, clauseId, rect, side, opts, again,
-          marked, settled, spans, passage });
+        if (action) Promise.resolve(negoAiPropose(c, { action, text, clauseId, rect, side, opts, again,
+          marked, settled, spans, passage })).catch(err => globalThis.hatiQuiet?.('views/negotiation:defaultMenu', err));
       }));
     }
     /* ---- WHAT A DOOR ONTO THE CLAUSE EDITOR MEANS (owner-reported 29 Aug 2026)
@@ -5050,7 +5050,7 @@ function wireNegotiationTab(c, opts = {}){
       const text = String((cl && cl.text) || (clauseEl && clauseEl.textContent) || '').trim();
       if (!text){ if (window.toast) toast(i18t('ng_clause_no_wording'), 'err'); return; }
       let rect;
-      try { rect = btn.getBoundingClientRect(); } catch (e){ return; }
+      try { rect = btn.getBoundingClientRect(); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:wireNegotiationTab (7)', e); return; }
       const changeId = clauseEl ? String(clauseEl.getAttribute('data-change')
         || clauseEl.getAttribute('data-nego-card-anchor') || '').split(/\s+/)[0] : '';
       const chOf = changeId && window.negoChangeById ? negoChangeById(c, changeId) : null;
@@ -5424,7 +5424,7 @@ function wireNegotiationTab(c, opts = {}){
          downstream that could be got wrong later. */
       if (visibility === 'shared' && typeof opts.onComment === 'function' && msg){
         try { await opts.onComment(c, negoChangeById(c, id), msg); }
-        catch (e){ /* the handler reports its own failure */ }
+        catch (e){ globalThis.hatiQuiet?.('views/negotiation:send', e); /* the handler reports its own failure */ }
       }
       else if (window.toast) toast(visibility === 'shared'
         ? `Comment sent on #${id} — the contract is unchanged and no round was opened`
@@ -5433,7 +5433,7 @@ function wireNegotiationTab(c, opts = {}){
       const back = byId('nego-ti-' + id);
       if (back && back.focus) back.focus();
     };
-    b.addEventListener('click', e => { e.stopPropagation(); send(); });
+    b.addEventListener('click', e => { e.stopPropagation(); Promise.resolve(send()).catch(err => globalThis.hatiQuiet?.('views/negotiation:wireNegotiationTab (8)', err)); });
     /* The switch is a pair of pressed states, not a checkbox: both options are
        named, so neither is the one you get by not noticing a control. */
     host.querySelectorAll(`[data-nego-vis][data-for="${id}"]`).forEach(v =>
@@ -5446,7 +5446,7 @@ function wireNegotiationTab(c, opts = {}){
     if (inp){
       inp.addEventListener('click', e => e.stopPropagation());
       inp.addEventListener('keydown', e => {
-        if (window.chatFieldSubmits ? chatFieldSubmits(e) : (e.key === 'Enter' && (e.preventDefault(), true))) send();
+        if (window.chatFieldSubmits ? chatFieldSubmits(e) : (e.key === 'Enter' && (e.preventDefault(), true))) Promise.resolve(send()).catch(err => globalThis.hatiQuiet?.('views/negotiation:wireNegotiationTab (9)', err));
       });
     }
   });
@@ -5486,7 +5486,7 @@ function wireNegotiationTab(c, opts = {}){
     if (!done){ if (window.toast) toast(i18t('ng_nothing_moved'), 'err'); return; }
     if (opts.persist !== false && window.persist) persist(c);
     if (typeof opts.onDecided === 'function')
-      for (const ch of take){ try { opts.onDecided(c, negoChangeById(c, ch.id)); } catch (e){} }
+      for (const ch of take){ try { opts.onDecided(c, negoChangeById(c, ch.id)); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:bulk', e);} }
     /* WHAT WAS HELD BACK IS SAID, every time. A batch that silently took nine
        of twelve reads as though it took all twelve, and the three left behind
        are exactly the ones that needed a person to look at them. */
@@ -6126,8 +6126,8 @@ function rlUnsentList(c){
      the suggestion was counted, so "Send all · 3" sent two). One union, so a
      change that is both is subtracted once. */
   const back = new Set();
-  try{ if (window.reviewWithheldIds) for (const id of reviewWithheldIds(c)) back.add(id); }catch(_){}
-  try{ if (window.deskSuggestedIds) for (const id of deskSuggestedIds(c)) back.add(id); }catch(_){}
+  try{ if (window.reviewWithheldIds) for (const id of reviewWithheldIds(c)) back.add(id); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlUnsentList (1)', _);}
+  try{ if (window.deskSuggestedIds) for (const id of deskSuggestedIds(c)) back.add(id); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlUnsentList (2)', _);}
   return (unsent || []).filter(x => x && !back.has(x.id));
 }
 /* ---- THE STRIP IS RETIRED AND THE ACT SURVIVES IT (owner-asked 26 Aug 2026:
@@ -6254,7 +6254,7 @@ function rlRoundLabelHtml(c, opts = {}){
     const d = new Date(since);
     if (!isNaN(d.getTime())){
       try{ day = d.toLocaleDateString(window.langLocale ? langLocale() : 'en-GB', { day: 'numeric', month: 'short' }); }
-      catch(_){ day = String(since).slice(0, 10); }
+      catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlRoundLabelHtml', _); day = String(since).slice(0, 10); }
     }
   }
   /* WHEN THEIR ASKS CAME (round 9's gaps, 18 Oct 2026: "Round 2 · their asks
@@ -6507,7 +6507,7 @@ const rlLockSign = (c, clauseId) => (typeof window !== 'undefined' && window.cla
 function rlLockMineSignHtml(c, clauseId){
   if (typeof window === 'undefined' || !c || !window.clauseLockMineWaiting) return '';
   let rows = [];
-  try{ rows = clauseLockMineWaiting(c, clauseId) || []; }catch(_){ rows = []; }
+  try{ rows = clauseLockMineWaiting(c, clauseId) || []; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlLockMineSignHtml', _); rows = []; }
   if (!rows.length) return '';
   const line = window.clauseLockWaitingLine ? clauseLockWaitingLine(rows) : '';
   const who = rows.length > 1 ? '' : String(rows[0].name || '');
@@ -6615,7 +6615,7 @@ function rlClauseEditPillHtml(cl, opts = {}){
      is the clause being worked on — and the alternative is one pencil telling
      nineteen clauses it will do something it will not. */
   const say = (v, fb) => {
-    if (typeof v === 'function'){ try{ return v(cl); }catch(_){ return fb; } }
+    if (typeof v === 'function'){ try{ return v(cl); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:say', _); return fb; } }
     return v || fb;
   };
   /* ---- AND A CLAUSE A COLLEAGUE IS ALREADY TYPING IN DRAWS THE LOCK ----
@@ -6809,7 +6809,7 @@ function rlHangRichHtml(html){
 function rlCpRungsChipHtml(c, cl){
   if (!cl || !cl.clauseId || typeof window.ladderRungs !== 'function') return '';
   let n = 0;
-  try{ n = ladderRungs(c, String(cl.clauseId)).length; }catch(_){ n = 0; }
+  try{ n = ladderRungs(c, String(cl.clauseId)).length; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlCpRungsChipHtml', _); n = 0; }
   if (!n) return '';
   return `<span class="rl-cp-rungs"><svg aria-hidden="true"><use href="#i-ladder"></use></svg>${
     _ne(i18tn('ng_cp_rungs', n, { n }))}</span>`;
@@ -6828,7 +6828,7 @@ function rlCpHeadDoorHtml(c, cl, side, opts = {}){
   if (sign) return rlLockedBtn(sign, 'ui-btn rl-cp-hd-edit', i18t('ng_cp_copilot'));
   let top = null;
   try{ top = (typeof window.ladderTop === 'function' && typeof window.ladderRungs === 'function')
-    ? ladderTop(ladderRungs(c, id)) : null; }catch(_){ top = null; }
+    ? ladderTop(ladderRungs(c, id)) : null; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlCpHeadDoorHtml', _); top = null; }
   return `<button type="button" class="ui-btn rl-cp-hd-edit" data-rl-cp-editor-row="${_nea(id)}"
     data-rl-cp-editor-change="${_nea(top ? top.id : '')}" title="${_nea(i18t('ng_cp_copilot_title'))}">${
     window.icon ? icon('pencil', 'w-3 h-3') : ''}${_ne(i18t('ng_cp_copilot'))}</button>`;
@@ -7169,7 +7169,7 @@ function rlClausePanelBodyHtml(c, cl, chs, side, opts = {}){
         if (!live.length || side === 'counterparty' || PORTAL_MODE) return '';
         if (typeof rlCardReadHtml !== 'function') return '';
         let r = '';
-        try { r = rlCardReadHtml(c, live[0]) || ''; } catch (_) { r = ''; }
+        try { r = rlCardReadHtml(c, live[0]) || ''; } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlClausePanelBodyHtml (1)', _); r = ''; }
         return r ? `<div class="rl-cp-read">${r}</div>` : '';
       })()}
       ${''/* ---- WHAT HAPPENED BEFORE (W3-2, precedent memory) ----
@@ -7186,7 +7186,7 @@ function rlClausePanelBodyHtml(c, cl, chs, side, opts = {}){
              check is the wall; precedentForChange is never called there. */}
       ${(side !== 'counterparty' && !PORTAL_MODE && live.length && typeof precedentForChange === 'function') ? (() => {
         let read = '';
-        try { read = (typeof rlCardReadHtml === 'function') ? (rlCardReadHtml(c, live[0]) || '') : ''; } catch (_) { read = ''; }
+        try { read = (typeof rlCardReadHtml === 'function') ? (rlCardReadHtml(c, live[0]) || '') : ''; } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlClausePanelBodyHtml (2)', _); read = ''; }
         if (read) return '';
         const line = (typeof precedentLine === 'function')
           ? precedentLine(precedentForChange(c, live[0])) : '';
@@ -7759,7 +7759,7 @@ function rlPeekShow(clauseId, rungId, opts){
       const want = rr.top - box.top - 6;          /* its own top, a hair above */
       const most = Math.max(8, (pr.bottom - box.top) - ch - 12);
       card.style.top = Math.round(Math.min(Math.max(Math.max(8, pr.top - box.top), want), most)) + 'px';
-    }catch(_){ }
+    }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlPeekShow', _); }
   }
   if (card){
     /* CROSSING FROM THE ROW TO THE CARD MAY NOT CLOSE IT: the card is not a
@@ -7908,7 +7908,7 @@ function rlPrecedentSay(c, row){
         const p = precedentForChange(c, lead.ch);
         prec = p ? String(precedentLine(p) || '').replace(/<[^>]*>/g, '').trim() : '';
       }
-    }catch(_){ prec = ''; }
+    }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlPrecedentSay', _); prec = ''; }
   }
   return prec;
 }
@@ -7960,7 +7960,7 @@ function rlNotesSecHtml(c, clauseId, chs, side){
   const list = Array.isArray(chs) ? chs : [];
   /* BORROWED, never derived: negoNoteCounts is the one arithmetic (f248). */
   let n = 0;
-  list.forEach(ch => { try{ n += negoNoteCounts(c, ch, {}, side).total; }catch(_){} });
+  list.forEach(ch => { try{ n += negoNoteCounts(c, ch, {}, side).total; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlNotesSecHtml', _);} });
   const lead = list.length ? list[list.length - 1] : null;
   /* The count is a fact and draws on every stage; the door draws only where
      the drawer exists to open (a stage without js/app.js has none). */
@@ -8112,8 +8112,8 @@ function rlSetFocus(on){
      the same rAF: the browser needs one to lay the new shell out. */
   if (typeof window !== 'undefined'){
     const remeasure = () => {
-      try{ if (window.syncViewHeight) syncViewHeight(); }catch(_){}
-      try{ rlLayoutResizer(document); }catch(_){}
+      try{ if (window.syncViewHeight) syncViewHeight(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:remeasure (1)', _);}
+      try{ rlLayoutResizer(document); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:remeasure (2)', _);}
     };
     if (window.requestAnimationFrame) requestAnimationFrame(remeasure);
     else setTimeout(remeasure, 0);
@@ -8256,7 +8256,7 @@ function rlFitTabRow(){
 let _rlFitRO = null, _rlFitW = -1;
 function rlObserveTabRow(row){
   if (typeof ResizeObserver !== 'function' || !row) return;
-  if (_rlFitRO){ try{ _rlFitRO.disconnect(); }catch(_){} _rlFitRO = null; }
+  if (_rlFitRO){ try{ _rlFitRO.disconnect(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlObserveTabRow (1)', _);} _rlFitRO = null; }
   _rlFitW = Math.round(row.getBoundingClientRect().width);
   let queued = false;
   try{
@@ -8271,7 +8271,7 @@ function rlObserveTabRow(row){
       if (window.requestAnimationFrame) requestAnimationFrame(run); else setTimeout(run, 16);
     });
     _rlFitRO.observe(row);
-  }catch(_){ _rlFitRO = null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlObserveTabRow (2)', _); _rlFitRO = null; }
 }
 function rlWireFitTabRow(){
   if (typeof document !== 'undefined')
@@ -8393,8 +8393,8 @@ function negoBlanksOpen(c){
      address some of the redlines prior to going to the redlines page", and a
      contract still in Draft with redlines waiting is exactly that case. What
      this drops is the case where the offer could not have been honoured. */
-  try{ if(typeof docFillable === 'function' && !docFillable(c)) return []; }catch(_){ }
-  try{ return contractBlanksOpen(c) || []; }catch(_){ return []; }
+  try{ if(typeof docFillable === 'function' && !docFillable(c)) return []; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoBlanksOpen (1)', _); }
+  try{ return contractBlanksOpen(c) || []; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoBlanksOpen (2)', _); return []; }
 }
 const NG_BLANKS_NAMED = 3;   /* the artifact's three, then "and N more" */
 
@@ -8429,8 +8429,8 @@ async function negoBlanksAsk(c){
      listener looked up on the button after confirmDialog returned missed the
      press in the browser (drafting-stage-verify read 'stay' for "Open
      Negotiate anyway"), so the press is caught on its way down instead. */
-  const onGo = e => { try{ if (e.target && e.target.closest && e.target.closest('#confirm-overlay #cf-cancel')) saidGo = true; }catch(_){ } };
-  try{ document.addEventListener('click', onGo, true); }catch(_){ }
+  const onGo = e => { try{ if (e.target && e.target.closest && e.target.closest('#confirm-overlay #cf-cancel')) saidGo = true; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:onGo', _); } };
+  try{ document.addEventListener('click', onGo, true); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoBlanksAsk (1)', _); }
   const asked = confirmDialog({
     title: i18t('ng_blanks_title'),
     message: lines.join(' '),
@@ -8438,7 +8438,7 @@ async function negoBlanksAsk(c){
     cancelLabel: i18t('ng_blanks_go') });
   let fill = false;
   try{ fill = await asked; }
-  finally{ try{ document.removeEventListener('click', onGo, true); }catch(_){ } }
+  finally{ try{ document.removeEventListener('click', onGo, true); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoBlanksAsk (2)', _); } }
   return fill ? 'fill' : (saidGo ? 'go' : 'stay');
 }
 
@@ -8460,7 +8460,7 @@ function negoBlanksFill(c){
   /* AFTER THE PAINT, never before it: the panel this focuses is written by the
      render roomGoTab just asked for, and a box that is not on the page yet
      takes no cursor. */
-  setTimeout(() => { try{ if(window.contractFieldFocus) contractFieldFocus(c); }catch(_){ } }, 0);
+  setTimeout(() => { try{ if(window.contractFieldFocus) contractFieldFocus(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoBlanksFill', _); } }, 0);
 }
 
 function openRedlineWorkbench(id, opts = {}){
@@ -8495,7 +8495,7 @@ function openRedlineWorkbench(id, opts = {}){
          question is not spent — the next press on Negotiate asks again. */
       else if (ans === 'stay') _rlBlanksAsked.delete(String(target));
       else openRedlineWorkbench(target, Object.assign({}, opts, { blanksAsked: true }));
-    });
+    }).catch(err => globalThis.hatiQuiet?.('views/negotiation:openRedlineWorkbench', err));
     return false;
   }
   /* WHERE THE READER CAME FROM (owner, 13 Oct 2026): a door that is not the
@@ -8544,10 +8544,10 @@ function openRedlineWorkbench(id, opts = {}){
 const RL_FROM_KEY = 'hati.v1.rlFrom';
 function rlCameFrom(id){
   try{ const f = JSON.parse(sessionStorage.getItem(RL_FROM_KEY) || 'null');
-    return f && f.id && (id == null || String(f.id) === String(id)) ? f : null; }catch(_){ return null; }
+    return f && f.id && (id == null || String(f.id) === String(id)) ? f : null; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlCameFrom', _); return null; }
 }
 function rlCameFromSet(f){
-  try{ if (f) sessionStorage.setItem(RL_FROM_KEY, JSON.stringify(f)); else sessionStorage.removeItem(RL_FROM_KEY); }catch(_){ }
+  try{ if (f) sessionStorage.setItem(RL_FROM_KEY, JSON.stringify(f)); else sessionStorage.removeItem(RL_FROM_KEY); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlCameFromSet', _); }
 }
 function rlBackToClauses(){
   const f = rlCameFrom(); if (!f) return false;
@@ -8631,11 +8631,11 @@ function rlLandOn(c, land){
     if (Array.isArray(land.points) && land.points.length && window.ceOfferPoints) ceOfferPoints(land.points);
     if (land.ask && window.ceOfferAsk) ceOfferAsk(land.ask, land.quote);
     /* SAY THE CHANGE (owner's pick L+S, 2 Dec 2026): the sentence typed in a Jambo box is already asked here */
-    if (land.say && window.ceSayRun) setTimeout(() => { try { ceSayRun(land.say, { whole: !!land.whole }); } catch (_){ } }, 0);
+    if (land.say && window.ceSayRun) setTimeout(() => { try { ceSayRun(land.say, { whole: !!land.whole }); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlLandOn (1)', _); } }, 0);
     if (land.question) setTimeout(() => {
       const box = document.getElementById('ce-ask'); if (!box) return;
       box.value = land.question;
-      try{ box.dispatchEvent(new Event('input', { bubbles: true })); box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); }catch(_){ }
+      try{ box.dispatchEvent(new Event('input', { bubbles: true })); box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlLandOn (2)', _); }
     }, 0);
     return;
   }
@@ -8834,7 +8834,7 @@ function negoMayAnswer(c, u){
   try {
     if (typeof window.deskMaySend === 'function' && c) return !!window.deskMaySend(c, me);
     return !(typeof window.deskMayRedline === 'function' && c && !window.deskMayRedline(c, me));
-  } catch (_){ return true; }
+  } catch (_){ globalThis.hatiQuiet?.('views/negotiation:negoMayAnswer', _); return true; }
 }
 /* ============================================================
    WHAT CAME BACK, IN ONE SENTENCE (owner-approved 13 Sep 2026, build plan 2.2)
@@ -8879,10 +8879,10 @@ function negoRoundRead(c){
   const other = theirs.filter(x => live(x) && !x.counterOf && x.kind !== 'insertClause');
   if (!accepted && !refused && !countered.length && !added.length && !other.length) return null;
   let awaiting = [];
-  try{ awaiting = negoNeedsYouIds(c); }catch(_){ awaiting = []; }
+  try{ awaiting = negoNeedsYouIds(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoRoundRead', _); awaiting = []; }
   const nameOf = x => {
     const raw = String((x && x.clauseLabel) || '');
-    try{ return window.clauseNameShown ? clauseNameShown(raw) : raw; }catch(_){ return raw; }
+    try{ return window.clauseNameShown ? clauseNameShown(raw) : raw; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:nameOf', _); return raw; }
   };
   const first = awaiting.length ? all.find(x => x && x.id === awaiting[0]) : null;
   return { round, accepted, refused,
@@ -8973,14 +8973,14 @@ function negoLastKey(){
 }
 function negoRememberOpened(id){
   if (!id) return;
-  try{ localStorage.setItem(negoLastKey(), String(id)); }catch(_){}
+  try{ localStorage.setItem(negoLastKey(), String(id)); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoRememberOpened', _);}
 }
 /* The remembered contract, ONLY if reopening it still makes sense. Signed,
    declined, deleted, or on a stream this person can no longer reach — every one
    of those falls through to the list rather than to a dead page. */
 function negoLastOpened(){
   let id = '';
-  try{ id = localStorage.getItem(negoLastKey()) || ''; }catch(_){ return null; }
+  try{ id = localStorage.getItem(negoLastKey()) || ''; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoLastOpened', _); return null; }
   if (!id) return null;
   const c = (typeof getContract === 'function') ? getContract(id) : null;
   return negoIsLive(c) ? c : null;
@@ -9244,7 +9244,7 @@ function negoMemo(c){
   const pcLine = ch => {
     if (typeof window.precedentForChange !== 'function' || typeof window.precedentLine !== 'function') return '';
     try { return String(window.precedentLine(window.precedentForChange(c, ch)) || '').trim(); }
-    catch (_) { return ''; }
+    catch (_) { globalThis.hatiQuiet?.('views/negotiation:pcLine', _); return ''; }
   };
   const blocking = cap(blocked).map((r, i) => ({ ...r, precedent: pcLine(blocked[i]) }));
 
@@ -9513,7 +9513,7 @@ function openNegoMemo(c){
         if (navigator.clipboard && navigator.clipboard.writeText)
           navigator.clipboard.writeText(text).then(done, failed);
         else failed();
-      } catch (_) { failed(); }
+      } catch (_) { globalThis.hatiQuiet?.('views/negotiation:plain', _); failed(); }
     };
     /* ---- BOTH FLAVOURS, AND THE PLAIN ONE IS THE FALLBACK ----
        (owner-reported 9 Sep 2026, of a paste into Word.) A clipboard carries
@@ -9536,7 +9536,7 @@ function openNegoMemo(c){
           'text/plain': new Blob([text], { type: 'text/plain' }),
         })]).then(done, plain);
       } else plain();
-    } catch (_) { plain(); }
+    } catch (_) { globalThis.hatiQuiet?.('views/negotiation:openNegoMemo', _); plain(); }
   });
   const send = document.getElementById('ng-memo-send');
   if (send) send.addEventListener('click', () => openNegoMemoShare(c, m));
@@ -9587,7 +9587,7 @@ function openNegoMemoShare(c, m, o){
     html: `<p class="lgp-small">${_ne(i18t('ng_memo_send_privacy'))}</p><p class="lgp-err" id="ng-memo-err" role="alert" hidden></p>`,
     primary: { label: i18t('ng_memo_send_go'), attr: 'id="ng-memo-go"' },
     cancelAttr: 'data-dlg-cancel data-close',
-    onClose: typeof o.back === 'function' ? () => setTimeout(() => { try { o.back(); } catch (_){} }, 0) : undefined });
+    onClose: typeof o.back === 'function' ? () => setTimeout(() => { try { o.back(); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:openNegoMemoShare', _);} }, 0) : undefined });
   document.querySelectorAll('#modal-root [data-close]').forEach(b => b.addEventListener('click', closeModal));
   document.getElementById('ng-memo-go')?.addEventListener('click', async () => {
     const btn = document.getElementById('ng-memo-go');
@@ -9686,7 +9686,7 @@ function negoListHeadHtml(){
   try {
     if (typeof window.negoGroupByMove === 'function' && typeof window.negoBandCounts === 'function')
       waiting = window.negoBandCounts(window.negoGroupByMove(negoLiveList().slice())).you;
-  } catch (_) { waiting = null; }
+  } catch (_) { globalThis.hatiQuiet?.('views/negotiation:negoListHeadHtml', _); waiting = null; }
   const facts = [_ne(i18tn('ngl_n_live', live, { n: live }))];
   if (waiting) facts.push(_ne(i18tn('ngl_n_waiting', waiting, { n: waiting })));
   /* THE DOOR SITS AT THE TOP RIGHT OF THE HEAD (owner-approved SAP benchmark,
@@ -9721,7 +9721,7 @@ function ngStartCandidates(){
     .sort((a, b) => String(b.lastAction || '').localeCompare(String(a.lastAction || '')));
 }
 function ngStartDoorHtml(primary, large){
-  try { if (typeof canEdit === 'function' && !canEdit()) return ''; } catch (_) { /* the door draws */ }
+  try { if (typeof canEdit === 'function' && !canEdit()) return ''; } catch (_) { globalThis.hatiQuiet?.('views/negotiation:ngStartDoorHtml', _); /* the door draws */ }
   const ic = (typeof icon === 'function') ? icon('plus', 'w-3.5 h-3.5') : '';
   return `<button type="button" data-ngl-start class="ui-btn${large ? ' ui-btn-lg' : ''}${primary ? ' ui-btn-primary' : ''}" style="flex:none">${ic}${_ne(i18t('ng_start_new'))}</button>`;
 }
@@ -9887,14 +9887,14 @@ function rlBenchCatchUp(c, again){
     c._msgFetch = true;
     loads.push(api('contracts/' + c.id + '/messages')
       .then(r => { c._messages = (r && r.messages) || []; return true; })
-      .catch(() => { c._messages = c._messages || []; return false; }));
+      .catch((err) => { globalThis.hatiQuiet?.('views/negotiation:rlBenchCatchUp (1)', err); c._messages = c._messages || []; return false; }));
   }
   if (window.API_MODE && API_MODE() && window.ensureSharesCached
       && window.sharesKnown && !sharesKnown(c) && !c._shareFetch){
     c._shareFetch = true;
-    loads.push(ensureSharesCached(c).then(() => true).catch(() => false));
+    loads.push(ensureSharesCached(c).then(() => true).catch((err) => { globalThis.hatiQuiet?.('views/negotiation:rlBenchCatchUp (2)', err); return false; }));
   }
-  if (loads.length) Promise.all(loads).then(got => { if (got.some(Boolean)) redo(); });
+  if (loads.length) Promise.all(loads).then(got => { if (got.some(Boolean)) redo(); }).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlBenchCatchUp (3)', err));
 }
 /* A COMPANY VIEWER READS THE REDLINES AND ANSWERS NOTHING (owner, 20 Nov 2026: "fix the Redlines page for viewers
    too"): the server refuses every write a Viewer sends — a save, a note, a mention — so the page shows them as it
@@ -9986,7 +9986,7 @@ function rlBenchOpts(c, o = {}){
        effect. Silent, and fire-and-forget: the record is right either way and
        the link catches up on the next one. */
     onDecided(){ if (window.refreshLiveShareQuietly) refreshLiveShareQuietly(c); },
-    onWithdraw(){ if (window.refreshLiveShareQuietly) refreshLiveShareQuietly(c); },
+    onWithdraw(){ if (window.refreshLiveShareQuietly) Promise.resolve(refreshLiveShareQuietly(c)).catch(err => globalThis.hatiQuiet?.('views/negotiation:onWithdraw', err)); },
     /* Highlighting wording on this page drives the SIDE PANEL, never a
        standalone popover with a dialog behind it. rlSelMenu is the only floating
        layer left here, and it is a three-item menu that dismisses itself the
@@ -10140,7 +10140,7 @@ function rlBenchOpts(c, o = {}){
           : `${i18t('ng_turn_mail_failed', { who: to, why: (out && out.emailError) || '' })}${keptLine}`,
           delivered ? 'ok' : 'warn',
           (!delivered && link) ? { action: { label: i18t('ng_copy_link'),
-            onClick: () => { try{ navigator.clipboard.writeText(link); }catch(e){}
+            onClick: () => { try{ navigator.clipboard.writeText(link); }catch(e){ globalThis.hatiQuiet?.('views/negotiation:onClick (1)', e);}
               if (window.toast) toast(i18t('ng_link_copied'), 'ok'); } } } : undefined);
         else if (window.toast) toast(out && out.stranded
           ? `${window.reshareStrandedLine ? reshareStrandedLine(to) : 'A NEW link was created for ' + to + '.'}${turnLine ? i18t('ng_solo_turn_end') : ''}`
@@ -10154,7 +10154,7 @@ function rlBenchOpts(c, o = {}){
           : `${(turnLine || keptLine) ? i18t('ng_published_not_emailed', { who: to }).replace(/\.\s*$/, '') : i18t('ng_published_not_emailed', { who: to })}${turnLine}${keptLine}`,
           (delivered || standing) ? 'ok' : 'warn',
           (!delivered && !standing && link) ? { action: { label: i18t('ng_copy_link'),
-            onClick: () => { try{ navigator.clipboard.writeText(link); }catch(e){}
+            onClick: () => { try{ navigator.clipboard.writeText(link); }catch(e){ globalThis.hatiQuiet?.('views/negotiation:onClick (2)', e);}
               if (window.toast) toast(i18t('ng_link_copied'), 'ok'); } } } : undefined);
       }catch(err){
         btns.forEach(b => { b.disabled = false; });
@@ -10210,12 +10210,12 @@ function rlBenchOpts(c, o = {}){
         if (window.toast) toast(i18t('ng_sharing_unavailable'), 'err');
         return;
       }
-      openShareModal(c, { purpose: 'sign',
+      Promise.resolve(openShareModal(c, { purpose: 'sign',
         onSent(){
           if (window.logAudit) logAudit(c, 'Shared', 'A signing link was issued — the negotiation links on this contract are superseded and can no longer be answered');
           if (window.persist) persist(c);
           again();
-        } });
+        } })).catch(err => globalThis.hatiQuiet?.('views/negotiation:onIssueSigningLink', err));
     },
     rerender: () => again() };
   return opts;
@@ -10248,7 +10248,7 @@ function rlBenchOpts(c, o = {}){
 function rlReviewDoorState(c){
   const me = (typeof currentUser === 'function' && currentUser()) || {};
   let yours = false;
-  try { yours = !!(window.reviewOpenList && window.reviewIsReviewer) && reviewOpenList(c).some(r => reviewIsReviewer(r, me)); } catch (_){ yours = false; }
+  try { yours = !!(window.reviewOpenList && window.reviewIsReviewer) && reviewOpenList(c).some(r => reviewIsReviewer(r, me)); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlReviewDoorState', _); yours = false; }
   const phase = yours ? 'yours' : 'none';
   const label = yours ? i18t('rv_head_return') : i18t('rv_head_ask');
   const nobody = !yours && typeof getUsers === 'function'
@@ -11122,7 +11122,7 @@ function renderRedline(){
      this page re-uses one beat rather than opening a second, and both calls
      are guarded — a stage that loads this page without js/presence.js is
      byte-identical. */
-  if (c && c.id && window.presenceStart) try{ presenceStart(c.id, presencePaint); presencePaint(c.id); }catch(_){}
+  if (c && c.id && window.presenceStart) try{ presenceStart(c.id, presencePaint); presencePaint(c.id); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:renderRedline', _);}
 }
 
 /* ---------- THE BENCH STAYS CURRENT ----------
@@ -11150,7 +11150,7 @@ const _rlPrepAt = new Map();
    marker the engine puts on the live editor holder, on the paper and in the
    clause panel alike, so this asks the same question both homes answer. */
 function rlEditorOpen(){
-  try{ return !!document.querySelector('[data-nego-editor]'); }catch(_){ return false; }
+  try{ return !!document.querySelector('[data-nego-editor]'); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlEditorOpen', _); return false; }
 }
 /* Draw a held-back arrival once the editor is gone. Asked at the top of each
    poll tick rather than hooked onto the editor's own close paths: those are
@@ -11180,7 +11180,7 @@ function rlLiveRepaint(){
        the case the face is not up, where pdRedRepaint draws nothing */
     const faceUp = typeof window.pdRedShows === 'function' && window.pdRedShows();
     pdRedRepaint();
-    if (!faceUp && typeof window.igPaperRefresh === 'function') try { igPaperRefresh(); } catch (_){}
+    if (!faceUp && typeof window.igPaperRefresh === 'function') try { igPaperRefresh(); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlLiveRepaint', _);}
     return;
   }
   renderRedline();
@@ -11277,7 +11277,7 @@ function rlStartLivePoll(c){
           if (window.toast) toast(i18t('ng_live_updated', { id: window.contractRef ? contractRef(fresh) : id }), 'ok');
         }
       }
-    }catch(_){ /* transient — the next tick retries */ }
+    }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlStartLivePoll', _); /* transient — the next tick retries */ }
     _rlLiveBusy = false;
   }, RL_LIVE_MS);
 }
@@ -11392,7 +11392,7 @@ function rlStandardAction(c){
       const rng = (pb.ranges || []).map(r =>
         `- ${r.label}: ${[r.op, r.value].filter(x => x != null).join(' ')}`.trim());
       return [...pos, ...rng].filter(Boolean).join('\n');
-    }catch(_){ return ''; }
+    }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlStandardAction', _); return ''; }
   })();
   return { id: 'standard', noteLabel: 'Compare to our standard',
     ask: `Measure this passage against the workspace's own standard positions below. Say plainly whether it MATCHES, DEVIATES, or is NOT COVERED — name the position you measured against and quote the words that decide it.
@@ -11459,8 +11459,8 @@ function rlSelMenu(ctx){
   const actions = picked.length ? picked : all;
   const pick = action => {
     if (typeof ctx.onPick === 'function'){ ctx.onPick(action, ctx); return; }
-    if (action.standard){ rlAiPropose({ ...ctx, action: rlStandardAction(ctx.c) }); return; }
-    rlAiPropose({ ...ctx, action });
+    if (action.standard){ Promise.resolve(rlAiPropose({ ...ctx, action: rlStandardAction(ctx.c) })).catch(err => globalThis.hatiQuiet?.('views/negotiation:pick (1)', err)); return; }
+    Promise.resolve(rlAiPropose({ ...ctx, action })).catch(err => globalThis.hatiQuiet?.('views/negotiation:pick (2)', err));
   };
   /* ---- ONE ACTION AND A DIRECT PRESS IS NOT A MENU ----
      A menu with a single row is a press the reader has to make twice, and the
@@ -11624,7 +11624,7 @@ async function rlAiPropose(ctx){
     try{
       const v = (((c && c.playbook) || {}).verdicts || []).filter(x => x.status === 'deviation');
       return v.length ? `Our playbook flags this contract for: ${v.map(x => x.category).join(', ')}.` : '';
-    }catch(_){ return ''; }
+    }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlAiPropose', _); return ''; }
   })();
 
   /* Applying files against the clause AS IT NOW STANDS. The clause object in
@@ -12251,14 +12251,14 @@ function rlWireClauseTools(c, host, opts){
       if (ok !== false) rlRepaintFrom(box);
     };
     if (send) send.addEventListener('click', ev => {
-      ev.preventDefault(); ev.stopPropagation(); post();
+      ev.preventDefault(); ev.stopPropagation(); Promise.resolve(post()).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlWireClauseTools (1)', err));
     });
     const field = box.querySelector('.rl-np-in');
     if (field){
       field.addEventListener('click', ev => ev.stopPropagation());
       field.addEventListener('keydown', ev => {
         if (window.chatFieldSubmits
-          ? chatFieldSubmits(ev) : (ev.key === 'Enter' && (ev.preventDefault(), true))) post();
+          ? chatFieldSubmits(ev) : (ev.key === 'Enter' && (ev.preventDefault(), true))) Promise.resolve(post()).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlWireClauseTools (2)', err));
       });
       /* THE @ PICKER, ARMED AFTER the send's own keydown and answering BEFORE
          it — it binds in the capture phase, so while a name is being chosen
@@ -12452,7 +12452,7 @@ function rlWireClauseTools(c, host, opts){
      are read together. */
   host.querySelectorAll('[data-rl-sendcopy]').forEach(btn => btn.addEventListener('click', ev => {
     ev.preventDefault(); ev.stopPropagation();
-    if (window.openShareModal) openShareModal(c);
+    if (window.openShareModal) Promise.resolve(openShareModal(c)).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlWireClauseTools (3)', err));
     else if (window.toast) toast(i18t('ng_nothing_to_send'), 'err');
   }));
 
@@ -12496,7 +12496,7 @@ function rlWireClauseTools(c, host, opts){
        repainting drew it straight back, and the button read as dead a second
        way. The mount that owns the store clears it. */
     if (opts && typeof opts.onRetract === 'function'){
-      try { opts.onRetract(c, chId); } catch (_){ /* a page that cannot forget must not take the act down */ }
+      try { opts.onRetract(c, chId); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlWireClauseTools (4)', _); /* a page that cannot forget must not take the act down */ }
     }
     if (window.persist) persist(c);
     /* A SENT ASK WHOSE UNSENT REVISION WAS THROWN AWAY IS STILL ON THE RECORD
@@ -12544,7 +12544,7 @@ function rlApplySideMode(root, m){
    left with its card column hidden. */
 function rlSetSideMode(){
   const m = 'changes';
-  try { localStorage.setItem(RL_SIDE_KEY, m); } catch (e) {}
+  try { localStorage.setItem(RL_SIDE_KEY, m); } catch (e) { globalThis.hatiQuiet?.('views/negotiation:rlSetSideMode', e);}
   /* Every mounted workbench root — the page or an embed. */
   document.querySelectorAll('.redline-page').forEach(root => rlApplySideMode(root, m));
   if (window.chatFieldWire) document.querySelectorAll('.redline-page').forEach(r => chatFieldWire(r));
@@ -12587,7 +12587,7 @@ const RL_SPLIT_KEY = 'hati.v1.rlLeftFrac';
 function _rlLeftFrac(){
   try { const v = Number(localStorage.getItem(RL_SPLIT_KEY));
     return (v >= RL_FMIN - 0.001 && v <= RL_FMAX + 0.001) ? v : null; }
-  catch (e) { return null; }
+  catch (e) { globalThis.hatiQuiet?.('views/negotiation:_rlLeftFrac', e); return null; }
 }
 /* WHAT THE CONTRACT COLUMN MUST KEEP. The sheet is typeset to the Doc page's
    720px measure so the two tabs set the contract to the same line length, and
@@ -12729,7 +12729,7 @@ function rlDocZoom(){
     if (v >= RL_DZ_MIN && v <= RL_DZ_MAX) return v;
     const old = Number(localStorage.getItem(RL_TYPE_KEY));
     if (old >= RL_TYPE_MIN && old <= RL_TYPE_MAX && old !== RL_TYPE_DEF) return rlDzClamp(old / RL_TYPE_DEF * 100);
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('views/negotiation:rlDocZoom', e);}
   return RL_DZ_DEF;
 }
 /* the zoom as the factor every wrapper reads */
@@ -12741,7 +12741,7 @@ const RL_ZOOM_BASE = 0.9;
 function rlDocZoomFactor(){ return (rlDocZoom() / 100 * RL_ZOOM_BASE).toFixed(3); }
 function rlSetDocZoom(z){
   const v = rlDzClamp(z);
-  try { localStorage.setItem(RL_ZOOM_KEY, String(v)); } catch (e) {}
+  try { localStorage.setItem(RL_ZOOM_KEY, String(v)); } catch (e) { globalThis.hatiQuiet?.('views/negotiation:rlSetDocZoom (1)', e);}
   rlApplyDocZoom(document);
   if (window.ceApplyZoom) ceApplyZoom();
   if (window.applyDocZoom) applyDocZoom();
@@ -12750,7 +12750,7 @@ function rlSetDocZoom(z){
   if (window.tbApplyZoom) tbApplyZoom();   /* the Builder's paper too (owner, 23 Nov 2026) */
   if (window.tplDtApplyZoom) tplDtApplyZoom();   /* a template's own page too (owner, 24 Nov 2026) */
   /* the Document tab's Track measures the paper, whose length just moved */
-  try { if (window.igTrackPlace && window.docTrackHost) igTrackPlace(docTrackHost()); } catch (_) {}
+  try { if (window.igTrackPlace && window.docTrackHost) igTrackPlace(docTrackHost()); } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlSetDocZoom (2)', _);}
   document.querySelectorAll('.rl-type-out').forEach(el => { el.textContent = v + '%'; });
   paperZcSoon();
   document.querySelectorAll('[data-rl-type]').forEach(b => {
@@ -12850,7 +12850,7 @@ function rlObserveDocPane(host){
     const pane = wrap.parentElement;
     if (!pane || pane._rlZoomObserved) return;
     pane._rlZoomObserved = true;
-    try { new ResizeObserver(() => rlApplyDocZoom(document)).observe(pane); } catch (_) {}
+    try { new ResizeObserver(() => rlApplyDocZoom(document)).observe(pane); } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlObserveDocPane', _);}
   });
 }
 /* The stepper's markup — one builder, so the Redline strip and the Doc tab's
@@ -12864,7 +12864,7 @@ function rlWordsMoved(c){
   let ins = 0, del = 0;
   for (const ch of (c && Array.isArray(c.changes) ? c.changes : [])){
     if (!ch || ch.status !== 'pending' || !Array.isArray(ch.ops) || !window.redlineStats) continue;
-    try { const n = redlineStats(ch.ops); ins += n.ins || 0; del += n.del || 0; } catch (_) {}
+    try { const n = redlineStats(ch.ops); ins += n.ins || 0; del += n.del || 0; } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlWordsMoved', _);}
   }
   return { ins, del };
 }
@@ -13009,7 +13009,7 @@ function rlWireResizer(host){
   };
   const onMove = e => {
     const x = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
-    try { localStorage.setItem(RL_SPLIT_KEY, String(pointerFrac(x))); } catch (e2) {}
+    try { localStorage.setItem(RL_SPLIT_KEY, String(pointerFrac(x))); } catch (e2) { globalThis.hatiQuiet?.('views/negotiation:onMove', e2);}
     rlLayoutResizer(scope);
   };
   const onUp = () => { delete rez.dataset.drag;
@@ -13032,7 +13032,7 @@ function rlWireResizer(host){
      control puts back a split the page never opens at. Clearing the key is
      that, exactly. */
   rez.addEventListener('dblclick', () => {
-    try { localStorage.removeItem(RL_SPLIT_KEY); } catch (e2) {}
+    try { localStorage.removeItem(RL_SPLIT_KEY); } catch (e2) { globalThis.hatiQuiet?.('views/negotiation:rlWireResizer (1)', e2);}
     rlLayoutResizer(scope); });
   /* ---- AND THE ARROWS MOVE IT ---- (25 Aug 2026, ported from ktWireSplit)
      One step is 2% of the grid — a few pixels, enough to be useful and small
@@ -13043,7 +13043,7 @@ function rlWireResizer(host){
   rez.addEventListener('keydown', e => {
     if (e.key === 'Home' || e.key === 'Enter'){
       e.preventDefault();
-      try { localStorage.removeItem(RL_SPLIT_KEY); } catch (e2) {}
+      try { localStorage.removeItem(RL_SPLIT_KEY); } catch (e2) { globalThis.hatiQuiet?.('views/negotiation:rlWireResizer (2)', e2);}
       rlLayoutResizer(scope); return;
     }
     const step = e.key === 'ArrowLeft' ? -0.02 : e.key === 'ArrowRight' ? 0.02 : 0;
@@ -13057,7 +13057,7 @@ function rlWireResizer(host){
     const doc = grid.querySelector('.nego-pane.working') || grid.firstElementChild;
     const left = doc ? doc.getBoundingClientRect().width : 0;
     const cur = (avail > 0 && left > 0) ? clamp(left / avail) : RL_F0;
-    try { localStorage.setItem(RL_SPLIT_KEY, String(clamp(cur + step))); } catch (e2) {}
+    try { localStorage.setItem(RL_SPLIT_KEY, String(clamp(cur + step))); } catch (e2) { globalThis.hatiQuiet?.('views/negotiation:rlWireResizer (3)', e2);}
     rlLayoutResizer(scope);
   });
   /* ---- AND THE SPLIT FOLLOWS THE GRID, WHATEVER MOVED IT ----
@@ -13081,7 +13081,7 @@ function rlWireResizer(host){
         last = w;
         rlLayoutResizer(scope);
       }).observe(grid);
-    } catch (_) {}
+    } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlWireResizer (4)', _);}
   }
   if (typeof window !== 'undefined' && !window._rlResizeBound){
     window._rlResizeBound = true;
@@ -13875,7 +13875,7 @@ function rlPaperFootHtml(c){
           rows.map(p => line(p.name)).join('')}</div>`;
       }
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlPaperFootHtml', _);}
   return `<div class="rl-paper-foot${stacked ? ' is-stacked' : ''}" aria-hidden="true">${line(us)}${line(them)}</div>`;
 }
 
@@ -14169,7 +14169,7 @@ function rlCardReadHtml(c, ch){
   if (ch.authorSide !== 'counterparty') return '';
   if (ch.status !== 'pending' || ch.withdrawn) return '';
   let j = null;
-  try { j = rlpJudge(c, ch); } catch (_) { j = null; }
+  try { j = rlpJudge(c, ch); } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlCardReadHtml (1)', _); j = null; }
   const V = (j && typeof RLP_VERDICTS === 'object' && RLP_VERDICTS) ? RLP_VERDICTS[j.verdict] : null;
   if (!V) return '';
   const why = (j.why || []).filter(Boolean).join(' ');
@@ -14177,9 +14177,9 @@ function rlCardReadHtml(c, ch){
   try {
     if (typeof precedentForChange === 'function' && typeof precedentLine === 'function')
       settled = precedentLine(precedentForChange(c, ch)) || '';
-  } catch (_) { settled = ''; }
+  } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlCardReadHtml (2)', _); settled = ''; }
   let cut = null;
-  try { cut = (typeof rlpWordsCut === 'function') ? rlpWordsCut(ch) : null; } catch (_) { cut = null; }
+  try { cut = (typeof rlpWordsCut === 'function') ? rlpWordsCut(ch) : null; } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlCardReadHtml (3)', _); cut = null; }
   const rows = [];
   if (settled) rows.push([i18t('ng_rd_settled'), _ne(settled)]);
   if (cut) {
@@ -14575,7 +14575,7 @@ function rlClauseOrderOf(c){
   const body = c && c.negotiation && c.negotiation.baselineBody;
   if (!body || typeof window.clauseSegment !== 'function') return map;
   let list = [];
-  try { list = clauseSegment(body) || []; } catch (_){ list = []; }
+  try { list = clauseSegment(body) || []; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlClauseOrderOf', _); list = []; }
   list.forEach((cl, i) => { if (cl && cl.clauseId != null) map.set(String(cl.clauseId), i); });
   return map;
 }
@@ -14798,7 +14798,7 @@ function rlPlaybookProposals(c, rev){
        because the heading is gone after the first. Only on a LOCATED clause:
        an add has no clause to repeat the name of. */
     if (draft && cl && window.pbDropRepeatedHeading){
-      try{ draft = String(pbDropRepeatedHeading(draft, cl) || '').trim(); }catch(_){}
+      try{ draft = String(pbDropRepeatedHeading(draft, cl) || '').trim(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlPlaybookProposals (1)', _);}
     }
     /* ---- AN INSTRUCTION IS READ, NEVER FILED AS WORDING (owner, 10 Nov
        2026) ---- "Amend Section 3.3 to add: '…' Also amend Section 8.3 to add:
@@ -14810,7 +14810,7 @@ function rlPlaybookProposals(c, rev){
       try{
         const read = pbDraftRead(draft, (cl && window.pbOwnRefs) ? pbOwnRefs(cl, v && v.quote) : []);
         if (read){ draft = String(read.words || '').trim(); draftAdd = !!read.add; draftAlso = read.also || []; }
-      }catch(_){}
+      }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlPlaybookProposals (2)', _);}
     }
     if (draft && (draft === preferred || draft === fallback)) draft = '';
     if (!preferred && !fallback && !draft) continue;   // review-only verdict — nothing proposable
@@ -14944,7 +14944,7 @@ function rlPrepareRowHtml(c, preview){
   const light = !!(c._light && !c._loaded);
   const readable = light || !window.playbookText || String(playbookText(c) || '').length >= (window.PB_TEXT_MIN || 120);
   /* NO STANDARDS WRITTEN YET (round 4 of the first-timer rounds): nothing to draft from, greyed with why */
-  let none = false; try { const B = typeof window.pbStandardsFor === 'function' ? window.pbStandardsFor(c) : null; none = !!B && Array.isArray(B.standards) && !B.standards.length; } catch (_) { none = false; }
+  let none = false; try { const B = typeof window.pbStandardsFor === 'function' ? window.pbStandardsFor(c) : null; none = !!B && Array.isArray(B.standards) && !B.standards.length; } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlPrepareRowHtml', _); none = false; }
   const dead = preview ? 'ng_preview_dead' : frozen ? 'ng_prepare_dead_frozen' : !readable ? 'ng_prepare_dead_unreadable' : none ? 'ng_prepare_dead_none' : null;
   return `<button type="button" data-rl-prepare${dead ? ' disabled aria-disabled="true" data-rl-dead="1"' : ''}
         title="${_nea(i18t(dead || 'ng_prepare_title'))}"
@@ -15009,7 +15009,7 @@ function rlEmptyColumnActsHtml(c, opts = {}, side = 'owner'){
        "Draft all N" in the head; then Or yourself as open rows; then the hint to highlight wording. */
     const V = (c && c.playbook && Array.isArray(c.playbook.verdicts)) ? c.playbook.verdicts : [];
     const gaps = V.filter(v => v && (v.status === 'deviation' || v.status === 'missing') && !(v.accepted && v.accepted.at));
-    const quoteSec = v => { let q = null; try { q = (v.quote && typeof window.pd2QuoteOf === 'function') ? window.pd2QuoteOf(c, [String(v.quote).replace(/\s+/g, ' ').trim().slice(0, 60)]) : null; } catch (_){ q = null; } return q; };
+    const quoteSec = v => { let q = null; try { q = (v.quote && typeof window.pd2QuoteOf === 'function') ? window.pd2QuoteOf(c, [String(v.quote).replace(/\s+/g, ' ').trim().slice(0, 60)]) : null; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:quoteSec', _); q = null; } return q; };
     const gapRow = v => { const q = quoteSec(v), words = String(v.quote || '').replace(/\s+/g, ' ').trim();
       const inner = `<span class="rl-ed-n">${_ne(q && q.sec ? String(q.sec).replace(/^(\d)/, '§ $1') : '+')}</span><span class="rl-ed-v"><b>${_ne(String(v.category || ''))}</b><span class="rl-ed-q">${words ? '“' + _ne(words.length > 70 ? words.slice(0, 68) + '…' : words) + '”' : _ne(i18t('pd2_std_missing_w'))}</span></span><span class="rl-ed-b ${v.status === 'missing' ? 'is-miss' : ''}">${_ne(i18t(v.status === 'missing' ? 'rl_ed_missing' : 'rl_ed_must'))}</span>`;
       return words ? `<button type="button" class="rl-ed-row" data-rl-gap-quote="${_nea(words.slice(0, 80))}">${inner}</button>` : `<div class="rl-ed-row">${inner}</div>`; };
@@ -15032,7 +15032,7 @@ function rlFiveHead(c, opts, k){
   const seg = `<button type="button" class="rl-head-chg${chOn ? ' is-on' : ''}" data-rl-head-changes="${id}" aria-pressed="${chOn ? 'true' : 'false'}">${_ne(i18t('jov5_rl_changes'))}${k.openTotal ? ` <i>${k.openTotal}</i>` : ''}</button>`;
   let head = '';
   if (lad){
-    let rungs = []; try { rungs = (typeof window.ladderRungs === 'function') ? ladderRungs(c, String(lad.clauseId || '')) : []; } catch (_){ rungs = []; }
+    let rungs = []; try { rungs = (typeof window.ladderRungs === 'function') ? ladderRungs(c, String(lad.clauseId || '')) : []; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlFiveHead', _); rungs = []; }
     const steps = rungs.length;
     const name = String(lad.clauseLabel || '').trim();
     head = `<div class="rl-five-head is-ladder">${rlLadderFiveHtml(c, lad, rungs, name, steps)}</div>`;
@@ -15052,7 +15052,7 @@ function rlFiveHead(c, opts, k){
 function rlLadderFiveHtml(c, lad, rungs, name, steps){
   const id = String(lad.clauseId || '');
   const side = 'owner';
-  let track = null; try { track = (typeof window.ladderTrack === 'function') ? ladderTrack(c, id, side) : null; } catch (_){ track = null; }
+  let track = null; try { track = (typeof window.ladderTrack === 'function') ? ladderTrack(c, id, side) : null; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlLadderFiveHtml (1)', _); track = null; }
   const unit = (track && track.unit) || '';
   const figOf = n => { const t = track && track.rows.find(x => x.lab === n); return t ? `${t.n}${unit ? ' ' + unit : ''}` : ''; };
   const who = r => r.side === 'counterparty' ? (r.author || String(c.counterparty || '').trim() || i18t('ng_the_counterparty')) : i18t('jov5_lad_you', { name: r.author || '' }).replace(/,\s*$/, '');
@@ -15064,12 +15064,12 @@ function rlLadderFiveHtml(c, lad, rungs, name, steps){
       return { markText: String(r.n), mark: String(r.n), tone: r.status === 'accepted' ? 'green' : (r.status === 'rejected' || r.withdrawn) ? '' : 'amber', t: who(r),
         s: [tag ? tag.charAt(0).toUpperCase() + tag.slice(1) : '', r.summary, figOf(r.n)].filter(Boolean).join(' \u00b7 '), wrap: true }; }));
   const groups = [{ label: i18t('jov5_lad_steps'), rows }];
-  let st = null; try { st = (typeof window.ladderStand === 'function') ? ladderStand(c, id, side) : null; } catch (_){ st = null; }
+  let st = null; try { st = (typeof window.ladderStand === 'function') ? ladderStand(c, id, side) : null; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlLadderFiveHtml (2)', _); st = null; }
   if (st){
     const u = st.unit || '';
     const fig = n => n == null ? i18t('jov5_lad_not_set') : `${n}${u ? ' ' + u : ''}`;
     const std = st.standard ? `${st.standard.op === '<=' ? '\u2264 ' : st.standard.op === '>=' ? '\u2265 ' : ''}${fig(st.standard.value)}` : i18t('jov5_lad_not_set');
-    let fb = null; try { fb = (typeof window.ladderFallback === 'function') ? ladderFallback(st.topic) : null; } catch (_){ fb = null; }
+    let fb = null; try { fb = (typeof window.ladderFallback === 'function') ? ladderFallback(st.topic) : null; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlLadderFiveHtml (3)', _); fb = null; }
     groups.push({ label: [i18t('ng_pb_sec'), st.topic && st.topic.category ? String(st.topic.category).toLowerCase() : ''].filter(Boolean).join(' \u00b7 '), rows: [
       { k: i18t('ng_pb_std'), t: std }, { k: i18t('ng_pb_fb'), t: fb ? (fb.figure != null ? fig(fb.figure) : fb.text) : i18t('jov5_lad_not_set') },
       { k: i18t('ng_pb_walk'), t: i18t('jov5_lad_not_set') }] });
@@ -15080,7 +15080,7 @@ function rlLadderFiveHtml(c, lad, rungs, name, steps){
   let ltrack = '', title = steps ? i18tn('jov5_lad_t', steps, { n: steps }) : i18t('jov5_lad_t0'), sub = i18t('jov5_lad_sub');
   if (st){
     const u = st.unit || '', fig = n => n == null ? '' : `${n}${u ? ' ' + u : ''}`;
-    let fb = null; try { fb = (typeof window.ladderFallback === 'function') ? ladderFallback(st.topic) : null; } catch (_){ fb = null; }
+    let fb = null; try { fb = (typeof window.ladderFallback === 'function') ? ladderFallback(st.topic) : null; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlLadderFiveHtml (4)', _); fb = null; }
     const never = st.topic && st.topic.never ? String(st.topic.never) : '';
     /* where we stand, never guessed: with no Playbook position for this clause our ask is on the table, no rung lit */
     const at = !st.standard ? (st.ours ? 'mine' : 'theirs') : st.ourFig != null && st.ourFig === st.standard.value ? 'pos' : (fb && fb.figure != null && st.ourFig === fb.figure) ? 'fb' : st.ours ? 'off' : 'theirs';
@@ -15090,7 +15090,7 @@ function rlLadderFiveHtml(c, lad, rungs, name, steps){
     sub = at === 'mine' ? i18t('rl_lt_mine_s') : at === 'off' ? i18t('rl_lt_off_s') : at === 'theirs' ? i18t('rl_lt_theirs_s', { who: String(c.counterparty || '').trim() || i18t('ng_the_counterparty') }) : i18tn('rl_lt_left', left, { n: left });
     const rung = (k, lab, badge, txt) => `<div class="rl-lt-r t-${k}${at === k ? ' is-here' : ''}"><i class="rl-lt-dot" aria-hidden="true"></i><div class="rl-lt-b"><div class="rl-lt-h"><b>${_ne(lab)}</b><span class="rl-lt-bd t-${k}">${_ne(badge)}</span>${at === k ? `<span class="rl-lt-you">${_ne(i18t('rl_lt_here'))}</span>` : ''}</div><div class="rl-lt-q">${_ne(txt || i18t('jov5_lad_not_set'))}</div></div></div>`;
     const stdTxt = st.standard ? `${st.standard.op === '<=' ? '\u2264 ' : st.standard.op === '>=' ? '\u2265 ' : ''}${fig(st.standard.value)}` : '';
-    let baseTxt = ''; try { baseTxt = (typeof window.ladderBaseText === 'function') ? String(ladderBaseText(rungs) || '') : ''; } catch (_){ baseTxt = ''; }
+    let baseTxt = ''; try { baseTxt = (typeof window.ladderBaseText === 'function') ? String(ladderBaseText(rungs) || '') : ''; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlLadderFiveHtml (5)', _); baseTxt = ''; }
     const theirTxt = String((st.theirs ? st.theirs.text : baseTxt) || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
     ltrack = `<div class="rl-lt">${rung('pos', i18t('rl_lt_pos_l'), i18t('rl_ed_must'), stdTxt)}${rung('fb', i18t('rl_lt_fb_l'), i18t('rl_lt_if_pushed'), fb ? (fb.figure != null ? fig(fb.figure) : String(fb.text || '')) : '')}${rung('walk', i18t('rl_lt_walk_l'), i18t('rl_lt_never'), never)}<div class="rl-lt-cut"><span>${_ne(i18t('rl_lt_cut'))}</span></div>${rung('theirs', i18t('rl_lt_theirs_l', { who: String(c.counterparty || '').trim() || i18t('ng_the_counterparty') }), i18t('rl_lt_beyond'), theirTxt)}</div>`;
     /* the Playbook's three lines are now the track itself: their small-print group is not said twice */
@@ -15103,8 +15103,8 @@ function rlLadderFiveHtml(c, lad, rungs, name, steps){
 function rlTheirViewFive(c){
   if (!(window.newLookOn && newLookOn() && typeof jamboOverviewHtml === 'function')) return null;
   const who = String((c && c.counterparty) || '').trim() || i18t('ng_the_counterparty');
-  let unsent = 0; try { unsent = rlUnsentCount(c, {}); } catch (_){ unsent = 0; }
-  let notes = 0; try { notes = (typeof rlNotesTotal === 'function') ? rlNotesTotal(c, {}) : 0; } catch (_){ notes = 0; }
+  let unsent = 0; try { unsent = rlUnsentCount(c, {}); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlTheirViewFive (1)', _); unsent = 0; }
+  let notes = 0; try { notes = (typeof rlNotesTotal === 'function') ? rlNotesTotal(c, {}) : 0; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlTheirViewFive (2)', _); notes = 0; }
   return jamboOverviewHtml({ eyebrow: [i18t('jov5_tv_eb'), who].join(' \u00b7 '), title: i18t('jov5_tv_t', { who }), sub: i18t('jov5_tv_sub'),
     groups: [{ label: i18t('jov5_tv_copy'), rows: [
       { mark: 'file', t: i18t('jov5_tv_changes'), s: unsent ? i18tn('jov5_tv_changes_unsent', unsent, { n: unsent }) : i18t('jov5_tv_none') },
@@ -15136,7 +15136,7 @@ function rlAskColleague(cid, chId){
   const clause = String((typeof clauseNameShown === 'function' ? clauseNameShown(ch.clauseLabel || '') : '') || ch.clauseLabel || '').trim() || i18t('ng_a_clause');
   const party = String(c.counterparty || '').trim() || i18t('fr_draft_them');
   const what = rlPlainReasonOf(ch);
-  window.openShareModal(c, { purpose: 'colleague', note: i18t(what ? 'rl_ask_col_note' : 'rl_ask_col_note_bare', { party, clause, what }) });
+  Promise.resolve(window.openShareModal(c, { purpose: 'colleague', note: i18t(what ? 'rl_ask_col_note' : 'rl_ask_col_note_bare', { party, clause, what }) })).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlAskColleague', err));
   return true;
 }
 if (typeof document !== 'undefined' && document.addEventListener && !document._rlAskColWired){
@@ -15155,7 +15155,7 @@ if (typeof document !== 'undefined' && document.addEventListener && !document._r
     const b = e.target && e.target.closest ? e.target.closest('[data-rl-empty-send]') : null; if (!b) return;
     e.preventDefault(); e.stopPropagation();
     const c = (typeof getContract === 'function') ? getContract(b.getAttribute('data-rl-empty-send')) : null;
-    if (c && typeof window.openShareModal === 'function') window.openShareModal(c, { purpose: 'negotiate' });
+    if (c && typeof window.openShareModal === 'function') Promise.resolve(window.openShareModal(c, { purpose: 'negotiate' })).catch(err => globalThis.hatiQuiet?.('views/negotiation:load (1)', err));
   });
 }
 /* ---- "ADD A CLAUSE" (the 9 Oct 2026 review: there was no plain door for a
@@ -15335,7 +15335,7 @@ async function rlPrepareRedlinesRun(c, again, onYes){
   /* THE WHOLE RECORD, never a light row: the runner reads an upload's extracted
      text and a light row does not carry it — and nothing is ever saved from a
      light record (persist's own rule). */
-  if (window.ensureFull){ try{ await ensureFull(c); }catch(_){} }
+  if (window.ensureFull){ try{ await ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlPrepareRedlinesRun (1)', _);} }
   /* THE REVIEW IS THE EXISTING ONE — and the one already on file where there
      is one, which is what makes the overnight half worth having. */
   let rev = stored ? c.playbook : null;
@@ -15405,12 +15405,12 @@ async function rlPrepareRedlinesRun(c, again, onYes){
              file our figure although one does not. */
           hash: (tookDraft && window.aiTraceHash) ? aiTraceHash(words) : null });
         if (!tookDraft && window.aiTraceRefuse) aiTraceRefuse(c, tr, i18t('ce_trace_used_ours'));
-      }catch(_){}
+      }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlPrepareRedlinesRun (2)', _);}
     }
     const bag = { quiet: true };
     let ch = null;
     try{ ch = await rlFilePlaybookProposal(c, it, words, bag); }
-    catch(_){ n.refused++; continue; }
+    catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlPrepareRedlinesRun (3)', _); n.refused++; continue; }
     if (ch){ n.filed++; continue; }
     /* WHY NOT, read AFTER the wall answered — never a pre-filter. A named
        clause already here is the duplicate wall's own refusal; an edit whose
@@ -15448,7 +15448,7 @@ async function rlPrepareRedlinesRun(c, again, onYes){
       if (!placed){ n.here++; continue; }
       /* where the advice came from, by the clause's own number ("3.3"): the quoted block's, else its heading's */
       let srcCl = null;
-      try{ srcCl = (typeof negoClauseList === 'function' ? negoClauseList(c) : []).find(x => x && String(x.clauseId) === String(it.clauseId)) || null; }catch(_){ srcCl = null; }
+      try{ srcCl = (typeof negoClauseList === 'function' ? negoClauseList(c) : []).find(x => x && String(x.clauseId) === String(it.clauseId)) || null; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlPrepareRedlinesRun (4)', _); srcCl = null; }
       const from = (window.pbOwnRefs ? pbOwnRefs(srcCl || { headingText: it.clauseLabel, bodyHtml: it.oldHtml }, it.v && it.v.quote) : []).slice(-1)[0]
         || String(it.clauseLabel || '');
       /* THROUGH THE ONE DOOR (rlFilePlaybookProposal), as that clause's own
@@ -15458,7 +15458,7 @@ async function rlPrepareRedlinesRun(c, again, onYes){
         oldText: String(cl.text || ''), oldHtml: String(cl.bodyHtml || ''), fit: { kind: 'draft', text: placed.text, html: placed.html } };
       const bag = { quiet: true };
       let ch = null;
-      try{ ch = await rlFilePlaybookProposal(c, alsoItem, placed.text, bag); }catch(_){ ch = null; }
+      try{ ch = await rlFilePlaybookProposal(c, alsoItem, placed.text, bag); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlPrepareRedlinesRun (5)', _); ch = null; }
       if (ch){ n.filed++; n.also++; alsoRefs.add(String(a.ref)); if (from) alsoFrom.add(from); }
       else { n.refused++; if (!refusedWhy && negoLastRefusalNow()) refusedWhy = negoLastRefusalNow(); }
     }
@@ -15498,7 +15498,7 @@ async function rlPrepareRedlinesRun(c, again, onYes){
 /* The funnel's remembered reason for its last refusal, or '' (Deep Check R13-2). */
 function negoLastRefusalNow(){
   try { return (typeof window !== 'undefined' && window.negoLastRefusal) ? String(window.negoLastRefusal) : ''; }
-  catch (_){ return ''; }
+  catch (_){ globalThis.hatiQuiet?.('views/negotiation:negoLastRefusalNow', _); return ''; }
 }
 async function rlFilePlaybookProposal(c, item, wording, opts){
   /* `opts` is ADDITIVE (A12, 11 Sep 2026): a batch caller passes `quiet` so
@@ -15817,7 +15817,7 @@ async function rlOpenPlaybookReview(c, again){
       b.disabled = false;
       if (!ok) return;
     }
-    fileFrom(b, attr, wordingOf, { wholesale: true });
+    Promise.resolve(fileFrom(b, attr, wordingOf, { wholesale: true })).catch(err => globalThis.hatiQuiet?.('views/negotiation:askThenFile', err));
   });
   root.querySelectorAll('[data-pbr-go]').forEach(b => askThenFile(b, 'data-pbr-go', it => it.preferred));
   root.querySelectorAll('[data-pbr-fb]').forEach(b => askThenFile(b, 'data-pbr-fb', it => it.fallback));
@@ -15852,7 +15852,7 @@ function negoClauseByRef(c, ref, opts){
   const r = String(ref || '').replace(/\.$/, ''); if (!r || !c) return null;
   if (!c.negotiation && !(opts && opts.init)) return null;
   let list = [];
-  try{ list = (typeof negoClauseList === 'function') ? negoClauseList(c) : []; }catch(_){ list = []; }
+  try{ list = (typeof negoClauseList === 'function') ? negoClauseList(c) : []; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:negoClauseByRef', _); list = []; }
   /* A HEADING'S NUMBER: "4.", "4.2", or the paper's own "ARTICLE III" / "Section 4" / "Clause 7" (owner, 2 Dec 2026: "change
      clause 3.2" on a lease whose Articles are its headings said "no clause 3.2" — "ARTICLE III" carries no digit, so no
      number was ever read, and 3.2 lives inside that Article's words) */
@@ -16051,7 +16051,7 @@ function redlineCardIds(c, opts = {}){
 function rlMyCardIds(c, opts = {}){
   if (opts.side === 'counterparty' || opts.readonly) return null;
   if (typeof window.reviewMyChangeIds !== 'function') return null;
-  try{ return reviewMyChangeIds(c); }catch(_){ return null; }
+  try{ return reviewMyChangeIds(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlMyCardIds', _); return null; }
 }
 /* Which clauses this reader's document should show, or null for all of them.
    Built from the CHANGES they were handed — a clause is theirs when one of
@@ -16151,7 +16151,7 @@ function rlNoticesFolded(c){
      desk notice, a readiness signal. reviewWantsAttention answers only for
      reviews still in play — see reviewInPlay, which is what "spent" is measured
      against. */
-  try{ if (window.reviewWantsAttention && reviewWantsAttention(c)) return false; }catch(_){}
+  try{ if (window.reviewWantsAttention && reviewWantsAttention(c)) return false; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlNoticesFolded', _);}
   return true;                                                    // folded until summoned
 }
 function rlSetNoticesFolded(cOrId, v){
@@ -16187,7 +16187,7 @@ const RL_READ_SEEN_KEY = 'hati.v1.cpReadySeen';
 function _rlReadySig(c){
   if (!window.negoReadySignal) return null;
   let sig = null;
-  try { sig = negoReadySignal(c, 'counterparty'); } catch(_){ sig = null; }
+  try { sig = negoReadySignal(c, 'counterparty'); } catch(_){ globalThis.hatiQuiet?.('views/negotiation:_rlReadySig', _); sig = null; }
   return (sig && !sig.stale) ? sig : null;
 }
 /* The signal's own identity: the contract and the moment. */
@@ -16199,7 +16199,7 @@ function rlReadySeen(c){
     const raw = localStorage.getItem(RL_READ_SEEN_KEY);
     const seen = raw ? JSON.parse(raw) : {};
     return !!seen[_rlReadyKey(c, sig)];
-  } catch(_){ return false; }
+  } catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlReadySeen', _); return false; }
 }
 function rlMarkReadySeen(c){
   const sig = _rlReadySig(c);
@@ -16214,7 +16214,7 @@ function rlMarkReadySeen(c){
     const ks = Object.keys(seen);
     if (ks.length > 200) ks.slice(0, ks.length - 200).forEach(k => { delete seen[k]; });
     localStorage.setItem(RL_READ_SEEN_KEY, JSON.stringify(seen));
-  } catch(_){}
+  } catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlMarkReadySeen', _);}
 }
 /* Is the bell shouting? Only while there is an unseen, un-stale signal. */
 const rlBellIsNews = c => !!_rlReadySig(c) && !rlReadySeen(c);
@@ -16309,7 +16309,7 @@ function rlMorePlace(btn, menu){
   let bound = null;
   for (let el = btn.parentElement; el && el !== document.body; el = el.parentElement){
     let ov = '';
-    try{ const cs = getComputedStyle(el); ov = cs.overflowY + ' ' + cs.overflow; }catch(_){ break; }
+    try{ const cs = getComputedStyle(el); ov = cs.overflowY + ' ' + cs.overflow; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlMorePlace', _); break; }
     if (/auto|scroll|hidden/.test(ov) && el.scrollHeight > el.clientHeight + 1){
       bound = el.getBoundingClientRect();
       break;
@@ -16388,7 +16388,7 @@ if (typeof document !== 'undefined' && !document._rlMoreWired){
                counterparty's — the card and clause still light. */
         const held = typeof redlineHeldId === 'function' ? redlineHeldId() : null;
         const cur = (held && typeof getContract === 'function') ? getContract(held) : null;
-        try{ rlLinkFocus(cur, btn.getAttribute('data-rl-more'), 'card'); }catch(_){}
+        try{ rlLinkFocus(cur, btn.getAttribute('data-rl-more'), 'card'); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:load (2)', _);}
       }
       return;
     }
@@ -16560,7 +16560,7 @@ function rlNoticeStackHtml(c, alerts, note, id, opts){
 function rlAlertsBellHtml(c){
   const news = (typeof rlBellIsNews === 'function') && rlBellIsNews(c);
   let n = 0;
-  try { if (window.alertCount) n = alertCount() | 0; } catch (_) { n = 0; }
+  try { if (window.alertCount) n = alertCount() | 0; } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlAlertsBellHtml', _); n = 0; }
   if (!n && !news) return '';
   const lbl = _nea(i18t(news ? 'ng_notices_fab_ready' : 'ng_notices_fab'));
   const cid = _nea(String((c && c.id) || ''));
@@ -16627,10 +16627,10 @@ function rlFloatingNoticesHtml(c, opts = {}){
 function rlActorHeld(c, opts = {}){
   if (opts.side === 'counterparty' || opts.readonly) return false;
   if (typeof window.deskMaySend === 'function'){
-    try{ if (!deskMaySend(c)) return true; }catch(_){}
+    try{ if (!deskMaySend(c)) return true; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlActorHeld (1)', _);}
   }
   if (typeof window.reviewActorIsHeld !== 'function') return false;
-  try{ return reviewActorIsHeld(c); }catch(_){ return false; }
+  try{ return reviewActorIsHeld(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlActorHeld (2)', _); return false; }
 }
 /* Whether this reader may put wording into our draft at all. The reviewer's
    posture deliberately does NOT come into this — correcting the clause they
@@ -16640,7 +16640,7 @@ function rlActorHeld(c, opts = {}){
 function rlMayRedline(c, opts = {}){
   if (opts.side === 'counterparty' || opts.readonly) return false;
   if (typeof window.deskMayRedline !== 'function') return true;
-  try{ return deskMayRedline(c); }catch(_){ return true; }
+  try{ return deskMayRedline(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlMayRedline', _); return true; }
 }
 /* ---------- THE NOTES ON A CHANGE ----------
    What the Discussion column used to draw, drawn on the change itself — first
@@ -17113,7 +17113,7 @@ function negoWhenFull(at){
     ? langLocale() : jxLocale();
   let day = '';
   try { day = new Date(t).toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' }); }
-  catch (e){ day = ''; }
+  catch (e){ globalThis.hatiQuiet?.('views/negotiation:negoWhenFull', e); day = ''; }
   const time = negoWhen(at);
   return day ? (time ? `${day} · ${time}` : day) : time;
 }
@@ -17126,7 +17126,7 @@ function rlNpClauseLabel(c, clauseId){
   if (id === String(window.CLAUSE_FRONT_ID || 'front')) return i18t('ng_front_matter');
   if (!c.negotiation || !window.negoClauseById) return '';
   let cl = null;
-  try { cl = negoClauseById(c, id); } catch (e){ cl = null; }
+  try { cl = negoClauseById(c, id); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:rlNpClauseLabel', e); cl = null; }
   if (!cl) return '';
   /* ONE CLAUSE-NAME FORMAT ON SCREEN (26 Sep 2026, the overnight clean-up):
      this built "Clause 3 · Confidentiality" by hand, a format retired on
@@ -17317,7 +17317,7 @@ function rlNpDayLabel(at){
   const loc = (typeof window !== 'undefined' && typeof window.langLocale === 'function') ? langLocale() : jxLocale();
   const o = { weekday: 'long', day: 'numeric', month: 'short' };
   if (d.getFullYear() !== now.getFullYear()) o.year = 'numeric';
-  try { return d.toLocaleDateString(loc, o); } catch (e){ return k; }
+  try { return d.toLocaleDateString(loc, o); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:rlNpDayLabel', e); return k; }
 }
 /* WHICH NOTES ARE LISTED. `items` is [{ ch, th }]. The counts are read off the
    same threads the list draws; a marker pressed on the paper turns the list to
@@ -17598,7 +17598,7 @@ function rlNpChangeQuote(ch){
         .map(g => (window.redlineBlockShown ? redlineBlockShown(g) : ''))
         .filter(x => String(x || '').trim())
         .join(' ');
-    }catch(_){ t = ''; }
+    }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlNpChangeQuote', _); t = ''; }
   }
   /* ---- A CHANGE THAT MOVES NO WORDING QUOTES NO WORDING (Young reported it
      twice, 15 Sep 2026: "I only changed clause 1.2 so the reference on the
@@ -18222,12 +18222,12 @@ function rlChatPanelPaint(host, c, opts = {}){
      they cannot stack. */
   const send = host.querySelector('[data-rl-chat-send]');
   if (send) send.addEventListener('click', () => {
-    rlNotesSend(host, c, null, opts, send.getAttribute('data-room'));
+    Promise.resolve(rlNotesSend(host, c, null, opts, send.getAttribute('data-room'))).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlChatPanelPaint (1)', err));
   });
   const box = host.querySelector('.rl-np-in');
   if (box) box.addEventListener('keydown', e => {
     if (window.chatFieldSubmits ? chatFieldSubmits(e) : (e.key === 'Enter' && (e.preventDefault(), true)))
-      rlNotesSend(host, c, null, opts, send && send.getAttribute('data-room'));
+      Promise.resolve(rlNotesSend(host, c, null, opts, send && send.getAttribute('data-room'))).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlChatPanelPaint (2)', err));
   });
   if (box && typeof rlNpTagWire === 'function') rlNpTagWire(host, box);
   /* THE TABS ARE WIRED HERE, exactly as the per-change panel wires its own:
@@ -18261,7 +18261,7 @@ function rlChatPanelPaint(host, c, opts = {}){
      thing they were told to come and look at. The door is then repainted, or
      the symbol keeps a mark over a conversation already read. */
   negoMarkChatSeen(c, opts);
-  try { if (window.paintChatDoor) paintChatDoor(); } catch (_){}
+  try { if (window.paintChatDoor) paintChatDoor(); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlChatPanelPaint (3)', _);}
 }
 /* LIVE NOTES A: the presses a conversation adds — a like (the server's to write), the face picker, Mark decided and
    Undo, Turn it into a change (the editor's own door: it files nothing), a note on the whole contract, back from a new
@@ -18307,13 +18307,13 @@ function liveNotesOn(){ return typeof EventSource === 'function' && (PORTAL_MODE
 function liveNotesEnsure(){
   if (_lvES || _lvRetry || !liveNotesOn()) return false;
   const url = PORTAL_MODE ? 'api/shares/' + encodeURIComponent(window._ptLiveToken) + '/live' + (window._ptLiveTicket ? '?t=' + encodeURIComponent(window._ptLiveTicket) : '') : 'api/live';
-  let es; try { es = new EventSource(url); } catch (_){ return false; }
+  let es; try { es = new EventSource(url); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:liveNotesEnsure (1)', _); return false; }
   _lvES = es;
-  es.addEventListener('hello', e => { try { _lvSid = JSON.parse(e.data).sid || ''; } catch (_){ _lvSid = ''; } _lvTries = 0; });
-  es.addEventListener('notes', e => { try { liveNotesTake(JSON.parse(e.data)); } catch (_){ /* a garbled line is skipped */ } });
-  es.addEventListener('beat', e => { try { liveBeatTake(JSON.parse(e.data)); } catch (_){ /* skipped */ } });
+  es.addEventListener('hello', e => { try { _lvSid = JSON.parse(e.data).sid || ''; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:liveNotesEnsure (2)', _); _lvSid = ''; } _lvTries = 0; });
+  es.addEventListener('notes', e => { try { liveNotesTake(JSON.parse(e.data)); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:liveNotesEnsure (3)', _); /* a garbled line is skipped */ } });
+  es.addEventListener('beat', e => { try { liveBeatTake(JSON.parse(e.data)); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:liveNotesEnsure (4)', _); /* skipped */ } });
   es.onerror = () => {
-    try { es.close(); } catch (_){ }
+    try { es.close(); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:onerror', _); }
     if (_lvES === es){ _lvES = null; _lvSid = ''; }
     if (!liveNotesOn()) return;
     /* a stream the server keeps refusing (a link that may not stream, a signed-out seat) stops asking; the old check stays */
@@ -18324,7 +18324,7 @@ function liveNotesEnsure(){
 }
 function liveNotesStop(){
   if (_lvRetry){ clearTimeout(_lvRetry); _lvRetry = null; }
-  if (_lvES){ try { _lvES.close(); } catch (_){ } }
+  if (_lvES){ try { _lvES.close(); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:liveNotesStop', _); } }
   _lvES = null; _lvSid = ''; _lvHere = null; _lvPeers.clear();
   if (_lvHereTimer){ clearInterval(_lvHereTimer); _lvHereTimer = null; }
 }
@@ -18348,7 +18348,7 @@ function liveNotesTake(d){
       }
       if (String(d.room || '').slice(0, 2) === 'p:'){ const r = await api('contracts/' + encodeURIComponent(cid) + '/messages', 'GET', undefined, { quiet: true }); if (r && Array.isArray(r.messages)) c._messages = r.messages; }
       if (moved) liveRepaintNotes(cid);
-    } catch (_){ /* the next ping, or the old check, catches up */ }
+    } catch (_){ globalThis.hatiQuiet?.('views/negotiation:liveNotesTake', _); /* the next ping, or the old check, catches up */ }
   }, 120));
 }
 /* the hosts showing this contract's notes repaint themselves, keeping what is being typed and where */
@@ -18364,7 +18364,7 @@ function liveRepaintNotes(cid){
     try { host._rlRepaint(); } finally { host._rlLive = false; }
     keep.forEach(([q, val]) => { const t = host.querySelector(q); if (t && !t.value) t.value = val; });
     const sc2 = host.querySelector('.rl-np-list'); if (sc2) sc2.scrollTop = top;
-    if (sel){ const t = host.querySelector(sel); if (t){ t.value = v; try { t.focus({ preventScroll: true }); t.setSelectionRange(at, at); } catch (_){ } } }
+    if (sel){ const t = host.querySelector(sel); if (t){ t.value = v; try { t.focus({ preventScroll: true }); t.setSelectionRange(at, at); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:liveRepaintNotes', _); } } }
   });
 }
 /* is any note on this contract new to me — our record's notes and the channel's rows (theirs) */
@@ -18419,10 +18419,10 @@ function liveBeatSend(typing){
   const body = { c: h.c, room: h.room, k: h.k, typing: !!typing, sid: _lvSid };
   if (PORTAL_MODE){
     if (!window._ptLiveToken) return;
-    fetch('api/shares/' + encodeURIComponent(window._ptLiveToken) + '/live/beat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: h.k, typing: !!typing, t: window._ptLiveTicket || '' }) }).catch(() => {});
+    fetch('api/shares/' + encodeURIComponent(window._ptLiveToken) + '/live/beat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: h.k, typing: !!typing, t: window._ptLiveTicket || '' }) }).catch((err) => { globalThis.hatiQuiet?.('views/negotiation:liveBeatSend (1)', err);});
     return;
   }
-  if (typeof api === 'function') api('live/beat', 'POST', body, { quiet: true }).catch(() => {});
+  if (typeof api === 'function') api('live/beat', 'POST', body, { quiet: true }).catch((err) => { globalThis.hatiQuiet?.('views/negotiation:liveBeatSend (2)', err);});
 }
 function liveHereSet(c, room, k, host){
   if (!c || !liveNotesOn()) return;
@@ -18461,14 +18461,14 @@ async function rlNpAi(c, room, key, mode, host, repaint){
   }
   if (err){ _lvSum.set(k, { err: true, text: (err && err.message) || '' }); repaint(); return; }
   const box = host.querySelector(`[data-rl-np-rin="${_rlNpCssKey(key)}"]`);
-  if (box){ box.value = String((out && out.text) || ''); try { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } catch (_){ } if (typeof window.chatFieldGrow === 'function') window.chatFieldGrow(box); }
+  if (box){ box.value = String((out && out.text) || ''); try { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlNpAi', _); } if (typeof window.chatFieldGrow === 'function') window.chatFieldGrow(box); }
 }
 function rlNpLiveWire(host, c, opts, repaint){
   const stop = ev => { ev.preventDefault(); ev.stopPropagation(); };
   host.querySelectorAll('[data-rl-lv-ai]').forEach(b => b.addEventListener('click', ev => { stop(ev);
     if (b.disabled) return;
     const room = rlNpRoomNow(c, opts, opts.side === 'counterparty' ? 'counterparty' : 'owner');
-    rlNpAi(c, room, b.getAttribute('data-rl-lv-ai-k'), b.getAttribute('data-rl-lv-ai'), host, repaint);
+    Promise.resolve(rlNpAi(c, room, b.getAttribute('data-rl-lv-ai-k'), b.getAttribute('data-rl-lv-ai'), host, repaint)).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlNpLiveWire', err));
   }));
   host.querySelectorAll('[data-rl-lv-sum-x]').forEach(b => b.addEventListener('click', ev => { stop(ev);
     const room = rlNpRoomNow(c, opts, opts.side === 'counterparty' ? 'counterparty' : 'owner');
@@ -18806,12 +18806,12 @@ function rlWireNotesPanel(host, c, ch, opts = {}){
   }));
   const send = host.querySelector('[data-rl-np-send]');
   if (send) send.addEventListener('click', () => {
-    rlNotesSend(host, c, ch, opts, send.getAttribute('data-room'));
+    Promise.resolve(rlNotesSend(host, c, ch, opts, send.getAttribute('data-room'))).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlWireNotesPanel (1)', err));
   });
   const box = host.querySelector('.rl-np-in');
   if (box) box.addEventListener('keydown', e => {
     if (window.chatFieldSubmits ? chatFieldSubmits(e) : (e.key === 'Enter' && (e.preventDefault(), true)))
-      rlNotesSend(host, c, ch, opts, send && send.getAttribute('data-room'));
+      Promise.resolve(rlNotesSend(host, c, ch, opts, send && send.getAttribute('data-room'))).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlWireNotesPanel (2)', err));
   });
   /* THE SAME PICKER THE CARD ARMS — one function, both composers. */
   if (box && typeof rlNpTagWire === 'function') rlNpTagWire(host, box);
@@ -18855,12 +18855,12 @@ function rlNpWireActs(host, c, ch, opts = {}, repaint){
        would stamp and save each other's pings for ever */
     const live = !!host._rlLive;
     setTimeout(() => {
-      try{ if ((!live || liveSomethingUnread(c)) && negoMarkNotesRead(c) && window.persist) persist(c); }catch(_){}
+      try{ if ((!live || liveSomethingUnread(c)) && negoMarkNotesRead(c) && window.persist) persist(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlNpWireActs (1)', _);}
     }, 0);
   }
   const again = () => {
-    try { rlRepaintNoteMarks(c, opts); } catch (e){}
-    try { if (typeof repaint === 'function') repaint(); } catch (e){}
+    try { rlRepaintNoteMarks(c, opts); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:again (1)', e);}
+    try { if (typeof repaint === 'function') repaint(); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:again (2)', e);}
   };
   const homeOf = el => {
     const t = el && el.closest ? el.closest('[data-rl-np-home]') : null;
@@ -18915,12 +18915,12 @@ function rlNpWireActs(host, c, ch, opts = {}, repaint){
     if (!ch && !host.querySelector('[data-rl-chat]')) again();
   };
   host.querySelectorAll('[data-rl-np-reply-send]').forEach(b => b.addEventListener('click', ev => {
-    ev.preventDefault(); ev.stopPropagation(); sendReply(b);
+    ev.preventDefault(); ev.stopPropagation(); Promise.resolve(sendReply(b)).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlNpWireActs (2)', err));
   }));
   host.querySelectorAll('[data-rl-np-rin]').forEach(bx => {
     bx.addEventListener('click', ev => ev.stopPropagation());
     bx.addEventListener('keydown', ev => {
-      if (window.chatFieldSubmits ? chatFieldSubmits(ev) : (ev.key === 'Enter' && (ev.preventDefault(), true))) sendReply(bx);
+      if (window.chatFieldSubmits ? chatFieldSubmits(ev) : (ev.key === 'Enter' && (ev.preventDefault(), true))) Promise.resolve(sendReply(bx)).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlNpWireActs (3)', err));
     });
   });
   host.querySelectorAll('[data-rl-np-done]').forEach(b => b.addEventListener('click', async ev => {
@@ -19082,7 +19082,7 @@ function rlNpFocusFreshPin(host){
   p.fresh = false;
   const box = host.querySelector('.rl-np-in');
   if (!box || !box.focus) return;
-  const go = () => { try { box.focus({ preventScroll: true }); } catch (e){ try { box.focus(); } catch (_){} } };
+  const go = () => { try { box.focus({ preventScroll: true }); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:go (1)', e); try { box.focus(); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:go (2)', _);} } };
   go();
   setTimeout(go, 0);
 }
@@ -19094,7 +19094,7 @@ function rlNpShowFocused(host){
   const el = host.querySelector(`[data-rl-np-key="${_rlNpCssKey(key)}"]`);
   if (!el) return;
   _rlNpFocusKey = null;
-  try { el.scrollIntoView({ block: 'center' }); } catch (e){}
+  try { el.scrollIntoView({ block: 'center' }); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:rlNpShowFocused', e);}
   el.classList.add('is-lit');
   setTimeout(() => el.classList.remove('is-lit'), 1600);
 }
@@ -19491,7 +19491,7 @@ function rlInlineDirty(){
 }
 function rlInlineHtml(box){
   let raw = '';
-  try{ raw = window.ceBoxHtml ? ceBoxHtml(box) : String(box.innerHTML || ''); }catch(_){ raw = ''; }
+  try{ raw = window.ceBoxHtml ? ceBoxHtml(box) : String(box.innerHTML || ''); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineHtml', _); raw = ''; }
   return window.sanitizeRich ? sanitizeRich(raw) : raw;
 }
 /* The live characters before a point in the clause as drawn — struck runs are
@@ -19507,7 +19507,7 @@ function rlInlineCountTo(nodes, range){
       const p = t.parentElement;
       if (p && p.closest && p.closest('del, .nego-del, .hati-del, .rl-sug-ins, .rl-pt')) continue;
       if (t === range.startContainer) return n + Math.min(range.startOffset, t.data.length);
-      try{ if (range.comparePoint(t, 0) > 0) return n; }catch(_){ return n; }
+      try{ if (range.comparePoint(t, 0) > 0) return n; }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineCountTo', _); return n; }
       n += t.data.length;
     }
   }
@@ -19531,11 +19531,11 @@ function rlInlineGiveBack(k){
 function rlInlineEnd(restore){
   const st = _rlInline; _rlInline = null;
   if (!st) return;
-  try{ if (window.spellUnderlineClear) spellUnderlineClear(); }catch(_){}
+  try{ if (window.spellUnderlineClear) spellUnderlineClear(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineEnd (1)', _);}
   try{
     if (st.typed && st.ctx.side !== 'counterparty' && window.clauseLockRelease && clauseLockRelease(st.ctx.c, st.seed.clauseId) && window.clauseLockSave)
       clauseLockSave(st.ctx.c, { clauseId: st.seed.clauseId, release: true });
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineEnd (2)', _);}
   if (restore && st.box && st.box.isConnected){
     st.saved.forEach(n => st.box.before(n));
     st.box.remove();
@@ -19570,7 +19570,7 @@ function rlInlineOpenClause(host, clauseId, changeId){
   const css = v => (window.CSS && CSS.escape) ? CSS.escape(v) : v;
   const section = host.querySelector(`.rl-paper [data-nego-working="${css(String(clauseId))}"]`);
   if (!section) return false;
-  if (_rlInline && _rlInline.section === section && _rlInline.box.isConnected){ try{ _rlInline.box.focus(); }catch(_){} return true; }
+  if (_rlInline && _rlInline.section === section && _rlInline.box.isConnected){ try{ _rlInline.box.focus(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineOpenClause', _);} return true; }
   return rlInlineOpen(host, section, null, changeId) === true;
 }
 function rlInlineOpen(host, section, ev, changeId){
@@ -19583,7 +19583,7 @@ function rlInlineOpen(host, section, ev, changeId){
   if (window.negoWordingFrozen && negoWordingFrozen(ctx.c)) return false;
   if (_rlInline){
     /* SAVE BEFORE YOU MOVE ON (owner, 2 Dec 2026): a clause typed in stays open until Save or Discard */
-    if (rlInlineDirty()){ if (window.toast) toast(i18t('ng_inline_finish_first'), 'warn'); try{ _rlInline.box.focus(); }catch(_){} return true; }
+    if (rlInlineDirty()){ if (window.toast) toast(i18t('ng_inline_finish_first'), 'warn'); try{ _rlInline.box.focus(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineOpen (1)', _);} return true; }
     rlInlineEnd(true);
   }
   const clauseId = section.getAttribute('data-nego-working');
@@ -19603,7 +19603,7 @@ function rlInlineOpen(host, section, ev, changeId){
   try{
     const r = ev && document.caretRangeFromPoint ? document.caretRangeFromPoint(ev.clientX, ev.clientY) : null;
     at = rlInlineCountTo(saved, r);
-  }catch(_){ at = null; }
+  }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineOpen (2)', _); at = null; }
   const box = document.createElement('div');
   box.className = 'nego-body rl-inline-box';
   box.setAttribute('contenteditable', 'true');
@@ -19622,14 +19622,14 @@ function rlInlineOpen(host, section, ev, changeId){
   const paint = (ctx.side === 'counterparty' && seed.on) ? Object.assign({}, seed, { on: null, base: onWords }) : seed;
   _rlInline = { host, section, box, saved, seed, paint, want: changeId || '', start: '', typed: false, ctx, keptAt: 0, acts: null };
   _rlInline.start = rlInlineHtml(box);
-  try{ box.focus({ preventScroll: true }); }catch(_){ try{ box.focus(); }catch(_e){} }
+  try{ box.focus({ preventScroll: true }); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineOpen (3)', _); try{ box.focus(); }catch(_e){ globalThis.hatiQuiet?.('views/negotiation:rlInlineOpen (4)', _e);} }
   if (at == null && !ev) at = String(box.textContent || '').length;   /* a door: the caret at the clause's end */
-  try{ ceMarksPaintBox(box, paint, { caret: at == null ? 0 : at }); }catch(_){}
+  try{ ceMarksPaintBox(box, paint, { caret: at == null ? 0 : at }); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineOpen (5)', _);}
   box.addEventListener('beforeinput', e => { if (window.ceAtomWall) ceAtomWall(box, e); });
   box.addEventListener('keydown', e => {
     if ((e.key === 'Backspace' || e.key === 'Delete') && window.ceAtomSkipIn && ceAtomSkipIn(box, e.key === 'Backspace' ? -1 : 1)) e.preventDefault();
     if (e.key === 'Escape' && !rlInlineDirty()){ e.preventDefault(); rlInlineEnd(true); }
-    if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 's'){ e.preventDefault(); if (rlInlineDirty()) rlInlineSave(); }
+    if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 's'){ e.preventDefault(); if (rlInlineDirty()) Promise.resolve(rlInlineSave()).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlInlineOpen (6)', err)); }
   });
   box.addEventListener('input', () => rlInlineTyped());
   return true;
@@ -19643,7 +19643,7 @@ function rlInlineTyped(){
   if (!st.typed){
     st.typed = true;
     if (ctx.side !== 'counterparty'){
-      try{ if (window.clauseLockTake && clauseLockTake(ctx.c, st.seed.clauseId) && window.clauseLockSave) clauseLockSave(ctx.c, { clauseId: st.seed.clauseId }); }catch(_){}
+      try{ if (window.clauseLockTake && clauseLockTake(ctx.c, st.seed.clauseId) && window.clauseLockSave) clauseLockSave(ctx.c, { clauseId: st.seed.clauseId }); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineTyped (1)', _);}
       st.keptAt = Date.now();
     }
     st.section.classList.add('rl-inline-typing');
@@ -19656,15 +19656,15 @@ function rlInlineTyped(){
     st.acts = acts;
   } else if (ctx.side !== 'counterparty' && Date.now() - st.keptAt > 40000){
     st.keptAt = Date.now();
-    try{ if (window.clauseLockKeep && clauseLockKeep(ctx.c, st.seed.clauseId) && window.clauseLockSave) clauseLockSave(ctx.c, { clauseId: st.seed.clauseId }); }catch(_){}
+    try{ if (window.clauseLockKeep && clauseLockKeep(ctx.c, st.seed.clauseId) && window.clauseLockSave) clauseLockSave(ctx.c, { clauseId: st.seed.clauseId }); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineTyped (2)', _);}
   }
   if (st.spell) rlInlineSpellPaint();
   /* HaTi's red underline while typing, the very words the Save will list (spellUnderline), as on the clause page */
   if (typeof window.spellUnderlineSoon === 'function'){
-    try{ spellUnderlineSoon([st.box], rlInlineSpellBefore(st), () => rlInlineSpellPlain(rlInlineHtml(st.box)), ctx.c); }catch(_){}
+    try{ spellUnderlineSoon([st.box], rlInlineSpellBefore(st), () => rlInlineSpellPlain(rlInlineHtml(st.box)), ctx.c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineTyped (3)', _);}
   }
   clearTimeout(_rlInlineTimer);
-  _rlInlineTimer = setTimeout(() => { if (_rlInline === st && st.box.isConnected) try{ ceMarksPaintBox(st.box, st.paint || st.seed); }catch(_){} },
+  _rlInlineTimer = setTimeout(() => { if (_rlInline === st && st.box.isConnected) try{ ceMarksPaintBox(st.box, st.paint || st.seed); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineTyped (4)', _);} },
     window.CE_MARKS_MS || 300);
 }
 function rlInlineSpellPlain(h){ return window.spellPlain ? spellPlain(h) : String(h || '').replace(/<[^>]*>/g, ' '); }
@@ -19697,15 +19697,15 @@ function rlInlineSpellPress(ev, t){
   else if (leave && window.spellLeave) spellLeave(word);
   st.spell = (st.spell || []).filter(x => String(x.word).toLowerCase() !== String(word).toLowerCase());
   st.spellFor = st.spell.length ? rlInlineHtml(st.box) : null;
-  try{ ceMarksPaintBox(st.box, st.paint || st.seed); }catch(_){}
+  try{ ceMarksPaintBox(st.box, st.paint || st.seed); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineSpellPress', _);}
   rlInlineSpellPaint();
 }
 function rlInlineAct(ev, t){
   const b = t.closest('[data-rl-inline]');
   if (!b) return;
   ev.preventDefault(); ev.stopPropagation();
-  if (b.getAttribute('data-rl-inline') === 'save') rlInlineSave();
-  else { const st = _rlInline; rlInlineEnd(true); if (st && typeof st.ctx.again === 'function') try{ st.ctx.again(); }catch(_){} }
+  if (b.getAttribute('data-rl-inline') === 'save') Promise.resolve(rlInlineSave()).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlInlineAct (1)', err));
+  else { const st = _rlInline; rlInlineEnd(true); if (st && typeof st.ctx.again === 'function') try{ st.ctx.again(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineAct (2)', _);} }
 }
 let _rlInlineBusy = false;
 async function rlInlineSave(){
@@ -19720,7 +19720,7 @@ async function rlInlineSave(){
      "Save as written", and a second press files as written (rlInlineSpell) */
   if (st.spellFor !== html && typeof window.spellSuspects === 'function' && typeof window.spellState === 'function'){
     const s0 = spellState();
-    if (s0 === 'idle' || s0 === 'loading'){ _rlInlineBusy = true; try{ await spellLoad(); }catch(_){} _rlInlineBusy = false; if (_rlInline !== st) return null; }
+    if (s0 === 'idle' || s0 === 'loading'){ _rlInlineBusy = true; try{ await spellLoad(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineSave (1)', _);} _rlInlineBusy = false; if (_rlInline !== st) return null; }
     if (spellState() === 'ready'){
       const sus = spellSuspects(rlInlineSpellBefore(st), rlInlineSpellPlain(html), c);
       if (sus && sus.length){ st.spell = sus; st.spellFor = html; rlInlineSpellPaint(); return null; }
@@ -19739,26 +19739,26 @@ async function rlInlineSave(){
     return null;
   }
   rlInlineEnd(false);
-  try{ if (window.negoInvalidateVerification) negoInvalidateVerification(c); }catch(_){}
-  try{ if (o.persist !== false && window.persist) persist(c); }catch(_){}
+  try{ if (window.negoInvalidateVerification) negoInvalidateVerification(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineSave (2)', _);}
+  try{ if (o.persist !== false && window.persist) persist(c); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineSave (3)', _);}
   /* THE OTHER SIDE NEVER SEES OUR CHANGE CODES (as the clause page, ceFiledName): their toast names the clause */
   const filedName = ctx.side === 'counterparty'
     ? (String(ch.clauseLabel || '') || ((st.section.querySelector('.rl-clause-h') || {}).textContent || '').trim() || i18t('ds_a_clause'))
     : ch.id;
   if (window.toast) toast(i18t('ce_filed', { id: filedName }), 'ok');
-  try{ if (typeof ctx.again === 'function') ctx.again(); }catch(_){}
+  try{ if (typeof ctx.again === 'function') ctx.again(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineSave (4)', _);}
   /* FILING NEVER ASKS FOR A NOTE (owner, 24 Nov 2026): the one reading every filing door asks, which answers null on
      every seat */
   try{
     const ask = rlNoteAskAfterFile(c, ch, { side: ctx.side, author: o.by || undefined, persist: o.persist });
-    if (ask && ask.then) ask.then(out => { if (out && typeof ctx.again === 'function') try{ ctx.again(); }catch(_){} });
-  }catch(_){}
+    if (ask && ask.then) ask.then(out => { if (out && typeof ctx.again === 'function') try{ ctx.again(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineSave (5)', _);} }).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlInlineSave (6)', err));
+  }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlInlineSave (7)', _);}
   return ch;
 }
 function rlOnTheirPage(){
   if (typeof window === 'undefined') return false;
   const p = window.PORTAL_MODE;
-  try{ return !!(typeof p === 'function' ? p() : p); }catch(_){ return false; }
+  try{ return !!(typeof p === 'function' ? p() : p); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlOnTheirPage', _); return false; }
 }
 
 /* ---------- DOOR 1: A COMMENT ON THE WORDS SOMEBODY SELECTED ----------
@@ -19975,7 +19975,7 @@ function rlPaintNoteMarks(root, c, opts = {}){
     take(null, negoRoomNotes(c, null, null, opts, side));
     for (const ch of (Array.isArray(c.changes) ? c.changes : []))
       if (ch && ch.id) take(ch, negoRoomNotes(c, ch, null, opts, side));
-  } catch (e){ return 0; }
+  } catch (e){ globalThis.hatiQuiet?.('views/negotiation:rlPaintNoteMarks', e); return 0; }
   if (!byClause.size) return 0;
   let n = 0;
   const seen = new Set();
@@ -20021,7 +20021,7 @@ function rlRepaintNoteMarks(c, opts = {}){
   const roots = new Set();
   document.querySelectorAll('.rl-doc').forEach(d => { if (d.parentElement) roots.add(d.parentElement); });
   let n = 0;
-  roots.forEach(root => { try { n += rlPaintNoteMarks(root, c, opts) || 0; } catch (e){} });
+  roots.forEach(root => { try { n += rlPaintNoteMarks(root, c, opts) || 0; } catch (e){ globalThis.hatiQuiet?.('views/negotiation:rlRepaintNoteMarks (1)', e);} });
   /* ---- AND EACH ROW'S COUNT, IN THE SAME BREATH (26 Sep 2026, the overnight
      clean-up) ----
      Posting, replying, Done and Delete all end here — and the count on the
@@ -20043,7 +20043,7 @@ function rlRepaintNoteMarks(c, opts = {}){
       const fresh = tmp.firstElementChild; if (!fresh) return;
       if (old) old.replaceWith(fresh); else row.appendChild(fresh);
     });
-  } catch (e){}
+  } catch (e){ globalThis.hatiQuiet?.('views/negotiation:rlRepaintNoteMarks (2)', e);}
   return n;
 }
 /* One note by its key, wherever it lives — the contract's own thread or any
@@ -20060,7 +20060,7 @@ function rlNpNoteByKey(c, key, opts = {}, side = 'owner'){
       r = hit(ch, negoRoomNotes(c, ch, null, opts, side));
       if (r) return r;
     }
-  } catch (e){ return null; }
+  } catch (e){ globalThis.hatiQuiet?.('views/negotiation:rlNpNoteByKey', e); return null; }
   return null;
 }
 /* Find the quote's words inside an element and wrap each text-node piece of
@@ -20085,7 +20085,7 @@ function rlWrapWords(el, quote, cls){
   /* `\\s*`, not `\\s+`: two paragraphs' text nodes sit back to back in `full`
      with no whitespace between them, and a quote spanning the break still has
      to find its words (owner ruled 11 Sep 2026, evening). */
-  try { re = new RegExp(q.split(' ').map(esc).join('\\s*'), 'i'); } catch (e){ return false; }
+  try { re = new RegExp(q.split(' ').map(esc).join('\\s*'), 'i'); } catch (e){ globalThis.hatiQuiet?.('views/negotiation:rlWrapWords', e); return false; }
   const m = re.exec(full);
   if (!m) return false;
   const s = m.index, e = s + m[0].length;
@@ -20142,7 +20142,7 @@ if (typeof document !== 'undefined' && !document._rlNoteMarksWired){
       const c0 = (window.getContract && getContract(cid)) || ((window.state && state.contracts) || []).find(x => x && String(x.id) === String(cid)) || null;
       const found = c0 ? rlNpNoteByKey(c0, key) : null;
       if (found && found.m) rlNpSetRoom(negoNoteRoom(found.m));
-    } catch (e){}
+    } catch (e){ globalThis.hatiQuiet?.('views/negotiation:load (3)', e);}
     if (typeof window.openNotesPanel === 'function') openNotesPanel(cid, home, { force: true });
   });
 }
@@ -21973,7 +21973,7 @@ function rlSetQueueShown(scope, on){
   root.querySelectorAll('#rl-q-min').forEach(b => b.setAttribute('aria-expanded', on ? 'true' : 'false'));
   if (on){
     const first = root.querySelector('#rl-queue .rl-q-row.is-sel, #rl-queue .rl-q-row');
-    if (first && first.focus) { try{ first.focus(); }catch(_){} }
+    if (first && first.focus) { try{ first.focus(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlSetQueueShown', _);} }
   }
 }
 /* The door, the close, the scrim and Escape — the Activity panel's four ways in
@@ -22074,7 +22074,7 @@ function rlCpNarrowSeat(){
     const portal = window.PORTAL_MODE;
     if (typeof portal === 'function' ? portal() : !!portal) return false;
     return typeof window.rlEditorTakesIt === 'function' && rlEditorTakesIt('owner', {});
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlCpNarrowSeat', _); return false; }
 }
 /* ---- HISTORY | + NOTES (owner-asked 16 Aug 2026: "add a button next to edit
    that shows history with notes. The default will be without notes") ----
@@ -22187,7 +22187,7 @@ function rlCpZoomPct(){
     if (v >= RL_DZ_MIN && v <= RL_DZ_MAX) return v;
     const old = Number(localStorage.getItem(RL_CP_TYPE_KEY));
     if (old >= RL_TYPE_MIN && old <= RL_TYPE_MAX && old !== RL_CP_TYPE_DEF) return rlDzClamp(old / RL_CP_TYPE_DEF * 100);
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('views/negotiation:rlCpZoomPct', e);}
   return RL_DZ_DEF;
 }
 /* the old name: the size the panel's base type shows at */
@@ -22195,7 +22195,7 @@ function rlCpTypePx(){ return Math.round(rlCpZoomPct() / 100 * RL_CP_TYPE_DEF); 
 function rlCpZoom(){ return (rlCpZoomPct() / 100).toFixed(4); }
 function rlCpSetZoom(z){
   const v = rlDzClamp(z);
-  try { localStorage.setItem(RL_CP_ZOOM_KEY, String(v)); } catch (e) {}
+  try { localStorage.setItem(RL_CP_ZOOM_KEY, String(v)); } catch (e) { globalThis.hatiQuiet?.('views/negotiation:rlCpSetZoom', e);}
   /* Applied live to every mounted panel — the owner's page and a portal mount
      can both hold one. No repaint: a half-typed reply survives a zoom. */
   document.querySelectorAll('#rl-cp').forEach(p => p.style.setProperty('--cp-zoom', rlCpZoom()));
@@ -22275,7 +22275,7 @@ function rlCpSetShown(scope, clauseId, opts = {}){
     /* preventScroll — see the note on .rl-grid's overflow. Moving focus into a
        panel that has not finished sliding in is what made the page lurch. */
     const close = root.querySelector('#rl-cp-min');
-    if (close && close.focus){ try{ close.focus({ preventScroll: true }); }catch(_){ try{ close.focus(); }catch(_e){} } }
+    if (close && close.focus){ try{ close.focus({ preventScroll: true }); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:rlCpSetShown (1)', _); try{ close.focus(); }catch(_e){ globalThis.hatiQuiet?.('views/negotiation:rlCpSetShown (2)', _e);} } }
   }
   /* IT SAYS WHETHER IT OPENED (owner-reported 26 Aug 2026, L-3). The refusal
      above is right — a panel sliding out empty reads as broken — but it was
@@ -22355,7 +22355,7 @@ if (typeof document !== 'undefined' && !document._rlNotesWired){
            node may be detached by then (the menu closes on the press), which
            rlRepaintFrom already answers for: with no mount above it, the page's
            one mount is what repaints. */
-        .then(out => { if (out) rlRepaintFrom(t); });
+        .then(out => { if (out) rlRepaintFrom(t); }).catch(err => globalThis.hatiQuiet?.('views/negotiation:load (4)', err));
       return;
     }
     if (window.openNotesPanel) openNotesPanel(cid, id);
@@ -22500,8 +22500,8 @@ if (typeof document !== 'undefined' && !document._rlCpWired){
         if (onFace && window.pdRedRepaint){ pdRedRepaint(); return; }
         if (document.getElementById('view-redline') && window.renderRedline){ renderRedline(); return; }
         let painted = false;
-        try{ painted = !!(window.negoRepaintOpenRoom && negoRepaintOpenRoom(cc)); }catch(_){}
-        try{ if (!painted && window.renderWorkspace) renderWorkspace(); }catch(_){}
+        try{ painted = !!(window.negoRepaintOpenRoom && negoRepaintOpenRoom(cc)); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:repaint (1)', _);}
+        try{ if (!painted && window.renderWorkspace) renderWorkspace(); }catch(_){ globalThis.hatiQuiet?.('views/negotiation:repaint (2)', _);}
       };
       if (sgA){
         if (window.deskAdoptSuggestion && deskAdoptSuggestion(cc, id)){
@@ -22521,7 +22521,7 @@ if (typeof document !== 'undefined' && !document._rlCpWired){
         if (!g) return;
         if (window.toast) toast(i18t('dk_sg_returned', { who: g.by }), 'ok');
         repaint();
-      });
+      }).catch(err => globalThis.hatiQuiet?.('views/negotiation:load (5)', err));
       return;
     }
     const lad = t.closest('[data-rl-ladder]');
@@ -22540,7 +22540,7 @@ if (typeof document !== 'undefined' && !document._rlCpWired){
         const open = rlFaceLadderOpen();
         if (open) requestAnimationFrame(() => {
           const el = document.querySelector(`#pd-redface [data-rl-row-ladder="${window.CSS && CSS.escape ? CSS.escape(open) : open}"]`);
-          if (el && el.scrollIntoView) try { el.scrollIntoView({ block: 'nearest' }); } catch (_){}
+          if (el && el.scrollIntoView) try { el.scrollIntoView({ block: 'nearest' }); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:load (6)', _);}
         });
         return;
       }
@@ -23010,7 +23010,7 @@ function rlRowReadOf(c, ch, side){
   if (side === 'counterparty' || PORTAL_MODE || !c || !ch) return null;
   if (ch.authorSide !== 'counterparty' || ch.status !== 'pending' || ch.withdrawn || ch.superseded) return null;
   if (typeof rlpJudge !== 'function' || typeof precedentTopicOf !== 'function') return null;
-  let j = null; try { j = rlpJudge(c, ch); } catch (_) { j = null; }
+  let j = null; try { j = rlpJudge(c, ch); } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlRowReadOf (1)', _); j = null; }
   if (!j) return null;
   /* no rule and no past answers: "Worth a look", with what the ask does in plain words */
   const plain = (j.verdict === 'review') ? rlPlainReasonOf(ch) : '';
@@ -23018,7 +23018,7 @@ function rlRowReadOf(c, ch, side){
   if (j.verdict === 'review'){
     let why = String((j.why || [])[0] || '').trim();
     if (!j.past){
-      let t = null; try { t = precedentTopicOf(ch); } catch (_) { t = null; }
+      let t = null; try { t = precedentTopicOf(ch); } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlRowReadOf (2)', _); t = null; }
       /* the category mid-sentence in lower case ("no rule for liability cap"), an acronym kept ("VAT") */
       const cat = (t && t.category) ? String(t.category) : '';
       const said = /^[A-ZÅÄÖ][a-zåäö]/.test(cat) ? cat.charAt(0).toLowerCase() + cat.slice(1) : cat;
@@ -23041,7 +23041,7 @@ function rlOnePressOf(c, ch, side){
   if (!(typeof window.newLookOn === 'function' && window.newLookOn())) return null;
   if (ch.authorSide !== 'counterparty' || ch.status !== 'pending' || ch.withdrawn || ch.superseded || ch.countered) return null;
   if (typeof precedentTopicOf !== 'function' || typeof rlpRangeFor !== 'function') return null;
-  let t = null; try { t = precedentTopicOf(ch); } catch (_) { t = null; }
+  let t = null; try { t = precedentTopicOf(ch); } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlOnePressOf', _); t = null; }
   if (!t || typeof t.num !== 'function') return null;
   const asked = t.num(ch.newText || ''), ours = t.num(ch.oldText || '');
   if (asked == null || ours == null || asked === ours) return null;
@@ -23086,7 +23086,7 @@ async function rlOnePressCounter(cid, chId, at){
   if (!out){ if (typeof window.negoRefusalSay === 'function') negoRefusalSay(i18t('ng_nothing_changed_no_fp')); else if (typeof toast === 'function') toast(i18t('ng_nothing_changed_no_fp'), 'warn'); return false; }
   if (typeof persist === 'function') persist(c);
   if (typeof toast === 'function') toast(i18t('rl_1p_filed', { v: `${O.at} ${O.unit}`.trim() }), 'ok');
-  if (typeof window.pdRedRepaint === 'function') try { window.pdRedRepaint(); } catch (_) {}
+  if (typeof window.pdRedRepaint === 'function') try { window.pdRedRepaint(); } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlOnePressCounter', _);}
   return true;
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._rl1pWired){
@@ -23096,7 +23096,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     e.preventDefault(); e.stopPropagation();
     const c = (typeof pdContract === 'function' && pdContract()) || ((typeof state === 'object' && state && state.activeId != null && typeof getContract === 'function') ? getContract(state.activeId) : null);
     if (!c) return; b.disabled = true;
-    Promise.resolve(rlOnePressCounter(c.id, b.getAttribute('data-rl-1p-counter'), b.getAttribute('data-rl-1p-at'))).finally(() => { b.disabled = false; });
+    Promise.resolve(rlOnePressCounter(c.id, b.getAttribute('data-rl-1p-counter'), b.getAttribute('data-rl-1p-at'))).finally(() => { b.disabled = false; }).catch(err => globalThis.hatiQuiet?.('views/negotiation:load (7)', err));
   }, true);
 }
 function rlRowReadHtml(c, ch, side){
@@ -23104,7 +23104,7 @@ function rlRowReadHtml(c, ch, side){
   /* NEGOTIATION MEMORY (Discover stage 7, owner 25 Oct 2026): under the verdict, what this party settled before
      on the same topic (else the book's, from three rounds); its door is the row's own Ladder verb. Our seat only. */
   let M = null;
-  if (side !== 'counterparty' && !PORTAL_MODE && typeof precedentMemoryOf === 'function'){ try { M = precedentMemoryOf(c, ch); } catch (_) { M = null; } }
+  if (side !== 'counterparty' && !PORTAL_MODE && typeof precedentMemoryOf === 'function'){ try { M = precedentMemoryOf(c, ch); } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlRowReadHtml', _); M = null; } }
   const mem = M && M.line ? `<span class="rl-card-read-m" data-rl-row-memory>${_ne(M.line)}</span>` : '';
   if (!R) return mem ? `<div class="rl-card-read is-none" data-rl-row-read="memory">${mem}</div>` : '';
   return `<div class="rl-card-read is-${_nea(R.tone)}" data-rl-row-read="${_nea(R.key)}"><span class="rl-card-read-v">${R.tone === 'none' ? '' : '<i aria-hidden="true"></i>'}${_ne(R.label)}</span>${
@@ -23125,17 +23125,17 @@ function rlRowReadAsk(cid, chId){
   const c = (typeof getContract === 'function') ? getContract(cid) : null;
   const ch = c && Array.isArray(c.changes) ? c.changes.find(x => x && String(x.id) === String(chId)) : null;
   if (!c || !ch) return false;
-  let j = null; try { j = rlpJudge(c, ch); } catch (_) { j = null; }
+  let j = null; try { j = rlpJudge(c, ch); } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlRowReadAsk (1)', _); j = null; }
   const V = j && (j.verdict === 'review' && rlPlainReasonOf(ch) ? { label: i18t('rp_v_look') } : RLP_VERDICTS[j.verdict]);
   const clause = String((typeof clauseNameShown === 'function' ? clauseNameShown(ch.clauseLabel || '') : '') || ch.clauseLabel || '').trim();
   const q = i18t('rl_read_why_q', { verdict: V ? V.label : '', clause });
   if (ch.clauseId && rlEditorTakesIt('owner')){
-    let R = null; try { R = rlRowReadOf(c, ch, 'owner'); } catch (_) { R = null; }
+    let R = null; try { R = rlRowReadOf(c, ch, 'owner'); } catch (_) { globalThis.hatiQuiet?.('views/negotiation:rlRowReadAsk (2)', _); R = null; }
     const said = R ? [R.label, R.why].filter(Boolean).join(': ') : '';
     return !!rlWithEditorDoor(c, d => d.open(String(ch.clauseId), { changeId: String(ch.id), fromRow: true, askWhy: { q, said } }));
   }
   if (typeof window.intelAsk !== 'function') return false;
-  window.intelAsk(q);
+  Promise.resolve(window.intelAsk(q)).catch(err => globalThis.hatiQuiet?.('views/negotiation:rlRowReadAsk (3)', err));
   return true;
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._rlReadWhyWired){
@@ -23386,10 +23386,10 @@ function rlNotesTotal(c, opts = {}){
   if (typeof negoRoomNotes !== 'function') return 0;
   const side = opts.side === 'counterparty' ? 'counterparty' : 'owner';
   let n = 0;
-  try { n += negoRoomNotes(c, null, null, opts, side).length; } catch (_){}
+  try { n += negoRoomNotes(c, null, null, opts, side).length; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlNotesTotal (1)', _);}
   for (const ch of (Array.isArray(c && c.changes) ? c.changes : [])){
     if (!ch || ch.status === 'superseded') continue;
-    try { n += negoRoomNotes(c, ch, null, opts, side).length; } catch (_){}
+    try { n += negoRoomNotes(c, ch, null, opts, side).length; } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlNotesTotal (2)', _);}
   }
   return n;
 }
@@ -23592,7 +23592,7 @@ function rlFaceNotesWire(host, c, opts = {}){
     if (typeof rlNpTagWire === 'function') rlNpTagWire(root, box);
   }
   rlNpWireActs(root, c, null, { ...opts, side: 'owner' }, rlHeadRepaint);
-  try { if (typeof negoMarkChatSeen === 'function') negoMarkChatSeen(c, opts); } catch (_){}
+  try { if (typeof negoMarkChatSeen === 'function') negoMarkChatSeen(c, opts); } catch (_){ globalThis.hatiQuiet?.('views/negotiation:rlFaceNotesWire', _);}
 }
 if (typeof document !== 'undefined') document.addEventListener('click', e => {
   const t = e.target && e.target.closest ? e.target : null; if (!t) return;
@@ -23627,7 +23627,7 @@ if (typeof document !== 'undefined') document.addEventListener('click', e => {
     const onCh = root.getAttribute('data-rl-fn-change');
     const ch = onCh && Array.isArray(c.changes) ? (c.changes.find(x => x && String(x.id) === onCh) || null) : null;
     Promise.resolve(rlNotesSend(root, c, ch, { side: 'owner', author: (me && me.name) || undefined, messages: c._messages }, post.getAttribute('data-rl-fn-post')))
-      .then(ok => { if (ok) rlHeadRepaint(); }).catch(() => {});
+      .then(ok => { if (ok) rlHeadRepaint(); }).catch((err) => { globalThis.hatiQuiet?.('views/negotiation:load (8)', err);});
     return;
   }
   const rb = t.closest('[data-rl-review-go]');

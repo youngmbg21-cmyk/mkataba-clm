@@ -26,12 +26,12 @@ async function api(path, method='GET', body, opts){
      dropped connection threw "Failed to fetch" and about 160 callers printed
      it raw in a red alert. This is the one place a request becomes an Error,
      so the plain sentence is given here; `network` says what kind it was. */
-  const _say=(key,fallback,vars)=>{ try{ if(typeof window!=='undefined'&&typeof window.i18t==='function'){ const v=window.i18t(key,vars); if(v&&v!==key) return v; } }catch(_){ } return fallback; };
+  const _say=(key,fallback,vars)=>{ try{ if(typeof window!=='undefined'&&typeof window.i18t==='function'){ const v=window.i18t(key,vars); if(v&&v!==key) return v; } }catch(_){ globalThis.hatiQuiet?.('api:_say', _); } return fallback; };
   /* THE GUEST'S PROOF RIDES EVERY CALL TO THEIR LINK (Deep Check R10-1 … R10-4, 30 Nov 2026): where the company asks
      a code, every route on a link asks it — the contract, notes, answers, the form, a reading copy — so the ticket the
      code earned (portalTicket, their page's) goes with each call to shares/<token>/…, here, in one place */
   let _ticket='';
-  try{ const tm=/^shares\/([^/?]+)/.exec(String(path)); if(tm&&typeof window!=='undefined'&&typeof window.portalTicket==='function') _ticket=window.portalTicket(decodeURIComponent(tm[1]))||''; }catch(_){ _ticket=''; }
+  try{ const tm=/^shares\/([^/?]+)/.exec(String(path)); if(tm&&typeof window!=='undefined'&&typeof window.portalTicket==='function') _ticket=window.portalTicket(decodeURIComponent(tm[1]))||''; }catch(_){ globalThis.hatiQuiet?.('api:api (1)', _); _ticket=''; }
   const _headers={ ...(body?{'Content-Type':'application/json'}:{}), ...(_ticket?{'X-Hati-Ticket':_ticket}:{}) };
   let res;
   try{
@@ -44,7 +44,7 @@ async function api(path, method='GET', body, opts){
     const err=new Error(_say('net_unreachable','HaTi could not be reached. Check your connection and try again.'));
     err.network=true; err.cause=e; throw err;
   }
-  let data=null; try{ data=await res.json(); }catch(e){}
+  let data=null; try{ data=await res.json(); }catch(e){ globalThis.hatiQuiet?.('api:api (2)', e);}
   // Rate-limit / daily-ceiling responses (429) carry a friendly message —
   // surface it centrally so every caller shows it, even ones that otherwise
   // fall back silently to a heuristic.
@@ -73,7 +73,7 @@ async function api(path, method='GET', body, opts){
     /* A PROOF THAT WENT STALE (another tab asked a fresh code): the refusal carries its way forward — the code
        screen, as opening the link does (Deep Check round 10) */
     if(res.status===401&&data&&data.needsCode&&typeof window!=='undefined'&&typeof window.portalCodeScreen==='function'){
-      try{ const tm=/^shares\/([^/?]+)/.exec(String(path)); if(tm){ const tk=decodeURIComponent(tm[1]); if(typeof window.portalTicketPut==='function') window.portalTicketPut(tk,''); setTimeout(()=>window.portalCodeScreen(tk,data),0); } }catch(_){}
+      try{ const tm=/^shares\/([^/?]+)/.exec(String(path)); if(tm){ const tk=decodeURIComponent(tm[1]); if(typeof window.portalTicketPut==='function') window.portalTicketPut(tk,''); setTimeout(()=>window.portalCodeScreen(tk,data),0); } }catch(_){ globalThis.hatiQuiet?.('api:api (3)', _);}
     }
     if(data){ err.spendLimit=!!data.spendLimit; err.dailyLimit=!!data.dailyLimit; err.allowanceExhausted=!!data.allowanceExhausted; err.needsKey=!!data.needsKey; err.kind=(typeof data.kind==='string')?data.kind:''; }
     throw err;
@@ -99,7 +99,7 @@ async function api(path, method='GET', body, opts){
 function contractNameDecoded(name){
   const s=String(name==null?'':name);
   if(!/%[0-9a-f]{2}/i.test(s)) return s;
-  try{ return decodeURIComponent(s).replace(/\s+/g,' ').trim(); }catch(_){ return s; }
+  try{ return decodeURIComponent(s).replace(/\s+/g,' ').trim(); }catch(_){ globalThis.hatiQuiet?.('api:contractNameDecoded', _); return s; }
 }
 function contractNameShow(c){
   if(!c || typeof c!=='object' || typeof c.name!=='string' || c._nameStored) return c;

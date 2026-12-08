@@ -1,5 +1,6 @@
 // HaTi — entry module (E0): imports every module in original
 // execution order, then nav + shell wiring + boot.
+import './quiet.js';       // FIRST: the one writer of "it failed and HaTi carried on" (security round 2, Rule 10) — before anything that can catch
 import './i18n.js';        // what language this PERSON reads the app in — theirs, not the company's
 import './components.js';
 import './marks.js';      // THE BOOK OF MARKS: every small picture HaTi draws, the same on every device (owner, 2 Dec 2026)
@@ -256,7 +257,7 @@ function navFoldCloseAll(except){
 }
 function navFoldOpen(f, focusFirst){
   navFoldCloseAll(f); navFoldSet(f,'is-open',true);
-  if(focusFirst){ const first=f.querySelector('.nav-sub .nav-item:not([hidden])'); if(first) try{ first.focus(); }catch(_){} }
+  if(focusFirst){ const first=f.querySelector('.nav-sub .nav-item:not([hidden])'); if(first) try{ first.focus(); }catch(_){ globalThis.hatiQuiet?.('app:navFoldOpen', _);} }
 }
 /* ---- A PRESS THAT IS ALSO A DOOR LEAVES THE PAGE CLEAR (the checkers of
    step 7, 15 Oct 2026) ---- The Contracts opener is the Contracts door, and
@@ -380,7 +381,7 @@ function commandMeta(view){
          screen, guarded because this runs on stages that never load that
          page. */
       let held = null;
-      try{ held = (typeof window !== 'undefined' && window.redlineHeldId) ? redlineHeldId() : null; }catch(_){ held = null; }
+      try{ held = (typeof window !== 'undefined' && window.redlineHeldId) ? redlineHeldId() : null; }catch(_){ globalThis.hatiQuiet?.('app:commandMeta', _); held = null; }
       const one = !!(c && held && String(held) === String(c.id));
       /* …AND SINCE THE SAP BENCHMARK, BATCH 4 (owner 9 Oct 2026, "build"),
          the bar names the PLACE, "Negotiate", as the drawing does; the way
@@ -755,7 +756,7 @@ function jamboBoxFocus(){
   const take=el=>{ if(typeof fieldFocus==='function') fieldFocus(el,{ preventScroll:true }); else el.focus({ preventScroll:true }); return true; };
   const box=pick(); if(box) return take(box);
   if(typeof window.aiWinToggle!=='function') return false;
-  try{ const A=window.ai; if(!(A&&A.open&&A.win)) window.aiWinToggle(); }catch(_){ }
+  try{ const A=window.ai; if(!(A&&A.open&&A.win)) window.aiWinToggle(); }catch(_){ globalThis.hatiQuiet?.('app:jamboBoxFocus', _); }
   let n=0; const again=()=>{ const b=pick(); if(b){ take(b); return; } if(++n<JB_BOX_TRIES) setTimeout(again,60); };
   setTimeout(again,60);
   return true;
@@ -771,12 +772,12 @@ function renderPageHeader(view){
   /* words Jambo could not place: the person's next page is their own move (round 8, jamboUnplacedNext) */
   try{ if(window.jamboUnplacedNext) jamboUnplacedNext(view); }catch(_){ }
   /* every page drawn notes where the reader stood, so the panel's way back names the page they came from (caTrailSeen) */
-  try{ if(window.caTrailSeen) caTrailSeen(); }catch(_){ }
+  try{ if(window.caTrailSeen) caTrailSeen(); }catch(_){ globalThis.hatiQuiet?.('app:renderPageHeader (1)', _); }
   /* THE RAIL SAYS WHOSE WORKSPACE THIS IS (the redesign, 20 Sep 2026): the
      brand mark at the top of the column carries the company's name in the
      quiet ink beside it. FIRST_PARTY is the WORKSPACE (js/core.js), read
      through window because it is a property there, not a module const. */
-  try{ const rw=document.getElementById('rail-ws'); if(rw) rw.textContent=String(window.FIRST_PARTY||''); }catch(e){}
+  try{ const rw=document.getElementById('rail-ws'); if(rw) rw.textContent=String(window.FIRST_PARTY||''); }catch(e){ globalThis.hatiQuiet?.('app:renderPageHeader (2)', e);}
   /* BEFORE the early return below, because that return fires for exactly the
      views this matters most to — the ones that draw their own head band. */
   paintScrollGutter(view);
@@ -895,9 +896,9 @@ function renderPageHeader(view){
     </div></div>`;
   /* The header is painted AFTER the view, so the register's first paint found
      no slot; ask the register to fill it now that the slot exists. */
-  if(view==='register'&&typeof window.regPaintHeadFacts==='function'){ try{ regPaintHeadFacts(); }catch(_){} }
+  if(view==='register'&&typeof window.regPaintHeadFacts==='function'){ try{ regPaintHeadFacts(); }catch(_){ globalThis.hatiQuiet?.('app:renderPageHeader (3)', _);} }
   /* …and the same for every page on the list below. */
-  if(PAGE_HEAD_PAINT[view]&&typeof window[PAGE_HEAD_PAINT[view]]==='function'){ try{ window[PAGE_HEAD_PAINT[view]](); }catch(_){} }
+  if(PAGE_HEAD_PAINT[view]&&typeof window[PAGE_HEAD_PAINT[view]]==='function'){ try{ window[PAGE_HEAD_PAINT[view]](); }catch(_){ globalThis.hatiQuiet?.('app:renderPageHeader (4)', _);} }
   syncViewHeight();
 }
 /* The full-height views size themselves against this rather than a constant,
@@ -989,12 +990,12 @@ function navCounts(){
       if(c.migration && c.migration.needsReview) migration++;
     }
     let negotiations = 0;
-    try{ if(window.negoNeedsYouTotal) negotiations = negoNeedsYouTotal(); }catch(_){ negotiations = 0; }
+    try{ if(window.negoNeedsYouTotal) negotiations = negoNeedsYouTotal(); }catch(_){ globalThis.hatiQuiet?.('app:navCounts (1)', _); negotiations = 0; }
     /* A NUMBER MATCHES WHAT YOU CAN DO (Round B, owner 20 Nov 2026): who may not act is owed nothing, so no amber count */
     if(!countsAreMine()) negotiations = 0;
     _navCounts = { pipeline, migration, negotiations };
   } finally { _navBusy = false; }
-  try{ Promise.resolve().then(navCountsClear); }catch(_){ navCountsClear(); }
+  try{ Promise.resolve().then(navCountsClear).catch(err => globalThis.hatiQuiet?.('app:navCounts (2)', err)); }catch(_){ globalThis.hatiQuiet?.('app:navCounts (3)', _); navCountsClear(); }
   return _navCounts;
 }
 
@@ -1027,7 +1028,7 @@ function doorCountsClear(){ _doorCounts = null; }
    you counts only what this person can act on"): one question, mayActOn — a Viewer is owed nothing. */
 const DOOR_WORK_COUNTS = ['intake', 'obligations', 'approvals', 'agents', 'calendar', 'negotiations'];
 const GUIDE_WORK_COUNTS = ['requests', 'negotiations', 'approvals', 'oblig', 'standards', 'house'];
-function countsAreMine(){ try{ return typeof window.mayActOn!=='function' || window.mayActOn(null); }catch(_){ return true; } }
+function countsAreMine(){ try{ return typeof window.mayActOn!=='function' || window.mayActOn(null); }catch(_){ globalThis.hatiQuiet?.('app:countsAreMine', _); return true; } }
 function doorCounts(nc){
   if(_doorCounts) return _doorCounts;
   if(_doorBusy) return { customers:0, pipeline:0, intake:0, obligations:0, approvals:0, agents:0,
@@ -1076,7 +1077,7 @@ function doorCounts(nc){
        sizes (customers, templates) and their own notes stand */
     if(!countsAreMine()) DOOR_WORK_COUNTS.forEach(k=>{ _doorCounts[k]=0; });
   } finally { _doorBusy = false; }
-  try{ Promise.resolve().then(doorCountsClear); }catch(_){ doorCountsClear(); }
+  try{ Promise.resolve().then(doorCountsClear).catch(err => globalThis.hatiQuiet?.('app:doorCounts (1)', err)); }catch(_){ globalThis.hatiQuiet?.('app:doorCounts (2)', _); doorCountsClear(); }
   return _doorCounts;
 }
 
@@ -1086,7 +1087,7 @@ function updateSidebarCounts(){
   /* ONE NEEDS-YOU NUMBER WHEREVER IT IS SAID (user testing, 2 Dec 2026: "the Board page said 125, the side menu said 127"):
      work that lands after the Board was drawn (requests, approvals, Jambo's pieces) draws the Board again, the same beat
      every other count moves on (hbNdBoardCatchUp asks the one count, counterNeedsCount) */
-  try{ if(typeof window.hbNdBoardCatchUp==='function'&&typeof counterNeedsCount==='function') window.hbNdBoardCatchUp(counterNeedsCount()); }catch(_){}
+  try{ if(typeof window.hbNdBoardCatchUp==='function'&&typeof counterNeedsCount==='function') window.hbNdBoardCatchUp(counterNeedsCount()); }catch(_){ globalThis.hatiQuiet?.('app:updateSidebarCounts (1)', _);}
   /* the book's size, still read by the earned doors below */
   const total=(state.serverStats&&state.serverStats.total!=null)?state.serverStats.total:cs.length;
   /* THE CONTRACTS COUNT WENT WITH ITS ITEM (the overnight work order, step 7):
@@ -1127,12 +1128,12 @@ function updateSidebarCounts(){
   });
   /* …and the Requests page's two tabs, on the same beat, off the same
      reading, so the door and the tabs it opens cannot disagree. */
-  try{ if(typeof rqPaintKindCounts==='function') rqPaintKindCounts(); }catch(_){}
+  try{ if(typeof rqPaintKindCounts==='function') rqPaintKindCounts(); }catch(_){ globalThis.hatiQuiet?.('app:updateSidebarCounts (2)', _);}
   /* The bell's badge is refreshed on the same beat as the sidebar counts, and
      for the same reason: this runs on every view change and every save, which
      is exactly when the number can have moved. Nothing marks an alert as seen,
      so it goes down when the work does and never because somebody looked. */
-  try{ updateAlertBadge(); }catch(e){}
+  try{ updateAlertBadge(); }catch(e){ globalThis.hatiQuiet?.('app:updateSidebarCounts (3)', e);}
   /* The "AI Active" and "N Open" nav tags left with the sidebar doors they
      sat on (WO N1): a negotiation waiting on the reader is announced
      on the contract itself — the Negotiate tab's count — and on Home's
@@ -1146,7 +1147,7 @@ function updateSidebarCounts(){
   /* A DOOR ONLY FOR PEOPLE WHO CAN USE IT: a viewer is not shown a door
      whose page would refuse them (Import contracts, 7 Oct 2026). */
   document.querySelectorAll('.nav-item[data-edit-only]').forEach(b=>{
-    let may=true; try{ may=(typeof canEdit!=='function') || !!canEdit(); }catch(_){ may=true; }
+    let may=true; try{ may=(typeof canEdit!=='function') || !!canEdit(); }catch(_){ globalThis.hatiQuiet?.('app:updateSidebarCounts (4)', _); may=true; }
     b.classList.toggle('hidden', !may);
   });
   if(typeof NAV_EARN_AT!=='undefined'){
@@ -1274,7 +1275,7 @@ function viewLayersClosed(view){
       if(ok===false || window.naSheetUp()) return;
       _leavingCe = true;
       try{ setView(view); } finally { _leavingCe = false; }
-    }).catch(()=>{});
+    }).catch((err)=>{ globalThis.hatiQuiet?.('app:viewLayersClosed (1)', err);});
     return false;
   }
   /* …AND EVERY PAGE THAT STANDS BESIDE JAMBO ON HOME (owner, 15 Nov 2026: "I was on the email page then i clicked
@@ -1293,7 +1294,7 @@ function viewLayersClosed(view){
         if(ok===false || pageScreenStays(view)) return;
         _leavingCe = true;
         try{ setView(view); } finally { _leavingCe = false; }
-      }).catch(()=>{});
+      }).catch((err)=>{ globalThis.hatiQuiet?.('app:viewLayersClosed (2)', err);});
       return false;
     }
   }
@@ -1309,7 +1310,7 @@ function viewLayersClosed(view){
      5b: Settings' drawer, opened by a press there, stood over the side panel on the Brain page) */
   if(typeof state!=='undefined' && state && state.view==='team' && view!=='team' && typeof document!=='undefined'){
     const sd=document.getElementById('st-drawer');
-    if(sd && sd.classList.contains('open') && !sd.classList.contains('is-docked') && typeof window.stDrawerClose==='function'){ try{ window.stDrawerClose(); }catch(_){} }
+    if(sd && sd.classList.contains('open') && !sd.classList.contains('is-docked') && typeof window.stDrawerClose==='function'){ try{ window.stDrawerClose(); }catch(_){ globalThis.hatiQuiet?.('app:viewLayersClosed (3)', _);} }
   }
   /* THE DESIGN STEP (js/views/designstep.js) paints over the page too, and its
      choices are lost on the way out — so it is asked the same way. */
@@ -1324,7 +1325,7 @@ function viewLayersClosed(view){
           if(window.designStepClose) designStepClose();
           _leavingCe = true;
           try{ setView(view); } finally { _leavingCe = false; }
-        }).catch(()=>{});
+        }).catch((err)=>{ globalThis.hatiQuiet?.('app:viewLayersClosed (4)', err);});
       return false;
     }
   }
@@ -1340,7 +1341,7 @@ function viewLayersClosed(view){
         if(window.rlInlineEnd) rlInlineEnd(true);
         _leavingCe = true;
         try{ setView(view); } finally { _leavingCe = false; }
-      }).catch(()=>{});
+      }).catch((err)=>{ globalThis.hatiQuiet?.('app:viewLayersClosed (5)', err);});
     return false;
   }
   if(!(typeof window!=='undefined' && window.clauseEditorOpen && clauseEditorOpen())) return true;
@@ -1366,7 +1367,7 @@ function viewLayersClosed(view){
       if(window.rlCloseClauseEditor) rlCloseClauseEditor();
       _leavingCe = true;
       try{ setView(view); } finally { _leavingCe = false; }
-    }).catch(()=>{});
+    }).catch((err)=>{ globalThis.hatiQuiet?.('app:viewLayersClosed (6)', err);});
   return false;
 }
 
@@ -1379,14 +1380,14 @@ function viewLayersClosed(view){
    toasted, because a panel that did not paint is not something they pressed. */
 function viewPaint(what, fn){
   try{ fn(); }
-  catch(e){ try{ console.error('[hati] '+what+' failed after a view change', e); }catch(_){} }
+  catch(e){ try{ console.error('[hati] '+what+' failed after a view change', e); }catch(_){ globalThis.hatiQuiet?.('app:viewPaint', _);} }
 }
 let _roomByName=null;   /* the contract whose room was opened BY NAME (openWorkspace's opts.room, step 8) */
 function setView(view){
   /* a page left while Fill in stood: read once it has landed (pd2FillLeaveSoon) */
-  if(typeof window.pd2FillLeaveSoon==='function') try{ window.pd2FillLeaveSoon(); }catch(_){}
+  if(typeof window.pd2FillLeaveSoon==='function') try{ window.pd2FillLeaveSoon(); }catch(_){ globalThis.hatiQuiet?.('app:setView (1)', _);}
   /* a figure's list on the Board goes with the page it lay over (hbSheetLetGo) */
-  if(typeof window!=='undefined' && typeof window.hbSheetLetGo==='function') try{ window.hbSheetLetGo(); }catch(_){ }
+  if(typeof window!=='undefined' && typeof window.hbSheetLetGo==='function') try{ window.hbSheetLetGo(); }catch(_){ globalThis.hatiQuiet?.('app:setView (2)', _); }
   /* a page asked for while signing in is still loading wins over the Counter's landing (Round 1) */
   if(typeof window!=='undefined' && window._cnSignedIn && view!=='counter') window._cnSignedIn=false;
   /* THE ADVICE BOARD IS GONE (owner's pick on the drawings, 17 Nov 2026: "6 The tab alone"): on a computer every door
@@ -1395,7 +1396,7 @@ function setView(view){
     window.iknTabSet('advice'); view='intake'; }
   /* THE HOME PAGE IS GONE (owner, 10 Nov 2026: "Home page should be removed / deleted"; it was the Counter, 17 Oct
      2026): an old link, a kept place or a door still asking for it lands on the Board, the page you sign in to */
-  if(view==='counter'){ view='dashboard'; if(typeof window!=='undefined' && typeof window.hbS==='function'){ try{ window.hbS().face='board'; if(typeof window.hbSave==='function') window.hbSave(); }catch(_){ } } }
+  if(view==='counter'){ view='dashboard'; if(typeof window!=='undefined' && typeof window.hbS==='function'){ try{ window.hbS().face='board'; if(typeof window.hbSave==='function') window.hbSave(); }catch(_){ globalThis.hatiQuiet?.('app:setView (3)', _); } } }
   /* ONE CONTRACT'S OBLIGATIONS LAST THE VISIT (15 Oct 2026): only a contract's
      own door (obOpenOnPage) narrows the Obligations page; arriving any other
      way, or leaving, ends that narrowing (a repaint of the page, a language
@@ -1497,7 +1498,7 @@ function setView(view){
      keepScroll does for a page's own repaint. A different page starts at the top, as it always has. */
   const _keepIn = [];
   if(_sameView){ try{ const _h=document.getElementById('content');
-    if(_h&&_h.querySelectorAll) _h.querySelectorAll('[id]').forEach(el=>{ if(el.scrollTop) _keepIn.push([el.id, el.scrollTop]); }); }catch(_){ } }
+    if(_h&&_h.querySelectorAll) _h.querySelectorAll('[id]').forEach(el=>{ if(el.scrollTop) _keepIn.push([el.id, el.scrollTop]); }); }catch(_){ globalThis.hatiQuiet?.('app:setView (4)', _); } }
   // remember where the workspace was opened from, so its Back button returns
   // there (register, a folder, the queue, …) instead of always the folder view
   if(view==='workspace' && state.view && state.view!=='workspace') state.wsReturn={view:state.view, folderId:state.folderId};
@@ -1513,7 +1514,7 @@ function setView(view){
      side panel opens on Form & links again, not on whatever the clauses
      drawer was left at (Young picked "Drawer", 5 Oct 2026). */
   if((view==='workspace'||view==='doc')&&state.view!==view&&typeof window!=='undefined'&&window.docThreadLanding)
-    try{ docThreadLanding(); }catch(_){}
+    try{ docThreadLanding(); }catch(_){ globalThis.hatiQuiet?.('app:setView (5)', _);}
   /* A SIDE PANEL IS ABOUT THE PAGE IT WAS OPENED FROM (26 Sep 2026, the
      overnight clean-up): the brief, the memo and the check panels open beside
      one contract and sat on over the next page — one contract's brief over the
@@ -1521,10 +1522,10 @@ function setView(view){
      different page takes it down; a repaint of the same page does not. */
   { const sp=document.getElementById('side-panel');
     if(sp && typeof closeModal==='function' && (!_sameView
-      || ((view==='workspace'||view==='doc') && sp.dataset.cid && String(sp.dataset.cid)!==String(state.activeId)))){ try{ closeModal(); }catch(_){} } }
+      || ((view==='workspace'||view==='doc') && sp.dataset.cid && String(sp.dataset.cid)!==String(state.activeId)))){ try{ closeModal(); }catch(_){ globalThis.hatiQuiet?.('app:setView (6)', _);} } }
   state.view=view;
   /* the bar names the page before the page is drawn (the SAP way, 18 Oct 2026; was the desk tabs' row) */
-  if(window.deskBarPaint) try{ deskBarPaint(); }catch(_){}
+  if(window.deskBarPaint) try{ deskBarPaint(); }catch(_){ globalThis.hatiQuiet?.('app:setView (7)', _);}
   try{
     if(view==='dashboard') renderDashboard();
     else if(view==='folder') renderFolder();
@@ -1574,11 +1575,11 @@ function setView(view){
        id travels only when the thrower attached one, or when the view is about
        a single contract and there is therefore no doubt which. */
     const cid=(e&&e.contractId)||((view==='workspace'||view==='doc')?state.activeId:null);
-    try{ console.error('[hati] '+view+' failed to render', e); }catch(_){}
+    try{ console.error('[hati] '+view+' failed to render', e); }catch(_){ globalThis.hatiQuiet?.('app:setView (8)', _);}
     try{
       const host=document.getElementById('content');
       if(host) host.innerHTML=renderFailedHtml(view, e, cid);
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('app:setView (9)', _);}
     if(window.toast) toast(`${VIEW_LABEL[view]||view} could not be drawn${cid?` — check ${cid}`:''}: ${(e&&e.message)||e}`,'err');
   }
   /* A PAGE THAT SENT THE READER ON while drawing (Insights' map → Home's
@@ -1617,7 +1618,7 @@ function setView(view){
   try{
     if(getOrg()&&!API_MODE()) persist();
     else if(getOrg()) lsSet(LS.ui,{ view:state.view, activeId:state.activeId, folderId:state.folderId, place:uiPlaceKept() });
-  }catch(e){ try{ console.error('[hati] could not record where you are', e); }catch(_){} }
+  }catch(e){ try{ console.error('[hati] could not record where you are', e); }catch(_){ globalThis.hatiQuiet?.('app:setView (10)', _);} }
   /* A FAILING PAINT MUST NOT BE SILENT — six unguarded calls that could take a
      navigation down without a word is the fault underneath the fault. */
   /* Home's Contracts place lights the rail's Contracts, as the drawing does (step 7) */
@@ -1664,7 +1665,7 @@ function setView(view){
      because applyResponse re-enters setView on a background landing: without
      the throttle that would poll from inside the poll. With it the re-entrant
      call returns on its first line. */
-  if(POLL_ON_ARRIVAL.includes(view) && window.pollNow) pollNow('opened '+view);
+  if(POLL_ON_ARRIVAL.includes(view) && window.pollNow) Promise.resolve(pollNow('opened '+view)).catch(err => globalThis.hatiQuiet?.('app:setView (11)', err));
   const sc=document.getElementById('content-scroll');
   if(sc){
     if(_sameView){ sc.scrollTop=_keepTop;
@@ -1675,7 +1676,7 @@ function setView(view){
     else sc.scrollTo({top:0});
   }
   /* Jambo's side panel steps aside where Jambo is already on the page (ai.js aiSideSync) */
-  if(typeof window!=='undefined' && typeof window.aiSideSync==='function') try{ window.aiSideSync(); }catch(_){}
+  if(typeof window!=='undefined' && typeof window.aiSideSync==='function') try{ window.aiSideSync(); }catch(_){ globalThis.hatiQuiet?.('app:setView (12)', _);}
 }
 /* Repaint a same-view surface without losing the reader's place. For callers
    that repaint DIRECTLY (renderRegister after a delete, a filter or a pager
@@ -1780,7 +1781,7 @@ function placeNow(){
   const view=state.view; if(!view) return null;
   const p={ view, id:PLACE_ONE_CONTRACT.includes(view)?(state.activeId||null):null, scroll:{} };
   const part=PLACE_PARTS[view], get=part&&window[part[0]];
-  if(typeof get==='function'){ try{ p.part=get(); }catch(_){ p.part=null; } }
+  if(typeof get==='function'){ try{ p.part=get(); }catch(_){ globalThis.hatiQuiet?.('app:placeNow', _); p.part=null; } }
   const sc=document.getElementById('content-scroll');
   if(sc&&sc.scrollTop) p.scroll['content-scroll']=Math.round(sc.scrollTop);
   const host=document.getElementById('content');
@@ -1797,7 +1798,7 @@ function placeSave(){
     if(now&&_placeBack&&_placeBack.view===now.view) now.scroll={ ...now.scroll, ..._placeBack.scroll };
     const u=lsGet(LS.ui)||{};
     lsSet(LS.ui,{ ...u, place:now });
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('app:placeSave', _);}
 }
 /* The same page, and on a contract's pages the same contract — anything else
    is somebody else's place and is ignored. */
@@ -1809,7 +1810,7 @@ function placeResume(){
   const p=uiPlaceKept();
   if(!placeFor(p)) return null;
   const part=PLACE_PARTS[p.view], put=part&&window[part[1]];
-  if(typeof put==='function'&&p.part!=null){ try{ put(p.part); }catch(e){ try{ console.error('[hati] could not put back your place', e); }catch(_){} } }
+  if(typeof put==='function'&&p.part!=null){ try{ put(p.part); }catch(e){ try{ console.error('[hati] could not put back your place', e); }catch(_){ globalThis.hatiQuiet?.('app:placeResume', _);} } }
   return p;
 }
 let _placeBack=null;
@@ -1838,7 +1839,7 @@ if(typeof window!=='undefined'&&!window._placeWired&&typeof window.addEventListe
   window.addEventListener('beforeunload',placeSave);
   /* Closing the tab or reloading with words typed on the paper and not saved:
      the browser's own question, the only one a closing tab may ask. */
-  window.addEventListener('beforeunload',e=>{ try{ if(window.rlInlineDirty && rlInlineDirty()){ e.preventDefault(); e.returnValue=''; } }catch(_){} });
+  window.addEventListener('beforeunload',e=>{ try{ if(window.rlInlineDirty && rlInlineDirty()){ e.preventDefault(); e.returnValue=''; } }catch(_){ globalThis.hatiQuiet?.('app:load (1)', _);} });
   document.addEventListener('visibilitychange',()=>{ if(document.hidden) placeSave(); });
   let _placeT=0;
   document.addEventListener('scroll',()=>{ clearTimeout(_placeT); _placeT=setTimeout(placeSave,PLACE_SAVE_WAIT); },{ capture:true, passive:true });
@@ -1887,7 +1888,7 @@ function openFolder(fid){
    checks that test its insides. Remembered for the contract it named
    (_roomByName, declared above setView), so the room's own repaints
    (setView('workspace') again) stay in the room. */
-function openWorkspace(id, opts){ if(typeof codeNameStop==='function'&&codeNameStop(getContract(id))) return; if(typeof window.pbCheckOnOpen==='function') try{ window.pbCheckOnOpen(id); }catch(_){} _roomByName=(opts&&opts.room)?String(id):null; state.activeId=id; state.selId=id; setView('workspace'); }
+function openWorkspace(id, opts){ if(typeof codeNameStop==='function'&&codeNameStop(getContract(id))) return; if(typeof window.pbCheckOnOpen==='function') try{ window.pbCheckOnOpen(id); }catch(_){ globalThis.hatiQuiet?.('app:openWorkspace', _);} _roomByName=(opts&&opts.room)?String(id):null; state.activeId=id; state.selId=id; setView('workspace'); }
 /* Create a draft from a built-in template WITHOUT the guided fill — every field
    left blank for the user to complete in the document. No interface path calls
    this any more: both routes into a built-in template (the Templates page and
@@ -2002,7 +2003,7 @@ function renderNewMenu(){
      draws the published library from this same cache, synchronously, and this
      menu is the commonest way anybody reaches that picker. Dropping the refresh
      with the rows would leave the picker showing yesterday's standards. */
-  if(API_MODE()&&window.tplLibRefresh) tplLibRefresh();
+  if(API_MODE()&&window.tplLibRefresh) Promise.resolve(tplLibRefresh()).catch(err => globalThis.hatiQuiet?.('app:renderNewMenu', err));
   menu.querySelector('#menu-upload')?.addEventListener('click',()=>{ menu.classList.add('hidden'); if(typeof pdDropDoor==='function' && pdDropDoor()) return; openUploadModal(); });
   menu.querySelector('#menu-migrate')?.addEventListener('click',()=>{ menu.classList.add('hidden'); setView('migration'); });
   menu.querySelector('#menu-wizard')?.addEventListener('click',()=>{ menu.classList.add('hidden'); openWizard(); });
@@ -2069,7 +2070,7 @@ function commandPaletteResults(q){
      Jambo ask it too): first and more of them on Settings, a few elsewhere */
   let setRows=[];
   if(q&&typeof window.stFindRows==='function'){
-    let rows=[]; try{ rows=stFindRows(q)||[]; }catch(_){ rows=[]; }
+    let rows=[]; try{ rows=stFindRows(q)||[]; }catch(_){ globalThis.hatiQuiet?.('app:commandPaletteResults (1)', _); rows=[]; }
     const onSettings=state.view==='team';
     setRows=rows.slice(0,onSettings?8:3).map(r=>({kind:'setting',id:r.id,title:r.title,sub:r.why?`${r.sub} · ${r.why}`:r.sub,tag:i18t('ap_tag_setting'),ic:'cog'}));
   }
@@ -2078,7 +2079,7 @@ function commandPaletteResults(q){
      words, never one of their doors or the finder's twice */
   if(q&&typeof window.jmPaletteRows==='function'){
     const places=out.filter(r=>r.kind==='place').map(r=>r.id);
-    let rows=[]; try{ rows=jmPaletteRows(q,{places,settings:setRows.map(r=>r.id)})||[]; }catch(_){ rows=[]; }
+    let rows=[]; try{ rows=jmPaletteRows(q,{places,settings:setRows.map(r=>r.id)})||[]; }catch(_){ globalThis.hatiQuiet?.('app:commandPaletteResults (2)', _); rows=[]; }
     out.push(...rows);
   }
   if(setRows.length){ if(state.view==='team') out.unshift(...setRows); else out.push(...setRows); }
@@ -2091,7 +2092,7 @@ function commandPaletteResults(q){
      "345", "contract 345", "the warehousing agreement" name a contract here as
      in every Jambo box (caContractOf); the words typed still find the rest */
   let named=[];
-  if(q&&typeof window.caContractOf==='function'){ let f=null; try{ f=caContractOf(q); }catch(_){ f=null; }
+  if(q&&typeof window.caContractOf==='function'){ let f=null; try{ f=caContractOf(q); }catch(_){ globalThis.hatiQuiet?.('app:commandPaletteResults (3)', _); f=null; }
     if(f) named=(f.c?[f.c]:(f.picks||f.ids||[]).map(id=>(typeof getContract==='function')?getContract(id):null)).filter(Boolean); }
   if(q) cs=named.concat(cs.filter(c=>!named.includes(c)&&(c.name+' '+(c.counterparty||'')+' '+c.id+' '+(c.contractNo||'')).toLowerCase().includes(q)));
   else cs=cs.slice().sort((a,b)=>Date.parse(b.lastAction||0)-Date.parse(a.lastAction||0));
@@ -2151,9 +2152,9 @@ function openCommandPalette(prefill){
   let ftsRows=[], ftsFor='', ftsT=null;
   const close=()=>{
     clearTimeout(ftsT);
-    if(trapRelease){ try{ trapRelease(); }catch(_){} }
+    if(trapRelease){ try{ trapRelease(); }catch(_){ globalThis.hatiQuiet?.('app:close (1)', _);} }
     ov.remove(); document.removeEventListener('keydown',onKey,true); lpDoorSay(false);
-    try{ if(opener&&opener.focus&&document.contains(opener)) opener.focus({preventScroll:true}); }catch(_){}
+    try{ if(opener&&opener.focus&&document.contains(opener)) opener.focus({preventScroll:true}); }catch(_){ globalThis.hatiQuiet?.('app:close (2)', _);}
   };
   /* AN × IN THE TOP RIGHT CORNER (owner, 23 Nov 2026): the same close as Esc and a press outside */
   { const x=ov.querySelector('#lp-x'); if(x) x.addEventListener('click',e=>{ e.preventDefault(); close(); }); }
@@ -2183,7 +2184,7 @@ function openCommandPalette(prefill){
         const r=await api('search?q='+encodeURIComponent(q)+'&limit=8');
         // only merge while the box still says what was asked
         if(input.value.trim()===q){ ftsRows=(r&&r.hits)||[]; ftsFor=q.toLowerCase(); paint(); }
-      }catch(_){ /* the sync rows stand alone — search down is not palette down */ }
+      }catch(_){ globalThis.hatiQuiet?.('app:ftsPlan', _); /* the sync rows stand alone — search down is not palette down */ }
     },250);
   };
   /* NOTHING TYPED: THE LAUNCHPAD, as drawn. A hover moves the selection without redrawing (no row jumps under the hand). */
@@ -2333,7 +2334,7 @@ function refreshActivityFeed(force){
   _activityBusy=true;
   api('activity?limit=40')
     .then(r=>{ state.activityFeed=(r.events||[]).map(e=>activityRow(e.id,e.action,e.detail,e.at,e.contractNo,e.user,e.name)); _activityFailed=false; })
-    .catch(()=>{ _activityFailed=true; })
+    .catch((err)=>{ globalThis.hatiQuiet?.('app:refreshActivityFeed', err); _activityFailed=true; })
     .finally(()=>{ _activityAt=Date.now(); _activityBusy=false; if(state.panelOpen&&state.view!=='intel') renderContextPanel(); });
 }
 function activityFeedState(){
@@ -2622,7 +2623,7 @@ const ALERT_TONE = { amber:'var(--st-amber-dot)', green:'var(--st-green-dot)',
 function streamNewsSeen(fid, go){
   const me=(typeof currentUser==='function')?currentUser():null;
   if(me&&Array.isArray(me.streamNews)) me.streamNews=me.streamNews.filter(n=>n.fid!==fid);
-  if(typeof API_MODE==='function'&&API_MODE()) api('private-streams/'+encodeURIComponent(fid)+'/seen','POST',{}).catch(()=>{});
+  if(typeof API_MODE==='function'&&API_MODE()) api('private-streams/'+encodeURIComponent(fid)+'/seen','POST',{}).catch((err)=>{ globalThis.hatiQuiet?.('app:streamNewsSeen', err);});
   /* a reader removed from the stream has nothing there to land on: the line is read, nothing moves (R2-6) */
   if(go!==false&&typeof regGoFiltered==='function') regGoFiltered({ type:fid });
   else if(typeof toast==='function') toast(i18t('al_stream_read'),'ok');
@@ -2715,13 +2716,13 @@ function buildAlerts(){
         false and the row draws calm, which is the safe direction. */
   if(window.cpReadyToSign){
     cs.forEach(c=>{
-      let ready=false; try{ ready=cpReadyToSign(c); }catch(_){ ready=false; }
+      let ready=false; try{ ready=cpReadyToSign(c); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (1)', _); ready=false; }
       if(!ready) return;
-      let news=false; try{ news=!!(window.rlBellIsNews && rlBellIsNews(c)); }catch(_){ news=false; }
+      let news=false; try{ news=!!(window.rlBellIsNews && rlBellIsNews(c)); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (2)', _); news=false; }
       /* On a file they sign the next move is the handover, not a link. */
       const theySign=!!(window.signRouteOf&&signRouteOf(c)==='outside');
       push('cp-ready',c,i18t('al_cp_ready'),
-        ()=>{ if(theySign&&window.roomOpenAt){ roomOpenAt(c.id,'sign'); return; } if(window.openWorkspace) openWorkspace(c.id); if(theySign&&window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){} },
+        ()=>{ if(theySign&&window.roomOpenAt){ roomOpenAt(c.id,'sign'); return; } if(window.openWorkspace) openWorkspace(c.id); if(theySign&&window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (3)', _);} },
         theySign?{ news, sub:i18t('ho_al_ready_sub') }:{ news });
     });
   }
@@ -2733,13 +2734,13 @@ function buildAlerts(){
         Signing tab, because the next step is a signature, not another round. */
   if(window.cpAcceptedWording){
     cs.forEach(c=>{
-      let a=null; try{ a=cpAcceptedWording(c); }catch(_){ a=null; }
+      let a=null; try{ a=cpAcceptedWording(c); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (4)', _); a=null; }
       if(!a) return;
-      let ready=false; try{ ready=!!(window.cpReadyToSign && cpReadyToSign(c)); }catch(_){ ready=false; }
+      let ready=false; try{ ready=!!(window.cpReadyToSign && cpReadyToSign(c)); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (5)', _); ready=false; }
       if(ready) return;
       const who=String(a.by||'').trim()||c.counterparty||i18t('home_no_counterparty');
       push('cp-accepted',c,i18t('al_cp_accepted'),
-        ()=>{ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){} } },
+        ()=>{ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (6)', _);} } },
         { sub:i18t('al_cp_accepted_sub',{ who }) });
     });
   }
@@ -2747,12 +2748,12 @@ function buildAlerts(){
   if(me && window.handoverActive){
     const nowMs=Date.now();
     cs.forEach(c=>{
-      let out=false; try{ out=handoverActive(c); }catch(_){ out=false; }
+      let out=false; try{ out=handoverActive(c); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (7)', _); out=false; }
       if(!out||c.archived) return;
       const ho=c.handover||{};
       const mine=(ho.by&&String(ho.by.id)===String(me.id)) || (c.owner&&String(c.owner.id)===String(me.id));
       if(!mine) return;
-      let st='with'; try{ st=window.handoverStage?handoverStage(c,nowMs):'with'; }catch(_){ st='with'; }
+      let st='with'; try{ st=window.handoverStage?handoverStage(c,nowMs):'with'; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (8)', _); st='with'; }
       const wait=window.handoverWaitWords?handoverWaitWords(c):'';
       const n=window.handoverDays?handoverDays(c,nowMs):0;
       const first=window.handoverFirstReminderAt?handoverFirstReminderAt(c):NaN;
@@ -2760,7 +2761,7 @@ function buildAlerts(){
         : st==='stale'?i18t('al_ho_live',{ wait:i18tn('ho_days',n,{n}) })
         : (Number.isFinite(first)&&nowMs>=first)?i18t('al_ho_wait',{ wait }) : '';
       if(!text) return;
-      push('handover',c,text,()=>{ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){} } });
+      push('handover',c,text,()=>{ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (9)', _);} } });
     });
   }
   /* 1b. AN ANSWER FROM THE OTHER SIDE THAT THIS BROWSER CANNOT TAKE IN.
@@ -2774,25 +2775,25 @@ function buildAlerts(){
          that has failed TWICE running; a single miss is ordinarily a page that
          has not finished loading. */
   if(window.pollStuckAnswers){
-    let stuck=[]; try{ stuck=pollStuckAnswers()||[]; }catch(_){ stuck=[]; }
+    let stuck=[]; try{ stuck=pollStuckAnswers()||[]; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (10)', _); stuck=[]; }
     stuck.forEach(sk=>push('answer-stuck',{ id:sk.id, name:sk.name||sk.id },
       i18t('al_answer_stuck',{ who: sk.who || i18t('al_answer_stuck_them') }),
-      ()=>{ try{ location.reload(); }catch(_){} }));
+      ()=>{ try{ location.reload(); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (11)', _);} }));
   }
   /* 2. Changes waiting on this reader in a negotiation. THE SAME number the
         Negotiations door and the round line print — negoNeedsYouIds — read off
         c.changes raw, because negoChanges() would START a negotiation on every
         contract it was asked about. */
   if(window.negoNeedsYouIds && window.negoIsLive){
-    cs.filter(c=>{ try{ return negoIsLive(c); }catch(_){ return false; } }).forEach(c=>{
-      let n=0; try{ n=negoNeedsYouIds(c).length; }catch(_){ n=0; }
+    cs.filter(c=>{ try{ return negoIsLive(c); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (12)', _); return false; } }).forEach(c=>{
+      let n=0; try{ n=negoNeedsYouIds(c).length; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (13)', _); n=0; }
       /* ---- AND WHAT CAME BACK, IN ONE LINE ---- (owner-approved 13 Sep 2026)
          The row already says how many changes are waiting on you; what it never
          said is what the other side actually DID. negoRoundLine reads the record
          raw and costs nothing, and it rides the row that already exists rather
          than becoming a strip on a page — the cheapest channel that carries the
          fact, and no band. */
-      let sub=''; try{ sub = window.negoRoundLine ? negoRoundLine(c) : ''; }catch(_){ sub=''; }
+      let sub=''; try{ sub = window.negoRoundLine ? negoRoundLine(c) : ''; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (14)', _); sub=''; }
       /* every negotiation row here opens Jambo's Redlines face beside Home's
          paper (the one-page Home plan, stage 3): the page's own door, its
          walls first; the phone carries on to its own page */
@@ -2822,7 +2823,7 @@ function buildAlerts(){
          there is nothing to learn by asking. */
       const reqs = (c && c.review && Array.isArray(c.review.requests)) ? c.review.requests : [];
       if(!reqs.length) return;
-      let st=null; try{ st=reviewState(c); }catch(_){ return; }
+      let st=null; try{ st=reviewState(c); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (15)', _); return; }
       if(!st) return;
       (st.mine||[]).forEach(rv=>push('review-mine',c,
         i18t('al_review_mine',{who:rv.by}),
@@ -2831,7 +2832,7 @@ function buildAlerts(){
         i18t('al_review_out',{who:rv.reviewer&&rv.reviewer.name}),
         ()=>{ if(window.openRedlineWorkbench) openRedlineWorkbench(c.id); }));
       /* AND ONE THAT CAME BACK, to the person who asked (reviewReturnedTo). */
-      let back=[]; try{ back=window.reviewReturnedTo?reviewReturnedTo(c):[]; }catch(_){ back=[]; }
+      let back=[]; try{ back=window.reviewReturnedTo?reviewReturnedTo(c):[]; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (16)', _); back=[]; }
       back.forEach(rv=>push('review-back',c,
         i18t('al_review_back',{who:rv.returnedBy||(rv.reviewer&&rv.reviewer.name)||''}),
         ()=>{ if(window.openRedlineWorkbench) openRedlineWorkbench(c.id); }));
@@ -2845,8 +2846,8 @@ function buildAlerts(){
     cs.forEach(c=>{
       if(!c || !c.desk) return;
       let wait=[], back=[];
-      try{ wait=window.deskSuggestionsFor?deskSuggestionsFor(c):[]; }catch(_){ wait=[]; }
-      try{ back=window.deskSuggestionsBackTo?deskSuggestionsBackTo(c):[]; }catch(_){ back=[]; }
+      try{ wait=window.deskSuggestionsFor?deskSuggestionsFor(c):[]; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (17)', _); wait=[]; }
+      try{ back=window.deskSuggestionsBackTo?deskSuggestionsBackTo(c):[]; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (18)', _); back=[]; }
       const go=()=>{ if(window.openRedlineWorkbench) openRedlineWorkbench(c.id, { face: true }); };
       if(wait.length) push('suggest',c,i18tn('al_suggest',wait.length,{ n:wait.length,
         who:(wait[0].suggested&&wait[0].suggested.by)||'' }),go);
@@ -2859,11 +2860,11 @@ function buildAlerts(){
   if(window.asksLookFor){
     const meL=(typeof currentUser==='function')?currentUser():null;
     if(meL) cs.forEach(c=>{
-      let mine=[]; try{ mine=asksLookFor(c, meL)||[]; }catch(_){ mine=[]; }
+      let mine=[]; try{ mine=asksLookFor(c, meL)||[]; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (19)', _); mine=[]; }
       if(!mine.length) return;
       const a=mine[mine.length-1];
       push('look',c,i18t(a.stamp&&a.stamp.what==='handover'?'al_look_handover':a.stamp&&a.stamp.review?'al_look_review':'al_look',{ who:(a.by&&a.by.name)||'' }),
-        ()=>{ openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(getContract(c.id)||c,'terms'); }catch(_){} },
+        ()=>{ openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(getContract(c.id)||c,'terms'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (20)', _);} },
         a.note?{ sub:'\u201c'+a.note+'\u201d' }:null);
     });
   }
@@ -2874,11 +2875,11 @@ function buildAlerts(){
       /* a document the Mailroom gave them and nobody has confirmed yet says
          it once, as its own line (3a4) — reading it IS filling these in */
       if(c.migration && c.migration.batch==='mailroom' && c.migration.needsReview) return;
-      let d=null; try{ d=detailsOf(c); }catch(_){ d=null; }
+      let d=null; try{ d=detailsOf(c); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (21)', _); d=null; }
       if(!d||!d.left) return;
       push('details',c,i18tn('det_to_fill',d.left,{n:d.left}),
         /* beside the paper, Jambo's panel on Fill in (stage 2, 14 Oct 2026) */
-        ()=>{ if(window.pdFillOpen){ pdFillOpen(c.id); return; } openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(getContract(c.id)||c,'details'); }catch(_){} });
+        ()=>{ if(window.pdFillOpen){ pdFillOpen(c.id); return; } openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(getContract(c.id)||c,'details'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (22)', _);} });
     });
   }
   /* 3a4. A document the Mailroom gave this reader, not yet read and
@@ -2890,7 +2891,7 @@ function buildAlerts(){
       if(!m || m.batch!=='mailroom' || !m.needsReview || !contractOwnedBy(c, me)) return;
       push('mailroom',c,i18t('al_mailroom'),()=>{
         if(typeof setView==='function') setView('migration');
-        if(window.migPickSet) setTimeout(()=>{ try{ migPickSet(c.id); }catch(_){}
+        if(window.migPickSet) setTimeout(()=>{ try{ migPickSet(c.id); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (23)', _);}
           if(window.landOn) landOn(`.mig-table tbody tr[data-row="${CSS.escape(String(c.id))}"]`,{ block:'center', focus:false }); },0);
       }, m.mailroom&&m.mailroom.from?{ sub:i18t('al_mailroom_from',{ who:m.mailroom.from }) }:null);
     });
@@ -2901,7 +2902,7 @@ function buildAlerts(){
          and the press is the drawer the note lives in. */
   if(window.negoNotesForMe){
     cs.forEach(c=>{
-      let mine=[]; try{ mine=negoNotesForMe(c)||[]; }catch(_){ mine=[]; }
+      let mine=[]; try{ mine=negoNotesForMe(c)||[]; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (24)', _); mine=[]; }
       if(!mine.length) return;
       push('note-mine',c,i18tn('al_note_mine',mine.length,{n:mine.length,who:(mine[0].m&&mine[0].m.who)||''}),
         ()=>{ if(window.openNotesPanel) openNotesPanel(c.id,null,{force:true}); });
@@ -2920,7 +2921,7 @@ function buildAlerts(){
     }); }
   /* 4. Approvals sitting with this person — the dashboard's own queue, so the
         bell and the Home card cannot disagree. And 4/5 ride on the same read. */
-  let D=null; try{ D=(window.hmDashSlices?hmDashSlices():null); }catch(_){ D=null; }
+  let D=null; try{ D=(window.hmDashSlices?hmDashSlices():null); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (25)', _); D=null; }
   if(D){
     /* THE BELL OPENS BEFORE YOU SIGN ON HOME (the overnight work order, step
        2; owner's "Go", 14 Oct 2026; reverses stage 5's "the Approvals page"
@@ -2930,7 +2931,7 @@ function buildAlerts(){
        stays on the rail; the side panel's checklist row lands here too since
        15 Oct 2026 (needsYouGo). */
     (D.myApprovals||[]).filter(x=>x.mine).forEach(x=>push('approval',x.c,
-      i18t('al_approval'),()=>{ if(window.roomOpenAt) roomOpenAt(x.c.id,'sign'); else { openWorkspace(x.c.id); if(window.roomGoTab) try{ roomGoTab(x.c,'sign'); }catch(_){} } }));
+      i18t('al_approval'),()=>{ if(window.roomOpenAt) roomOpenAt(x.c.id,'sign'); else { openWorkspace(x.c.id); if(window.roomGoTab) try{ roomGoTab(x.c,'sign'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (26)', _);} } }));
     /* AND A REFUSAL COMES BACK TO THE PERSON WHO ASKED (23 Sep 2026): the
        approval before signing was refused, and the reason is on the Signing
        tab. Read off their own contracts' rows above — nothing new is walked. */
@@ -2939,7 +2940,7 @@ function buildAlerts(){
       const bad=((x.st&&x.st.chain)||[]).find(s=>s.sa&&s.status==='rejected'&&s.req&&s.req.askedBy
         &&meNow&&String(s.req.askedBy.id)===String(meNow.id));
       if(bad) push('approval',x.c,i18t('al_sa_refused',{who:bad.by||''}),
-        ()=>{ if(window.roomOpenAt) roomOpenAt(x.c.id,'sign'); else { openWorkspace(x.c.id); if(window.roomGoTab) try{ roomGoTab(x.c,'sign'); }catch(_){} } });
+        ()=>{ if(window.roomOpenAt) roomOpenAt(x.c.id,'sign'); else { openWorkspace(x.c.id); if(window.roomGoTab) try{ roomGoTab(x.c,'sign'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (27)', _);} } });
     });
     /* ---- AND A REFUSED RULE STEP IS THE OWNER'S TO REVISE (B5) ---- */
     if(meNow) cs.forEach(c=>{
@@ -2948,7 +2949,7 @@ function buildAlerts(){
       const bad=(Array.isArray(c.approvalChain)?c.approvalChain:[]).find(s=>s&&s.status==='rejected');
       if(!bad) return;
       push('ap-refused',c,i18t('al_ap_refused',{ step:bad.name||'', who:bad.by||'' }),
-        ()=>{ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){} } },
+        ()=>{ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (28)', _);} } },
         Object.assign({ tint:'no' }, bad.comment?{ sub:'“'+String(bad.comment).slice(0,140)+'”' }:{}));
     });
     /* ---- AND WHEN THE LAST RULE STEP IS GIVEN, THE OWNER IS TOLD ----
@@ -2958,14 +2959,14 @@ function buildAlerts(){
       if(c.status==='Signed'||c.status==='Declined'||c.status==='Draft') return;
       if(!(c.owner&&String(c.owner.id)===String(meNow.id))) return;
       if((Array.isArray(c.signatures)&&c.signatures.length)||(c.signerPlan||[]).some(s=>s&&s.signed)) return;
-      let ok=false; try{ ok=approvalRulesCleared(c); }catch(_){ ok=false; }
+      let ok=false; try{ ok=approvalRulesCleared(c); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (29)', _); ok=false; }
       if(!ok) return;
       /* A named person's yes still owed is not "cleared" — that row says so. */
-      try{ if(typeof signApprovalStateOf==='function'&&signApprovalStateOf(c).rows.some(r=>r.status!=='approved')) return; }catch(_){}
+      try{ if(typeof signApprovalStateOf==='function'&&signApprovalStateOf(c).rows.some(r=>r.status!=='approved')) return; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (30)', _);}
       /* WHO SAID THE LAST YES, AND THEIR NOTE (owner, 17 Nov 2026) */
       const yes=(Array.isArray(c.approvalChain)?c.approvalChain:[]).filter(s=>s&&s.status==='approved').sort((a,b)=>String(a.at||'').localeCompare(String(b.at||''))).pop();
       push('ap-cleared',c,yes&&yes.by?i18t('al_ap_cleared_by',{ who:yes.by }):i18t('al_ap_cleared'),
-        ()=>{ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){} } },
+        ()=>{ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (31)', _);} } },
         Object.assign({ tint:'yes' }, yes&&yes.comment?{ sub:'“'+String(yes.comment).slice(0,140)+'”' }:{}));
     });
     /* ---- A DECISION ON A STANDARD (owner, 17 Nov 2026) ---- */
@@ -2987,7 +2988,7 @@ function buildAlerts(){
        contract's Send screen, the one door to the other side. */
     if(me) cs.forEach(c=>{ (Array.isArray(c.linkAsks)?c.linkAsks:[]).filter(a=>a&&String(a.by||'')===String(me.id)).forEach(a=>{
       push('linkask',c,i18t('al_linkask',{ who:a.who||i18t('al_linkask_someone') }),
-        ()=>{ if(typeof window.openShareModal==='function') openShareModal(c); else openWorkspace(c.id); },
+        ()=>{ if(typeof window.openShareModal==='function') Promise.resolve(openShareModal(c)).catch(err => globalThis.hatiQuiet?.('app:buildAlerts (32)', err)); else openWorkspace(c.id); },
         { sub:i18t('al_linkask_sub',{ day:String(a.at||'').slice(0,10) }) }); }); });
     (D.myStaleDesks||[]).forEach(x=>{ const st=x.stale||{};
       const sub=[st.days!=null?i18t('dk_stale_tag',{n:(window.deskWaitDays&&deskWaitDays(st)!=null)?deskWaitDays(st):st.days}):'',
@@ -3007,7 +3008,7 @@ function buildAlerts(){
        the stage or cannot find the contract: it falls back to the plain
        opening these rows always did. */
     const bellGo=(kind,c)=>{ let went=false;
-      try{ went=!!(window.needsYouGo && needsYouGo(kind, c.id)); }catch(_){ went=false; }
+      try{ went=!!(window.needsYouGo && needsYouGo(kind, c.id)); }catch(_){ globalThis.hatiQuiet?.('app:bellGo', _); went=false; }
       if(!went) openWorkspace(c.id); };
     (D.myJoinAsks||[]).forEach(x=>{ const why=x.req&&x.req.why;
       push('desk-join',x.c,
@@ -3031,7 +3032,7 @@ function buildAlerts(){
        keeps mailing. Only a decision to LET IT LAPSE makes the ending intended,
        and then it stops. The two hosts state this rule once each and in the
        same words; see runReminders. */
-    const lapsed=c=>{ try{ const d=window.renewalDecisionOf&&renewalDecisionOf(c); return !!(d&&d.answer==='lapse'); }catch(_){ return false; } };
+    const lapsed=c=>{ try{ const d=window.renewalDecisionOf&&renewalDecisionOf(c); return !!(d&&d.answer==='lapse'); }catch(_){ globalThis.hatiQuiet?.('app:lapsed', _); return false; } };
     /* `ends` tells this row from the decision's (the one desk reads it: ndAlCovered) */
     (D.expiring||[]).filter(x=>x.d<=30&&!lapsed(x.c)).forEach(x=>{ push('renewal',x.c,
       i18tn('al_expiring_in',x.d,{n:x.d}),()=>bellGo('renewal',x.c), renewHint); out[out.length-1].ends=true; });
@@ -3042,7 +3043,7 @@ function buildAlerts(){
      name the same deals. Each row is a door onto that deal's panel on
      Copilot's work, where the fresh link and "keep it working" are. */
   if(me && window.agLinkItems){
-    let items=[]; try{ items=agLinkItems(cs)||[]; }catch(_){ items=[]; }
+    let items=[]; try{ items=agLinkItems(cs)||[]; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (33)', _); items=[]; }
     const admin=(typeof isAdmin==='function')&&isAdmin();
     items.forEach(it=>{
       const c=it.c; if(!c) return;
@@ -3056,10 +3057,10 @@ function buildAlerts(){
         : i18t('al_link_reply');
       push('link',c,text,()=>{
         /* the work is on the Board, below Prepared by Copilot (7 Oct 2026) */
-        if(window.hbOpenAgent){ try{ hbOpenAgent('link', it.key); }catch(_){} return; }
+        if(window.hbOpenAgent){ try{ hbOpenAgent('link', it.key); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (34)', _);} return; }
         if(typeof setView==='function') setView('agents');
-        if(window.agShowAgent) try{ agShowAgent('link'); }catch(_){}
-        if(window.agOpenItem) setTimeout(()=>{ try{ agOpenItem(it.key); }catch(_){} },0);
+        if(window.agShowAgent) try{ agShowAgent('link'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (35)', _);}
+        if(window.agOpenItem) setTimeout(()=>{ try{ agOpenItem(it.key); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (36)', _);} },0);
       });
     });
   }
@@ -3069,7 +3070,7 @@ function buildAlerts(){
   if(me && window.nextSigner){
     /* A file THEY sign is never signed here, so it is never this row. */
     cs.filter(c=>c.status!=='Declined'&&!(window.signRouteOf&&signRouteOf(c)==='outside')).forEach(c=>{
-      let ns=null; try{ ns=nextSigner(c); }catch(_){ ns=null; }
+      let ns=null; try{ ns=nextSigner(c); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (37)', _); ns=null; }
       if(!ns||ns.party==='counterparty'||ns.signed) return;
       const mine=(ns.memberId&&String(ns.memberId)===String(me.id))
         || (!!ns.email&&!!me.email&&String(ns.email).toLowerCase()===String(me.email).toLowerCase());
@@ -3079,16 +3080,16 @@ function buildAlerts(){
          number the Signing tab's button and the head carry. Read LIGHT where
          the record is a register row, so the two hash-based rows are never
          guessed off stripped wording. */
-      let n=0; try{ n=window.signReadinessFor?signReadinessFor(c).n:(window.signReadiness?signReadiness(c,{ light:!!(c._light&&!c._loaded) }).n:0); }catch(_){ n=0; }
+      let n=0; try{ n=window.signReadinessFor?signReadinessFor(c).n:(window.signReadiness?signReadiness(c,{ light:!!(c._light&&!c._loaded) }).n:0); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (38)', _); n=0; }
       /* NOT "YOUR TURN" WHILE SOMETHING HOLDS IT (B5, 8 Oct 2026): the one
          list the Sign button reads (signBlockers) is asked first. A refused
          approval is said on its own row above, so it does not ring twice. */
-      let held=[]; try{ held=window.signBlockers?(signBlockers(c)||[]):[]; }catch(_){ held=[]; }
+      let held=[]; try{ held=window.signBlockers?(signBlockers(c)||[]):[]; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (39)', _); held=[]; }
       if(held.some(b=>b&&b.key==='approval') && (c.approvalChain||[]).some(s=>s&&s.status==='rejected')
         && typeof contractOwnedBy==='function' && contractOwnedBy(c, me)) return;
       if(held.length && !n) n=held.length;
       push('signature',c,held.length?i18tn('ins_need_sign',n,{n}):i18t('al_signature'),
-        ()=>{ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){} } },
+        ()=>{ if(window.roomOpenAt) roomOpenAt(c.id,'sign'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'sign'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (40)', _);} } },
         n?{ sub:i18tn('al_sign_sub',n,{n}) }:undefined);
     });
   }
@@ -3112,9 +3113,9 @@ function buildAlerts(){
      reaches. */
   if(window.openObligations && window.obligationRemindsMe){
     const byId=new Map(cs.map(c=>[c.id,c]));
-    let obs=[]; try{ obs=openObligations(7)||[]; }catch(_){ obs=[]; }
+    let obs=[]; try{ obs=openObligations(7)||[]; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (41)', _); obs=[]; }
     /* A PRICE RISE IS SAID EARLIER (owner, 1 Dec 2026; js/pricerise.js): a confirmed price duty joins from PRICE_WARN_DAYS ahead */
-    try{ if(window.PRICE_WARN_DAYS) obs=obs.concat((openObligations(window.PRICE_WARN_DAYS)||[]).filter(o=>o&&o.origin==='price'&&o.days!=null&&o.days>7)); }catch(_){}
+    try{ if(window.PRICE_WARN_DAYS) obs=obs.concat((openObligations(window.PRICE_WARN_DAYS)||[]).filter(o=>o&&o.origin==='price'&&o.days!=null&&o.days>7)); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (42)', _);}
     obs.forEach(o=>{
       if(o.days==null) return;
       const c=byId.get(o.cid); if(!c) return;
@@ -3130,7 +3131,7 @@ function buildAlerts(){
         : o.days===0 ? i18t('al_ob_today',{desc})
         : i18tn('al_ob_due',o.days,{n:o.days,desc});
       push('obligation',c,text,
-        ()=>{ if(window.roomOpenAt) roomOpenAt(c.id,'oblig'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'oblig'); }catch(_){} } },
+        ()=>{ if(window.roomOpenAt) roomOpenAt(c.id,'oblig'); else { openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'oblig'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (43)', _);} } },
         { obId:o.id||null, late:o.days<0, days:o.days, price:o.origin==='price' });
     });
   }
@@ -3155,7 +3156,7 @@ function buildAlerts(){
   if(typeof window.contractDocuments==='function' && typeof window.obligationDocState==='function'){
     cs.forEach(c=>{
       let lapsed=[];
-      try{ lapsed=(contractDocuments(c)||[]).filter(o=>obligationDocState(o)==='lapsed'); }catch(_){ lapsed=[]; }
+      try{ lapsed=(contractDocuments(c)||[]).filter(o=>obligationDocState(o)==='lapsed'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (44)', _); lapsed=[]; }
       if(!lapsed.length) return;
       const d=String(lapsed[0].desc||'');
       const desc=d.length>70?d.slice(0,69)+'\u2026':d;
@@ -3163,7 +3164,7 @@ function buildAlerts(){
         ? i18tn('al_cert_more',lapsed.length-1,{desc,n:lapsed.length-1})
         : i18t('al_cert_single',{desc});
       push('cert-lapsed',c,text,
-        ()=>{ openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'terms'); }catch(_){} }, { late:true });
+        ()=>{ openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'terms'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (45)', _);} }, { late:true });
     });
   }
   /* A COLLEAGUE ASKED FOR A CONTRACT (see the kind). The door is the
@@ -3171,7 +3172,7 @@ function buildAlerts(){
   try{
     if(typeof window.intakeAlertRows==='function') intakeAlertRows().forEach(r=>{
       const who=String((r.by&&r.by.name)||'').trim();
-      let age=''; try{ age=(typeof window.ikAgeWords==='function')?ikAgeWords(r):''; }catch(_){ age=''; }
+      let age=''; try{ age=(typeof window.ikAgeWords==='function')?ikAgeWords(r):''; }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (46)', _); age=''; }
       push('request',null,i18t('al_request',{title:String(r.title||'')}),
         ()=>{ if(window.intakeGoTo) intakeGoTo(r.id); else setView('intake'); },
         { sub:[who?i18t('al_request_by',{who}):'', age].filter(Boolean).join(' \u00b7 ') });
@@ -3195,11 +3196,11 @@ function buildAlerts(){
       const c=(state.contracts||[]).find(x=>x&&String(x.id)===String(r.contractId))||null;
       const who=String((r.by&&r.by.name)||'').trim();
       push('request',c,i18t('al_lane_draft',{title:String(r.title||'')}),
-        ()=>{ if(c && window.openWorkspace){ openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'terms'); }catch(_){} }
+        ()=>{ if(c && window.openWorkspace){ openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(c,'terms'); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (47)', _);} }
           else if(window.intakeGoTo) intakeGoTo(r.id); else setView('intake'); },
         { sub:[i18t('al_lane_draft_sub',{lane:String(r.lane||'')}), who?i18t('al_request_by',{who}):''].filter(Boolean).join(' \u00b7 '), lane:true, rid:r.id });
     });
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('app:buildAlerts (48)', e);}
   /* ---- EMAIL ISN'T SET UP (owner-ruled 24 Aug 2026: it moves here) ----
      ADMIN ONLY, and that is the whole of why it is not simply the old banner
      re-parented: an Editor could not act on it, so on their screen it was a
@@ -3215,13 +3216,13 @@ function buildAlerts(){
       push('email-off',null,i18t('home_email_not_setup'),
         ()=>{ if(window.openSettingsAt) openSettingsAt('build','outbox'); else setView('team'); });
     }
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('app:buildAlerts (49)', e);}
   /* A NUMBER THIS READER ASKED TO WATCH, once its line is crossed (Home's
      board, 3 Oct 2026). The rule and the reading are the board's own
      (hbWatchAlerts); the press lands on that figure's dig-in. */
   try{
     if(typeof window.hbWatchAlerts==='function') hbWatchAlerts().forEach(w=>push('watch',null,w.text,w.go));
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('app:buildAlerts (50)', e);}
   /* A WATCH JAMBO KEPT FOR THIS READER HAS FIRED (21 Oct 2026, js/jambopress.js):
      the same kind as the Board's watched number — something this reader asked
      to be told — one row per watch until pressed; the press lands on the thing */
@@ -3230,10 +3231,10 @@ function buildAlerts(){
       const c=(w.fired&&w.fired.cid||w.contractId)&&typeof getContract==='function'?getContract(w.fired.cid||w.contractId):null;
       push('watch',c,watchFiredWords(w),()=>watchGo(w.id),{ sub:i18t('wt_bell_sub',{ what:watchWords(w) }), fired:true });
     });
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('app:buildAlerts (51)', e);}
   try{
     if(typeof window.hbGiftAlerts==='function') hbGiftAlerts().forEach(g=>push('gift',g.c,g.text,g.go));
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('app:buildAlerts (52)', e);}
   try{
     if(typeof window.stAsksOpen==='function') stAsksOpen().forEach(a=>
       push('settings-ask',null,i18t('al_settings_ask',{who:a.byName||'',what:a.what}),
@@ -3243,15 +3244,15 @@ function buildAlerts(){
         ()=>{ if(window.openSettingsAt) openSettingsAt('company'); if(window.settingsGoPage) settingsGoPage('sheet'); }, { sub:i18t('st_ar_need_sub',{n:n.done,total:n.total}) }); }
     if(typeof window.stAsksAnswered==='function') stAsksAnswered().forEach(a=>
       push('settings-answer',null,i18t(a.status==='done'?'al_settings_done':'al_settings_no',{what:a.what}),
-        ()=>{ if(window.stAskSeen) stAskSeen(a.id); setView('team'); }, { sub:a.note||'' }));
-  }catch(e){}
+        ()=>{ if(window.stAskSeen) Promise.resolve(stAskSeen(a.id)).catch(err => globalThis.hatiQuiet?.('app:buildAlerts (53)', err)); setView('team'); }, { sub:a.note||'' }));
+  }catch(e){ globalThis.hatiQuiet?.('app:buildAlerts (54)', e);}
   /* FINDINGS ON THE MAP (Explorer stage 4): a hand-off lands here until it is answered or opened (flow rule 3) */
   try{
     if(typeof window.igFindingsOwed==='function'){ const o=igFindingsOwed(), title=id=>{ const f=window.igFinding&&igFinding(id); return (f&&f.title)||''; };
       o.asked.forEach(s=>push('finding-ask',null,i18t('al_finding_ask',{ who:s.from.name||'', x:title(s.findingId) }),()=>igFindingGo(s.findingId),{ sub:s.ask||'' }));
       o.sent.forEach(s=>push('finding-sent',null,i18t('al_finding_sent',{ who:s.from.name||'', x:title(s.findingId) }),()=>igFindingGo(s.findingId)));
       o.answered.forEach(s=>push('finding-answer',null,i18t('al_finding_answer',{ who:s.to.name||'', x:title(s.findingId) }),()=>igFindingGo(s.findingId))); }
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('app:buildAlerts (55)', e);}
   try{
     const meS=(typeof currentUser==='function')?currentUser():null;
     (meS&&Array.isArray(meS.streamNews)?meS.streamNews:[]).forEach(n=>{
@@ -3268,21 +3269,21 @@ function buildAlerts(){
         :i18t('al_stream_self',{who,name:f.name});
       push('stream-self',null,words,()=>streamNewsSeen(n.fid,n.open!==false));
     });
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('app:buildAlerts (56)', e);}
   try{
     if(typeof window.mineNotesDue==='function') mineNotesDue().forEach(n=>{
       const c=n.contractId&&typeof getContract==='function'?getContract(n.contractId):null;
       push('note-due',c,i18t('al_note_due',{t:n.title}),()=>{ if(window.myNotesOpen) myNotesOpen(n.id); });
     });
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('app:buildAlerts (57)', e);}
   try{
     if(typeof window.lessonWeekDue==='function' && lessonWeekDue()) push('week-walk',null,i18t('al_week_walk'),()=>{ if(window.lessonWeekStart) lessonWeekStart(); });
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('app:buildAlerts (58)', e);}
   try{
     if(typeof window.nbDueDocs==='function') nbDueDocs().forEach(d=>{
       push('nb-due',null,i18t('al_nb_due',{t:d.name}),()=>{ if(window.nbOpen) nbOpen(d.id); });
     });
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('app:buildAlerts (59)', e);}
   /* THE ORDER IS APPLIED ONCE, HERE — see ALERT_KINDS. Sorted at the end rather
      than by rearranging the sweeps above, because the sweeps are grouped by
      what they have to READ (one pass over the book per question, several of
@@ -3297,7 +3298,7 @@ function buildAlerts(){
    the underlying thing is actually dealt with — an answer given, an approval
    made, a signature taken — because that is what keeps the number worth
    reading. Nothing anywhere marks an alert as seen. */
-function alertCount(){ try{ return window.counterNeedsCount?counterNeedsCount():0; }catch(e){ return 0; } }
+function alertCount(){ try{ return window.counterNeedsCount?counterNeedsCount():0; }catch(e){ globalThis.hatiQuiet?.('app:alertCount', e); return 0; } }
 /* ---- INSIGHTS NO LONGER SUPPRESSES THIS PANEL (owner-reported, 13 Aug 2026)
    It used to answer true on 'intel', which DISABLED both header buttons there.
    The reason was real when it was written and is not any more: the panel was a
@@ -3359,8 +3360,8 @@ function panelSuppressed(){
 function chatContractId(){
   /* ON HOME, THE CONTRACT ON THE PAPER (the one-page Home plan, stage 5): the
      Notes door stands on the paper's line, so it opens that contract's notes */
-  try{ if(state.view==='dashboard'&&window.pdOnPaper&&pdOnPaper()&&window.pdContract){ const p=pdContract(); if(p) return p.id; } }catch(_){}
-  try{ if(window.redlineHeldId){ const id=redlineHeldId(); if(id) return id; } }catch(_){}
+  try{ if(state.view==='dashboard'&&window.pdOnPaper&&pdOnPaper()&&window.pdContract){ const p=pdContract(); if(p) return p.id; } }catch(_){ globalThis.hatiQuiet?.('app:chatContractId (1)', _);}
+  try{ if(window.redlineHeldId){ const id=redlineHeldId(); if(id) return id; } }catch(_){ globalThis.hatiQuiet?.('app:chatContractId (2)', _);}
   /* A CONTRACT IN FRONT, NOT THE LAST ONE OPENED (owner, 27 Oct 2026: "when
      you are not on a contract, the notes button should be not pressable").
      The Board with no paper, a list, Settings: no contract is in front, so
@@ -3368,7 +3369,7 @@ function chatContractId(){
      answer here, which is how the Board showed another page's notes. The room
      by name and the phone's contract screen still answer with it. */
   try{ const v=window.state&&state.view; const phone=typeof window.mPhone==='function'&&window.mPhone();
-    if(v==='workspace'||v==='doc'||phone) return (window.state&&state.activeId)||null; }catch(_){}
+    if(v==='workspace'||v==='doc'||phone) return (window.state&&state.activeId)||null; }catch(_){ globalThis.hatiQuiet?.('app:chatContractId (3)', _);}
   return null;
 }
 /* IT IS DEAD WHERE PRESSING IT WOULD DO NOTHING, with the reason on its hover —
@@ -3404,8 +3405,8 @@ function paintChatDoor(){
      opens that contract's notes from anywhere and they stay (window-drag-verify
      5 caught the wider rule closing them). */
   const was=_chatInFront; _chatInFront=id||null;
-  if(!id&&was&&state.panelOpen&&panelFace()==='notes'&&String((state.notesFor||{}).contractId||'')===String(was)){ try{ closeContextPanel(); }catch(_){} }
-  try{ if(state.panelOpen&&document.getElementById('panel-tabs')) panelTabsPaint(panelFace()); }catch(_){}
+  if(!id&&was&&state.panelOpen&&panelFace()==='notes'&&String((state.notesFor||{}).contractId||'')===String(was)){ try{ closeContextPanel(); }catch(_){ globalThis.hatiQuiet?.('app:paintChatDoor (1)', _);} }
+  try{ if(state.panelOpen&&document.getElementById('panel-tabs')) panelTabsPaint(panelFace()); }catch(_){ globalThis.hatiQuiet?.('app:paintChatDoor (2)', _);}
   const btn=document.getElementById('hdr-chat'); if(!btn) return;
   const dead=!id;
   btn.disabled=dead;
@@ -3429,7 +3430,7 @@ function paintChatDoor(){
   try{
     const c=id&&window.state&&(state.contracts||[]).find(x=>x&&String(x.id)===String(id));
     if(c&&window.negoMentionsWaiting) n=negoMentionsWaiting(c)||0;
-  }catch(_){ n=0; }
+  }catch(_){ globalThis.hatiQuiet?.('app:paintChatDoor (3)', _); n=0; }
   const dot=document.getElementById('hdr-chat-dot');
   if(dot){ dot.textContent=n>9?'9+':String(n); dot.hidden=!n; }
   btn.title=!id?i18t('ng_chat_none')
@@ -3488,7 +3489,7 @@ function updateAlertBadge(){
        still clears when the WORK does, never when you look at it. */
     if(btn){
       let news=false;
-      try{ news=buildAlerts().some(a=>a && a.news); }catch(_){ news=false; }
+      try{ news=buildAlerts().some(a=>a && a.news); }catch(_){ globalThis.hatiQuiet?.('app:paint', _); news=false; }
       btn.classList.toggle('is-news', !!news && !off);
     }
     /* A DISABLED CONTROL WITH A REASON, not a live one that does nothing. */
@@ -3512,8 +3513,8 @@ function updateAlertBadge(){
    the panel's focus trap cannot steal the caret from the page that is
    arriving. */
 function paintShellDoors(){
-  try{ updateAlertBadge(); }catch(_){}
-  try{ applyPanelLayout(); }catch(_){}
+  try{ updateAlertBadge(); }catch(_){ globalThis.hatiQuiet?.('app:paintShellDoors (1)', _);}
+  try{ applyPanelLayout(); }catch(_){ globalThis.hatiQuiet?.('app:paintShellDoors (2)', _);}
 }
 /* ---------- THE SIDEBAR, COLLAPSED TO ITS ICONS ----------
    256px of doors down to a 64px rail, giving 192px back to whatever is on the
@@ -3543,10 +3544,10 @@ const RAIL_KEY = 'hati.v1.railCollapsed';
    The rail's own foot row (Collapse menu, and below the float line the
    floating menu) is the one control the menu has. */
 const NAV_HIDE_KEY = 'hati.v1.navHidden';
-try { if (typeof localStorage !== 'undefined') localStorage.removeItem(NAV_HIDE_KEY); } catch(e){}
+try { if (typeof localStorage !== 'undefined') localStorage.removeItem(NAV_HIDE_KEY); } catch(e){ globalThis.hatiQuiet?.('app:load (2)', e);}
 function railCollapsed(){
   try { const v = localStorage.getItem(RAIL_KEY); return v === null ? false : v === '1'; }
-  catch(e){ return false; }
+  catch(e){ globalThis.hatiQuiet?.('app:railCollapsed', e); return false; }
 }
 function applyRail(){
   const shell=document.getElementById('app-shell'); if(!shell) return;
@@ -3564,7 +3565,7 @@ function applyRail(){
   shell.classList.toggle('dk-shell',desk);
   { const nav=document.getElementById('side-nav'); if(nav&&nav.style) nav.style.display=desk?'none':'flex';
     const mark=document.getElementById('dk-mark'); if(mark) mark.hidden=!desk;
-    if(window.deskBarPaint) try{ deskBarPaint(); }catch(_){} }
+    if(window.deskBarPaint) try{ deskBarPaint(); }catch(_){ globalThis.hatiQuiet?.('app:applyRail', _);} }
   if(desk){ shell.classList.remove('rail'); if(shell.style) shell.style.gridTemplateColumns='0px minmax(0,1fr)';
     if(typeof window!=='undefined' && window.rlLayoutResizer) window.rlLayoutResizer(document);
     syncViewHeight(); return; }
@@ -3639,7 +3640,7 @@ function toggleRail(){
     setNavDrawer(!(nav&&nav.classList&&nav.classList.contains('open')));
     return;
   }
-  try { localStorage.setItem(RAIL_KEY, railCollapsed()?'0':'1'); } catch(e){}
+  try { localStorage.setItem(RAIL_KEY, railCollapsed()?'0':'1'); } catch(e){ globalThis.hatiQuiet?.('app:toggleRail', e);}
   applyRail();
 }
 
@@ -3838,7 +3839,7 @@ function applyPanelLayout(){
      closeContextPanel all arrive here, so a trap wired at any one of them
      would be a trap the other three do not set. */
   if(show && !_panelTrap && typeof trapFocus==='function') _panelTrap=trapFocus(panel);
-  else if(!show && _panelTrap){ try{ _panelTrap(); }catch(e){} _panelTrap=null; }
+  else if(!show && _panelTrap){ try{ _panelTrap(); }catch(e){ globalThis.hatiQuiet?.('app:applyPanelLayout', e);} _panelTrap=null; }
 }
 /* One value: one panel, two contents, never two layers. */
 let _panelTrap=null;
@@ -3923,7 +3924,7 @@ function panelDoorPress(){
   const tabs=(typeof deskShellOn==='function')?!!deskShellOn():true;
   /* THE GUIDE TAB IS GONE (P-38, owner 20 Nov 2026: "delete the guide since we have the nav panel"): the button opens on Alerts */
   if(tabs){ openPanel('alerts'); return; }
-  let n=0; try{ n=alertCount(); }catch(_){ n=0; }
+  let n=0; try{ n=alertCount(); }catch(_){ globalThis.hatiQuiet?.('app:panelDoorPress', _); n=0; }
   openPanel(n>0?'alerts':panelFace());
 }
 function openPanel(face){
@@ -4201,7 +4202,7 @@ const GUIDE_STAGES = [
 ];
 /* each page's count and its words, off the door's own reading (null = none) */
 function guideCountOf(k){
-  const n=(f)=>{ try{ const v=f(); return Number(v)||0; }catch(_){ return 0; } };
+  const n=(f)=>{ try{ const v=f(); return Number(v)||0; }catch(_){ globalThis.hatiQuiet?.('app:n', _); return 0; } };
   const W={
     board:()=>typeof counterNeedsCount==='function'?counterNeedsCount():0,
     requests:()=>typeof requestsDoorCount==='function'?requestsDoorCount():0,
@@ -4231,7 +4232,7 @@ function guideHereKey(){
     return ({ intake:'requests', migration:'import', templates:'ourpaper', playbook:'standards', redline:'negotiations', customers:'parties',
       directory:'people', approvals:'approvals', register:'contracts', obligations:'oblig', mynotes:'mynotes', notebook:'notebook', reads:(typeof window.amwOnAlerts==='function'&&window.amwOnAlerts())?'alertme':'reads', jambo:'house',
       team:'settings', workspace:'contracts', doc:'contracts', handbook:'handbook', flowmap:'flowmap' })[v]||null;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('app:guideHereKey', _); return null; }
 }
 /* a page this reader cannot use is not listed (Import needs the right to add) */
 function guideRowShown(k){ return k!=='import'||(typeof caMayAdd!=='function')||caMayAdd(); }
@@ -4240,7 +4241,7 @@ function guideRowShown(k){ return k!=='import'||(typeof caMayAdd!=='function')||
    the box; a row with no such word says none */
 function guideWordOf(k){
   if(typeof jamboPageWordOf!=='function') return '';
-  const opens=w=>{ try{ const a=jamboPageWordOf(w); return !!(a&&a.place===k); }catch(_){ return false; } };
+  const opens=w=>{ try{ const a=jamboPageWordOf(w); return !!(a&&a.place===k); }catch(_){ globalThis.hatiQuiet?.('app:opens', _); return false; } };
   const own=i18t('ca_w_'+k); if(own&&own!=='ca_w_'+k&&!/\s/.test(own)&&opens(own)) return own;
   const P=(typeof CA_PLACES!=='undefined'&&Array.isArray(CA_PLACES))?CA_PLACES.find(x=>x.k===k):null;
   return P?((P.w||[]).find(w=>!/\s/.test(w)&&opens(w))||''):'';
@@ -4266,10 +4267,10 @@ function guideSizeOf(k){
     if(k==='contracts') return (state.contracts||[]).filter(c=>c&&!c.archived).length||0;
     if(k==='ourpaper') return (window.TEMPLATES?Object.keys(window.TEMPLATES).length:0)+(window.customTemplates?customTemplates().length:0)+(window.tplLibCount?tplLibCount():0);
     return 0;
-  }catch(_){ return 0; }
+  }catch(_){ globalThis.hatiQuiet?.('app:guideSizeOf', _); return 0; }
 }
 function guideNlCount(k){
-  if(k==='settings'){ let n=0; try{ n=(typeof stNeedsAll==='function')?stNeedsAll().length:0; }catch(_){ n=0; } return n?{ n, owed:true }:null; }
+  if(k==='settings'){ let n=0; try{ n=(typeof stNeedsAll==='function')?stNeedsAll().length:0; }catch(_){ globalThis.hatiQuiet?.('app:guideNlCount', _); n=0; } return n?{ n, owed:true }:null; }
   const c=guideCountOf(k); if(c) return { n:c.n, owed:true };
   const s=guideSizeOf(k); return s?{ n:s, owed:false }:null;
 }
@@ -4343,7 +4344,7 @@ function lpQuoteOf(k){
       if(ns.length) return { q:say(ns[0]), more:more(ns,say) };
     }
     if(k==='house'){ const n=lpOwed('house'); if(n) return { q:i18tn('lp_house',n,{ n }), more:'' }; }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('app:lpQuoteOf', _);}
   return null;
 }
 function lpWaits(){ const here=guideHereKey()||'board'; return lpRows().map(r=>r.k).filter(k=>k!==here&&lpOwed(k)); }
@@ -4447,8 +4448,8 @@ function guideGo(k){
 }
 /* the tab's "new" stands until the reader has opened the Guide once */
 const GUIDE_SEEN_KEY='hati.v1.guideSeen';
-function guideSeen(){ try{ return localStorage.getItem(GUIDE_SEEN_KEY)==='1'; }catch(_){ return true; } }
-function guideSeenMark(){ try{ localStorage.setItem(GUIDE_SEEN_KEY,'1'); }catch(_){} }
+function guideSeen(){ try{ return localStorage.getItem(GUIDE_SEEN_KEY)==='1'; }catch(_){ globalThis.hatiQuiet?.('app:guideSeen', _); return true; } }
+function guideSeenMark(){ try{ localStorage.setItem(GUIDE_SEEN_KEY,'1'); }catch(_){ globalThis.hatiQuiet?.('app:guideSeenMark', _);} }
 /* THE PANEL'S TABS (the Journey drawing): Activity · Alerts · Notes · Guide on
    a computer; Notes is always drawn and GREY WITH THE REASON while no contract
    is in front (owner, 27 Oct 2026: "the notes button should be not pressable
@@ -4466,10 +4467,10 @@ function panelTabsPaint(face){
   const tabs=[['alerts','sh_alerts'],['notes','ng_card_notes'],['activity','sh_activity']];
   host.innerHTML=tabs.map(([k,w])=>{ const dead=k==='notes'&&!cid&&face!=='notes';
     const nl=typeof window.newLookOn==='function'&&newLookOn();
-    let cnt=''; if(nl&&k==='alerts'){ let n=0; try{ n=(typeof counterNeedsCount==='function')?Number(counterNeedsCount())||0:0; }catch(_){ n=0; } if(n) cnt=`<span class="pt-n">${n>99?'99+':n}</span>`; }
+    let cnt=''; if(nl&&k==='alerts'){ let n=0; try{ n=(typeof counterNeedsCount==='function')?Number(counterNeedsCount())||0:0; }catch(_){ globalThis.hatiQuiet?.('app:panelTabsPaint (1)', _); n=0; } if(n) cnt=`<span class="pt-n">${n>99?'99+':n}</span>`; }
     /* AS DRAWN (P-38): with a contract in front, Notes carries the number of its notes in the room shown (the same
        threads the face lists, rlChatThreads); none, no number */
-    if(nl&&k==='notes'&&cid&&typeof window.rlChatThreads==='function'){ let n=0; try{ const c=getContract(cid); const room=typeof window.rlNpRoomNow==='function'?rlNpRoomNow(c,{},'owner'):null; n=c?(rlChatThreads(c,{},room)||[]).length:0; }catch(_){ n=0; } if(n) cnt=`<span class="pt-n">${n>99?'99+':n}</span>`; }
+    if(nl&&k==='notes'&&cid&&typeof window.rlChatThreads==='function'){ let n=0; try{ const c=getContract(cid); const room=typeof window.rlNpRoomNow==='function'?rlNpRoomNow(c,{},'owner'):null; n=c?(rlChatThreads(c,{},room)||[]).length:0; }catch(_){ globalThis.hatiQuiet?.('app:panelTabsPaint (2)', _); n=0; } if(n) cnt=`<span class="pt-n">${n>99?'99+':n}</span>`; }
     return `<button type="button" role="tab" class="pt-tab${k===face?' on':''}" data-pt-face="${k}" aria-selected="${k===face}"${dead?` disabled aria-disabled="true" title="${esc(i18t('ng_chat_none'))}"`:''}>${esc(i18t(w))}${cnt}${k==='guide'&&!nl&&!guideSeen()&&face!=='guide'?`<span class="pt-new">${esc(i18t('gd_new'))}</span>`:''}</button>`; }).join('');
   host.querySelectorAll('[data-pt-face]').forEach(b=>b.addEventListener('click',()=>{
     const k=b.getAttribute('data-pt-face'); if(k===panelFace()||b.disabled) return;
@@ -4521,7 +4522,7 @@ function actSayOf(a){
   const raw=String(a&&a.user||'').trim(), sys=!raw||/^(system|hati)$/i.test(raw);
   const who=sys?'HaTi':raw.split(/\s+/)[0];
   let nm=String(a&&a.name||'').trim();
-  if(!nm&&a&&a.id&&typeof getContract==='function'){ try{ const c=getContract(a.id); nm=String((c&&c.name)||''); }catch(_){ nm=''; } }
+  if(!nm&&a&&a.id&&typeof getContract==='function'){ try{ const c=getContract(a.id); nm=String((c&&c.name)||''); }catch(_){ globalThis.hatiQuiet?.('app:actSayOf', _); nm=''; } }
   const name=nm||String(a&&(a.ref||a.id)||'');
   if(!hit) return { line:act?i18t('act_s_else',{ who, what:act.toLowerCase(), name }):String(a&&a.txt||''), kind:actKindOf(a), badge:'' };
   const [, , k, kind, badge]=hit;
@@ -4540,7 +4541,7 @@ function actQuoteOf(a){
       .filter(n=>{ const t=Date.parse(n.at||''); return isFinite(t)&&t<=at+1000&&at-t<120000; })
       .sort((x,y)=>String(y.at).localeCompare(String(x.at)))[0];
     return hit?String(hit.text).replace(/\s+/g,' ').trim():'';
-  }catch(_){ return ''; }
+  }catch(_){ globalThis.hatiQuiet?.('app:actQuoteOf', _); return ''; }
 }
 function actDayOf(at){
   const d=new Date(at||0); if(isNaN(d)) return 'earlier';
@@ -4673,12 +4674,12 @@ function alertsListHtml(rows){
 }
 function alertsPanelHtml(given){
   /* THE NEW LOOK (round 7, as drawn): one list, the same things Home lists, then News, not counted */
-  if(!given&&typeof window.newLookOn==='function'&&newLookOn()&&typeof window.ndBellNlHtml==='function'){ try{ return ndBellNlHtml(ndRead()); }catch(_){ /* the list below */ } }
+  if(!given&&typeof window.newLookOn==='function'&&newLookOn()&&typeof window.ndBellNlHtml==='function'){ try{ return ndBellNlHtml(ndRead()); }catch(_){ globalThis.hatiQuiet?.('app:alertsPanelHtml (1)', _); /* the list below */ } }
   if(given) return `<div style="padding:10px var(--s-3);">
         <div style="display:flex;align-items:center;gap:6px;font-size:var(--t-micro);color:var(--color-neutral-600);margin-bottom:var(--s-2);">
           <span style="width:6px;height:6px;border-radius:50%;background:${given.length?'var(--st-amber-dot)':'var(--st-green-dot)'};"></span>${i18t('ap_scope_you')}
         </div>${given.length?alertsListHtml(given):''}</div>`;
-  let D=null; try{ D=window.ndRead?ndRead():null; }catch(_){ D=null; }
+  let D=null; try{ D=window.ndRead?ndRead():null; }catch(_){ globalThis.hatiQuiet?.('app:alertsPanelHtml (2)', _); D=null; }
   const news=(D&&D.news)||[], n=D?D.n:0;
   if(_alTab==='news'&&!news.length) _alTab='need';
   const tab=(k,word,num)=>`<button type="button" role="tab" class="al-tab${_alTab===k?' on':''}" data-al-tab="${k}" aria-selected="${_alTab===k}">${esc(word)} <span class="al-tab-n">${num}</span></button>`;
@@ -4731,7 +4732,7 @@ function setRegion(code,opts){
   /* The jurisdiction is the record; the code is this control's label for it. */
   if(window.jxSet) jxSet(REGIONS[code].id);
   applyRegion(code);
-  try{ localStorage.setItem('hati-region',code); }catch(e){}
+  try{ localStorage.setItem('hati-region',code); }catch(e){ globalThis.hatiQuiet?.('app:setRegion', e);}
   if(opts&&opts.silent) return;
   /* Everything on screen was rendered against the old market. */
   if(window.setView) setView(state.view||'dashboard');
@@ -4865,11 +4866,11 @@ function wireShell(){
     search.addEventListener('keydown',e=>{
       if(e.key!=='Enter'||e.isComposing||state.view==='team'||typeof window.jmRead!=='function') return;
       const q=search.value.trim(); if(!q) return;
-      if(window.regFiltered){ let n=0; try{ n=regFiltered().length; }catch(_){ n=0; } if(n) return; }
+      if(window.regFiltered){ let n=0; try{ n=regFiltered().length; }catch(_){ globalThis.hatiQuiet?.('app:wireShell (1)', _); n=0; } if(n) return; }
       /* ONE READER FOR EVERY JAMBO BOX (19 Oct 2026): a contract named any
          way ("mk 345"), a place with what to show there, read first; else the map */
-      let u=null; try{ u=(typeof window.caUnderstand==='function')?caUnderstand(q,{ box:'bar' }):null; }catch(_){ u=null; }
-      let a=null; try{ a=u?null:jmRead(q); }catch(_){ a=null; } if(!a&&!u) return;
+      let u=null; try{ u=(typeof window.caUnderstand==='function')?caUnderstand(q,{ box:'bar' }):null; }catch(_){ globalThis.hatiQuiet?.('app:wireShell (2)', _); u=null; }
+      let a=null; try{ a=u?null:jmRead(q); }catch(_){ globalThis.hatiQuiet?.('app:wireShell (3)', _); a=null; } if(!a&&!u) return;
       e.preventDefault();
       /* the words were a request: off the Contracts list, out of the box */
       if(window.regSetScope) regSetScope(null);
@@ -4877,7 +4878,7 @@ function wireShell(){
       search.value=''; const rs=document.getElementById('reg-search'); if(rs&&rs!==search) rs.value='';
       /* and the list head's box on the page says the same (Q1, "keep both boxes") */
       if(window.lhBoxSet) lhBoxSet();
-      if(window.regPlaceUp&&regPlaceUp()&&window.renderRegisterBody) try{ renderRegisterBody(); }catch(_){}
+      if(window.regPlaceUp&&regPlaceUp()&&window.renderRegisterBody) try{ renderRegisterBody(); }catch(_){ globalThis.hatiQuiet?.('app:wireShell (4)', _);}
       if(u){ if(u.kind==='go'&&!u.missing&&!u.narrowOff&&!(window.caIsCardWord&&caIsCardWord(u.place))&&window.caGo&&caGo(u)) return;
         if(window.caHandHome) caHandHome(q,u); return; }
       if(window.jmRunAct) jmRunAct(a,q);
@@ -5007,7 +5008,7 @@ function wireShell(){
       openNotesPanel(id);
     },false);
   }
-  try{ paintChatDoor(); }catch(_){}
+  try{ paintChatDoor(); }catch(_){ globalThis.hatiQuiet?.('app:wireShell (5)', _);}
   /* A layer needs a way out that is not the button that opened it — the reader
      who pressed a header icon should not have to find that icon again. Scrim,
      its own close button, and Escape, which is what every other layer in this
@@ -5050,7 +5051,7 @@ function wireShell(){
   /* THE LANGUAGE IS SET IN SETTINGS › YOU (Chambers, 20 Oct 2026: the
      switch left the bar). The static shell is still painted in the reader's
      language before the first render. */
-  if(typeof applyLanguage==='function') try{ applyLanguage({repaint:false}); }catch(_){}
+  if(typeof applyLanguage==='function') try{ applyLanguage({repaint:false}); }catch(_){ globalThis.hatiQuiet?.('app:wireShell (6)', _);}
 }
 
 /* WHAT REDRAWS WHEN THE LANGUAGE CHANGES. js/i18n.js rewrites the static markup
@@ -5082,13 +5083,13 @@ if(typeof window!=='undefined') window.onLanguageChange=function(){
         window.renderAIFeed && renderAIFeed();
         window.renderAISuggest && renderAISuggest();
       }
-    }catch(e){}
+    }catch(e){ globalThis.hatiQuiet?.('app:onLanguageChange (1)', e);}
     /* Re-entering the SAME view, which setView already treats as a repaint and
        not a navigation — it puts the scroll position back afterwards, so the
        reader stays exactly where they were rather than being thrown to the top
        of the page for changing a setting. */
     setView(state.view);
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('app:onLanguageChange (2)', e);}
 };
 
 // default panel state — closed on load/refresh; the user opens it with the
@@ -5107,7 +5108,7 @@ if(state.panelOpen===undefined) state.panelOpen=false;
   if(adv){ await adviceEntry(adv[1]||''); return; }
   const rs=location.hash.match(/^#reset=(.+)$/);
   let st=null;
-  try{ const r=await fetch('api/status',{credentials:'same-origin'}); if(r.ok) st=await r.json(); }catch(e){}
+  try{ const r=await fetch('api/status',{credentials:'same-origin'}); if(r.ok) st=await r.json(); }catch(e){ globalThis.hatiQuiet?.('app:boot (1)', e);}
   /* THE NEW LOOK FOR PEOPLE OUTSIDE (round 8): the company's own setting, read before anyone signs in */
   window._outsideLook=!!(st&&st.outsideLook); if(typeof window.outsideLookApply==='function') outsideLookApply();
   if(st && st.mode==='api'){
@@ -5121,7 +5122,7 @@ if(state.panelOpen===undefined) state.panelOpen=false;
     if(!st.setup){ renderAuth('setup'); return; }
     if(!st.authed){ renderAuth('login'); return; }
     try{ await loadBootstrap(); startApp(); }
-    catch(e){ renderAuth('login'); }
+    catch(e){ globalThis.hatiQuiet?.('app:boot (2)', e); renderAuth('login'); }
     return;
   }
   hydrate();
@@ -5253,14 +5254,14 @@ function fillPrintRoot(){
                  + '</h1>' : '')
       + src.innerHTML
       + '</div>';
-  }catch(e){ /* printing must never take the page down */ }
+  }catch(e){ globalThis.hatiQuiet?.('app:fillPrintRoot', e); /* printing must never take the page down */ }
 }
 function clearPrintRoot(){
   try{ printInPlaceOff(); }catch(_){}
   try{
     const root = document.getElementById('print-root');
     if (root && root.dataset.autofill === '1'){ root.innerHTML=''; delete root.dataset.autofill; }
-  }catch(e){}
+  }catch(e){ globalThis.hatiQuiet?.('app:clearPrintRoot', e);}
 }
 if (typeof window !== 'undefined' && window.addEventListener){
   window.addEventListener('beforeprint', fillPrintRoot);

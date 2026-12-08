@@ -251,7 +251,7 @@ function effectiveExpiry(c){
 function effectiveExpiryFrom(c){
   if(!c || c.parentId) return null;
   let win = null;
-  try{ win = _latestTerm(_termKids(c).filter(amendmentExecuted)); }catch(_){ win = null; }
+  try{ win = _latestTerm(_termKids(c).filter(amendmentExecuted)); }catch(_){ globalThis.hatiQuiet?.('family:effectiveExpiryFrom', _); win = null; }
   if(!win) return null;
   const date = ownExpiry(win);
   return (date && date !== ownExpiry(c)) ? { date, from:win } : null;
@@ -299,7 +299,7 @@ function effectiveTerm(c, key){
   if(c.parentId) return { v:read(c), from:null };
   let kids = [];
   try{ kids = familyChildren(c.id).filter(k => k.status !== 'Declined' && amendmentExecuted(k) && read(k) != null
-    && (key !== 'value' || amendSetsValue(k))); }catch(_){ kids = []; }
+    && (key !== 'value' || amendSetsValue(k))); }catch(_){ globalThis.hatiQuiet?.('family:effectiveTerm', _); kids = []; }
   if(!kids.length) return { v:read(c), from:null };
   const win = kids.slice().sort((a, b) => String(amendmentDate(a)).localeCompare(String(amendmentDate(b))))[kids.length - 1];
   const v = read(win);
@@ -331,7 +331,7 @@ function effectiveValueView(c){
 function asAmendedItems(c){
   if(!c || c.parentId) return [];
   let kids = [];
-  try{ kids = familyChildren(c.id).filter(k => k.status !== 'Declined' && amendmentExecuted(k) && Array.isArray(k.amends) && k.amends.length); }catch(_){ kids = []; }
+  try{ kids = familyChildren(c.id).filter(k => k.status !== 'Declined' && amendmentExecuted(k) && Array.isArray(k.amends) && k.amends.length); }catch(_){ globalThis.hatiQuiet?.('family:asAmendedItems', _); kids = []; }
   kids.sort((a, b) => String(amendmentDate(a)).localeCompare(String(amendmentDate(b))));
   const out = [];
   kids.forEach(k => k.amends.forEach(it => out.push({ ...it, from:k })));
@@ -429,7 +429,7 @@ function familyAgreeLine(parent, child){
 function familyOrder(c){
   const head=(c&&c.parentId)?familyParent(c):c;
   if(!head) return [];
-  const when=x=>{ try{ return (window.contractSignedAt&&contractSignedAt(x))||''; }catch(_){ return ''; } };
+  const when=x=>{ try{ return (window.contractSignedAt&&contractSignedAt(x))||''; }catch(_){ globalThis.hatiQuiet?.('family:when', _); return ''; } };
   const kids=familyChildren(head.id).slice().sort((a,b)=>{
     const A=when(a), B=when(b);
     if(A&&B) return A<B?-1:A>B?1:0;
@@ -639,7 +639,7 @@ function openLinkModal(c, onDone, opts={}){
    which the rows print themselves. Nothing here is drawn on a lone agreement:
    a precedence order over one document is a sentence about nothing. */
 function familyPrecedenceLineHtml(c){
-  let k; try{ k=familyCheck(c); }catch(_){ return ''; }
+  let k; try{ k=familyCheck(c); }catch(_){ globalThis.hatiQuiet?.('family:familyPrecedenceLineHtml', _); return ''; }
   if(!k||k.order.length<2) return '';
   const names=k.moved.map(m=>`<b>${_famEsc(m.ref||m.id)}</b> ${_famEsc(String(m.label).toLowerCase())}`);
   const rule=i18t('fa_prec_rule');
@@ -692,9 +692,9 @@ function familyActRun(c, k, again){
   if(k==='create'){ if(amendmentShutWhy(c)) return false; if(typeof window.pdAmendOpen==='function'&&window.pdAmendOpen(c.id)) return true; openCreateAmendmentModal(c); return true; }
   if(k==='add'){ openLinkModal(c, back, {mode:'parent'}); return true; }
   if(k==='link'){ openLinkModal(c, back, {mode:'child'}); return true; }
-  if(k==='unlink'){ unlinkContract(c, back); return true; }
+  if(k==='unlink'){ Promise.resolve(unlinkContract(c, back)).catch(err => globalThis.hatiQuiet?.('family:familyActRun (1)', err)); return true; }
   if(k==='check'){
-    let body=''; try{ body=familyCheckReport(c); }catch(_){ body=''; }
+    let body=''; try{ body=familyCheckReport(c); }catch(_){ globalThis.hatiQuiet?.('family:familyActRun (2)', _); body=''; }
     if(!body) return false;
     if(window.confirmDialog) confirmDialog({ title:i18t('fa_check_family'), message:body, multiline:true, confirmLabel:i18t('ct_close')||'Close', cancelLabel:'' });
     else if(window.toast) toast(body,'ok');
@@ -715,7 +715,7 @@ function familyDrawnRowsHtml(c){
     let what;
     if(x===parent) what=i18t('bs_fam_original');
     else { const rel=x.relation||'amendment'; seen[rel]=(seen[rel]||0)+1; what=(typeof bsT==='function'?bsT:i18t)('bs_fam_nth',{ word:R[rel]||R.amendment||'Amendment', n:seen[rel] }); }
-    let signed=''; try{ signed=(window.contractSignedLabel&&contractSignedLabel(x))||''; }catch(_){ signed=''; }
+    let signed=''; try{ signed=(window.contractSignedLabel&&contractSignedLabel(x))||''; }catch(_){ globalThis.hatiQuiet?.('family:familyDrawnRowsHtml', _); signed=''; }
     if(signed) signed=i18t('fa_signed_on',{ d:signed });
     return `<div class="fam-drow"><b class="hati-ref">${_famEsc(window.contractRef?contractRef(x):x.id)}</b><span class="fam-dw">${_famEsc([what,signed].filter(Boolean).join(' \u00b7 '))}</span><button type="button" class="ui-btn ui-btn-sm" data-fam-bring="${_famAttr(x.id)}">${_famEsc(i18t('pd_cg_bring'))}</button></div>`; }).join('')}</div>`;
 }
@@ -734,7 +734,7 @@ function renderFamilySection(c,opts){
      reading, `contractSignedLabel`, asked through window because this module
      runs on stages that do not carry core.js) and what it MOVES against the
      document above it. A parent row is not compared with itself. */
-  const signed=x=>{ try{ return (window.contractSignedLabel&&contractSignedLabel(x))||''; }catch(_){ return ''; } };
+  const signed=x=>{ try{ return (window.contractSignedLabel&&contractSignedLabel(x))||''; }catch(_){ globalThis.hatiQuiet?.('family:signed', _); return ''; } };
   const row=(x,note,against)=>`<button type="button" data-fam-open="${_famAttr(x.id)}" style="display:flex;width:100%;gap:var(--s-2);align-items:baseline;text-align:left;border:0;border-bottom:1px solid color-mix(in srgb,var(--color-text) 7%,transparent);background:none;padding:6px 0;cursor:pointer;font:inherit;font-size:var(--t-meta);color:inherit">
       <b class="hati-ref" style="font-size:var(--t-label);color:var(--accent-ink-700);flex:none">${_famEsc(window.contractRef?contractRef(x):x.id)}</b>
       <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_famEsc(x.name)}</span>
@@ -847,7 +847,7 @@ function renderFamilySection(c,opts){
      finding anywhere. confirmDialog is the product's own window; there is no
      second act to take, so it is shown with one way out. */
   document.getElementById('fam-check')?.addEventListener('click',()=>{
-    let body=''; try{ body=familyCheckReport(c); }catch(_){ body=''; }
+    let body=''; try{ body=familyCheckReport(c); }catch(_){ globalThis.hatiQuiet?.('family:renderFamilySection', _); body=''; }
     if(!body) return;
     if(window.confirmDialog) confirmDialog({
       title:i18t('fa_check_family'), message:body, multiline:true,
@@ -1057,7 +1057,7 @@ function amendmentSkeletonBody(parent, opts={}){
   /* START FROM TODAY'S DEAL: an agreement already amended is named as amended — "as amended by Amendment No. 1" — the
      words this paper's items quote are today's (amendParentClauses) */
   let prior=[]; try{ prior=(parent&&parent.id)?familyChildren(parent.id).filter(k=>k&&k.status!=='Declined'&&amendmentExecuted(k)&&SHAPE[k.relation||'amendment']==='change')
-    .sort((a,b)=>String(amendmentDate(a)).localeCompare(String(amendmentDate(b)))):[]; }catch(_){ prior=[]; }
+    .sort((a,b)=>String(amendmentDate(a)).localeCompare(String(amendmentDate(b)))):[]; }catch(_){ globalThis.hatiQuiet?.('family:amendmentSkeletonBody', _); prior=[]; }
   const priorWords=prior.map((k,i)=>`${RELATION_DOC_WORD[k.relation||'amendment']||'Amendment'} No. ${prior.filter((x,j)=>j<=i&&(x.relation||'amendment')===(k.relation||'amendment')).length}`);
   const amendedBy=priorWords.length?`, as amended by ${priorWords.length>1?priorWords.slice(0,-1).join(', ')+' and '+priorWords[priorWords.length-1]:priorWords[0]}`:'';
   return [
@@ -1081,7 +1081,7 @@ function amendPinpoint(signed, amended){
   if(typeof window.wordDiff!=='function') return null;
   const S=String(signed||'').replace(/\s+/g,' ').trim(), A=String(amended||'').replace(/\s+/g,' ').trim();
   if(!S||!A||S===A) return null;
-  let parts=[]; try{ parts=wordDiff(S,A)||[]; }catch(_){ return null; }
+  let parts=[]; try{ parts=wordDiff(S,A)||[]; }catch(_){ globalThis.hatiQuiet?.('family:amendPinpoint', _); return null; }
   const groups=[]; let g=null;
   parts.forEach((p,i)=>{
     /* a lone space between two changed words keeps them ONE change ("three (3)" → "four (4)") */
@@ -1476,7 +1476,7 @@ function _amendParentHtmlRaw(parent){
     }
     if(parent.redlineText) return String(parent.redlineText).split(/\n+/).filter(Boolean).map(l=>`<p>${_famEsc(l)}</p>`).join('');
     if(window.docBody) return String(docBody(parent,{ marks:false })||'');
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('family:_amendParentHtmlRaw', _);}
   return '';
 }
 /* SAY THE CHANGE (the new look's Amend, round 5): the dialog's own reader, asked from Jambo's box beside the two papers —
@@ -1490,7 +1490,7 @@ async function amendSayAsk(parent, text){
 function amendOriginalClauses(parent){
   const html=amendParentHtml(parent);
   if(!html||!window.clauseSegment) return [];
-  let cl=[]; try{ cl=clauseSegment(html)||[]; }catch(_){ cl=[]; }
+  let cl=[]; try{ cl=clauseSegment(html)||[]; }catch(_){ globalThis.hatiQuiet?.('family:amendOriginalClauses', _); cl=[]; }
   return cl.map(x=>({ id:x.clauseId||'', num:String(x.num||''), title:x.title||'',
     label:String(x.headingText||'').replace(/\s+/g,' ').trim(), text:String(x.text||'').replace(/\s+/g,' ').trim() }))
     .filter(x=>x.label||x.text);
@@ -1502,7 +1502,7 @@ function amendOriginalClauses(parent){
    is there. Nothing is written: the signed paper and every amendment stay as they were signed. */
 function amendParentClauses(parent){
   const orig=amendOriginalClauses(parent);
-  let items=[]; try{ items=asAmendedItems(parent); }catch(_){ items=[]; }
+  let items=[]; try{ items=asAmendedItems(parent); }catch(_){ globalThis.hatiQuiet?.('family:amendParentClauses', _); items=[]; }
   if(!items.length) return orig;
   const cls=orig.map(x=>({ ...x, amendedBy:[] }));
   const label=k=>{ const R=(typeof RELATION_DOC_WORD==='object'&&RELATION_DOC_WORD)||{}; const word=R[k.relation||'amendment']||'Amendment';
@@ -1521,10 +1521,10 @@ function amendParentClauses(parent){
 }
 /* the same reading as words, for Jambo (POST /api/ai/amend reads today's deal, not last year's) */
 function amendParentText(parent){
-  let items=[]; try{ items=asAmendedItems(parent); }catch(_){ items=[]; }
+  let items=[]; try{ items=asAmendedItems(parent); }catch(_){ globalThis.hatiQuiet?.('family:amendParentText (1)', _); items=[]; }
   if(items.length) return amendParentClauses(parent).map(x=>[x.label,x.text].filter(Boolean).join('\n')).join('\n\n');
   const html=amendParentHtml(parent);
-  try{ return window.richToText?richToText(html):html.replace(/<[^>]+>/g,' '); }catch(_){ return ''; }
+  try{ return window.richToText?richToText(html):html.replace(/<[^>]+>/g,' '); }catch(_){ globalThis.hatiQuiet?.('family:amendParentText (2)', _); return ''; }
 }
 
 async function unlinkContract(c, onDone){
@@ -1549,7 +1549,7 @@ function famStateOf(c){
   const refOf=x=>(window.contractRef?contractRef(x):x.id);
   if(c.parentId){ const p=(typeof getContract==='function')?getContract(c.parentId):null;
     return { kind:'child', go:String(c.parentId), ref:p?refOf(p):String(c.parentId) }; }
-  let rows=[]; try{ rows=(typeof window.bsFamRows==='function')?(bsFamRows(c)||[]):[]; }catch(_){ rows=[]; }
+  let rows=[]; try{ rows=(typeof window.bsFamRows==='function')?(bsFamRows(c)||[]):[]; }catch(_){ globalThis.hatiQuiet?.('family:famStateOf', _); rows=[]; }
   /* AN ARCHIVED SIGNED AMENDMENT STILL AMENDS (Deep Check R18 fresh eyes): archiving files a paper away, it does not
      unsign it — effectiveExpiry/effectiveTerm and the server's effExpiryReader all count it, so "Amended by" names it
      too; only an archived DRAFT is left out (it changes nothing and is being drafted by nobody). */
@@ -1569,10 +1569,10 @@ function famChangesLine(k, max){
     if(it.op==='delete') return `${at} ${i18t('fam_ch_deleted')}`;
     if(it.op==='insert') return `${i18t('fam_ch_new')} ${cut(it.amended)}`;
     /* each swap of words on its own (amendPinpoint, the paper's own sentence): "KES 85,000,000 → KES 92,000,000 · within 30 → within 45" */
-    let pin=null; try{ pin=amendPinpoint(it.signed, it.amended); }catch(_){ pin=null; }
+    let pin=null; try{ pin=amendPinpoint(it.signed, it.amended); }catch(_){ globalThis.hatiQuiet?.('family:famChangesLine (1)', _); pin=null; }
     if(pin&&pin.length) return `${at} ${pin.map(x=>`${short(x.was)} \u2192 ${short(x.now)}`).join(' \u00b7 ')}`;
     /* what the change does, read as words: the struck words → the new ones (wordDiff, the As amended view's own reading) */
-    let parts=[]; try{ parts=(typeof window.wordDiff==='function')?wordDiff(String(it.signed||''),String(it.amended||'')):[]; }catch(_){ parts=[]; }
+    let parts=[]; try{ parts=(typeof window.wordDiff==='function')?wordDiff(String(it.signed||''),String(it.amended||'')):[]; }catch(_){ globalThis.hatiQuiet?.('family:famChangesLine (2)', _); parts=[]; }
     const was=parts.filter(x=>x.t==='del').map(x=>x.text).join(' ').trim(), now=parts.filter(x=>x.t==='add').map(x=>x.text).join(' ').trim();
     if(was||now) return `${at} ${was?short(was):''}${was&&now?' \u2192 ':''}${now?short(now):''}`.replace(/\s+/g,' ').trim();
     return `${at} ${cut(it.clauseLabel||it.amended)}`; }).join(' · ')

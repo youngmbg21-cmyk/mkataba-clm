@@ -40,8 +40,8 @@ const WK_SNAP_KEY = 'hati.v1.weeklySnaps';
 const WK_MAX_ACTIONS = 3;          // slot 3 never grows
 const WK_HORIZON = 7;              // "before you read this again"
 
-const _wkLsGet = k => { try{ return (typeof lsGet==='function')?lsGet(k):JSON.parse(localStorage.getItem(k)); }catch(_){ return null; } };
-const _wkLsSet = (k,v) => { try{ if(typeof lsSet==='function') lsSet(k,v); else localStorage.setItem(k,JSON.stringify(v)); }catch(_){} };
+const _wkLsGet = k => { try{ return (typeof lsGet==='function')?lsGet(k):JSON.parse(localStorage.getItem(k)); }catch(_){ globalThis.hatiQuiet?.('views/weekly:_wkLsGet', _); return null; } };
+const _wkLsSet = (k,v) => { try{ if(typeof lsSet==='function') lsSet(k,v); else localStorage.setItem(k,JSON.stringify(v)); }catch(_){ globalThis.hatiQuiet?.('views/weekly:_wkLsSet', _);} };
 const _wkEsc = s => String(s==null?'':s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
 function wkTier(){ const v=_wkLsGet(WK_TIER_KEY); return WK_TIERS.indexOf(v)>=0 ? v : 'tower'; }
@@ -185,7 +185,7 @@ function buildWeeklyHtml(d){
   const money=d.money;
   const dateOf=iso=>{ const t=Date.parse(String(iso||'')+'T00:00:00');
     if(isNaN(t)) return String(iso||'');
-    try{ return new Date(t).toLocaleDateString(langLocale(),{day:'2-digit',month:'short'}); }catch(e){ return String(iso); } };
+    try{ return new Date(t).toLocaleDateString(langLocale(),{day:'2-digit',month:'short'}); }catch(e){ globalThis.hatiQuiet?.('views/weekly:dateOf', e); return String(iso); } };
 
   /* ---- 1 ---- */
   const s1=`<div class="slot"><h2>${T('wk_s1')}</h2><div class="lead">${
@@ -271,7 +271,7 @@ function buildWeeklyHtml(d){
       <div class="more">${i18t('wk_x_shape_note',{n:d.live.length})}</div></div>`;
   }
 
-  const when=(()=>{ try{ return new Date().toLocaleDateString(langLocale(),{day:'2-digit',month:'long',year:'numeric'}); }catch(e){ return ''; } })();
+  const when=(()=>{ try{ return new Date().toLocaleDateString(langLocale(),{day:'2-digit',month:'long',year:'numeric'}); }catch(e){ globalThis.hatiQuiet?.('views/weekly:buildWeeklyHtml', e); return ''; } })();
   const org=(typeof getOrg==='function'&&getOrg()&&getOrg().name)||'';
   return `<!doctype html><html lang="${(typeof langId==='function')?langId():'en'}"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -287,14 +287,14 @@ function buildWeeklyHtml(d){
 /* Opened the way the Health Report is: the tab first, synchronously, because a
    popup opened later is a popup the browser blocks. */
 function openWeeklyReview(){
-  try{ wkRecordSnapshot(); }catch(_){}
+  try{ wkRecordSnapshot(); }catch(_){ globalThis.hatiQuiet?.('views/weekly:openWeeklyReview (1)', _);}
   let w=null;
-  try{ w=window.open('','_blank'); }catch(_){ w=null; }
+  try{ w=window.open('','_blank'); }catch(_){ globalThis.hatiQuiet?.('views/weekly:openWeeklyReview (2)', _); w=null; }
   if(!w){ if(typeof toast==='function') toast(i18t('hr_popup_blocked'),'err'); return false; }
   let html='';
   try{ html=buildWeeklyHtml(weeklyData()); }
-  catch(e){ html=`<!doctype html><body style="font:15px Inter,-apple-system,Arial;padding:40px;color:#374151">${_wkEsc(i18t('wk_failed'))}</body>`; }
-  try{ w.document.open(); w.document.write(html); w.document.close(); }catch(_){}
+  catch(e){ globalThis.hatiQuiet?.('views/weekly:openWeeklyReview (3)', e); html=`<!doctype html><body style="font:15px Inter,-apple-system,Arial;padding:40px;color:#374151">${_wkEsc(i18t('wk_failed'))}</body>`; }
+  try{ w.document.open(); w.document.write(html); w.document.close(); }catch(_){ globalThis.hatiQuiet?.('views/weekly:openWeeklyReview (4)', _);}
   return true;
 }
 

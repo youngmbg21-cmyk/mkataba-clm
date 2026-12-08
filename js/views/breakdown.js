@@ -16,12 +16,12 @@
    ============================================================ */
 const _bd = { busy: false, err: '', runFor: null, tried: {} };
 const _bdE = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-function bdHash(c){ try { return (typeof triageWordingHash === 'function') ? String(triageWordingHash(c) || '') : ''; } catch (_){ return ''; } }
+function bdHash(c){ try { return (typeof triageWordingHash === 'function') ? String(triageWordingHash(c) || '') : ''; } catch (_){ globalThis.hatiQuiet?.('views/breakdown:bdHash', _); return ''; } }
 /* THE READING FOLLOWS THE READER (owner, 15 Oct 2026: "Make the deep dive
    answer in the reader's language"): Jambo writes it in the reader's language
    (the server's readLangOf), and the reading keeps that language — one made
    before carries none and was written in English */
-function bdLang(){ try { return (typeof langId === 'function' && langId()) || 'en'; } catch (_){ return 'en'; } }
+function bdLang(){ try { return (typeof langId === 'function' && langId()) || 'en'; } catch (_){ globalThis.hatiQuiet?.('views/breakdown:bdLang', _); return 'en'; } }
 /* the kept reading, only while it is the reading of THESE words, in THIS reader's language */
 function bdOf(c){
   const b = c && c.breakdown;
@@ -67,7 +67,7 @@ async function bdRun(c){
     /* OUR SIDE goes with the read, as the record says it (ourSideOf); the read keeps the side it was read as */
     const role = (typeof window.ourSideOf === 'function') ? window.ourSideOf(live) : null;
     /* THE READ IS STAMPED ON THE VERSION SAVED (the read gate, owner 2 Dec 2026): what is typed goes first, then the read names its contract */
-    if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){ /* the read still runs */ }
+    if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:bdRun', _); /* the read still runs */ }
     const r = await api('ai/breakdown', 'POST', Object.assign({ text, contractId: live.id }, plan.length ? { plan } : {}, role ? { role } : {}), { quiet: true });
     if (!r || !Array.isArray(r.regions) || !r.regions.length) throw new Error((r && r.error) || i18t('bd_failed'));
     live.breakdown = { ok: true, hash: bdHash(live), lang: r.lang || 'en', at: (typeof nowISO === 'function') ? nowISO() : new Date().toISOString(),
@@ -265,7 +265,7 @@ function stkQuoteAt(p, ctx){
    is gone from the one reading (stkReview), so the list and the number on the tab agree. No box found = it stays. */
 function stkBlanksOf(c, p){
   if (!c || !p || !p.blank || typeof contractBlanks !== 'function') return [];
-  let bl = []; try { bl = contractBlanks(c) || []; } catch (_){ bl = []; }
+  let bl = []; try { bl = contractBlanks(c) || []; } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkBlanksOf', _); bl = []; }
   const n = (String(p.clause || '').trim().match(/^[0-9]+(?:\.[0-9]+)*/) || [''])[0];
   const words = String(p.title || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 3);
   return bl.filter(x => {
@@ -284,7 +284,7 @@ function stkFillGo(c, p){
      else the record still owes (the Dossier's card opens that) */
   /* …and signed wording takes no answer (Deep Check R26-2) */
   try { const w = window.pd2FillHeldWhy && window.pd2FillHeldSay ? window.pd2FillHeldWhy(c) : '';
-    if (w === 'theirs' || w === 'signed') return window.pd2FillHeldSay(c, w); } catch (_){}
+    if (w === 'theirs' || w === 'signed') return window.pd2FillHeldSay(c, w); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkFillGo', _);}
   const open = stkBlanksOf(c, p).find(x => !String(x.value || '').trim());
   if (typeof pdFillGo === 'function') return pdFillGo(c.id, open ? open.key : '');
   if (typeof pdFillOpen === 'function') pdFillOpen(c.id, { key: open ? open.key : '' });
@@ -296,12 +296,12 @@ function stkReview(c, b, ctx){
   /* B-12 (29 Nov 2026): A FINDING OUR REDLINE MET IS ANSWERED HERE TOO — the papers' one check (pd2PointRedlineOf) asked
      of every open point, so the tab's number, its list, What was found and Next step agree with the paper's "Resolved by
      your redline"; the papers' own reading keeps it open (keepMet) to draw that green line beside it */
-  let metOf = null; try { metOf = (!ctx.keepMet && c && typeof window.pd2PointRedlineOf === 'function') ? window.pd2PointRedlineOf(c) : null; } catch (_){ metOf = null; }
+  let metOf = null; try { metOf = (!ctx.keepMet && c && typeof window.pd2PointRedlineOf === 'function') ? window.pd2PointRedlineOf(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkReview (1)', _); metOf = null; }
   const pts = stkMerge(stkAll(c, b, ctx), ctx).map(p => {
     p.key = stkPointKey(p, ctx.nums);
     p.done = seen[p.key] || null;
     if (!p.done && metOf && !p.blank){ const x = p.at >= 0 && ctx.rows ? ctx.rows[p.at] : null;
-      let ch = null; try { ch = metOf(p, x && x.el); } catch (_){ ch = null; } if (ch) p.done = { met: true, redline: String(ch.id || ''), agreed: ch.status === 'accepted' }; }
+      let ch = null; try { ch = metOf(p, x && x.el); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkReview (2)', _); ch = null; } if (ch) p.done = { met: true, redline: String(ch.id || ''), agreed: ch.status === 'accepted' }; }
     p.afterAt = p.missing && p.after ? stkRowFor({ clause: p.after }, ctx.nums || []) : -1;
     p._place = p.at >= 0 ? p.at : p.afterAt >= 0 ? p.afterAt + 0.5 : 1e9;
     p._qat = stkQuoteAt(p, ctx);
@@ -343,7 +343,7 @@ function stkShown(c, b){ return stkReview(c, b).filter(p => stkKeep(p, _stk.f));
    group with no per-point control, so nothing is pressed */
 function stkMarkJamboReviewed(c, i){
   const p = (stkLivePoints(c) || []).find(q => q && q.by === 'jambo' && Number(q._i) === Number(i));
-  if (p && !p.done) stkMarkReviewed(c, p); }
+  if (p && !p.done) Promise.resolve(stkMarkReviewed(c, p)).catch(err => globalThis.hatiQuiet?.('views/breakdown:stkMarkJamboReviewed', err)); }
 /* A CHOICE THAT GIVES NOTHING IS NOT LISTED (the owner's rule): each box offers
    only what this contract's points hold */
 function stkFiltersHtml(b, all){
@@ -590,7 +590,7 @@ function stkDecorate(c, card, rows){
   if (!head && top){ head = document.createElement('div'); head.className = 'stk-head-slot'; top.after(head); }
   if (head){ head.innerHTML = stkHeadHtml(c, b, all);
     /* the filters wear HaTi's own select face (the one dresser) */
-    if (typeof selectFaceDress === 'function') try { selectFaceDress(head); } catch (_){} }
+    if (typeof selectFaceDress === 'function') try { selectFaceDress(head); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkDecorate (1)', _);} }
   card.querySelectorAll('.stk-line, .stk-miss, .stk-rsq, .stk-nomatch').forEach(el => el.remove());
   card.querySelectorAll('.stk-hide').forEach(el => el.classList.remove('stk-hide'));
   card.querySelectorAll('.stk-b-need, .stk-b-look, .stk-b-note, .stk-b-none, .stk-b-ok').forEach(el => el.classList.remove('stk-b-need', 'stk-b-look', 'stk-b-note', 'stk-b-none', 'stk-b-ok'));
@@ -690,7 +690,7 @@ function stkDecorate(c, card, rows){
     const back = _stk.backRow && _stk.backRow.id === String(c.id) ? _stk.backRow.row : -1;
     if (back >= 0 && list.querySelector(`.doc-th-row[data-th-row="${back}"]`) && typeof window.docThreadGoTo === 'function'){
       _stk.backRow = null; _stk.firstOpen = String(c.id);
-      setTimeout(() => { try { window.docThreadGoTo(c, back); } catch (_){} }, 0);
+      setTimeout(() => { try { window.docThreadGoTo(c, back); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkDecorate (2)', _);} }, 0);
     }
     if (b && _stk.firstOpen !== String(c.id)){
       _stk.firstOpen = String(c.id);
@@ -700,15 +700,15 @@ function stkDecorate(c, card, rows){
          not moved"): the clause opens through the list's own glide (docThreadGoTo), so the open row is the clause
          at the paper's line */
       if (at >= 0 && !need.classList.contains('is-open') && typeof window.docThreadGoTo === 'function')
-        setTimeout(() => { try { window.docThreadGoTo(c, at); } catch (_){} setTimeout(() => { try { if (typeof window.pd2ClauseTint === 'function') window.pd2ClauseTint(); } catch (_){} }, 350); }, 0);
+        setTimeout(() => { try { window.docThreadGoTo(c, at); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkDecorate (3)', _);} setTimeout(() => { try { if (typeof window.pd2ClauseTint === 'function') window.pd2ClauseTint(); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkDecorate (4)', _);} }, 350); }, 0);
     }
     /* the paper's tint follows whichever clause is open, after the list is drawn */
-    if (typeof window.pd2ClauseTint === 'function') setTimeout(() => { try { window.pd2ClauseTint(); } catch (_){} }, 30);
+    if (typeof window.pd2ClauseTint === 'function') setTimeout(() => { try { window.pd2ClauseTint(); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkDecorate (5)', _);} }, 30);
   }
   /* THE PREAMBLE AND ITS BLANKS, FIRST (the new look, as drawn): the paper's own blanks still open before the first clause,
      read off the paper (free), with the one door that fills them on the paper; a blank is filled, never redlined */
   if (stkNewLookOn() && list && typeof window.pd2FillBlanks === 'function'){
-    let bl = []; try { bl = window.pd2FillBlanks(c).filter(x => x && x.kind !== 'tplform' && !String(x.value || '').trim() && (!x.section || x.section === c.name)); } catch (_){ bl = []; }
+    let bl = []; try { bl = window.pd2FillBlanks(c).filter(x => x && x.kind !== 'tplform' && !String(x.value || '').trim() && (!x.section || x.section === c.name)); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkDecorate (6)', _); bl = []; }
     /* Mark reviewed: the existing review record (POST …/points/:key/review), one key for the preamble's blanks; a reviewed
        blank is still a blank — signing still waits on it being filled */
     const rv = (c.pointReviews || {})[STK_PRE_KEY], why = stkReviewWhy(), busy = !!_stk.marking[STK_PRE_KEY];
@@ -720,7 +720,7 @@ function stkDecorate(c, card, rows){
   if (stkNewLookOn()) stkAllPaint(c, card);
   stkDivePaint(c, card);
   /* the tab's number is this reading's "need you" (pdTabCount → stkNeedCount) */
-  if (typeof pdTabCountPaint === 'function') try { pdTabCountPaint('doc', c); } catch (_){}
+  if (typeof pdTabCountPaint === 'function') try { pdTabCountPaint('doc', c); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkDecorate (7)', _);}
 }
 /* THE SPINE ALWAYS ENDS ON A DOT (owner, 28 Oct 2026: "I want the spine to always end with a ball"): the
    thread marks its first and last bead over its OWN filter (docThreadStates), so a tab that hides rows
@@ -839,7 +839,7 @@ function stkRedlineWhy(c){
   if (!c) return '';
   if (typeof canEdit === 'function' && !canEdit()) return i18t('stk_redline_viewer');
   try { if (typeof deskMayRedline === 'function' && !deskMayRedline(c))
-    return (typeof deskBlockMessage === 'function' && deskBlockMessage(c)) || i18t('dk_reading', { who: ((typeof deskLead === 'function' && deskLead(c)) || {}).name || '' }); } catch (_){}
+    return (typeof deskBlockMessage === 'function' && deskBlockMessage(c)) || i18t('dk_reading', { who: ((typeof deskLead === 'function' && deskLead(c)) || {}).name || '' }); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkRedlineWhy', _);}
   if (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) return i18t('ce_wording_frozen');
   return '';
 }
@@ -917,7 +917,7 @@ function stkShow(c, p, i){
   if (row && typeof docThreadGoTo === 'function') docThreadGoTo(typeof docThreadCur === 'function' ? docThreadCur(c) : c, Number(row.getAttribute('data-th-row')));
 }
 function stkRepaint(c){
-  if (typeof docThreadPaint === 'function') try { docThreadPaint(c); } catch (_){}
+  if (typeof docThreadPaint === 'function') try { docThreadPaint(c); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkRepaint', _);}
 }
 async function stkRun(c, o){
   if (!c || _bd.busy) return;
@@ -927,12 +927,12 @@ async function stkRun(c, o){
   const p = bdRun(c);
   /* the read on the paper runs with it, quick (owner, 12 Nov 2026) */
   /* not from the one read (readOnce): the notes wait for the whole read, then the reading line plays once */
-  if (!(o && o.quiet)) try { if (typeof window.pd2WalkWithRead === 'function') window.pd2WalkWithRead(c.id); } catch (_){}
+  if (!(o && o.quiet)) try { if (typeof window.pd2WalkWithRead === 'function') window.pd2WalkWithRead(c.id); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkRun (1)', _);}
   stkRepaint(c);
   await p;
   stkRepaint((typeof getContract === 'function' && getContract(c.id)) || c);
   /* THE READING LINE (Round C): once per read, when it lands with something to show */
-  if (!_bd.err && typeof window.pd2ReadLinePlay === 'function') setTimeout(() => { try { window.pd2ReadLinePlay(); } catch (_){} }, 260);
+  if (!_bd.err && typeof window.pd2ReadLinePlay === 'function') setTimeout(() => { try { window.pd2ReadLinePlay(); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkRun (2)', _);} }, 260);
 }
 /* ════ THE ONE READ (owner's yes to the drawing "Read once", 27 Nov 2026: "I do not want jambo to read a contract twice") ════
    A contract arrives unread (contractArrived reads nothing) and opens on its Plan tab. A person's press — Read with this
@@ -971,7 +971,7 @@ async function readOnce(c, o){
   if (again && typeof window.pd2Sealed === 'function' && window.pd2Sealed(c)){ if (typeof toast === 'function') toast(i18t('ro_signed_no_again'), 'warn'); return null; }
   const id = String(c.id); if (_ro.has(id)) return _ro.get(id);
   const run = (async () => {
-    try { if (c._light && !c._loaded && typeof ensureFull === 'function') await ensureFull(c); } catch (_){}
+    try { if (c._light && !c._loaded && typeof ensureFull === 'function') await ensureFull(c); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:readOnce (1)', _);}
     const live = (typeof getContract === 'function' && getContract(id)) || c;
     const first = !(live.triage && live.triage.at);
     /* IN ORDER, NEVER SIDE BY SIDE: the arrival reading may fill blanks into the wording (its 'fill' step), and a clause
@@ -979,14 +979,14 @@ async function readOnce(c, o){
     readOnceRepaint(id);
     const tick = setInterval(() => readOnceRepaint(id), 900);
     try {
-      if (typeof window.triageAndPaint === 'function') await Promise.resolve(window.triageAndPaint(live, first ? { asked: true, arrival: true } : again ? { asked: true, again: true, fresh: true } : { asked: true })).catch(() => null);
+      if (typeof window.triageAndPaint === 'function') await Promise.resolve(window.triageAndPaint(live, first ? { asked: true, arrival: true } : again ? { asked: true, again: true, fresh: true } : { asked: true })).catch((err) => { globalThis.hatiQuiet?.('views/breakdown:readOnce (2)', err); return null; });
       const now = (typeof getContract === 'function' && getContract(id)) || live;
       const parts = [];
-      if (typeof window.askColFactsArrive === 'function') parts.push(Promise.resolve().then(() => window.askColFactsArrive(now)).catch(() => null));
+      if (typeof window.askColFactsArrive === 'function') parts.push(Promise.resolve().then(() => window.askColFactsArrive(now)).catch((err) => { globalThis.hatiQuiet?.('views/breakdown:readOnce (3)', err); return null; }));
       /* the clause read only where it is owed: never read for this wording, or the plan changed since it was read */
       const kept = stkOf(now), items = (now.readPlan && Array.isArray(now.readPlan.items)) ? now.readPlan.items : [];
       const planMoved = items.length && !(kept && Array.isArray(kept.plan) && kept.plan.join('\u0001') === items.join('\u0001'));
-      if (!kept || planMoved || again) parts.push(stkRun(now, { quiet: true }).catch(() => null));
+      if (!kept || planMoved || again) parts.push(stkRun(now, { quiet: true }).catch((err) => { globalThis.hatiQuiet?.('views/breakdown:readOnce (4)', err); return null; }));
       await Promise.all(parts);
     } finally { clearInterval(tick); _ro.delete(id); }
     readOnceRepaint(id, true);
@@ -997,7 +997,7 @@ async function readOnce(c, o){
   return run;
 }
 function readOnceRepaint(id, done){
-  try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(id, !!done); } catch (_){}
+  try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(id, !!done); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:readOnceRepaint', _);}
 }
 function stkDiveOpen(c, i){
   const b = stkOf(c), shown = stkShown(c, b); if (!b || !shown[i]) return;
@@ -1007,7 +1007,7 @@ function stkDiveOpen(c, i){
   stkDivePaint(c);
   const dv = document.querySelector('#pd-thread .stk-dv-scroll'); if (dv) dv.scrollTop = 0;
   stkShow(c, shown[i], i);
-  if (stkDiveOwed(shown[i])) stkDiveFetch(c, shown[i]);
+  if (stkDiveOwed(shown[i])) Promise.resolve(stkDiveFetch(c, shown[i])).catch(err => globalThis.hatiQuiet?.('views/breakdown:stkDiveOpen', err));
 }
 function stkDiveClose(c){
   _stk.dive = -1; stkDivePaint(c);
@@ -1019,16 +1019,16 @@ if (typeof document !== 'undefined' && !document._stkWired){
     const c = stkContract(); if (!c) return;
     if (t.closest('[data-stk-run]')){ readOnce(c); return; }
     if (t.closest('[data-stk-more]')){ e.preventDefault(); _stk.more = !stkMoreOpen(); if (!_stk.more){ _stk.f.reg = ''; _stk.f.by = ''; } stkRepaint(c);
-      const again = document.querySelector('#pd-thread [data-stk-more]'); if (again) try { again.focus({ preventScroll: true }); } catch (_){}
+      const again = document.querySelector('#pd-thread [data-stk-more]'); if (again) try { again.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:load (1)', _);}
       return; }
     /* MARQUEE'S TABS: one choice of clauses for the sitting; the list repaints, the tab keeps the hand */
     const tb = t.closest('[data-stk-tab]');
     if (tb){ e.preventDefault(); _stk.f.sev = tb.getAttribute('data-stk-tab') || ''; _stk.dive = -1; stkRepaint(c);
-      const again = document.querySelector(`#pd-thread [data-stk-tab="${CSS.escape(_stk.f.sev)}"]`); if (again) try { again.focus({ preventScroll: true }); } catch (_){}
+      const again = document.querySelector(`#pd-thread [data-stk-tab="${CSS.escape(_stk.f.sev)}"]`); if (again) try { again.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:load (2)', _);}
       return; }
     const da = t.closest('[data-stk-dive-again]');
     if (da){ const b0 = stkOf(c), p = b0 ? stkShown(c, b0)[Number(da.getAttribute('data-stk-dive-again'))] : null;
-      if (p){ delete _stk.diveErr[stkDiveKey(c, p)]; stkDivePaint(c); stkDiveFetch(c, p); } return; }
+      if (p){ delete _stk.diveErr[stkDiveKey(c, p)]; stkDivePaint(c); Promise.resolve(stkDiveFetch(c, p)).catch(err => globalThis.hatiQuiet?.('views/breakdown:load (3)', err)); } return; }
     /* ---- WHAT THE CONTRACT DOES NOT SAY FOLDS LIKE EVERYTHING ELSE (21 Oct
        2026) ---- Its own head is the control: pressed it shuts the group,
        pressed again it opens it, and the choice is kept for this sitting so a
@@ -1056,7 +1056,7 @@ if (typeof document !== 'undefined' && !document._stkWired){
     const rv = t.closest('[data-stk-review], [data-stk-unreview]');
     if (rv){ if (rv.disabled) return; const b0 = stkOf(c), undo = rv.hasAttribute('data-stk-unreview');
       const p = b0 ? stkShown(c, b0)[Number(rv.getAttribute(undo ? 'data-stk-unreview' : 'data-stk-review'))] : null;
-      if (p) stkMarkReviewed(c, p, undo); return; }
+      if (p) Promise.resolve(stkMarkReviewed(c, p, undo)).catch(err => globalThis.hatiQuiet?.('views/breakdown:load (4)', err)); return; }
     const fl = t.closest('[data-stk-fill]');
     if (fl){ e.stopPropagation(); if (fl.disabled) return; const b0 = stkOf(c), p = b0 ? stkShown(c, b0)[Number(fl.getAttribute('data-stk-fill'))] : null; if (p) stkFillGo(c, p); return; }
     const dv = t.closest('[data-stk-dive]');
@@ -1156,10 +1156,10 @@ async function stkAllRun(c){
   for (const i of left){
     if (_stkAll.stop || _stkAll.id !== String(c.id)) break;
     const live = (typeof getContract === 'function' && getContract(c.id)) || c;
-    try { await window.docReadRun(live, { only: [i], out: { asked: false, why: '' } }); } catch (_){}
+    try { await window.docReadRun(live, { only: [i], out: { asked: false, why: '' } }); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkAllRun (1)', _);}
     _stkAll.done++;
     const cur = (typeof getContract === 'function' && getContract(c.id)) || live;
-    try { if (typeof window.docThreadPaint === 'function') window.docThreadPaint(cur); } catch (_){}
+    try { if (typeof window.docThreadPaint === 'function') window.docThreadPaint(cur); } catch (_){ globalThis.hatiQuiet?.('views/breakdown:stkAllRun (2)', _);}
     const cd = document.querySelector('#pd-thread'); if (cd) stkAllPaint(cur, cd);
   }
   _stkAll.run = false;
@@ -1167,9 +1167,9 @@ async function stkAllRun(c){
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('click', e => {
   const t = e.target && e.target.closest ? e.target : null; if (!t) return;
-  if (t.closest('[data-stk-all-go]')){ e.preventDefault(); const c = stkContract(); if (c) stkAllRun(c); return; }
+  if (t.closest('[data-stk-all-go]')){ e.preventDefault(); const c = stkContract(); if (c) Promise.resolve(stkAllRun(c)).catch(err => globalThis.hatiQuiet?.('views/breakdown:load (5)', err)); return; }
   if (t.closest('[data-stk-all-stop]')){ e.preventDefault(); _stkAll.stop = true; return; }
   const pr = t.closest('[data-stk-pre-review]');
-  if (pr){ e.preventDefault(); if (pr.disabled) return; const c = stkContract(); if (c) stkMarkReviewed(c, { key: STK_PRE_KEY, title: i18t('stk_pre_title') }, pr.getAttribute('data-stk-pre-review') === 'undo'); return; }
+  if (pr){ e.preventDefault(); if (pr.disabled) return; const c = stkContract(); if (c) Promise.resolve(stkMarkReviewed(c, { key: STK_PRE_KEY, title: i18t('stk_pre_title') }, pr.getAttribute('data-stk-pre-review') === 'undo')).catch(err => globalThis.hatiQuiet?.('views/breakdown:load (6)', err)); return; }
 });
 Object.assign(window, { stkAllRun, stkAllPaint, STK_PRE_KEY, stkMarkJamboReviewed });

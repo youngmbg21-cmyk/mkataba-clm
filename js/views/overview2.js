@@ -24,7 +24,7 @@ const _ov2Dd = (a, b) => Math.round((b - a) / OV2_DAY);
 function _ov2Today(){ return _ov2D(typeof todayISO === 'function' ? todayISO() : new Date().toISOString()); }
 /* a day as the reader says it: "05 Nov 2026", in their language */
 function _ov2Money(c, v){
-  try { if (typeof fmtMoneyShortIn === 'function') return fmtMoneyShortIn(v, (typeof contractCurrency === 'function') ? contractCurrency(c) : ''); } catch (_){}
+  try { if (typeof fmtMoneyShortIn === 'function') return fmtMoneyShortIn(v, (typeof contractCurrency === 'function') ? contractCurrency(c) : ''); } catch (_){ globalThis.hatiQuiet?.('views/overview2:_ov2Money', _);}
   return ((typeof contractCurrency === 'function') ? contractCurrency(c) + ' ' : '') + Math.round(v).toLocaleString();
 }
 
@@ -45,7 +45,7 @@ async function runDatedWindows(c, opts){
     const M = ov2Model(c, { noWindows: true });
     const r = await api('ai/windows', 'POST', { text, start: M.start ? _ov2Iso(M.start) : '', end: M.end ? _ov2Iso(M.end) : '' }, { quiet: true });
     c.datedWindows = { hash, ok: true, at: (typeof nowISO === 'function') ? nowISO() : new Date().toISOString(), windows: (r && r.windows) || [], dropped: (r && r.dropped) || 0 };
-  } catch (e){
+  } catch (e){ globalThis.hatiQuiet?.('views/overview2:runDatedWindows', e);
     c.datedWindows = { hash: c.datedWindows && c.datedWindows.hash, ok: false, why: 'failed' };
   }
   return c.datedWindows;
@@ -79,7 +79,7 @@ function ov2Model(c, opts){
   const signed = _ov2D((typeof contractSignedAt === 'function') ? contractSignedAt(c) : c.signedAt);
   const start = _ov2D((c.fields && c.fields.effDate) || (c.metadata && c.metadata.effectiveDate)) || signed;
   const end = _ov2D((typeof effectiveExpiry === 'function') ? effectiveExpiry(c) : c.expiry);
-  let rw = null; try { rw = (typeof renewalWindow === 'function') ? renewalWindow(c) : null; } catch (_){ rw = null; }
+  let rw = null; try { rw = (typeof renewalWindow === 'function') ? renewalWindow(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/overview2:ov2Model', _); rw = null; }
   const auto = ((c.metadata || {}).renewalType) === 'auto-renew';
   const notice = (typeof renewalNoticeOf === 'function') ? renewalNoticeOf(c) : (Number((c.metadata || {}).noticePeriodDays) || 0);   /* as amended (R18-4) */
   const noticeBy = end && notice ? _ov2Add(end, -notice) : (rw && _ov2D(rw.decideBy)) || null;

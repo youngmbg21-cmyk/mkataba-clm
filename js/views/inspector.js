@@ -148,19 +148,19 @@ function insFacts(c){
       v: !mon ? i18t('reg_non_monetary_word')
         : ((c.value && typeof fmtMoneyShortOf === 'function') ? fmtMoneyShortOf(c) : '') });
   }
-  let owner = ''; try { owner = (typeof contractOwnerName === 'function' && contractOwnerName(c)) || ''; } catch (_) { owner = ''; }
+  let owner = ''; try { owner = (typeof contractOwnerName === 'function' && contractOwnerName(c)) || ''; } catch (_) { globalThis.hatiQuiet?.('views/inspector:insFacts (1)', _); owner = ''; }
   out.push({ k: 'owner', label: i18t('ins_f_owner'), v: owner });
-  let stream = ''; try { stream = (typeof regStreamName === 'function') ? regStreamName(c) : ''; } catch (_) { stream = ''; }
+  let stream = ''; try { stream = (typeof regStreamName === 'function') ? regStreamName(c) : ''; } catch (_) { globalThis.hatiQuiet?.('views/inspector:insFacts (2)', _); stream = ''; }
   out.push({ k: 'stream', label: i18t('ins_f_stream'), v: stream });
-  let kind = ''; try { kind = (typeof cKind === 'function') ? cKind(c) : ''; } catch (_) { kind = ''; }
+  let kind = ''; try { kind = (typeof cKind === 'function') ? cKind(c) : ''; } catch (_) { globalThis.hatiQuiet?.('views/inspector:insFacts (3)', _); kind = ''; }
   out.push({ k: 'type', label: i18t('ins_f_type'), v: kind });
-  let signed = ''; try { signed = (typeof regSignedOn === 'function') ? (regSignedOn(c) || '') : ''; } catch (_) { signed = ''; }
+  let signed = ''; try { signed = (typeof regSignedOn === 'function') ? (regSignedOn(c) || '') : ''; } catch (_) { globalThis.hatiQuiet?.('views/inspector:insFacts (4)', _); signed = ''; }
   out.push({ k: 'signed', label: i18t('ins_f_signed'), v: signed ? _insDay(signed) : '' });
-  let eff = ''; try { eff = (typeof effectiveExpiry === 'function') ? (effectiveExpiry(c) || '') : (c.expiry || ''); } catch (_) { eff = ''; }
+  let eff = ''; try { eff = (typeof effectiveExpiry === 'function') ? (effectiveExpiry(c) || '') : (c.expiry || ''); } catch (_) { globalThis.hatiQuiet?.('views/inspector:insFacts (5)', _); eff = ''; }
   /* The register's own Ends reading (regEndsSay), so the panel and the
      column say a term's end in the same words. */
   let ends = null;
-  if (eff){ try { ends = (typeof regEndsSay === 'function') ? regEndsSay(eff) : { day: _insDay(eff), sub: '', tone: '' }; } catch (_) { ends = null; } }
+  if (eff){ try { ends = (typeof regEndsSay === 'function') ? regEndsSay(eff) : { day: _insDay(eff), sub: '', tone: '' }; } catch (_) { globalThis.hatiQuiet?.('views/inspector:insFacts (6)', _); ends = null; } }
   out.push({ k: 'ends', label: i18t('ins_f_ends'), v: ends ? ends.day : '',
     sub: ends ? (ends.sub || ends.far || '') : '', tone: ends ? ends.tone : '' });
   return out;
@@ -173,7 +173,7 @@ function insFacts(c){
 function insMove(c){
   if (!(c && c.negotiation && Array.isArray(c.changes))) return null;
   let m = null;
-  try { m = (typeof negoMoveSay === 'function') ? negoMoveSay(c) : null; } catch (_) { m = null; }
+  try { m = (typeof negoMoveSay === 'function') ? negoMoveSay(c) : null; } catch (_) { globalThis.hatiQuiet?.('views/inspector:insMove', _); m = null; }
   if (!m) return null;
   if (m.k === 'you'){
     const word = m.why === 'unsent' ? i18t('ins_yours_unsent')
@@ -206,13 +206,13 @@ function insTable(c){
   const pend = c.changes.filter(x => x && x.status === 'pending' && !x.withdrawn);
   if (!pend.length) return null;
   let unsent = new Set();
-  try { unsent = new Set(((typeof negoUnsentAsks === 'function') ? negoUnsentAsks(c) : []).map(x => x && x.id)); } catch (_) { unsent = new Set(); }
+  try { unsent = new Set(((typeof negoUnsentAsks === 'function') ? negoUnsentAsks(c) : []).map(x => x && x.id)); } catch (_) { globalThis.hatiQuiet?.('views/inspector:insTable (1)', _); unsent = new Set(); }
   const theirs = pend.filter(x => x.authorSide === 'counterparty')
     .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
   const ourUnsent = pend.filter(x => x.authorSide !== 'counterparty' && unsent.has(x.id));
   const ourSent = pend.filter(x => x.authorSide !== 'counterparty' && !unsent.has(x.id));
   let std = 0;
-  try { std = (typeof deskCfg === 'function') ? Number(deskCfg().staleDays || 0) : 0; } catch (_) { std = 0; }
+  try { std = (typeof deskCfg === 'function') ? Number(deskCfg().staleDays || 0) : 0; } catch (_) { globalThis.hatiQuiet?.('views/inspector:insTable (2)', _); std = 0; }
   const nowIso = new Date().toISOString();
   const name = ch => {
     const raw = ch.clauseLabel || ch.headingText || ch.clauseId || '';
@@ -224,7 +224,7 @@ function insTable(c){
       const d = _insDaysSince(ch.createdAt);
       let over = false;
       if (std > 0 && ch.createdAt && typeof deskWorkingDaysBetween === 'function'){
-        try { over = deskWorkingDaysBetween(ch.createdAt, nowIso) >= std; } catch (_) { over = false; }
+        try { over = deskWorkingDaysBetween(ch.createdAt, nowIso) >= std; } catch (_) { globalThis.hatiQuiet?.('views/inspector:insTable (3)', _); over = false; }
       }
       return { id: ch.id, clause: name(ch), summary: ch.summary || '', who: 'theirs', days: d, over, std };
     }),
@@ -239,7 +239,7 @@ function insTable(c){
 /* ---- WHAT COPILOT READ: the Overview's own rows, never a second tally ---- */
 function insReads(c){
   try { return ((typeof ktReadingsRows === 'function') ? ktReadingsRows(c) : []) || []; }
-  catch (_) { return []; }
+  catch (_) { globalThis.hatiQuiet?.('views/inspector:insReads', _); return []; }
 }
 
 /* ---- LATEST: the newest lines of the trail, read RAW ----
@@ -259,7 +259,7 @@ function insLatest(c){
 }
 function _insWhen(at){
   if (!at) return '';
-  try { if (typeof histWhen === 'function'){ const w = histWhen(at); return w && w.day ? w.day : ''; } } catch (_) {}
+  try { if (typeof histWhen === 'function'){ const w = histWhen(at); return w && w.day ? w.day : ''; } } catch (_) { globalThis.hatiQuiet?.('views/inspector:_insWhen', _);}
   return _insDay(at);
 }
 
@@ -316,7 +316,7 @@ function jlReadSaid(c, r){
     return n ? i18tn('ov_r_departures', n, { n }) : '';
   }
   if (r.k === 'scan'){
-    let open = 0; try { open = ((typeof openFindings === 'function' ? openFindings(c) : []) || []).length; } catch (_){ open = 0; }
+    let open = 0; try { open = ((typeof openFindings === 'function' ? openFindings(c) : []) || []).length; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlReadSaid', _); open = 0; }
     return open ? i18tn('jl_read_risks', open, { n: open }) : '';
   }
   if (r.k === 'oblig'){
@@ -385,9 +385,9 @@ function insLatestHtml(c, st){
    the press its own item, not the contract. */
 function insNegoDoorState(c){
   let may = { ok: true };
-  try { if (typeof negoMayStart === 'function') may = negoMayStart(c) || { ok: true }; } catch (_){ may = { ok: true }; }
+  try { if (typeof negoMayStart === 'function') may = negoMayStart(c) || { ok: true }; } catch (_){ globalThis.hatiQuiet?.('views/inspector:insNegoDoorState (1)', _); may = { ok: true }; }
   if (!may.ok){
-    let why = ''; try { why = (typeof negoMayStartLine === 'function') ? negoMayStartLine(c) : ''; } catch (_){ why = ''; }
+    let why = ''; try { why = (typeof negoMayStartLine === 'function') ? negoMayStartLine(c) : ''; } catch (_){ globalThis.hatiQuiet?.('views/inspector:insNegoDoorState (2)', _); why = ''; }
     return { ok: false, why: why || i18t('ins_door_nego_none') };
   }
   /* STARTED MEANS A CHANGE IS ON IT (regInsActs' own reading, 26 Sep 2026):
@@ -415,8 +415,8 @@ function insDoorActs(c, opt){
        Home has no paper, keeps the room. */
     run: () => { if (typeof roomHomeLand === 'function' && roomHomeLand(c.id, { open: true })) return;
       openWorkspace(c.id); try { const live = getContract(c.id) || c;
-      let left = 0; try { left = (typeof detailsOf === 'function') ? detailsOf(live).left : 0; } catch (_){ left = 0; }
-      if (typeof roomGoTab === 'function') roomGoTab(live, left ? 'details' : 'terms'); } catch (_){} } };
+      let left = 0; try { left = (typeof detailsOf === 'function') ? detailsOf(live).left : 0; } catch (_){ globalThis.hatiQuiet?.('views/inspector:run (1)', _); left = 0; }
+      if (typeof roomGoTab === 'function') roomGoTab(live, left ? 'details' : 'terms'); } catch (_){ globalThis.hatiQuiet?.('views/inspector:run (2)', _);} } };
   const all = { nego, ws };
   /* the lead door goes first and is filled; the rest keep the drawn order */
   if (o.lead && all[o.lead] && !(o.lead === 'nego' && !ns.ok)) all[o.lead].kind = 'accent';
@@ -488,7 +488,7 @@ function insParties(c){
   try {
     if (typeof partiesMulti !== 'function' || typeof partiesTheirs !== 'function' || !partiesMulti(c)) return [];
     return partiesTheirs(c).filter(p => p && p.name);
-  } catch (_) { return []; }
+  } catch (_) { globalThis.hatiQuiet?.('views/inspector:insParties', _); return []; }
 }
 /* ONE LINE PER PARTY, and the word the paper calls them beside it where one is
    recorded (partyLine's own content — a name and a role and no more). No cap:
@@ -553,7 +553,7 @@ function insNeedWords(c, it){
     lineOf([it.why ? bit('\u201c' + it.why + '\u201d', true) : null]));
   if (it.kind === 'quiet'){
     const d = _insDaysSince(it.since);
-    let std = 0; try { std = (typeof deskCfg === 'function') ? Number(deskCfg().staleDays || 0) : 0; } catch (_) { std = 0; }
+    let std = 0; try { std = (typeof deskCfg === 'function') ? Number(deskCfg().staleDays || 0) : 0; } catch (_) { globalThis.hatiQuiet?.('views/inspector:insNeedWords (1)', _); std = 0; }
     return Object.assign({ title: i18tn('ins_need_quiet', it.n || 1, { n: it.n || 1, who: cp }) },
       lineOf([d == null ? null : bit(i18t('ins_need_waiting', { days: _insDaysWord(d) }), true),
         std > 0 ? bit(i18t('ins_over', { n: std }), false, true) : null]));
@@ -591,7 +591,7 @@ function insNeedWords(c, it){
       const rd = (typeof signReadiness === 'function') ? signReadiness(c, { light: !!(c._light && !c._loaded) }) : null;
       const row = rd && (rd.holds || [])[0];
       if (row) first = (typeof signRowTitle === 'function') ? String(signRowTitle(c, row) || '') : String(row.short || row.label || '');
-    } catch (_) { first = ''; }
+    } catch (_) { globalThis.hatiQuiet?.('views/inspector:insNeedWords (2)', _); first = ''; }
     return Object.assign({ title: i18tn('ins_need_sign', it.n, { n: it.n }) },
       lineOf([first ? bit(first) : null, first && it.n > 1 ? bit(i18tn('ins_more_asks', it.n - 1, { n: it.n - 1 })) : null]));
   }
@@ -616,7 +616,7 @@ function insNeedWords(c, it){
 function insNeedsHtml(c, skip){
   if (!c) return '';
   let items = [];
-  try { items = (typeof needsYouOf === 'function') ? (needsYouOf(c) || []) : []; } catch (_) { items = []; }
+  try { items = (typeof needsYouOf === 'function') ? (needsYouOf(c) || []) : []; } catch (_) { globalThis.hatiQuiet?.('views/inspector:insNeedsHtml', _); items = []; }
   const leave = new Set(skip || []);
   items = items.filter(x => x && INS_NEED_VERB[x.kind] && !leave.has(x.kind));
   if (!items.length) return '';
@@ -638,7 +638,7 @@ function insNeedsHtml(c, skip){
 function insNeedsLineHtml(c, skip){
   if (!c) return '';
   let items = [];
-  try { items = (typeof needsYouOf === 'function') ? (needsYouOf(c) || []) : []; } catch (_) { items = []; }
+  try { items = (typeof needsYouOf === 'function') ? (needsYouOf(c) || []) : []; } catch (_) { globalThis.hatiQuiet?.('views/inspector:insNeedsLineHtml', _); items = []; }
   const leave = new Set(skip || []);
   items = items.filter(x => x && INS_NEED_VERB[x.kind] && !leave.has(x.kind));
   if (!items.length) return '';
@@ -654,7 +654,7 @@ function insNeedsLineHtml(c, skip){
 }
 /* The head: which contract, where it stands, and the page's own verbs. */
 function insHeadHtml(c, o){
-  let kind = ''; try { kind = (typeof cKind === 'function') ? cKind(c) : ''; } catch (_) { kind = ''; }
+  let kind = ''; try { kind = (typeof cKind === 'function') ? cKind(c) : ''; } catch (_) { globalThis.hatiQuiet?.('views/inspector:insHeadHtml', _); kind = ''; }
   const many = insParties(c);
   const cp = c.counterparty || '—';
   const title = String((c.name && c.name.trim()) || '');
@@ -756,7 +756,7 @@ function insViewTabsHtml(o){
   /* a tab's number as the foot and the facts line print it: grouped by the
      market's locale ("3,000", "3 000"), never raw */
   const num = n => { if (typeof n !== 'number' || !isFinite(n)) return String(n);
-    try { return n.toLocaleString((typeof jxLocale === 'function') ? jxLocale() : undefined); } catch (_){ return String(n); } };
+    try { return n.toLocaleString((typeof jxLocale === 'function') ? jxLocale() : undefined); } catch (_){ globalThis.hatiQuiet?.('views/inspector:num', _); return String(n); } };
   return `<div class="reg-views" role="tablist"${o.label ? ` aria-label="${esc(o.label)}"` : ''}>${(o.views || []).filter(v => v && (v.n !== 0 || v.keep || String(v.k) === String(o.cur))).map(v => {
     const on = String(v.k) === String(o.cur);
     return `<button type="button" role="tab" class="reg-vtab${on ? ' on' : ''}${on && !v.keep && String(v.k) !== 'all' && (o.views || []).indexOf(v) > 0 ? ' is-narrow' : ''}${!v.n && !on ? ' is-zero' : ''}" ${o.attr}="${esc(v.k)}" aria-selected="${on ? 'true' : 'false'}"${v.title ? ` title="${esc(v.title)}"` : ''}>${
@@ -876,7 +876,7 @@ function insPaintPanel(o){
     : jl ? jlWordsHtml(opt) : insPanelEmptyHtml(opt.empty)); }
   /* his conversation, where it was asked here, is said under his words */
   if (jl && jlTalkShows() && typeof renderAIFeed === 'function' && typeof ai !== 'undefined' && ai && Array.isArray(ai.history) && ai.history.length){
-    try { renderAIFeed(!!ai.busy); if (ai.unread){ ai.unread = false; if (typeof updateAIBadge === 'function') updateAIBadge(); } } catch (_){}
+    try { renderAIFeed(!!ai.busy); if (ai.unread){ ai.unread = false; if (typeof updateAIBadge === 'function') updateAIBadge(); } } catch (_){ globalThis.hatiQuiet?.('views/inspector:insPaintPanel (1)', _);}
   }
   const selId = c ? c.id : (item ? String(item.id == null ? '' : item.id) : '');
   if (selId) host.setAttribute('data-ins-id', selId); else host.removeAttribute('data-ins-id');
@@ -955,7 +955,7 @@ function insPaintPanel(o){
     Promise.resolve().then(() => load(c)).then(() => {
       if (!host.isConnected || !host._ins || !host._ins.c || host._ins.c.id !== id) return;
       insRepaintLatest(host, c, insLatest(c) === null ? 'none' : null);
-    }).catch(() => {
+    }).catch((err) => { globalThis.hatiQuiet?.('views/inspector:insPaintPanel (2)', err);
       if (!host.isConnected || !host._ins || !host._ins.c || host._ins.c.id !== id) return;
       insRepaintLatest(host, c, 'failed');
     });
@@ -1103,7 +1103,7 @@ function insWatchWidth(){
   };
   const later = () => { if (queued) return; queued = true;
     (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (f => setTimeout(f, 16)))(check); };
-  try { if (typeof ResizeObserver === 'function'){ new ResizeObserver(later).observe(el); return; } } catch (_) {}
+  try { if (typeof ResizeObserver === 'function'){ new ResizeObserver(later).observe(el); return; } } catch (_) { globalThis.hatiQuiet?.('views/inspector:insWatchWidth', _);}
   if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', later);
 }
 
@@ -1156,7 +1156,7 @@ function jlNarrowApply(h){
 function jlFoldSet(on){
   if (insNarrow()){ _jlNarrowOpen = !on; jlNarrowApply(); jlLayout(); return; }
   _jlFold = !!on;
-  try { if (on) localStorage.setItem(JL_FOLD_KEY, '1'); else localStorage.removeItem(JL_FOLD_KEY); } catch (_){}
+  try { if (on) localStorage.setItem(JL_FOLD_KEY, '1'); else localStorage.removeItem(JL_FOLD_KEY); } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlFoldSet', _);}
   const host = jlHost(); if (host) host.classList.toggle('is-folded', !!on);
   jlLayout();
 }
@@ -1177,7 +1177,7 @@ function jlOnScreen(){
   if (typeof document === 'undefined') return null;
   const shown = host => {
     if (!host || (typeof host.closest === 'function' && host.closest('[hidden]'))) return false;
-    try { return typeof host.getClientRects !== 'function' || !!host.getClientRects().length; } catch (_){ return false; }
+    try { return typeof host.getClientRects !== 'function' || !!host.getClientRects().length; } catch (_){ globalThis.hatiQuiet?.('views/inspector:shown', _); return false; }
   };
   for (const q of Array.from(document.querySelectorAll('#jl-q'))){
     const host = q.isConnected ? (q.closest('.ins-panel.is-jambo') || q.closest('#mig-side')) : null;
@@ -1237,14 +1237,14 @@ function jlListMin(){
       cols.forEach(c => { const fl = Number(c.getAttribute('data-floor')); if (fl > 0){ fixed += fl; return; } if (c.hasAttribute('data-spread')) return; const px = /^(\d+(?:\.\d+)?)px$/.exec(c.style.width || ''); if (px) fixed += Number(px[1]); else flex++; });
       need = Math.max(need, Math.ceil(fixed + flex * JL_FLEX_MIN + Math.max(0, room - tw)));
     }
-  } catch (_){ return need; }
+  } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlListMin', _); return need; }
   return need;
 }
 const jlShell = () => (typeof document === 'undefined') ? null : (document.getElementById('app-shell') || document.documentElement);
 /* the width the panel stands at now: the one the divider wrote, else its rest */
 function jlWidthNow(){
   const sh = jlShell();
-  let v = 0; try { v = sh ? parseFloat(sh.style.getPropertyValue('--jl-w')) : 0; } catch (_){ v = 0; }
+  let v = 0; try { v = sh ? parseFloat(sh.style.getPropertyValue('--jl-w')) : 0; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlWidthNow', _); v = 0; }
   return v > 0 ? Math.round(v) : JL_W;
 }
 /* A PAGE'S OWN WIDER PANEL (owner, 24 Nov 2026, How our contracts look's paper: the panel "at 560 wide"): a page may
@@ -1278,7 +1278,7 @@ const JL_SPLIT = {
   /* the room the page and the panel share: from the page's left edge to the window's */
   avail: () => { const h = jlHost(), cs = document.getElementById('content-scroll');
     if (!h || !cs) return 0;
-    try { return Math.max(0, Math.round(h.getBoundingClientRect().right - cs.getBoundingClientRect().left)); } catch (_){ return 0; } },
+    try { return Math.max(0, Math.round(h.getBoundingClientRect().right - cs.getBoundingClientRect().left)); } catch (_){ globalThis.hatiQuiet?.('views/inspector:avail', _); return 0; } },
   edge: () => { const h = jlHost(); return h ? h.getBoundingClientRect().right : 0; },
   /* THE ONE WRITER of the width: folded, the strip is the stylesheet's 46 and the open width is kept */
   apply: (w, over) => { const sh = jlShell(); const h = jlHost();
@@ -1296,7 +1296,7 @@ function jlLayout(){
   const h = jlHost(); if (!h) return;
   jlNarrowApply();
   const ph = document.getElementById('page-head');
-  let top = 0; try { top = ph ? Math.round(ph.getBoundingClientRect().top) : 0; } catch (_){ top = 0; }
+  let top = 0; try { top = ph ? Math.round(ph.getBoundingClientRect().top) : 0; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlLayout', _); top = 0; }
   if (top > 0 && h.style.getPropertyValue('--jl-top') !== top + 'px') h.style.setProperty('--jl-top', top + 'px');
   const rez = h.querySelector(':scope > #jl-resizer');
   if (typeof splitWire === 'function') splitWire(rez, JL_SPLIT);
@@ -1309,7 +1309,7 @@ function jlLayout(){
 let _jlCnt = { at: 0, n: 0 };
 function jlCount(){
   const now = Date.now();
-  if (now - _jlCnt.at > 1500){ let n = 0; try { n = (typeof counterNeedsCount === 'function') ? Number(counterNeedsCount()) || 0 : 0; } catch (_){ n = 0; } _jlCnt = { at: now, n }; }
+  if (now - _jlCnt.at > 1500){ let n = 0; try { n = (typeof counterNeedsCount === 'function') ? Number(counterNeedsCount()) || 0 : 0; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlCount', _); n = 0; } _jlCnt = { at: now, n }; }
   return _jlCnt.n;
 }
 function jlHeadHtml(){
@@ -1376,7 +1376,7 @@ function jlPagePh(opt){
   /* a new person's first days (owner, 23 Nov 2026; js/teach.js): how to ask for help, in place of the page's example */
   if (typeof teachHintOn === 'function' && teachHintOn()) return i18t('teach_hint_ph');
   let k = null;
-  try { k = o.seat === 'negotiations' ? 'negotiations' : (typeof window.guideHereKey === 'function' ? window.guideHereKey() : null); } catch (_){ k = null; }
+  try { k = o.seat === 'negotiations' ? 'negotiations' : (typeof window.guideHereKey === 'function' ? window.guideHereKey() : null); } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlPagePh', _); k = null; }
   return (k && Object.prototype.hasOwnProperty.call(JL_PAGE_ASKS, k)) ? i18t(JL_PAGE_ASKS[k]) : (o.jlPh || i18t('jl_ph_any'));
 }
 function jlFrame(host, opt){
@@ -1469,7 +1469,7 @@ function jlDayWord(iso, short){
   const d = new Date(s + 'T12:00:00'), t = new Date(); t.setHours(12, 0, 0, 0);
   const days = Math.round((d - t) / 864e5);
   if (days >= 0 && days <= 6){
-    try { return d.toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { weekday: short ? 'short' : 'long' }); } catch (_){}
+    try { return d.toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { weekday: short ? 'short' : 'long' }); } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlDayWord', _);}
   }
   return (typeof regDotDate === 'function') ? regDotDate(s) : s;
 }
@@ -1478,7 +1478,7 @@ function jlDayRange(from, to){
   const a = new Date(String(from || '').slice(0, 10) + 'T12:00:00'), b = new Date(String(to || '').slice(0, 10) + 'T12:00:00');
   if (isNaN(a) || isNaN(b)) return [from, to].filter(Boolean).join('–');
   const loc = (typeof langLocale === 'function') ? langLocale() : undefined;
-  const fmt = (d, o) => { try { return d.toLocaleDateString(loc, o); } catch (_){ return d.toISOString().slice(0, 10); } };
+  const fmt = (d, o) => { try { return d.toLocaleDateString(loc, o); } catch (_){ globalThis.hatiQuiet?.('views/inspector:fmt', _); return d.toISOString().slice(0, 10); } };
   const yr = new Date().getFullYear();
   if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth())
     return `${a.getDate()}–${fmt(b, Object.assign({ day: 'numeric', month: 'short' }, b.getFullYear() !== yr ? { year: 'numeric' } : {}))}`;
@@ -1497,9 +1497,9 @@ function jlAwayOf(personId){
 function jlPageWord(){
   /* the name the bar gives the page (deskPageName, main's "‹ · HA · the
      page's name"), then the page's own title — never his own name twice */
-  try { const d = (typeof deskPageName === 'function') ? String(deskPageName() || '').trim() : ''; if (d) return d; } catch (_){}
+  try { const d = (typeof deskPageName === 'function') ? String(deskPageName() || '').trim() : ''; if (d) return d; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlPageWord (1)', _);}
   try { const v = (typeof state !== 'undefined' && state) ? state.view : '';
-    const m = (typeof commandMeta === 'function') ? commandMeta(v) : null; if (m && m[0]) return String(m[0]); } catch (_){}
+    const m = (typeof commandMeta === 'function') ? commandMeta(v) : null; if (m && m[0]) return String(m[0]); } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlPageWord (2)', _);}
   return i18t('pd_tab_copilot');
 }
 /* how many rows the list beside the panel shows — the default words' count */
@@ -1510,7 +1510,7 @@ function jlRowCount(){
   const all = [...document.querySelectorAll('[data-ins-on="1"]')];
   const tb = all.find(t => t.offsetParent !== null) || all[0] || null;
   const L = tb && tb._insList;
-  try { return (tb && L && L.rowSel) ? tb.querySelectorAll(L.rowSel).length : 0; } catch (_){ return 0; }
+  try { return (tb && L && L.rowSel) ? tb.querySelectorAll(L.rowSel).length : 0; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlRowCount', _); return 0; }
 }
 /* ---- JAMBO'S OWN WORDS: the page said from its own counts ----
    `opt.jlSay()` → { lines: [html | {html, src}], src, chips: [{label, run}] };
@@ -1518,7 +1518,7 @@ function jlRowCount(){
    the caller's escaped HTML. */
 let _jlChips = [];
 function jlWordsHtml(opt){
-  let say = null; try { say = (typeof opt.jlSay === 'function') ? opt.jlSay() : null; } catch (_){ say = null; }
+  let say = null; try { say = (typeof opt.jlSay === 'function') ? opt.jlSay() : null; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlWordsHtml', _); say = null; }
   if (!say || (!say.title && (!Array.isArray(say.lines) || !say.lines.length))){
     const n = jlRowCount();
     /* "Counted from the list" only under a count: the page's own "choose
@@ -1624,7 +1624,7 @@ function jlTalkPaint(host){
   if (word) word.hidden = solo;
   if (typeof jamboDoorSync === 'function') jamboDoorSync(host, on);
   if (typeof jamboBinSync === 'function') jamboBinSync(host, on || solo);
-  if (typeof deskBarPaint === 'function') try { deskBarPaint(); } catch (_){}
+  if (typeof deskBarPaint === 'function') try { deskBarPaint(); } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlTalkPaint', _);}
 }
 /* words asked here: the panel turns to the conversation, the landing kept */
 function jlTalkOpen(){
@@ -1642,7 +1642,7 @@ function jlTalkOpen(){
 function jlTalkPress(){
   if (!jlTalkOpen()) return;
   /* drawn even when the conversation is EMPTY: a Clear elsewhere must not leave its old turns here (#762) */
-  if (typeof renderAIFeed === 'function') try { renderAIFeed(); } catch (_){}
+  if (typeof renderAIFeed === 'function') try { renderAIFeed(); } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlTalkPress', _);}
   jlTalkPaint();
 }
 /* asked by the feed's painter (renderAIFeed): new words open the view; the
@@ -1678,9 +1678,9 @@ if (typeof jamboTalkHost === 'function') jamboTalkHost('list', jlTalkBack, k => 
 let _jlNeedRuns = {};
 function jlNeedsHtml(c, opt){
   const o = opt || {};
-  let rows = []; try { rows = (typeof o.jlNeedRows === 'function') ? (o.jlNeedRows(c) || []) : []; } catch (_){ rows = []; }
+  let rows = []; try { rows = (typeof o.jlNeedRows === 'function') ? (o.jlNeedRows(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlNeedsHtml (1)', _); rows = []; }
   rows = rows.filter(r => r && r.title);
-  let items = []; try { items = (typeof needsYouOf === 'function') ? (needsYouOf(c) || []) : []; } catch (_){ items = []; }
+  let items = []; try { items = (typeof needsYouOf === 'function') ? (needsYouOf(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlNeedsHtml (2)', _); items = []; }
   const leave = new Set([...(o.needsSkip || []), ...rows.flatMap(r => r.skips || [])]);
   items = items.filter(x => x && INS_NEED_VERB[x.kind] && !leave.has(x.kind));
   _jlNeedRuns = {};
@@ -1741,7 +1741,7 @@ function jlToWords(){
    own choice (Import's chosen file) answers through `host._jlHeld` */
 function jlHeldContract(){
   const host = jlHost();
-  if (host && typeof host._jlHeld === 'function'){ try { return host._jlHeld() || null; } catch (_){ return null; } }
+  if (host && typeof host._jlHeld === 'function'){ try { return host._jlHeld() || null; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlHeldContract', _); return null; } }
   const cur = host && host._ins;
   if (cur && cur.c) return cur.c;
   if (cur && cur.jlCid && typeof getContract === 'function') return getContract(cur.jlCid) || null;
@@ -1781,7 +1781,7 @@ function jlHeldContract(){
    SAID ('warn', lh_busy) and the answer is false, so the box keeps them. */
 function jlBoardReads(t){
   if (typeof hbAskReadingOf !== 'function') return null;
-  let A = null; try { A = hbAskReadingOf(t, 'board'); } catch (_){ A = null; }
+  let A = null; try { A = hbAskReadingOf(t, 'board'); } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlBoardReads', _); A = null; }
   return (A && A.road === 'free') ? A : null;
 }
 const _jlBusy = () => typeof ai === 'object' && !!ai && !!ai.busy;
@@ -1794,7 +1794,7 @@ function jlBusySay(t){
 /* a question by the list head's strict test (lhIsQuestion): "Visa" and a
    party's name are words, "which ones are waiting on us?" a question */
 function jlIsQuestion(t){
-  if (typeof lhIsQuestion === 'function'){ try { return !!lhIsQuestion(t); } catch (_){ return false; } }
+  if (typeof lhIsQuestion === 'function'){ try { return !!lhIsQuestion(t); } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlIsQuestion', _); return false; } }
   return /[\p{L}\p{N}][^?]*\?\s*$/u.test(String(t || ''));
 }
 /* THE TURN SAID BESIDE THE LIST, from what a free reading found: the
@@ -1806,8 +1806,8 @@ function jlSayFound(q, F){
   jlTalkOpen();
   const list = ((F && F.ids) || []).map(id => (typeof getContract === 'function') ? getContract(id) : null).filter(Boolean);
   const say = String((F && F.say) || '');
-  let press = null; try { press = (typeof jpPressOf === 'function') ? jpPressOf({ ids: list.map(c => c.id), q, text: say }) : null; } catch (_){ press = null; }
-  let page = ''; try { page = (typeof deskPageName === 'function' && deskPageName()) || ''; } catch (_){ page = ''; }
+  let press = null; try { press = (typeof jpPressOf === 'function') ? jpPressOf({ ids: list.map(c => c.id), q, text: say }) : null; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlSayFound (1)', _); press = null; }
+  let page = ''; try { page = (typeof deskPageName === 'function' && deskPageName()) || ''; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlSayFound (2)', _); page = ''; }
   aiPush('user', { text: esc(q), raw: q });
   aiPush('assistant', Object.assign({ text: `<div>${esc(say)}</div>`, cards: (list.length && typeof aiCards === 'function') ? aiCards(list) : '',
     read: { cid: null, page, text: i18t('jl_read_book_free') }, free: true }, press ? { press } : {}));
@@ -1818,8 +1818,8 @@ function jlSayFound(q, F){
 function jlSayBoard(q, A){
   if (typeof aiPush !== 'function' || typeof renderAIFeed !== 'function') return false;
   jlTalkOpen();
-  let what = ''; try { what = (typeof hbAskPreviewText === 'function') ? hbAskPreviewText(A) : ''; } catch (_){ what = ''; }
-  let page = ''; try { page = (typeof deskPageName === 'function' && deskPageName()) || ''; } catch (_){ page = ''; }
+  let what = ''; try { what = (typeof hbAskPreviewText === 'function') ? hbAskPreviewText(A) : ''; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlSayBoard (1)', _); what = ''; }
+  let page = ''; try { page = (typeof deskPageName === 'function' && deskPageName()) || ''; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlSayBoard (2)', _); page = ''; }
   aiPush('user', { text: esc(q), raw: q });
   aiPush('assistant', { text: `<div>${esc(what ? i18t('jl_on_board', { what }) : i18t('jl_on_board_plain'))}</div>`,
     cards: `<div class="ca-acts"><button type="button" class="jb-chip" data-jl-board="${esc(q)}" title="${esc(i18t('jl_on_board_title'))}">${esc(i18t('jl_on_board_go'))}</button></div>`,
@@ -1843,12 +1843,12 @@ function jlAsk(text, opts){
   if (typeof cuContactAsk === 'function'){ let pc = false; try { pc = cuContactAsk(t); } catch (_){ pc = false; } if (pc) return pc === true ? 'go' : 'said'; }
   if (opts && opts.typed && typeof caAiFirst === 'function' && caAiFirst() && typeof aiAskWords === 'function'){
     if (_jlBusy()) return jlBusySay(t);
-    jlTalkOpen(); aiAskWords(t, { controls: true }); return 'model';
+    jlTalkOpen(); Promise.resolve(aiAskWords(t, { controls: true })).catch(err => globalThis.hatiQuiet?.('views/inspector:jlAsk (3)', err)); return 'model';
   }
   /* a watch sentence (js/jambopress.js) is proposed as a card in this conversation, never read as a place */
   if (typeof watchAsks === 'function' && watchAsks(t) && typeof watchAskHere === 'function'){ jlTalkOpen(); if (watchAskHere(t)) return 'card'; }
   const cards = (typeof JM_CARD_PLACES !== 'undefined') ? JM_CARD_PLACES : ['share', 'draft', 'help', 'next'];
-  let a = null; try { a = (typeof caReadPlace === 'function') ? caReadPlace(t) : null; } catch (_){ a = null; }
+  let a = null; try { a = (typeof caReadPlace === 'function') ? caReadPlace(t) : null; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlAsk (4)', _); a = null; }
   if (a && a.kind === 'go' && a.missing){
     const held = jlHeldContract();
     if (held){
@@ -1865,19 +1865,19 @@ function jlAsk(text, opts){
        reader the old box asked, whether or not the finder alone matched */
     /* a place or a door named by its words (navRead: "events out" opens its page) is the reader below's, as the old box
        asked the readers before the finder */
-    let nav = null; try { nav = (typeof navRead === 'function') ? navRead(t, { box: 'list' }) : null; } catch (_){ nav = null; }
+    let nav = null; try { nav = (typeof navRead === 'function') ? navRead(t, { box: 'list' }) : null; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlAsk (5)', _); nav = null; }
     /* a setting found by its words stays the finder's (stfind, your own); a page or a company panel named goes there */
     /* …and a PLACE named ("my week" → the Calendar) goes there too (#762: a place answer was thrown away here) */
     if (nav && !(nav.kind === 'go' && ((nav.nav && !['stfind', 'you'].includes(nav.nav.k)) || (!nav.nav && nav.place)))) nav = null;
     /* WORK ASKED FOR IS NOT A SETTING (#762: "upload a contract", "new contract" got Settings cards): Jambo's map of the
        everyday tasks (jmRead) answers first where it names somewhere other than Settings */
-    let work = false; try { const jm = (typeof jmRead === 'function') ? jmRead(String(t).trim()) : null; work = !!(jm && jm.place !== 'settings'); } catch (_){ work = false; }
-    let A = null; try { A = (nav || work) ? null : stJbAnswer(t); } catch (_){ A = null; }
-    const cards = A && Array.isArray(A.cards) ? A.cards.filter(c => c && c.k !== 'why').map(c => { try { return stJbCardHtml(c, {}); } catch (_){ return ''; } }).filter(Boolean) : [];
+    let work = false; try { const jm = (typeof jmRead === 'function') ? jmRead(String(t).trim()) : null; work = !!(jm && jm.place !== 'settings'); } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlAsk (6)', _); work = false; }
+    let A = null; try { A = (nav || work) ? null : stJbAnswer(t); } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlAsk (7)', _); A = null; }
+    const cards = A && Array.isArray(A.cards) ? A.cards.filter(c => c && c.k !== 'why').map(c => { try { return stJbCardHtml(c, {}); } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlAsk (8)', _); return ''; } }).filter(Boolean) : [];
     if (cards.length){
       if (_jlBusy()) return jlBusySay(t);
       jlTalkOpen();
-      let page = ''; try { page = (typeof deskPageName === 'function' && deskPageName()) || ''; } catch (_){ page = ''; }
+      let page = ''; try { page = (typeof deskPageName === 'function' && deskPageName()) || ''; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlAsk (9)', _); page = ''; }
       aiPush('user', { text: esc(t), raw: t });
       aiPush('assistant', { text: `<div>${esc(A.say || '')}</div>`, cards: `<div class="st-jb-cards">${cards.join('')}</div>`,
         read: { cid: null, page, text: i18t('jl_read_book_free') }, free: true });
@@ -1887,7 +1887,7 @@ function jlAsk(text, opts){
   }
   /* answer where you stand: contracts asked to see with no place named, and a
      number nobody here can see, are said here — the list stays as it was */
-  let u = null; try { u = (typeof caUnderstand === 'function') ? caUnderstand(t, { box: 'list' }) : null; } catch (_){ u = null; }
+  let u = null; try { u = (typeof caUnderstand === 'function') ? caUnderstand(t, { box: 'list' }) : null; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlAsk (10)', _); u = null; }
   if (u && u.kind === 'go' && u.here && u.narrow && Array.isArray(u.narrow.ids)){
     if (_jlBusy()) return jlBusySay(t);
     const N = u.narrow, ids = N.ids.slice(), n = ids.length;
@@ -1905,10 +1905,10 @@ function jlAsk(text, opts){
     if (_jlBusy()) return jlBusySay(t);
     if (jlSayFound(t, { ids: u.picks, say: caUnderstandSay(u) })) return 'said';
   }
-  let took = false; try { took = (typeof caAskAnywhere === 'function') ? caAskAnywhere(t) : false; } catch (_){ took = false; }
+  let took = false; try { took = (typeof caAskAnywhere === 'function') ? caAskAnywhere(t) : false; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlAsk (11)', _); took = false; }
   if (took) return took === 'cal' ? 'cal' : 'go';
   if (!a){
-    let m = null; try { m = (typeof jmRead === 'function') ? jmRead(t) : null; } catch (_){ m = null; }
+    let m = null; try { m = (typeof jmRead === 'function') ? jmRead(t) : null; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlAsk (12)', _); m = null; }
     if (m && m.kind === 'map' && !(typeof caAiFirst === 'function' && caAiFirst() && t.split(/\s+/).length >= 3)){ jlMapCard(t, m); return 'card'; }
     if (m && m.kind === 'go' && !m.missing && !cards.includes(m.place) && typeof caGo === 'function' && caGo(m)) return 'go';
     if (m && typeof jmRunAct === 'function' && jmRunAct(m, t)) return 'card';
@@ -1916,7 +1916,7 @@ function jlAsk(text, opts){
   /* what the Board's own reader answers free is said HERE, from that reading */
   const B = jlBoardReads(t);
   if (B){
-    let F = null; try { F = (typeof hbAskFound === 'function') ? hbAskFound(B) : null; } catch (_){ F = null; }
+    let F = null; try { F = (typeof hbAskFound === 'function') ? hbAskFound(B) : null; } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlAsk (13)', _); F = null; }
     if (F){ if (_jlBusy()) return jlBusySay(t); if (jlSayFound(t, F)) return 'said'; }
     else if (jlIsQuestion(t)){ if (_jlBusy()) return jlBusySay(t); if (jlSayBoard(t, B)) return 'said'; }
     else if (typeof caHandHome === 'function' && caHandHome(t, null)) return 'board';
@@ -1947,7 +1947,7 @@ function jlFocus(prefill){
   if (host.classList.contains('is-folded')) jlFoldSet(false);
   const inp = host.querySelector('#jl-q'); if (!inp) return false;
   if (prefill){ inp.value = String(prefill); }
-  try { inp.focus({ preventScroll: true }); const n = inp.value.length; inp.setSelectionRange(n, n); } catch (_){}
+  try { inp.focus({ preventScroll: true }); const n = inp.value.length; inp.setSelectionRange(n, n); } catch (_){ globalThis.hatiQuiet?.('views/inspector:jlFocus', _);}
   return true;
 }
 /* ---- "/" — THE PLACES, MOST USED FIRST (the Counter's own list) ---- */
@@ -1999,7 +1999,7 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined' && !window.
       /* a page that keeps its own choice lets it go itself (Import's file) */
       if (typeof host._jlBack === 'function' && host._jlBack()) return;
       const cur = host._ins || {};
-      if (cur.c || cur.item) jlToWords(); else { const q = host.querySelector('#jl-q'); if (q) try { q.focus({ preventScroll: true }); } catch (_){} }
+      if (cur.c || cur.item) jlToWords(); else { const q = host.querySelector('#jl-q'); if (q) try { q.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/inspector:load (1)', _);} }
       return;
     }
     if ((el = t.closest('[data-jl-chip]'))){ const ch = _jlChips[Number(el.getAttribute('data-jl-chip'))]; if (ch) ch.run(); return; }
@@ -2021,7 +2021,7 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined' && !window.
       const n = _jlPop.rows.length; _jlPop.on = (_jlPop.on + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; jlPopPaint(); return; }
     if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); jlPopClose(); }
   });
-  window.addEventListener('resize', () => { try { jlLayout(); } catch (_){} });
+  window.addEventListener('resize', () => { try { jlLayout(); } catch (_){ globalThis.hatiQuiet?.('views/inspector:load (2)', _);} });
   /* open over the page on a narrow window: Esc, or a press on the page outside it, folds it again */
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const h = jlHost(); if (!h || !h.classList.contains('is-narrow-over')) return;
     /* a pop-up open over it answers its own Esc first */

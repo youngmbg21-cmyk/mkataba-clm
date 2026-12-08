@@ -194,6 +194,8 @@ const BRAIN_PARTS = [
   ['audit', 'logAudit', 'wall', 1],
   /* security round 2, Rule 8 (7 Dec 2026): every contract change, add-only, written by the database itself */
   ['histtable', 'contract_history table', 'wall', 2, { def: 'CREATE TABLE IF NOT EXISTS contract_history', men: '\\bcontract_history\\b' }],
+  /* security round 2, Rule 10 (7 Dec 2026): a catch that carries on says so — the one writer, both hosts (js/quiet.js) */
+  ['quiet', 'hatiQuiet', 'wall', 2],
   /* security round 2, Rule 7 (7 Dec 2026): the daily backup, off the server, and the admin's list and press */
   ['backup', 'runDailyBackup', 'time', 2],
   ['backuplist', 'GET /api/backups', 'wall', 2],
@@ -745,7 +747,7 @@ const BRAIN_FLOWS = [
   { id: 'theysign', steps: [['theirsign', 'issuelinks'], ['cplink', 'guestcode', 'totpcount', 'totpnew'], ['respond', 'filesig'], ['srvseal', 'sealtext', 'frozen'], ['copies', 'email'], ['obligations', 'renewal', 'calendar']] },
   { id: 'amend', steps: [['amendface', 'amend'], ['blanks'], ['readiness', 'approvals'], ['srvseal'], ['renewal', 'overview']] },
   { id: 'end', steps: [['served', 'renewact'], ['autorenew'], ['obdone'], ['endpause', 'decline', 'reopen'], ['archive', 'hold', 'trailpage', 'trailsum', 'traillist', 'trailexport', 'trailrec', 'streamside', 'youform', 'myemail', 'mycopy', 'acctrec']] },
-  { id: 'mistake', steps: [['leaveguard', 'inline'], ['discard'], ['freshen'], ['outbyhand', 'mailkey'], ['linkkeep', 'linkask', 'whosemove']] }
+  { id: 'mistake', steps: [['leaveguard', 'inline'], ['discard'], ['freshen', 'quiet'],['outbyhand', 'mailkey'], ['linkkeep', 'linkask', 'whosemove']] }
 ];
 
 /* THE LANES (Young picked "Swimlane", 8 Oct 2026, and approved its rule): the
@@ -770,7 +772,7 @@ const BRAIN_LANE_OF = {
   /* HaTi itself: the readings, Copilot, the agents, the server's checks, the mail it sends */
   hati: ['fromnothing', 'fromnothingai', 'bookcount', 'clashes', 'readgate', 'readstate', 'readskip', 'ikcheckpage', 'ikcheckanswer', 'walkplan', 'nbcut', 'nbroutes', 'nbget', 'nbone', 'nbcheck', 'nbuncheck', 'nbreplace', 'nbquote', 'nbdelete', 'nbrestore', 'nbshelf', 'nbbutton', 'alertsweep', 'colread', 'stdapply', 'pbopen', 'unplacednote', 'unplacedpost', 'unplacedlist', 'unplacedfine', 'lessonsget', 'lessonteach', 'hatisearch', 'hbkbook', 'hsroute', 'aidoor', 'wayon', 'docx', 'clauses', 'putguard', 'db', 'tplskip', 'tpllook', 'chasepreview', 'obremlog', 'privwall', 'privsave', 'privlist', 'privseen', 'privopens', 'privmoney', 'trailsum', 'traillist', 'trailexport', 'trailrec', 'bzget', 'bzsave', 'bzholder', 'bzrec', 'arread', 'armark', 'ardone', 'arrec', 'acget', 'acrun', 'clashseen', 'clashfind', 'awayget', 'awayset', 'awayend', 'awayreach', 'awaycovers', 'awayrec', 'awayans', 'keepread', 'keepset', 'keeprun', 'keepbook', 'keeprec', 'partyrecget', 'partyrecset', 'partyrecdb', 'partyreclog', 'cnset', 'cndoor', 'cnmask', 'cnrec', 'cnlog', 'payread', 'jbpress', 'ndaread', 'triage', 'arrivalowed', 'firstread', 'partyhist', 'partyweb', 'partylookup', 'rowread', 'signedturn', 'pushalerts', 'pushsw', 'pushsub', 'pushunsub', 'pushkey', 'pushswroute', 'manifest', 'datedwin', 'brief', 'playbook', 'oblscan', 'risk', 'model', 'blanks', 'laneowner',
     'funnel', 'myemail', 'mycopy', 'acctrec', 'desk', 'ladder', 'kept', 'asks', 'payload', 'shares', 'linkcheck', 'email', 'sharemail', 'turnmail', 'wordmark', 'whosemove', 'roundauto',
-    'mailkey', 'respond', 'audit', 'histtable', 'backup', 'backuplist', 'backupnow', 'duties', 'dutyget', 'dutyours', 'apply', 'wordback', 'paperdrop', 'stale', 'webhook', 'answeronpaper', 'readiness', 'signgate', 'approvals', 'paperjobs', 'rulestep', 'ruleremind', 'seal',
+    'mailkey', 'respond', 'audit', 'histtable', 'quiet', 'backup', 'backuplist', 'backupnow', 'duties', 'dutyget', 'dutyours', 'apply', 'wordback', 'paperdrop', 'stale', 'webhook', 'answeronpaper', 'readiness', 'signgate', 'approvals', 'paperjobs', 'rulestep', 'ruleremind', 'seal',
     'frozen', 'obligations', 'renewal', 'reminders', 'lanes', 'agentlevel', 'linkkeep', 'renewact', 'renewprep', 'boardjudge', 'bookread',
     'boardmoved', 'looktell', 'draftreply', 'dataguide', 'analyst', 'story', 'quote', 'passroute', 'copilotdoors', 'govrule', 'aigoto', 'factsheet', 'dealfacts',
     'boardmarks', 'pdf', 'intake', 'mailroom', 'wordfile', 'issuelinks', 'filesig', 'srvseal', 'copies', 'autorenew', 'leaveguard', 'discard',
@@ -820,7 +822,7 @@ const BRAIN_FILE_REGION = [
   [/^js\/(dealstands|dealduties|paperdesk|pricerise|bookcount|clashcheck|readgate|marks)\.js$|^js\/views\/breakdown\.js$/, 'see'],
   /* the process review's two new files (4 Oct 2026) and the address book */
   [/^js\/(signgate|asks|sealtext)\.js$/, 'sign'],
-  [/^js\/clashkeys\.js$/, 'wall'],
+  [/^js\/(clashkeys|quiet)\.js$/, 'wall'],
   [/^js\/(intakelanes|participants)\.js$/, 'in'],
   [/^js\/(ai|aimd|aitrace|triage|playbook|metadata|metaclean|precedent|standards|stdladder|draft|navmap|copilotacts|jambomap|scratch)\.js$/, 'ai'],
   /* the one search's words (Jambo works like Copilot, stage 1, 22 Oct 2026) */

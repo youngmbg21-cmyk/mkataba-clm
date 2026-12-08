@@ -72,7 +72,7 @@ async function openDesignStep(opts) {
 function designStepOpen(){ return !!_ds; }
 function designStepDirty(){
   if (!_ds) return false;
-  try { dsHarvest(); } catch (_) {}
+  try { dsHarvest(); } catch (_) { globalThis.hatiQuiet?.('views/designstep:designStepDirty', _);}
   return JSON.stringify(_ds.b) !== _ds.seedSig || !!String(_ds.changeNote || '').trim();
 }
 function designStepClose(){ _ds = null; }
@@ -686,9 +686,9 @@ async function dsPublish() {
        still the pre-publish copy, so the new standard was missing from the one
        and the other read its version as unpublished ("the wording could not be
        read"). Refreshed before landing, so the detail page reads it too. */
-    if (typeof tplLibRefresh === 'function') { try { await tplLibRefresh(); } catch (_) { /* the page still opens */ } }
+    if (typeof tplLibRefresh === 'function') { try { await tplLibRefresh(); } catch (_) { globalThis.hatiQuiet?.('views/designstep:dsPublish (1)', _); /* the page still opens */ } }
     /* published: Draft a contract from it, or Our paper (the builder's one landing) */
-    if (typeof tbPublishedLand === 'function') tbPublishedLand(tid, tname, vn); else openTemplateLibDetail(tid);
+    if (typeof tbPublishedLand === 'function') tbPublishedLand(tid, tname, vn); else Promise.resolve(openTemplateLibDetail(tid)).catch(err => globalThis.hatiQuiet?.('views/designstep:dsPublish (2)', err));
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = `Publish v${_ds.versionNumber}`; }
     ((e.data && e.data.problems) || [e.message]).forEach(p => toast(p, 'err'));
@@ -727,7 +727,7 @@ if (typeof addEventListener === 'function') addEventListener('resize', () => { i
    One box takes a plain sentence ("use our blue and put the logo on the left"), read here without AI (clReadLook). */
 const CL_ACCENTS = DS_ACCENTS.map(([hex, , word]) => [hex, word]);
 let _cl = null;
-const clAdmin = () => { try { const u = (typeof currentUser === 'function') ? currentUser() : null; return !!(u && u.role === 'admin'); } catch (_) { return false; } };
+const clAdmin = () => { try { const u = (typeof currentUser === 'function') ? currentUser() : null; return !!(u && u.role === 'admin'); } catch (_) { globalThis.hatiQuiet?.('views/designstep:clAdmin', _); return false; } };
 const clE = s => (typeof esc === 'function' ? esc(s) : String(s == null ? '' : s));
 function clLookOf(src) {
   const o = src || {};
@@ -1219,7 +1219,7 @@ function clKitHtml() {
    any OTHER admin approves it or sends it back, and its author may withdraw it. With one admin, Save applies at once and
    is recorded as theirs. History lists every change since this round (nothing before it is invented). */
 function clMe() { return (typeof currentUser === 'function' && currentUser()) || {}; }
-function clAdminsN() { try { return (typeof getUsers === 'function' ? getUsers() : []).filter(u => u && u.role === 'admin').length || 1; } catch (_) { return 1; } }
+function clAdminsN() { try { return (typeof getUsers === 'function' ? getUsers() : []).filter(u => u && u.role === 'admin').length || 1; } catch (_) { globalThis.hatiQuiet?.('views/designstep:clAdminsN', _); return 1; } }
 function clLookChanges() { const st = (typeof state === 'object' && state && state.settings) || {}; return Array.isArray(st.lookChanges) ? st.lookChanges.slice().reverse() : []; }
 function clWaitingChange() { return clLookChanges().find(c => c && c.state === 'waiting') || null; }
 const clMayDecide = ch => !!ch && ch.state === 'waiting' && clMe().role === 'admin' && String(ch.byId) !== String(clMe().id);
@@ -1244,12 +1244,12 @@ async function lookSaveOrSend(payload) {
 function clLookChangesSet(list) { if (typeof state === 'object' && state) { state.settings = state.settings || {}; state.settings.lookChanges = Array.isArray(list) ? list : []; } }
 function clLookChangesLoad() {
   if (typeof api !== 'function' || (typeof API_MODE === 'function' && !API_MODE())) return Promise.resolve();
-  return api('look/changes').then(r => { clLookChangesSet(r && r.lookChanges); }).catch(() => {});
+  return api('look/changes').then(r => { clLookChangesSet(r && r.lookChanges); }).catch((err) => { globalThis.hatiQuiet?.('views/designstep:clLookChangesLoad', err);});
 }
 function clDay(iso) {
   const d = new Date(String(iso || '')); if (isNaN(d)) return '';
   if (d.toDateString() === new Date().toDateString()) return i18t('cl_hist_today');
-  try { return d.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short' }); } catch (_) { return d.toISOString().slice(0, 10); }
+  try { return d.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short' }); } catch (_) { globalThis.hatiQuiet?.('views/designstep:clDay', _); return d.toISOString().slice(0, 10); }
 }
 /* THE PARTS A CHANGE MOVES, each with how the paper reads after it (and before it) */
 const CL_HIST_KEY_PART = { logoUrl: 'cl_n_logo', logoBlackUrl: 'cl_kit_need_black', defaultFooterText: 'cl_n_footer', designId: 'cl_n_style', structureId: 'cl_n_layout',
@@ -1427,7 +1427,7 @@ function clAfterPaint() {
   const c = clPvContract();
   if (c && c._light && !c._loaded && typeof ensureFull === 'function') {
     const id = c.id;
-    ensureFull(c).then(() => { const n = clPvContract(); if (_cl && n && n.id === id) clPvDraw(); }).catch(() => clPvDraw(true));
+    ensureFull(c).then(() => { const n = clPvContract(); if (_cl && n && n.id === id) clPvDraw(); }).catch((err) => { globalThis.hatiQuiet?.('views/designstep:clAfterPaint', err); return clPvDraw(true); });
     return;
   }
   clPvDraw();
@@ -1437,7 +1437,7 @@ function clPvDraw(sampleOnly) {
   const c = sampleOnly ? null : clPvContract();
   let html = '';
   if (c && typeof signCopySheetHtml === 'function') {
-    try { html = signCopySheetHtml(Object.assign({}, c, { branding: Object.assign({}, clBranding()) }), { wrapId: 'cl-pv-wrap', canvasId: '' }); } catch (_) { html = ''; }
+    try { html = signCopySheetHtml(Object.assign({}, c, { branding: Object.assign({}, clBranding()) }), { wrapId: 'cl-pv-wrap', canvasId: '' }); } catch (_) { globalThis.hatiQuiet?.('views/designstep:clPvDraw', _); html = ''; }
   }
   _cl.pvPages = 1;
   if (!html) {
@@ -1509,7 +1509,7 @@ function clPinTarget(k, root) {
 }
 /* where the WORDS of a part sit (a centred title is not as wide as its line), else the element's own box */
 function clTextRect(el) {
-  try { const r = document.createRange(); r.selectNodeContents(el); const rs = [...r.getClientRects()].filter(x => x.width > 1 && x.height > 1); if (rs.length) return rs[0]; } catch (_) { /* the box below */ }
+  try { const r = document.createRange(); r.selectNodeContents(el); const rs = [...r.getClientRects()].filter(x => x.width > 1 && x.height > 1); if (rs.length) return rs[0]; } catch (_) { globalThis.hatiQuiet?.('views/designstep:clTextRect', _); /* the box below */ }
   return el.getBoundingClientRect();
 }
 /* a header or a number painted by CSS (its words are the element's data-l): the box where its words stand */
@@ -1735,12 +1735,12 @@ async function clSave() {
   try {
     const payload = clPayload();
     await saveOrgBranding(payload);
-    clLookChangesLoad().then(() => clRepaint());
+    clLookChangesLoad().then(() => clRepaint()).catch(err => globalThis.hatiQuiet?.('views/designstep:clSave', err));
     toast(i18t(_cl.applies === 'some' ? 'cl_saved_streams' : 'cl_saved'), 'ok');
     clInit(); clRepaint();
   } catch (e) { toast((e && e.message) || i18t('cl_save_failed'), 'err'); _cl.busy = false; if (btn) { btn.disabled = false; btn.textContent = i18t('act_save'); } }
 }
-function clGo() { if (typeof refreshOrgBranding === 'function') Promise.all([refreshOrgBranding(), clLookChangesLoad()]).then(() => { clInit(); clRepaint(); }).catch(() => {}); clInit(); if (typeof settingsGoPage === 'function') settingsGoPage('look'); }
+function clGo() { if (typeof refreshOrgBranding === 'function') Promise.all([refreshOrgBranding(), clLookChangesLoad()]).then(() => { clInit(); clRepaint(); }).catch((err) => { globalThis.hatiQuiet?.('views/designstep:clGo', err);}); clInit(); if (typeof settingsGoPage === 'function') settingsGoPage('look'); }
 if (typeof document !== 'undefined' && !window._clWired) {
   window._clWired = true;
   /* round 6: the note's sheet: its black act sends (the form lives in the dialog, outside the page) */
@@ -1748,7 +1748,7 @@ if (typeof document !== 'undefined' && !window._clWired) {
     const f = e.target; if (!f || f.id !== 'cl-ap-form') return; e.preventDefault();
     const go = f.querySelector('[data-cl-ap-go]'); if (!go) return;
     const [k, id] = String(go.getAttribute('data-cl-ap-go')).split(':'); const n = f.querySelector('#cl-ap-note');
-    clApDo(k, id, n ? n.value : '');
+    Promise.resolve(clApDo(k, id, n ? n.value : '')).catch(err => globalThis.hatiQuiet?.('views/designstep:load', err));
   });
   document.addEventListener('click', e => {
     const t = e.target; if (!t || !t.closest) return;

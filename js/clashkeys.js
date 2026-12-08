@@ -37,8 +37,8 @@ function clashFind(o) {
   const users = Array.isArray(o.users) ? o.users.filter(Boolean) : [];
   const ruleOf = typeof o.ruleOf === 'function' ? o.ruleOf : () => ({ on: false });
   const capOf = typeof o.capOf === 'function' ? o.capOf : (u => clashCapRead(u && u.signCap));
-  const rule = u => { try { return ruleOf(u) || { on: false }; } catch (_) { return { on: false }; } };
-  const cap = u => { try { return capOf(u) || { answered: false, limit: null }; } catch (_) { return { answered: false, limit: null }; } };
+  const rule = u => { try { return ruleOf(u) || { on: false }; } catch (_) { globalThis.hatiQuiet?.('clashkeys:rule', _); return { on: false }; } };
+  const cap = u => { try { return capOf(u) || { answered: false, limit: null }; } catch (_) { globalThis.hatiQuiet?.('clashkeys:cap', _); return { answered: false, limit: null }; } };
   const byId = id => users.find(u => String(u.id) === String(id)) || null;
   const out = [];
   /* 1 · cap */

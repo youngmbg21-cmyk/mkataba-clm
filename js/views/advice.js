@@ -115,7 +115,7 @@ function renderAdviceDesk(){
   /* ONE DOOR: the rail lights Requests on this tab (NAV_HOME_FOR maps the
      view; this names the door outright, as Our standards does). */
   setActiveNav('intake');
-  refreshAdviceBoard();
+  Promise.resolve(refreshAdviceBoard()).catch(err => globalThis.hatiQuiet?.('views/advice:renderAdviceDesk', err));
 }
 /* ---- THE HEAD HOLDS ITS LINE (gap F, 4 Oct 2026) ----
    Where the inspector fits, the Contracts tab of Requests carries a facts
@@ -147,9 +147,9 @@ async function refreshAdviceBoard(){
     const after=JSON.stringify((state.advice||[]).map(r=>[r.id,r.status,r.assignee,(r.notes||[]).length]));
     if(before!==after && state.view==='advice') renderAdviceDesk();
     /* Requests' Advice tab reads the same book: drawn again where it is the page on screen (#762: its count stood still) */
-    if(before!==after && state.view==='intake' && typeof window.renderIntake==='function') try{ window.renderIntake({ rows:true }); }catch(_){ }
+    if(before!==after && state.view==='intake' && typeof window.renderIntake==='function') try{ window.renderIntake({ rows:true }); }catch(_){ globalThis.hatiQuiet?.('views/advice:refreshAdviceBoard (1)', _); }
     updateSidebarCounts();
-  }catch(e){ /* transient — next visit retries */ }
+  }catch(e){ globalThis.hatiQuiet?.('views/advice:refreshAdviceBoard (2)', e); /* transient — next visit retries */ }
   finally{ adviceRefreshing=false; }
 }
 
@@ -168,20 +168,20 @@ function wireAdviceBoard(){
   document.querySelectorAll('[data-adv-card]').forEach(el=>{
     const id=el.getAttribute('data-adv-card');
     el.addEventListener('click',()=>{ if(!adviceDrag) openAdviceModal(id); });
-    el.addEventListener('dragstart',e=>{ adviceDrag=id; el.style.opacity='.4'; try{e.dataTransfer.effectAllowed='move';}catch(_){} });
+    el.addEventListener('dragstart',e=>{ adviceDrag=id; el.style.opacity='.4'; try{e.dataTransfer.effectAllowed='move';}catch(_){ globalThis.hatiQuiet?.('views/advice:wireAdviceBoard (1)', _);} });
     el.addEventListener('dragend',()=>{ el.style.opacity=''; adviceDrag=null; });
   });
   document.querySelectorAll('[data-adv-drop]').forEach(col=>{
     col.addEventListener('dragover',e=>{ if(!adviceDrag) return; e.preventDefault(); col.style.borderColor='var(--color-accent)'; col.style.background='color-mix(in srgb,var(--color-accent) 9%,transparent)'; });
     col.addEventListener('dragleave',()=>pipeColReset(col));
-    col.addEventListener('drop',e=>{ e.preventDefault(); pipeColReset(col); const id=adviceDrag; adviceDrag=null; if(id) adviceMove(id, col.getAttribute('data-adv-drop')); });
+    col.addEventListener('drop',e=>{ e.preventDefault(); pipeColReset(col); const id=adviceDrag; adviceDrag=null; if(id) Promise.resolve(adviceMove(id, col.getAttribute('data-adv-drop'))).catch(err => globalThis.hatiQuiet?.('views/advice:wireAdviceBoard (2)', err)); });
   });
   document.getElementById('adv-rates')?.addEventListener('click',openRateCardModal);
   document.getElementById('adv-new')?.addEventListener('click',openAdviceIntakeModal);
   document.getElementById('adv-link')?.addEventListener('click',async()=>{
     const link=adviceIntakeLink();
     try{ await navigator.clipboard.writeText(link); toast(i18t('adv_intake_copied'),'ok'); }
-    catch(e){ openModal(`<div style="padding:22px var(--s-6)"><h2 style="font-family:var(--font-heading);font-weight:var(--w-strong);font-size:var(--t-section);margin:0 0 var(--s-2)">${i18t('adv_public_intake')}</h2><textarea readonly rows="2" style="width:100%;border:var(--fld-edge);border-bottom:var(--fld-under);background:var(--fld-bg);border-radius:var(--fld-r);padding:10px;font-size:var(--t-label);font-family:var(--font-mono);word-break:break-all">${link}</textarea><div style="margin-top:var(--s-3);text-align:right"><button class="ui-btn" onclick="closeModal()">${i18t('act_close')}</button></div></div>`); }
+    catch(e){ globalThis.hatiQuiet?.('views/advice:wireAdviceBoard (3)', e); openModal(`<div style="padding:22px var(--s-6)"><h2 style="font-family:var(--font-heading);font-weight:var(--w-strong);font-size:var(--t-section);margin:0 0 var(--s-2)">${i18t('adv_public_intake')}</h2><textarea readonly rows="2" style="width:100%;border:var(--fld-edge);border-bottom:var(--fld-under);background:var(--fld-bg);border-radius:var(--fld-r);padding:10px;font-size:var(--t-label);font-family:var(--font-mono);word-break:break-all">${link}</textarea><div style="margin-top:var(--s-3);text-align:right"><button class="ui-btn" onclick="closeModal()">${i18t('act_close')}</button></div></div>`); }
   });
 }
 
@@ -243,7 +243,7 @@ function openAdviceModal(id){
   document.getElementById('adv-back')?.addEventListener('click',()=>advGo(Number(advForm()?.getAttribute('data-lgp-at')||1)-1));
   advGo(1);
   document.getElementById('adv-copy-track').addEventListener('click',async()=>{
-    try{ await navigator.clipboard.writeText(adviceTrackLink(r)); toast(i18t('adv_track_copied',{who:r.name}),'ok'); }catch(e){ toast(i18t('adv_could_not_copy'),'err'); }
+    try{ await navigator.clipboard.writeText(adviceTrackLink(r)); toast(i18t('adv_track_copied',{who:r.name}),'ok'); }catch(e){ globalThis.hatiQuiet?.('views/advice:openAdviceModal', e); toast(i18t('adv_could_not_copy'),'err'); }
   });
   document.getElementById('adv-save')?.addEventListener('click',async()=>{
     const patch={};

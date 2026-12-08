@@ -36,16 +36,16 @@ const LS_RN_WEEK = 7, LS_RN_MONTH = 30, LS_RN_SPAN = 92, LS_RN_SPAN_MAX = 550;
 /* the paper's own renewal words and the § they stand under (the Dossier's own reader, pdObRenewQuoteHtml's sources):
    null where nothing was read — the row says so, nothing is guessed */
 function _lnRenewQuote(c){
-  let R = null; try { R = (typeof ovMapRenewal === 'function') ? ovMapRenewal(c) : null; } catch (_){ R = null; }
+  let R = null; try { R = (typeof ovMapRenewal === 'function') ? ovMapRenewal(c) : null; } catch (_){ globalThis.hatiQuiet?.('lesson:_lnRenewQuote (1)', _); R = null; }
   const q = R && R.quote ? String(R.quote).replace(/\s+/g, ' ').trim() : '';
   if (!q) return null;
-  let sec = ''; try { sec = (typeof pdKtSpanClause === 'function') ? pdKtSpanClause(c, q) : ''; } catch (_){ sec = ''; }
+  let sec = ''; try { sec = (typeof pdKtSpanClause === 'function') ? pdKtSpanClause(c, q) : ''; } catch (_){ globalThis.hatiQuiet?.('lesson:_lnRenewQuote (2)', _); sec = ''; }
   return { words: q.length > 140 ? q.slice(0, 137).replace(/\s+\S*$/, '') + '…' : q, sec: sec ? '§ ' + sec : '' };
 }
 /* a value stream's colour: the lists' own tone (listStreamTone), as a token */
 function _lnStreamTone(key){ const t = (typeof listStreamTone === 'function' && key) ? listStreamTone(key) : 'gray'; return `var(--st-${t}-dot)`; }
-function _lnStreamName(key){ try { const f = (typeof FOLDERS !== 'undefined' && FOLDERS) ? FOLDERS[key] : null; return (typeof STREAM_SHORT !== 'undefined' && STREAM_SHORT && STREAM_SHORT[key]) || (f && f.name) || key || ''; } catch (_){ return key || ''; } }
-const _lnDays = iso => { if (!iso) return null; try { return (typeof daysUntil === 'function') ? daysUntil(String(iso).slice(0, 10)) : null; } catch (_){ return null; } };
+function _lnStreamName(key){ try { const f = (typeof FOLDERS !== 'undefined' && FOLDERS) ? FOLDERS[key] : null; return (typeof STREAM_SHORT !== 'undefined' && STREAM_SHORT && STREAM_SHORT[key]) || (f && f.name) || key || ''; } catch (_){ globalThis.hatiQuiet?.('lesson:_lnStreamName', _); return key || ''; } }
+const _lnDays = iso => { if (!iso) return null; try { return (typeof daysUntil === 'function') ? daysUntil(String(iso).slice(0, 10)) : null; } catch (_){ globalThis.hatiQuiet?.('lesson:_lnDays', _); return null; } };
 const _lnMonthKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 function _lnMonths(n, back){
   const out = [], now = new Date();
@@ -73,7 +73,7 @@ const LS_TARGETS = { days_to_sign: { lk: 'ls_tgt_k_days' }, fig_overdue: { lk: '
 const LS_TARGET_MAX = 100000;
 const LS_LATE_RED = 30;
 function lessonTargets(){
-  let u = null; try { u = (typeof currentUser === 'function') ? currentUser() : null; } catch (_){ u = null; }
+  let u = null; try { u = (typeof currentUser === 'function') ? currentUser() : null; } catch (_){ globalThis.hatiQuiet?.('lesson:lessonTargets', _); u = null; }
   const t = u && u.prefs && u.prefs.walkTargets; return (t && typeof t === 'object') ? t : {};
 }
 function lessonTargetOf(k){ const v = lessonTargets()[k]; return (v != null && v !== '' && Number.isInteger(Number(v)) && Number(v) >= 0) ? Number(v) : null; }
@@ -131,7 +131,7 @@ function _lnAgeDays(c){
 }
 /* what a draft still owes, in the four kinds a person acts on, with the first open blank's section and name */
 function _lnOwed(c){
-  let d = null; try { d = (typeof detailsOf === 'function') ? detailsOf(c) : null; } catch (_){ d = null; }
+  let d = null; try { d = (typeof detailsOf === 'function') ? detailsOf(c) : null; } catch (_){ globalThis.hatiQuiet?.('lesson:_lnOwed', _); d = null; }
   const open = d && Array.isArray(d.items) ? d.items.filter(x => x && x.open) : [];
   const has = { party: false, value: false, start: false, blanks: 0 }; let first = null;
   open.forEach(x => { if (x.key === 'counterparty') has.party = true; else if (x.key === 'value') has.value = true;
@@ -187,7 +187,7 @@ const LS_READ = {
     /* the book's numbers (owner, 2 Dec 2026; js/bookcount.js): ending = live and ending, past = ended */
     const B = (typeof bookCountHere === 'function') ? bookCountHere(X.cs) : null;
     const ending = B ? B.ending : ag.filter(c => c.status === 'Signed').filter(c => { const d = _lnDays(_lnExpiry(c)); return d != null && d >= 0 && d <= 90; }).length;
-    const past = B ? B.ended : ag.filter(c => { try { return typeof contractExpired === 'function' && !!contractExpired(c); } catch (_){ return false; } }).length;
+    const past = B ? B.ended : ag.filter(c => { try { return typeof contractExpired === 'function' && !!contractExpired(c); } catch (_){ globalThis.hatiQuiet?.('lesson:book_figures', _); return false; } }).length;
     const overdue = (typeof hbOverdue === 'function') ? hbOverdue(X.cs).length : 0;
     const us = (typeof hbWaitingOnUs === 'function') ? hbWaitingOnUs(X.cs).length : 0;
     /* "Live contracts" is the Board's figure, the ONE reading: signed and in force (contractIsLive; owner, 1 Dec 2026) */
@@ -235,14 +235,14 @@ const LS_READ = {
        reading, regNegoWaitDays), longest first, so "longest-waiting first" is true; under each name the party (or "No
        party on file") and what the changes ask of us (regNegoCols' own words), then their first waiting ask's § and
        words (ngnTheirAsks / ngnSecOf / ngnAskWords) — nothing guessed, a line left out where the record has none. */
-    const days = c => { try { return typeof regNegoWaitDays === 'function' ? regNegoWaitDays(c) : null; } catch (_){ return null; } };
+    const days = c => { try { return typeof regNegoWaitDays === 'function' ? regNegoWaitDays(c) : null; } catch (_){ globalThis.hatiQuiet?.('lesson:days', _); return null; } };
     const all = L.map(c => ({ c, d: days(c) })).sort((a, b) => (b.d == null ? -1 : b.d) - (a.d == null ? -1 : a.d) || _lnName(a.c).localeCompare(_lnName(b.c)));
     const rows = all.slice(0, LS_ROWS);
-    const what = c => { try { return typeof regNegoCols === 'function' ? String(regNegoCols(c).changes || '') : ''; } catch (_){ return ''; } };
+    const what = c => { try { return typeof regNegoCols === 'function' ? String(regNegoCols(c).changes || '') : ''; } catch (_){ globalThis.hatiQuiet?.('lesson:what', _); return ''; } };
     const ask = c => { try { const A = typeof ngnTheirAsks === 'function' ? ngnTheirAsks(c) : [];
       const ch = A.slice().sort((a, b) => String(a.createdAt || a.at || '').localeCompare(String(b.createdAt || b.at || '')))[0];
       const w = ch && typeof ngnAskWords === 'function' ? ngnAskWords(ch) : '';
-      return w ? { sec: typeof ngnSecOf === 'function' ? ngnSecOf(ch) : '', words: w } : null; } catch (_){ return null; } };
+      return w ? { sec: typeof ngnSecOf === 'function' ? ngnSecOf(ch) : '', words: w } : null; } catch (_){ globalThis.hatiQuiet?.('lesson:ask', _); return null; } };
     const known = all.map(x => x.d).filter(v => v != null);
     return { type: 'table', waits: true, more: all.length - rows.length, allIds: _lnIds(all.map(x => x.c)), total: all.length, oldest: known.length ? Math.max(...known) : null,
       tk: 'waiting_days', head: ['ls_h_waits', 'ls_h_days_waiting'], rows: rows.map(x => ({ k: x.c.id, names: [x.c.id, _lnRef(x.c), _lnName(x.c)],
@@ -252,7 +252,7 @@ const LS_READ = {
   needs_you(X){
     if (!lsMayAct()) return { type: 'say', lk: 'ls_viewer' };
     if (typeof ndRead !== 'function' || typeof ndOnBoard !== 'function' || typeof ndParts !== 'function') return null;
-    let B = null; try { B = ndOnBoard(ndRead()); } catch (_){ B = null; }
+    let B = null; try { B = ndOnBoard(ndRead()); } catch (_){ globalThis.hatiQuiet?.('lesson:needs_you', _); B = null; }
     const cidOf = r => r && (r.cid || (r.it && (r.it.cid || (r.it.c && r.it.c.id))) || (r.x && r.x.c && r.x.c.id) || (r.c && r.c.id)) || '';
     let all = (B ? B.you.concat(B.jambo) : []).filter(Boolean);
     if (X.where) all = all.filter(r => { const id = cidOf(r); return id && X.ids.has(id); });
@@ -307,7 +307,7 @@ const LS_READ = {
     if (!all.length) return null;
     const bar = { high: [], medium: [], low: [] }; scored.forEach(x => bar[band(x.r)].push(x.c.id));
     const sevW = { high: 0, med: 1, low: 2 };
-    const why = c => { let f = []; try { f = (typeof openFindings === 'function') ? (openFindings(c) || []) : []; } catch (_){ f = []; }
+    const why = c => { let f = []; try { f = (typeof openFindings === 'function') ? (openFindings(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('lesson:why', _); f = []; }
       const w = f.slice().sort((a, b) => (sevW[a.sev] ?? 3) - (sevW[b.sev] ?? 3))[0]; return w && w.title ? String(w.title) : ''; };
     const rows = all.slice(0, LS_ROWS);
     return { type: 'table', more: all.length - rows.length, allIds: _lnIds(all.map(x => x.c)), bar, head: ['ls_h_agreement', 'ls_h_party', 'ls_h_risk'], rows: rows.map(x => ({ k: x.c.id, stream: x.c.folder || '', names: [x.c.id, _lnRef(x.c), _lnName(x.c)],
@@ -424,7 +424,7 @@ const LS_READ = {
   approvals(X){
     if (!lsMayAct()) return { type: 'say', lk: 'ls_viewer' };
     if (typeof apWorkRows !== 'function') return null;
-    let W = null; try { W = apWorkRows(); } catch (_){ W = null; }
+    let W = null; try { W = apWorkRows(); } catch (_){ globalThis.hatiQuiet?.('lesson:approvals', _); W = null; }
     const all = W ? W.yours.filter(r => r && r.c && !r.done && X.ids.has(r.c.id)) : [];
     if (!all.length) return null;
     const rows = all.slice(0, LS_ROWS);
@@ -450,7 +450,7 @@ const LS_READ = {
   findings(X, c){
     const onScreen = !!(c && window.intel && intel.paper && intel.paper.mode === 'paper' && String(intel.paper.id) === String(c.id));
     if (!onScreen) return { type: 'say', lk: 'ls_open_clauses' };
-    let L = null; try { L = (typeof stkLivePoints === 'function') ? stkLivePoints(c) : null; } catch (_){ L = null; }
+    let L = null; try { L = (typeof stkLivePoints === 'function') ? stkLivePoints(c) : null; } catch (_){ globalThis.hatiQuiet?.('lesson:findings', _); L = null; }
     if (!L) return { type: 'say', lk: 'ls_not_read' };
     const n = (typeof stkCounts === 'function') ? stkCounts(L) : { need: 0, look: 0, note: 0 };
     if (!n.need && !n.look && !n.note) return { type: 'say', lk: 'ls_nothing_found' };
@@ -504,7 +504,7 @@ function lessonBoard(what, c, show){
   /* the scope this drawing counted, drawn in its head: what it was narrowed to and how many contracts that is */
   const scope = S.of === 'book' ? { stream: X.where && X.where.stream || '', party: X.where && X.where.party || '', stage: X.where && X.where.stage || '',
     period: X.period || null, n: X.live.length, whole: !X.where } : null;
-  const read = k => { let b = null; try { b = LS_READ[k](X, c); } catch (_){ b = null; } return b; };
+  const read = k => { let b = null; try { b = LS_READ[k](X, c); } catch (_){ globalThis.hatiQuiet?.('lesson:read', _); b = null; } return b; };
   if (S.money && !lsMoneyOk()){
     const twin = read(S.twin);
     return Object.assign(twin || { type: 'say', lk: X.where ? 'ls_none_here' : 'ls_empty' }, { nomoney: true, what: S.twin }, scope ? { scope } : {});
@@ -527,7 +527,7 @@ function lessonSayClean(say){
   t = t.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (m, y, mo, d) => {
     const dt = new Date(+y, +mo - 1, +d);
     if (isNaN(dt) || dt.getMonth() !== +mo - 1) return m;
-    try { return dt.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ return m; }
+    try { return dt.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ globalThis.hatiQuiet?.('lesson:lessonSayClean', _); return m; }
   });
   return t;
 }
@@ -657,7 +657,7 @@ async function lessonSettle(res, again){
   let L = lessonFill(res.lesson); if (!L) return res;
   let bad = lessonCheck(L);
   if (bad.length && typeof again === 'function'){
-    let r2 = null; try { r2 = await again(lessonCheckNote(L, bad)); } catch (_){ r2 = null; }
+    let r2 = null; try { r2 = await again(lessonCheckNote(L, bad)); } catch (_){ globalThis.hatiQuiet?.('lesson:lessonSettle', _); r2 = null; }
     if (r2 && r2.lesson){ const L2 = lessonFill(r2.lesson); const bad2 = L2 ? lessonCheck(L2) : bad; if (L2 && bad2.length <= bad.length){ res = r2; L = L2; bad = bad2; } }
   }
   if (bad.length) lessonPlain(L, bad);
@@ -677,7 +677,7 @@ function lessonFromAnswer(res){
 const _lnRun = new Map();
 const _lnKept = new Map();
 const lsNow = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-const lsPhone = () => { try { return typeof matchMedia === 'function' && matchMedia(window.M_QUERY || 'screen and (max-width: 767px)').matches; } catch (_){ return false; } };
+const lsPhone = () => { try { return typeof matchMedia === 'function' && matchMedia(window.M_QUERY || 'screen and (max-width: 767px)').matches; } catch (_){ globalThis.hatiQuiet?.('lesson:lsPhone', _); return false; } };
 function lessonRunOf(L){
   let R = _lnRun.get(L.id);
   /* not run in this sitting (a reload, the phone): the lesson stands finished and still */
@@ -687,8 +687,8 @@ function lessonRunOf(L){
 
 /* ---------------- DRAWING ---------------- */
 const _lnTone = t => (typeof t === 'string' && t.indexOf('var(') === 0) ? t : t === 'accent' ? 'var(--accent-ink)' : (typeof hmStageTone === 'function' && t) ? (hmStageTone(t) || 'var(--st-gray-dot)') : 'var(--st-gray-dot)';
-const _lnMonthWord = (m, long) => { const [y, mo] = String(m).split('-').map(Number); try { return new Date(y, mo - 1, 1).toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, long ? { month: 'short', year: 'numeric' } : { month: 'short' }); } catch (_){ return m; } };
-const _lnDayWord = d => { try { return new Date(d + 'T00:00:00').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short' }); } catch (_){ return d; } };
+const _lnMonthWord = (m, long) => { const [y, mo] = String(m).split('-').map(Number); try { return new Date(y, mo - 1, 1).toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, long ? { month: 'short', year: 'numeric' } : { month: 'short' }); } catch (_){ globalThis.hatiQuiet?.('lesson:_lnMonthWord', _); return m; } };
+const _lnDayWord = d => { try { return new Date(d + 'T00:00:00').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short' }); } catch (_){ globalThis.hatiQuiet?.('lesson:_lnDayWord', _); return d; } };
 function _lnLabel(x){
   if (x.st && x.lk){ const w = String(_lnT(x.lk)); return w.charAt(0) + w.slice(1).toLowerCase(); }   /* as the Board's key draws it: "In review" */
   if (x.st) return (typeof statusLabel === 'function') ? statusLabel(x.st) : x.st;
@@ -773,7 +773,7 @@ function _lnRiskBarHtml(b){
 }
 /* a table's row is a door only where its key is a contract this reader can open */
 function _lnRowGo(r, i){
-  let c = null; try { c = (r && r.k && typeof getContract === 'function') ? getContract(r.k) : null; } catch (_){ c = null; }
+  let c = null; try { c = (r && r.k && typeof getContract === 'function') ? getContract(r.k) : null; } catch (_){ globalThis.hatiQuiet?.('lesson:_lnRowGo', _); c = null; }
   return c ? ` data-lsn-act="go" data-lsn-go="rows:${i}"` : '';
 }
 /* under a drawing a target can measure: the latest figure against this person's target with its light, then Change
@@ -832,7 +832,7 @@ function _lnWaitsHtml(b, D, gap){
 /* THE RENEWALS TABLE, THE LEGORA + STRIPE WAY: a timeline of the decisions, rows with the stream's stripe, the badge,
    the paper's words and a days-left pill; the foot counts this week and this month in colour and names the streams */
 /* a decision day, with its year once it is far enough off to be read as this year's ("1 Jan" 398 days away) */
-const _lnRnDay = (day, d) => { if (d == null || d < 300) return _lnDayWord(day); try { return new Date(day + 'T00:00:00').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ return day; } };
+const _lnRnDay = (day, d) => { if (d == null || d < 300) return _lnDayWord(day); try { return new Date(day + 'T00:00:00').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ globalThis.hatiQuiet?.('lesson:_lnRnDay', _); return day; } };
 const _lnUrg = d => d == null ? 'n' : d <= LS_RN_WEEK ? 'r' : d <= LS_RN_MONTH ? 'a' : 'n';
 function _lnRenewTimelineHtml(b, D){
   const span = b.span || LS_RN_SPAN, pts = (b.dots || []).filter(p => p.d <= span); if (!pts.length) return '';
@@ -841,7 +841,7 @@ function _lnRenewTimelineHtml(b, D){
   /* month marks along the axis: every month over three months, every few over a longer look, the year on January */
   const months = [], t0 = new Date(), n = Math.ceil(span / 30), step = Math.max(1, Math.ceil(n / 4));
   for (let k = step; k <= n; k += step){ const m = new Date(t0.getFullYear(), t0.getMonth() + k, 1); const d = Math.round((m - new Date(t0.getFullYear(), t0.getMonth(), t0.getDate())) / 864e5);
-    if (d <= span * 0.97) months.push({ d, w: (() => { try { return m.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, m.getMonth() === 0 || span > 200 ? { month: 'short', year: 'numeric' } : { month: 'short' }); } catch (_){ return ''; } })() }); }
+    if (d <= span * 0.97) months.push({ d, w: (() => { try { return m.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, m.getMonth() === 0 || span > 200 ? { month: 'short', year: 'numeric' } : { month: 'short' }); } catch (_){ globalThis.hatiQuiet?.('lesson:_lnRenewTimelineHtml', _); return ''; } })() }); }
   const first = Math.min(...Object.keys(by).map(Number));
   const dots = Object.keys(by).map(Number).sort((a, c) => a - c).map((d, i) => { const g = by[d], u = _lnUrg(d);
     return `<span class="lsn-rt-p is-${u}" style="left:${x(d)}" title="${_lnE(_lnT('ls_rn_tl_dot', { n: g.length, day: _lnRnDay(g[0].day, d) }))}" ${D(200 + i * 60)}>${g.length > 1 ? `<b>${g.length}</b>` : ''}</span>`; }).join('');
@@ -887,7 +887,7 @@ function _lnSegHtml(b, D, SC){
 function _lnUnderHtml(b){
   const may = lsMayAct();
   const rows = (b.under || []).map((r, j) => {
-    let c = null; try { c = (typeof getContract === 'function') ? getContract(r.k) : null; } catch (_){ c = null; }
+    let c = null; try { c = (typeof getContract === 'function') ? getContract(r.k) : null; } catch (_){ globalThis.hatiQuiet?.('lesson:_lnUnderHtml', _); c = null; }
     const fill = may && r.owed > 0;
     const btn = c ? `<button type="button" class="lsn-ur-act" data-lsn-act="go" data-lsn-go="under:${j}">${_lnE(_lnT(fill ? 'ls_ur_fill' : 'ls_ur_open'))}</button>` : '';
     const where = r.where && (r.where.sec || r.where.label) ? `<span class="lsn-ur-q"><b>${_lnE(r.where.sec)}</b>${r.where.sec && r.where.label ? ' · ' : ''}${_lnE(r.where.label)}</span>` : '';
@@ -1065,7 +1065,7 @@ function _lnBoardIds(b){
   const out = [], seen = new Set(), push = id => { if (id && !seen.has(String(id))){ seen.add(String(id)); out.push(id); } };
   [].concat(b.items || [], b.parts || [], b.cols || [], b.pts || []).forEach(x => (x && Array.isArray(x.ids) ? x.ids : []).forEach(push));
   if (b.bar) Object.values(b.bar).forEach(v => (v || []).forEach(push));
-  (b.rows || []).forEach(r => { let c = null; try { c = (r && r.k && typeof getContract === 'function') ? getContract(r.k) : null; } catch (_){ c = null; } if (c) push(c.id); });
+  (b.rows || []).forEach(r => { let c = null; try { c = (r && r.k && typeof getContract === 'function') ? getContract(r.k) : null; } catch (_){ globalThis.hatiQuiet?.('lesson:_lnBoardIds', _); c = null; } if (c) push(c.id); });
   return out;
 }
 /* THE STEP'S ONE BUTTON: { lk, vars, ids } to Contracts, or { lk, door } for one contract's page */
@@ -1120,7 +1120,7 @@ function lessonRailGo(K, L, to){
   const R = _lnRun.get(L.id) || lessonRunOf(L);
   let guard = 0; while (R.shown <= to && guard++ < L.steps.length){ if (!lessonNext(K, L)) break; }
   const st = K.querySelector(`[data-lsn-step="${to}"]`);
-  if (st) try { st.scrollIntoView({ block: 'start', behavior: lsReduced() ? 'auto' : 'smooth' }); } catch (_){}
+  if (st) try { st.scrollIntoView({ block: 'start', behavior: lsReduced() ? 'auto' : 'smooth' }); } catch (_){ globalThis.hatiQuiet?.('lesson:lessonRailGo', _);}
   return !!st;
 }
 function lessonStepHtml(L, R, i, now){
@@ -1200,7 +1200,7 @@ function lessonTurnHtml(m){
   const L = m && m.lesson; if (!L || !Array.isArray(L.steps)) return '';
   lessonCssOn();
   const R = lessonRunOf(L);
-  if (typeof Promise !== 'undefined') Promise.resolve().then(lessonMountAll);
+  if (typeof Promise !== 'undefined') Promise.resolve().then(lessonMountAll).catch(err => globalThis.hatiQuiet?.('lesson:lessonTurnHtml', err));
   return `<div class="lsn jb-lesson" data-lsn-id="${_lnE(L.id)}" role="group" aria-label="${_lnE(_lnT('ls_label'))}">${lessonInnerHtml(L, R)}</div>`;
 }
 
@@ -1257,13 +1257,13 @@ function lessonNext(K, L){
   if (R.still){ R.still = false; R.at = L.steps.map(() => 0); }
   if (R.shown >= L.steps.length) return false;
   R.at[R.shown] = lsNow(); R.shown++; _lnRun.set(L.id, R);
-  if (L.week && R.shown >= L.steps.length) lessonWeekMark(L, 'done');
+  if (L.week && R.shown >= L.steps.length) Promise.resolve(lessonWeekMark(L, 'done')).catch(err => globalThis.hatiQuiet?.('lesson:lessonNext (1)', err));
   lessonPatch(K, L);
   const c = K.querySelector('.lsn-ctl');
-  if (c) try { c.scrollIntoView({ block: 'nearest', behavior: lsReduced() ? 'auto' : 'smooth' }); } catch (_){}
+  if (c) try { c.scrollIntoView({ block: 'nearest', behavior: lsReduced() ? 'auto' : 'smooth' }); } catch (_){ globalThis.hatiQuiet?.('lesson:lessonNext (2)', _);}
   return true;
 }
-const lsReduced = () => { try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_){ return false; } };
+const lsReduced = () => { try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_){ globalThis.hatiQuiet?.('lesson:lsReduced', _); return false; } };
 function lessonAll(K, L){
   const R = lessonRunOf(L); clearInterval(R.timer);
   lessonNext(K, L);
@@ -1321,16 +1321,16 @@ if (typeof document !== 'undefined' && !document._lnWired){
     if (act === 'next') lessonNext(K, L);
     else if (act === 'all') lessonAll(K, L);
     else if (act === 'replay') lessonReplay(K, L);
-    else if (act === 'save') lessonSave(L);
-    else if (act === 'board'){ const st = L.steps[Number(b.getAttribute('data-lsn-step-i'))]; const q = st && lessonBoardAsk(st.board); if (q && typeof boardShowGo === 'function') boardShowGo(q); }
+    else if (act === 'save') Promise.resolve(lessonSave(L)).catch(err => globalThis.hatiQuiet?.('lesson:load (1)', err));
+    else if (act === 'board'){ const st = L.steps[Number(b.getAttribute('data-lsn-step-i'))]; const q = st && lessonBoardAsk(st.board); if (q && typeof boardShowGo === 'function') Promise.resolve(boardShowGo(q)).catch(err => globalThis.hatiQuiet?.('lesson:load (2)', err)); }
     else if (act === 'askadmin' && typeof stAskFrom === 'function') stAskFrom('directory', _lnT('ls_money_ask'));
     else if (act === 'go'){ const at = b.getAttribute('data-lsn-at'); const st = b.closest('[data-lsn-step]');
       lessonGo(L, at != null ? Number(at) : (st ? Number(st.getAttribute('data-lsn-step')) : -1), b.getAttribute('data-lsn-go')); }
     else if (act === 'tgt') lessonTargetOpen(b.getAttribute('data-lsn-tk'));
     else if (act === 'act') lessonActRun(L, Number(b.getAttribute('data-lsn-step-i')));
     else if (act === 'rail') lessonRailGo(K, L, Number(b.getAttribute('data-lsn-to')));
-    else if (act === 'pic') lessonPictureCopy(L, Number(b.getAttribute('data-lsn-step-i')));
-    else if (act === 'weekskip') lessonWeekMark(L, 'skip').then(ok => { if (ok){ if (typeof toast === 'function') toast(_lnT('ls_week_skipped'), 'ok'); lessonPatch(K, L); } });
+    else if (act === 'pic') Promise.resolve(lessonPictureCopy(L, Number(b.getAttribute('data-lsn-step-i')))).catch(err => globalThis.hatiQuiet?.('lesson:load (3)', err));
+    else if (act === 'weekskip') lessonWeekMark(L, 'skip').then(ok => { if (ok){ if (typeof toast === 'function') toast(_lnT('ls_week_skipped'), 'ok'); lessonPatch(K, L); } }).catch(err => globalThis.hatiQuiet?.('lesson:load (4)', err));
     else if (act === 'why'){ const box = b.nextElementSibling; if (box){ const open = !!box.hidden; box.hidden = !open; b.setAttribute('aria-expanded', String(open)); } }
   }, true);
 }
@@ -1369,7 +1369,7 @@ function lessonTargetOpen(focusKey, err, typed){
     primary: { label: _lnT('ls_tgt_save'), attr: 'data-ls-tgt-save' },
     focus: '#ls-tgt-' + (keys.includes(focusKey) ? focusKey : keys[0]) };
   const form = err && typeof lgpRepaint === 'function' ? lgpRepaint(o) : lgpOpen(o);
-  if (form) form.addEventListener('submit', e => { e.preventDefault(); lessonTargetSave(form, focusKey); });
+  if (form) form.addEventListener('submit', e => { e.preventDefault(); Promise.resolve(lessonTargetSave(form, focusKey)).catch(err => globalThis.hatiQuiet?.('lesson:lessonTargetOpen', err)); });
   return !!form;
 }
 async function lessonTargetSave(form, focusKey){
@@ -1397,7 +1397,7 @@ function _lnColour(css, fall){
     if (typeof document === 'undefined' || !document.body) return fall;
     const el = document.createElement('span'); el.style.color = css; el.style.display = 'none'; document.body.appendChild(el);
     const v = getComputedStyle(el).color; el.remove(); return v && v !== 'rgba(0, 0, 0, 0)' ? v : fall;
-  } catch (_){ return fall; }
+  } catch (_){ globalThis.hatiQuiet?.('lesson:_lnColour', _); return fall; }
 }
 function _lnFit(x, t, w){ t = String(t == null ? '' : t); if (x.measureText(t).width <= w) return t; while (t.length > 1 && x.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
 function lessonPicture(L, i){
@@ -1465,27 +1465,27 @@ function lessonPicture(L, i){
         if (j === cols - 1 && j){ x.textAlign = 'right'; x.fillText(_lnFit(x, t, cw - 8), W - P, yy + 14); x.textAlign = 'left'; } else x.fillText(_lnFit(x, t, cw - 10), P + j * cw, yy + 14); }); });
   }
   x.fillStyle = quiet; x.font = font(400, 11.5);
-  let day = ''; try { day = new Date().toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ day = ''; }
+  let day = ''; try { day = new Date().toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ globalThis.hatiQuiet?.('lesson:lessonPicture', _); day = ''; }
   x.fillText('HaTi' + (day ? ' · ' + day : ''), P, Hh - 18);
   return cv;
 }
 async function lessonPictureCopy(L, i){
   const cv = lessonPicture(L, i); if (!cv) return false;
-  const blob = await new Promise(r => { try { cv.toBlob(r, 'image/png'); } catch (_){ r(null); } });
+  const blob = await new Promise(r => { try { cv.toBlob(r, 'image/png'); } catch (_){ globalThis.hatiQuiet?.('lesson:lessonPictureCopy (1)', _); r(null); } });
   if (!blob){ if (typeof toast === 'function') toast(_lnT('ls_pic_failed'), 'err'); return false; }
   try {
     if (typeof ClipboardItem === 'undefined' || !navigator.clipboard || !navigator.clipboard.write) throw new Error('no clipboard');
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
     if (typeof toast === 'function') toast(_lnT('ls_pic_copied'), 'ok');
     return 'copied';
-  } catch (_){
+  } catch (_){ globalThis.hatiQuiet?.('lesson:lessonPictureCopy (2)', _);
     try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = (String(L.title || 'HaTi').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().slice(0, 60) || 'HaTi') + '.png';
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       if (typeof toast === 'function') toast(_lnT('ls_pic_saved'), 'warn');
       return 'saved';
-    } catch (e){ if (typeof toast === 'function') toast(_lnT('ls_pic_failed'), 'err'); return false; }
+    } catch (e){ globalThis.hatiQuiet?.('lesson:lessonPictureCopy (3)', e); if (typeof toast === 'function') toast(_lnT('ls_pic_failed'), 'err'); return false; }
   }
 }
 /* ---------------- THE WEEKLY WALK, BEHIND THE BELL (owner, 28 Nov 2026: "A weekly walk behind the bell") ----------------
@@ -1503,11 +1503,11 @@ function lessonWeekKey(d){
   return y + '-W' + String(w).padStart(2, '0');
 }
 function lessonWeekOf(){
-  let u = null; try { u = (typeof currentUser === 'function') ? currentUser() : null; } catch (_){ u = null; }
+  let u = null; try { u = (typeof currentUser === 'function') ? currentUser() : null; } catch (_){ globalThis.hatiQuiet?.('lesson:lessonWeekOf', _); u = null; }
   const w = u && u.prefs && u.prefs.weekWalk; return (w && typeof w === 'object' && w.wk) ? w : null;
 }
 function lessonWeekDue(){
-  let u = null; try { u = (typeof currentUser === 'function') ? currentUser() : null; } catch (_){ u = null; }
+  let u = null; try { u = (typeof currentUser === 'function') ? currentUser() : null; } catch (_){ globalThis.hatiQuiet?.('lesson:lessonWeekDue', _); u = null; }
   if (!u) return false;
   const w = lessonWeekOf(); return !w || w.wk !== lessonWeekKey() || w.st === 'started';
 }
@@ -1536,14 +1536,14 @@ async function lessonWeekStart(){
   const m = lessonFromAnswer({ lesson: plan, _lessonFilled: L, answer: '' }); if (!m) return false;
   const A = (typeof window !== 'undefined') ? window.ai : null;
   if (A && Array.isArray(A.history)) A.history.push(Object.assign({ role: 'assistant' }, m));
-  try { if (typeof teachShow === 'function') teachShow(); else if (typeof aiHostsRepaint === 'function') aiHostsRepaint(); } catch (_){}
-  try { if (typeof updateAlertBadge === 'function') updateAlertBadge(); } catch (_){}
+  try { if (typeof teachShow === 'function') teachShow(); else if (typeof aiHostsRepaint === 'function') aiHostsRepaint(); } catch (_){ globalThis.hatiQuiet?.('lesson:lessonWeekStart (1)', _);}
+  try { if (typeof updateAlertBadge === 'function') updateAlertBadge(); } catch (_){ globalThis.hatiQuiet?.('lesson:lessonWeekStart (2)', _);}
   return L;
 }
 async function lessonWeekMark(L, st){
   const w = lessonWeekOf(); if (!w || !L || w.wk !== L.week || w.st === st) return false;
   const ok = (typeof stPrefSet === 'function') ? await stPrefSet('weekWalk', Object.assign({}, w, { st })) : false;
-  try { if (ok && typeof updateAlertBadge === 'function') updateAlertBadge(); } catch (_){}
+  try { if (ok && typeof updateAlertBadge === 'function') updateAlertBadge(); } catch (_){ globalThis.hatiQuiet?.('lesson:lessonWeekMark', _);}
   return ok;
 }
 function lessonRepaintAll(){

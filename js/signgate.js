@@ -67,7 +67,7 @@ function sgAcceptedProperly(v, isAdmin){
   if (to && to.id && a.byId && String(to.id) === String(a.byId)) return true;
   if (String(a.role || '') === 'admin') return true;
   if (a.byId && typeof isAdmin === 'function'){
-    try { if (isAdmin(String(a.byId))) return true; } catch (_) {}
+    try { if (isAdmin(String(a.byId))) return true; } catch (_) { globalThis.hatiQuiet?.('signgate:sgAcceptedProperly', _);}
   }
   return false;
 }

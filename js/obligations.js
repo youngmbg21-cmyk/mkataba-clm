@@ -14,7 +14,7 @@ function obRecurLabel(k){
   const key = OB_RECUR_KEY[k];
   if(!key) return en || String(k || '');
   try{ const t = (typeof i18t === 'function') ? i18t(key) : ''; return (t && t !== key) ? t : (en || String(k)); }
-  catch(_){ return en || String(k); }
+  catch(_){ globalThis.hatiQuiet?.('obligations:obRecurLabel', _); return en || String(k); }
 }
 
 /* ---- A DATE FIELD IS NOT ALWAYS A DATE ----
@@ -85,7 +85,7 @@ const isoDay = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')
    period governs it, as it governs the end date — read through `window` (family.js loads after this module); absent, the
    agreement's own. Every decide-by day reads this, never metadata.noticePeriodDays beside an amended end date. */
 function renewalNoticeOf(c){
-  try{ if(typeof window!=='undefined' && typeof window.effectiveNotice==='function') return window.effectiveNotice(c) || 0; }catch(_){}
+  try{ if(typeof window!=='undefined' && typeof window.effectiveNotice==='function') return window.effectiveNotice(c) || 0; }catch(_){ globalThis.hatiQuiet?.('obligations:renewalNoticeOf', _);}
   return Number(c && c.metadata && c.metadata.noticePeriodDays) || 0;
 }
 function renewalDecisionDate(c){
@@ -330,7 +330,7 @@ function renewalDecisionOf(c){
        ({ name }), and `decideBy` is the decide-by date — the day it was served
        is `servedOn`. It read back "Decided by a colleague … Decide-by was
        <the day it was served>". */
-    let dd = ''; try{ dd = renewalDecisionDate(c) || ''; }catch(_){ dd = ''; }
+    let dd = ''; try{ dd = renewalDecisionDate(c) || ''; }catch(_){ globalThis.hatiQuiet?.('obligations:renewalDecisionOf', _); dd = ''; }
     const who = (served.by && typeof served.by === 'object') ? served.by : { name:String(served.by || '') };
     const out = { answer:'lapse', at:served.at || '', by:who,
       expiry:(c && c.expiry) || '', decideBy:dd || served.servedOn, servedOn:served.servedOn, served:true };
@@ -388,13 +388,13 @@ function renewalNextStep(c){
   const out = { answer: d.answer, step: null, child: null, conflict: d.recorded ? d.recorded.answer : null };
   if(d.answer === 'lapse'){
     let served = null;
-    try{ served = (typeof window !== 'undefined' && window.noticeServed) ? noticeServed(c) : null; }catch(_){ served = null; }
+    try{ served = (typeof window !== 'undefined' && window.noticeServed) ? noticeServed(c) : null; }catch(_){ globalThis.hatiQuiet?.('obligations:renewalNextStep (1)', _); served = null; }
     out.step = served ? 'served' : 'notice';
     return out;
   }
   let kids = [];
   try{ kids = (typeof window !== 'undefined' && typeof window.familyChildren === 'function') ? (familyChildren(c.id) || []) : []; }
-  catch(_){ kids = []; }
+  catch(_){ globalThis.hatiQuiet?.('obligations:renewalNextStep (2)', _); kids = []; }
   const since = Date.parse(String(d.at || '')) || 0;
   const madeAt = k => Date.parse(String((k && (k.createdAt || ((k.audit || [])[0] || {}).at)) || '')) || 0;
   const executed = k => !!(k && (k.status === 'Signed' || k.hash || (k.execution && k.execution.at)));
@@ -436,7 +436,7 @@ function renewalNoticeTo(c){
      the one reading — it is the CLAIM that is narrowed, not the lookup. */
   if(!o) return { to:null, why:'none', name };
   let mem = [];
-  try{ mem = (typeof window.getUsers === 'function') ? (getUsers() || []) : []; }catch(_){ mem = []; }
+  try{ mem = (typeof window.getUsers === 'function') ? (getUsers() || []) : []; }catch(_){ globalThis.hatiQuiet?.('obligations:renewalNoticeTo (1)', _); mem = []; }
   const addressed = u => /.+@.+\..+/.test(String((u && u.email) || '').trim());
   let hit = null;
   if(o && o.id != null) hit = mem.find(u => u && String(u.id) === String(o.id) && addressed(u)) || null;
@@ -452,7 +452,7 @@ function renewalNoticeTo(c){
   try{
     if(typeof window.canAccessFolder === 'function' && !canAccessFolder(c.folder || '', hit))
       return { to:null, why:'unreachable', name: hit.name || name };
-  }catch(_){ /* a stage without the folder map answers as if it reaches */ }
+  }catch(_){ globalThis.hatiQuiet?.('obligations:renewalNoticeTo (2)', _); /* a stage without the folder map answers as if it reaches */ }
   /* WHAT THIS CANNOT KNOW, said here rather than discovered later: a non-admin
      reader is sent neither the workspace folder map nor another member's own
      folderAccess (both are admin-only), so userFolderAccess answers '*' for a
@@ -844,7 +844,7 @@ function renderObligationsSection(c){
      disagreeing about whether a press can lose a promise. Both are
      obligationRemove now, which asks, writes the trail line and repaints. */
   host.querySelectorAll('[data-ob-del]').forEach(b=>b.addEventListener('click',()=>{
-    obligationRemove(c, Number(b.getAttribute('data-ob-del'))); }));
+    Promise.resolve(obligationRemove(c, Number(b.getAttribute('data-ob-del')))).catch(err => globalThis.hatiQuiet?.('obligations:renderObligationsSection', err)); }));
   document.getElementById('ob-add')?.addEventListener('click',()=>openObligationForm(c));
   document.getElementById('ob-find')?.addEventListener('click',()=>runFindObligations(c));
 }
@@ -960,7 +960,7 @@ function openObligationForm(c, seed, opts){
   document.getElementById('of-x')?.addEventListener('click',()=>document.getElementById('of-cancel')?.click());
   document.getElementById('of-form')?.addEventListener('submit',e=>{ e.preventDefault();
     if(!document.getElementById('of-step-2')?.hasAttribute('hidden')) document.getElementById('of-save')?.click(); else document.getElementById('of-next')?.click(); });
-  setTimeout(()=>{ const f=document.getElementById('of-desc'); if(f){ try{ (typeof fieldFocus==='function')?fieldFocus(f,{ focusVisible:false }):f.focus({ preventScroll:true }); }catch(_){} } },0);
+  setTimeout(()=>{ const f=document.getElementById('of-desc'); if(f){ try{ (typeof fieldFocus==='function')?fieldFocus(f,{ focusVisible:false }):f.focus({ preventScroll:true }); }catch(_){ globalThis.hatiQuiet?.('obligations:openObligationForm', _);} } },0);
   let party=over?(['ours','theirs','both'].includes(seed.party)?seed.party:''):((seed.party==='theirs')?'theirs':'ours');
   /* THE WHY UNDER A SUGGESTION STAYS TRUE: the line under "Watched by" goes when the name is changed or the duty is
      theirs; the line under the proof tick goes when the tick is taken off */
@@ -1227,7 +1227,7 @@ async function runFindObligations(c, opts){
       onClick:()=>{ /* the contract's Obligations: the Board's view since stage 5 of the one-page Home plan */
         if(window.roomOpenAt) roomOpenAt(c.id,'oblig'); else if(window.openWorkspace) openWorkspace(c.id);
         setTimeout(()=>{ const live=(window.getContract&&getContract(c.id))||c;
-          if(!window.roomOpenAt&&window.roomGoTab) try{ roomGoTab(live,'oblig'); }catch(_){}
+          if(!window.roomOpenAt&&window.roomGoTab) try{ roomGoTab(live,'oblig'); }catch(_){ globalThis.hatiQuiet?.('obligations:onClick', _);}
           openObligationsReview(live, found); }, 0); } } }:undefined);
     return;
   }
@@ -1331,7 +1331,7 @@ function obKindOf(o){
 }
 function obWhoseOf(o){ return o && OB_WHOSE.includes(o.party) ? o.party : 'unsure'; }
 function obReviewHash(c){
-  try { return (typeof window !== 'undefined' && typeof window.triageWordingHash === 'function') ? String(window.triageWordingHash(c) || '') : ''; } catch (_){ return ''; }
+  try { return (typeof window !== 'undefined' && typeof window.triageWordingHash === 'function') ? String(window.triageWordingHash(c) || '') : ''; } catch (_){ globalThis.hatiQuiet?.('obligations:obReviewHash', _); return ''; }
 }
 /* the desk's decisions for THIS wording; a moved wording reads as none */
 /* NOTHING KEPT, NOTHING TO MEASURE (19 Nov 2026): with no decision on file the answer is "none" whatever the wording
@@ -1385,7 +1385,7 @@ function obKindSplitText(t){
   return ['dated', 'event', 'standing', 'unsure'].filter(k => t.kinds[k]).map(k => i18t('obd_split_' + k, { n: t.kinds[k] })).join(' · ');
 }
 /* a day in the reader's language (obDay, the page's own printer) */
-function obDeskDay(iso){ try { return obDay(iso); } catch (_){ return iso; } }
+function obDeskDay(iso){ try { return obDay(iso); } catch (_){ globalThis.hatiQuiet?.('obligations:obDeskDay', _); return iso; } }
 function obWhenChip(o){
   const k = obKindOf(o);
   if (k === 'event') return i18t('obd_when_event');
@@ -1430,15 +1430,15 @@ function obWhoseWord(c, w){
    A Viewer reads: no Decide, no acts (mayActOn). */
 let _dtp = null;
 function dutiesFound(c){
-  try { return (typeof window.triageHeldObligations === 'function') ? (window.triageHeldObligations(c) || []).filter(o => o && o.desc) : []; } catch (_){ return []; }
+  try { return (typeof window.triageHeldObligations === 'function') ? (window.triageHeldObligations(c) || []).filter(o => o && o.desc) : []; } catch (_){ globalThis.hatiQuiet?.('obligations:dutiesFound', _); return []; }
 }
 /* from another page: the contract's paper with its Dossier first (roomHomeLand), then its Duties page */
 function dutiesGo(cid){
   const c = (typeof window.getContract === 'function') ? getContract(cid) : null; if(!c) return false;
-  const here = () => { try { const pc = (typeof pdContract === 'function') ? pdContract() : null; return !!(pc && String(pc.id) === String(cid) && typeof pdOnPaper === 'function' && pdOnPaper()); } catch (_){ return false; } };
+  const here = () => { try { const pc = (typeof pdContract === 'function') ? pdContract() : null; return !!(pc && String(pc.id) === String(cid) && typeof pdOnPaper === 'function' && pdOnPaper()); } catch (_){ globalThis.hatiQuiet?.('obligations:here', _); return false; } };
   if(here() || typeof roomHomeLand !== 'function') return dutiesOpen(c);
-  try { if(typeof closeModal === 'function' && document.querySelector('#modal-root [role="dialog"]')) closeModal(); } catch (_){}
-  try { if(roomHomeLand(cid) === false) return dutiesOpen(c); } catch (_){ return dutiesOpen(c); }
+  try { if(typeof closeModal === 'function' && document.querySelector('#modal-root [role="dialog"]')) closeModal(); } catch (_){ globalThis.hatiQuiet?.('obligations:dutiesGo (1)', _);}
+  try { if(roomHomeLand(cid) === false) return dutiesOpen(c); } catch (_){ globalThis.hatiQuiet?.('obligations:dutiesGo (2)', _); return dutiesOpen(c); }
   let n = 0; const tick = () => { if(here()){ dutiesOpen(getContract(cid) || c); return; } if(++n < 40) setTimeout(tick, 100); else dutiesOpen(getContract(cid) || c); };
   setTimeout(tick, 50);
   return true;
@@ -1571,7 +1571,7 @@ async function dutiesReadAgain(c){
     live.triage = (live.triage && typeof live.triage === 'object') ? live.triage : { at: new Date().toISOString(), steps: {} };
     live.triage.steps = live.triage.steps || {};
     live.triage.steps.oblig = { ok: true, found: Array.isArray(found) ? found : [], cut: o.notice || '', again: new Date().toISOString() };
-    try { const txt = obligationsText(live); if(txt && txt.length >= OBLIG_TEXT_MIN) obligationsReadStamp(live, txt); } catch (_){}
+    try { const txt = obligationsText(live); if(txt && txt.length >= OBLIG_TEXT_MIN) obligationsReadStamp(live, txt); } catch (_){ globalThis.hatiQuiet?.('obligations:dutiesReadAgain', _);}
     if(typeof logAudit === 'function') logAudit(live, 'Obligation', `Duties read again: ${live.triage.steps.oblig.found.length} found`);
     persist(live); obligationSurfacesChanged();
     _dtpReading = '';
@@ -1585,7 +1585,7 @@ async function dutiesReadAgain(c){
   }
 }
 function _dtpRepaint(){ try { const b = document.querySelector('#dtp [data-dtp-again]'); if(!b) return; const on = !!_dtpReading;
-  b.disabled = on; if(typeof busySet === 'function') busySet(b, on); } catch (_){} }
+  b.disabled = on; if(typeof busySet === 'function') busySet(b, on); } catch (_){ globalThis.hatiQuiet?.('obligations:_dtpRepaint', _);} }
 function openDutiesPage(c, found, o){
   o = (o && typeof o === 'object') ? o : {};
   /* THE DUTIES PAGE STANDS IN THE MIDDLE, beside its contract's Dossier; the older 920px pop-up is deleted (owner,
@@ -1615,7 +1615,7 @@ function openDutiesPage(c, found, o){
   try{
     todo().forEach(x => { if(window.aiTraceNote) traces.set(_obKey(x.desc), aiTraceNote(c, { feature: 'obligations', kind: 'wording', what: x.desc, rested: x.quote || '' })); });
     if(traces.size && window.aiTraceSave) aiTraceSave(c);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('obligations:openDutiesPage (1)', _);}
   const whoseOfFound = x => { const w = obWhoseOf(x); return w === 'unsure' ? 'none' : w; };
   const whoseOfRec = r => obligationIsTheirs(r) ? 'them' : 'us';
   const statusOfRec = r => {
@@ -1703,7 +1703,7 @@ function openDutiesPage(c, found, o){
         ${acts}${tl.length ? `<p class="obdf-h">${E(i18t('dtp_tl'))}</p><ol class="obdf-tl">${tl.map(([t, d, k]) => `<li class="is-${k}"><span>${E(t)}</span><small>${E(d)}</small></li>`).join('')}</ol>` : ''}
         <p class="obdf-back"><button type="button" class="ui-link" data-dtp-letgo>‹ ${E(i18t('dtp_overview'))}</button></p></div>`;
     }
-    let Rn = null; try { Rn = (typeof window.ovMapRenewal === 'function') ? window.ovMapRenewal(c) : null; } catch (_){ Rn = null; }
+    let Rn = null; try { Rn = (typeof window.ovMapRenewal === 'function') ? window.ovMapRenewal(c) : null; } catch (_){ globalThis.hatiQuiet?.('obligations:faceHtml (1)', _); Rn = null; }
     const n = todo().length, them = R.filter(obligationIsTheirs).length;
     const head = n ? i18tn('dtp_ov_wait', n, { n }) : R.length ? i18tn('dtp_ov_on', R.length, { n: R.length }) : i18t('dtp_ov_none');
     const day = d => d ? obDay(d) : '—';
@@ -1719,10 +1719,10 @@ function openDutiesPage(c, found, o){
        — the bell, the Calendar's Decide, needsYouGo 'renewal' → pdOpenOnHome(id,'oblig') — lands on this page and lights
        #renewal-host, NEEDS_LAND): the one decision card, drawn into its holder once the panel stands; empty, it hides */
     const rnHost = Rn && (Rn.end || Rn.by) ? '<div id="renewal-host" class="empty:hidden pd-rn-decide" data-bare="1" data-compact="1"></div>' : '';
-    if (rnHost && typeof window.renderRenewalSection === 'function') setTimeout(() => { try { if (document.querySelector('[data-obdf] #renewal-host')) window.renderRenewalSection(getContract(c.id) || c); } catch (_){} }, 0);
+    if (rnHost && typeof window.renderRenewalSection === 'function') setTimeout(() => { try { if (document.querySelector('[data-obdf] #renewal-host')) window.renderRenewalSection(getContract(c.id) || c); } catch (_){ globalThis.hatiQuiet?.('obligations:faceHtml (2)', _);} }, 0);
     /* …and the words the renewal was read from, quoted with the clause they stand under, as the old tab's renewal lines
        said them (owner, 22 Oct 2026, the Legora way): the one reader, pdObRenewQuoteHtml; nothing when none was read */
-    let rnQ = ''; try { rnQ = (Rn && Rn.quote && typeof window.pdObRenewQuoteHtml === 'function') ? window.pdObRenewQuoteHtml(c, Rn) : ''; } catch (_){ rnQ = ''; }
+    let rnQ = ''; try { rnQ = (Rn && Rn.quote && typeof window.pdObRenewQuoteHtml === 'function') ? window.pdObRenewQuoteHtml(c, Rn) : ''; } catch (_){ globalThis.hatiQuiet?.('obligations:faceHtml (3)', _); rnQ = ''; }
     const acts = may() ? `<div class="obdf-acts">${n ? `<button type="button" class="ui-btn ui-btn-primary" data-dtp-first>${E(i18t('dtp_first'))} ›</button>` : ''}<button type="button" class="ui-btn" data-dtp-own>+ ${E(i18t('dtp_own'))}</button></div>` : '';
     return `<div class="obdf" data-obdf><p class="obdf-eye">${E(i18t('dtp_title') + ' · ' + ref)}</p><h3 class="obdf-t">${E(head)}</h3>
       ${Rn && Rn.end ? fact(i18t('dtp_ends'), day(Rn.end)) : ''}${Rn && Rn.by ? fact(i18t('dtp_notice'), day(Rn.by)) : ''}${rnQ ? `<div class="pd-rn-q obdf-rnq">${rnQ}</div>` : ''}
@@ -1730,7 +1730,7 @@ function openDutiesPage(c, found, o){
       ${tl.length ? `<p class="obdf-h">${E(i18t('dtp_life'))}</p><ol class="obdf-tl">${tl.map(([t, d, k]) => `<li class="is-${k || 'x'}"><span>${E(t)}</span><small>${E(d)}</small></li>`).join('')}</ol>` : ''}
       ${acts}${rnHost}</div>`;
   };
-  const panel = () => { try { if (typeof pdGlanceRepaint === 'function') pdGlanceRepaint(); } catch (_){} };
+  const panel = () => { try { if (typeof pdGlanceRepaint === 'function') pdGlanceRepaint(); } catch (_){ globalThis.hatiQuiet?.('obligations:panel', _);} };
   const paint = () => {
     const host = document.getElementById('dtp'); if(!host) return;
     const put = (k, h) => { const el = host.querySelector(`[data-dtp-part="${k}"]`); if(el) el.innerHTML = h; };
@@ -1762,9 +1762,9 @@ function openDutiesPage(c, found, o){
         if(rec){ if(x.clause) rec.clause = String(x.clause).slice(0, 20); rec.readAt = String((c.triage && c.triage.at) || new Date().toISOString()).slice(0, 10);
           if(x.origin === 'price' && x.price){ rec.origin = 'price'; rec.price = Object.assign({}, x.price); }
           if(x.origin === 'template'){ rec.origin = 'template'; if(x.tplKey){ const m = new Set(Array.isArray(c.tplObMinted) ? c.tplObMinted.map(String) : []); m.add(String(x.tplKey)); c.tplObMinted = [...m]; } } }
-        obReviewMark(c, x, 'added'); if(tr && window.aiTraceTaken) try { aiTraceTaken(c, tr); } catch (_){}
+        obReviewMark(c, x, 'added'); if(tr && window.aiTraceTaken) try { aiTraceTaken(c, tr); } catch (_){ globalThis.hatiQuiet?.('obligations:onSaved (1)', _);}
         persist(c); onward(); },
-      onSkip: () => { obReviewMark(c, x, 'skipped'); if(tr && window.aiTraceRefuse) try { aiTraceRefuse(c, tr, i18t('ob_trace_untick')); } catch (_){}
+      onSkip: () => { obReviewMark(c, x, 'skipped'); if(tr && window.aiTraceRefuse) try { aiTraceRefuse(c, tr, i18t('ob_trace_untick')); } catch (_){ globalThis.hatiQuiet?.('obligations:onSkip', _);}
         if(typeof logAudit === 'function') logAudit(c, 'Obligation', `Skipped: ${x.desc}`);
         persist(c); obligationSurfacesChanged(); onward(); },
       onCancel: () => { S.run = null; paint(); } });
@@ -1788,26 +1788,26 @@ function openDutiesPage(c, found, o){
     if((b = at('[data-dtp-decide]'))){ ev.preventDefault(); decide(Number(b.getAttribute('data-dtp-decide'))); return; }
     if(at('[data-dtp-first]')){ ev.preventDefault(); S.tab = 'left'; paint(); const j = L().findIndex(y => !dec(y)); if(j >= 0) decide(j); return; }
     if(at('[data-dtp-own]')){ ev.preventDefault(); own(null); return; }
-    if((b = at('[data-dtp-again]'))){ ev.preventDefault(); if(!b.disabled && may()) dutiesReadAgain(c); return; }
+    if((b = at('[data-dtp-again]'))){ ev.preventDefault(); if(!b.disabled && may()) Promise.resolve(dutiesReadAgain(c)).catch(err => globalThis.hatiQuiet?.('obligations:press (1)', err)); return; }
     if((b = at('[data-dtp-back]'))){ const x = L()[Number(b.getAttribute('data-dtp-back'))]; if(x && may()){ obReviewMark(c, x, null); persist(c); obligationSurfacesChanged(); } paint(); return; }
     if((b = at('[data-dtp-rec]'))){ S.rec = b.getAttribute('data-dtp-rec'); paint(); return; }
     if(at('[data-dtp-letgo]')){ S.rec = ''; paint(); return; }
     if((b = at('[data-dtp-done]'))){ const i = Number(b.getAttribute('data-dtp-done')), r = recs()[i]; if(r && may()) toggleObligation(c, (c.obligations || []).indexOf(r), { from: 'duties' }); paint(); return; }
     if((b = at('[data-dtp-change]'))){ change(Number(b.getAttribute('data-dtp-change'))); return; }
     if((b = at('[data-dtp-remove]'))){ const r = recs()[Number(b.getAttribute('data-dtp-remove'))]; if(r && may()){ S.rec = ''; Promise.resolve(obligationRemove(c, (c.obligations || []).indexOf(r))).then(paint, paint); } return; }
-    if((b = at('[data-dtp-chase]'))){ if(typeof obligationChase === 'function') obligationChase(c.id, b.getAttribute('data-dtp-chase')); return; }
+    if((b = at('[data-dtp-chase]'))){ if(typeof obligationChase === 'function') Promise.resolve(obligationChase(c.id, b.getAttribute('data-dtp-chase'))).catch(err => globalThis.hatiQuiet?.('obligations:press (2)', err)); return; }
     if(at('[data-dtp-close]')){ if(typeof closeModal === 'function') closeModal(); return; }
   };
   const mid = true;
   openModal(bodyHtml(), { maxWidth: 'none', label: i18t('dtp_title'), page: typeof pdMidPage === 'function' ? pdMidPage(i18t('dtp_title')) : undefined,
       onClose: () => { if (typeof pdMidOff === 'function') pdMidOff(); document.querySelectorAll('.dts-ov').forEach(x => x.remove());
-        if (_obdNow && _obdNow.c === c){ _obdNow = null; panel(); } if (typeof paintKtTriage === 'function' && document.getElementById('kt-triage-slot')) try { paintKtTriage(c); } catch (_){} } });
+        if (_obdNow && _obdNow.c === c){ _obdNow = null; panel(); } if (typeof paintKtTriage === 'function' && document.getElementById('kt-triage-slot')) try { paintKtTriage(c); } catch (_){ globalThis.hatiQuiet?.('obligations:onClose', _);} } });
   if (mid && typeof pdMidOn === 'function' && document.querySelector('#modal-root [data-dlg-page], #modal-under [data-dlg-page]')) pdMidOn('obs:' + c.id);
   _obdNow = { c, face: faceHtml, press, input: q => { S.q = q; const el = document.getElementById('dtp-list'); if(el) el.innerHTML = tableHtml(); } };
   panel();
   /* a renewal's Decide asked for every reading again (roomReadOnArrival): spent HERE, where its door lands now — the hidden
      Obligations panel that spent it is gone, and an ask left unspent was spent by the next ordinary door instead */
-  if(typeof window.roomReadAgainSpend === 'function') setTimeout(() => { try { window.roomReadAgainSpend((typeof getContract === 'function' && getContract(c.id)) || c); } catch (_){} }, 0);
+  if(typeof window.roomReadAgainSpend === 'function') setTimeout(() => { try { window.roomReadAgainSpend((typeof getContract === 'function' && getContract(c.id)) || c); } catch (_){ globalThis.hatiQuiet?.('obligations:openDutiesPage (2)', _);} }, 0);
   if(o.decide != null) decide(Number(o.decide));
   else if(o.own) own(typeof o.own === 'object' ? o.own : null);
   return true;
@@ -1838,9 +1838,9 @@ function openObligationsReview(c, found, back, place){
     try{
       return aiTraceNote(c, { feature: 'obligations', kind: 'wording',
         what: o && o.desc, rested: (o && o.quote) || '' });
-    }catch(_){ return null; }
+    }catch(_){ globalThis.hatiQuiet?.('obligations:openObligationsReview (1)', _); return null; }
   });
-  try{ if (trace.some(Boolean) && window.aiTraceSave) aiTraceSave(c); }catch(_){}
+  try{ if (trace.some(Boolean) && window.aiTraceSave) aiTraceSave(c); }catch(_){ globalThis.hatiQuiet?.('obligations:openObligationsReview (2)', _);}
   /* the reader's own changes to an item before it is added: whose job */
   const whoseNow = found.map(o => { const w = obWhoseOf(o); return w === 'them' ? 'them' : w === 'unsure' ? 'unsure' : 'us'; });
   /* `back` is the desk as the reader left it (Edit before adding → Back to
@@ -1988,7 +1988,7 @@ function openObligationsReview(c, found, back, place){
     if (o.clause) rec.clause = String(o.clause).slice(0, 20);
     c.obligations.push(rec);
     obReviewMark(c, o, 'added');
-    if (trace[i] && window.aiTraceTaken) try { aiTraceTaken(c, trace[i]); } catch (_){}
+    if (trace[i] && window.aiTraceTaken) try { aiTraceTaken(c, trace[i]); } catch (_){ globalThis.hatiQuiet?.('obligations:addOne', _);}
     return true;
   };
   const settled = (n, skipped) => {
@@ -2014,13 +2014,13 @@ function openObligationsReview(c, found, back, place){
     if (t.closest('[data-obd-add]')){ if (addOne(sel)){ settled(1, 0); toast(i18tn('ob_added_n', 1, { n: 1 }), 'ok'); } repaint(); return; }
     if (t.closest('[data-obd-skip]')){
       obReviewMark(c, found[sel], 'skipped');
-      if (trace[sel] && window.aiTraceRefuse) try { aiTraceRefuse(c, trace[sel], i18t('ob_trace_untick')); } catch (_){}
-      persist(c); if (window.paintKtTriage && document.getElementById('kt-triage-slot')) try { paintKtTriage(c); } catch (_){}
+      if (trace[sel] && window.aiTraceRefuse) try { aiTraceRefuse(c, trace[sel], i18t('ob_trace_untick')); } catch (_){ globalThis.hatiQuiet?.('obligations:press (3)', _);}
+      persist(c); if (window.paintKtTriage && document.getElementById('kt-triage-slot')) try { paintKtTriage(c); } catch (_){ globalThis.hatiQuiet?.('obligations:press (4)', _);}
       const next = found.findIndex((o, i) => i !== sel && !decision(i)); if (next >= 0) sel = next;
       repaint(); return;
     }
     if (t.closest('[data-obd-undo]')){ obReviewMark(c, found[sel], null); persist(c); repaint(); return; }
-    if (t.closest('[data-obd-go-tab]')){ closeModal(); if (window.roomGoTab) try { roomGoTab(c, 'oblig'); } catch (_){} return; }
+    if (t.closest('[data-obd-go-tab]')){ closeModal(); if (window.roomGoTab) try { roomGoTab(c, 'oblig'); } catch (_){ globalThis.hatiQuiet?.('obligations:press (5)', _);} return; }
     if (t.closest('[data-obd-edit]')){
       /* EDIT BEFORE ADDING OPENS THE WINDOW YOU KNOW (O-33): the existing
          form, filled from Copilot's reading; "Back to the list" returns here
@@ -2030,7 +2030,7 @@ function openObligationsReview(c, found, back, place){
       openObligationForm(c, { desc: o.desc || '', due: o.due || '', recurring: o.recurring || 'none', assignee: '', quote: o.quote || '',
         amount: Number(o.amount) > 0 ? Number(o.amount) : '', party: whoseNow[at] === 'them' ? 'theirs' : 'ours', doc: o.doc === true ? {} : undefined },
         { saveLabel: i18t('obd_add_ob'), cancelLabel: i18t('obd_back'),
-          onSaved: () => { obReviewMark(c, o, 'added'); if (trace[at] && window.aiTraceTaken) try { aiTraceTaken(c, trace[at]); } catch (_){} persist(c); openObligationsReview(c, found, back); },
+          onSaved: () => { obReviewMark(c, o, 'added'); if (trace[at] && window.aiTraceTaken) try { aiTraceTaken(c, trace[at]); } catch (_){ globalThis.hatiQuiet?.('obligations:onSaved (2)', _);} persist(c); openObligationsReview(c, found, back); },
           onCancel: () => { openObligationsReview(c, found, back); } });
       return;
     }
@@ -2042,7 +2042,7 @@ function openObligationsReview(c, found, back, place){
   }
   if (modal) modal.addEventListener('click', press);
   document.getElementById('or-cancel').addEventListener('click', () => {
-    if (window.paintKtTriage && document.getElementById('kt-triage-slot')) try { paintKtTriage(c); } catch (_){}
+    if (window.paintKtTriage && document.getElementById('kt-triage-slot')) try { paintKtTriage(c); } catch (_){ globalThis.hatiQuiet?.('obligations:openObligationsReview (3)', _);}
     closeModal(); });
   document.getElementById('or-add').addEventListener('click', () => {
     let n = 0; const skipped = dupe.filter(d => d).length;
@@ -2052,7 +2052,7 @@ function openObligationsReview(c, found, back, place){
     if (n || skipped) settled(n, 0);
     if (!n && skipped) logAudit(c, 'Obligation', `Nothing added from Jambo scan — the ${skipped === 1 ? 'one it found is' : skipped + ' it found are'} already on the contract`);
     persist(c); closeModal(); renderObligationsSection(c);
-    if (window.paintKtTriage && document.getElementById('kt-triage-slot')) try { paintKtTriage(c); } catch (_){}
+    if (window.paintKtTriage && document.getElementById('kt-triage-slot')) try { paintKtTriage(c); } catch (_){ globalThis.hatiQuiet?.('obligations:openObligationsReview (4)', _);}
     /* AND IT SAYS SO OUT LOUD: 'ok' when something arrived, 'warn' when not */
     toast(n === 0
       ? (skipped ? i18t('ob_added_none_dupes', { d: skipped }) : i18t('ob_added_none'))
@@ -2106,7 +2106,7 @@ function obligationReminderTo(o){
   const q = String((o && o.assignee) || '').trim().toLowerCase();
   if(!q) return null;
   let mem = [];
-  try{ mem = (typeof window.getUsers === 'function') ? (getUsers() || []) : []; }catch(_){ mem = []; }
+  try{ mem = (typeof window.getUsers === 'function') ? (getUsers() || []) : []; }catch(_){ globalThis.hatiQuiet?.('obligations:obligationReminderTo', _); mem = []; }
   const addressed = u => /.+@.+\..+/.test(String((u && u.email) || '').trim());
   const hit = mem.find(u => addressed(u) && String(u.email).trim().toLowerCase() === q)
     || mem.find(u => addressed(u) && String((u && u.name) || '').trim().toLowerCase() === q);
@@ -2117,7 +2117,7 @@ function obligationReminderTo(o){
    exactly as they are one person to the sweep. */
 function obligationIsMine(o){
   let me = null;
-  try{ me = (typeof currentUser === 'function') ? currentUser() : null; }catch(_){ me = null; }
+  try{ me = (typeof currentUser === 'function') ? currentUser() : null; }catch(_){ globalThis.hatiQuiet?.('obligations:obligationIsMine', _); me = null; }
   if(!me) return false;
   const to = obligationReminderTo(o);
   return !!(to && String(to.id) === String(me.id));
@@ -2131,7 +2131,7 @@ function obligationIsMine(o){
    filter on the Obligations page still reads the assignee. */
 function obligationRemindsMe(o, c){
   let me = null;
-  try{ me = (typeof currentUser === 'function') ? currentUser() : null; }catch(_){ me = null; }
+  try{ me = (typeof currentUser === 'function') ? currentUser() : null; }catch(_){ globalThis.hatiQuiet?.('obligations:obligationRemindsMe', _); me = null; }
   if(!me) return false;
   const to = obligationReminderTo(o);
   if(to && (!c || typeof canAccessFolder !== 'function' || canAccessFolder(c.folder || '', to)))
@@ -2721,7 +2721,7 @@ function obligationMarkDone(o, opts = {}){
   const asked = opts.at ? (window.dateOnly ? dateOnly(opts.at) : opts.at) : null;
   o.completedAt = (asked && asked <= today) ? asked : today;
   let by = '';
-  try{ by = String(((typeof currentUser === 'function') && currentUser() || {}).name || ''); }catch(_){ by = ''; }
+  try{ by = String(((typeof currentUser === 'function') && currentUser() || {}).name || ''); }catch(_){ globalThis.hatiQuiet?.('obligations:obligationMarkDone', _); by = ''; }
   o.completedBy = by;
   const note = String(opts.note || '').trim();
   if(note) o.completedNote = note.slice(0, OB_NOTE_MAX);
@@ -2763,7 +2763,7 @@ function obligationsReadStamp(c, text){
      readingStale, which still answers an old day-only stamp honestly. */
   c.obligationsReadAt = new Date().toISOString();
   let h = null;
-  try{ h = (typeof window.simhash64 === 'function') ? simhash64(String(text || '')) : null; }catch(_){ h = null; }
+  try{ h = (typeof window.simhash64 === 'function') ? simhash64(String(text || '')) : null; }catch(_){ globalThis.hatiQuiet?.('obligations:obligationsReadStamp', _); h = null; }
   if(h) c.obligationsReadHash = String(h); else delete c.obligationsReadHash;
   return c.obligationsReadAt;
 }
@@ -2881,7 +2881,7 @@ const obwWords = f => String((f && f.q) || '').trim().toLowerCase();
 function obwSays(o, q){
   const c = o._c || null;
   let who = '';
-  if(!obligationIsTheirs(o)){ try{ const m = obligationReminderTo(o); who = (m && m.name) || ''; }catch(_){ who = ''; } }
+  if(!obligationIsTheirs(o)){ try{ const m = obligationReminderTo(o); who = (m && m.name) || ''; }catch(_){ globalThis.hatiQuiet?.('obligations:obwSays', _); who = ''; } }
   const ref = (c && typeof window.contractRef === 'function') ? contractRef(c) : '';
   return [o.desc, o.cname || (c && c.name), o.counterparty || (c && c.counterparty), ref, o.cid, c && c.contractNo, who, o.completedBy]
     .map(x => String(x == null ? '' : x)).join(' ').toLowerCase().includes(q);
@@ -3065,7 +3065,7 @@ function obligationsDoorCount(){
     const byId = new Map((state.contracts || []).map(c => [c.id, c]));
     return openObligations().filter(o => obligationLateNow(o, byId.get(o.cid) || null)).length;
   }
-  catch(_){ return 0; }
+  catch(_){ globalThis.hatiQuiet?.('obligations:obligationsDoorCount', _); return 0; }
 }
 
 /* ---- A DOOR NARROWS TO WHAT ITS OWN NUMBER COUNTED ----
@@ -3093,7 +3093,7 @@ function obwGoFiltered(patch){
      Whose for one about a side, nothing left over from an earlier visit; a set handed over (`only`: Explorer's reminder
      line, Jambo) narrows the list under its own chip (obnPassF), on the first tab that holds any of it */
   _obnF = { who: (p.side === 'ours' || p.side === 'theirs') ? p.side : 'all', cid: 'all', st: p.state === 'overdue' ? 'late' : 'all', rem: 'all' };
-  { const o = obwOnly(_obwF); if(o && !o.cid){ let rows = []; try{ rows = obnRows().filter(r => o._set.has(r._key)); }catch(_){ rows = []; }
+  { const o = obwOnly(_obwF); if(o && !o.cid){ let rows = []; try{ rows = obnRows().filter(r => o._set.has(r._key)); }catch(_){ globalThis.hatiQuiet?.('obligations:obwGoFiltered', _); rows = []; }
       const tab = ['open', 'later', 'done'].find(k => rows.some(r => obnTwoTabOf(r) === k)); if(tab) _obnTab = tab; } }
   if(typeof setView === 'function') setView('obligations');
   else renderObligationsList();
@@ -3359,7 +3359,7 @@ function renderObligationsList(){
     go(tr.getAttribute('data-obw-cid'), tr.getAttribute('data-obw-key'))));
   host.querySelectorAll('[data-obw-chase]').forEach(b => b.addEventListener('click', ev => {
     ev.stopPropagation();
-    obligationChase(b.getAttribute('data-obw-cid'), b.getAttribute('data-obw-chase'));
+    Promise.resolve(obligationChase(b.getAttribute('data-obw-cid'), b.getAttribute('data-obw-chase'))).catch(err => globalThis.hatiQuiet?.('obligations:renderObligationsList', err));
   }));
   if(window.setActiveNav) setActiveNav('obligations');
 }
@@ -3435,7 +3435,7 @@ function obDay(iso, long){
   const loc = (typeof langLocale === 'function') ? langLocale() : 'en-GB';
   const same = d.getFullYear() === new Date().getFullYear();
   try{ return d.toLocaleDateString(loc, (long || !same) ? { day:'numeric', month:'short', year:'numeric' } : { day:'numeric', month:'short' }); }
-  catch(_){ return s; }
+  catch(_){ globalThis.hatiQuiet?.('obligations:obDay', _); return s; }
 }
 /* How far off a date is, in words: late, today, days, months, years. */
 function obligationRelWords(days){
@@ -3506,7 +3506,7 @@ function obligationDueSay(o, c){
    ours is the entity on this agreement. */
 function obPartyOf(o, c){
   if(obligationIsTheirs(o)) return (o && o.counterparty) || (c && c.counterparty) || '';
-  try{ return (typeof window.contractParty === 'function' && contractParty(c)) || ''; }catch(_){ return ''; }
+  try{ return (typeof window.contractParty === 'function' && contractParty(c)) || ''; }catch(_){ globalThis.hatiQuiet?.('obligations:obPartyOf', _); return ''; }
 }
 function obWhoCellHtml(o, drawn){
   if(obligationIsTheirs(o)) return `<span class="ins-quiet">${_obEsc(i18t('ob_side_theirs'))}</span>`;
@@ -3711,7 +3711,7 @@ function obTheirRemindTo(o, c){
 function obTheirsPlan(o, c){
   const cp = o.counterparty || (c && c.counterparty) || i18t('ob_side_theirs');
   /* said only where the run really writes: switched on, someone to write to, and a deal not over or in dispute (FE17-4) */
-  let theirOn = false; try { theirOn = !!(remindTheirsCfg().on && o.remindTheirs === true && obTheirRemindTo(o, c) && !obChaseShutKey(c)); } catch (_){ theirOn = false; }
+  let theirOn = false; try { theirOn = !!(remindTheirsCfg().on && o.remindTheirs === true && obTheirRemindTo(o, c) && !obChaseShutKey(c)); } catch (_){ globalThis.hatiQuiet?.('obligations:obTheirsPlan', _); theirOn = false; }
   const m = obligationReachable(obligationReminderTo(o), c);
   const first = m ? (String(m.name || '').trim().split(/\s+/)[0] || m.name || '') : '';
   const admins = i18t('ob_rem_admins');
@@ -3753,7 +3753,7 @@ function obligationOwnerTo(c){
   const ow = c && c.owner;
   if(!ow) return null;
   let mem = [];
-  try{ mem = (typeof window.getUsers === 'function') ? (getUsers() || []) : []; }catch(_){ mem = []; }
+  try{ mem = (typeof window.getUsers === 'function') ? (getUsers() || []) : []; }catch(_){ globalThis.hatiQuiet?.('obligations:obligationOwnerTo', _); mem = []; }
   const byId = ow.id != null ? mem.find(u => u && String(u.id) === String(ow.id)) : null;
   if(byId) return /.+@.+\..+/.test(String(byId.email || '').trim()) ? obligationReachable(byId, c) : null;
   return ow.name ? obligationReachable(obligationReminderTo({ assignee: ow.name }), c) : null;
@@ -3864,9 +3864,9 @@ function obligationShowInContract(cid, quote){
   const tryIt = () => {
     n++;
     const live = window.getContract ? getContract(cid) : c;
-    if(n === 1 && !home && window.roomGoTab){ try{ roomGoTab(live, 'docs'); }catch(_){} }
+    if(n === 1 && !home && window.roomGoTab){ try{ roomGoTab(live, 'docs'); }catch(_){ globalThis.hatiQuiet?.('obligations:tryIt (1)', _);} }
     let ok = false;
-    try{ ok = !!(typeof window.scrollToQuote === 'function' && window.scanCanvas && scanCanvas() && scrollToQuote(quote)); }catch(_){ ok = false; }
+    try{ ok = !!(typeof window.scrollToQuote === 'function' && window.scanCanvas && scanCanvas() && scrollToQuote(quote)); }catch(_){ globalThis.hatiQuiet?.('obligations:tryIt (2)', _); ok = false; }
     if(ok) return;
     if(n < OB_SHOW_TRIES) setTimeout(tryIt, OB_SHOW_MS);
     else if(window.toast) toast(i18t('ob_show_nofind'), 'warn');
@@ -3926,7 +3926,7 @@ function obPanelActs(o, c, i, ctx){
     if(may) acts.push({ k:'edit', label: i18t('ob_edit_cap'), icon:'pencil', run: () => { const h = obLocate(obKeyOf(c.id, o, i)); if(h) openObligationForm(h.c, { ...h.o, _i: h.i }); } });
     /* REMOVE, last, at once with Undo (obligationRemove): the old tab's ⋯ menu carried it, the new look's face draws
        these acts only, so it stands here — otherwise no way to take an obligation off is left (#762) */
-    if(may && typeof newLookOn === 'function' && newLookOn()) acts.push({ k:'remove', label: i18t('ob_remove_cap'), icon:'trash', title: i18t('ob_remove_says'), run: () => { const h = obLocate(obKeyOf(c.id, o, i)); if(h) obligationRemove(h.c, h.i); } });
+    if(may && typeof newLookOn === 'function' && newLookOn()) acts.push({ k:'remove', label: i18t('ob_remove_cap'), icon:'trash', title: i18t('ob_remove_says'), run: () => { const h = obLocate(obKeyOf(c.id, o, i)); if(h) Promise.resolve(obligationRemove(h.c, h.i)).catch(err => globalThis.hatiQuiet?.('obligations:run', err)); } });
   } else {
     /* the doors every list draws: Negotiation · Workspace (the Document door
        went, owner 15 Oct 2026; the row itself opens the Board's Obligations) */
@@ -3998,7 +3998,7 @@ function obOpenContract(cid, key){
   if(!window.openWorkspace) return;
   openWorkspace(cid);
   const c = window.getContract ? getContract(cid) : null;
-  if(c && window.roomGoTab) try{ roomGoTab(c, 'oblig'); }catch(_){}
+  if(c && window.roomGoTab) try{ roomGoTab(c, 'oblig'); }catch(_){ globalThis.hatiQuiet?.('obligations:obOpenContract', _);}
 }
 
 /* ---- THE PANEL: one builder, two homes ---- */
@@ -4026,13 +4026,13 @@ function obPanelOpts(o, c, i, ctx){
     { k:'repeats', label: i18t('ob_f_repeats'), v: _obEsc(obRepeatsWord(o)) },
   ];
   if(ctx === 'page'){
-    let owner = ''; try{ owner = (typeof window.contractOwnerName === 'function' && contractOwnerName(c)) || ''; }catch(_){ owner = ''; }
+    let owner = ''; try{ owner = (typeof window.contractOwnerName === 'function' && contractOwnerName(c)) || ''; }catch(_){ globalThis.hatiQuiet?.('obligations:obPanelOpts (1)', _); owner = ''; }
     const keep = facts.filter(x => x && (x.k === 'due' || x.k === 'repeats' || (x.k === 'amount')));
     facts.length = 0; keep.forEach(x => facts.push(x));
     facts.push({ k:'contract', label: i18t('ob_f_contract'), v: _obEsc(c.name || '') },
       { k:'owner', label: i18t('ins_f_owner'), v: _obEsc(owner) });
   }
-  let kind = ''; try{ kind = (typeof window.cKind === 'function') ? cKind(c) : ''; }catch(_){ kind = ''; }
+  let kind = ''; try{ kind = (typeof window.cKind === 'function') ? cKind(c) : ''; }catch(_){ globalThis.hatiQuiet?.('obligations:obPanelOpts (2)', _); kind = ''; }
   const ref = _obEsc(window.contractRef ? contractRef(c) : c.id);
   const eyebrow = ctx === 'page'
     ? `<span class="ins-ref hati-ref">${ref}</span>${kind ? ' · ' + _obEsc(kind) : ''}`
@@ -4054,7 +4054,7 @@ function obPanelOpts(o, c, i, ctx){
       + insSecHtml(i18t('ob_sec_reminders'), '', `<p class="ins-p">${obligationReminderLine(o, c)} <button type="button" class="ui-link" data-ob-rem-more aria-expanded="false">${_obEsc(i18t('ob_rem_how'))}</button></p><p class="ins-p ob-rem-full" data-ob-rem-full hidden>${obligationReminderSay(o, c)}</p>`, 'ins-rem')
       + (ctx === 'page' ? obWordingSectionHtml(o) : obHistoryHtml(o, c))
       + (ctx === 'page' && typeof window.jlReadsHtml === 'function' ? jlReadsHtml(c) : ''),
-    onMenu: act => { if(act === 'remove'){ const h = obLocate(obKeyOf(c.id, o, i)); if(h) obligationRemove(h.c, h.i); } },
+    onMenu: act => { if(act === 'remove'){ const h = obLocate(obKeyOf(c.id, o, i)); if(h) Promise.resolve(obligationRemove(h.c, h.i)).catch(err => globalThis.hatiQuiet?.('obligations:onMenu', err)); } },
   };
 }
 /* DOES IT RENEW BY ITSELF — THE ONE READING (18 Nov 2026, the read-down bug): the contract's renewal type as its wording
@@ -4126,7 +4126,7 @@ function obPanelFive(o, c, i){
    and Decide — the renewal's own door (needsYouGo 'renewal', as the row's Decide) — the black button */
 function obDecisionFive(r){
   const c = r._c, d = r.days, ref = window.contractRef ? contractRef(c) : c.id;
-  let end = ''; try{ end = String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); }catch(_){ end = ''; }
+  let end = ''; try{ end = String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); }catch(_){ globalThis.hatiQuiet?.('obligations:obDecisionFive', _); end = ''; }
   const open = () => obOpenContract(c.id, r._key);
   return { eyebrow: [i18t('jov5_obp_eb_dec'), c.counterparty, ref].filter(Boolean).join(' · '),
     title: i18t('jov5_obp_t_dec', { name: c.name || ref, when: obligationRelWords(d) }),
@@ -4192,7 +4192,7 @@ function obPaintPanel(hostId, o, c, i, ctx, emptyMsg){
   const load = (typeof restoreHeavyFields === 'function') ? restoreHeavyFields
     : (typeof ensureFull === 'function') ? ensureFull : null;
   if(!api || !load){ paintHist('none'); return; }
-  Promise.resolve().then(() => load(c)).then(() => paintHist(null)).catch(() => paintHist('failed'));
+  Promise.resolve().then(() => load(c)).then(() => paintHist(null)).catch((err) => { globalThis.hatiQuiet?.('obligations:obPaintPanel', err); return paintHist('failed'); });
 }
 
 /* ---- THE LIST: grouped by when, the money each group adds up to ----
@@ -4332,7 +4332,7 @@ function obWeekRange(k){
     return a.getMonth() === z.getMonth()
       ? `${a.getDate()}–${z.toLocaleDateString(loc, { day: 'numeric', month: 'long' })}`
       : `${a.toLocaleDateString(loc, { day: 'numeric', month: 'long' })} – ${z.toLocaleDateString(loc, { day: 'numeric', month: 'long' })}`;
-  }catch(_){ return ''; }
+  }catch(_){ globalThis.hatiQuiet?.('obligations:obWeekRange', _); return ''; }
 }
 function obWeekGroups(rows){
   const keys = ['overdue', ...Array.from({ length: OB_WEEKS_SHOWN }, (_, i) => 'w' + i), 'later', 'nodate', 'waiting', 'held', 'done'];
@@ -4359,7 +4359,7 @@ function obWeekDay(iso, withMonth){
   try{
     const wd = d.toLocaleDateString(loc, { weekday: 'short' });
     return `${wd} ${withMonth ? d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }) : d.getDate()}`;
-  }catch(_){ return obDay(iso); }
+  }catch(_){ globalThis.hatiQuiet?.('obligations:obWeekDay', _); return obDay(iso); }
 }
 /* WHICH LATER WEEKS ARE OPEN, per sitting: a press on the week's line opens
    or folds it; "Open every week" opens them all. AS DRAWN every week's card
@@ -4405,7 +4405,7 @@ function obwDecisions(){
     const dd = renewalDecisionDate(c); if(!dd) return;
     const d = (typeof daysUntil === 'function') ? daysUntil(dd) : null;
     if(d == null || !isFinite(d) || d < 0 || d > RENEWAL_WINDOW_DAYS) return;
-    let owner = ''; try{ owner = (typeof window.contractOwnerName === 'function' && contractOwnerName(c)) || ''; }catch(_){ owner = ''; }
+    let owner = ''; try{ owner = (typeof window.contractOwnerName === 'function' && contractOwnerName(c)) || ''; }catch(_){ globalThis.hatiQuiet?.('obligations:obwDecisions', _); owner = ''; }
     const ref = (typeof window.contractRef === 'function') ? contractRef(c) : c.id;
     const o = { id: '', _dec: true, desc: i18t('ob_wk_dec_desc', { name: c.name || ref }), due: dd, party: 'us', assignee: owner,
       recurring: 'none', status: 'open', cid: c.id, cname: c.name || '', counterparty: c.counterparty || '' };
@@ -4650,7 +4650,7 @@ function obwWeekRowHtml(r, W){
 /* THE ACTS, ONE LISTENER, armed once at load: each press reads the row it is
    on at press time and ends in that act's existing door. */
 function obwRowAct(k, key, cid){
-  if(k === 'review'){ const c = window.getContract ? getContract(cid) : null; if(c) runFindObligations(c); return; }
+  if(k === 'review'){ const c = window.getContract ? getContract(cid) : null; if(c) Promise.resolve(runFindObligations(c)).catch(err => globalThis.hatiQuiet?.('obligations:obwRowAct (1)', err)); return; }
   if(k === 'decide'){
     const id = String(key || '').split('::')[0];
     if(typeof window.needsYouGo === 'function') needsYouGo('renewal', id);
@@ -4658,7 +4658,7 @@ function obwRowAct(k, key, cid){
   }
   const h = obLocate(key); if(!h) return;
   if(k === 'done') openObligationDone(h.c, h.i);
-  else if(k === 'chase') obligationChase(h.c.id, h.o.id);
+  else if(k === 'chase') Promise.resolve(obligationChase(h.c.id, h.o.id)).catch(err => globalThis.hatiQuiet?.('obligations:obwRowAct (2)', err));
 }
 if(typeof document !== 'undefined' && typeof window !== 'undefined' && !window._obwActWired){
   window._obwActWired = true;
@@ -4830,7 +4830,7 @@ function obwAddOpen(mode){
     openObligationForm(c);
   });
   document.querySelector('.obw-pick [data-dlg-cancel]')?.addEventListener('click', () => closeModal());
-  try{ q && q.focus(); }catch(_){}
+  try{ q && q.focus(); }catch(_){ globalThis.hatiQuiet?.('obligations:obwAddOpen', _);}
 }
 /* The counterparty's initials, as on every list (regAvatarHtml, the one builder). */
 function obAvHtml(name){ return (typeof window.regAvatarHtml === 'function') ? window.regAvatarHtml(name || '—') : ''; }
@@ -5060,7 +5060,7 @@ function obReportHtml(c){
   const money = obligationMoneyVisible() && rows.some(r => obligationHasAmount(r));
   const ref = (typeof window.contractRef === 'function') ? contractRef(c) : c.id;
   const loc = typeof langLocale === 'function' ? langLocale() : undefined;
-  let when = ''; try { when = new Date().toLocaleString(loc, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_){}
+  let when = ''; try { when = new Date().toLocaleString(loc, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_){ globalThis.hatiQuiet?.('obligations:obReportHtml', _);}
   const tone = { ruby: '#be123c', amber: '#b45309', steel: '#0e1a18', gray: '#54635f', green: '#047857' };
   const head = `<tr><th style="width:130px">${_obEsc(i18t('ob_col_when'))}</th><th>${_obEsc(i18t('ob_col_what'))}</th><th style="width:140px">${_obEsc(i18t('ob_f_whose'))}</th>${money ? `<th class="r" style="width:110px">${_obEsc(i18t('ob_amount'))}</th>` : ''}</tr>`;
   let body = '';
@@ -5224,7 +5224,7 @@ function saveRemindTheirsCfg(g){
   if(typeof state === 'undefined' || !state) return null;
   state.settings = state.settings || {};
   state.settings.remindTheirs = { on: !!(g && g.on) };
-  if(typeof window.saveSettings === 'function') window.saveSettings();
+  if(typeof window.saveSettings === 'function') Promise.resolve(window.saveSettings()).catch(err => globalThis.hatiQuiet?.('obligations:saveRemindTheirsCfg', err));
   return state.settings.remindTheirs;
 }
 /* the page is the computer's; the phone keeps its question (obligationChase) */
@@ -5311,7 +5311,7 @@ function obRemindPaint(){
   const pg = document.getElementById('obr-pg'); if(!pg || !_obr) return;
   const a = document.activeElement, id = a && a.id && pg.contains(a) ? a.id : '', at = id && typeof a.selectionStart === 'number' ? a.selectionStart : null;
   pg.innerHTML = obRemindHtml();
-  if(id){ const n = document.getElementById(id); if(n){ try{ n.focus({ preventScroll: true }); if(at != null) n.setSelectionRange(at, at); }catch(_){} } }
+  if(id){ const n = document.getElementById(id); if(n){ try{ n.focus({ preventScroll: true }); if(at != null) n.setSelectionRange(at, at); }catch(_){ globalThis.hatiQuiet?.('obligations:obRemindPaint', _);} } }
 }
 async function obRemindSend(){
   const S = _obr; const hit = S && findObligation(S.cid, S.oid); if(!hit) return;
@@ -5328,7 +5328,7 @@ async function obRemindSend(){
       : { main: !hasMain, name: S.name, email: S.email, title: S.title, phone: S.phone });
   }
   if(remindTheirsCfg().on){ o.remindTheirs = !!S.remind; if(S.remind && row && row.id) o.remindTo = row.id; }
-  try{ if(typeof saveContract === 'function') await saveContract((typeof getContract === 'function' && getContract(c.id)) || c); }catch(_){}
+  try{ if(typeof saveContract === 'function') await saveContract((typeof getContract === 'function' && getContract(c.id)) || c); }catch(_){ globalThis.hatiQuiet?.('obligations:obRemindSend', _);}
   const r = await obligationChase(S.cid, S.oid, { confirm: false, contactId: (row && row.id) || '', note: S.note });
   _obr = null;
   if(typeof closeModal === 'function') closeModal();
@@ -5346,7 +5346,7 @@ if(typeof document !== 'undefined' && !document._obrWired){ document._obrWired =
   document.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null; if(!t || !_obr || !t.closest('#obr-pg')) return;
     if(t.closest('[data-obr-cancel]')){ e.preventDefault(); _obr = null; if(typeof closeModal === 'function') closeModal(); return; }
-    if(t.closest('[data-obr-send]')){ e.preventDefault(); obRemindSend(); return; }
+    if(t.closest('[data-obr-send]')){ e.preventDefault(); Promise.resolve(obRemindSend()).catch(err => globalThis.hatiQuiet?.('obligations:load (1)', err)); return; }
     if(t.closest('[data-obr-menu]')){ e.preventDefault(); _obr.menu = !_obr.menu; obRemindPaint(); return; }
     const pp = t.closest('[data-obr-person]');
     if(pp){ e.preventDefault(); const hit = findObligation(_obr.cid, _obr.oid); const id = pp.getAttribute('data-obr-person');
@@ -5411,7 +5411,7 @@ async function obligationChase(cid, obId, opts){
     confirmLabel: i18t('ob_chase_go') });
   if(!ok) return _no(i18t('act_cancel'));
   let by = '';
-  try{ by = String(((typeof currentUser === 'function') && currentUser() || {}).name || ''); }catch(_){ by = ''; }
+  try{ by = String(((typeof currentUser === 'function') && currentUser() || {}).name || ''); }catch(_){ globalThis.hatiQuiet?.('obligations:obligationChase', _); by = ''; }
   /* "CHASED" ONLY WHEN THE EMAIL LEFT (owner's ruling, 30 Nov 2026; replaces 29 Aug's "the record whatever the mail
      does"): on a server the duty is stamped Chased by the chase route once the provider took the mail, and this page's
      copy takes the very same stamp and History line; a refused, queued or address-less chase is said to the person and
@@ -5481,7 +5481,7 @@ function obnTabOf(r, k){
 function obnStreamHtml(c){
   if(!c || !c.folder || typeof listChipHtml !== 'function') return '';
   let name = '';
-  try{ name = (typeof regStreamName === 'function' && regStreamName(c)) || ''; }catch(_){ name = ''; }
+  try{ name = (typeof regStreamName === 'function' && regStreamName(c)) || ''; }catch(_){ globalThis.hatiQuiet?.('obligations:obnStreamHtml', _); name = ''; }
   if(!name) return '';
   const short = (window.STREAM_SHORT && STREAM_SHORT[c.folder]) || name;
   return listChipHtml(listStreamTone(c.folder), short).replace(/ title="[^"]*"/, ` title="${_obEsc(name)}"`);
@@ -5511,7 +5511,7 @@ function obnRowHtml(r, keys){
   const ref = window.refHtml ? refHtml(c || r.cid) : _obEsc(r.cid);
   const sub = [_obEsc((c && c.counterparty) || r.counterparty || ''), obnStreamHtml(c), ref].filter(Boolean).join(' · ');
   let quote = r.quote ? String(r.quote) : '';
-  if(r._dec && c){ try{ const q = typeof pd2QuoteOf === 'function' ? pd2QuoteOf(c, ['renew', 'notice']) : null; if(q) quote = q.quote; }catch(_){} }
+  if(r._dec && c){ try{ const q = typeof pd2QuoteOf === 'function' ? pd2QuoteOf(c, ['renew', 'notice']) : null; if(q) quote = q.quote; }catch(_){ globalThis.hatiQuiet?.('obligations:obnRowHtml', _);} }
   const sec = r.clause ? '§ ' + String(r.clause) : '';
   const ch = obnWhenChip(r);
   /* THE SAP WAY MARK (owner, 9 Nov 2026, every named list): done · your move · theirs · nothing yet,
@@ -5855,7 +5855,7 @@ function obnTwoSort(a, b){
 function obnTheirAddress(c){
   if(!c) return '';
   let a = String(c.counterpartyEmail || '').trim();
-  if(!a && typeof contactEmail === 'function'){ try{ a = String(contactEmail(c) || '').trim(); }catch(_){ a = ''; } }
+  if(!a && typeof contactEmail === 'function'){ try{ a = String(contactEmail(c) || '').trim(); }catch(_){ globalThis.hatiQuiet?.('obligations:obnTheirAddress', _); a = ''; } }
   return /.+@.+\..+/.test(a) ? a : '';
 }
 /* WHO IS REMINDED, said in one short line (ours: the person the sweep writes to; theirs: whether their side is reachable) */
@@ -5979,9 +5979,9 @@ function obnYearAheadHtml(r){
   const hit = new Set();
   let cur = r, guard = 0;
   while(cur && guard++ < 40){ const d = String(obligationDue(cur) || cur.due || '').slice(0, 7); if(!d || d > months[11]) break; if(months.includes(d)) hit.add(d);
-    let nx = null; try { nx = typeof obligationNextInstance === 'function' ? obligationNextInstance(cur) : null; } catch(_){ nx = null; }
+    let nx = null; try { nx = typeof obligationNextInstance === 'function' ? obligationNextInstance(cur) : null; } catch(_){ globalThis.hatiQuiet?.('obligations:obnYearAheadHtml', _); nx = null; }
     if(!nx || String(obligationDue(nx) || nx.due || '') <= String(obligationDue(cur) || cur.due || '')) break; cur = nx; }
-  const lab = i => { try { return new Date(months[i] + '-01T12:00:00').toLocaleDateString(langLocale(), { month: 'short' }); } catch(_){ return months[i].slice(5); } };
+  const lab = i => { try { return new Date(months[i] + '-01T12:00:00').toLocaleDateString(langLocale(), { month: 'short' }); } catch(_){ globalThis.hatiQuiet?.('obligations:lab', _); return months[i].slice(5); } };
   return `<div class="obs-year"><small>${_obEsc(i18t('obs_year_ahead'))}</small><span class="obs-year-bars" aria-hidden="true">${months.map(m => `<i class="${hit.has(m) ? 'is-on' : ''}"></i>`).join('')}</span>`
     + `<span class="obs-year-m" aria-hidden="true">${[0, 3, 6, 9, 11].map(i => `<small>${_obEsc(lab(i))}</small>`).join('')}</span></div>`;
 }
@@ -6002,8 +6002,8 @@ function obnBigHtml(r, st, w, label){
 function obnDecPanel(r, c){
   const E = _obEsc, w = obnWhenWord(r), st = 'decide';
   const may = (typeof canEdit !== 'function') || canEdit();
-  let end = ''; try { end = String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : (c && c.expiry)) || '').slice(0, 10); } catch(_){ end = ''; }
-  let q = null; try { q = c && typeof window.pd2QuoteOf === 'function' ? pd2QuoteOf(c, ['renew', 'notice']) : null; } catch(_){ q = null; }
+  let end = ''; try { end = String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : (c && c.expiry)) || '').slice(0, 10); } catch(_){ globalThis.hatiQuiet?.('obligations:obnDecPanel (1)', _); end = ''; }
+  let q = null; try { q = c && typeof window.pd2QuoteOf === 'function' ? pd2QuoteOf(c, ['renew', 'notice']) : null; } catch(_){ globalThis.hatiQuiet?.('obligations:obnDecPanel (2)', _); q = null; }
   const acts = may ? `<button type="button" class="obn-lg-next" data-obn-go="decide" data-cid="${E(r.cid)}">${E(i18t('cal_ag_decide'))}</button>` : '';
   const paper = `<button type="button" class="obn-lg-link" data-obt-paper="${E(r.cid)}" data-key="${E(r._key)}">${E(i18t('obt_open_paper'))}</button>`;
   const ends = c && end ? i18t('jov5_obp_s_dec', { name: c.name || r.cid, cp: c.counterparty || '', day: obDay(end, true) }) : '';
@@ -6054,7 +6054,7 @@ function obnOnePanel(r){
   const tl = obnTlRows(r, c);
   if(r.st === 'done' && r.completedAt) tl.push({ t: r.completedBy ? i18t('obs_tl_done_by', { d: obDay(r.completedAt), who: r.completedBy }) : i18t('obs_tl_done', { d: obDay(r.completedAt) }), k: 'done' });
   else if(st === 'late') tl.push({ t: i18t('obs_tl_late', { d: obDay(due) }), k: 'late' });
-  let nx = null; try { nx = typeof obligationNextInstance === 'function' ? obligationNextInstance(r) : null; } catch(_){ nx = null; }
+  let nx = null; try { nx = typeof obligationNextInstance === 'function' ? obligationNextInstance(r) : null; } catch(_){ globalThis.hatiQuiet?.('obligations:obnOnePanel', _); nx = null; }
   const nxd = nx && String(obligationDue(nx) || nx.due || '').slice(0, 10);
   if(nxd) tl.push({ t: i18t('obs_tl_next', { d: obDay(nxd) }), k: 'next' });
   /* LATER, AS DRAWN: "Reminders" — who is reminded and when, ahead of the day (7 days before, again on the day) */
@@ -6097,7 +6097,7 @@ function obnDonePanel(r, c){
   /* the timeline as drawn: read from the paper, reminded, chased, marked done — only what the record holds */
   const tl = obnTlRows(r, c, { short: true });
   if(on) tl.push({ t: r.completedBy ? i18t('obs_tl_done_by', { d: obDay(on), who: r.completedBy }) : i18t('obs_tl_done', { d: obDay(on) }), k: 'done' });
-  let all = []; try { all = (Array.isArray(_obnBookLast) ? _obnBookLast : []).filter(x => x.st === 'done'); } catch(_){ all = []; }
+  let all = []; try { all = (Array.isArray(_obnBookLast) ? _obnBookLast : []).filter(x => x.st === 'done'); } catch(_){ globalThis.hatiQuiet?.('obligations:obnDonePanel', _); all = []; }
   const ok = all.filter(x => obnStatusOf(x) === 'ontime').length, th = all.filter(x => obligationIsTheirs(x)), thOk = th.filter(x => obnStatusOf(x) === 'ontime').length;
   const f = all.length ? ok / all.length : 0;
   const ring = all.length ? `<div class="obn-lg-it obs-rec-ring"><span class="obs-rring" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle cx="18" cy="18" r="15" class="is-f" style="${obnArcDash(15, f)}"/></svg><b>${ok}/${all.length}</b></span><p>${E(i18t('obs_rec_ring', { a: thOk, b: th.length }))}</p></div>` : '';
@@ -6165,7 +6165,7 @@ function obnChipChoices(k, rows){
 function obnChipWord(k, v){
   /* on Done the chips read Result and Done on (as drawn) */
   if(v === 'all') return '+ ' + i18t(_obnTab === 'done' && k === 'st' ? 'obs_chip_result' : _obnTab === 'done' && k === 'rem' ? 'obs_chip_doneon' : 'obs_chip_' + k);
-  if(k === 'rem' && _obnTab === 'done'){ try { return new Date(v + '-01T12:00:00').toLocaleDateString(langLocale(), { month: 'long', year: 'numeric' }); } catch(_){ return v; } }
+  if(k === 'rem' && _obnTab === 'done'){ try { return new Date(v + '-01T12:00:00').toLocaleDateString(langLocale(), { month: 'long', year: 'numeric' }); } catch(_){ globalThis.hatiQuiet?.('obligations:obnChipWord', _); return v; } }
   if(k === 'who') return i18t(v === 'theirs' ? 'obt_they_owe' : 'obt_we_owe');
   if(k === 'cid'){ const c = window.getContract ? getContract(v) : null; return (c && (window.contractRef ? contractRef(c) : c.id)) || v; }
   if(k === 'st') return i18t('obs_st_' + v);
@@ -6187,7 +6187,7 @@ function obnArcDash(r, f){ const C = 2 * Math.PI * r, a = Math.max(0, Math.min(1
 /* A DAY AHEAD, AS DRAWN ("next 3 Feb"): no year while it falls in the coming twelve months, the year otherwise (obDay) */
 function obDayAhead(iso){
   const s = String(iso || '').slice(0, 10), d = typeof daysUntil === 'function' && /^\d{4}-\d{2}-\d{2}$/.test(s) ? daysUntil(s) : null;
-  if(d != null && d >= 0 && d < 365){ try { return new Date(s + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : 'en-GB', { day: 'numeric', month: 'short' }); } catch(_){ /* the house reading below */ } }
+  if(d != null && d >= 0 && d < 365){ try { return new Date(s + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : 'en-GB', { day: 'numeric', month: 'short' }); } catch(_){ globalThis.hatiQuiet?.('obligations:obDayAhead', _); /* the house reading below */ } }
   return obDay(s);
 }
 /* DONE'S SMALL LINE IS READ FROM THE DONE DUTIES (never a fixed picture): how many were done by the end of each of the
@@ -6371,7 +6371,7 @@ function obnTwoRender(host, book, projects, proposedN){
       <div class="ap-body is-ins"><section class="ap-card apn-card" id="obn-scroll">${title}${bar}${say}
         <div class="obt-cols obs-table" id="obn-list">${cols}</div></section>
         <aside id="ins-panel" class="ins-panel" aria-label="${_obEsc(i18t('ob_panel_label'))}"></aside></div></div>`;
-    if(qAt != null){ const n = document.getElementById('obn-q'); if(n){ n.focus(); try{ n.setSelectionRange(qAt, qAt); }catch(_){} } }
+    if(qAt != null){ const n = document.getElementById('obn-q'); if(n){ n.focus(); try{ n.setSelectionRange(qAt, qAt); }catch(_){ globalThis.hatiQuiet?.('obligations:obnTwoRender', _);} } }
   }
   obwPaintHead();
   const byKey = new Map(book.map(r => [r._key, r]));
@@ -6492,7 +6492,7 @@ function obnRender(host, o){
     host.innerHTML = `<div class="view-enter sap-page ap-page is-ins apn-page obn-page cun-page" data-ins-page="obligations" data-ins="1">
     <div class="ap-body is-ins"><section class="ap-card apn-card" id="obn-scroll">${title}${bar}<div class="obn-list" id="obn-list">${table}</div>${pager}</section><aside id="ins-panel" class="ins-panel" aria-label="${_obEsc(i18t('ob_panel_label'))}"></aside></div></div>`;
     /* the fallback replaced the box with everything else: put the caret back so no letter is lost */
-    if(qAt != null){ const n = document.getElementById('obn-q'); if(n){ n.focus(); try{ n.setSelectionRange(qAt, qAt); }catch(_){} } }
+    if(qAt != null){ const n = document.getElementById('obn-q'); if(n){ n.focus(); try{ n.setSelectionRange(qAt, qAt); }catch(_){ globalThis.hatiQuiet?.('obligations:obnRender (1)', _);} } }
   }
   obwPaintHead();
   if(_obnTab === 'prop'){ obnProjPanel(projects); }
@@ -6516,7 +6516,7 @@ function obnRender(host, o){
   const sel = (id2, set, rows) => { const s = host.querySelector(id2); if(s) s.addEventListener('change', () => { set(s.value); obnRender(host, rows ? { rows: true } : undefined); }); };
   /* the foot is new on every paint, so its page-size list is wired every time */
   sel('#obn-per', v => { _obnPer = Number(v) || 20; _obnPage = 1; _obnPropPage = 1; });
-  if(typeof selectMenuSweep === 'function') try{ selectMenuSweep(host); }catch(_){}
+  if(typeof selectMenuSweep === 'function') try{ selectMenuSweep(host); }catch(_){ globalThis.hatiQuiet?.('obligations:obnRender (2)', _);}
   if(rowsOnly) return;
   const qi = host.querySelector('#obn-q');
   /* THE BOX IS NOT REDRAWN UNDER THE READER'S CARET: every letter moves the rows and leaves the box alone */
@@ -6594,7 +6594,7 @@ if(typeof document !== 'undefined' && !document._obnWired){ document._obnWired =
     const ask = t.closest('[data-obn-ask]');
     if(ask){ e.preventDefault(); const c = window.getContract ? getContract(ask.getAttribute('data-obn-ask')) : null; const q = document.getElementById('jl-q');
       /* a person's press FILLS the box and spends nothing; sending it is theirs */
-      if(q && c){ q.value = i18t('obn_lg_ask_q', { name: c.name || c.id }); q.dispatchEvent(new Event('input', { bubbles: true })); try{ q.focus({ preventScroll: true }); q.setSelectionRange(q.value.length, q.value.length); }catch(_){ } }
+      if(q && c){ q.value = i18t('obn_lg_ask_q', { name: c.name || c.id }); q.dispatchEvent(new Event('input', { bubbles: true })); try{ q.focus({ preventScroll: true }); q.setSelectionRange(q.value.length, q.value.length); }catch(_){ globalThis.hatiQuiet?.('obligations:load (2)', _); } }
       return; }
     const pk = t.closest('[data-obn-pick]');
     if(pk && !t.closest('button:not([data-obn-pick])')){ e.preventDefault(); const id = pk.getAttribute('data-obn-pick');
@@ -6606,7 +6606,7 @@ if(typeof document !== 'undefined' && !document._obnWired){ document._obnWired =
     const k = go.getAttribute('data-obn-go'), cid = go.getAttribute('data-cid');
     const c = window.getContract ? getContract(cid) : null;
     if(k === 'decide'){ if(typeof window.needsYouGo === 'function') needsYouGo('renewal', cid); return; }
-    if(k === 'chase'){ obligationChase(cid, go.getAttribute('data-ob')); return; }
+    if(k === 'chase'){ Promise.resolve(obligationChase(cid, go.getAttribute('data-ob'))).catch(err => globalThis.hatiQuiet?.('obligations:load (3)', err)); return; }
     if(k === 'done' && c){ openObligationDone(c, Number(go.getAttribute('data-i'))); return; }
     obOpenContract(cid, go.getAttribute('data-key'));
   }, true);

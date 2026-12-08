@@ -632,7 +632,7 @@ function openCreateTemplateModal(mode){
           onProgress:(done,total,tier)=>{ st(i18t(tier==='local'?'ct_up_page_local':'ct_up_page',{n:Math.min(done+1,total),total})); } });
         // OCR returns words with no type information, so a scan is plain text
         if(ocr.text){ text=ocr.text; rich={ html:'', text, format:TEXT_FORMAT, summary:null }; }
-        try{ await ocrRelease(); }catch(e){}   // one file, one document — see the upload path
+        try{ await ocrRelease(); }catch(e){ globalThis.hatiQuiet?.('views/library:openCreateTemplateModal', e);}   // one file, one document — see the upload path
       }
       if(!text||text.length<40){ st('<span style="color:var(--st-ruby-fg)">Could not extract readable text from this file — try a text-based PDF, re-scan it at a higher resolution, or paste the document instead.</span>'); return; }
       const isRichBody = isRich(rich.format) && !!rich.html;
@@ -711,7 +711,7 @@ function _richReplaceRange(host, picked, text){
   try{
     r.deleteContents();
     r.insertNode(document.createTextNode(text));
-  }catch(e){ return null; }
+  }catch(e){ globalThis.hatiQuiet?.('views/library:_richReplaceRange', e); return null; }
   // host holds a rendered .hati-doc wrapper; take its inside, drop the
   // display-only placeholder marking, and sanitise before it becomes storage
   const inner=host.firstElementChild && host.firstElementChild.classList.contains('hati-doc')
@@ -1214,7 +1214,7 @@ function openTemplateEditor(tid){
       confirmLabel:'Discard changes', cancelLabel:'Keep editing', danger:true })) return;
     closeModal();
   });
-  document.getElementById('te-delete').addEventListener('click',()=>{ closeModal(); deleteTemplateGuarded(tid); });
+  document.getElementById('te-delete').addEventListener('click',()=>{ closeModal(); Promise.resolve(deleteTemplateGuarded(tid)).catch(err => globalThis.hatiQuiet?.('views/library:openTemplateEditor', err)); });
 
   document.getElementById('te-save').addEventListener('click',async()=>{
     const nm=document.getElementById('te-name').value.trim();
@@ -1851,8 +1851,8 @@ function tplPagePaintRows(){
   host.querySelectorAll('[data-tpllib-use]').forEach(b=>b.addEventListener('click',()=>tplDraftFrom(b.getAttribute('data-tpllib-use'))));
   host.querySelectorAll('[data-tpllib-open]').forEach(b=>b.addEventListener('click',()=>openTemplateLibDetail(b.getAttribute('data-tpllib-open'))));
   host.querySelectorAll('[data-tpllib-edit]').forEach(b=>b.addEventListener('click',()=>{
-    if(typeof tplLibEdit==='function') tplLibEdit(b.getAttribute('data-tpllib-edit'));
-    else openTemplateLibDetail(b.getAttribute('data-tpllib-edit'));
+    if(typeof tplLibEdit==='function') Promise.resolve(tplLibEdit(b.getAttribute('data-tpllib-edit'))).catch(err => globalThis.hatiQuiet?.('views/library:tplPagePaintRows (1)', err));
+    else Promise.resolve(openTemplateLibDetail(b.getAttribute('data-tpllib-edit'))).catch(err => globalThis.hatiQuiet?.('views/library:tplPagePaintRows (2)', err));
   }));
   host.querySelectorAll('[data-tpl-use]').forEach(b=>b.addEventListener('click',()=>createFromCustomTemplate(b.getAttribute('data-tpl-use'))));
   host.querySelectorAll('[data-tpl-prev]').forEach(b=>b.addEventListener('click',()=>{ const t=customTemplates().find(x=>x.id===b.getAttribute('data-tpl-prev')); if(t) openTemplatePreview(t); }));
@@ -1894,7 +1894,7 @@ function tplReadOf(r){
       const t=(((typeof tplLibAll==='function')?tplLibAll():{list:[]}).list||[]).find(x=>x.id===r.id);
       if(t && t.questionCount!=null) out.asksN=Number(t.questionCount)||0;
     }
-  }catch(_){ /* a template that cannot be read says nothing rather than something wrong */ }
+  }catch(_){ globalThis.hatiQuiet?.('views/library:tplReadOf', _); /* a template that cannot be read says nothing rather than something wrong */ }
   _tplReads.set(key,out);
   return out;
 }
@@ -2054,7 +2054,7 @@ function tplPanelOpts(r){
   const eb=[r.mono?`<span class="ins-ref">${_tplEsc(r.version)}</span>`:'', _tplEsc(r.origin), _tplEsc(stream||r.category||'')].filter(Boolean).join(' · ');
   const card=(tplOverviewData().cards||[]).find(c=>c.kind===r.kind&&String(c.id)===String(r.id))||null;
   const rate=card&&card.rate!=null?Math.round(card.rate*100)+'%':'';
-  const day=v=>{ try{ return v?new Date(v).toLocaleDateString(langLocale(),{ day:'numeric', month:'short', year:'numeric' }):''; }catch(_){ return ''; } };
+  const day=v=>{ try{ return v?new Date(v).toLocaleDateString(langLocale(),{ day:'numeric', month:'short', year:'numeric' }):''; }catch(_){ globalThis.hatiQuiet?.('views/library:day', _); return ''; } };
   const facts=[
     { k:'used', label:i18t('lib_col_used'), v:r.used==null?'':_tplEsc(i18tn('lib_used_n',r.used,{n:r.used})) },
     { k:'last', label:i18t('lib_last_used'), v:r.atKind==='used'?_tplEsc(day(r.at)):'' },
@@ -2121,9 +2121,9 @@ function tplRowMoreMenu(ref){
      each — and two statements of one act is how they drift. `ACT` names them,
      the wiring presses them, and the shortcut runs the same function. */
   const ACT={
-    'tm-vers':   ()=>{ closeModal(); openTemplateLibDetail(tid); },
-    'tm-meta':   ()=>{ closeModal(); openTemplateLibDetail(tid); },
-    'tm-shelf':  ()=>{ closeModal(); openTemplateLibDetail(tid); },
+    'tm-vers':   ()=>{ closeModal(); Promise.resolve(openTemplateLibDetail(tid)).catch(err => globalThis.hatiQuiet?.('views/library:tm-vers', err)); },
+    'tm-meta':   ()=>{ closeModal(); Promise.resolve(openTemplateLibDetail(tid)).catch(err => globalThis.hatiQuiet?.('views/library:tm-meta', err)); },
+    'tm-shelf':  ()=>{ closeModal(); Promise.resolve(openTemplateLibDetail(tid)).catch(err => globalThis.hatiQuiet?.('views/library:tm-shelf', err)); },
     'tm-vers-cp':()=>{ closeModal(); openTemplateVersions(tid); },
     'tm-edit':   ()=>{ closeModal(); openTemplateEditor(tid); },
     'tm-blanks': ()=>{ closeModal(); openBlanksEditor(tid); },
@@ -2131,7 +2131,7 @@ function tplRowMoreMenu(ref){
     'tm-bulk-b': ()=>{ closeModal();
       if(!templateAllowedForRole(built.id,currentUser()?.role||'viewer')){ toast(i18t('lb_not_open_to_role'),'err'); return; }
       openBulkCreateModal(built); },
-    'tm-del':    ()=>{ closeModal(); deleteTemplateGuarded(tid); },
+    'tm-del':    ()=>{ closeModal(); Promise.resolve(deleteTemplateGuarded(tid)).catch(err => globalThis.hatiQuiet?.('views/library:tm-del', err)); },
   };
   const rows=[]; const ids=[];
   const push=(id,html)=>{ rows.push(html); ids.push(id); };
@@ -2168,7 +2168,7 @@ function tplRowMoreMenu(ref){
      already wears — so the pop-up and the page it came from agree. */
   const t=cp||lib||built||{};
   const fold=(t.folder&&typeof FOLDERS!=='undefined')?FOLDERS[t.folder]:null;
-  let catName=''; try{ catName=(typeof tplCategoryName==='function')?tplCategoryName(t.category):''; }catch(_){}
+  let catName=''; try{ catName=(typeof tplCategoryName==='function')?tplCategoryName(t.category):''; }catch(_){ globalThis.hatiQuiet?.('views/library:tplRowMoreMenu', _);}
   /* THE STREAM CARRIES ITS OWN COLOUR — FOLDERS' `color` is this product's one
      source of truth for it, the same value the card's edge stripe, the map and
      the reports all read. The category is a filing fact and takes the neutral
@@ -2288,8 +2288,8 @@ function tplOverviewData(){
   /* Read through window and inside a try: this page renders in stages that do
      not load reports.js or playbook.js, and a bare cross-module read throws
      rather than falling through. */
-  const raisedAt=c=>{ try{ return window.repRaisedAt?repRaisedAt(c):null; }catch(_){ return null; } };
-  const devOf=c=>{ try{ return window.deviationSummary?deviationSummary(c):null; }catch(_){ return null; } };
+  const raisedAt=c=>{ try{ return window.repRaisedAt?repRaisedAt(c):null; }catch(_){ globalThis.hatiQuiet?.('views/library:raisedAt (1)', _); return null; } };
+  const devOf=c=>{ try{ return window.deviationSummary?deviationSummary(c):null; }catch(_){ globalThis.hatiQuiet?.('views/library:devOf', _); return null; } };
   const cards=rows.map(r=>{
     const cs=tplRowContracts(r);
     /* A RATE MAY ONLY COUNT PAPER A PLAYBOOK HAS ACTUALLY READ. A contract
@@ -2486,7 +2486,7 @@ function tplHealthData(){
   for (const r of ov.cards) {
     if (r.kind === 'sample') continue;
     let cs = [];
-    try { cs = tplRowContracts(r) || []; } catch (_) { cs = []; }
+    try { cs = tplRowContracts(r) || []; } catch (_) { globalThis.hatiQuiet?.('views/library:tplHealthData', _); cs = []; }
     for (const c of cs) {
       const vs = c && c.playbook && Array.isArray(c.playbook.verdicts) ? c.playbook.verdicts : null;
       if (!vs) continue;
@@ -2855,8 +2855,8 @@ function tplPfTally(cs, o){
 }
 function tplPfStats(card){
   if (!card || card.kind === 'sample') return tplPfTally([]);
-  let cs = []; try { cs = tplRowContracts({ kind:card.kind, id:card.id }) || []; } catch (_){ cs = []; }
-  const raisedAt = c => { try { return (typeof window !== 'undefined' && window.repRaisedAt) ? repRaisedAt(c) : null; } catch (_){ return null; } };
+  let cs = []; try { cs = tplRowContracts({ kind:card.kind, id:card.id }) || []; } catch (_){ globalThis.hatiQuiet?.('views/library:tplPfStats', _); cs = []; }
+  const raisedAt = c => { try { return (typeof window !== 'undefined' && window.repRaisedAt) ? repRaisedAt(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/library:raisedAt (2)', _); return null; } };
   return tplPfTally(cs, { raisedAt });
 }
 /* the template's own record where it has one: the company list's row, theirs */
@@ -2893,7 +2893,7 @@ function tplPfBookKey(card){
     }
     const cat = card && card.kind === 'company' ? (tplPfLib(card) || {}).category : card && card.kind === 'cp' ? (tplPfCp(card) || {}).category : null;
     if (typeof tbPbKey === 'function') return tbPbKey(cat || '');
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/library:tplPfBookKey', _);}
   return '_default';
 }
 /* ---- A BLANK READS AS A BLANK (round 21: "reseller name", amber, under a
@@ -2917,7 +2917,7 @@ function tplPfLabels(card){
   try {
     if (card.kind === 'builtin' && typeof templateFields === 'function' && typeof TEMPLATES === 'object' && TEMPLATES[card.id]) templateFields(TEMPLATES[card.id]).forEach(f => { if (f && f.key) map[f.key] = f.label || ''; });
     if (card.kind === 'cp' && typeof templateFields === 'function'){ const t = tplPfCp(card); if (t) templateFields(t).forEach(f => { if (f && f.key) map[f.key] = f.label || ''; }); }
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/library:tplPfLabels', _);}
   map.counterparty = map.counterparty || i18t('ct_counterparty_name');
   map.value = map.value || i18t('lib_pf_blank_value');
   /* a box the template never named reads as its key in words ("effDate" →
@@ -2973,7 +2973,7 @@ function tplPfPaperHtml(card){
     try {
       if (card.kind === 'builtin') html = fillPreviewHtml('builtin', { tid: card.id });
       else if (card.kind === 'cp'){ const t = customTemplates().find(x => String(x.id) === String(card.id)); if (t) html = fillPreviewHtml('saved', { t }); }
-    } catch (_){ html = ''; }
+    } catch (_){ globalThis.hatiQuiet?.('views/library:tplPfPaperHtml', _); html = ''; }
     if (html) html = tplPfBlanksHtml(html, tplPfLabels(card));
   }
   return html ? `<div class="tpl-pf-sheet doc-surface hati-doc">${html}</div>`
@@ -2986,7 +2986,7 @@ function tplPfFacts(card, st){
   const m = doc && doc.meta;
   let upd = '';
   if (m && m.at){
-    let day = ''; try { day = new Date(m.at).toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day:'numeric', month:'short' }); } catch (_){ day = ''; }
+    let day = ''; try { day = new Date(m.at).toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day:'numeric', month:'short' }); } catch (_){ globalThis.hatiQuiet?.('views/library:tplPfFacts', _); day = ''; }
     const who = String(m.by || '').trim().split(/\s+/)[0] || '';
     if (day) upd = i18t(m.word === 'started' ? (who ? 'lib_pf_started_by' : 'lib_pf_started') : (who ? 'lib_pf_updated_by' : 'lib_pf_updated'), { day, who });
   }
@@ -3016,7 +3016,7 @@ function tplPfVerbs(card){
   const row = { kind:card.kind, id:card.id, i:card.i, name:card.name, draft:card.draft, imported:card.imported };
   /* "Make it ours" is not pressed here (owner, 17 Nov 2026): a door to New agreement's From scratch takes its place,
      landing on this very paper there (tplnOursGo) */
-  let own = []; try { own = (tplPanelActs(row).acts || []).filter(a => !['more', 'use', 'edit', 'ours'].includes(a.k)); } catch (_){ own = []; }
+  let own = []; try { own = (tplPanelActs(row).acts || []).filter(a => !['more', 'use', 'edit', 'ours'].includes(a.k)); } catch (_){ globalThis.hatiQuiet?.('views/library:tplPfVerbs', _); own = []; }
   const out = own.map(a => Object.assign({}, a, { kind:a.k === 'import' ? 'accent' : '' }));
   const mayMake = tplCanManage();
   if (card.kind === 'builtin' && mayMake && typeof openNewAgreement === 'function') out.push({ k:'ours', kind:'link', label:i18t('tpln5_ours_door'), run:() => tplnOursGo(card.id) });
@@ -3046,12 +3046,12 @@ function tplnDayOf(v){
   return d && !isNaN(d.getTime()) ? d : null;
 }
 function tplnLastOf(card){
-  let cs = []; try { cs = tplRowContracts({ kind: card.kind, id: card.id }) || []; } catch (_){ cs = []; }
+  let cs = []; try { cs = tplRowContracts({ kind: card.kind, id: card.id }) || []; } catch (_){ globalThis.hatiQuiet?.('views/library:tplnLastOf (1)', _); cs = []; }
   const dayOf = c => tplnDayOf(c.signedAt) || tplnDayOf(c.createdAt) || tplnDayOf(c.updatedAt);
   const last = cs.map(c => ({ c, d: dayOf(c) })).sort((a, b) => ((b.d ? b.d.getTime() : 0) - (a.d ? a.d.getTime() : 0)))[0];
   if (!last) return { cs, word: '' };
   const d = last.d;
-  let mon = ''; try { mon = d ? d.toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : ''; } catch (_){ mon = ''; }
+  let mon = ''; try { mon = d ? d.toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : ''; } catch (_){ globalThis.hatiQuiet?.('views/library:tplnLastOf (2)', _); mon = ''; }
   if (/invalid/i.test(mon)) mon = '';
   /* the company's whole name, never its first word read as a person (fix brief, 2 Dec 2026, #16) */
   const who = String(last.c.counterparty || '').trim();
@@ -3162,7 +3162,7 @@ function tplnRowHtml(c, uses, lit, max){
   const fid = tplnFid(c), q = tplnQuote(c), tone = tplnTone(fid);
   const text = [c.name, tplPfStream(c), q].join(' ').toLowerCase();
   const shown = tplnMatches(text, fid);
-  let signed = 0; try { signed = (tplRowContracts({ kind:c.kind, id:c.id }) || []).filter(x => x.status === 'Signed' || x.status === 'Executed').length; } catch (_){ signed = 0; }
+  let signed = 0; try { signed = (tplRowContracts({ kind:c.kind, id:c.id }) || []).filter(x => x.status === 'Signed' || x.status === 'Executed').length; } catch (_){ globalThis.hatiQuiet?.('views/library:tplnRowHtml', _); signed = 0; }
   const p = uses ? Math.max(8, Math.round(uses / Math.max(1, max || uses || 1) * 100)) : 0;
   return `<tr class="tpln-lr${lit ? ' is-on is-sel' : ''}" tabindex="0" data-tpl-pf="${_tplEsc(tplPfKey(c))}" aria-selected="${lit ? 'true' : 'false'}" data-tpln-text="${_tplEsc(text)}" data-tpln-stream="${_tplEsc(fid)}"${shown ? '' : ' hidden'}>
     <td><div class="tpln6-nm"><i class="tpln-mk" style="background:var(--st-${tone}-bg);color:var(--st-${tone}-fg)" aria-hidden="true">${_tplEsc(String(c.name || '?').trim().charAt(0).toUpperCase())}</i>
@@ -3174,7 +3174,7 @@ function tplnRowHtml(c, uses, lit, max){
    positions marked in green under their clauses — tplPfMarksPaint, as before); beside it IN THE PAGE a column: shelf
    and kind as soft badges; Draft from it (black) and "Make our own version in New agreement ›"; the four facts as a calm
    2×2, each with a thin coloured bar; the blanks as amber chips. Each fact said once (the panel carries what this does not). */
-function tplnBlanksOf(card){ try { return card.kind === 'builtin' && typeof templateFields === 'function' && TEMPLATES[card.id] ? templateFields(TEMPLATES[card.id]).map(f => f.label || f.key).filter(Boolean) : []; } catch (_){ return []; } }
+function tplnBlanksOf(card){ try { return card.kind === 'builtin' && typeof templateFields === 'function' && TEMPLATES[card.id] ? templateFields(TEMPLATES[card.id]).map(f => f.label || f.key).filter(Boolean) : []; } catch (_){ globalThis.hatiQuiet?.('views/library:tplnBlanksOf', _); return []; } }
 function tplnPaperHtml(x){
   const card = x.c, st = x.st, cs = x.last.cs, fid = tplnFid(card);
   const blanks = tplnBlanksOf(card);
@@ -3260,7 +3260,7 @@ function tplnBookFive(rows, sh){
       { key:'changed', html:tplnSecHtml(i18t('tpln5_f_changed'), changed ? `<button type="button" class="tpln6-say is-door" data-tpln-ids="changed">${_tplEsc(say)}</button>` : `<p class="tpln6-say">${_tplEsc(say)}</p>`) }] };
   return o;
 }
-function tplCanDraftFrom(card){ try { const a = tplPfVerbs(card).find(y => y.k === 'draft'); return !!(a && !a.off); } catch (_){ return false; } }
+function tplCanDraftFrom(card){ try { const a = tplPfVerbs(card).find(y => y.k === 'draft'); return !!(a && !a.off); } catch (_){ globalThis.hatiQuiet?.('views/library:tplCanDraftFrom', _); return false; } }
 function tplnShelfFive(sh){ return tplnBookFive(tplnRowsNow(), sh); }
 function tplnRowsNow(){
   const d = tplOverviewData();
@@ -3317,7 +3317,7 @@ function tplnQuote(c){
   try {
     if (c.kind === 'company'){ const d = _tplPf.docs[c.id]; html = d && !d.busy && d.stamp === stamp ? (d.html || '') : ''; }
     else if (c.kind === 'builtin' && typeof fillPreviewHtml === 'function') html = fillPreviewHtml('builtin', { tid: c.id });
-  } catch (_){ html = ''; }
+  } catch (_){ globalThis.hatiQuiet?.('views/library:tplnQuote (1)', _); html = ''; }
   let q = '';
   if (html && typeof document !== 'undefined'){
     const t = (typeof htmlHost === 'function' ? htmlHost(html) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(html == null ? '' : html); return d; })());   /* inert (FE20-3) */
@@ -3327,7 +3327,7 @@ function tplnQuote(c){
   /* a paper the company brought in carries its own words (customTemplates): its first real line is quoted, as HaTi's own
      are; with no words nothing is said (RE-POINTED 22 Nov 2026, batch 7 review) */
   if (!q && c.kind === 'cp'){
-    let body = ''; try { const t = (typeof customTemplates === 'function' ? customTemplates() : []).find(x => String(x.id) === String(c.id)); body = t ? String(t.body || '') : ''; } catch (_){ body = ''; }
+    let body = ''; try { const t = (typeof customTemplates === 'function' ? customTemplates() : []).find(x => String(x.id) === String(c.id)); body = t ? String(t.body || '') : ''; } catch (_){ globalThis.hatiQuiet?.('views/library:tplnQuote (2)', _); body = ''; }
     if (body){
       let lines;
       if (/<[a-z][\s\S]*>/i.test(body) && typeof document !== 'undefined'){ const t = (typeof htmlHost === 'function' ? htmlHost(body) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(body == null ? '' : body); return d; })()); lines = [...t.querySelectorAll('p, li, div')].map(e => String(e.textContent || '')); }
@@ -3451,7 +3451,7 @@ function tplPfSheetSections(sheet){
     const next = heads[i + 1] || null;
     const end = next || sigAfter(h);
     let text = '';
-    try { const r = document.createRange(); r.setStartAfter(h); if (end) r.setEndBefore(end); else r.setEnd(sheet, sheet.childNodes.length); text = String(r.toString() || '').replace(/\s+/g, ' ').trim(); } catch (_){ text = ''; }
+    try { const r = document.createRange(); r.setStartAfter(h); if (end) r.setEndBefore(end); else r.setEnd(sheet, sheet.childNodes.length); text = String(r.toString() || '').replace(/\s+/g, ' ').trim(); } catch (_){ globalThis.hatiQuiet?.('views/library:tplPfSheetSections', _); text = ''; }
     return { el:h, next, end, no:m ? m[1] : '', head:m ? m[2] : raw, text };
   });
 }
@@ -3644,7 +3644,7 @@ const TPLN_BLANKS_SHOWN = 6;
 function tplnPanelHtml(card, opts){
   const E = _tplEsc, st = tplPfStats(card), last = tplnLastOf(card), cs = last.cs;
   const signed = cs.filter(c => c.status === 'Signed').length, declined = cs.filter(c => c.status === 'Declined').length, live = cs.length - signed - declined;
-  let blanks = []; try { blanks = card.kind === 'builtin' && typeof templateFields === 'function' && TEMPLATES[card.id] ? templateFields(TEMPLATES[card.id]).map(f => f.label || f.key).filter(Boolean) : []; } catch (_){ blanks = []; }
+  let blanks = []; try { blanks = card.kind === 'builtin' && typeof templateFields === 'function' && TEMPLATES[card.id] ? templateFields(TEMPLATES[card.id]).map(f => f.label || f.key).filter(Boolean) : []; } catch (_){ globalThis.hatiQuiet?.('views/library:tplnPanelHtml', _); blanks = []; }
   if (typeof newLookOn === 'function' && newLookOn() && typeof jamboOverviewHtml === 'function')
     return `<div class="jl-words is-ov tpln6-p">${jamboOverviewHtml(tplnPanelFive(card, st, cs, signed, blanks, opts), 'tpln')}</div>`;
   const head = cs.length ? i18tn('tpln_p_head', cs.length, { name: card.name, n: cs.length, c: st.changed }) : i18t('tpln_p_unused', { name: card.name });
@@ -3668,7 +3668,7 @@ function tplnChoose(k){
   if (typeof insSelect === 'function') insSelect('tpl-book', k);
   tplBookRepaint();
 }
-function tplnBoxBack(){ const n = document.querySelector('[data-tpl-sec="book"] [data-tpln-q]'); if (n){ try { n.focus({ preventScroll:true }); const L = n.value.length; n.setSelectionRange(L, L); } catch (_){ } } }
+function tplnBoxBack(){ const n = document.querySelector('[data-tpl-sec="book"] [data-tpln-q]'); if (n){ try { n.focus({ preventScroll:true }); const L = n.value.length; n.setSelectionRange(L, L); } catch (_){ globalThis.hatiQuiet?.('views/library:tplnBoxBack', _); } } }
 function tplnShowIds(which){
   const f = tplnFigs(tplnRowsNow()), ids = which === 'changed' ? f.changed : f.used;
   if (!ids.length || typeof regShowOnly !== 'function') return;
@@ -3839,10 +3839,10 @@ function tplBookWire(host){
     if(typeof keepScrollIn==='function') keepScrollIn(host, go, '.tpl-pf-paper, .tpl-pf-paper *'); else go(); }));
   host.querySelectorAll('[data-tpl-pf-shelf]').forEach(b=>b.addEventListener('click',()=>{ const k=b.getAttribute('data-tpl-pf-shelf');
     _tplPf.open[k]=b.getAttribute('aria-expanded')!=='true'; tplBookRepaint();
-    const again=document.querySelector(`[data-tpl-pf-shelf="${k}"]`); if(again) try{ again.focus({ preventScroll:true }); }catch(_){ } }));
+    const again=document.querySelector(`[data-tpl-pf-shelf="${k}"]`); if(again) try{ again.focus({ preventScroll:true }); }catch(_){ globalThis.hatiQuiet?.('views/library:tplBookWire (1)', _); } }));
   host.querySelectorAll('[data-tpl-pf-act]').forEach(b=>b.addEventListener('click',()=>{ const a=(_tplPf.acts||[])[Number(b.getAttribute('data-tpl-pf-act'))]; if(a&&a.run&&!a.off) a.run(); }));
   const q=host.querySelector('[data-tpl-pf-q]');
-  if(q) q.addEventListener('input',()=>{ _tplPf.q=q.value; const at=q.selectionStart; tplBookRepaint(); const n=document.querySelector('[data-tpl-pf-q]'); if(n){ n.focus(); try{ n.setSelectionRange(at,at); }catch(_){ } } });
+  if(q) q.addEventListener('input',()=>{ _tplPf.q=q.value; const at=q.selectionStart; tplBookRepaint(); const n=document.querySelector('[data-tpl-pf-q]'); if(n){ n.focus(); try{ n.setSelectionRange(at,at); }catch(_){ globalThis.hatiQuiet?.('views/library:tplBookWire (2)', _); } } });
   host.querySelectorAll('[data-tpl-book-cut]').forEach(b=>b.addEventListener('click',()=>{
     _tplBookCut=b.getAttribute('data-tpl-book-cut'); tplBookRepaint(); }));
   host.querySelectorAll('tr[data-tpl-ov-bucket]').forEach(tr=>{
@@ -4015,7 +4015,7 @@ function tplGoList(name){
      piles and chips again for the cuts it reset */
   if(typeof lhBoxSet==='function') lhBoxSet(TPL_LH_LIST, _tplPage.q);
   if(typeof lhHeadSync==='function') lhHeadSync(TPL_LH_LIST);
-  try{ box?.focus(); }catch(_){}
+  try{ box?.focus(); }catch(_){ globalThis.hatiQuiet?.('views/library:tplGoList', _);}
 }
 
 /* ---- AND A CATEGORY CARD LANDS ON ITS OWN NARROWING ----
@@ -4268,7 +4268,7 @@ function renderTemplatesPage(){
       if(state.view!=='templates') return;
       if(changed===null){ if(window.toast) toast(i18t('lb_templates_load_failed'),'warn'); return; }
       if(changed||!lib.loaded) renderTemplatesPage();
-    });
+    }).catch(err => globalThis.hatiQuiet?.('views/library:renderTemplatesPage', err));
   setActiveNav('templates');
 }
 
@@ -4288,10 +4288,10 @@ const PAPER_TABS=['book','list'];
    · Our standards 6"), the number of what the tab's own list opens on: every
    template in the book, the list's first pile (Ready to use), and Our
    standards' own count (sdData's clauses: the clause library). */
-function paperStandardsCount(){ try{ return (typeof clauseLibrary==='function')?(clauseLibrary()||[]).length:null; }catch(_){ return null; } }
+function paperStandardsCount(){ try{ return (typeof clauseLibrary==='function')?(clauseLibrary()||[]).length:null; }catch(_){ globalThis.hatiQuiet?.('views/library:paperStandardsCount', _); return null; } }
 function paperTabCounts(){
   let book=null, list=null;
-  try{ const rows=tplPageRows(); book=tplOverviewData().cards.length; list=rows.length; }catch(_){}
+  try{ const rows=tplPageRows(); book=tplOverviewData().cards.length; list=rows.length; }catch(_){ globalThis.hatiQuiet?.('views/library:paperTabCounts', _);}
   return { book, list, standards:paperStandardsCount() };
 }
 function paperTabsHtml(lit, tight){
@@ -4645,14 +4645,14 @@ const sdRef=c=>(typeof contractRef==='function')?contractRef(c):c.id;
 /* A list of names, joined the way the reader's own language joins them. */
 function sdList(names, type){
   const L=(names||[]).filter(Boolean);
-  try{ if(typeof Intl!=='undefined'&&Intl.ListFormat) return new Intl.ListFormat((typeof langLocale==='function')?langLocale():'en', { style:'long', type:type==='or'?'disjunction':'conjunction' }).format(L); }catch(_){}
+  try{ if(typeof Intl!=='undefined'&&Intl.ListFormat) return new Intl.ListFormat((typeof langLocale==='function')?langLocale():'en', { style:'long', type:type==='or'?'disjunction':'conjunction' }).format(L); }catch(_){ globalThis.hatiQuiet?.('views/library:sdList', _);}
   return L.join(', ');
 }
 const sdUnit=u=>(u==='days'||u==='months'||u==='years')?i18t('sd_unit_'+u):String(u||'');
 function sdDay(iso, long){
   const d=String(iso||'').slice(0,10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
-  if(long){ try{ return new Date(d+'T00:00:00').toLocaleDateString((typeof langLocale==='function')?langLocale():'en-GB',{ day:'numeric', month:'short', year:'numeric' }); }catch(_){ return d; } }
+  if(long){ try{ return new Date(d+'T00:00:00').toLocaleDateString((typeof langLocale==='function')?langLocale():'en-GB',{ day:'numeric', month:'short', year:'numeric' }); }catch(_){ globalThis.hatiQuiet?.('views/library:sdDay', _); return d; } }
   return (typeof regDotDate==='function')?regDotDate(d):d;
 }
 /* ---- THE READINGS THIS PAGE DRAWS, taken ONCE per paint ---- */
@@ -4762,7 +4762,7 @@ const sdIdCmp=(a,b)=>String(sdRef(a)).localeCompare(String(sdRef(b)),undefined,{
 function sdClauseListHtml(d){
   const cols=[{t:i18t('sd_col_standard')},{t:i18t('sd_col_firm'),w:230},{t:i18t('sd_col_fallback'),w:140,rank:1},{t:i18t('sd_col_departing'),w:150,rank:2}];
   const SP=sdSpread('sd-lib', cols, [{t:i18t('sd_col_topic'),w:170}]);
-  let LL=null; try{ LL=(typeof stdLearned==='function')?stdLearned():null; }catch(_){ LL=null; }
+  let LL=null; try{ LL=(typeof stdLearned==='function')?stdLearned():null; }catch(_){ globalThis.hatiQuiet?.('views/library:sdClauseListHtml', _); LL=null; }
   /* THE ROW SAYS IT (7 Oct 2026, O-18): one small line where this standard's
      settled rounds propose a move — no band, no column of its own. */
   const learnTag=cl=>{ const p=sdLearnProposal(cl, LL); return p?`<span class="sd-learn-tag"><i aria-hidden="true"></i>${esc(i18t('sd_learn_tag',{figure:p.figure,unit:p.unit}))}</span>`:''; };
@@ -4835,7 +4835,7 @@ function sdLearnNewText(cl, p, move){
   return null;
 }
 function sdSettledHtml(cl, mayAdopt){
-  let L=null; try{ L=(typeof stdLearned==='function')?stdLearned():null; }catch(_){ L=null; }
+  let L=null; try{ L=(typeof stdLearned==='function')?stdLearned():null; }catch(_){ globalThis.hatiQuiet?.('views/library:sdSettledHtml (1)', _); L=null; }
   const mine=x=>!!x&&(x.clause===cl.id||sdSame(x.category,cl.category));
   const raw=L&&(L.proposals||[]).find(mine);
   const id=String(cl.id);
@@ -4879,7 +4879,7 @@ function sdSettledHtml(cl, mayAdopt){
   }
   const h=L&&(L.holding||[]).find(mine);
   if(h) return `<p class="ins-p">${esc(i18t('std_learn_hold_line',{figure:h.figure,unit:h.unit,seen:h.seen,settled:h.settled}))}</p>`;
-  let hist=null; try{ hist=(typeof stdHistoryFor==='function')?stdHistoryFor(cl):null; }catch(_){ hist=null; }
+  let hist=null; try{ hist=(typeof stdHistoryFor==='function')?stdHistoryFor(cl):null; }catch(_){ globalThis.hatiQuiet?.('views/library:sdSettledHtml (2)', _); hist=null; }
   if(hist) return `<p class="ins-p"><b>${esc(i18t('std_your_history'))}</b> ${esc(i18t('std_hist_line',{figure:hist.figure,unit:hist.unit,seen:hist.seen,settled:hist.settled}))}</p>`;
   return `<p class="ins-note">${esc(i18t('sd_settled_none',{category:cl.category||''}))}</p>`;
 }
@@ -4889,7 +4889,7 @@ function sdSettledHtml(cl, mayAdopt){
    and an Undo offered that puts the row back as it was. Signed contracts are
    never touched — the standard is what future drafts and checks read. */
 function sdLearnApply(cl, move){
-  let L=null; try{ L=(typeof stdLearned==='function')?stdLearned():null; }catch(_){ L=null; }
+  let L=null; try{ L=(typeof stdLearned==='function')?stdLearned():null; }catch(_){ globalThis.hatiQuiet?.('views/library:sdLearnApply (1)', _); L=null; }
   const mine=x=>!!x&&(x.clause===cl.id||sdSame(x.category,cl.category));
   const p=L&&(L.proposals||[]).find(mine);
   if(!p) return;
@@ -4909,7 +4909,7 @@ function sdLearnApply(cl, move){
     done=i18t('sd_learn_done_keep',{fig,unit:p.unit});
   } else {
     const next=sdLearnNewText(cl,p,move);
-    if(next==null){ if(move==='preferred'&&window.stdOpenPreferred) stdOpenPreferred(p); else if(window.openClauseEditor) openClauseEditor(i); return; }
+    if(next==null){ if(move==='preferred'&&window.stdOpenPreferred) Promise.resolve(stdOpenPreferred(p)).catch(err => globalThis.hatiQuiet?.('views/library:sdLearnApply (2)', err)); else if(window.openClauseEditor) openClauseEditor(i); return; }
     if(move==='preferred'){ rec.preferred=next; text=i18t('sd_trail_pref',{who,from:p.preferredFigure,figure:p.figure,unit:p.unit,seen:p.seen,settled:p.settled}); done=i18t('sd_learn_done_pref',{figure:p.figure,unit:p.unit}); }
     else { rec.fallback=next; text=i18t('sd_trail_fb',{who,from:p.fallbackFigure!=null?p.fallbackFigure:'—',figure:p.figure,unit:p.unit,seen:p.seen,settled:p.settled}); done=i18t('sd_learn_done_fb',{figure:p.figure,unit:p.unit}); }
   }
@@ -4966,7 +4966,7 @@ function sdClausePanelOpts(cl, d, mayEdit){
     head:{ eyebrow:`${esc(cl.category||'')} · ${esc(i18t('lib_clause_library'))}`, title:cl.name||cl.category||'',
       sub:esc([f.sentence, sdLegalLine(cl.category)].filter(Boolean).join(' ')), statusBeside:true, status:esc(f.word), statusShort:esc(f.word), tone:'gray', acts, menuHtml:menu, moreAria:i18t('reg_more_actions') },
     acts, body,
-    onMenu:act=>{ if(act==='remove'){ const i=clauseLibrary().findIndex(x=>String(x.id)===String(cl.id)); if(i>=0) stdRemoveClause(i); } },
+    onMenu:act=>{ if(act==='remove'){ const i=clauseLibrary().findIndex(x=>String(x.id)===String(cl.id)); if(i>=0) Promise.resolve(stdRemoveClause(i)).catch(err => globalThis.hatiQuiet?.('views/library:onMenu (1)', err)); } },
   };
 }
 /* ---- 2 · THE NEGOTIATION PLAYBOOK ---- */
@@ -5050,7 +5050,7 @@ const sdByWord=c=>i18t((c.playbook&&c.playbook.source)==='ai'?'sd_by_copilot':'s
 /* one departing contract's row (the list draws it, the box reads its words) */
 function sdDevRowHtml(c){
   const n=stdDepartures(c).length, legal=sdLegalN(c), acc=stdDepartures(c).some(v=>v.accepted);
-  let kind=''; try{ kind=(typeof cKind==='function')?cKind(c):''; }catch(_){ kind=''; }
+  let kind=''; try{ kind=(typeof cKind==='function')?cKind(c):''; }catch(_){ globalThis.hatiQuiet?.('views/library:sdDevRowHtml', _); kind=''; }
   const day=sdDay(c.playbook&&c.playbook.checkedAt);
   return `<tr data-ins-row data-sd-dev="${esc(c.id)}" tabindex="-1">
       <td><span class="ins-c2"><b title="${esc(c.name||'')}">${esc(c.name||'')}</b>${_sdSP['sd-dev']?'':`<span>${esc(sdRef(c)+' · '+(c.counterparty||'—'))}</span>`}</span></td>
@@ -5087,7 +5087,7 @@ function sdDevPanelOpts(c, d){
   const legal=deps.filter(stdNeedsLegal).length;
   const meets=stdMeets(c);
   const total=((c.playbook&&c.playbook.verdicts)||[]).length;
-  let kind=''; try{ kind=(typeof cKind==='function')?cKind(c):''; }catch(_){ kind=''; }
+  let kind=''; try{ kind=(typeof cKind==='function')?cKind(c):''; }catch(_){ globalThis.hatiQuiet?.('views/library:sdDevPanelOpts', _); kind=''; }
   const stage=(typeof statusLabel==='function')?statusLabel(c.status):String(c.status||'');
   const bookLabel=sdBookLabel(c);
   const status=esc(i18tn('sd_st_deps',deps.length,{n:deps.length}))+(legal?` <span class="x">·</span> <span class="ins-legal">${esc(i18tn('sd_st_legal',legal,{n:legal}))}</span>`:'');
@@ -5125,7 +5125,7 @@ function sdDevPanelOpts(c, d){
     head:{ eyebrow:`<span class="ins-ref">${esc(sdRef(c))}</span>${kind?' · '+esc(kind):''} · ${esc(stage)}`, title:c.name||'',
       sub:many.length?insPartiesHtml(many):esc(c.counterparty||''), tone:legal?'ruby':'amber', status, acts, menuHtml:menu, moreAria:i18t('reg_more_actions') },
     acts, body,
-    onMenu:act=>{ if(act==='check') sdCheckAgain(c); },
+    onMenu:act=>{ if(act==='check') Promise.resolve(sdCheckAgain(c)).catch(err => globalThis.hatiQuiet?.('views/library:onMenu (2)', err)); },
   };
 }
 function sdOpenContract(id){
@@ -5149,8 +5149,8 @@ async function sdCheckAgain(c){
   /* A FIRST CHECK IS NOT ASKED AS "AGAIN" (owner, 16 Nov 2026: the panel's buttons "using common sense"): pressed on
      "Standards · Not checked yet · Check", the question said "…against your standards again?" over "Check again".
      The whole record is read first, so whether it was ever checked is the record's answer, not the light list's. */
-  try{ if(typeof ensureFull==='function') await ensureFull(c); }catch(_){ toast(i18t('sd_check_failed'),'err'); return; }
-  let before=false; try{ const R=(typeof stdRowReading==='function')?stdRowReading(c):null; before=!!(R&&R.total); }catch(_){ before=false; }
+  try{ if(typeof ensureFull==='function') await ensureFull(c); }catch(_){ globalThis.hatiQuiet?.('views/library:sdCheckAgain (1)', _); toast(i18t('sd_check_failed'),'err'); return; }
+  let before=false; try{ const R=(typeof stdRowReading==='function')?stdRowReading(c):null; before=!!(R&&R.total); }catch(_){ globalThis.hatiQuiet?.('views/library:sdCheckAgain (2)', _); before=false; }
   const k=before?'':'1';
   if(ai&&!await confirmDialog({ title:i18t('sd_check_q'+k,{ref:sdRef(c)}), message:i18t('sd_check_ai'+k), confirmLabel:i18t('sd_check_go'+k) })) return;
   const res=await runPlaybookReview(c);
@@ -5319,9 +5319,9 @@ function sdWirePanel(hostId){
   pan.querySelectorAll('[data-sd-gostd]').forEach(b=>b.addEventListener('click',()=>sdGoClause(b.getAttribute('data-sd-gostd'))));
   pan.querySelectorAll('[data-sd-gobook]').forEach(b=>b.addEventListener('click',()=>sdGoBook(b.getAttribute('data-sd-gobook'))));
   let L=null;
-  const learned=()=>{ if(!L){ try{ L=stdLearned(); }catch(_){ L=null; } } return L; };
+  const learned=()=>{ if(!L){ try{ L=stdLearned(); }catch(_){ globalThis.hatiQuiet?.('views/library:learned', _); L=null; } } return L; };
   const row=k=>((learned()||{}).proposals||[]).find(p=>p.key===k)||null;
-  pan.querySelectorAll('[data-sd-pref]').forEach(b=>b.addEventListener('click',()=>{ const x=row(b.getAttribute('data-sd-pref')); if(x) stdOpenPreferred(x); }));
+  pan.querySelectorAll('[data-sd-pref]').forEach(b=>b.addEventListener('click',()=>{ const x=row(b.getAttribute('data-sd-pref')); if(x) Promise.resolve(stdOpenPreferred(x)).catch(err => globalThis.hatiQuiet?.('views/library:sdWirePanel (1)', err)); }));
   /* THE THREE CHOICES, the confirm, and the doors to the rounds (O-19). */
   pan.querySelectorAll('[data-sd-move]').forEach(b=>b.addEventListener('click',()=>{
     const id=sdPanelClauseId(pan); if(!id) return;
@@ -5336,7 +5336,7 @@ function sdWirePanel(hostId){
   pan.querySelectorAll('[data-sd-fb]').forEach(b=>b.addEventListener('click',()=>{
     const x=row(b.getAttribute('data-sd-fb')); if(!x) return;
     const cl=(typeof clauseById==='function')?clauseById(x.clause):null;
-    precedentAdopt(x.key,{ ...x, current:cl?String(cl.fallback||'')||null:null });
+    Promise.resolve(precedentAdopt(x.key,{ ...x, current:cl?String(cl.fallback||'')||null:null })).catch(err => globalThis.hatiQuiet?.('views/library:sdWirePanel (2)', err));
   }));
 }
 /* THE COMPARISON THE OFFER PROMISES, in a window of its own: the classic

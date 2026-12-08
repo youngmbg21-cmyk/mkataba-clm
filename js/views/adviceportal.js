@@ -24,7 +24,7 @@ async function adviceEntry(param){
   document.getElementById('app-shell').classList.add('hidden');
   // Server present? The public rates endpoint doubles as the mode probe.
   let remote=null;
-  try{ const r=await fetch('api/advice/rates'); if(r.ok) remote=await r.json(); }catch(e){}
+  try{ const r=await fetch('api/advice/rates'); if(r.ok) remote=await r.json(); }catch(e){ globalThis.hatiQuiet?.('views/adviceportal:adviceEntry (1)', e);}
   if(remote){
     ADVICE_PORTAL={ remote:true, org:remote.orgName||'HaTi', activeCount:0, eta:remote.eta||null };
     ADVICE_RATE_OVERRIDES=remote.rates||{};
@@ -40,10 +40,10 @@ async function adviceEntry(param){
   const token=param.startsWith('t:')?param.slice(2):param;
   if(ADVICE_PORTAL.remote){
     try{ const r=await fetch('api/advice/track/'+encodeURIComponent(token));
-      const d=await r.json().catch(()=>null);
+      const d=await r.json().catch((err)=> { globalThis.hatiQuiet?.('views/adviceportal:adviceEntry (2)', err); return null; });
       if(!r.ok) throw new Error(d?.error||'not found');
       renderAdviceTracking(d.request); return;
-    }catch(e){ renderAdviceTracking(null); return; }
+    }catch(e){ globalThis.hatiQuiet?.('views/adviceportal:adviceEntry (3)', e); renderAdviceTracking(null); return; }
   }
   renderAdviceTracking((state.advice||[]).find(x=>x.token===token)||null);
 }
@@ -146,7 +146,7 @@ function renderAdviceIntake(){
     try{
       if(ADVICE_PORTAL.remote){
         const r=await fetch('api/advice/requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
-        const d=await r.json().catch(()=>null);
+        const d=await r.json().catch((err)=> { globalThis.hatiQuiet?.('views/adviceportal:renderAdviceIntake (1)', err); return null; });
         if(!r.ok) throw new Error(d?.error||'Submission failed');
         req=d.request;
       } else req=await createAdviceRequest(p);
@@ -162,7 +162,7 @@ function renderAdviceIntake(){
           <button id="ap-open" class="ui-btn ui-btn-primary">${i18t('apo_open_tracking')}</button>
         </div>
       </div>`;
-    document.getElementById('ap-copy').addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText(link); }catch(e){ document.getElementById('ap-link').select(); document.execCommand('copy'); } toast(i18t('apo_tracking_copied'),'ok'); });
+    document.getElementById('ap-copy').addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText(link); }catch(e){ globalThis.hatiQuiet?.('views/adviceportal:renderAdviceIntake (2)', e); document.getElementById('ap-link').select(); document.execCommand('copy'); } toast(i18t('apo_tracking_copied'),'ok'); });
     document.getElementById('ap-open').addEventListener('click',()=>{ location.hash='#advice='+(ADVICE_PORTAL.remote?'t:':'')+req.token; location.reload(); });
     document.getElementById('ap-go').disabled=true;
   });

@@ -11508,6 +11508,8 @@ const STRINGS = {
     brn_pd_boardjudge: 'Every Monday the board\'s own question book is asked of Jambo and judged by one judge; admins see the score and the misses in Settings.',
     brn_p_histtable: 'The history no one can change',
     brn_pd_histtable: 'Every change to a contract, by any route or even straight into the database, adds one row: who, when, what kind, and each field before and after. The database itself refuses to change or delete a row.',
+    brn_p_quiet: 'No error vanishes silently',
+    brn_pd_quiet: 'Where a step fails and HaTi carries on anyway, it is written down: the place, a reference and the kind of error, in the server’s log and the browser’s console — never the contract’s words or a person.',
     brn_p_backup: 'The daily backup',
     brn_pd_backup: 'Once a day HaTi copies its whole database into its backups folder, keeps the newest ones, and sends a copy off the server when the host names a store. A tested script puts a copy back.',
     brn_p_backuplist: 'The list of backups',
@@ -41712,6 +41714,8 @@ const STRINGS = {
     brn_pd_boardjudge: 'Varje måndag ställs tavlans egen frågebok till Jambo och bedöms av en domare; administratörer ser resultatet och missarna i Inställningar.',
     brn_p_histtable: 'Historiken som ingen kan ändra',
     brn_pd_histtable: 'Varje ändring av ett avtal, via vilken väg som helst eller direkt i databasen, lägger till en rad: vem, när, vilket slag och varje fält före och efter. Databasen själv vägrar ändra eller radera en rad.',
+    brn_p_quiet: 'Inget fel försvinner tyst',
+    brn_pd_quiet: 'Där ett steg misslyckas och HaTi fortsätter ändå skrivs det ner: platsen, ett referensnummer och felets slag i serverns logg och webbläsarens konsol — aldrig avtalets ord eller en person.',
     brn_p_backup: 'Den dagliga säkerhetskopian',
     brn_pd_backup: 'En gång om dagen kopierar HaTi hela databasen till sin mapp för säkerhetskopior, behåller de nyaste och skickar en kopia bort från servern när värden anger en lagringsplats. Ett testat skript lägger tillbaka en kopia.',
     brn_p_backuplist: 'Listan över säkerhetskopior',
@@ -60633,11 +60637,11 @@ function langId() {
   try {
     const me = (typeof currentUser === 'function' && currentUser()) || null;
     if (me && me.lang && STRINGS[me.lang]) return me.lang;
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('i18n:langId (1)', e);}
   try {
     const v = (typeof lsGet === 'function' && lsGet(I18N_LS)) || null;
     if (v && STRINGS[v]) return v;
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('i18n:langId (2)', e);}
   /* NOTHING CHOSEN YET: ENGLISH, WHATEVER THE MARKET (owner, 25 Nov 2026: testers signing in found the site in Swedish;
      picked "new people always start in English"; reverses "a Swedish workspace opens in Swedish"). The market still
      sets money, numbers and the legal defaults; the language is only ever the person's own choice (You › Language). */
@@ -60676,14 +60680,14 @@ function langLocale(){
   let region = '';
   try {
     if (typeof jxLocale === 'function') region = String(jxLocale() || '').split('-')[1] || '';
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('i18n:langLocale (1)', e);}
   const key = lang + '|' + region;
   if (_langLocaleAt && _langLocaleAt.key === key) return _langLocaleAt.tag;
   let tag = region ? lang + '-' + region : lang;
   /* A malformed tag THROWS inside toLocaleDateString rather than falling back,
      which would take out whichever screen asked. The language alone always
      resolves. */
-  try { new Intl.DateTimeFormat(tag); } catch (e) { tag = lang; }
+  try { new Intl.DateTimeFormat(tag); } catch (e) { globalThis.hatiQuiet?.('i18n:langLocale (2)', e); tag = lang; }
   _langLocaleAt = { key, tag };
   return tag;
 }
@@ -60720,7 +60724,7 @@ function youTwin(key) {
   if (!YOU_TWINS.has(key) || typeof window === 'undefined' || typeof window.mayActOn !== 'function') return key;
   const tw = key + '_us';
   if (STRINGS[I18N_DEFAULT][tw] == null) return key;
-  let may = true; try { may = window.mayActOn(null); } catch (_) { may = true; }
+  let may = true; try { may = window.mayActOn(null); } catch (_) { globalThis.hatiQuiet?.('i18n:youTwin', _); may = true; }
   return may ? key : tw;
 }
 function t(key, vars) {
@@ -60757,7 +60761,7 @@ function langMissingKeys(id) {
 /* ---------- changing it ---------- */
 function langSet(id, opts) {
   if (!STRINGS[id]) return false;
-  try { if (typeof lsSet === 'function') lsSet(I18N_LS, id); } catch (e) {}
+  try { if (typeof lsSet === 'function') lsSet(I18N_LS, id); } catch (e) { globalThis.hatiQuiet?.('i18n:langSet (1)', e);}
   /* On the USER record where there is one, and on the server — the half that
      matters for email, which the server writes and which cannot see a browser
      setting. Fire-and-forget: the local write above already took effect and
@@ -60768,12 +60772,12 @@ function langSet(id, opts) {
       me.lang = id;
       if (typeof REMOTE !== 'undefined' && REMOTE && REMOTE.me) REMOTE.me.lang = id;
     }
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('i18n:langSet (2)', e);}
   try {
     if (typeof window !== 'undefined' && typeof window.API_MODE === 'function' && window.API_MODE()
       && typeof window.api === 'function')
-      window.api('me/lang', 'PUT', { lang: id }).catch(() => {});
-  } catch (e) {}
+      window.api('me/lang', 'PUT', { lang: id }).catch((err) => { globalThis.hatiQuiet?.('i18n:langSet (3)', err);});
+  } catch (e) { globalThis.hatiQuiet?.('i18n:langSet (4)', e);}
   applyLanguage(opts);
   return true;
 }
@@ -60784,7 +60788,7 @@ function langSet(id, opts) {
    goes through t() at render time instead — which is most of this app. */
 function applyLanguage(opts) {
   const o = opts || {};
-  try { document.documentElement.lang = langId(); } catch (e) {}
+  try { document.documentElement.lang = langId(); } catch (e) { globalThis.hatiQuiet?.('i18n:applyLanguage (1)', e);}
 
   try {
     document.querySelectorAll('[data-i18n]').forEach(el => {
@@ -60793,7 +60797,7 @@ function applyLanguage(opts) {
       /* textContent unless the string genuinely carries markup. Assigning
          innerHTML where a plain label would do is how a translated string
          becomes an injection surface. */
-      if (/<[a-z][\s\S]*>/i.test(v)) { try { el.innerHTML = v; } catch (e) { el.textContent = v.replace(/<[^>]+>/g, ''); } }
+      if (/<[a-z][\s\S]*>/i.test(v)) { try { el.innerHTML = v; } catch (e) { globalThis.hatiQuiet?.('i18n:applyLanguage (2)', e); el.textContent = v.replace(/<[^>]+>/g, ''); } }
       else el.textContent = v;
     });
     document.querySelectorAll('[data-i18n-title]').forEach(el => {
@@ -60809,7 +60813,7 @@ function applyLanguage(opts) {
     document.querySelectorAll('[data-i18n-aria]').forEach(el => {
       el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
     });
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('i18n:applyLanguage (3)', e);}
 
   /* THE SCREEN YOU ARE ON REDRAWS, so the change is visible immediately rather
      than at the next navigation — EXCEPT while something is being edited.
@@ -60818,7 +60822,7 @@ function applyLanguage(opts) {
      over; the new language lands when the edit ends. */
   if (o.repaint === false) return true;
   if (langEditingNow()) return true;
-  try { if (typeof window.onLanguageChange === 'function') window.onLanguageChange(); } catch (e) {}
+  try { if (typeof window.onLanguageChange === 'function') window.onLanguageChange(); } catch (e) { globalThis.hatiQuiet?.('i18n:applyLanguage (4)', e);}
   return true;
 }
 
@@ -60834,7 +60838,7 @@ function langEditingNow() {
       const el = n && (n.nodeType === 1 ? n : n.parentElement);
       if (el && el.closest && el.closest('.hati-doc, [contenteditable="true"]')) return true;
     }
-  } catch (e) {}
+  } catch (e) { globalThis.hatiQuiet?.('i18n:langEditingNow', e);}
   return false;
 }
 
@@ -61216,7 +61220,7 @@ function srvMsg(msg) {
    form, the book holds the words (ord_one, ord_two, ord_few, ord_other). */
 function tord(n) {
   let form = 'other';
-  try { form = new Intl.PluralRules(langLocale(), { type: 'ordinal' }).select(Number(n)); } catch (_) { form = 'other'; }
+  try { form = new Intl.PluralRules(langLocale(), { type: 'ordinal' }).select(Number(n)); } catch (_) { globalThis.hatiQuiet?.('i18n:tord', _); form = 'other'; }
   const table = STRINGS[langId()] || STRINGS[I18N_DEFAULT];
   return t(table['ord_' + form] != null || STRINGS[I18N_DEFAULT]['ord_' + form] != null ? 'ord_' + form : 'ord_other', { n });
 }

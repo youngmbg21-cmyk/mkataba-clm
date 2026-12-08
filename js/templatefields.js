@@ -376,7 +376,7 @@ function createBulkFromTemplate(t, rows, opts={}){
     persist(c);
     made.push(c);
   }
-  if(API_MODE()){ flushSaves().catch(()=>{}); }
+  if(API_MODE()){ flushSaves().catch((err)=>{ globalThis.hatiQuiet?.('templatefields:createBulkFromTemplate', err);}); }
   return made;
 }
 
@@ -392,7 +392,7 @@ const TPL_NO_MONEY_RE = /\b(?:nda|non[-\s]?disclosure|confidentiality)\b/i;
 function templateValueType(t){
   if(!t) return 'estimated';
   if(t.valueType) return t.valueType;
-  let fs=[]; try{ fs=templateFields(t)||[]; }catch(_){ fs=[]; }
+  let fs=[]; try{ fs=templateFields(t)||[]; }catch(_){ globalThis.hatiQuiet?.('templatefields:templateValueType', _); fs=[]; }
   if(fs.some(f=>f&&f.maps==='value')) return 'estimated';
   const says=[t.kind,t.contractType,t.type,t.name].filter(Boolean).join(' ');
   return TPL_NO_MONEY_RE.test(says) ? 'none' : 'estimated';
@@ -590,7 +590,7 @@ function openContractEssentials(opts){
     const mine = o.host || document.getElementById('ce-err');
     let ret = null;
     try{ ret = run(); }catch(e){ if(mine && mine.isConnected) closeModal(); throw e; }
-    if(ret && typeof ret.then === 'function'){ try{ await ret; }catch(_){} }
+    if(ret && typeof ret.then === 'function'){ try{ await ret; }catch(_){ globalThis.hatiQuiet?.('templatefields:handOver', _);} }
     if(mine && mine.isConnected) closeModal();
   };
   const skip = () => handOver(() => o.onSkip ? o.onSkip() : null);
@@ -719,7 +719,7 @@ function ceWirePreview(fs, o, root){
   };
   say(i18t('tf_preview_reading'));
   let got;
-  try{ got = o.paper(); }catch(_){ got = null; }
+  try{ got = o.paper(); }catch(_){ globalThis.hatiQuiet?.('templatefields:ceWirePreview (1)', _); got = null; }
   Promise.resolve(got).then(body => {
     held = String(body||'');
     /* The dialog may already be gone — a reader who pressed Skip while the
@@ -729,7 +729,7 @@ function ceWirePreview(fs, o, root){
     say('');
     if(typeof fillPreviewWire==='function')
       fillPreviewWire(root || document.getElementById('ce-cols'), 'essentials', readNow);
-  }).catch(() => { if(document.getElementById('tf-preview')) say(i18t('tf_preview_none')); });
+  }).catch((err) => { globalThis.hatiQuiet?.('templatefields:ceWirePreview (2)', err); if(document.getElementById('tf-preview')) say(i18t('tf_preview_none')); });
 }
 /* Put the essentials onto an already-created contract, using the same mapping
    the template paths use. Returns true if anything was actually set. */
@@ -786,7 +786,7 @@ if (typeof document !== 'undefined' && document.addEventListener && !document._p
     const b = e.target && e.target.closest ? e.target.closest('[data-pw-v]') : null; if (!b) return;
     const wrap = b.closest('[data-pw-for]'); if (!wrap) return;
     e.preventDefault(); payWhoSet(wrap, b.getAttribute('data-pw-v'));
-    const box = wrap.querySelector('[data-pw-input]'); if (box) try { box.dispatchEvent(new Event('change', { bubbles: true })); } catch (_){}
+    const box = wrap.querySelector('[data-pw-input]'); if (box) try { box.dispatchEvent(new Event('change', { bubbles: true })); } catch (_){ globalThis.hatiQuiet?.('templatefields:load', _);}
   });
   document.addEventListener('input', e => {
     const box = e.target && e.target.matches && e.target.matches('[data-pw-input]') ? e.target : null; if (!box) return;
@@ -827,7 +827,7 @@ const FILL_PREVIEW_MIN_W = 1000;   /* under this the dialog keeps one column */
    reading, and below that a preview would squeeze the questions. */
 function fillPreviewFits(){
   try{ return typeof window!=='undefined' && (window.innerWidth||0) >= FILL_PREVIEW_MIN_W; }
-  catch(_){ return false; }
+  catch(_){ globalThis.hatiQuiet?.('templatefields:fillPreviewFits', _); return false; }
 }
 /* THE CONTRACT THE PRESS WOULD MAKE, and nothing else about it.
    kind 'builtin':    {tid, vars, values} — the wizard's own three.
@@ -880,7 +880,7 @@ function fillPreviewContract(kind, o){
     base.name = (t.name || t.kind || '') + (base.counterparty ? ' \u2014 ' + base.counterparty : '');
     if(t.valueType === 'none'){ base.value = 0; base.valueType = 'none'; }
     return base;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('templatefields:fillPreviewContract', _); return null; }
 }
 /* The paper itself, through the product's ONE document renderer. A preview
    that draws from anywhere else is the two-screens-disagreeing fault this
@@ -888,7 +888,7 @@ function fillPreviewContract(kind, o){
 function fillPreviewHtml(kind, o){
   const c = fillPreviewContract(kind, o);
   if(!c) return '';
-  try{ return (typeof docBody === 'function') ? docBody(c) : ''; }catch(_){ return ''; }
+  try{ return (typeof docBody === 'function') ? docBody(c) : ''; }catch(_){ globalThis.hatiQuiet?.('templatefields:fillPreviewHtml', _); return ''; }
 }
 /* Repaint on a keystroke. Cheap by construction — docBody is a string build
    with no round trip — but still coalesced to one paint per frame, because a
@@ -897,7 +897,7 @@ let _fillPaintTimer = null;
 function fillPreviewPaint(kind, read){
   const host = (typeof document !== 'undefined') && document.getElementById('tf-preview');
   if(!host) return;
-  if(_fillPaintTimer){ try{ clearTimeout(_fillPaintTimer); }catch(_){} }
+  if(_fillPaintTimer){ try{ clearTimeout(_fillPaintTimer); }catch(_){ globalThis.hatiQuiet?.('templatefields:fillPreviewPaint (1)', _);} }
   _fillPaintTimer = setTimeout(() => {
     _fillPaintTimer = null;
     const h = (typeof document !== 'undefined') && document.getElementById('tf-preview');
@@ -907,7 +907,7 @@ function fillPreviewPaint(kind, read){
     const lit = (typeof document !== 'undefined' && document.activeElement)
       ? fillPreviewKeyOf(document.activeElement) : '';
     const o = read();
-    try{ h.innerHTML = fillPreviewHtml(kind, o); }catch(_){ h.innerHTML = ''; }
+    try{ h.innerHTML = fillPreviewHtml(kind, o); }catch(_){ globalThis.hatiQuiet?.('templatefields:fillPreviewPaint (2)', _); h.innerHTML = ''; }
     const cap = document.getElementById('tf-preview-left');
     if(cap && fillPreviewCounts(kind)){ const n = fillPreviewLeft(o && o.values);
       cap.textContent = n ? ' \u00b7 ' + i18tn('tf_preview_left', n, { n }) : ''; }
@@ -942,7 +942,7 @@ function fillPreviewLight(key){
      word already on screen does not move the page, and `auto` because a smooth
      scroll on what is really a keystroke reads as the dialog wobbling. */
   if(typeof node.scrollIntoView === 'function'){
-    try{ node.scrollIntoView({ block:'nearest', inline:'nearest', behavior:'auto' }); }catch(_){}
+    try{ node.scrollIntoView({ block:'nearest', inline:'nearest', behavior:'auto' }); }catch(_){ globalThis.hatiQuiet?.('templatefields:fillPreviewLight', _);}
   }
   return true;
 }

@@ -726,7 +726,7 @@ function redlineHangHtml(html){
     const lead = _rlHangLead(inner);
     if (!lead.text) return whole;
     let split;
-    try { split = redlineSplitMarker(lead.text); } catch (e){ return whole; }
+    try { split = redlineSplitMarker(lead.text); } catch (e){ globalThis.hatiQuiet?.('redline:redlineHangHtml', e); return whole; }
     if (!split || !split.marker) return whole;
     const n = lead.text.length - split.rest.length;
     if (!(n > 0) || n > lead.at.length) return whole;
@@ -996,7 +996,7 @@ function redlineShapeMap(html){
   if (!s) return null;
   let root;
   try { root = (typeof htmlHost === 'function' ? htmlHost(s) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(s == null ? '' : s); return d; })()); }   /* inert (FE20-3) */
-  catch (_){ return null; }
+  catch (_){ globalThis.hatiQuiet?.('redline:redlineShapeMap', _); return null; }
   /* The body may arrive wrapped (a .nego-body around the blocks) — walk down to
      whatever really holds the paragraphs. */
   let host = root;

@@ -268,7 +268,7 @@ async function migLoadAiState(){
     const c=await api('ai/config');
     state.aiCfg=c; M.allowance=c.allowance||null;
     return c;
-  }catch(e){ return null; }
+  }catch(e){ globalThis.hatiQuiet?.('views/migration:migLoadAiState', e); return null; }
 }
 const MIG_EST_FALLBACK={ charsPerToken:4, extractPromptTokens:700, extractOutputTokens:400,
   ocrPageInputTokens:1700, ocrPagePromptTokens:250, ocrPageOutputTokens:900 };
@@ -403,7 +403,7 @@ function migServerReads(){
   const M=migState();
   if(!(API_MODE() && state.aiConfigured && !M.aiDown && typeof importQueueRead==='function')) return false;
   if(state.aiCfg&&state.aiCfg.limits&&state.aiCfg.limits.thoroughExtract) return false;
-  try{ const a=(typeof agentsStatus==='function')?agentsStatus():null; if(a&&a.agents&&a.agents.import&&a.agents.import.on===false) return false; }catch(_){}
+  try{ const a=(typeof agentsStatus==='function')?agentsStatus():null; if(a&&a.agents&&a.agents.import&&a.agents.import.on===false) return false; }catch(_){ globalThis.hatiQuiet?.('views/migration:migServerReads', _);}
   return true;
 }
 /* What the pattern matcher can tell before Copilot reads it — the seed wins,
@@ -599,7 +599,7 @@ function migIndexContract(c, upload){
 async function migDrawAllowanceDoc(){
   const M=migState();
   if(!(M.allowance&&M.allowance.open&&API_MODE())) return;
-  try{ const r=await api('ai/allowance/document','POST',{ count:1 }); M.allowance=r.allowance; renderMigQueue(); }catch(e){}
+  try{ const r=await api('ai/allowance/document','POST',{ count:1 }); M.allowance=r.allowance; renderMigQueue(); }catch(e){ globalThis.hatiQuiet?.('views/migration:migDrawAllowanceDoc', e);}
 }
 
 /* ---------- the duplicate decision ----------
@@ -631,7 +631,7 @@ async function migResolveDuplicate(i, action, parentId, relation){
     step('saved', action==='link' ? i18t('mig_n_linked',{ ref:(window.contractRef?contractRef(getContract(parentId)||{id:parentId}):parentId) })
       : asWas==='unsigned' ? i18t(action==='draft'?'mig_unsigned_drafted':'mig_unsigned_signed') : i18t('mig_n_anyway'));
     await migDrawAllowanceDoc();
-    if(API_MODE()){ try{ await flushSaves(); }catch(e){} }
+    if(API_MODE()){ try{ await flushSaves(); }catch(e){ globalThis.hatiQuiet?.('views/migration:migResolveDuplicate', e);} }
     updateSidebarCounts(); renderMigration();
   }catch(e){ step('error', e.message||i18t('mig_n_failed')); }
 }
@@ -670,7 +670,7 @@ async function migProcessFiles(fileList, opts={}){
     try{
       if(status==='start') await api('batches','POST',{ id:batch, rows });
       else await api('batches/'+batch,'PATCH',{ rows, status });
-    }catch(e){ /* the batch must not fail because bookkeeping did */ }
+    }catch(e){ globalThis.hatiQuiet?.('views/migration:syncBatch', e); /* the batch must not fail because bookkeeping did */ }
   };
   await syncBatch('start');
   renderMigQueue(); migWireCancel();
@@ -681,7 +681,7 @@ async function migProcessFiles(fileList, opts={}){
     if(!M.running){ M.queue.slice(i).forEach(q=>{ if(q.status==='waiting') q.status='cancelled'; }); break; }
     const file=files[i], q=M.queue[i];
     const step=(st,note)=>{ q.status=st; if(note!=null) q.note=note; renderMigQueue();
-      if(['saved','duplicate','error','word','dupe','unsigned','cancelled'].includes(st)) syncBatch();   // settled rows only
+      if(['saved','duplicate','error','word','dupe','unsigned','cancelled'].includes(st)) Promise.resolve(syncBatch()).catch(err => globalThis.hatiQuiet?.('views/migration:step', err));   // settled rows only
     };
     try{
       if(!file.size){ step('error',i18t('mig_n_empty')); errors++; continue; }
@@ -816,7 +816,7 @@ async function migProcessFiles(fileList, opts={}){
             folderAuto: !(manifest&&manifest.folder) && M.defaults.folder==='auto',
             allowance: !!(M.allowance&&M.allowance.open) }]);
           queued=!!(r&&Array.isArray(r.queued)&&r.queued.includes(c.id));
-        }catch(e){ queued=false; }
+        }catch(e){ globalThis.hatiQuiet?.('views/migration:migProcessFiles (1)', e); queued=false; }
         if(queued){ serverQueued++; step('saved', i18t('mig_reading_server')); continue; }
         /* The server could not take it: read it here, as before, so nothing is
            left half-filed. */
@@ -828,7 +828,7 @@ async function migProcessFiles(fileList, opts={}){
           c.migration={ ...c.migration, reading:undefined, needsReview:migNeedsReview(m2, c), aiSource:m2._source||'heuristic' };
           delete c.migration.reading;
           persist(c);
-        }catch(_){}
+        }catch(_){ globalThis.hatiQuiet?.('views/migration:migProcessFiles (2)', _);}
       }
       else await migDrawAllowanceDoc();
       step('saved', readable?i18t(c.migration.needsReview?'mig_n_needs_review':'mig_n_complete'):i18t('mig_n_no_text'));
@@ -841,9 +841,9 @@ async function migProcessFiles(fileList, opts={}){
      files of one batch would pay that cost forty times. It is released once
      the batch is over, which the upload and library paths reach immediately
      because one file is the whole run. */
-  try{ await ocrRelease(); }catch(e){}
+  try{ await ocrRelease(); }catch(e){ globalThis.hatiQuiet?.('views/migration:migProcessFiles (3)', e);}
   await migLoadAiState();
-  if(API_MODE()){ try{ await flushSaves(); }catch(e){} }
+  if(API_MODE()){ try{ await flushSaves(); }catch(e){ globalThis.hatiQuiet?.('views/migration:migProcessFiles (4)', e);} }
   updateSidebarCounts();
   window.refreshAiUsage&&refreshAiUsage();   // batch just spent Copilot calls — update the meter
   M.cancelled=M.queue.some(q=>q.status==='cancelled');
@@ -886,7 +886,7 @@ function applyReviewedMeta(c, m){
   persist(c);
 }
 async function openMigReview(c, opts={}){
-  try{ await ensureFull(c); }catch(e){}
+  try{ await ensureFull(c); }catch(e){ globalThis.hatiQuiet?.('views/migration:openMigReview', e);}
   let meta=c.metadata;
   if(!meta){
     const text=(c.upload&&c.upload.extractedText)||'';
@@ -911,7 +911,7 @@ function migReviewAll(){
   let done=0;
   const next=()=>{ const c=todo.shift();
     if(!c){ renderMigration(); toast(i18tn('mig_review_pass_done',done,{n:done}),'ok'); return; }
-    openMigReview(c,{ saveLabel:i18t('mig_save_next',{ n:todo.length }), onDone:ok=>{ if(ok) done++; next(); } });
+    Promise.resolve(openMigReview(c,{ saveLabel:i18t('mig_save_next',{ n:todo.length }), onDone:ok=>{ if(ok) done++; next(); } })).catch(err => globalThis.hatiQuiet?.('views/migration:next', err));
   };
   next();
 }
@@ -929,7 +929,7 @@ async function migRerunAi(){
   for(const c of todo){
     if(migState().aiDown) break;
     if(btn) btn.textContent=`Re-running Jambo… ${done}/${todo.length}`;
-    try{ await ensureFull(c); }catch(e){}
+    try{ await ensureFull(c); }catch(e){ globalThis.hatiQuiet?.('views/migration:migRerunAi (1)', e);}
     const text=(c.upload&&c.upload.extractedText)||'';
     if(text.length<200) continue;
     const meta=await migExtract(text, c.counterparty?{counterparty:c.counterparty}:null);
@@ -960,7 +960,7 @@ async function migRerunAi(){
     c.migration.needsReview=migNeedsReview(meta, c);
     persist(c); done++;
   }
-  if(API_MODE()){ try{ await flushSaves(); }catch(e){} }
+  if(API_MODE()){ try{ await flushSaves(); }catch(e){ globalThis.hatiQuiet?.('views/migration:migRerunAi (2)', e);} }
   toast(migState().aiDown
     ? i18t('mig_rerun_stopped',{why:migState().aiDownMsg||'',n:done})
     : i18tn('mig_rerun_done',done,{n:done}),
@@ -1040,7 +1040,7 @@ async function migImportSheet(file){
     const fo=migParseFolder(g(r,idx.stream)); if(fo) c.folder=fo;
     persist(c); updated++;
   }
-  if(API_MODE()){ try{ await flushSaves(); }catch(e){} }
+  if(API_MODE()){ try{ await flushSaves(); }catch(e){ globalThis.hatiQuiet?.('views/migration:migImportSheet', e);} }
   toast(i18tn('mig_sheet_in', updated, { n:updated })+(missed?', '+i18tn('mig_sheet_missed', missed, { n:missed }):''), missed?'warn':'ok');
   updateSidebarCounts(); renderMigration();
 }
@@ -1101,7 +1101,7 @@ function migShowSet(k, fresh){
   _migAll = false;
   if (fresh){ _migQ = ''; if (typeof lhBoxSet === 'function') lhBoxSet(MIG_SEAT, ''); }
   renderMigration();
-  if (typeof window !== 'undefined' && typeof window.placeSave === 'function') try { window.placeSave(); } catch (_){}
+  if (typeof window !== 'undefined' && typeof window.placeSave === 'function') try { window.placeSave(); } catch (_){ globalThis.hatiQuiet?.('views/migration:migShowSet', _);}
 }
 
 /* ---- ONE READING OF WHERE EACH FILE STANDS ---- */
@@ -1219,7 +1219,7 @@ function migDayWord(iso){
   if (isNaN(d.getTime())) return '';
   /* "Fri 16 Oct", as drawn: weekday, day and month, the year only when it is not this one */
   const loc = (typeof langLocale === 'function') ? langLocale() : undefined;
-  const part = o => { try { return d.toLocaleDateString(loc, o).replace(/\.$/, ''); } catch (_){ return ''; } };
+  const part = o => { try { return d.toLocaleDateString(loc, o).replace(/\.$/, ''); } catch (_){ globalThis.hatiQuiet?.('views/migration:part', _); return ''; } };
   const bits = [part({ weekday:'short' }), part({ day:'numeric' }), part({ month:'short' })];
   if (d.getFullYear() !== new Date().getFullYear()) bits.push(String(d.getFullYear()));
   return bits.filter(Boolean).join(' ');
@@ -1337,9 +1337,9 @@ function migBoxKeep(){
   if (!(a && a.matches && a.matches(sel))) return () => {};
   const s = a.selectionStart, e = a.selectionEnd;
   return () => { const b = document.querySelector(sel); if (!b || b === a) return;
-    try { b.focus({ preventScroll:true }); b.setSelectionRange(s, e); } catch (_){} };
+    try { b.focus({ preventScroll:true }); b.setSelectionRange(s, e); } catch (_){ globalThis.hatiQuiet?.('views/migration:migBoxKeep', _);} };
 }
-const migPlaceKeep = () => { if (typeof window !== 'undefined' && typeof window.placeSave === 'function') try { window.placeSave(); } catch (_){} };
+const migPlaceKeep = () => { if (typeof window !== 'undefined' && typeof window.placeSave === 'function') try { window.placeSave(); } catch (_){ globalThis.hatiQuiet?.('views/migration:migPlaceKeep', _);} };
 function migLhRegister(){
   if (typeof lhRegister !== 'function') return null;
   return lhRegister(MIG_SEAT, {
@@ -1491,7 +1491,7 @@ function migEndsCell(r){
   const m = c.metadata || {}, need = r.st.k === 'check' && !!r.c;
   const nda = (typeof ndaClean === 'function') ? ndaClean(c.nda) : null;
   if (nda && nda.ends){
-    let mon = nda.ends; try { mon = new Date(nda.ends + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { month:'short', year:'numeric' }); } catch (_){}
+    let mon = nda.ends; try { mon = new Date(nda.ends + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { month:'short', year:'numeric' }); } catch (_){ globalThis.hatiQuiet?.('views/migration:migEndsCell', _);}
     return esc(i18t('mig_ends_secret', { d:mon }));
   }
   const f = migSideFacts(c).find(x => x.k === 'expiryDate');
@@ -1579,7 +1579,7 @@ function migRowHtml(r){
    are not marked low. All of them = high; half or more = medium; fewer = low. */
 function migSureOf(c){
   if (!c) return null;
-  let F = []; try { F = migSideFacts(c); } catch (_){ F = []; }
+  let F = []; try { F = migSideFacts(c); } catch (_){ globalThis.hatiQuiet?.('views/migration:migSureOf', _); F = []; }
   if (!F.length) return null;
   const n = F.filter(x => !x.missing && !x.unsure).length, of = F.length;
   return { n, of, level: n >= of ? 'high' : (n * 2 >= of ? 'med' : 'low') };
@@ -1597,7 +1597,7 @@ function migNlKindOf(r){ return r && !r.c && r.q && r.q.status === 'unsigned' ? 
 function migNlStatusOf(r){ const k = migNlKindOf(r), m = MIGN_ST[k] || MIGN_ST.reading; return { k, w:i18t(m[0]), tone:m[1] }; }
 function migNlBadgeHtml(r){ const s = migNlStatusOf(r); return `<span class="apn-st is-${s.tone}"><i></i>${esc(s.w)}</span>`; }
 /* the paper a row reads: its contract, or a parked file's reading (nothing saved) */
-function migNlPaperOf(r){ if (!r) return null; if (r.c) return r.c; try { return migParked(r) ? migPendingAsContract(r) : null; } catch (_){ return null; } }
+function migNlPaperOf(r){ if (!r) return null; if (r.c) return r.c; try { return migParked(r) ? migPendingAsContract(r) : null; } catch (_){ globalThis.hatiQuiet?.('views/migration:migNlPaperOf', _); return null; } }
 /* WHERE A FACT SITS, SAID WITH § AS DRAWN ("§ 3"), however the file numbers its paragraph (§ 3, 3., clause 3) — read
    off the start of its line, never invented (RE-BUILT 21 Nov 2026, P-33 as drawn) */
 function migNlSecAt(text, at){
@@ -1664,7 +1664,7 @@ function migNlWordsOf(r, P){
   const k = migNlKindOf(r); if (!P || !['unsigned', 'check', 'filed'].includes(k)) return null;
   const text = (P.upload && P.upload.extractedText) || ''; if (!text) return null;
   if (k === 'unsigned') return migNlDraftWords(text);
-  let F = []; try { F = migFormOf(P).filter(f => f.k !== 'folder'); } catch (_){ F = []; }
+  let F = []; try { F = migFormOf(P).filter(f => f.k !== 'folder'); } catch (_){ globalThis.hatiQuiet?.('views/migration:migNlWordsOf', _); F = []; }
   const x = k === 'filed' ? (F.find(f => f.k === 'expiryDate' && f.at) || F.find(f => f.at && f.k !== 'contractType'))
     : (F.find(f => f.need && f.at) || F.find(f => f.at && f.k !== 'contractType'));
   if (!x) return null;
@@ -1675,7 +1675,7 @@ function migNlWordsOf(r, P){
 /* kept for the pages that read it: the first quote, as before */
 function migNlQuoteOf(P){
   if (!P) return null;
-  let F = []; try { F = migFormOf(P); } catch (_){ F = []; }
+  let F = []; try { F = migFormOf(P); } catch (_){ globalThis.hatiQuiet?.('views/migration:migNlQuoteOf', _); F = []; }
   const x = F.find(f => f.need && f.quote) || F.find(f => f.quote && f.k !== 'contractType') || F.find(f => f.quote);
   return x ? { q:x.quote, sec:x.where || '' } : null;
 }
@@ -1868,7 +1868,7 @@ function migNlFactsOf(r, P){
     const rows = ['contractType', 'counterparty', 'effectiveDate', 'expiryDate', 'value'].map(x => ({ k:x, label:L(x), val:dash, tone:'gray' }));
     return { rows, n:0, of:rows.length };
   }
-  let F = []; try { F = migFormOf(P).filter(x => x.k !== 'folder'); } catch (_){ F = []; }
+  let F = []; try { F = migFormOf(P).filter(x => x.k !== 'folder'); } catch (_){ globalThis.hatiQuiet?.('views/migration:migNlFactsOf (1)', _); F = []; }
   if (!F.length) return { rows:[], n:0, of:0 };
   const text = (P.upload && P.upload.extractedText) || '';
   const tone = x => x.missing || !x.val ? 'gray' : x.unsure ? 'amber' : 'green';
@@ -1880,7 +1880,7 @@ function migNlFactsOf(r, P){
     return { rows, n:rows.filter(x => x.tone === 'green').length, of:rows.length };
   }
   const shown = F.filter(x => x.k !== 'value');
-  let offers = []; try { offers = r.c && may ? (migWhyHtml(P).offers || []) : []; } catch (_){ offers = []; }
+  let offers = []; try { offers = r.c && may ? (migWhyHtml(P).offers || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/migration:migNlFactsOf (2)', _); offers = []; }
   const rows = shown.map(x => ({ k:x.k, label:x.label, val:x.val || i18t('mign5_not_found'), tone:tone(x), x }));
   /* Value, the fifth fact: its state, never the amount; a paper where no money passes says so (no figure in it) */
   const vx = F.find(x => x.k === 'value');
@@ -2001,7 +2001,7 @@ function migDupeLinkOpen(i){
   form.addEventListener('submit', e => { e.preventDefault();
     const p = (document.getElementById('mig-dl-par') || {}).value, r = (document.getElementById('mig-dl-rel') || {}).value;
     if (typeof closeModal === 'function') closeModal();
-    migResolveDuplicate(i, 'link', p, r); });
+    Promise.resolve(migResolveDuplicate(i, 'link', p, r)).catch(err => globalThis.hatiQuiet?.('views/migration:migDupeLinkOpen', err)); });
 }
 /* "Use: …" in the panel FILLS IT IN: the file's check opens (the one walk, migCheckOpen) and the box takes the words, as
    the check's own Use does (data-mig-use); nothing is filed until File it is pressed */
@@ -2083,7 +2083,7 @@ function migNlRender(rows, o){
   migNlPanelPaint(rows);
   migNlReadFit();
   const fi = document.getElementById('mign-files');
-  if (fi) fi.addEventListener('change', () => { if (fi.files.length) migProcessFiles(fi.files); fi.value = ''; });
+  if (fi) fi.addEventListener('change', () => { if (fi.files.length) Promise.resolve(migProcessFiles(fi.files)).catch(err => globalThis.hatiQuiet?.('views/migration:migNlRender', err)); fi.value = ''; });
   if (typeof setActiveNav === 'function') setActiveNav('migration');
   if (typeof insWatchWidth === 'function') insWatchWidth();
 }
@@ -2097,7 +2097,7 @@ if (typeof document !== 'undefined' && !document._mignWired){ document._mignWire
   document.addEventListener('keydown', e => { if (!e.target || e.target.id !== 'mign-ask0' || e.key !== 'Enter') return; e.preventDefault();
     const v = String(e.target.value || '').trim(); if (v && typeof jlAsk === 'function'){ jlAsk(v, { typed:true }); e.target.value = ''; } });
   document.addEventListener('input', e => { if (!e.target || e.target.id !== 'mign-q') return; _migQ = e.target.value; renderMigration({ rows: true }); });
-  document.addEventListener('change', e => { const sf = e.target; if (!sf || sf.id !== 'mig-sheet-file' || !sf.closest('.mign-page')) return; if (sf.files && sf.files[0]) migImportSheet(sf.files[0]); sf.value = ''; });
+  document.addEventListener('change', e => { const sf = e.target; if (!sf || sf.id !== 'mig-sheet-file' || !sf.closest('.mign-page')) return; if (sf.files && sf.files[0]) Promise.resolve(migImportSheet(sf.files[0])).catch(err => globalThis.hatiQuiet?.('views/migration:load (1)', err)); sf.value = ''; });
   document.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null; if (!t || !t.closest('.mig-page, .mign-page')) return; let el;
     if ((el = t.closest('.mign-page #mig-check-all, [data-mign-checkall]'))){ e.preventDefault(); migCheckOpen(); return; }
@@ -2220,7 +2220,7 @@ function migWireDupes(host){
     const i=Number(b.getAttribute('data-dup-link'));
     const parent=(host||document).querySelector(`[data-dup-parent="${i}"]`)?.value;
     const rel=(host||document).querySelector(`[data-dup-rel="${i}"]`)?.value;
-    migResolveDuplicate(i,'link',parent,rel);
+    Promise.resolve(migResolveDuplicate(i,'link',parent,rel)).catch(err => globalThis.hatiQuiet?.('views/migration:migWireDupes', err));
   }));
 }
 function migWireCancel(){
@@ -2243,10 +2243,10 @@ async function migLoadUnfinished(){
       .map(b=>({ ...b, missed:(b.rows||[]).filter(x=>!['saved','duplicate','word'].includes(x.status)) }))
       .filter(b=>b.missed.length);
     if(M.unfinished.length) renderMigration();
-  }catch(e){ /* the screen is still usable without this */ }
+  }catch(e){ globalThis.hatiQuiet?.('views/migration:migLoadUnfinished', e); /* the screen is still usable without this */ }
 }
 async function migDismissBatch(id){
-  try{ await api('batches/'+id,'DELETE'); }catch(e){}
+  try{ await api('batches/'+id,'DELETE'); }catch(e){ globalThis.hatiQuiet?.('views/migration:migDismissBatch', e);}
   const M=migState();
   M.unfinished=(M.unfinished||[]).filter(b=>b.id!==id);
   renderMigration();
@@ -2285,13 +2285,13 @@ function migPickSet(id){
   const c = _migPick ? getContract(_migPick) : null;
   if (c && c._light !== false && typeof ensureFull === 'function'){
     const want = _migPick;
-    Promise.resolve(ensureFull(c)).then(() => { if (_migPick === want) migSidePaint(); }).catch(() => {});
+    Promise.resolve(ensureFull(c)).then(() => { if (_migPick === want) migSidePaint(); }).catch((err) => { globalThis.hatiQuiet?.('views/migration:migPickSet', err);});
   }
 }
 const migFieldLabel = k => { const f = (typeof META_FIELDS !== 'undefined' ? META_FIELDS : []).find(x => x.k === k); return f ? f.label : k; };
 /* a day as the drawing writes it: "1 Apr 2019" */
 const migDay = d => { const t = new Date(String(d || '').slice(0, 10) + 'T00:00:00'); if (isNaN(t.getTime())) return String(d || '');
-  try { return t.toLocaleDateString((typeof langLocale === 'function') ? langLocale() : 'en-GB', { day:'numeric', month:'short', year:'numeric' }); } catch (_){ return String(d).slice(0, 10); } };
+  try { return t.toLocaleDateString((typeof langLocale === 'function') ? langLocale() : 'en-GB', { day:'numeric', month:'short', year:'numeric' }); } catch (_){ globalThis.hatiQuiet?.('views/migration:migDay', _); return String(d).slice(0, 10); } };
 /* One fact of a chosen file: its value as the record holds it, and whether it
    needs a person — missing, or read with low confidence. A contract that says
    no money passes is not missing its value (migReadNeedsReview's valueNone). */
@@ -2326,7 +2326,7 @@ const MIG_MON = { jan:1, feb:2, mar:3, apr:4, may:5, maj:5, jun:6, jul:7, aug:8,
 function migFind(text, quote){
   const q = String(quote || '').replace(/\s+/g, ' ').trim(); if (q.length < 2) return null;
   const words = q.split(' ').map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  let re; try { re = new RegExp(words.join('\\s+'), 'i'); } catch (_){ return null; }
+  let re; try { re = new RegExp(words.join('\\s+'), 'i'); } catch (_){ globalThis.hatiQuiet?.('views/migration:migFind', _); return null; }
   const m = re.exec(String(text || ''));
   return m ? { s:m.index, e:m.index + m[0].length } : null;
 }
@@ -2585,7 +2585,7 @@ async function migFileIt(id, form){
   const waits = migFormWaits(c, form);
   if (waits.length){ toast(migWaitWords(waits), 'warn'); return false; }
   const v = migFormRead(form);
-  try { await ensureFull(c); } catch (_){}
+  try { await ensureFull(c); } catch (_){ globalThis.hatiQuiet?.('views/migration:migFileIt', _);}
   const m = { confidence:{} };
   const put = (k, val) => { if (val != null && val !== ''){ m[k] = val; m.confidence[k] = 'high'; } };
   put('contractType', v.contractType); put('counterparty', v.counterparty); put('effectiveDate', v.effectiveDate);
@@ -2796,7 +2796,7 @@ function migSidePaint(){
   /* his greeting: the Jambo tab's first words */
   if (typeof jlGreetPut === 'function') jlGreetPut(host, true);
   migFormPut(host, keep);
-  if (typeof renderAIFeed === 'function' && typeof ai !== 'undefined' && ai && Array.isArray(ai.history) && ai.history.length && typeof jlTalkShows === 'function' && jlTalkShows()) try { renderAIFeed(!!ai.busy); } catch (_){}
+  if (typeof renderAIFeed === 'function' && typeof ai !== 'undefined' && ai && Array.isArray(ai.history) && ai.history.length && typeof jlTalkShows === 'function' && jlTalkShows()) try { renderAIFeed(!!ai.busy); } catch (_){ globalThis.hatiQuiet?.('views/migration:migSidePaint', _);}
 }
 
 /* ═══ CHECK ALL N — ONE AT A TIME (option 1's view, borrowed) ═════════════
@@ -3020,7 +3020,7 @@ function migCkKeep(id, k){ const s = migCkKept(id); s.add(k); _migKept[id] = [..
 const MIG_CK_NAME_RE = /^(?:[A-ZÅÄÖ0-9][\w.&'’-]*|of|and|&|de|för|och)(?:\s+(?:[A-ZÅÄÖ0-9][\w.&'’()-]*|of|and|&|de|för|och))*$/;
 function migCkPartyCands(text, c){
   const t = String(text || ''), list = [], blanks = [];
-  let mine = ''; try { mine = (typeof contractParty === 'function' && c && !c._parked) ? contractParty(c) : ''; } catch (_){ mine = ''; }
+  let mine = ''; try { mine = (typeof contractParty === 'function' && c && !c._parked) ? contractParty(c) : ''; } catch (_){ globalThis.hatiQuiet?.('views/migration:migCkPartyCands', _); mine = ''; }
   const ours = [typeof FIRST_PARTY !== 'undefined' ? FIRST_PARTY : '', mine].map(x => String((x && x.name) || x || '').toLowerCase().trim()).filter(Boolean);
   const isOurs = x => { const l = x.toLowerCase(); return ours.some(o => l === o || l.includes(o) || o.includes(l)); };
   const add = (raw, from) => {
@@ -3064,7 +3064,7 @@ function migCkOffersOf(c){
   if (!c || c._parked) return [];
   const sig = c.id + ':' + String(((c.upload || {}).extractedText || '').length) + ':' + (c._light === false ? 1 : 0);
   if (_migCkOffers && _migCkOffers.sig === sig) return _migCkOffers.list;
-  let list = []; try { list = (migWhyHtml(c) || {}).offers || []; } catch (_){ list = []; }
+  let list = []; try { list = (migWhyHtml(c) || {}).offers || []; } catch (_){ globalThis.hatiQuiet?.('views/migration:migCkOffersOf', _); list = []; }
   _migCkOffers = { sig, list }; return list;
 }
 /* THE ONE READING OF THE TABLE: migFormOf's facts, each with its state as the boxes hold it now (form given) or as the
@@ -3210,7 +3210,7 @@ function migCkOpenEdit(form, k){
   const tr = form && form.querySelector(`tr[data-mig-ff="${k}"]`), ed = tr && tr.querySelector('.mig-ckr-edit'); if (!ed) return false;
   tr.classList.add('is-editing'); ed.hidden = false;
   const box = ed.querySelector('[data-mig-f]');
-  if (box){ if (typeof fieldFocus === 'function') fieldFocus(box); else box.focus(); try { box.select(); } catch (_){} }
+  if (box){ if (typeof fieldFocus === 'function') fieldFocus(box); else box.focus(); try { box.select(); } catch (_){ globalThis.hatiQuiet?.('views/migration:migCkOpenEdit', _);} }
   return true;
 }
 function migCkCloseEdit(tr){
@@ -3427,7 +3427,7 @@ async function migDropTake(dt){
   const r = await migFilesFromDrop(dt);
   if (r.left) toast(i18tn('mig_folder_left', r.left, { n:r.left }), 'warn');
   if (!r.files.length){ if (r.from) toast(i18t('mig_folder_empty', { from:r.from }), 'warn'); return; }
-  migProcessFiles(r.files, r.from ? { from:r.from } : {});
+  Promise.resolve(migProcessFiles(r.files, r.from ? { from:r.from } : {})).catch(err => globalThis.hatiQuiet?.('views/migration:migDropTake', err));
 }
 
 /* ---- A REFRESH LANDS AT THE SAME SPOT (PLACE_PARTS.migration): the tab,
@@ -3451,7 +3451,7 @@ function renderMigration(o){
   if(API_MODE()&&!M.aiAsked){ M.aiAsked=true;
     migLoadAiState().then(()=>{ if(typeof document==='undefined'||!document.querySelector('.mig-page')) return;
       const cost=document.getElementById('mig-cost'); if(cost) cost.textContent=migCostLine();
-      if(!_migPick&&!_migCheck) migSidePaint(); }).catch(()=>{}); }
+      if(!_migPick&&!_migCheck) migSidePaint(); }).catch((err)=>{ globalThis.hatiQuiet?.('views/migration:renderMigration (1)', err);}); }
   const keep=migFormKeep(document.getElementById('content'));
   /* the check view put back by a refresh: its file among the ones that wait */
   if(_migCheck&&_migCheck.want){ const want=_migCheck.want; if(!migRowByKey(want)) _migCheck=null;
@@ -3640,38 +3640,38 @@ function renderMigration(o){
   </div>`;
 
   // wiring: the drop strip and its boxes are drawn again each paint, so bound here
-  if(M.unfinished==null && API_MODE()){ M.unfinished=[]; migLoadUnfinished(); }
+  if(M.unfinished==null && API_MODE()){ M.unfinished=[]; Promise.resolve(migLoadUnfinished()).catch(err => globalThis.hatiQuiet?.('views/migration:renderMigration (2)', err)); }
   const fi=document.getElementById('mig-files');
-  fi?.addEventListener('change',()=>{ if(fi.files.length) migProcessFiles(fi.files); fi.value=''; });
+  fi?.addEventListener('change',()=>{ if(fi.files.length) Promise.resolve(migProcessFiles(fi.files)).catch(err => globalThis.hatiQuiet?.('views/migration:renderMigration (3)', err)); fi.value=''; });
   const drop=document.getElementById('mig-drop');
   if(drop){
     ['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add('dragover'); }));
     ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.remove('dragover'); }));
     // Both entry points hand the whole selection to migProcessFiles, which owns
     // the empty-file rule — a folder is walked first (migDropTake).
-    drop.addEventListener('drop',e=>{ if(e.dataTransfer) migDropTake(e.dataTransfer); });
+    drop.addEventListener('drop',e=>{ if(e.dataTransfer) Promise.resolve(migDropTake(e.dataTransfer)).catch(err => globalThis.hatiQuiet?.('views/migration:renderMigration (4)', err)); });
     const stSel=document.getElementById('mig-status'), foSel=document.getElementById('mig-folder');
     if(stSel&&stSel.tagName==='SELECT') stSel.addEventListener('change',e=>{ M.defaults.status=e.target.value; });
     if(foSel&&foSel.tagName==='SELECT') bindFolderSelect(foSel, v=>{ M.defaults.folder=v; });
     const mf=document.getElementById('mig-manifest-file');
     document.getElementById('mig-manifest-btn')?.addEventListener('click',()=>mf.click());
-    mf?.addEventListener('change',()=>{ if(mf.files[0]) migLoadManifest(mf.files[0]); });
+    mf?.addEventListener('change',()=>{ if(mf.files[0]) Promise.resolve(migLoadManifest(mf.files[0])).catch(err => globalThis.hatiQuiet?.('views/migration:renderMigration (5)', err)); });
     document.getElementById('mig-manifest-tpl')?.addEventListener('click',migManifestTemplate);
   }
   const sf=document.getElementById('mig-sheet-file');
-  sf?.addEventListener('change',()=>{ if(sf.files[0]) migImportSheet(sf.files[0]); sf.value=''; });
+  sf?.addEventListener('change',()=>{ if(sf.files[0]) Promise.resolve(migImportSheet(sf.files[0])).catch(err => globalThis.hatiQuiet?.('views/migration:renderMigration (6)', err)); sf.value=''; });
   migWireCancel();
   migSidePaint();
   migFormPut(document.getElementById('content'), keep);
   caret();
   /* its dropdowns wear HaTi's face, as every other page's do (Round 1, 24 Oct 2026) */
-  try{ if(typeof selectFaceDress==='function') selectFaceDress(document.getElementById('content')); }catch(_){}
+  try{ if(typeof selectFaceDress==='function') selectFaceDress(document.getElementById('content')); }catch(_){ globalThis.hatiQuiet?.('views/migration:renderMigration (7)', _);}
   migPaintHead();
   setActiveNav('migration');
   /* the check view's file is read whole once (the list is light) */
   const ck=migCheckId()&&getContract(migCheckId());
   if(ck&&ck._light!==false&&typeof ensureFull==='function'){ const want=ck.id;
-    Promise.resolve(ensureFull(ck)).then(()=>{ if(migCheckId()===want) renderMigration(); }).catch(()=>{}); }
+    Promise.resolve(ensureFull(ck)).then(()=>{ if(migCheckId()===want) renderMigration(); }).catch((err)=>{ globalThis.hatiQuiet?.('views/migration:renderMigration (8)', err);}); }
 }
 /* the customer's list against what arrived (kept as it was) */
 function migReconHtml(){
@@ -3712,11 +3712,11 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     /* the panel's drop area is the page's own door (THE FIVE PARTS, 15 Nov 2026) */
     if ((el = t.closest('[data-mig-paneldrop]'))){ document.getElementById('mig-files')?.click(); return; }
     /* a likely copy's three choices answer from Jambo's panel too, which stands outside the page (#762) */
-    if ((el = t.closest('[data-dup-skip]'))){ migResolveDuplicate(Number(el.getAttribute('data-dup-skip')), 'skip'); return; }
-    if ((el = t.closest('[data-dup-import]'))){ migResolveDuplicate(Number(el.getAttribute('data-dup-import')), 'import'); return; }
+    if ((el = t.closest('[data-dup-skip]'))){ Promise.resolve(migResolveDuplicate(Number(el.getAttribute('data-dup-skip')), 'skip')).catch(err => globalThis.hatiQuiet?.('views/migration:load (2)', err)); return; }
+    if ((el = t.closest('[data-dup-import]'))){ Promise.resolve(migResolveDuplicate(Number(el.getAttribute('data-dup-import')), 'import')).catch(err => globalThis.hatiQuiet?.('views/migration:load (3)', err)); return; }
     if ((el = t.closest('[data-dup-link]'))){
       const i = Number(el.getAttribute('data-dup-link')), box = el.closest('.mig-cf') || document;
-      migResolveDuplicate(i, 'link', box.querySelector(`[data-dup-parent="${i}"]`)?.value, box.querySelector(`[data-dup-rel="${i}"]`)?.value);
+      Promise.resolve(migResolveDuplicate(i, 'link', box.querySelector(`[data-dup-parent="${i}"]`)?.value, box.querySelector(`[data-dup-rel="${i}"]`)?.value)).catch(err => globalThis.hatiQuiet?.('views/migration:load (4)', err));
       return;
     }
     /* a file that looks unsigned answers from the drawn page's panel too (P-33) */
@@ -3735,8 +3735,8 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if ((el = t.closest('[data-mig-back-all]'))){ migShowSet('all'); migLandFirst(); return; }
     if ((el = t.closest('#mig-check-all'))){ migCheckOpen(); return; }
     if ((el = t.closest('#mig-sheet'))){ migSheetMenu(el); return; }
-    if ((el = t.closest('#mig-rerun'))){ migRerunAi(); return; }
-    if ((el = t.closest('[data-dismiss-batch]'))){ migDismissBatch(el.getAttribute('data-dismiss-batch')); return; }
+    if ((el = t.closest('#mig-rerun'))){ Promise.resolve(migRerunAi()).catch(err => globalThis.hatiQuiet?.('views/migration:load (5)', err)); return; }
+    if ((el = t.closest('[data-dismiss-batch]'))){ Promise.resolve(migDismissBatch(el.getAttribute('data-dismiss-batch'))).catch(err => globalThis.hatiQuiet?.('views/migration:load (6)', err)); return; }
     if ((el = t.closest('[data-mig-ck-close]'))){ migCheckClose(); return; }
     if ((el = t.closest('[data-mig-ck-go]'))){ migCheckGo(Number(el.getAttribute('data-mig-ck-go'))); return; }
     if ((el = t.closest('[data-mig-ck-to]'))){ migCheckTo(el.getAttribute('data-mig-ck-to')); return; }
@@ -3759,7 +3759,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
           if (q && q.id && migCheckWaits(q.id) && migCheckId() === q.id) renderMigration();
           else migCheckNext();
         } else renderMigration();
-      });
+      }).catch(err => globalThis.hatiQuiet?.('views/migration:load (7)', err));
       return;
     }
     if ((el = t.closest('[data-mig-ck-skip]'))){ migCheckGo(_migCheck && _migCheck.i >= _migCheck.ids.length - 1 ? -(_migCheck.ids.length - 1) : 1); return; }
@@ -3771,7 +3771,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
       migFileIt(el.getAttribute('data-mig-file'), form).then(ok => {
         if (!ok){ el.disabled = false; return; }
         if (inCheck) migCheckNext(); else renderMigration();
-      });
+      }).catch(err => globalThis.hatiQuiet?.('views/migration:load (8)', err));
       return;
     }
     /* THE WHOLE REVIEW WINDOW, KEPT (openMigReview): every fact the reading
@@ -3780,7 +3780,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if ((el = t.closest('[data-mig-review-full]'))){
       const c = getContract(el.getAttribute('data-mig-review-full')); if (!c) return;
       const inCheck = el.hasAttribute('data-mig-ck-file');
-      openMigReview(c, { onDone:ok => { if (!ok) return; if (inCheck) migCheckNext(); else renderMigration(); } });
+      Promise.resolve(openMigReview(c, { onDone:ok => { if (!ok) return; if (inCheck) migCheckNext(); else renderMigration(); } })).catch(err => globalThis.hatiQuiet?.('views/migration:load (9)', err));
       return;
     }
     if ((el = t.closest('[data-mig-check-one]'))){ migCheckOpen(el.getAttribute('data-mig-check-one')); return; }

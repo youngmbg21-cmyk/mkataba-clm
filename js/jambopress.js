@@ -60,7 +60,7 @@ function jpClauseIn(c, text){
   if (!c || typeof clauseSegment !== 'function') return null;
   const base = (c.negotiation && c.negotiation.baselineBody) || '';
   if (!base) return null;
-  let list = []; try { list = clauseSegment(base).filter(k => k && k.clauseId); } catch (_){ list = []; }
+  let list = []; try { list = clauseSegment(base).filter(k => k && k.clauseId); } catch (_){ globalThis.hatiQuiet?.('jambopress:jpClauseIn', _); list = []; }
   const plain = String(text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').toLowerCase();
   for (const k of list){
     const h = String(k.title || k.headingText || '').replace(/^\s*[\dIVXivx]+[.)]?\s*/, '').trim().toLowerCase();
@@ -69,7 +69,7 @@ function jpClauseIn(c, text){
   return null;
 }
 function jpShowOf(c, q, text){
-  let owed = []; try { owed = (typeof needsYouOf === 'function') ? (needsYouOf(c) || []) : []; } catch (_){ owed = []; }
+  let owed = []; try { owed = (typeof needsYouOf === 'function') ? (needsYouOf(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('jambopress:jpShowOf', _); owed = []; }
   const ask = String(q || '');
   for (const [kind, re] of JP_ABOUT) if (re.test(ask) && owed.some(it => it && it.kind === kind)) return { k: 'needs', kind, id: c.id };
   if (JP_OBLIG_RE.test(ask) && Array.isArray(c.obligations) && c.obligations.length) return { k: 'oblig', id: c.id };
@@ -84,8 +84,8 @@ function jpChaseOf(c){
   const due = o => String((typeof obligationDue === 'function' ? obligationDue(o) : o.due) || '').slice(0, 10);
   const list = (Array.isArray(c.obligations) ? c.obligations : []).filter(o => {
     if (!o || !o.id) return false;
-    let done = false; try { done = (typeof obState === 'function' ? obState(o) : o.status) === 'done'; } catch (_){ done = false; }
-    let theirs = false; try { theirs = !!obligationIsTheirs(o); } catch (_){ theirs = false; }
+    let done = false; try { done = (typeof obState === 'function' ? obState(o) : o.status) === 'done'; } catch (_){ globalThis.hatiQuiet?.('jambopress:jpChaseOf (1)', _); done = false; }
+    let theirs = false; try { theirs = !!obligationIsTheirs(o); } catch (_){ globalThis.hatiQuiet?.('jambopress:jpChaseOf (2)', _); theirs = false; }
     const d = due(o);
     return !done && theirs && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= week;
   }).sort((a, b) => due(a).localeCompare(due(b)));
@@ -95,7 +95,7 @@ function jpActOf(c){
   if (!c) return null;
   const o = jpChaseOf(c);
   if (o) return { k: 'chase', id: c.id, ob: o.id, label: _jpT((typeof obChaseFirm === 'function' ? obChaseFirm(o) : !!o.chasedAt) ? 'ob_wk_chase_again' : 'ob_chase') };
-  let steps = []; try { steps = (typeof caNextSteps === 'function') ? (caNextSteps(c) || []) : []; } catch (_){ steps = []; }
+  let steps = []; try { steps = (typeof caNextSteps === 'function') ? (caNextSteps(c) || []) : []; } catch (_){ globalThis.hatiQuiet?.('jambopress:jpActOf', _); steps = []; }
   const k = steps[0]; if (!k) return null;
   const label = (typeof caNextLabel === 'function') ? caNextLabel(k) : k;
   return { k: 'next', id: c.id, step: k, label: _jpCap(label) };
@@ -129,8 +129,8 @@ function jpTurnOf(at){
 /* the side panel lies over the right of the page: put it away before landing there */
 function jpClear(host){
   if (host !== 'ai') return;
-  try { if (typeof aiPopped === 'function' && aiPopped()) return; } catch (_){}
-  if (typeof closeAI === 'function') try { closeAI(); } catch (_){}
+  try { if (typeof aiPopped === 'function' && aiPopped()) return; } catch (_){ globalThis.hatiQuiet?.('jambopress:jpClear (1)', _);}
+  if (typeof closeAI === 'function') try { closeAI(); } catch (_){ globalThis.hatiQuiet?.('jambopress:jpClear (2)', _);}
 }
 const JP_PAPER_LINE = '.ig-line-id';
 function jpShowContract(id){
@@ -166,10 +166,10 @@ function jpShowRun(s){
 function jpActRun(a){
   if (!a) return false;
   const c = _jpC(a.id); if (!c) { if (typeof toast === 'function') toast(_jpT('jp_show_gone'), 'warn'); return false; }
-  if (a.k === 'chase' && typeof obligationChase === 'function'){ obligationChase(c.id, a.ob); return true; }
+  if (a.k === 'chase' && typeof obligationChase === 'function'){ Promise.resolve(obligationChase(c.id, a.ob)).catch(err => globalThis.hatiQuiet?.('jambopress:jpActRun (1)', err)); return true; }
   if (a.k !== 'next') return false;
   const k = a.step;
-  if (k === 'share' && typeof openShareModal === 'function'){ openShareModal(c); return true; }
+  if (k === 'share' && typeof openShareModal === 'function'){ Promise.resolve(openShareModal(c)).catch(err => globalThis.hatiQuiet?.('jambopress:jpActRun (2)', err)); return true; }
   if (Array.isArray(window.CA_NEXT_GO) && CA_NEXT_GO.includes(k) && typeof caNextRun === 'function') return !!caNextRun(c, k);
   if (typeof caGo === 'function') return !!caGo({ kind: 'go', place: k, cid: c.id });
   return false;
@@ -196,7 +196,7 @@ function watchLoad(force){
       _wt.list = (r && Array.isArray(r.watches)) ? r.watches : [];
       if (r && r.max) _wt.max = r.max;
       _wt.loaded = true; _wt.at = Date.now();
-    } catch (_){ /* the list stays as it was; nothing is guessed */ }
+    } catch (_){ globalThis.hatiQuiet?.('jambopress:watchLoad', _); /* the list stays as it was; nothing is guessed */ }
     _wt.loading = null;
     watchChanged();
     return _wt.list;
@@ -236,7 +236,7 @@ async function watchAlertStop(id, stopped){
 async function watchHitSeen(id, cid){
   const w = watchGet(id), h = w && (w.hits || []).find(x => String(x.cid) === String(cid));
   if (h && !h.seen){ h.seen = new Date().toISOString(); w.unseen = (w.hits || []).some(x => !x.seen); watchChanged(); }
-  try { const r = await api('me/watches/' + encodeURIComponent(id), 'PATCH', { seenHit: String(cid) }); if (r && r.watch) watchPut(r.watch); } catch (_){}
+  try { const r = await api('me/watches/' + encodeURIComponent(id), 'PATCH', { seenHit: String(cid) }); if (r && r.watch) watchPut(r.watch); } catch (_){ globalThis.hatiQuiet?.('jambopress:watchHitSeen', _);}
   watchChanged();
 }
 /* ---- AN ALERT IN WORDS, ONE BUILDER (the button, the bell's row, the alert's page and its list all read these) ---- */
@@ -274,13 +274,13 @@ function amwDay(at){
   const d = new Date(at || ''); if (!Number.isFinite(d.getTime())) return '';
   const iso = x => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
   if (iso(d) === iso(new Date())) return _jpT('dsn_today');
-  try { return d.toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day: 'numeric', month: 'short' }); } catch (_){ return String(at).slice(0, 10); }
+  try { return d.toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day: 'numeric', month: 'short' }); } catch (_){ globalThis.hatiQuiet?.('jambopress:amwDay', _); return String(at).slice(0, 10); }
 }
 const amwArrived = at => { const d = amwDay(at); return d ? _jpT('amw_arrived', { day: d }) : ''; };
 /* THE BELL'S OPEN ON A HIT LANDS ON THE CONTRACT, on the words it was read from (Discover's own lander) */
 function watchHitGo(id, cid){
   const w = watchGet(id), h = w && (w.hits || []).find(x => String(x.cid) === String(cid));
-  watchHitSeen(id, cid);
+  Promise.resolve(watchHitSeen(id, cid)).catch(err => globalThis.hatiQuiet?.('jambopress:watchHitGo', err));
   const c = _jpC(cid); if (!c) return false;
   return (typeof askColLandOn === 'function') ? askColLandOn(c.id, (h && h.quote) || '') : jpShowContract(c.id);
 }
@@ -300,7 +300,7 @@ async function watchPause(id, paused){
 }
 async function watchSeen(id){
   const w = watchGet(id); if (w){ w.unseen = false; watchChanged(); }
-  try { const r = await api('me/watches/' + encodeURIComponent(id), 'PATCH', { seen: true }); if (r && r.watch) watchPut(r.watch); } catch (_){}
+  try { const r = await api('me/watches/' + encodeURIComponent(id), 'PATCH', { seen: true }); if (r && r.watch) watchPut(r.watch); } catch (_){ globalThis.hatiQuiet?.('jambopress:watchSeen', _);}
   watchChanged();
 }
 async function watchDelete(id){
@@ -310,16 +310,16 @@ async function watchDelete(id){
 }
 /* what changed is drawn again where it shows: the bell, Home's Needs you, the conversations */
 function watchChanged(){
-  try { if (typeof updateAlertBadge === 'function') updateAlertBadge(); } catch (_){}
+  try { if (typeof updateAlertBadge === 'function') updateAlertBadge(); } catch (_){ globalThis.hatiQuiet?.('jambopress:watchChanged (1)', _);}
   try {
     const H = (typeof ai === 'object' && ai && ai.history) || [];
     if (H.some(m => m && (m.watchAsk || m.watchList)) && typeof renderAIFeed === 'function') renderAIFeed();
     else if (typeof renderAISuggest === 'function') renderAISuggest();
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('jambopress:watchChanged (2)', _);}
   try {
     const I = (typeof intel === 'object' && intel && intel.history) || [];
     if (I.some(m => m && (m.watchAsk || m.watchList)) && typeof renderIntelDock === 'function' && typeof state !== 'undefined' && state && state.view === 'dashboard') renderIntelDock();
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('jambopress:watchChanged (3)', _);}
 }
 
 /* ---- A SENTENCE THAT ASKS FOR A WATCH, READ WITHOUT AI ---- */
@@ -357,7 +357,7 @@ function watchContractOf(t){
     const r = (typeof caContractOf === 'function') ? caContractOf(s, { names: false }) : null;
     if (r && r.c) return { c: r.c };
     if (r && r.miss) return { miss: r.miss };
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('jambopress:watchContractOf', _);}
   const book = ((typeof state !== 'undefined' && state && Array.isArray(state.contracts)) ? state.contracts : []).filter(c => c && !c.archived && !c._codeNamed);
   const low = s.toLowerCase();
   const word = n => { const w = String(n || '').trim(); if (w.length < 3) return false; const re = new RegExp('(?<![\\p{L}\\p{N}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'iu'); return re.test(low); };
@@ -399,7 +399,7 @@ function watchRead(text){
 }
 /* ---- A WATCH IN WORDS (the card, the list, the bell, Needs you) ---- */
 const _wtDay = iso => { const d = String(iso || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
-  try { return new Date(d + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { weekday: 'short', day: 'numeric', month: 'short' }); } catch (_){ return d; } };
+  try { return new Date(d + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { weekday: 'short', day: 'numeric', month: 'short' }); } catch (_){ globalThis.hatiQuiet?.('jambopress:_wtDay', _); return d; } };
 function watchWords(w){
   const c = _jpC(w.contractId), ref = c ? _jpRef(c) : '', who = c ? (String(c.counterparty || '').trim() || _jpT('wt_them')) : '';
   const p = w.params || {};
@@ -424,7 +424,7 @@ function watchFiredWords(w){
 /* THE BELL'S AND NEEDS YOU'S PRESS LANDS ON THE THING, and says it was seen */
 function watchGo(id){
   const w = watchGet(id); if (!w) return false;
-  watchSeen(w.id);
+  Promise.resolve(watchSeen(w.id)).catch(err => globalThis.hatiQuiet?.('jambopress:watchGo', err));
   /* an alert on a question opens its own page (Discover › Alerts) */
   if (w.kind === 'question' && typeof amwPageOpen === 'function') return amwPageOpen(w.id);
   const f = w.fired || {}, cid = f.cid || w.contractId, c = _jpC(cid);
@@ -519,8 +519,8 @@ function jpClick(e){
   const t = e.target; if (!t || !t.closest) return false;
   let b;
   if ((b = t.closest('[data-jp]'))){ e.preventDefault(); jpPress(b); return true; }
-  if ((b = t.closest('[data-jp-wstart]'))){ e.preventDefault(); watchStart(b.getAttribute('data-jp-wstart'), b); return true; }
-  if ((b = t.closest('[data-jp-wdel], [data-jp-wpause]'))){ e.preventDefault(); watchRowAct(b); return true; }
+  if ((b = t.closest('[data-jp-wstart]'))){ e.preventDefault(); Promise.resolve(watchStart(b.getAttribute('data-jp-wstart'), b)).catch(err => globalThis.hatiQuiet?.('jambopress:jpClick (1)', err)); return true; }
+  if ((b = t.closest('[data-jp-wdel], [data-jp-wpause]'))){ e.preventDefault(); Promise.resolve(watchRowAct(b)).catch(err => globalThis.hatiQuiet?.('jambopress:jpClick (2)', err)); return true; }
   if ((b = t.closest('[data-jp-wlist]'))){ e.preventDefault(); watchListOpen(b.getAttribute('data-jp-wlist')); return true; }
   return false;
 }
@@ -540,7 +540,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 }
 /* the server's sweep runs every five minutes: the list is read again on the same beat while the page is in view */
 if (typeof window !== 'undefined' && typeof setInterval === 'function' && !window._wtPoll){
-  window._wtPoll = setInterval(() => { try { if (wtServer() && _wt.loaded && !(typeof document !== 'undefined' && document.hidden)) watchLoad(true); } catch (_){} }, 5 * 60 * 1000);
+  window._wtPoll = setInterval(() => { try { if (wtServer() && _wt.loaded && !(typeof document !== 'undefined' && document.hidden)) watchLoad(true); } catch (_){ globalThis.hatiQuiet?.('jambopress:load', _);} }, 5 * 60 * 1000);
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -561,18 +561,18 @@ if (typeof window !== 'undefined' && typeof setInterval === 'function' && !windo
 const SIGNED_TURN_DAYS = 14;
 const SIGNED_TURN_SHOW = 5;
 const SIGNED_TURN_LS = 'hati.v1.jbSigned';
-const _stLs = () => { try { const v = JSON.parse(localStorage.getItem(SIGNED_TURN_LS)); return v && typeof v === 'object' ? v : {}; } catch (_){ return {}; } };
-const _stLsPut = (k, v) => { try { const m = _stLs(); m[k] = v; localStorage.setItem(SIGNED_TURN_LS, JSON.stringify(m)); } catch (_){} };
+const _stLs = () => { try { const v = JSON.parse(localStorage.getItem(SIGNED_TURN_LS)); return v && typeof v === 'object' ? v : {}; } catch (_){ globalThis.hatiQuiet?.('jambopress:_stLs', _); return {}; } };
+const _stLsPut = (k, v) => { try { const m = _stLs(); m[k] = v; localStorage.setItem(SIGNED_TURN_LS, JSON.stringify(m)); } catch (_){ globalThis.hatiQuiet?.('jambopress:_stLsPut', _);} };
 const _stToday = () => (typeof todayISO === 'function') ? todayISO() : new Date().toISOString().slice(0, 10);
-const _stDay = d => { try { return (typeof fmtDocDate === 'function') ? fmtDocDate(d) : d; } catch (_){ return d; } };
+const _stDay = d => { try { return (typeof fmtDocDate === 'function') ? fmtDocDate(d) : d; } catch (_){ globalThis.hatiQuiet?.('jambopress:_stDay', _); return d; } };
 function signedTurnExecuted(c){
-  try { return !!c && (typeof negoExecuted === 'function' ? !!negoExecuted(c) : c.status === 'Signed'); } catch (_){ return false; }
+  try { return !!c && (typeof negoExecuted === 'function' ? !!negoExecuted(c) : c.status === 'Signed'); } catch (_){ globalThis.hatiQuiet?.('jambopress:signedTurnExecuted', _); return false; }
 }
 /* the dated things ahead on this contract: the Calendar's own reading, narrowed */
 function signedTurnDates(c){
   if (!c || typeof calendarEvents !== 'function') return [];
   const today = _stToday();
-  let all = []; try { all = calendarEvents() || []; } catch (_){ all = []; }
+  let all = []; try { all = calendarEvents() || []; } catch (_){ globalThis.hatiQuiet?.('jambopress:signedTurnDates', _); all = []; }
   return all.filter(e => e && String(e.cid) === String(c.id) && !e.done && String(e.date || '') >= today
       && (e.type === 'obligation' || e.type === 'expiry' || e.type === 'renewal'))
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -584,9 +584,9 @@ function signedTurnLearn(c){
   const may = (typeof isAdmin === 'function' && isAdmin()) || !!(me && me.role === 'legal');
   if (!may) return null;
   const keys = new Set((Array.isArray(c.changes) ? c.changes : [])
-    .filter(ch => ch && ch.status === 'accepted').map(ch => { try { const t = precedentTopicOf(ch); return t && t.key; } catch (_){ return null; } }).filter(Boolean));
+    .filter(ch => ch && ch.status === 'accepted').map(ch => { try { const t = precedentTopicOf(ch); return t && t.key; } catch (_){ globalThis.hatiQuiet?.('jambopress:signedTurnLearn (1)', _); return null; } }).filter(Boolean));
   if (!keys.size) return null;
-  let L = null; try { L = stdLearned(); } catch (_){ L = null; }
+  let L = null; try { L = stdLearned(); } catch (_){ globalThis.hatiQuiet?.('jambopress:signedTurnLearn (2)', _); L = null; }
   const gone = _stLs();
   const p = ((L && L.proposals) || []).find(x => x && keys.has(x.key) && !gone['learn:' + x.key + ':' + x.figure]);
   return p || null;
@@ -594,12 +594,12 @@ function signedTurnLearn(c){
 /* THE ONE READING of what he says after the signature, or null where nothing is owed */
 function signedTurnOf(c){
   if (!c || !signedTurnExecuted(c)) return null;
-  let day = null; try { day = (typeof contractSignedAt === 'function') ? contractSignedAt(c) : null; } catch (_){ day = null; }
+  let day = null; try { day = (typeof contractSignedAt === 'function') ? contractSignedAt(c) : null; } catch (_){ globalThis.hatiQuiet?.('jambopress:signedTurnOf (1)', _); day = null; }
   day = String(day || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const since = (Date.parse(_stToday() + 'T00:00:00') - Date.parse(day + 'T00:00:00')) / 864e5;
   if (!(since >= 0 && since <= SIGNED_TURN_DAYS)) return null;
-  let held = 0; try { held = (typeof triageHeldObligations === 'function') ? (triageHeldObligations(c) || []).length : 0; } catch (_){ held = 0; }
+  let held = 0; try { held = (typeof triageHeldObligations === 'function') ? (triageHeldObligations(c) || []).length : 0; } catch (_){ globalThis.hatiQuiet?.('jambopress:signedTurnOf (2)', _); held = 0; }
   return { dates: signedTurnDates(c), held, learn: signedTurnLearn(c) };
 }
 function signedTurnTurns(c, R){
@@ -647,7 +647,7 @@ function signedTurnDue(){
     _stLsPut('said:' + c.id, _stToday());
     signedTurnTurns(c, R).forEach(m => intel.history.push(m));
     return true;
-  } catch (_){ return false; }
+  } catch (_){ globalThis.hatiQuiet?.('jambopress:signedTurnDue', _); return false; }
 }
 /* a press on his after-signature answers: the existing door, nothing more */
 function signedTurnPress(ch, m){
@@ -663,11 +663,11 @@ function signedTurnPress(ch, m){
     return true;
   }
   if (ch.fr === 'cal'){ if (typeof CA_GO === 'object' && CA_GO && typeof CA_GO.calendar === 'function') CA_GO.calendar(); return true; }
-  if (ch.fr === 'oblig'){ if (m) m.choices = (m.choices || []).filter(x => x && x.fr !== 'oblig'); if (typeof runFindObligations === 'function') runFindObligations(c); return true; }
+  if (ch.fr === 'oblig'){ if (m) m.choices = (m.choices || []).filter(x => x && x.fr !== 'oblig'); if (typeof runFindObligations === 'function') Promise.resolve(runFindObligations(c)).catch(err => globalThis.hatiQuiet?.('jambopress:signedTurnPress (1)', err)); return true; }
   if (ch.fr === 'learn'){
     if (m) m.choices = null;
     if (typeof setView === 'function') setView('playbook');
-    if (ch.clause && typeof sdGoClause === 'function') try { sdGoClause(ch.clause); } catch (_){}
+    if (ch.clause && typeof sdGoClause === 'function') try { sdGoClause(ch.clause); } catch (_){ globalThis.hatiQuiet?.('jambopress:signedTurnPress (2)', _);}
     return true;
   }
   if (ch.fr === 'later'){
@@ -691,7 +691,7 @@ function signedTurnPress(ch, m){
    failure says so where the reader looks.
    ═══════════════════════════════════════════════════════════════════ */
 const PW_SAFE_URL = /^https?:\/\//i;
-const _pwHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_){ return ''; } };
+const _pwHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_){ globalThis.hatiQuiet?.('jambopress:_pwHost', _); return ''; } };
 /* may this contract's other side be looked up from here? */
 function partyWebMayFor(c){
   const who = String((c && c.counterparty) || '').trim();
@@ -740,11 +740,11 @@ function partyWebPress(ch, m){
   const who = String(c.counterparty || '').trim();
   const turn = { role: 'assistant', text: (typeof busyHtml === 'function') ? busyHtml(_jpT('pw_busy', { who })) : _jpE(_jpT('pw_busy', { who })) };
   intel.history.push(turn);
-  const said = () => { if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){} };
+  const said = () => { if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('jambopress:said', _);} };
   Promise.resolve(typeof partyLookup === 'function' ? partyLookup(who) : null)
     .then(r => { if (r && r.lookup) turn.text = partyWebHtml(who, r.lookup); else { turn.text = _jpE(_jpT('pw_err_off')); turn.err = true; } })
     .catch(e => { turn.text = _jpE(partyWebErrSay(e)); turn.err = true; })
-    .then(said);
+    .then(said).catch(err => globalThis.hatiQuiet?.('jambopress:partyWebPress (chain)', err));
   return true;
 }
 /* THE DOSSIER'S "ON THE WEB" LINE opens this: what is kept, and the press to look (again), cost on it */
@@ -765,7 +765,7 @@ function partyWebOpen(id){
   openModal(`<div class="p-6 pw-dlg"><h3 class="font-serif font-600 text-lg text-ink">${_jpE(_jpT('pw_title', { who }))}</h3>
       <div id="pw-dlg-b" class="jl-bub"></div>
       <div class="flex justify-end gap-2 mt-4"><button type="button" class="ui-btn" data-pw-go title="${_jpE(_jpT('pw_cost'))}"></button><button type="button" class="ui-btn ui-btn-primary" data-pw-done>${_jpE(_jpT('og_done'))}</button></div></div>`,
-    { label: _jpT('pw_title', { who }), onClose: () => { setTimeout(() => { if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){} }, 0); } });
+    { label: _jpT('pw_title', { who }), onClose: () => { setTimeout(() => { if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('jambopress:onClose', _);} }, 0); } });
   paint();
   document.querySelector('[data-pw-done]')?.addEventListener('click', () => { if (typeof closeModal === 'function') closeModal(); });
   document.querySelector('[data-pw-go]')?.addEventListener('click', () => {
@@ -773,7 +773,7 @@ function partyWebOpen(id){
     Promise.resolve(typeof partyLookup === 'function' ? partyLookup(who, { again: !!partyWebKept(c) }) : null)
       .then(r => { if (!(r && r.lookup)) err = _jpT('pw_err_off'); })
       .catch(e => { err = partyWebErrSay(e); })
-      .then(() => { busy = false; paint(); });
+      .then(() => { busy = false; paint(); }).catch(err => globalThis.hatiQuiet?.('jambopress:partyWebOpen (chain)', err));
   });
   return true;
 }

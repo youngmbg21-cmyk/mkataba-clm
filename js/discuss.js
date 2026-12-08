@@ -387,7 +387,7 @@ function wireDiscussDiscard(opts){
         return;
       }
       if (typeof engine.clearMarkup === 'function')
-        try{ engine.clearMarkup(id, document.querySelector('.document-canvas') || document); }catch(_){}
+        try{ engine.clearMarkup(id, document.querySelector('.document-canvas') || document); }catch(_){ globalThis.hatiQuiet?.('discuss:wireDiscussDiscard', _);}
       if (typeof persist === 'function') persist();
       if (typeof onDiscarded === 'function') onDiscarded(res);
       if (typeof again === 'function') again();

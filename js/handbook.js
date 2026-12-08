@@ -1337,7 +1337,7 @@ function hbkFind(q, lang){
    each host passes its own dictionary. Nothing here is translated: every field is already {en, sv}. */
 const HBK_ABOUT = 'about';
 function hbkWord(word, kind, key, lang){
-  let w = ''; try { w = typeof word === 'function' ? String(word(kind, key, lang) || '') : ''; } catch (_){ w = ''; }
+  let w = ''; try { w = typeof word === 'function' ? String(word(kind, key, lang) || '') : ''; } catch (_){ globalThis.hatiQuiet?.('handbook:hbkWord', _); w = ''; }
   /* a label's own placeholders ({n}, {cur}) are said as "…", as the page draws them (hbkLabel) */
   return w && w !== key ? w.replace(/\{[a-z]+\}/gi, '…').replace(/&amp;/g, '&') : String(key).replace(/_/g, ' ');
 }

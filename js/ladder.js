@@ -283,13 +283,13 @@ function ladderChip(c, clauseId, viewerSide){
 /* The dictionary, asked safely: this file loads on stages that carry no
    i18n, and a head that throws takes the clause with it. */
 function _ladderT(key, vars){
-  try { if (typeof i18t === 'function') return i18t(key, vars || {}); } catch (_){}
+  try { if (typeof i18t === 'function') return i18t(key, vars || {}); } catch (_){ globalThis.hatiQuiet?.('ladder:_ladderT', _);}
   return String(key);
 }
 /* The plural sibling. `i18tn` is the product's own and takes the count; a
    tally that said "1 changes" would be the first thing a reader noticed. */
 function _ladderTn(key, n, vars){
-  try { if (typeof i18tn === 'function') return i18tn(key, n, vars || {}); } catch (_){}
+  try { if (typeof i18tn === 'function') return i18tn(key, n, vars || {}); } catch (_){ globalThis.hatiQuiet?.('ladder:_ladderTn', _);}
   return String(key);
 }
 
@@ -324,7 +324,7 @@ function ladderTopic(rungs){
 function ladderFigure(topic, text){
   if (!topic || typeof topic.num !== 'function') return null;
   try { const n = topic.num(String(text || '')); return (n == null || !Number.isFinite(Number(n))) ? null : Number(n); }
-  catch (_){ return null; }
+  catch (_){ globalThis.hatiQuiet?.('ladder:ladderFigure', _); return null; }
 }
 /* R0 → R1 → R2 …, each with its figure and whose it was. The one arithmetic
    behind the panel's track, the board's distance and the figure control. */
@@ -361,7 +361,7 @@ function ladderStandard(c, rungs, topic){
   if (!topic || typeof window === 'undefined') return null;
   if (typeof window.playbookKeyFor !== 'function' || typeof window.resolvePlaybook !== 'function') return null;
   let pb = null;
-  try { pb = window.resolvePlaybook(window.playbookKeyFor(c)); } catch (_){ return null; }
+  try { pb = window.resolvePlaybook(window.playbookKeyFor(c)); } catch (_){ globalThis.hatiQuiet?.('ladder:ladderStandard (1)', _); return null; }
   if (!pb || !Array.isArray(pb.ranges)) return null;
   /* The range whose reader answers on this clause's own wording. Asked of
      the wording rather than matched by name, so a playbook that renames its
@@ -371,7 +371,7 @@ function ladderStandard(c, rungs, topic){
   for (const r of pb.ranges){
     if (!r || !r.key) continue;
     let hit = null;
-    try { hit = (typeof window.pbRangeRead === 'function') ? window.pbRangeRead(r.key, text) : null; } catch (_){}
+    try { hit = (typeof window.pbRangeRead === 'function') ? window.pbRangeRead(r.key, text) : null; } catch (_){ globalThis.hatiQuiet?.('ladder:ladderStandard (2)', _);}
     if (hit) return shape(r);
   }
   /* BY TOPIC where the wording defeats the range reader (14 Sep 2026): the
@@ -438,7 +438,7 @@ function ladderStand(c, clauseId, viewerSide){
 function ladderSettledFigure(topicKey){
   if (typeof window === 'undefined' || typeof window.precedentMine !== 'function') return null;
   let row = null;
-  try { row = (window.precedentMine() || {})[String(topicKey || '')]; } catch (_){ return null; }
+  try { row = (window.precedentMine() || {})[String(topicKey || '')]; } catch (_){ globalThis.hatiQuiet?.('ladder:ladderSettledFigure', _); return null; }
   if (!row || !row.numbers) return null;
   const nums = (row.numbers.oursAccepted || []).concat(row.numbers.theirsAccepted || [])
     .filter(n => n != null && Number.isFinite(Number(n))).map(Number);
@@ -515,7 +515,7 @@ function ladderWriteFigure(text, n, unit){
 function ladderFallback(topic){
   if (!topic || typeof window === 'undefined' || typeof window.clauseById !== 'function') return null;
   let cl = null;
-  try { cl = topic.clause ? window.clauseById(topic.clause) : null; } catch (_){ return null; }
+  try { cl = topic.clause ? window.clauseById(topic.clause) : null; } catch (_){ globalThis.hatiQuiet?.('ladder:ladderFallback', _); return null; }
   if (!cl) return null;
   const text = String(cl.fallback || '');
   const n = ladderFigure(topic, text);

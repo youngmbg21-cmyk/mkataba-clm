@@ -652,7 +652,7 @@ function scrollToQuote(quote, opts){
       if(o.pin!=null) mark.setAttribute('data-ig-pin',String(o.pin));
       r.surroundContents(mark);
       marks.push(mark);
-    }catch(_){ /* a malformed node is skipped, not fatal */ }
+    }catch(_){ globalThis.hatiQuiet?.('ai:scrollToQuote', _); /* a malformed node is skipped, not fatal */ }
   }
   if(!marks.length) return false;
   /* Centre the first mark by adjusting every scrollable ancestor directly.
@@ -704,7 +704,7 @@ const ai = { open:false, win:false, minimized:false, unread:false, busy:false, h
    restating of an answer when it flipped are gone; every answer is in
    everyday words (AI_STYLE_RULES, AI_ADVICE_FIELD). A browser that stored the
    old choice has it forgotten once, here, so nothing reads it again. */
-try{ if(typeof localStorage!=='undefined' && localStorage && typeof localStorage.removeItem==='function') localStorage.removeItem('hati.v1.aiStyle'); }catch(_){}
+try{ if(typeof localStorage!=='undefined' && localStorage && typeof localStorage.removeItem==='function') localStorage.removeItem('hati.v1.aiStyle'); }catch(_){ globalThis.hatiQuiet?.('ai:load (1)', _);}
 const AI_SUGGESTIONS = [
   'What is pending counterparty action?',
   'Total value of signed contracts',
@@ -722,7 +722,7 @@ function toggleAIExpand(force){
   const panel=document.getElementById('ai-panel'); if(!panel) return;
   const want=(typeof force==='boolean')?force:!panel.classList.contains('expanded');
   panel.classList.toggle('expanded',want);
-  try{ if(typeof lsSet==='function') lsSet('hati.v1.aiExpanded',want); }catch(_){}
+  try{ if(typeof lsSet==='function') lsSet('hati.v1.aiExpanded',want); }catch(_){ globalThis.hatiQuiet?.('ai:toggleAIExpand', _);}
   /* A MOVED WINDOW EXPANDS TO ITS LARGEST SIZE, and shrinks back to the panel
      on the right (aiFloat*): the same two sizes the drawer has always had. */
   if(aiFloatOn() && typeof force!=='boolean') aiFloatApply(want ? aiFloatMaxBox() : aiFloatHome(), true);
@@ -783,27 +783,27 @@ function aiEmbeddedHere(){
     /* Settings' side panel (the Control Room, 16 Oct 2026): Jambo is its first face */
     const side = document.getElementById('st-side');
     if(side && side.isConnected && typeof side.getClientRects==='function' && side.getClientRects().length && typeof window.stJamboFocus==='function') return 'settings';
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('ai:aiEmbeddedHere', _);}
   return null;
 }
 /* the door on such a screen goes to the Copilot already there */
 function aiGoEmbedded(here, prefill){
   if(here === 'editor'){
     const box = document.getElementById('ce-ask'); if(!box) return false;
-    if(prefill){ box.value = prefill; try{ box.dispatchEvent(new Event('input', { bubbles: true })); }catch(_){} }
-    try{ box.focus({ preventScroll: true }); }catch(_){}
+    if(prefill){ box.value = prefill; try{ box.dispatchEvent(new Event('input', { bubbles: true })); }catch(_){ globalThis.hatiQuiet?.('ai:aiGoEmbedded (1)', _);} }
+    try{ box.focus({ preventScroll: true }); }catch(_){ globalThis.hatiQuiet?.('ai:aiGoEmbedded (2)', _);}
     return true;
   }
   if(here === 'home'){
-    if(typeof pdSetTab === 'function') try{ pdSetTab('copilot'); }catch(_){}
+    if(typeof pdSetTab === 'function') try{ pdSetTab('copilot'); }catch(_){ globalThis.hatiQuiet?.('ai:aiGoEmbedded (3)', _);}
     if(typeof intel === 'object' && intel && !intel.dockOpen){
       intel.dockOpen = true;
-      if(typeof renderIntelDock === 'function') try{ renderIntelDock(); }catch(_){}
-      if(typeof igSyncDockWidth === 'function') try{ igSyncDockWidth(); }catch(_){}
-    } else if(typeof renderIntelDock === 'function') try{ renderIntelDock(); }catch(_){}
+      if(typeof renderIntelDock === 'function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('ai:aiGoEmbedded (4)', _);}
+      if(typeof igSyncDockWidth === 'function') try{ igSyncDockWidth(); }catch(_){ globalThis.hatiQuiet?.('ai:aiGoEmbedded (5)', _);}
+    } else if(typeof renderIntelDock === 'function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('ai:aiGoEmbedded (6)', _);}
     if(prefill && typeof intelAskReady === 'function' && intelAskReady(prefill)) return true;
     const inp = (typeof igAskBox === 'function') ? igAskBox() : document.getElementById('igd-input');
-    if(inp) try{ inp.focus({ preventScroll: true }); }catch(_){}
+    if(inp) try{ inp.focus({ preventScroll: true }); }catch(_){ globalThis.hatiQuiet?.('ai:aiGoEmbedded (7)', _);}
     return true;
   }
   if(here === 'settings' && typeof window.stJamboFocus === 'function') return !!window.stJamboFocus(prefill);
@@ -821,8 +821,8 @@ function aiSideSync(){
   const win = aiFloatOn();
   panel.classList.toggle('is-side', on && !win);
   panel.classList.toggle('floating', win);
-  if(win){ try{ aiFloatWire(); }catch(_){} aiFloatApply(aiFloatBox(), false); }
-  else if(panel.style && typeof panel.style.removeProperty==='function') ['left','top','width','height','z-index'].forEach(k => { try{ panel.style.removeProperty(k); }catch(_){} });
+  if(win){ try{ aiFloatWire(); }catch(_){ globalThis.hatiQuiet?.('ai:aiSideSync (1)', _);} aiFloatApply(aiFloatBox(), false); }
+  else if(panel.style && typeof panel.style.removeProperty==='function') ['left','top','width','height','z-index'].forEach(k => { try{ panel.style.removeProperty(k); }catch(_){ globalThis.hatiQuiet?.('ai:aiSideSync (2)', _);} });
   const head = panel.querySelector ? panel.querySelector('header') : null;
   if(head){ if(win){ head.setAttribute('data-i18n-title', 'ai_float_move'); head.title = i18t('ai_float_move'); } else { head.removeAttribute('data-i18n-title'); head.removeAttribute('title'); } }
   const aside = !!(on && ai.open && !win && aiEmbeddedHere());
@@ -861,7 +861,7 @@ const AI_SIDE_SPLIT = {
   off: () => !aiSideShown(),
   /* the room the page and the panel share: from the page's left edge to the window's */
   avail: () => { const cs = document.getElementById('content-scroll'); let left = 0;
-    try { left = cs ? Math.max(0, Math.round(cs.getBoundingClientRect().left)) : 0; } catch (_){ left = 0; }
+    try { left = cs ? Math.max(0, Math.round(cs.getBoundingClientRect().left)) : 0; } catch (_){ globalThis.hatiQuiet?.('ai:avail', _); left = 0; }
     return Math.max(0, (window.innerWidth || 0) - left); },
   edge: () => window.innerWidth || 0,
   /* THE ONE WRITER of the width: the panel and the page's room both read --ai-side-w */
@@ -874,7 +874,7 @@ const AI_SIDE_SPLIT = {
   resize: () => aiSideFit()
 };
 /* the pages that measure themselves (the house's canvas, Home's split) measure again */
-function aiSideReflow(){ try { globalThis.dispatchEvent(new Event('resize')); } catch (_){} }
+function aiSideReflow(){ try { globalThis.dispatchEvent(new Event('resize')); } catch (_){ globalThis.hatiQuiet?.('ai:aiSideReflow', _);} }
 function aiSideFit(){
   const p = (typeof document !== 'undefined') ? document.getElementById('ai-panel') : null;
   if (!p || typeof splitWire !== 'function' || typeof p.insertAdjacentHTML !== 'function') return;
@@ -924,7 +924,7 @@ function aiFloatOn(){ return !!(ai.win && aiSideOn()); }
 function aiFloatMaxW(){ return Math.max(AI_FLOAT_DOCK_W, Math.min(940, Math.round(window.innerWidth * 0.72))); }
 /* the top bar's height: the window stands below it */
 function aiFloatTop(){
-  try{ const b = document.getElementById('top-header'); const h = b && b.getBoundingClientRect ? Math.round(b.getBoundingClientRect().bottom) : 0; if(h > 0 && h < 200) return h; }catch(_){}
+  try{ const b = document.getElementById('top-header'); const h = b && b.getBoundingClientRect ? Math.round(b.getBoundingClientRect().bottom) : 0; if(h > 0 && h < 200) return h; }catch(_){ globalThis.hatiQuiet?.('ai:aiFloatTop', _);}
   return 48;
 }
 function aiFloatMaxBox(){ const w = Math.min(aiFloatMaxW(), window.innerWidth), t = aiFloatTop(); return { x: window.innerWidth - w, y: t, w, h: window.innerHeight - t, home: false }; }
@@ -933,7 +933,7 @@ function aiFloatHome(){ const w = Math.min(AI_FLOAT_DOCK_W, window.innerWidth), 
 function aiFloatFirst(){
   const t = aiFloatTop(); let x = window.innerWidth - 440 - 16;
   /* beside Home's own panel when it is up, never over it (owner, 24 Oct 2026); a moved window keeps its place */
-  try{ const d = document.getElementById('ig-dock'); const b = d && d.getBoundingClientRect ? d.getBoundingClientRect() : null; if(b && b.width > 0 && b.left > 440 + 32) x = Math.min(x, Math.round(b.left) - 16 - 440); }catch(_){}
+  try{ const d = document.getElementById('ig-dock'); const b = d && d.getBoundingClientRect ? d.getBoundingClientRect() : null; if(b && b.width > 0 && b.left > 440 + 32) x = Math.min(x, Math.round(b.left) - 16 - 440); }catch(_){ globalThis.hatiQuiet?.('ai:aiFloatFirst', _);}
   return aiFloatClamp({ x, y: t + 16, w: 440, h: Math.min(620, window.innerHeight - t - 32) });
 }
 /* inside the limits, inside the window and below the bar, always */
@@ -950,12 +950,12 @@ let _aiFloatBox = null, _aiFloatUnmoved = false;
 function aiFloatBox(){
   /* an unmoved window keeps standing beside Home's panel as that panel changes width (aiFloatBeside) */
   if(_aiFloatBox && !_aiFloatUnmoved) return _aiFloatBox;
-  let saved = null; try{ saved = (typeof lsGet==='function') ? lsGet(AI_FLOAT_LS) : null; }catch(_){}
+  let saved = null; try{ saved = (typeof lsGet==='function') ? lsGet(AI_FLOAT_LS) : null; }catch(_){ globalThis.hatiQuiet?.('ai:aiFloatBox', _);}
   _aiFloatUnmoved = !(saved && (saved.home || saved.w));
   return (_aiFloatBox = (saved && saved.home) ? aiFloatHome() : (saved && saved.w) ? aiFloatClamp(saved) : aiFloatFirst());
 }
 /* Home's panel changed width: a window nobody has moved steps beside it again */
-function aiFloatBeside(){ if(!_aiFloatUnmoved || !aiFloatOn()) return; try{ aiFloatApply(aiFloatFirst(), false); }catch(_){} }
+function aiFloatBeside(){ if(!_aiFloatUnmoved || !aiFloatOn()) return; try{ aiFloatApply(aiFloatFirst(), false); }catch(_){ globalThis.hatiQuiet?.('ai:aiFloatBeside', _);} }
 function aiFloatApply(b, keep){
   const panel = document.getElementById('ai-panel'); if(!panel || !panel.style) return;
   /* the drawer on the right edge follows the window's size; a moved one stays put */
@@ -965,7 +965,7 @@ function aiFloatApply(b, keep){
   panel.style.left = o.x + 'px'; panel.style.top = o.y + 'px';
   panel.style.width = o.w + 'px'; panel.style.height = o.h + 'px';
   panel.classList.toggle('ai-float-home', !!o.home);
-  if(keep){ _aiFloatUnmoved = false; try{ if(typeof lsSet==='function') lsSet(AI_FLOAT_LS, o); }catch(_){} }
+  if(keep){ _aiFloatUnmoved = false; try{ if(typeof lsSet==='function') lsSet(AI_FLOAT_LS, o); }catch(_){ globalThis.hatiQuiet?.('ai:aiFloatApply', _);} }
 }
 /* drag the header, pull an edge or corner — pointer events, bounded */
 function aiFloatWire(){
@@ -988,7 +988,7 @@ function aiFloatWire(){
     b.home = false;
     act = { kind: rz ? rz.getAttribute('data-ai-rz') : 'move', sx: e.clientX, sy: e.clientY, b };
     panel.classList.add('ai-float-busy');
-    try{ panel.setPointerCapture(e.pointerId); }catch(_){}
+    try{ panel.setPointerCapture(e.pointerId); }catch(_){ globalThis.hatiQuiet?.('ai:aiFloatWire', _);}
     e.preventDefault();
   });
   panel.addEventListener('pointermove', e => {
@@ -1015,7 +1015,7 @@ function aiFloatWire(){
 function aiWinToggle(){
   /* the phone keeps its own chat */
   if(typeof window==='undefined' || !window.innerWidth || window.innerWidth < AI_SIDE_MIN_SCREEN || (typeof window.mPhone==='function' && window.mPhone())){ openAI(); return false; }
-  if(aiPopped()){ try{ _aiPop.win.focus(); }catch(_){} return true; }
+  if(aiPopped()){ try{ _aiPop.win.focus(); }catch(_){ globalThis.hatiQuiet?.('ai:aiWinToggle', _);} return true; }
   if(ai.open && ai.win){ closeAI(); return false; }
   openAI(null, { win: true });
   return true;
@@ -1049,12 +1049,12 @@ function aiConvoBack(){
 }
 /* the hosts that draw the conversation say where it is now */
 function aiHostsRepaint(){
-  try{ if(document.getElementById('ig-dock') && typeof window.renderIntelDock==='function') window.renderIntelDock(); }catch(_){}
-  try{ const T = document.querySelector('[data-st-jb-talk]'); if(T && typeof window.stJbTalkRepaint==='function') window.stJbTalkRepaint(T); }catch(_){}
+  try{ if(document.getElementById('ig-dock') && typeof window.renderIntelDock==='function') window.renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('ai:aiHostsRepaint (1)', _);}
+  try{ const T = document.querySelector('[data-st-jb-talk]'); if(T && typeof window.stJbTalkRepaint==='function') window.stJbTalkRepaint(T); }catch(_){ globalThis.hatiQuiet?.('ai:aiHostsRepaint (2)', _);}
   /* and Jambo's panel beside a list (js/views/inspector.js: its talk view says the window holds the words) */
   try{ if(document.getElementById('jl-feed') && typeof window.jlTalkPaint==='function'){ window.jlTalkPaint();
     /* put away (closed or minimised), the words are said there again */
-    if(!aiConvoInWindow() && aiListFeed()) renderAIFeed(); } }catch(_){}
+    if(!aiConvoInWindow() && aiListFeed()) renderAIFeed(); } }catch(_){ globalThis.hatiQuiet?.('ai:aiHostsRepaint (3)', _);}
 }
 
 /* ---------- POP OUT: JAMBO ON TOP OF WORD (owner, 21 Oct 2026) ----------
@@ -1075,7 +1075,7 @@ function aiPopped(){ return !!(_aiPop && _aiPop.win && !_aiPop.win.closed); }
 function aiEl(id){
   if(typeof document==='undefined') return null;
   if(aiPopped()){
-    try{ const el=_aiPop.win.document.getElementById(id); if(el) return el; }catch(_){}
+    try{ const el=_aiPop.win.document.getElementById(id); if(el) return el; }catch(_){ globalThis.hatiQuiet?.('ai:aiEl', _);}
   }
   return document.getElementById(id);
 }
@@ -1086,7 +1086,7 @@ function aiPopMay(){
     const coarse = typeof window.matchMedia==='function' && window.matchMedia('(pointer: coarse)').matches;
     const ipad = typeof navigator!=='undefined' && /Macintosh|iPad/.test(navigator.userAgent||'') && (navigator.maxTouchPoints||0) > 1;
     return !coarse && !ipad;
-  }catch(_){ return false; }
+  }catch(_){ globalThis.hatiQuiet?.('ai:aiPopMay', _); return false; }
 }
 /* HaTi's clothes, copied into the other window: every stylesheet as text
    (a sheet it cannot read goes by its address), the root's attributes, and
@@ -1099,17 +1099,17 @@ function aiPopDress(doc){
       try{
         const css = [...ss.cssRules].map(r => r.cssText).join('\n');
         const st = doc.createElement('style'); st.textContent = css; doc.head.appendChild(st);
-      }catch(_){
+      }catch(_){ globalThis.hatiQuiet?.('ai:aiPopDress (1)', _);
         if(ss.href){ const l = doc.createElement('link'); l.rel = 'stylesheet'; l.href = ss.href; doc.head.appendChild(l); }
       }
     });
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('ai:aiPopDress (2)', _);}
   try{
     const r = document.documentElement, d = doc.documentElement;
-    [...r.attributes].forEach(a => { try{ d.setAttribute(a.name, a.value); }catch(_){} });
-  }catch(_){}
-  try{ document.querySelectorAll('body > svg').forEach(sv => { if(sv.querySelector('symbol')) doc.body.appendChild(doc.importNode(sv, true)); }); }catch(_){}
-  try{ doc.title = 'Jambo'; }catch(_){}
+    [...r.attributes].forEach(a => { try{ d.setAttribute(a.name, a.value); }catch(_){ globalThis.hatiQuiet?.('ai:aiPopDress (3)', _);} });
+  }catch(_){ globalThis.hatiQuiet?.('ai:aiPopDress (4)', _);}
+  try{ document.querySelectorAll('body > svg').forEach(sv => { if(sv.querySelector('symbol')) doc.body.appendChild(doc.importNode(sv, true)); }); }catch(_){ globalThis.hatiQuiet?.('ai:aiPopDress (5)', _);}
+  try{ doc.title = 'Jambo'; }catch(_){ globalThis.hatiQuiet?.('ai:aiPopDress (6)', _);}
 }
 /* a press in the other window reaches HaTi's own doors (delegated on this
    document), and HaTi's window is asked to come forward */
@@ -1122,12 +1122,12 @@ function aiPopForward(e){
     const ev = new MouseEvent('click', { bubbles: true, cancelable: true, button: e.button, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey });
     Object.defineProperty(ev, 'target', { value: e.target });
     document.dispatchEvent(ev);
-  }catch(_){}
-  try{ window.focus(); }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('ai:aiPopForward (1)', _);}
+  try{ window.focus(); }catch(_){ globalThis.hatiQuiet?.('ai:aiPopForward (2)', _);}
 }
 async function aiPopOut(opts){
   const star = !!(opts && opts.star);
-  if(aiPopped()){ try{ _aiPop.win.focus(); }catch(_){} return true; }
+  if(aiPopped()){ try{ _aiPop.win.focus(); }catch(_){ globalThis.hatiQuiet?.('ai:aiPopOut (1)', _);} return true; }
   const feed = document.getElementById('ai-feed'), sug = document.getElementById('ai-suggest');
   const foot = document.querySelector('#ai-panel > footer');
   if(!feed || !foot) return false;
@@ -1135,20 +1135,20 @@ async function aiPopOut(opts){
   const dpip = typeof window!=='undefined' ? window.documentPictureInPicture : null;
   let win = null, pip = false;
   if(dpip && typeof dpip.requestWindow==='function'){
-    try{ win = await dpip.requestWindow({ width: W, height: H }); pip = true; }catch(_){ win = null; }
+    try{ win = await dpip.requestWindow({ width: W, height: H }); pip = true; }catch(_){ globalThis.hatiQuiet?.('ai:aiPopOut (2)', _); win = null; }
   }
   /* the ✦'s press (aiStarPress) takes only the window that stays on top: refused, it opens the window in the page */
   if(!win && star) return false;
   if(!win){
-    try{ win = window.open('', 'hati-jambo', `popup=yes,width=${W},height=${H}`); }catch(_){ win = null; }
+    try{ win = window.open('', 'hati-jambo', `popup=yes,width=${W},height=${H}`); }catch(_){ globalThis.hatiQuiet?.('ai:aiPopOut (3)', _); win = null; }
     if(!win){ toast(i18t('ai_pop_blocked'), 'warn'); return false; }
     /* SAID PLAINLY: this browser cannot keep a window above other apps */
     toast(i18t('ai_pop_no_top'), 'warn');
   }
   const doc = win.document;
-  try{ if(!pip && doc.body) doc.body.innerHTML = ''; }catch(_){}
+  try{ if(!pip && doc.body) doc.body.innerHTML = ''; }catch(_){ globalThis.hatiQuiet?.('ai:aiPopOut (4)', _);}
   aiPopDress(doc);
-  try{ doc.body.style.margin = '0'; doc.body.style.background = 'var(--color-surface)'; }catch(_){}
+  try{ doc.body.style.margin = '0'; doc.body.style.background = 'var(--color-surface)'; }catch(_){ globalThis.hatiQuiet?.('ai:aiPopOut (5)', _);}
   const shell = doc.createElement('section');
   shell.id = 'ai-panel'; shell.className = 'hati-copilot-panel open is-popped';
   const face = (typeof jamboFaceHtml==='function') ? jamboFaceHtml('hello', 18) : '';
@@ -1169,7 +1169,7 @@ async function aiPopOut(opts){
   /* THE PANELS THAT SHOWED HIS WORDS SAY WHERE THEY WENT (BUGLOG 21343): the panel beside a list, Home's dock and
      Settings' talk were left blank when the feed moved out; they are drawn again, as the window's own toggle does */
   aiHostsRepaint();
-  try{ const inp = doc.getElementById('ai-input'); if(inp) inp.focus(); }catch(_){}
+  try{ const inp = doc.getElementById('ai-input'); if(inp) inp.focus(); }catch(_){ globalThis.hatiQuiet?.('ai:aiPopOut (6)', _);}
   return true;
 }
 /* closing the other window (or "Put back") puts Jambo back in the panel */
@@ -1178,9 +1178,9 @@ function aiPopBack(closed, quiet){
   _aiPop = null;
   if(p.poll) clearInterval(p.poll);
   (p.home || []).forEach(([n, parent, next]) => {
-    try{ const m = document.adoptNode(n); if(next && next.parentNode === parent) parent.insertBefore(m, next); else parent.appendChild(m); }catch(_){}
+    try{ const m = document.adoptNode(n); if(next && next.parentNode === parent) parent.insertBefore(m, next); else parent.appendChild(m); }catch(_){ globalThis.hatiQuiet?.('ai:aiPopBack (1)', _);}
   });
-  if(!closed){ try{ p.win.close(); }catch(_){} }
+  if(!closed){ try{ p.win.close(); }catch(_){ globalThis.hatiQuiet?.('ai:aiPopBack (2)', _);} }
   try{ if(quiet){ renderAIFeed(); renderAISuggest(); aiSideSync(); } else openAI(); }catch(_){}
   aiHostsRepaint();
 }
@@ -1194,7 +1194,7 @@ function aiDropFile(f){
   if(ai.open) closeAI();
   if(typeof jamboAddFile==='function') jamboAddFile();
   const one = typeof window.pdDropStreams==='function' ? window.pdDropStreams().length < 2 : false;
-  if(one && typeof window.pdDropTake==='function' && document.getElementById('pd-drop')){ window.pdDropTake(f); return true; }
+  if(one && typeof window.pdDropTake==='function' && document.getElementById('pd-drop')){ Promise.resolve(window.pdDropTake(f)).catch(err => globalThis.hatiQuiet?.('ai:aiDropFile', err)); return true; }
   if(document.getElementById('pd-drop')) toast(i18t('ai_drop_stream_first', { name: f.name || '' }), 'warn');
   return false;
 }
@@ -1245,9 +1245,9 @@ function openAI(prefill,opts){
   /* POPPED OUT (aiPopOut): Jambo is in his own window — the door goes there,
      and the words asked go to that one conversation */
   if(aiPopped()){
-    try{ _aiPop.win.focus(); }catch(_){}
+    try{ _aiPop.win.focus(); }catch(_){ globalThis.hatiQuiet?.('ai:openAI (1)', _);}
     const inp=aiEl('ai-input');
-    if(prefill){ if(inp) inp.value=prefill; aiSubmit(); } else if(inp) try{ inp.focus(); }catch(_){}
+    if(prefill){ if(inp) inp.value=prefill; Promise.resolve(aiSubmit()).catch(err => globalThis.hatiQuiet?.('ai:openAI (2)', err)); } else if(inp) try{ inp.focus(); }catch(_){ globalThis.hatiQuiet?.('ai:openAI (3)', _);}
     return;
   }
   /* WHERE COPILOT IS ALREADY ON THE SCREEN the door goes there; the panel
@@ -1270,17 +1270,17 @@ function openAI(prefill,opts){
   document.getElementById('ai-panel').classList.add('open');
   ai.open=true;
   /* the side look, the scrim that dims the page beside it, Pop out */
-  try{ aiSideSync(); }catch(_){}   /* a cut-down stage has no box model */
+  try{ aiSideSync(); }catch(_){ globalThis.hatiQuiet?.('ai:openAI (4)', _);}   /* a cut-down stage has no box model */
   if(!aiSideOn()) document.getElementById('ai-scrim').classList.toggle('open',!ai.docked);
   /* his face takes the header's tile once the chat is opened ON THE PHONE —
      on a computer the tile keeps the ✦ mark (Chambers, 20 Oct 2026) */
   try{ const tile=document.querySelector('#ai-panel > header .ai-head-tile');
     if(tile && !tile.classList.contains('has-face') && typeof jamboFaceHtml==='function' && typeof window.mPhone==='function' && window.mPhone()){ tile.innerHTML=jamboFaceHtml('hello',36); tile.classList.add('has-face');
-      tile.style.background='color-mix(in srgb,#fff 82%,var(--color-accent))'; tile.style.borderRadius='50%'; } }catch(_){}
+      tile.style.background='color-mix(in srgb,#fff 82%,var(--color-accent))'; tile.style.borderRadius='50%'; } }catch(_){ globalThis.hatiQuiet?.('ai:openAI (5)', _);}
   ai.minimized=false; ai.unread=false; updateAIBadge();   // opening clears the glow
   if(typeof updateAiBrainPill==='function') updateAiBrainPill();   // show which brain is live
   // restore the remembered width preference (the docked drawer and the phone; the side panel is 384)
-  if(!aiSideOn()) try{ toggleAIExpand(!!(typeof lsGet==='function'&&lsGet('hati.v1.aiExpanded'))); }catch(_){}
+  if(!aiSideOn()) try{ toggleAIExpand(!!(typeof lsGet==='function'&&lsGet('hati.v1.aiExpanded'))); }catch(_){ globalThis.hatiQuiet?.('ai:openAI (6)', _);}
   aiSyncDock();
   renderAIFeed(); renderAISuggest();
   if(win && !wasWin) aiHostsRepaint();
@@ -1288,9 +1288,9 @@ function openAI(prefill,opts){
   /* ONE HOME FOR A HALF-TYPED QUESTION (13 Nov 2026, the flash survey): the ✦ window and the panel show ONE
      conversation, so they share one draft — words typed in the panel are here when it opens, and the other way
      about. A prefill handed in is an act of its own and wins. */
-  if(prefill){ inp.value=prefill; if(typeof window.jamboDraftClear==='function') jamboDraftClear(); aiSubmit(); }
+  if(prefill){ inp.value=prefill; if(typeof window.jamboDraftClear==='function') jamboDraftClear(); Promise.resolve(aiSubmit()).catch(err => globalThis.hatiQuiet?.('ai:openAI (7)', err)); }
   else { if(typeof window.jamboDraftRestore==='function') jamboDraftRestore(inp, !o.noFocus);
-    if(window.chatFieldGrow&&inp.value) try{ chatFieldGrow(inp); }catch(_){}
+    if(window.chatFieldGrow&&inp.value) try{ chatFieldGrow(inp); }catch(_){ globalThis.hatiQuiet?.('ai:openAI (8)', _);}
     if(!o.noFocus) inp.focus(); }
 }
 function closeAI(){
@@ -1299,7 +1299,7 @@ function closeAI(){
   const wasWin=!!ai.win;
   ai.open=false; ai.win=false;
   aiSyncDock();
-  try{ aiSideSync(); }catch(_){}
+  try{ aiSideSync(); }catch(_){ globalThis.hatiQuiet?.('ai:closeAI', _);}
   /* the ✦'s window put away: the conversation is said on the page again */
   if(wasWin) aiHostsRepaint();
   /* the conversation goes back to the panel beside the list, if one is up */
@@ -1322,7 +1322,7 @@ function minimizeAI(){
   /* Minimize is "keep this going, I will be back" — the reader claiming the
      panel, so it is no longer merely summoned and will stick around. */
   const wasWin=!!ai.win;
-  ai.open=false; ai.win=false; ai.minimized=true; ai.summoned=false; aiSyncDock(); try{ aiSideSync(); }catch(_){} updateAIBadge();
+  ai.open=false; ai.win=false; ai.minimized=true; ai.summoned=false; aiSyncDock(); try{ aiSideSync(); }catch(_){ globalThis.hatiQuiet?.('ai:minimizeAI', _);} updateAIBadge();
   if(wasWin) aiHostsRepaint();
 }
 /* THE ONE CONVERSATION GOES, EVERYWHERE (21 Oct 2026): every host's bin
@@ -1445,7 +1445,7 @@ function renderAISuggest(){
   el.innerHTML=h;
   if(typeof jpWire==='function') jpWire(el);
   el.querySelectorAll('[data-ai-chip]').forEach(b=>b.addEventListener('click',()=>{
-    aiSubmit(b.getAttribute('data-ai-chip')||'');
+    Promise.resolve(aiSubmit(b.getAttribute('data-ai-chip')||'')).catch(err => globalThis.hatiQuiet?.('ai:renderAISuggest', err));
   }));
   el.querySelectorAll('[data-ai-here]').forEach(b=>b.addEventListener('click',()=>aiHereExplain()));
   el.querySelectorAll('[data-ai-paste]').forEach(b=>b.addEventListener('click',()=>aiPasteAct(b.getAttribute('data-ai-paste'))));
@@ -1456,7 +1456,7 @@ function aiRefOf(c){ return (typeof contractRef==='function'?contractRef(c):(c&&
    for what the brain is told, so the two can never name different contracts */
 function aiOnScreenContract(){
   let id=null;
-  try{ id=aiScreenContractId(); }catch(_){ id=null; }
+  try{ id=aiScreenContractId(); }catch(_){ globalThis.hatiQuiet?.('ai:aiOnScreenContract', _); id=null; }
   return id&&typeof getContract==='function'?getContract(id):null;
 }
 /* ONE CONVERSATION FOLLOWS YOU (owner, 21 Oct 2026): the side panel's talk is
@@ -1464,7 +1464,7 @@ function aiOnScreenContract(){
    the face it was asked on ("Read from MK-0418 · Redlines"), else the page and
    the book. A record on the turn (`read`), said under it; never sent to the model. */
 function aiReadFrom(){
-  let page=''; try{ page=(typeof deskPageName==='function'&&deskPageName())||''; }catch(_){ page=''; }
+  let page=''; try{ page=(typeof deskPageName==='function'&&deskPageName())||''; }catch(_){ globalThis.hatiQuiet?.('ai:aiReadFrom', _); page=''; }
   const c=aiOnScreenContract();
   if(c) return { cid:c.id, page, text:page?i18t('ai_read_from_c_on',{ ref:aiRefOf(c), page }):i18t('ai_read_from_c',{ ref:aiRefOf(c) }) };
   return { cid:null, page, text:page?i18t('ai_read_from_page',{ page }):i18t('ai_read_from_book') };
@@ -1472,8 +1472,8 @@ function aiReadFrom(){
 /* "WHAT AM I LOOKING AT?" — the page in front in his words, from its own
    readings (aiPageContext, the bar's own page name), never a model call */
 function aiHereSays(){
-  const P=(()=>{ try{ return aiPageContext()||{}; }catch(_){ return {}; } })();
-  let page=''; try{ page=(typeof deskPageName==='function'&&deskPageName())||''; }catch(_){ page=''; }
+  const P=(()=>{ try{ return aiPageContext()||{}; }catch(_){ globalThis.hatiQuiet?.('ai:aiHereSays (1)', _); return {}; } })();
+  let page=''; try{ page=(typeof deskPageName==='function'&&deskPageName())||''; }catch(_){ globalThis.hatiQuiet?.('ai:aiHereSays (2)', _); page=''; }
   if(!page) page=P.label||P.name||'';
   const out=[];
   const c=aiOnScreenContract();
@@ -1484,12 +1484,12 @@ function aiHereSays(){
   else out.push(i18t('ai_here_none'));
   if(P.face){
     if(P.face==='explorer'&&typeof igMapNow==='function'){
-      let M=null; try{ M=igMapNow(); }catch(_){ M=null; }
+      let M=null; try{ M=igMapNow(); }catch(_){ globalThis.hatiQuiet?.('ai:aiHereSays (3)', _); M=null; }
       if(M){ if(typeof M.shown==='number'&&typeof M.total==='number') out.push(M.by?i18t('ai_here_map_by',{ n:M.shown, t:M.total, by:M.by }):i18t('ai_here_map',{ n:M.shown, t:M.total }));
         if(Array.isArray(M.says)&&M.says.length) out.push(i18t('ai_here_map_says',{ says:M.says.join(', ') })); }
     }
     if(P.face==='board'){
-      let key=null, D=null, crumb=''; try{ key=(typeof hbOpenListKey==='function')?hbOpenListKey():null; D=key&&typeof hbDigData==='function'?hbDigData(key, hbS().lens):null; crumb=key&&typeof hbCrumbOf==='function'?hbCrumbOf(key, hbS().lens):''; }catch(_){ D=null; }
+      let key=null, D=null, crumb=''; try{ key=(typeof hbOpenListKey==='function')?hbOpenListKey():null; D=key&&typeof hbDigData==='function'?hbDigData(key, hbS().lens):null; crumb=key&&typeof hbCrumbOf==='function'?hbCrumbOf(key, hbS().lens):''; }catch(_){ globalThis.hatiQuiet?.('ai:aiHereSays (4)', _); D=null; }
       out.push(D?i18t('ai_here_board_card',{ what:crumb, n:D.n }):i18t('ai_here_board_none'));
     }
   }
@@ -1537,7 +1537,7 @@ function aiPasteAct(kind){
     return;
   }
   const c=P.cid&&typeof getContract==='function'?getContract(P.cid):null;
-  if(c) aiSubmit(i18t('ai_paste_read_ask',{ ref:aiRefOf(c) })+'\n\n'+P.text);
+  if(c) Promise.resolve(aiSubmit(i18t('ai_paste_read_ask',{ ref:aiRefOf(c) })+'\n\n'+P.text)).catch(err => globalThis.hatiQuiet?.('ai:aiPasteAct', err));
 }
 
 /* JAMBO'S FACE beside his words in the chat (components.js); the sparkle
@@ -1605,7 +1605,7 @@ if(typeof document!=='undefined'&&!document._aiBoardGoWired){
     const ids=m.cardIds.filter(id=>typeof getContract==='function'&&getContract(id)); if(!ids.length) return;
     const title=String(m.listTitle||(m.read&&m.read.text)||'').slice(0,120);
     caHomeFace('board');
-    setTimeout(()=>{ try{ hbShowFound(ids, title); if(typeof hbPaintBoard==='function') hbPaintBoard(); }catch(_){} },0);
+    setTimeout(()=>{ try{ hbShowFound(ids, title); if(typeof hbPaintBoard==='function') hbPaintBoard(); }catch(_){ globalThis.hatiQuiet?.('ai:load (2)', _);} },0);
   });
 }
 /* a choice under an answer in the window: a door through the one mover, or the words asked again (delegated, bound once) */
@@ -1619,7 +1619,7 @@ if(typeof document!=='undefined'&&!document._aiChoiceWired){
     m.choices=null;
     /* JAMBO THE INSTRUCTOR (js/teach.js): a walk's own presses draw their next turn themselves */
     if(c.teach&&typeof window.teachChoicePress==='function'){ teachChoicePress(c); return; }
-    if(c.retry){ if(typeof aiAskWords==='function') aiAskWords(c.retry); return; }
+    if(c.retry){ if(typeof aiAskWords==='function') Promise.resolve(aiAskWords(c.retry)).catch(err => globalThis.hatiQuiet?.('ai:load (3)', err)); return; }
     aiPush('user',{ text:_aiEsc(c.label), raw:c.label });
     if(c.nav&&typeof window.navChoicePress==='function') navChoicePress(c);
     renderAIFeed();
@@ -1631,7 +1631,7 @@ if(typeof document!=='undefined'&&!document._aiChoiceWired){
    again, the window popped back, a page drawn) keeps the dots — the side panel's own question (ai.busy), Home's box
    (intel.busy), the Playbook's "Write it" (ldJbThinking). */
 function aiThinkingNow(){
-  try{ return !!(ai&&ai.busy) || !!(window.intel&&window.intel.busy) || !!(typeof window.ldJbThinking==='function'&&window.ldJbThinking()); }catch(_){ return false; }
+  try{ return !!(ai&&ai.busy) || !!(window.intel&&window.intel.busy) || !!(typeof window.ldJbThinking==='function'&&window.ldJbThinking()); }catch(_){ globalThis.hatiQuiet?.('ai:aiThinkingNow', _); return false; }
 }
 function renderAIFeed(typing){
   /* a redraw that does not say leaves the dots as the work stands (aiThinkingNow), never drops them */
@@ -1689,11 +1689,11 @@ function renderAIFeed(typing){
   if(typeof aiChartSweep==='function') aiChartSweep();
   if(typeof aiHydrateCharts==='function'){
     const blocks=ai.history.flatMap(m=>m.blocks||[]);
-    if(blocks.length) aiHydrateCharts(blocks);
+    if(blocks.length) Promise.resolve(aiHydrateCharts(blocks)).catch(err => globalThis.hatiQuiet?.('ai:renderAIFeed (1)', err));
   }
   renderAISuggest();   // chips live on an empty panel only — a repaint re-decides
   aiFeedWire(feed);
-  if(typeof jamboTurnsAfter==='function'&&feed.querySelector('[data-jb-born]:not([data-jb-born="ai"])')) try{ jamboTurnsAfter(feed); }catch(_){}
+  if(typeof jamboTurnsAfter==='function'&&feed.querySelector('[data-jb-born]:not([data-jb-born="ai"])')) try{ jamboTurnsAfter(feed); }catch(_){ globalThis.hatiQuiet?.('ai:renderAIFeed (2)', _);}
   /* The panel's own composer and any the feed drew: re-measured on every paint
      so a half-typed question is not clipped back to one line by an answer
      landing above it. */
@@ -2132,7 +2132,7 @@ function aiPortfolioSnapshot(){
         +`; asks accepted — ours ${pc(fs.oursAcceptShare)}, theirs ${pc(fs.theirsAcceptShare)}; ${fs.deadlocks} deadlock(s) open.`
         +`${fs.clauses.length?` Most-contested clauses: ${fs.clauses.slice(0,5).map(cl=>`${cl.label} (${pc(cl.share)}${cl.extra!=null?`, ${cl.extra>0?'+':''}${cl.extra.toFixed(1)} rounds`:''})`).join('; ')}.`:''}`
         +`${fs.counterparties.length?` Slowest counterparties by avg rounds: ${fs.counterparties.slice(0,3).map(cp=>`${cp.name} (${cp.avgRounds.toFixed(1)})`).join('; ')}.`:''}`;
-    }catch(_){ return ''; } })(),
+    }catch(_){ globalThis.hatiQuiet?.('ai:aiPortfolioSnapshot', _); return ''; } })(),
     ``,
     `CONTRACTS (soonest to expire first; showing ${Math.min(live.length,AI_SNAPSHOT_CAP)} of ${live.length}):`,
     ...lines,
@@ -2254,11 +2254,11 @@ function aiInsightsTab(){
        Insights tab at all — never the tab Insights was last left on. */
     if(state.view==='dashboard') return (typeof igMapUp==='function' && igMapUp()) ? AI_INSIGHTS_TABS.map : null;
     return AI_INSIGHTS_TABS[intel.tab]||null;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('ai:aiInsightsTab', _); return null; }
 }
 function aiInsightsPanels(){
   try{ return (typeof pfPanelsData==='function') ? pfPanelsData() : null; }
-  catch(_){ return null; }
+  catch(_){ globalThis.hatiQuiet?.('ai:aiInsightsPanels', _); return null; }
 }
 /* The readable half, for the reader who is LOOKING AT THE CHART. Relevance is
    near-certain there, it costs no round trip, and it does not depend on the
@@ -2269,7 +2269,7 @@ function aiInsightsBrief(panels, tab){
   const names=Object.keys(p).filter(k=>p[k]&&p[k].drawn);
   if(!names.length) return '';
   const money=n=>{ try{ return (typeof fmtMoneyShort==='function')?fmtMoneyShort(n):String(Math.round(n)); }
-    catch(_){ return String(Math.round(n)); } };
+    catch(_){ globalThis.hatiQuiet?.('ai:money', _); return String(Math.round(n)); } };
   const num=d=>d&&d.money&&d.money.visible===false ? (n=>Math.round(n*10)/10+' contracts') : money;
   const lines=[`INSIGHTS PANELS (the charts on Insights → Portfolio; the reader is on the ${
     tab||'portfolio'} tab). Every figure below is counted by the panel itself — quote these, never recompute them. Full detail, including per-month drivers, is on the get_insights_panel tool.`];
@@ -2375,17 +2375,17 @@ function aiScreenContractId(){
       return null; /* the Board holds no contract's card since 9 Nov 2026 */
     }
     return null;
-  }catch(_){ return null; }
+  }catch(_){ globalThis.hatiQuiet?.('ai:aiScreenContractId', _); return null; }
 }
 function aiPageContext(){
   let view = '';
-  try{ view = (typeof state === 'object' && state && state.view) || ''; }catch(_){ return null; }
+  try{ view = (typeof state === 'object' && state && state.view) || ''; }catch(_){ globalThis.hatiQuiet?.('ai:aiPageContext (1)', _); return null; }
   if (!view) return null;
   /* THE CONTRACTS PLACE (step 7, 15 Oct 2026): Contracts is drawn on Home's
      Document face with no paper chosen, so the view is 'dashboard' while the
      reader is looking at the Contracts list. It names itself as Contracts and
      reads through the register's own readings, as the page did. */
-  try{ if (view === 'dashboard' && typeof regPlaceUp === 'function' && regPlaceUp()) view = 'register'; }catch(_){}
+  try{ if (view === 'dashboard' && typeof regPlaceUp === 'function' && regPlaceUp()) view = 'register'; }catch(_){ globalThis.hatiQuiet?.('ai:aiPageContext (2)', _);}
   const page = { view };
   if (AI_PAGE_NAMES[view]) page.name = AI_PAGE_NAMES[view];
   /* The reader's own word for this page, in their own language — what they
@@ -2395,7 +2395,7 @@ function aiPageContext(){
       const m = commandMeta(view);
       if (m && m[0] && String(m[0]) !== page.name) page.label = String(m[0]);
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('ai:aiPageContext (3)', _);}
 
   /* ---- HOME'S FOUR FACES (owner, 24 Oct 2026: asked "what am I seeing on screen" on Explorer, Jambo said
      "the Home page"): the Board, the paper, the Calendar or Explorer — and what the Board or the map shows, each
@@ -2416,7 +2416,7 @@ function aiPageContext(){
           if (bits.length) page.map = bits.join('; ');
         }
       }
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('ai:aiPageContext (4)', _);}
   }
   /* ---- WHICH HANDBOOK CHAPTERS COVER THIS PAGE (26 Oct 2026: "across HaTi, not just the handbook"): on every page
      Jambo is told the chapters that describe it (hbkChaptersForPage, js/handbook.js), and on the Handbook the chapter
@@ -2432,10 +2432,10 @@ function aiPageContext(){
         if (c) page.chapter = t(c);
       }
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('ai:aiPageContext (5)', _);}
   /* ---- THE SEND SCREEN, WHEN IT IS OPEN (owner, 29 Oct 2026): what the email already says and carries,
      read off the screen's own letter (shareScreenSays), so Jambo writes the note and nothing else ---- */
-  try{ const S = (typeof window.shareScreenSays === 'function') ? shareScreenSays() : null; if (S) page.sending = S; }catch(_){}
+  try{ const S = (typeof window.shareScreenSays === 'function') ? shareScreenSays() : null; if (S) page.sending = S; }catch(_){ globalThis.hatiQuiet?.('ai:aiPageContext (6)', _);}
   /* ---- THE TWO LISTS, THROUGH THE REGISTER'S OWN READINGS ---- */
   if (view === 'register' || view === 'folder'){
     try{
@@ -2455,7 +2455,7 @@ function aiPageContext(){
       }
       if (view === 'folder' && typeof FOLDERS === 'object' && FOLDERS && state.folderId
         && FOLDERS[state.folderId]) page.valueStream = FOLDERS[state.folderId].name;
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('ai:aiPageContext (7)', _);}
   }
 
   /* ---- THE OBLIGATIONS WORKLIST, THROUGH ITS OWN ---- */
@@ -2473,7 +2473,7 @@ function aiPageContext(){
         if (cuts.length) page.filters = cuts.map(k => `${k}=${f[k]}`);
         page.narrowed = cuts.length > 0;
       }
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('ai:aiPageContext (8)', _);}
   }
 
   /* ---- CUSTOMERS: the list, through its own readings (one customer's
@@ -2486,12 +2486,12 @@ function aiPageContext(){
         const cuts = ['stream', 'owner'].filter(k => p[k] && p[k] !== 'all').map(k => `${k}=${p[k]}`);
         if (cuts.length) page.filters = cuts;
       }
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('ai:aiPageContext (9)', _);}
   }
   /* ---- A CONTRACT'S OWN ROOM: which contract, and which tab of it ---- */
   if (view === 'workspace'){
     try{ if (typeof roomCurrentTab === 'function'){
-      const t = roomCurrentTab(); if (t) page.tab = String(t); } }catch(_){}
+      const t = roomCurrentTab(); if (t) page.tab = String(t); } }catch(_){ globalThis.hatiQuiet?.('ai:aiPageContext (10)', _);}
   }
   /* ---- THE NEGOTIATIONS DOOR: a list, or one negotiation ---- */
   if (view === 'redline' && !aiScreenContractId()) page.showing = 'the list of live negotiations';
@@ -2506,7 +2506,7 @@ function aiCardReadsOf(c){
   const out=[];
   for(const ch of c.changes){
     if(out.length>=12) break;
-    let R=null; try{ R=rlRowReadOf(c,ch,'owner'); }catch(_){ R=null; }
+    let R=null; try{ R=rlRowReadOf(c,ch,'owner'); }catch(_){ globalThis.hatiQuiet?.('ai:aiCardReadsOf', _); R=null; }
     if(!R||!R.label) continue;
     const clause=(typeof clauseNameShown==='function'?clauseNameShown(ch.clauseLabel||''):'')||ch.clauseLabel||'';
     out.push({ id:String(ch.id||'').slice(0,24), clause:String(clause).slice(0,80), verdict:String(R.label).slice(0,40), why:String(R.why||'').slice(0,300) });
@@ -2562,13 +2562,13 @@ function aiChatContext(){
      table, so get_dependents answers from ANY screen on both hosts without
      the server growing a copy of the reading. Nothing of it enters the prompt
      unless the model calls that tool. */
-  if(typeof graphDependentsAll==='function'){ try{ const links=graphDependentsAll(); if(links&&Object.keys(links).length) ctx.graph={ links }; }catch(_){} }
-  if(typeof graphPartyStatsAll==='function'){ try{ const parties=graphPartyStatsAll(); if(parties&&Object.keys(parties).length){ ctx.graph=ctx.graph||{}; ctx.graph.parties=parties; } }catch(_){} }
+  if(typeof graphDependentsAll==='function'){ try{ const links=graphDependentsAll(); if(links&&Object.keys(links).length) ctx.graph={ links }; }catch(_){ globalThis.hatiQuiet?.('ai:aiChatContext (1)', _);} }
+  if(typeof graphPartyStatsAll==='function'){ try{ const parties=graphPartyStatsAll(); if(parties&&Object.keys(parties).length){ ctx.graph=ctx.graph||{}; ctx.graph.parties=parties; } }catch(_){ globalThis.hatiQuiet?.('ai:aiChatContext (2)', _);} }
   /* C-1 (ruling 7): the graph's other readings — the stream flow, the
      renewal cliff's quarters, each node's facts and the lenses in force —
      built by the graph's own functions and read by aiGraphSays / the server's
      graphSays as clamped FIELDS, never a sentence. */
-  if(typeof graphCopilotContext==='function'){ try{ const g=graphCopilotContext(); if(g){ ctx.graph=ctx.graph||{}; Object.assign(ctx.graph,g); } }catch(_){} }
+  if(typeof graphCopilotContext==='function'){ try{ const g=graphCopilotContext(); if(g){ ctx.graph=ctx.graph||{}; Object.assign(ctx.graph,g); } }catch(_){ globalThis.hatiQuiet?.('ai:aiChatContext (3)', _);} }
   if(state.view==='intel'||(state.view==='dashboard'&&typeof igMapUp==='function'&&igMapUp())){
     /* A tab this map does not know is SAID NOTHING ABOUT. It used to fall back
        to 'portfolio', which made Copilot describe a chart the reader was not
@@ -2590,7 +2590,7 @@ function aiChatContext(){
   if(typeof negoRoomContract==='function'){
     const rc=negoRoomContract();
     if(rc && typeof negoCopilotContext==='function'){
-      try{ ctx.negotiation=negoCopilotContext(rc); ctx.view='negotiation-room'; }catch(e){}
+      try{ ctx.negotiation=negoCopilotContext(rc); ctx.view='negotiation-room'; }catch(e){ globalThis.hatiQuiet?.('ai:aiChatContext (4)', e);}
     }
   }
   /* A REWRITE OPEN IN THIS WINDOW TRAVELS AS FACTS (owner, 18 Oct 2026: "fix all
@@ -2618,7 +2618,7 @@ function aiChatContext(){
 function aiWayChoicesOf(res, q){
   const out=[];
   for(const c of (res&&Array.isArray(res.choices)?res.choices:[])){
-    let a=null; try{ a=(typeof window.navDoorOf==='function')?navDoorOf(c&&c.door):null; }catch(_){ a=null; }
+    let a=null; try{ a=(typeof window.navDoorOf==='function')?navDoorOf(c&&c.door):null; }catch(_){ globalThis.hatiQuiet?.('ai:aiWayChoicesOf', _); a=null; }
     if(a&&a.kind==='go'&&a.nav&&c.label){ out.push({ label:String(c.label).slice(0,80), nav:a.nav });
       /* JAMBO THE INSTRUCTOR (js/teach.js): while teaching, a chapter is also walked through, a step at a time */
       if(a.nav.k==='chapter'&&typeof window.teachOn==='function'&&teachOn()&&typeof window.teachWalkSteps==='function'&&teachWalkSteps(teachChapter(a.nav.chapter)).length)
@@ -2685,7 +2685,7 @@ const AI_PROPOSAL_NUDGE='[From HaTi, not the person] The drafter asked for ONE J
 /* f1042: a note asked for on the send screen that came back without one is asked once more (the server's
    COPILOT_NOTE_NUDGE, word for word) */
 const AI_NOTE_NUDGE="[From HaTi, not the person] The person pressed a button on the send screen asking for the note, and your answer carried no note. Write the note now and put it in deliver_answer's note (plain text, two to five sentences, no subject, no greeting, no sign-off); in answer, say in one short sentence what it covers.";
-const _localAiKey=()=>{ try{ return (typeof lsGet==='function' && lsGet('hati.v1.aikey'))||''; }catch(_){ return ''; } };
+const _localAiKey=()=>{ try{ return (typeof lsGet==='function' && lsGet('hati.v1.aikey'))||''; }catch(_){ globalThis.hatiQuiet?.('ai:_localAiKey', _); return ''; } };
 /* What an empty model reply becomes. Not "I could not produce an answer" —
    that sentence tells the reader nothing they can act on. Mirrored on the
    server (same wording), so both brains fail the same way. */
@@ -2722,9 +2722,9 @@ function aiPressesOf(res, q){
     if(doors.length>=AI_PRESS_MAX||!d||typeof d!=='object') continue;
     const label=cut(d.label,AI_PRESS_LABEL_MAX); if(!label) continue;
     let a=null;
-    if(d.door&&typeof window.navDoorOf==='function'){ try{ a=navDoorOf(d.door); }catch(_){ a=null; } }
-    if(!(a&&a.kind==='go')&&typeof d.spot==='string'&&d.spot&&typeof window.navRead==='function'){ try{ a=navRead(d.spot); }catch(_){ a=null; } }
-    if(!(a&&a.kind==='go')&&d.task&&typeof window.jmGotoAct==='function'){ try{ a=jmGotoAct(d, q); }catch(_){ a=null; } }
+    if(d.door&&typeof window.navDoorOf==='function'){ try{ a=navDoorOf(d.door); }catch(_){ globalThis.hatiQuiet?.('ai:aiPressesOf (1)', _); a=null; } }
+    if(!(a&&a.kind==='go')&&typeof d.spot==='string'&&d.spot&&typeof window.navRead==='function'){ try{ a=navRead(d.spot); }catch(_){ globalThis.hatiQuiet?.('ai:aiPressesOf (2)', _); a=null; } }
+    if(!(a&&a.kind==='go')&&d.task&&typeof window.jmGotoAct==='function'){ try{ a=jmGotoAct(d, q); }catch(_){ globalThis.hatiQuiet?.('ai:aiPressesOf (3)', _); a=null; } }
     if(!(a&&a.kind==='go')||a.missing) continue;
     if(doors.some(x=>x.label.toLowerCase()===label.toLowerCase())) continue;
     doors.push({ label, key:jbGoKeep(a) });
@@ -2805,13 +2805,13 @@ const _jbGoActs=new Map();
 function jbGoKeep(a){ const k='g'+(_jbGoActs.size+1)+'-'+Date.now().toString(36); _jbGoActs.set(k,a); return k; }
 function jbGoPress(k){ const a=_jbGoActs.get(String(k||''));
   /* START FROM NOTHING (part J, owner 3 Dec 2026): Create a template › From nothing with the talk's drafting words */
-  if(a&&a.kind==='scratch'){ try{ return typeof window.scratchSheetOpen==='function'&&!!scratchSheetOpen({ asked:a.sentence, why:'chose' }); }catch(_){ return false; } }
-  if(!a||typeof window.caGo!=='function') return false; try{ return !!caGo(a); }catch(_){ return false; } }
+  if(a&&a.kind==='scratch'){ try{ return typeof window.scratchSheetOpen==='function'&&!!scratchSheetOpen({ asked:a.sentence, why:'chose' }); }catch(_){ globalThis.hatiQuiet?.('ai:jbGoPress (1)', _); return false; } }
+  if(!a||typeof window.caGo!=='function') return false; try{ return !!caGo(a); }catch(_){ globalThis.hatiQuiet?.('ai:jbGoPress (2)', _); return false; } }
 /* the drafting sentence a chat was about: the question itself where it asks for a contract, else the last one asked */
 function aiScratchSentence(q){
   const t=String(q||'').trim();
-  try{ if(t&&typeof window.caIsDraftAsk==='function'&&caIsDraftAsk(t)) return t; }catch(_){}
-  try{ return typeof window.caLastDraftSentence==='function'?(caLastDraftSentence()||''):''; }catch(_){ return ''; }
+  try{ if(t&&typeof window.caIsDraftAsk==='function'&&caIsDraftAsk(t)) return t; }catch(_){ globalThis.hatiQuiet?.('ai:aiScratchSentence (1)', _);}
+  try{ return typeof window.caLastDraftSentence==='function'?(caLastDraftSentence()||''):''; }catch(_){ globalThis.hatiQuiet?.('ai:aiScratchSentence (2)', _); return ''; }
 }
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function'&&!document._jbGoWired){ document._jbGoWired=true;
   document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-jb-go]'):null; if(!b) return;
@@ -2824,11 +2824,11 @@ function aiGotoRun(g, q){
      the task is the fallback when the map cannot place them */
   let a=null;
   /* THE EXACT DOOR first (stage 2): the thing Jambo named by its ids, landed by the same mover; the spot's words, then the task, are its fallbacks */
-  if(g.door&&typeof window.navDoorOf==='function'){ try{ a=navDoorOf(g.door); }catch(_){ a=null; } }
-  if(!a&&typeof g.spot==='string'&&g.spot&&typeof window.navRead==='function'){ try{ a=navRead(g.spot); }catch(_){ a=null; } }
+  if(g.door&&typeof window.navDoorOf==='function'){ try{ a=navDoorOf(g.door); }catch(_){ globalThis.hatiQuiet?.('ai:aiGotoRun (1)', _); a=null; } }
+  if(!a&&typeof g.spot==='string'&&g.spot&&typeof window.navRead==='function'){ try{ a=navRead(g.spot); }catch(_){ globalThis.hatiQuiet?.('ai:aiGotoRun (2)', _); a=null; } }
   if(a&&a.kind==='navsay'){
     const onH=typeof state!=='undefined'&&state&&state.view==='dashboard'&&typeof intel!=='undefined';
-    if(onH){ try{ intel.history.push(Object.assign({ role:'assistant', text:_aiEsc(a.text) }, a.choices?{ choices:a.choices }:{})); }catch(_){} if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){} return true; }
+    if(onH){ try{ intel.history.push(Object.assign({ role:'assistant', text:_aiEsc(a.text) }, a.choices?{ choices:a.choices }:{})); }catch(_){ globalThis.hatiQuiet?.('ai:aiGotoRun (3)', _);} if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('ai:aiGotoRun (4)', _);} return true; }
     if(typeof window.toast==='function') toast(a.text, 'warn');
     return true;
   }
@@ -2858,8 +2858,8 @@ function aiGotoRun(g, q){
       /* the link is the message's own (m.goTo), drawn by the one turn builder every host uses (jamboTurnHtml):
          an answer's words are sanitised, a button in them would not survive */
       last.goTo=jbGoKeep(a);
-      if(typeof window.aiHostsRepaint==='function') try{ aiHostsRepaint(); }catch(_){}
-      if(typeof window.renderAIFeed==='function'&&ai.open) try{ renderAIFeed(!!ai.busy); }catch(_){}
+      if(typeof window.aiHostsRepaint==='function') try{ aiHostsRepaint(); }catch(_){ globalThis.hatiQuiet?.('ai:aiGotoRun (5)', _);}
+      if(typeof window.renderAIFeed==='function'&&ai.open) try{ renderAIFeed(!!ai.busy); }catch(_){ globalThis.hatiQuiet?.('ai:aiGotoRun (6)', _);}
       return true;
     }
   }
@@ -2871,12 +2871,12 @@ function aiGotoRun(g, q){
     const last=intel.history[intel.history.length-1];
     if(!card&&last&&last.role==='assistant'&&!last.err&&!last.act&&String(last.text||'').trim()){
       last.text=String(last.text)+'<div class="ig-go-said">'+line+'</div>';
-      if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){}
+      if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('ai:aiGotoRun (7)', _);}
       if(typeof window.caGo==='function') caGo(a);
       return true;
     }
-    try{ intel.history.push({ role:'assistant', text:line, act:a }); }catch(_){}
-    if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){}
+    try{ intel.history.push({ role:'assistant', text:line, act:a }); }catch(_){ globalThis.hatiQuiet?.('ai:aiGotoRun (8)', _);}
+    if(typeof window.renderIntelDock==='function') try{ renderIntelDock(); }catch(_){ globalThis.hatiQuiet?.('ai:aiGotoRun (9)', _);}
     if(!card&&typeof window.caGo==='function') caGo(a);
     return true;
   }
@@ -3048,7 +3048,7 @@ function _localDetail(c){
 /* a Handbook marker as this screen prints it: the server's srvHbkWord, through this browser's own dictionary */
 function aiHbkWord(kind, key){
   const k=kind==='door'?'hbk_d_'+key:key;
-  let w=''; try{ w=i18t(k); if(w===k){ const o=i18t(k+'_other'); w=o===k+'_other'?'':o; } }catch(_){ w=''; }
+  let w=''; try{ w=i18t(k); if(w===k){ const o=i18t(k+'_other'); w=o===k+'_other'?'':o; } }catch(_){ globalThis.hatiQuiet?.('ai:aiHbkWord', _); w=''; }
   return w===k?'':w;
 }
 function _localHatiSearch(a){
@@ -3068,13 +3068,13 @@ function _localHatiSearch(a){
     [].concat(c.thread||[],...(c.changes||[]).map(ch=>(ch&&ch.thread)||[])).forEach(m=>m&&m.text&&rows.push({ kind:'note', ref:String(m.id||''), title:m.who||'', text:m.text, ...at }));
   }
   /* THE HANDBOOK, as the server's one search reads it (hbkSearchDocs, js/handbook.js): every chapter and the book itself */
-  if(typeof hbkSearchDocs==='function'){ try{ hbkSearchDocs(aiHbkWord).forEach(d=>rows.push({ kind:'guide', ref:d.k, chapter:d.k, title:d.title, text:d.body+' '+d.tags })); }catch(_){} }
+  if(typeof hbkSearchDocs==='function'){ try{ hbkSearchDocs(aiHbkWord).forEach(d=>rows.push({ kind:'guide', ref:d.k, chapter:d.k, title:d.title, text:d.body+' '+d.tags })); }catch(_){ globalThis.hatiQuiet?.('ai:_localHatiSearch (1)', _);} }
   const seen=new Set();
   const hits=rows.filter(r=>!kinds.length||kinds.includes(r.kind)).map(r=>({ r, n:score(r.title+' '+r.text) })).filter(x=>x.n)
     .sort((x,y)=>y.n-x.n).filter(x=>{ const k=x.r.kind+':'+x.r.ref; if(seen.has(k)) return false; seen.add(k); return true; })
     .map(({ r })=>{ const { text, ...h }=r; h.snippet=String(text).replace(/\s+/g,' ').slice(0,160); return h; });
   /* the first chapters found come with their steps, as the server's do (HS_GUIDE_STEPS) */
-  hits.filter(h=>h.kind==='guide').slice(0,3).forEach(h=>{ try{ h.steps=hbkPlainFor(h.ref,(typeof langId==='function'&&langId()==='sv')?'sv':'en',aiHbkWord).slice(0,2400); }catch(_){} });
+  hits.filter(h=>h.kind==='guide').slice(0,3).forEach(h=>{ try{ h.steps=hbkPlainFor(h.ref,(typeof langId==='function'&&langId()==='sv')?'sv':'en',aiHbkWord).slice(0,2400); }catch(_){ globalThis.hatiQuiet?.('ai:_localHatiSearch (2)', _);} });
   return { hits:hits.slice(0,want), total:hits.length, shown:Math.min(want,hits.length), truncated:hits.length>want, searched:terms, fixed:[] };
 }
 function _localToolRun(name,a){
@@ -3151,7 +3151,7 @@ function _localToolRun(name,a){
     if(name==='get_obligations'||name==='get_contract_history'){
       /* PORTAL_MODE is a BOOLEAN (js/core.js); called as a function it threw on
          their page instead of answering. Read as either shape (27 Sep 2026). */
-      const onTheirPage=(()=>{ const p=window.PORTAL_MODE; try{ return !!(typeof p==='function'?p():p); }catch(_){ return false; } })();
+      const onTheirPage=(()=>{ const p=window.PORTAL_MODE; try{ return !!(typeof p==='function'?p():p); }catch(_){ globalThis.hatiQuiet?.('ai:_localToolRun', _); return false; } })();
       if(onTheirPage) return { error:'not available on this page' };
     }
     if(name==='get_obligations'){
@@ -3425,7 +3425,7 @@ ${ctx.guide||[ctx.guideRules,ctx.guideLive].filter(Boolean).join('\n\n')}`;
 /* what this reader may see, for the lesson's check (the server's copilotWalkFacts): the browser holds only that */
 function aiWalkFacts(){
   /* a lesson's Then and now reads the monthly pictures: asked for now, so they are in by the time the plan is drawn */
-  try{ if(typeof window.hbSnapsNow==='function') window.hbSnapsNow(); }catch(_){}
+  try{ if(typeof window.hbSnapsNow==='function') window.hbSnapsNow(); }catch(_){ globalThis.hatiQuiet?.('ai:aiWalkFacts', _);}
   const rows=((window.state&&Array.isArray(state.contracts))?state.contracts:[]).filter(c=>c&&!c.archived);
   const norm=v=>String(v==null?'':v).toLowerCase().trim();
   const find=q=>{ const k=norm(q); if(!k) return null; return rows.find(c=>norm(c.id)===k||(c.contractNo&&norm(c.contractNo)===k))||rows.find(c=>norm(c.name)===k)||null; };
@@ -3460,7 +3460,7 @@ async function aiLocalClaude(messages, context){
   for(let step=0; step<AI_CHAT_STEPS; step++){
     let d=await call(working, step===AI_CHAT_STEPS-1);
     /* cut short: asked once more with the most room before the cut is said (the server's copilotStepCall) */
-    if(d&&d.stop_reason==='max_tokens'){ let d2=null; try{ d2=await call(working, step===AI_CHAT_STEPS-1, AI_LOCAL_ROOM_AGAIN); }catch(_){ d2=null; } if(d2) d=d2; }
+    if(d&&d.stop_reason==='max_tokens'){ let d2=null; try{ d2=await call(working, step===AI_CHAT_STEPS-1, AI_LOCAL_ROOM_AGAIN); }catch(_){ globalThis.hatiQuiet?.('ai:aiLocalClaude', _); d2=null; } if(d2) d=d2; }
     if(d&&d.stop_reason==='max_tokens') cut=true;   /* a cap is a fact (the server's `truncated`) */
     const content=d.content||[];
     const toolUses=content.filter(b=>b.type==='tool_use');
@@ -3578,7 +3578,7 @@ CARDS (${cards.length}${(state.contracts||[]).length>cards.length?' of '+(state.
   const d=await r.json();
   const txt=(d.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
   const m=txt.match(/\{[\s\S]*\}/); if(!m) return null;
-  let s; try{ s=JSON.parse(m[0]); }catch(_){ return null; }
+  let s; try{ s=JSON.parse(m[0]); }catch(_){ globalThis.hatiQuiet?.('ai:aiLocalGraph', _); return null; }
   const where=Object.assign({}, (s.where&&typeof s.where==='object')?s.where:{});
   /* The older shape, mapped: a folder id is named as its stream. */
   if(s.folder&&where.folder==null) where.folder=(FOLDERS[s.folder]&&FOLDERS[s.folder].name)||s.folder;
@@ -3672,7 +3672,7 @@ async function copilotAskSend1(messages, context, onEvent, opts){
        the user still gets an answer, just un-streamed. */
     if(onEvent && typeof apiStream==='function'){
       try{ return await apiStream('ai/chat/stream',{ messages, context }, onEvent, opts); }
-      catch(e){ /* fall through to the request/response contract */ }
+      catch(e){ globalThis.hatiQuiet?.('ai:copilotAskSend1', e); /* fall through to the request/response contract */ }
     }
     return await api('ai/chat','POST',{ messages, context }, opts);
   }
@@ -3709,7 +3709,7 @@ function aiTextDeliver(txt){
     const k=m[1]; if(out[k]!=null) continue;
     const v=m[2].trim();
     if(k==='answer'){ out.answer=v.replace(/<\/?(?:parameter|invoke|deliver_answer|function_calls|antml:[a-z_]+)\b[^>]*>/g,'').trim(); continue; }
-    try{ out[k]=JSON.parse(v); }catch(_){ out[k]=v; }
+    try{ out[k]=JSON.parse(v); }catch(_){ globalThis.hatiQuiet?.('ai:aiTextDeliver', _); out[k]=v; }
   }
   return out.answer?out:null;
 }
@@ -4544,12 +4544,12 @@ function aiParseProposal(raw){
          is the correct behaviour, so it is kept rather than cleared. */
       headingText: placement === 'newClause' ? heading : '' };
   };
-  try{ const hit = pick(JSON.parse(unfenced)); if (hit) return hit; }catch(_){}
+  try{ const hit = pick(JSON.parse(unfenced)); if (hit) return hit; }catch(_){ globalThis.hatiQuiet?.('ai:aiParseProposal (1)', _);}
   /* JSON with prose either side of it — take the widest balanced object and try
      again before giving up on the structure. */
   const a = unfenced.indexOf('{'), b = unfenced.lastIndexOf('}');
   if (a >= 0 && b > a){
-    try{ const hit = pick(JSON.parse(unfenced.slice(a, b + 1))); if (hit) return hit; }catch(_){}
+    try{ const hit = pick(JSON.parse(unfenced.slice(a, b + 1))); if (hit) return hit; }catch(_){ globalThis.hatiQuiet?.('ai:aiParseProposal (2)', _);}
   }
   /* SEVERAL OBJECTS, NOTES BETWEEN THEM (Young, 6 Oct 2026): a model that
      drafts, says "Wait, I should reconsider… Let me refine:" and drafts again
@@ -4557,7 +4557,7 @@ function aiParseProposal(raw){
      Its LAST whole object is its final answer; the notes go nowhere. */
   const objs = aiJsonObjects(unfenced);
   for (let k = objs.length - 1; k >= 0; k--){
-    try{ const hit = pick(JSON.parse(objs[k])); if (hit) return hit; }catch(_){}
+    try{ const hit = pick(JSON.parse(objs[k])); if (hit) return hit; }catch(_){ globalThis.hatiQuiet?.('ai:aiParseProposal (3)', _);}
   }
   /* A BROKEN ANSWER IS NOT WORDING (owner's screenshot, 12 Nov 2026): the
      answer stopped part-way — `{ "advice": "…", "whyChange": "As it st` — so no
@@ -5108,7 +5108,7 @@ const AI_EDIT_ASK_RE = /^\s*(?:(?:please|pls|kindly|now|then|ok(?:ay)?|and|also)
 const AI_QUESTION_RE = /\?\s*$|^\s*(?:what|which|when|where|why|who|whom|whose|how|does|do|did|is|are|was|were|has|have|had|should|shall|may|might|explain|tell me|list|show me|vad|vilken|vilket|vilka|när|var|varför|vem|hur|är|har|bör|förklara|berätta|visa)(?!\p{L})/iu;
 function aiAsksPastCard(q){
   const s = String(q || '');
-  if (typeof igBookAsk === 'function'){ try { if (igBookAsk(s)) return true; } catch (_){} }
+  if (typeof igBookAsk === 'function'){ try { if (igBookAsk(s)) return true; } catch (_){ globalThis.hatiQuiet?.('ai:aiAsksPastCard', _);} }
   return AI_QUESTION_RE.test(s) && !AI_EDIT_ASK_RE.test(s);
 }
 /* A panel that was summoned for a proposal leaves when the proposal is
@@ -5358,7 +5358,7 @@ async function aiSubmit(asked){
   /* SHOW ME ENDS ON THE BOARD (js/walkplan.js chartAsked; owner, 27 Nov 2026): a chart or KPI question typed here is
      drawn on Home's Board, in the one conversation; the phone has no Board and keeps its answer in words */
   if(!given && !cardOwns && typeof window.chartAsked==='function' && chartAsked(q) && typeof window.boardShowGo==='function' && !(typeof window.mPhone==='function'&&mPhone())
-    && !(state.view==='dashboard'&&typeof window.hbFace==='function'&&hbFace()==='board'&&!(typeof window.chartVague==='function'&&chartVague(q)))){ boardShowGo(q); return; }
+    && !(state.view==='dashboard'&&typeof window.hbFace==='function'&&hbFace()==='board'&&!(typeof window.chartVague==='function'&&chartVague(q)))){ Promise.resolve(boardShowGo(q)).catch(err => globalThis.hatiQuiet?.('ai:aiSubmit (1)', err)); return; }
   if(!given && !cardOwns && aiWinTypedFirst()) return aiAskWords(q, { controls:true });
   /* "What am I looking at?" typed is the chip's free reading; a watch sentence
      is proposed as a card (js/jambopress.js) — both before any other reader */
@@ -5372,19 +5372,19 @@ async function aiSubmit(asked){
   const homeCmd=(window.state&&state.view==='dashboard')&&((typeof window.hbCommandAsk==='function'&&hbCommandAsk(q))||(typeof window.hbDrawAsk==='function'&&hbDrawAsk(q))||(typeof window.caReadThese==='function'&&!!caReadThese(q)));
   if(!cardOwns && homeCmd && typeof window.intelAsk==='function' && document.getElementById('igd-input')){
     renderAIFeed(true);
-    try{ await intelAsk(q, { fromWindow:true }); }catch(_){}
+    try{ await intelAsk(q, { fromWindow:true }); }catch(_){ globalThis.hatiQuiet?.('ai:aiSubmit (2)', _);}
     renderAIFeed(); return;
   }
   /* …off Home, a Board command ("chart value by stream", "show me juno llc on the board") turns to the Board and
      draws, free, and is said here; a question the Board only drew is then explained (aiAskWords, no echo) */
   if(!cardOwns && typeof window.hbAskReadingOf==='function' && typeof window.hbAsk==='function' && typeof window.caHomeFace==='function' && !(typeof window.mPhone==='function'&&mPhone())){
-    let A=null; try{ A=hbAskReadingOf(q,'board'); }catch(_){ A=null; }
+    let A=null; try{ A=hbAskReadingOf(q,'board'); }catch(_){ globalThis.hatiQuiet?.('ai:aiSubmit (3)', _); A=null; }
     const isCmd=(typeof window.hbCommandAsk==='function')&&hbCommandAsk(q);
     if(isCmd&&A&&A.road==='free'){
       aiPush('user',{text:esc(q), raw:q}); renderAIFeed(true);
       caHomeFace('board');
       await new Promise(r=>setTimeout(r,0));
-      let said=''; try{ said=hbAsk(q)||''; }catch(_){ said=''; }
+      let said=''; try{ said=hbAsk(q)||''; }catch(_){ globalThis.hatiQuiet?.('ai:aiSubmit (4)', _); said=''; }
       if(said){
         aiPush('assistant',Object.assign({ text:said }, window.hbTakeMeta?hbTakeMeta():{}, window.hbBoardReplyMeta?hbBoardReplyMeta():{}));
         renderAIFeed();
@@ -5398,9 +5398,9 @@ async function aiSubmit(asked){
     /* ONE READER FOR EVERY JAMBO BOX (19 Oct 2026): what the one reading read
        is what the window says it did — a place with its narrowing, a
        contract and its act (caUnderstand), else a place word */
-    let go=null; try{ go=(window.caUnderstand?caUnderstand(q,{ box:'window' }):null)||(window.caReadPlace?caReadPlace(q):null); }catch(_){ go=null; }
+    let go=null; try{ go=(window.caUnderstand?caUnderstand(q,{ box:'window' }):null)||(window.caReadPlace?caReadPlace(q):null); }catch(_){ globalThis.hatiQuiet?.('ai:aiSubmit (5)', _); go=null; }
     /* a request the screen in front answers stays there: no place is said (caHereRead) */
-    try{ if(go&&window.caHereRead&&caHereRead(q)) go=null; }catch(_){ }
+    try{ if(go&&window.caHereRead&&caHereRead(q)) go=null; }catch(_){ globalThis.hatiQuiet?.('ai:aiSubmit (6)', _); }
     let said='';
     /* THE PHONE OPENS A CONTRACT ON ITS OWN SCREEN (stage 3): a contract named to open ("pull up MK-D2") is not
        handed to Home's panel, which the phone does not have — its contract screen opens, as a row's press does */
@@ -5523,7 +5523,7 @@ async function aiAskWords(qRaw, opts){
      key check: the report works in basic mode too. */
   if(typeof openHealthReport==='function' && aiWantsHealthReport(q)){
     ai.busy=false;
-    const ok=(()=>{ try{ return openHealthReport(); }catch(e){ return false; } })();
+    const ok=(()=>{ try{ return openHealthReport(); }catch(e){ globalThis.hatiQuiet?.('ai:aiAskWords (1)', e); return false; } })();
     aiPush('assistant', ok
       ? {text:`<div>${i18t('ai_report_built')}</div>`}
       : {text:`<div>${i18t('ai_report_failed')}</div>`,err:true});
@@ -5542,7 +5542,7 @@ async function aiAskWords(qRaw, opts){
     ai.busy=false;
     /* SHOW ME › AND THE ONE PREPARED PRESS, from the contracts the answer cites (js/jambopress.js): no second call */
     if(ans&&typeof ans==='object'&&!ans.press&&typeof window.jpPressOf==='function'){
-      try{ const p=jpPressOf({ ids:jpIdsOf(ans.cards), q, text:ans.text }); if(p) ans.press=p; }catch(_){}
+      try{ const p=jpPressOf({ ids:jpIdsOf(ans.cards), q, text:ans.text }); if(p) ans.press=p; }catch(_){ globalThis.hatiQuiet?.('ai:finish', _);}
     }
     aiPush('assistant',ans&&typeof ans==='object'?{ ...ans, read }:ans);
     renderAIFeed();
@@ -5583,7 +5583,7 @@ async function aiAskWords(qRaw, opts){
       finish(aiPageControlsSaid(aiRenderServerAnswer(res, q), res));
       if(res&&res._goto) aiGotoRun(res._goto, q);
     }catch(e){
-      try{ console.error('[hati] Jambo answer could not be rendered', e); }catch(_){}
+      try{ console.error('[hati] Jambo answer could not be rendered', e); }catch(_){ globalThis.hatiQuiet?.('ai:aiAskWords (2)', _);}
       finish(aiDegrade(q,e,false));
     }
     return;
@@ -5598,7 +5598,7 @@ async function aiAskWords(qRaw, opts){
    and each press is said in one line under his words — "sent" means sent, "pressed" means pressed */
 function aiPageControlsSaid(ans, res){
   if(!res||!Array.isArray(res.page)||!res.page.length||typeof window.lhControlsRun!=='function') return ans;
-  let lines=[]; try{ lines=lhControlsRun(res.page)||[]; }catch(_){ lines=[]; }
+  let lines=[]; try{ lines=lhControlsRun(res.page)||[]; }catch(_){ globalThis.hatiQuiet?.('ai:aiPageControlsSaid', _); lines=[]; }
   if(!lines.length||!ans||typeof ans!=='object') return ans;
   return Object.assign({}, ans, { text:String(ans.text||'')+'<div class="ig-go-said">'+lines.map(_aiEsc).join('<br>')+'</div>' });
 }
@@ -5838,7 +5838,7 @@ function renderBriefSection(c){
   if(!b||!b.data){ host.innerHTML=''; return; }
   const d=b.data;
   const mayRemake=(typeof canEdit!=='function'||canEdit())&&typeof API_MODE==='function'&&API_MODE()&&state.aiConfigured;
-  const when=(()=>{ try{ return new Date(b.at).toLocaleDateString(typeof langLocale==='function'?langLocale():undefined,{day:'numeric',month:'short',year:'numeric'}); }catch(_){ return String(b.at||'').slice(0,10); } })();
+  const when=(()=>{ try{ return new Date(b.at).toLocaleDateString(typeof langLocale==='function'?langLocale():undefined,{day:'numeric',month:'short',year:'numeric'}); }catch(_){ globalThis.hatiQuiet?.('ai:renderBriefSection (1)', _); return String(b.at||'').slice(0,10); } })();
   /* WORTH WATCHING IS A LIST OF WARNINGS, so it is drawn as one: the model's
      own "clauses that bite", each on its own amber card with the wording it
      rests on underneath. UNUSUAL is a different weight of thing — worth
@@ -5951,7 +5951,7 @@ function renderBriefSection(c){
          counts what is still holding. */
       if(window.renderSignSide) renderSignSide(c);
       if(window.renderSignButton) renderSignButton(c);
-    }catch(_){ btn.disabled=false; }
+    }catch(_){ globalThis.hatiQuiet?.('ai:renderBriefSection (2)', _); btn.disabled=false; }
   });
   host.querySelector('[data-brief-remake]')?.addEventListener('click',async ev=>{
     const btn=ev.currentTarget; btn.disabled=true; (window.busySet?busySet(btn,i18t('ct_working')):(btn.textContent=i18t('ct_working')));
@@ -5972,7 +5972,7 @@ function renderBriefSection(c){
 const BRIEF_MOVED_MAX = 8;
 function briefMoved(c){
   let m = null;
-  try{ m = (typeof window.negoMemo === 'function') ? window.negoMemo(c) : null; }catch(_){ m = null; }
+  try{ m = (typeof window.negoMemo === 'function') ? window.negoMemo(c) : null; }catch(_){ globalThis.hatiQuiet?.('ai:briefMoved', _); m = null; }
   if (!m || !Array.isArray(m.agreed) || !m.agreed.length) return null;
   const rows = m.agreed.slice(0, BRIEF_MOVED_MAX).map(r => ({
     clause: String(r.clause || ''), said: String(r.said || ''), side: r.side }));
@@ -6006,7 +6006,7 @@ function briefReadFootHtml(c){
      stale is about to be rewritten and is not one to confirm having read; a
      contract with no dated change to compare against has a current brief. */
   let stale = null;
-  try{ stale = window.signCheckBrief ? signCheckBrief(c).stale : null; }catch(_){ stale = null; }
+  try{ stale = window.signCheckBrief ? signCheckBrief(c).stale : null; }catch(_){ globalThis.hatiQuiet?.('ai:briefReadFootHtml', _); stale = null; }
   if (stale === true) return '';
   if (!briefReadKey(c)) return '';
   const done = window.briefReadBy && briefReadBy(c) ? (window.briefReadOf ? briefReadOf(c) : null) : null;
@@ -6072,7 +6072,7 @@ function renewalCardHtml(c,opts){
      cleared the moment advice arrives. */
   const err=c._renewalAdviceError||'';
   const tone=RN_TONE[(a&&a.verdict)||'steel']||'steel';
-  const when=(iso)=>{ try{ return new Date(iso+'T00:00:00').toLocaleDateString(typeof langLocale==='function'?langLocale():undefined,{day:'numeric',month:'short',year:'numeric'}); }catch(_){ return iso; } };
+  const when=(iso)=>{ try{ return new Date(iso+'T00:00:00').toLocaleDateString(typeof langLocale==='function'?langLocale():undefined,{day:'numeric',month:'short',year:'numeric'}); }catch(_){ globalThis.hatiQuiet?.('ai:when', _); return iso; } };
   /* THE DATES FIRST, ALWAYS — they are the fact; the advice is an opinion
      about the fact, and a card that led with the opinion would be the wrong
      way round. The overdue case is stated in its own words: a deadline that
@@ -6183,7 +6183,7 @@ function renewalCardHtml(c,opts){
   /* THE DECIDED READING. The deadline is not taken off the screen — it moves
      into the quiet line underneath, where it says what stopped and the one
      thing that would start it again. */
-  const decWhen=d=>{ try{ return new Date(d).toLocaleDateString(typeof langLocale==='function'?langLocale():undefined,{day:'numeric',month:'long',year:'numeric'}); }catch(_){ return String(d||''); } };
+  const decWhen=d=>{ try{ return new Date(d).toLocaleDateString(typeof langLocale==='function'?langLocale():undefined,{day:'numeric',month:'long',year:'numeric'}); }catch(_){ globalThis.hatiQuiet?.('ai:decWhen', _); return String(d||''); } };
   /* THE CARD SAYS WHICH REMINDERS STOPPED, because two ladders run and only one
      of them is always silenced: 14/7/1 counts to the decision and any answer
      ends it; 90/60/30 counts to the expiry and keeps running unless the answer
@@ -6209,7 +6209,7 @@ function renewalCardHtml(c,opts){
      already draws — Start the renewal, Open the draft, Draft the notice —
      never a new band. A served notice that disagrees with the recorded answer
      says so in its own line; nothing is changed on the reader's behalf. */
-  let next=null; try{ next=(settled&&typeof window.renewalNextStep==='function')?renewalNextStep(c):null; }catch(_){ next=null; }
+  let next=null; try{ next=(settled&&typeof window.renewalNextStep==='function')?renewalNextStep(c):null; }catch(_){ globalThis.hatiQuiet?.('ai:renewalCardHtml', _); next=null; }
   const nextRef=(next&&next.child)?(window.contractRef?contractRef(next.child):next.child.id):'';
   const nextLine=!next?'':(
     next.step==='draft'?i18t('rn_next_draft')
@@ -6334,7 +6334,7 @@ function renderRenewalSection(c){
      decision alone — never a second "Renewal". */
   const compact=host.hasAttribute('data-compact');
   try{ host.innerHTML=renewalCardHtml(c,{bare,compact}); }
-  catch(e){
+  catch(e){ globalThis.hatiQuiet?.('ai:renderRenewalSection (1)', e);
     host.innerHTML=`<section id="renewal-section" class="kt-side-card" style="${bare?RN_BARE:RN_BOX}">
       <h6 style="margin:0 0 6px;font-size:var(--t-body);font-weight:var(--w-title);font-family:var(--font-heading)">${_aiEsc(i18t('rn_title'))}</h6>
       <p style="margin:0 0 9px;font-size:var(--t-meta);line-height:1.55;color:var(--st-amber-fg)">${_aiEsc(i18t('rn_card_broken'))}</p>
@@ -6402,7 +6402,7 @@ function renderRenewalSection(c){
          and was A GUARD THAT IS ALWAYS FALSE: that name is deliberately NOT
          published (its own file says so beside it), so `window.` answered
          undefined and the call never ran — f232 caught it. */
-      openNoticeServedDialog(c, ()=>{ try{ renderRenewalSection(c); }catch(_){} });
+      openNoticeServedDialog(c, ()=>{ try{ renderRenewalSection(c); }catch(_){ globalThis.hatiQuiet?.('ai:renderRenewalSection (2)', _);} });
   });
   host.querySelector('[data-rn-notice]')?.addEventListener('click',()=>{
     if(!window.openNoticeDialog) return toast(i18t('rn_start_unavailable'),'err');
@@ -6411,7 +6411,7 @@ function renderRenewalSection(c){
 }
 
 document.getElementById('ai-input').addEventListener('keydown',e=>{
-  if(window.chatFieldSubmits?chatFieldSubmits(e):e.key==='Enter') aiSubmit();
+  if(window.chatFieldSubmits?chatFieldSubmits(e):e.key==='Enter') Promise.resolve(aiSubmit()).catch(err => globalThis.hatiQuiet?.('ai:load (4)', err));
 });
 /* and it keeps the one home up to date as the reader types (the flash survey, Part A) */
 if(typeof window.jamboDraftWire==='function') jamboDraftWire(document.getElementById('ai-input'));
@@ -6429,10 +6429,10 @@ document.addEventListener('keydown',e=>{
   closeAI();
 });
 /* POP OUT (aiPopOut), and a pasted letter offered two ways (aiPasteNote) */
-document.getElementById('ai-popout')?.addEventListener('click',()=>{ aiPopOut(); });
+document.getElementById('ai-popout')?.addEventListener('click',()=>{ Promise.resolve(aiPopOut()).catch(err => globalThis.hatiQuiet?.('ai:load (5)', err)); });
 document.getElementById('ai-input').addEventListener('input',e=>{ if(ai.pasted&&!String(e.target.value||'').trim()){ ai.pasted=null; renderAISuggest(); } });
 document.getElementById('ai-input').addEventListener('paste',e=>{
-  let t=''; try{ t=e.clipboardData.getData('text'); }catch(_){ t=''; }
+  let t=''; try{ t=e.clipboardData.getData('text'); }catch(_){ globalThis.hatiQuiet?.('ai:load (6)', _); t=''; }
   aiPasteNote(t);
 });
 /* a file dropped on the panel goes through the one upload door (jamboAddFile →
@@ -6465,9 +6465,9 @@ function aiDoorFace(){
   if(!(typeof window.mPhone==='function' && window.mPhone())) return;
   const svg=b.querySelector('svg'); if(!svg) return;
   svg.outerHTML=jamboFaceHtml('hello',24,'cmd-ai-face').replace('<img','<img data-ink-exempt');   /* a picture carries no ink */ b.dataset.face='1';
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('ai:aiDoorFace', _);}
 }
-try{ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',aiDoorFace); else setTimeout(aiDoorFace,0); }catch(_){}
+try{ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',aiDoorFace); else setTimeout(aiDoorFace,0); }catch(_){ globalThis.hatiQuiet?.('ai:load (7)', _);}
 /* WHAT A PERSON SAID, READ INTO THE BOXES THEY OWE (the Fill in form, The Legora Way, 12 Nov 2026): one sentence to
    the one fill route as `said`, no contract text; the answer is RETURNED, nothing written — the form puts it in its
    boxes and only its Save stores it. The desk asks here because the desk itself never calls a route (f563). */

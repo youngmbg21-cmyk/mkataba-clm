@@ -279,7 +279,7 @@ function jmLib(){
     s.onload = () => jmLibNow() ? resolve(jmLibNow()) : reject(new Error('MiniSearch did not load'));
     s.onerror = () => reject(new Error('MiniSearch could not be fetched'));
     document.head.appendChild(s);
-  }).catch(() => { _jmLibP = null; return null; });
+  }).catch((err) => { globalThis.hatiQuiet?.('jambomap:jmLib', err); _jmLibP = null; return null; });
   return _jmLibP;
 }
 
@@ -362,9 +362,9 @@ function jmPick(m){
 
 /* ---- THE ACT: the door that already exists, for this task ---- */
 function jmTask(k){ return JM_TASKS.find(x => x.k === k) || null; }
-function jmIsAdmin(){ try { return !(typeof isAdmin === 'function' && !isAdmin()); } catch (_){ return false; } }
+function jmIsAdmin(){ try { return !(typeof isAdmin === 'function' && !isAdmin()); } catch (_){ globalThis.hatiQuiet?.('jambomap:jmIsAdmin', _); return false; } }
 function jmContractOf(q){
-  try { return (typeof caFindContract === 'function') ? caFindContract(String(q || '')) : null; } catch (_){ return null; }
+  try { return (typeof caFindContract === 'function') ? caFindContract(String(q || '')) : null; } catch (_){ globalThis.hatiQuiet?.('jambomap:jmContractOf', _); return null; }
 }
 function jmActOf(k, q){
   const T = jmTask(k); if (!T) return null;
@@ -394,7 +394,7 @@ function jmActOf(k, q){
    gets (playbookKeyFor, stream fallback). Nothing named: null, the page. */
 const JM_STD_SKIP = new Set(['all', 'baseline', 'property', 'professional', 'raw', 'and']);
 function jmStems(text){ return String(text || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3 && !JM_STOP.has(w) && !JM_SOFT.has(w) && !JM_STD_SKIP.has(w)).map(jmStem); }
-function jmStdBooks(){ try { return (typeof playbook === 'function') ? (playbook() || {}) : {}; } catch (_){ return {}; } }
+function jmStdBooks(){ try { return (typeof playbook === 'function') ? (playbook() || {}) : {}; } catch (_){ globalThis.hatiQuiet?.('jambomap:jmStdBooks', _); return {}; } }
 function jmStdBook(q){
   const said = new Set(jmStems(q)); if (!said.size) return null;
   const has = ws => ws.some(w => said.has(w) || said.has(w + 's') || (w.endsWith('s') && said.has(w.slice(0, -1))));
@@ -409,7 +409,7 @@ function jmStdBook(q){
   for (const id of new Set([...Object.keys(F), ...Object.keys(S)])){
     const name = (F[id] && F[id].name) || '';
     if (!has([jmStem(id), ...jmStems(name).slice(0, 1), ...jmStems(S[id])])) continue;
-    try { const k = (typeof playbookKeyFor === 'function') ? playbookKeyFor({ folder: id }) : null; if (k && pb[k]) return k; } catch (_){ /* the page */ }
+    try { const k = (typeof playbookKeyFor === 'function') ? playbookKeyFor({ folder: id }) : null; if (k && pb[k]) return k; } catch (_){ globalThis.hatiQuiet?.('jambomap:jmStdBook', _); /* the page */ }
   }
   return null;
 }
@@ -494,7 +494,7 @@ function jmBoardKeeps(q){
     if ((face === 'board' || face === 'explorer') && JM_LIST_RE.test(q)) return true;
     if (typeof caOnBoard !== 'function' || !caOnBoard() || typeof hbParse !== 'function') return false;
     const r = hbParse(q); return !!(r && r.act !== 'face');
-  } catch (_){ return false; }
+  } catch (_){ globalThis.hatiQuiet?.('jambomap:jmBoardKeeps', _); return false; }
 }
 /* THE ONE ENTRY caActOf (and the Counter's box) call last, before the model:
    an act, a "which did you mean" card, or null */
@@ -510,7 +510,7 @@ function jmOnlyNarrows(q){
   try {
     if (typeof igConditions !== 'function' || typeof igLeftover !== 'function') return false;
     const c = igConditions(q); return c.length > 0 && !igLeftover(q, c);
-  } catch (_){ return false; }
+  } catch (_){ globalThis.hatiQuiet?.('jambomap:jmOnlyNarrows', _); return false; }
 }
 function jmRead(q){
   const t = String(q || '').trim(); if (!t) return null;
@@ -539,14 +539,14 @@ function jmCardHtml(a, i){
   return `<div class="ca-card" data-ca-card="${i}" data-jm-card><div class="ca-ct">${_jmE(_jmT('jm_pick_title'))}</div><div class="ca-acts">${btns}</div></div>`;
 }
 function jmCardPress(i, act){
-  let m = null; try { m = intel.history[i] || null; } catch (_){ m = null; }
+  let m = null; try { m = intel.history[i] || null; } catch (_){ globalThis.hatiQuiet?.('jambomap:jmCardPress (1)', _); m = null; }
   const a = m && m.act; if (!a || a.kind !== 'map' || a.state !== 'ready' || !String(act).startsWith('jm:')) return;
   const k = String(act).slice(3); if (!(a.picks || []).includes(k)) return;
   const next = jmActOf(k, a.q); if (!next) return;
   a.state = 'done'; a.chose = k;
   const said = next.kind === 'go' && typeof caGoSay === 'function' ? caGoSay(next) : _jmT('ca_intro_job');
-  try { intel.history.push({ role: 'assistant', text: said, act: next }); } catch (_){}
-  if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){}
+  try { intel.history.push({ role: 'assistant', text: said, act: next }); } catch (_){ globalThis.hatiQuiet?.('jambomap:jmCardPress (2)', _);}
+  if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('jambomap:jmCardPress (3)', _);}
   if (next.kind === 'go' && typeof caGo === 'function') caGo(next);
 }
 
@@ -584,8 +584,8 @@ function jmRunAct(a, q){
   const say = () => {
     const line = (a.kind === 'go' && typeof caGoSay === 'function') ? caGoSay(a) : _jmT('ca_intro_job');
     const asked = String(q || '').trim() || (a.map ? _jmT('jm_t_' + a.map) : '');
-    try { intel.history.push({ role: 'user', text: asked }, { role: 'assistant', text: line, act: a }); } catch (_){}
-    if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){}
+    try { intel.history.push({ role: 'user', text: asked }, { role: 'assistant', text: line, act: a }); } catch (_){ globalThis.hatiQuiet?.('jambomap:say (1)', _);}
+    if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('jambomap:say (2)', _);}
     if (a.kind === 'go' && typeof caGo === 'function') caGo(a);
   };
   if (view !== 'dashboard' && typeof setView === 'function'){ setView('dashboard'); setTimeout(say, 0); return true; }
@@ -597,7 +597,7 @@ function jmRun(k, q){ return jmRunAct(jmActOf(k, q), q); }
    Minisearch"; was on idle, so the first ask after a load found no map): the
    script is fetched as the app starts, from HaTi itself (86 KB, cached hard) */
 if (typeof window !== 'undefined' && typeof document !== 'undefined'){
-  try { jmLib(); } catch (_){}
+  try { jmLib(); } catch (_){ globalThis.hatiQuiet?.('jambomap:load', _);}
 }
 
 if (typeof window !== 'undefined') Object.assign(window, { JM_LIB_SRC, JM_MAX, JM_COVER, JM_LEAD, JM_NEAR, JM_PICKS, JM_FUZZY_COUNTS, JM_TASKS, JM_STOP, JM_SOFT, JM_FACT_RE, JM_WINDOW_RE, JM_COUNT_RE, JM_LIST_RE,

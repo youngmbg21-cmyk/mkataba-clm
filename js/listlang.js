@@ -135,7 +135,7 @@ function listRowsSwapHtml(o){
   const live = document.querySelector(o.page);
   if(!live) return false;
   let fresh;
-  try{ const t = document.createElement('template'); t.innerHTML = String(o.html); fresh = t.content; }catch(_){ return false; }
+  try{ const t = document.createElement('template'); t.innerHTML = String(o.html); fresh = t.content; }catch(_){ globalThis.hatiQuiet?.('listlang:listRowsSwapHtml', _); return false; }
   const T1 = live.querySelector(o.table), T2 = fresh.querySelector(o.table);
   if(!T1 || !T2) return false;
   const B1 = T1.querySelector('tbody'), B2 = T2.querySelector('tbody');
@@ -172,7 +172,7 @@ function listCaretAt(sel){
 function listCaretPut(sel, at){
   if(at == null || typeof document === 'undefined') return;
   const el = document.querySelector(sel); if(!el) return;
-  try{ el.focus({ preventScroll: true }); }catch(_){ el.focus(); }
-  try{ el.setSelectionRange(at, at); }catch(_){ }
+  try{ el.focus({ preventScroll: true }); }catch(_){ globalThis.hatiQuiet?.('listlang:listCaretPut (1)', _); el.focus(); }
+  try{ el.setSelectionRange(at, at); }catch(_){ globalThis.hatiQuiet?.('listlang:listCaretPut (2)', _); }
 }
 Object.assign(window, { listRowsSwapHtml, listCaretAt, listCaretPut, stdRowWordsHtml, LIST_MARK_PATHS, LIST_STREAM_FIXED, listMarkHtml, listWordHtml, listChipHtml, listStreamTone, listAvatarTone, LIST_SAP_MARK, listSapMarkHtml, listSapOn, listSapCellHtml });

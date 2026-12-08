@@ -70,7 +70,7 @@ function portalCurrentText(){
    — nothing about it is written to the record or sent to the sender. */
 const PT_READ_KEY='hati.v1.ptRevisionRead';
 function ptReadMap(){
-  try{ return JSON.parse(localStorage.getItem(PT_READ_KEY)||'{}')||{}; }catch(e){ return {}; }
+  try{ return JSON.parse(localStorage.getItem(PT_READ_KEY)||'{}')||{}; }catch(e){ globalThis.hatiQuiet?.('views/portal:ptReadMap', e); return {}; }
 }
 function ptRevisionKey(ch){
   const p=PORTAL_OPTS.payload||{};
@@ -84,7 +84,7 @@ function ptSetRevisionRead(ch, read){
   if(!ch) return;
   const m=ptReadMap(), k=ptRevisionKey(ch);
   if(read) m[k]=1; else delete m[k];
-  try{ localStorage.setItem(PT_READ_KEY, JSON.stringify(m)); }catch(e){}
+  try{ localStorage.setItem(PT_READ_KEY, JSON.stringify(m)); }catch(e){ globalThis.hatiQuiet?.('views/portal:ptSetRevisionRead', e);}
 }
 /* Put the notice down, or bring it back. Taking it down is a node removal —
    the page behind it must not be rebuilt for a notice — but putting it back
@@ -650,7 +650,7 @@ function openPortalVersionCompare(p){
           items.push({ label:`Proposed — with ${pend} pending redline${pend===1?'':'s'}`, text:prop });
       }
     }
-  }catch(_){ /* one malformed change must not take Compare down */ }
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:openPortalVersionCompare', _); /* one malformed change must not take Compare down */ }
   if(items.length<2) return;
   const opts=items.map((it,i)=>`<option value="${i}">${esc(it.label)}</option>`).join('');
   const SEL='font:inherit;font-size:var(--t-body);border:1px solid var(--color-divider);background:var(--color-surface);padding:7px 9px;border-radius:var(--radius);color:inherit;min-width:0;flex:1';
@@ -788,7 +788,7 @@ function portalPaintSignMarks(c, preview){
   if(preview) sigs.push({ ...preview, side:'theirs', preview:true });
   document.querySelectorAll('#pt-doc .pg-sign article, #doc-canvas').forEach(root=>{
     if(!root.closest('.pg-sign')) return;
-    try{ pagesSignMarks(root, pagesSignRows(c, sigs)); }catch(_){}
+    try{ pagesSignMarks(root, pagesSignRows(c, sigs)); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalPaintSignMarks', _);}
   });
 }
 /* ---- THE FORM BECOMES A RECEIPT (7 Oct 2026, work order O-2) ----
@@ -841,7 +841,7 @@ function portalAfterSign(p, info){
   _ptJustSigned={ side:'theirs', name:info.name||'', title:info.title||'', at:(window.nowISO?nowISO():new Date().toISOString()),
     image:(info.sig&&info.sig.image)||'', typedName:(info.sig&&info.sig.typedName)||'', font:(info.sig&&info.sig.font)||'',
     verified:!!info.verified };
-  try{ portalPaintSignMarks(p.contract); }catch(_){}
+  try{ portalPaintSignMarks(p.contract); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalAfterSign', _);}
   const body=document.getElementById('pt-sign-body');
   if(body) body.innerHTML=portalReceiptHtml(p,_ptJustSigned);
   document.getElementById('pt-rc-pdf')?.addEventListener('click',()=>portalExportPdf(p.contract));
@@ -1499,7 +1499,7 @@ function portalSaveHeld(){
     localStorage.setItem(PORTAL_HELD_KEY(t), JSON.stringify({ v:1, at:Date.now(),
       decisions:PORTAL_NEGO_DECISIONS, withdrawn:PORTAL_NEGO_WITHDRAWN,
       proposed:PORTAL_NEGO_PROPOSED }));
-  }catch(e){ /* a browser that will not remember is not a reason to stop */ }
+  }catch(e){ globalThis.hatiQuiet?.('views/portal:portalSaveHeld', e); /* a browser that will not remember is not a reason to stop */ }
 }
 function portalLoadHeld(){
   PORTAL_NEGO_DECISIONS={}; PORTAL_NEGO_WITHDRAWN={}; PORTAL_NEGO_PROPOSED={};
@@ -1516,7 +1516,7 @@ function portalLoadHeld(){
     /* An older blob may still carry `derived` — ignored rather than migrated.
        Those links are live on the server and listed in the owner's panel; the
        copy this page kept was only ever for drawing a panel that is gone. */
-  }catch(e){ PORTAL_NEGO_DECISIONS={}; PORTAL_NEGO_WITHDRAWN={}; PORTAL_NEGO_PROPOSED={}; }
+  }catch(e){ globalThis.hatiQuiet?.('views/portal:portalLoadHeld', e); PORTAL_NEGO_DECISIONS={}; PORTAL_NEGO_WITHDRAWN={}; PORTAL_NEGO_PROPOSED={}; }
 }
 /* ---- AND WHAT WAS SENT SURVIVES A RELOAD (26 Sep 2026, the overnight
    clean-up) ----
@@ -1545,7 +1545,7 @@ function portalSaveSent(){
     if(!any){ localStorage.removeItem(PORTAL_SENT_KEY(t)); return; }
     localStorage.setItem(PORTAL_SENT_KEY(t), JSON.stringify({ v:1, at:Date.now(),
       decisions:PORTAL_NEGO_SENT, withdrawn:PORTAL_NEGO_WITHDRAWN_SENT }));
-  }catch(e){ /* a browser that will not remember is not a reason to stop */ }
+  }catch(e){ globalThis.hatiQuiet?.('views/portal:portalSaveSent', e); /* a browser that will not remember is not a reason to stop */ }
 }
 function portalLoadSent(){
   const t=PORTAL_OPTS&&PORTAL_OPTS.token; if(!t) return;
@@ -1560,12 +1560,12 @@ function portalLoadSent(){
     if(!sent.at || (Date.now()-sent.at)>PORTAL_HELD_TTL){ localStorage.removeItem(PORTAL_SENT_KEY(t)); return; }
     PORTAL_NEGO_SENT=sent.decisions&&typeof sent.decisions==='object'?sent.decisions:{};
     PORTAL_NEGO_WITHDRAWN_SENT=sent.withdrawn&&typeof sent.withdrawn==='object'?sent.withdrawn:{};
-  }catch(e){ PORTAL_NEGO_SENT={}; PORTAL_NEGO_WITHDRAWN_SENT={}; }
+  }catch(e){ globalThis.hatiQuiet?.('views/portal:portalLoadSent', e); PORTAL_NEGO_SENT={}; PORTAL_NEGO_WITHDRAWN_SENT={}; }
 }
 /* Sent, or overtaken by the record — either way it is no longer a draft. */
 function portalDropHeld(){
   const t=PORTAL_OPTS&&PORTAL_OPTS.token; if(!t) return;
-  try{ localStorage.removeItem(PORTAL_HELD_KEY(t)); }catch(e){}
+  try{ localStorage.removeItem(PORTAL_HELD_KEY(t)); }catch(e){ globalThis.hatiQuiet?.('views/portal:portalDropHeld', e);}
 }
 
 /* Is this answer already somewhere other than this browser? Either it has been
@@ -1581,7 +1581,7 @@ function portalDecisionSettled(ch){
    canonically, so serialisation noise is not a revision */
 function portalAskDiffers(a, b){
   if(!a || !b) return true;
-  const canon=h=>{ try{ return window.canonicalRich?canonicalRich(String(h||'')):String(h||''); }catch(_){ return String(h||''); } };
+  const canon=h=>{ try{ return window.canonicalRich?canonicalRich(String(h||'')):String(h||''); }catch(_){ globalThis.hatiQuiet?.('views/portal:canon', _); return String(h||''); } };
   return String(a.newText||'')!==String(b.newText||'') || canon(a.bodyHtml)!==canon(b.bodyHtml);
 }
 function portalNegoContract(p){
@@ -2194,20 +2194,20 @@ function openDerivedLinkDialog(d, org){
   /* AND IT MOVES OUT OF THE WAY, like every other pop-up window here — one
      helper, one set of rules. See dragDialog in js/core.js. */
   const undrag = window.dragDialog ? window.dragDialog(ov.querySelector('[role="dialog"]')) : null;
-  const close=()=>{ if(undrag){ try{ undrag(); }catch(e){} }
+  const close=()=>{ if(undrag){ try{ undrag(); }catch(e){ globalThis.hatiQuiet?.('views/portal:close (1)', e);} }
     ov.remove(); document.removeEventListener('keydown',onKey); };
   function onKey(e){ if(e.key==='Escape') close(); }
   document.addEventListener('keydown',onKey);
   ov.querySelector('#pt-derive-done').addEventListener('click',close);
   ov.querySelector('#pt-derive-copy').addEventListener('click',async()=>{
     box?.select?.();
-    try{ await navigator.clipboard.writeText(link); }catch(e){ try{ document.execCommand('copy'); }catch(_){} }
+    try{ await navigator.clipboard.writeText(link); }catch(e){ globalThis.hatiQuiet?.('views/portal:openDerivedLinkDialog (1)', e); try{ document.execCommand('copy'); }catch(_){ globalThis.hatiQuiet?.('views/portal:openDerivedLinkDialog (2)', _);} }
     toast(i18t('po_readonly_copied'),'ok');
   });
   /* NOT dismissed by a click on the backdrop, unlike confirmDialog. This is
      the one and only sight of the link; a stray click outside the card must
      not be able to throw it away. */
-  try{ box?.focus(); box?.select?.(); }catch(_){}
+  try{ box?.focus(); box?.select?.(); }catch(_){ globalThis.hatiQuiet?.('views/portal:openDerivedLinkDialog (3)', _);}
 }
 /* A reply on one fingerprint, sent immediately. It is not a response — it
    changes no wording, opens no round and does not close the link — so it goes
@@ -2300,7 +2300,7 @@ function portalNotesReadSend(){
   if(!ids.length) return;
   ids.forEach(id=>_ptReadSent.add(String(id)));
   const t=portalTicket(PORTAL_OPTS.token);
-  fetch('api/shares/'+encodeURIComponent(PORTAL_OPTS.token)+'/read',{ method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ ids, t }) }).catch(()=>{});
+  fetch('api/shares/'+encodeURIComponent(PORTAL_OPTS.token)+'/read',{ method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ ids, t }) }).catch((err)=>{ globalThis.hatiQuiet?.('views/portal:portalNotesReadSend', err);});
 }
 /* LIKE from their seat: the same six, through their own link, on a note of their own room (the server's wall) */
 async function portalReact(channelId, emoji){
@@ -2308,13 +2308,13 @@ async function portalReact(channelId, emoji){
   try{
     const r=await fetch('api/shares/'+encodeURIComponent(PORTAL_OPTS.token)+'/messages/'+encodeURIComponent(channelId)+'/react',
       { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ emoji, t:portalTicket(PORTAL_OPTS.token) }) });
-    const d=await r.json().catch(()=>null);
+    const d=await r.json().catch((err)=> { globalThis.hatiQuiet?.('views/portal:portalReact (1)', err); return null; });
     if(!r.ok||!d){ toast(portalErrText({ message:d&&d.error },i18t('ng_lv_like_fail')),'err'); return false; }
-    if(d.me){ window._rlNpLikeKey=d.me; try{ sessionStorage.setItem('hati.ptLike.'+PORTAL_OPTS.token, d.me); }catch(_){} }
+    if(d.me){ window._rlNpLikeKey=d.me; try{ sessionStorage.setItem('hati.ptLike.'+PORTAL_OPTS.token, d.me); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalReact (2)', _);} }
     if(Array.isArray(d.messages)) PORTAL_OPTS.messages=d.messages;
     portalNotesPaint();
     return true;
-  }catch(_){ toast(i18t('ng_lv_like_fail'),'err'); return false; }
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:portalReact (3)', _); toast(i18t('ng_lv_like_fail'),'err'); return false; }
 }
 /* A PING (never words): read the link's answer again and repaint the notes aside and the bell; the rest of the page
    is the poll's, as before */
@@ -2324,14 +2324,14 @@ async function portalLiveTake(){
   if(!ok||!d||!Array.isArray(d.messages)) return;
   PORTAL_OPTS.messages=d.messages;
   if(window.liveRepaintNotes&&_ptNotes&&_ptNotes.c) liveRepaintNotes(_ptNotes.c.id);
-  try{ if(_ptNotes&&_ptNotes.c) portalPaintAlerts(_ptNotes.c, _ptNotes.p); }catch(_){}
+  try{ if(_ptNotes&&_ptNotes.c) portalPaintAlerts(_ptNotes.c, _ptNotes.p); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalLiveTake', _);}
   /* the panel head's Notes count, as after their own post (portalNotesAfterPost) */
   portalOutHeadRefresh();
 }
 function portalLiveStart(token, d){
   if(!token||(d&&(d.adviser||d.readOnly))) return;
   window._ptLiveToken=token; window._ptLiveTicket=portalTicket(token);
-  try{ const k=sessionStorage.getItem('hati.ptLike.'+token); if(k) window._rlNpLikeKey=k; }catch(_){}
+  try{ const k=sessionStorage.getItem('hati.ptLike.'+token); if(k) window._rlNpLikeKey=k; }catch(_){ globalThis.hatiQuiet?.('views/portal:portalLiveStart', _);}
   if(typeof window.liveNotesEnsure==='function') liveNotesEnsure();
 }
 /* THE PRESS THAT OPENED IT CLOSES IT (owner's rule, 11 Sep 2026): the More
@@ -2353,7 +2353,7 @@ function portalOpenNotes(o){
      count go with it. */
   portalNotesMarkSeen();
   portalNotesReadSend();
-  try{ if(_ptNotes&&_ptNotes.c) portalPaintAlerts(_ptNotes.c, _ptNotes.p); }catch(_){}
+  try{ if(_ptNotes&&_ptNotes.c) portalPaintAlerts(_ptNotes.c, _ptNotes.p); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalOpenNotes', _);}
   /* NO SCRIM (4 Oct 2026): our drawer leaves the contract lit and pressable
      (notes-two-rooms-verify: "the scrim does not come up"); theirs now does
      the same. Escape, the × and the door shut it. */
@@ -2368,17 +2368,17 @@ function portalNotesClose(){
   if(portalOutOn()){ const bell=document.getElementById('pt-bell'); const al=document.getElementById('pt-alerts'); if(bell&&!(al&&al.classList.contains('open'))) bell.setAttribute('aria-expanded','false'); }
   _ptNotesKey=null;
   /* Whatever the drawer was holding is dropped, as the shell's own does. */
-  try{ if(window.rlNotesPanelClosed) rlNotesPanelClosed(); }catch(_){}
+  try{ if(window.rlNotesPanelClosed) rlNotesPanelClosed(); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalNotesClose', _);}
 }
 /* After a note of theirs lands: the marks on the paper follow the channel,
    which is where their note now lives. */
 function portalNotesAfterPost(){
   const x=_ptNotes; const host=document.getElementById('pt-nego');
-  try{ if(x&&x.c&&host&&window.rlPaintNoteMarks) rlPaintNoteMarks(host, x.c, portalNotesOpts()); }catch(_){}
+  try{ if(x&&x.c&&host&&window.rlPaintNoteMarks) rlPaintNoteMarks(host, x.c, portalNotesOpts()); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalNotesAfterPost (1)', _);}
   /* THE COUNT FOLLOWS THE NOTE (beta test, 1 Dec 2026: "Notes 0" stayed after a note was sent): the panel head and the
      bell are redrawn from the messages just taken */
   portalOutHeadRefresh();
-  try{ if(x&&x.c) portalPaintAlerts(x.c,x.p); }catch(_){}
+  try{ if(x&&x.c) portalPaintAlerts(x.c,x.p); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalNotesAfterPost (2)', _);}
 }
 /* the panel head alone (Changes · Notes with their counts), swapped in place: never the panel under it, so a message
    being typed, a fold or a scroll stays as it was (A REDRAW KEEPS YOUR PLACE AND YOUR WORDS) */
@@ -2388,7 +2388,7 @@ function portalOutHeadRefresh(){
     const hd=document.querySelector('#pol-side .pol-side-hd'); if(!hd) return;
     const box=document.createElement('div'); box.innerHTML=portalOutHeadHtml(_polCtx.c);
     const fresh=box.querySelector('.pol-side-hd'); if(fresh && fresh.outerHTML!==hd.outerHTML) hd.replaceWith(fresh);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:portalOutHeadRefresh', _);}
 }
 /* ---- THE BOX AT THE FOOT OF THEIR CHANGES (owner picked "The Legora Way" for the other side's page,
    24 Oct 2026) ----
@@ -2640,7 +2640,7 @@ function portalStatusWordHtml(c){
       if(ex) return pill('var(--st-green-dot)','var(--st-green-fg)', i18t('po_pill_fully')+(ex.at?' · '+(window.portalDayWords?portalDayWords(ex.at):String(ex.at).slice(0,10)):''));
       if(portalSigningStarted()) return pill('var(--st-amber-dot)','var(--st-amber-fg)', i18t('po_pill_signing_started'));
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:portalStatusWordHtml', _);}
   const meta = (window.STATUS_META && c && STATUS_META[c.status]) || null;
   if(!meta) return '';
   return `<span class="pw-id-stat room-stat" style="color:${meta.tx}"><i style="background:${meta.dot}"></i>${esc(meta.label)}</span>`;
@@ -2654,7 +2654,7 @@ function portalMyPartyName(p){
     const ct=(p&&p.contract)||{}, id=p&&p.party&&p.party.id;
     const hit=id&&Array.isArray(ct.parties)?ct.parties.find(x=>x&&String(x.id)===String(id)&&x.side!=='ours'):null;
     return (hit&&hit.name)||ct.counterparty||'';
-  }catch(_){ return (p&&p.contract&&p.contract.counterparty)||''; }
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:portalMyPartyName', _); return (p&&p.contract&&p.contract.counterparty)||''; }
 }
 /* Does this reader's party sign? Only a party recorded as `none` does not;
    absent a party list, the counterparty signs, as ever. */
@@ -2663,7 +2663,7 @@ function portalMySigns(p){
     const ct=(p&&p.contract)||{}, id=p&&p.party&&p.party.id;
     const hit=id&&Array.isArray(ct.parties)?ct.parties.find(x=>x&&String(x.id)===String(id)):null;
     return !hit || hit.involvement!=='none';
-  }catch(_){ return true; }
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:portalMySigns', _); return true; }
 }
 /* Who the deal is with, said from outside: every outside party where there is
    more than one, else the counterparty. */
@@ -2680,7 +2680,7 @@ function portalPartyLine(){
     const more = Number(me.others || 0);
     return ' ' + esc(i18t('py_you_are', { role: me.role }))
       + (more ? ' ' + esc(i18t('py_guarantor_after')) : '');
-  }catch(_){ return ''; }
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:portalPartyLine', _); return ''; }
 }
 function wirePortalNego(c, p){
   /* ---- THE COUNTERPARTY'S PAGE IS THE WORKBENCH ----
@@ -2941,7 +2941,7 @@ function wirePortalNego(c, p){
     onComment:portalNegoComment(p),
     onDone:portalNoteDone(p),
     openNotes:(_c,pin)=>portalOpenNotes({ pin }),
-    onSendDecisions(){ portalRespond(p,'decisions'); },
+    onSendDecisions(){ Promise.resolve(portalRespond(p,'decisions')).catch(err => globalThis.hatiQuiet?.('views/portal:onSendDecisions', err)); },
     rerender(){ wirePortalNego(portalNegoContract(p), p); },
   });
   const foot=document.getElementById('pt-nego-foot');
@@ -3007,7 +3007,7 @@ function wirePortalNegoFoot(c, p){
     const i=b.getAttribute('data-pt-derive-copy');
     const box=document.querySelector(`[data-pt-derived="${i}"]`); if(!box) return;
     box.select?.();
-    try{ await navigator.clipboard.writeText(box.value); }catch(e){ try{ document.execCommand('copy'); }catch(_){} }
+    try{ await navigator.clipboard.writeText(box.value); }catch(e){ globalThis.hatiQuiet?.('views/portal:wirePortalNegoFoot (1)', e); try{ document.execCommand('copy'); }catch(_){ globalThis.hatiQuiet?.('views/portal:wirePortalNegoFoot (2)', _);} }
     toast(i18t('po_readonly_copied'),'ok');
   }));
   document.getElementById('pt-nego-decline')?.addEventListener('click',async()=>{
@@ -3018,7 +3018,7 @@ function wirePortalNegoFoot(c, p){
       placeholder:'e.g. The liability cap is below our board minimum.'}):Promise.resolve(''));
     if(reason==null) return;
     if(!String(reason).trim()){ toast(i18t('po_reason_required'),'err'); return; }
-    portalRespond(p,'decline',{ comment:String(reason).trim() });
+    Promise.resolve(portalRespond(p,'decline',{ comment:String(reason).trim() })).catch(err => globalThis.hatiQuiet?.('views/portal:wirePortalNegoFoot (3)', err));
   });
 }
 /* The negotiation room is RETIRED. Both sides of the table use the one
@@ -3146,7 +3146,7 @@ function portalBusy(){
     const modal=document.getElementById('modal-root');
     if(modal && String(modal.innerHTML||'').trim()) return true;
     return false;
-  }catch(_){ return true; }   // cannot tell ⇒ assume they are working
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:portalBusy', _); return true; }   // cannot tell ⇒ assume they are working
 }
 /* What a poll that came back should do. A pure read of the two answers, so the
    rule is one thing a test can hold rather than three scattered conditions. */
@@ -3201,15 +3201,15 @@ function portalMaskAddress(email){
 /* the links on this page that asked a code at the door (R10-7): a code proved later to sign is their proof too */
 const PT_DOOR_CODED=new Set();
 function portalTicket(token){
-  try{ return sessionStorage.getItem(PT_TICKET_KEY(token)) || ''; }catch(_){ return ''; }
+  try{ return sessionStorage.getItem(PT_TICKET_KEY(token)) || ''; }catch(_){ globalThis.hatiQuiet?.('views/portal:portalTicket', _); return ''; }
 }
 function portalTicketPut(token, t){
-  try{ if(t) sessionStorage.setItem(PT_TICKET_KEY(token), t); else sessionStorage.removeItem(PT_TICKET_KEY(token)); }catch(_){}
+  try{ if(t) sessionStorage.setItem(PT_TICKET_KEY(token), t); else sessionStorage.removeItem(PT_TICKET_KEY(token)); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalTicketPut', _);}
 }
 async function portalFetchShare(token){
   const t=portalTicket(token);
   const r=await fetch('api/shares/'+encodeURIComponent(token)+(t?('?t='+encodeURIComponent(t)):''));
-  const d=await r.json().catch(()=>null);
+  const d=await r.json().catch((err)=> { globalThis.hatiQuiet?.('views/portal:portalFetchShare', err); return null; });
   /* THE NEW LOOK FOR PEOPLE OUTSIDE (round 8): every answer says whether the company shows it */
   if(d && typeof d.outsideLook==='boolean'){ window._outsideLook=d.outsideLook; if(typeof window.outsideLookApply==='function') outsideLookApply(); }
   return { status:r.status, ok:r.ok, d };
@@ -3218,10 +3218,10 @@ async function portalFetchShare(token){
    on the page — a refresh that jumps them back to the top reads as the page
    having reset rather than caught up. */
 function portalRepaint(token, d){
-  let y=0; try{ y=window.scrollY||0; }catch(_){}
+  let y=0; try{ y=window.scrollY||0; }catch(_){ globalThis.hatiQuiet?.('views/portal:portalRepaint (1)', _);}
   renderSharePortal(d.payload, portalRenderOpts(token, d));
   _ptPollSig=portalSignature(d);
-  try{ window.scrollTo(0, y); }catch(_){}
+  try{ window.scrollTo(0, y); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalRepaint (2)', _);}
 }
 async function portalRefreshNow(reason){
   if(!_ptPollToken || _ptPollInFlight) return 'skipped';
@@ -3254,7 +3254,7 @@ async function portalRefreshNow(reason){
     if(what==='repaint'){ portalRepaint(_ptPollToken, d); return 'repaint'; }
     if(what==='notify'){ portalShowUpdatedNotice(); return 'notify'; }
     return 'same';
-  }catch(e){ return 'error'; }        // a dropped connection is not news; the next tick retries
+  }catch(e){ globalThis.hatiQuiet?.('views/portal:portalRefreshNow', e); return 'error'; }        // a dropped connection is not news; the next tick retries
   finally{ _ptPollInFlight=false; }
 }
 function portalStopPolling(){ if(_ptPollTimer){ clearTimeout(_ptPollTimer); _ptPollTimer=null; } }
@@ -3276,11 +3276,11 @@ function portalStartPolling(token, d){
       ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ _ptLastActivity=Date.now(); }, { passive:true }));
       /* Coming back to the tab is the moment somebody most wants the truth, and
          it costs one request rather than a faster timer for everybody. */
-      document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ _ptLastActivity=Date.now(); portalRefreshNow('visible'); } });
+      document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ _ptLastActivity=Date.now(); Promise.resolve(portalRefreshNow('visible')).catch(err => globalThis.hatiQuiet?.('views/portal:portalStartPolling (1)', err)); } });
       _ptActivityWired=true;
     }
     portalScheduleNextPoll();
-  }catch(_){ /* a page that cannot keep a timer still renders */ }
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:portalStartPolling (2)', _); /* a page that cannot keep a timer still renders */ }
 }
 
 async function portalEntry(encoded){
@@ -3302,7 +3302,7 @@ async function portalEntry(encoded){
       if(d.dormant && !d.payload){ renderSharePortal(null,{ dormant:d.dormant, token }); portalStartPolling(token, d); return; }
       renderSharePortal(d.payload, portalRenderOpts(token, d));
       portalStartPolling(token, d);
-    }catch(e){ renderSharePortal(null); }
+    }catch(e){ globalThis.hatiQuiet?.('views/portal:portalEntry', e); renderSharePortal(null); }
     return;
   }
   renderSharePortal(b64d(encoded));    // static-mode share (payload in the URL)
@@ -3602,7 +3602,7 @@ function portalAlerts(c, p){
         const t = negoMergedThread(c, ch, msgs);
         return negoThreadUnread(t, 'counterparty',
           window.negoThreadSeenAt ? negoThreadSeenAt(PORTAL_OPTS.token || '', ch.id) : 0);
-      } catch (_) { return false; }
+      } catch (_) { globalThis.hatiQuiet?.('views/portal:portalAlerts', _); return false; }
     });
     if (replied.length) push('reply', 'gray', i18tn('pa_reply', replied.length, { n:replied.length }),
       () => portalGoToChange(replied[0].id));
@@ -3650,7 +3650,7 @@ function portalGoToChange(id){
   const card = document.querySelector(`[data-nego-card="${(window.CSS && CSS.escape) ? CSS.escape(String(id)) : String(id)}"]`);
   if (!card) return;
   card.scrollIntoView({ block:'center', behavior:'smooth' });
-  try { card.focus({ preventScroll:true }); } catch (_) {}
+  try { card.focus({ preventScroll:true }); } catch (_) { globalThis.hatiQuiet?.('views/portal:portalGoToChange', _);}
 }
 /* The page's ONE postbox, pressed by proxy — never a second transport. Same
    discipline as the card's own Send. */
@@ -3714,7 +3714,7 @@ let PT_ALERT_ROWS = [];
 function portalSeatNoticesHtml(c){
   if (!window.rlSeatAlertsHtml) return '';
   try { return rlSeatAlertsHtml(c, { side:'counterparty', readonly:portalReadOnly() }) || ''; }
-  catch (_) { return ''; }
+  catch (_) { globalThis.hatiQuiet?.('views/portal:portalSeatNoticesHtml', _); return ''; }
 }
 function portalAlertsBodyHtml(rows, notices){
   const n = String(notices || '');
@@ -3774,14 +3774,14 @@ function portalOutAlertsHtml(rows, notices, c){
 }
 function portalShortDay(iso){
   const t=Date.parse(iso); if(!isFinite(t)) return '';
-  try{ return new Date(t).toLocaleDateString(langLocale(),{ day:'numeric', month:'short' }); }catch(_){ return String(iso).slice(0,10); }
+  try{ return new Date(t).toLocaleDateString(langLocale(),{ day:'numeric', month:'short' }); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalShortDay', _); return String(iso).slice(0,10); }
 }
 /* a change's struck and new words, a word or two either side: "within 30 days" -> "within 45 days" (the change's own
    marks; nothing is read that the card does not already show) */
 function portalWasNow(ch){
   if(!ch) return null;
   let ops=Array.isArray(ch.ops)&&ch.ops.length?ch.ops:null;
-  if(!ops&&window.redlineOps&&(ch.oldText!=null||ch.newText!=null)){ try{ ops=redlineOps(String(ch.oldText||''),String(ch.newText||'')); }catch(_){ ops=null; } }
+  if(!ops&&window.redlineOps&&(ch.oldText!=null||ch.newText!=null)){ try{ ops=redlineOps(String(ch.oldText||''),String(ch.newText||'')); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalWasNow', _); ops=null; } }
   if(!ops) return null;
   const L=ops.filter(o=>o&&o.text); const first=L.findIndex(o=>o.op!=='keep'); if(first<0) return null;
   let last=first; for(let i=L.length-1;i>=0;i--){ if(L[i].op!=='keep'){ last=i; break; } }
@@ -3815,7 +3815,7 @@ function portalAlertsOpen(on){
      which on the counterparty's page would take the whole panel down. */
   if(on && !PT_ALERTS_TRAP && typeof window.trapFocus==='function')
     PT_ALERTS_TRAP=window.trapFocus(panel);
-  else if(!on && PT_ALERTS_TRAP){ try{ PT_ALERTS_TRAP(); }catch(_){} PT_ALERTS_TRAP=null; }
+  else if(!on && PT_ALERTS_TRAP){ try{ PT_ALERTS_TRAP(); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalAlertsOpen', _);} PT_ALERTS_TRAP=null; }
 }
 const portalAlertsClose = () => portalAlertsOpen(false);
 /* Repainted rather than re-rendered, so the count and the rows follow the page
@@ -3823,7 +3823,7 @@ const portalAlertsClose = () => portalAlertsOpen(false);
 function portalPaintAlerts(c, p){
   const bell=document.getElementById('pt-bell');
   if(!bell) return;
-  let rows=[]; try{ rows=portalAlerts(c,p)||[]; }catch(_){ rows=[]; }
+  let rows=[]; try{ rows=portalAlerts(c,p)||[]; }catch(_){ globalThis.hatiQuiet?.('views/portal:portalPaintAlerts', _); rows=[]; }
   PT_ALERT_ROWS=rows;
   const notices=portalSeatNoticesHtml(c);
   const dot=document.getElementById('pt-bell-dot');
@@ -4147,7 +4147,7 @@ function portalDayWords(iso){
   const t=Date.parse(iso);
   if(!isFinite(t)) return String(iso==null?'':iso).slice(0,10);
   try{ return new Date(t).toLocaleDateString(langLocale(),{ day:'numeric', month:'short', year:'numeric' }); }
-  catch(_){ return String(iso).slice(0,10); }
+  catch(_){ globalThis.hatiQuiet?.('views/portal:portalDayWords', _); return String(iso).slice(0,10); }
 }
 function portalTabsHtml(){
   const tab=(k,id,label,tip)=>`<button type="button" id="${id}" class="pw-tab" role="tab" data-pt-tab="${k}"
@@ -4176,7 +4176,7 @@ function portalNotesDoorHtml(){
    never travels. */
 const PT_NOTES_SEEN = 'hati.ptNotesSeen.';
 function portalNotesSeenAt(){
-  try{ return (PORTAL_OPTS.token && localStorage.getItem(PT_NOTES_SEEN+PORTAL_OPTS.token)) || ''; }catch(_){ return ''; }
+  try{ return (PORTAL_OPTS.token && localStorage.getItem(PT_NOTES_SEEN+PORTAL_OPTS.token)) || ''; }catch(_){ globalThis.hatiQuiet?.('views/portal:portalNotesSeenAt', _); return ''; }
 }
 function portalNotesUnread(){
   if(!PORTAL_OPTS.token) return [];
@@ -4187,7 +4187,7 @@ function portalNotesUnread(){
 function portalNotesMarkSeen(){
   const at=(Array.isArray(PORTAL_OPTS.messages)?PORTAL_OPTS.messages:[]).map(m=>String((m&&m.at)||'')).sort().pop();
   if(!at||!PORTAL_OPTS.token) return;
-  try{ if(at>portalNotesSeenAt()) localStorage.setItem(PT_NOTES_SEEN+PORTAL_OPTS.token, at); }catch(_){}
+  try{ if(at>portalNotesSeenAt()) localStorage.setItem(PT_NOTES_SEEN+PORTAL_OPTS.token, at); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalNotesMarkSeen', _);}
 }
 /* Focus, beside the text size (it was a row in More). Pressed through the
    delegated listener in wirePortalMore. */
@@ -4211,12 +4211,12 @@ function portalNewsSig(p){
 function portalPlaceRead(){
   const t=PORTAL_OPTS&&PORTAL_OPTS.token; if(!t) return null;
   try{ const v=JSON.parse(localStorage.getItem(PT_PLACE_KEY(t))||'null'); return v&&v.v===1?v:null; }
-  catch(_){ return null; }
+  catch(_){ globalThis.hatiQuiet?.('views/portal:portalPlaceRead', _); return null; }
 }
 function portalPlaceSave(){
   const t=PORTAL_OPTS&&PORTAL_OPTS.token; if(!t) return;
   try{ localStorage.setItem(PT_PLACE_KEY(t), JSON.stringify({ v:1, tab:_ptTab,
-    sig:portalNewsSig(PORTAL_OPTS.payload), at:Date.now() })); }catch(_){}
+    sig:portalNewsSig(PORTAL_OPTS.payload), at:Date.now() })); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalPlaceSave', _);}
 }
 function portalLandingTab(p){
   const st=portalPlaceRead();
@@ -4226,7 +4226,7 @@ function portalLandingTab(p){
      read still opens on Where we are. */
   /* ON A PHONE they still land on Where we are: their Redlines at a phone's width draws the changes but not the paper
      (an open item for the owner, 1 Dec 2026), so the contract-first landing waits for that layout */
-  let phone=false; try{ phone=!!(window.matchMedia && window.matchMedia('screen and (max-width:767px)').matches); }catch(_){ phone=false; }
+  let phone=false; try{ phone=!!(window.matchMedia && window.matchMedia('screen and (max-width:767px)').matches); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalLandingTab', _); phone=false; }
   const land=portalReadOnly()||phone?'where':(p&&p.purpose==='sign')?'signing':'redlines';
   if(!st) return land;
   if(st.sig!==portalNewsSig(p)) return land;
@@ -4272,7 +4272,7 @@ function wirePortalTabs(c, p){
       if(!r||!r.go) return;
       portalSetTab('redlines');
       /* The workbench has to be on screen before its door can scroll to it. */
-      setTimeout(()=>{ try{ r.go(); }catch(_){} }, 0);
+      setTimeout(()=>{ try{ r.go(); }catch(_){ globalThis.hatiQuiet?.('views/portal:wirePortalTabs', _);} }, 0);
       return;
     }
     if(t.closest('[data-pt-where-history]') || t.closest('#pt-sign-pane #pt-nego-open')){ portalSetTab('history'); return; }
@@ -4579,13 +4579,13 @@ function portalSignPaneHtml(c, p){
 function portalPaintSignPane(){
   const pane=document.getElementById('pt-sign-pane');
   if(!pane||pane.hidden||!_ptCtx) return;
-  try{ pane.innerHTML=portalSignPaneHtml(_ptCtx.c, _ptCtx.p); }catch(_){ pane.innerHTML=''; }
+  try{ pane.innerHTML=portalSignPaneHtml(_ptCtx.c, _ptCtx.p); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalPaintSignPane', _); pane.innerHTML=''; }
 }
 function portalPaintWhere(){
   const pane=document.getElementById('pt-where-pane');
   if(!pane||pane.hidden||!_ptCtx) return;
   let html='';
-  try{ html=portalWhereHtml(_ptCtx.c, _ptCtx.p); }catch(_){ html=''; }
+  try{ html=portalWhereHtml(_ptCtx.c, _ptCtx.p); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalPaintWhere', _); html=''; }
   pane.innerHTML=html;
 }
 /* ---- THE HISTORY TAB IS THE HISTORY LINK'S OWN SCREEN ----
@@ -4697,8 +4697,8 @@ function portalOutHistoryHtml(c, p){
   /* the day as ours says it (P-44 review, as drawn: "Today, Sat 21 Nov") */
   const day = at => { try { const d = new Date(at); if (isNaN(d)) return '';
     const said = new Intl.DateTimeFormat(window.langLocale ? langLocale() : undefined, { weekday: 'short', day: 'numeric', month: 'short' }).formatToParts(d).filter(x => x.type !== 'literal').map(x => x.value).join(' ');
-    return d.toDateString() === new Date().toDateString() ? i18t('ct_hist_day_today', { d: said }) : said; } catch (_){ return ''; } };
-  const hm = at => { try { const d = new Date(at); return isNaN(d) ? '' : d.toLocaleTimeString(window.langLocale ? langLocale() : undefined, { hour: '2-digit', minute: '2-digit' }); } catch (_){ return ''; } };
+    return d.toDateString() === new Date().toDateString() ? i18t('ct_hist_day_today', { d: said }) : said; } catch (_){ globalThis.hatiQuiet?.('views/portal:day', _); return ''; } };
+  const hm = at => { try { const d = new Date(at); return isNaN(d) ? '' : d.toLocaleTimeString(window.langLocale ? langLocale() : undefined, { hour: '2-digit', minute: '2-digit' }); } catch (_){ globalThis.hatiQuiet?.('views/portal:hm', _); return ''; } };
   const words = (ch, o) => (ch && typeof window.histWordingHtml === 'function') ? histWordingHtml(ch, o) : '';
   /* their room's notes on one change: the messages this link was given (the server's wall), on the change's own topic */
   const msgs = Array.isArray(PORTAL_OPTS.messages) ? PORTAL_OPTS.messages : [];
@@ -5120,7 +5120,7 @@ function portalOutAsks(c){
 function portalOutDecided(ch){ return !!(ch && (ch.heldByMe || PORTAL_NEGO_DECISIONS[ch.id])); }
 function portalOutClause(ch){
   let l = String((ch && ch.clauseLabel) || '');
-  try { if (l && window.clauseNameShown) l = clauseNameShown(l) || l; } catch (_) {}
+  try { if (l && window.clauseNameShown) l = clauseNameShown(l) || l; } catch (_) { globalThis.hatiQuiet?.('views/portal:portalOutClause', _);}
   return l.replace(/^(\d+(?:\.\d+)*)\.?\s+/, '§ $1 ');
 }
 function portalOutBarHtml(c, p, opts){
@@ -5229,7 +5229,7 @@ function portalOutSideHtml(c, p){
     <span class="pol-o-v">${esc(last ? i18t('pol_agreed_on', { when: portalDayWords(last) }) : i18t('pol_agreed'))}</span></li>` : '';
   /* WHAT WE TURNED DOWN, WITH OUR REASON (16 Nov 2026, #762): the reply travels to them by rule (the clause panel drew
      it, hidden in this look) — said here, on the clause, in our words */
-  let NC = c; try { NC = (p && typeof portalNegoContract === 'function') ? (portalNegoContract(p) || c) : c; } catch (_){ NC = c; }
+  let NC = c; try { NC = (p && typeof portalNegoContract === 'function') ? (portalNegoContract(p) || c) : c; } catch (_){ globalThis.hatiQuiet?.('views/portal:portalOutSideHtml', _); NC = c; }
   const refused = ((NC && NC.changes) || c.changes || []).filter(x => x && x.authorSide === 'counterparty' && x.status === 'rejected' && !x.withdrawn && String(x.reply || '').trim())
     .map(ch => `<li><span class="pol-o-k">${esc(portalOutClause(ch) || i18t('ds_a_clause'))}</span><span class="pol-o-v">\u201c${esc(String(ch.reply).trim())}\u201d</span></li>`).join('');
   return `<div class="pol-side-in">${portalOutHeadHtml(c)}
@@ -5329,7 +5329,7 @@ function portalOutPropose(sec){
   if (!sec){ if (b) b.hidden = true; return; }
   const id = sec.getAttribute('data-clause'); if (!id || id === 'front') return;
   if (!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'pol-propose ui-link'; b.setAttribute('contenteditable', 'false'); zoom.appendChild(b); }
-  let name = ''; try { const h = sec.querySelector('h1, h2, h3, h4, .nego-head, .clause-head'); name = h ? h.textContent.replace(/\s+/g, ' ').trim() : ''; } catch (_){}
+  let name = ''; try { const h = sec.querySelector('h1, h2, h3, h4, .nego-head, .clause-head'); name = h ? h.textContent.replace(/\s+/g, ' ').trim() : ''; } catch (_){ globalThis.hatiQuiet?.('views/portal:portalOutPropose', _);}
   b.textContent = i18t(name ? 'pol_propose_on' : 'pol_propose', { clause: name });
   b.setAttribute('data-pol-propose', id);
   const zr = zoom.getBoundingClientRect(), sr = sec.getBoundingClientRect();
@@ -5366,7 +5366,7 @@ function portalOutPaintSide(c, p){
     if (!side.querySelector('#pol-notes-body')) side.innerHTML = `<div class="pol-side-in">${portalOutHeadHtml(c)}<div class="pol-side-body pol-notes-in" id="pol-notes-body"></div></div>`;
     else { const hd = side.querySelector('.pol-side-hd'); if (hd) hd.outerHTML = portalOutHeadHtml(c); }
     const host = side.querySelector('#pol-notes-body');
-    if (host && window.rlChatPanelPaint && !host.contains(document.activeElement)){ try { rlChatPanelPaint(host, c, portalNotesOpts()); } catch (_){} }
+    if (host && window.rlChatPanelPaint && !host.contains(document.activeElement)){ try { rlChatPanelPaint(host, c, portalNotesOpts()); } catch (_){ globalThis.hatiQuiet?.('views/portal:portalOutPaintSide', _);} }
     if (pg) pg.setAttribute('data-pol-shows', 'notes'); return;
   }
   if (!(portalOutFace() === 'send' && side.querySelector('#pol-send-msg') === document.activeElement))
@@ -5421,18 +5421,18 @@ if (typeof document !== 'undefined' && !document._polWired){
     const wdc = t.closest('[data-pol-wd-chip]');
     if (wdc){ ev.preventDefault(); const k = wdc.getAttribute('data-pol-wd-chip'); _polWdChip = _polWdChip === k && k !== 'all' ? 'all' : k; portalPaintWhere(); return; }
     const wda = t.closest('[data-pol-wd-ans]');
-    if (wda && !wda.disabled){ ev.preventDefault(); portalDutyAnswer(wda.getAttribute('data-pol-wd-ans'), wda.getAttribute('data-v') || 'yes'); return; }
+    if (wda && !wda.disabled){ ev.preventDefault(); Promise.resolve(portalDutyAnswer(wda.getAttribute('data-pol-wd-ans'), wda.getAttribute('data-v') || 'yes')).catch(err => globalThis.hatiQuiet?.('views/portal:load (1)', err)); return; }
     const nt = t.closest('.pol-note');
     if (nt && !t.closest('button, a')){ const id = nt.getAttribute('data-pol-note');
       const css = v => (window.CSS && CSS.escape) ? CSS.escape(v) : v;
       const card = id && document.querySelector(`#pt-nego #rl-side [data-nego-card="${css(id)}"]`);
       if (card){ if (portalOutFace() !== 'red'){ _polFace = 'red'; if (_polCtx) portalOutPaint(_polCtx.c, _polCtx.p); }
-        card.click(); try { card.scrollIntoView({ block: 'nearest' }); } catch (_){} }
+        card.click(); try { card.scrollIntoView({ block: 'nearest' }); } catch (_){ globalThis.hatiQuiet?.('views/portal:load (2)', _);} }
       return; }
     if (t.closest('#pol-ask')){ ev.preventDefault();
       /* the question goes to {org}: their shared room, whatever room was last chosen; Alerts make way (portalPanelTab) */
       try { const x = _polCtx && _polCtx.c; const ext = x && window.negoNoteRoomList ? negoNoteRoomList(x, portalNotesOpts(), 'counterparty').find(r => r.external) : null;
-        if (ext && window.rlNpSetRoom) rlNpSetRoom(ext.key); } catch (_){}
+        if (ext && window.rlNpSetRoom) rlNpSetRoom(ext.key); } catch (_){ globalThis.hatiQuiet?.('views/portal:load (3)', _);}
       if (typeof portalPanelTab === 'function') portalPanelTab('notes'); else portalOpenNotes({});
       return; }
     /* SAVE BEFORE YOU MOVE ON: a clause still being typed in holds Send back's panel too (the send itself is held in
@@ -5445,12 +5445,12 @@ if (typeof document !== 'undefined' && !document._polWired){
       else if (typeof toast === 'function') toast(t.closest('#pol-send').getAttribute('title') || '', 'warn');
       return; }
     if (t.closest('#pol-send')){ ev.preventDefault(); _polFace = 'send'; if (_polCtx) portalOutPaint(_polCtx.c, _polCtx.p);
-      setTimeout(() => { const m = document.getElementById('pol-send-msg'); if (m) try { m.focus({ preventScroll: true }); } catch (_){} }, 0); return; }
+      setTimeout(() => { const m = document.getElementById('pol-send-msg'); if (m) try { m.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/portal:load (4)', _);} }, 0); return; }
     if (t.closest('#pol-send-go')){ ev.preventDefault(); const b = t.closest('#pol-send-go'); if (b.disabled || !_polCtx) return;
       const msg = String((document.getElementById('pol-send-msg') || {}).value || '').trim();
       b.disabled = true;
       Promise.resolve(portalRespond(_polCtx.p, 'decisions', { checked: true, comment: msg })).finally(() => {
-        _polFace = 'where'; if (_polCtx && portalOutOn()) portalOutPaint(_polCtx.c, _polCtx.p); });
+        _polFace = 'where'; if (_polCtx && portalOutOn()) portalOutPaint(_polCtx.c, _polCtx.p); }).catch(err => globalThis.hatiQuiet?.('views/portal:load (5)', err));
       return; }
     if (t.closest('#pol-later')){ ev.preventDefault(); portalSaveHeld();
       const org = (PORTAL_OPTS && PORTAL_OPTS.payload && PORTAL_OPTS.payload.org) || i18t('pt_the_sender');
@@ -5639,8 +5639,8 @@ function portalCodeScreen(token, d){
      again. One mark per link per sitting: the first arrival sends, every
      later one waits for the press. */
   const sentKey='hati.ptCodeSent.'+token;
-  const sentAlready=()=>{ try{ return !!sessionStorage.getItem(sentKey); }catch(_){ return false; } };
-  const markSent=()=>{ try{ sessionStorage.setItem(sentKey,'1'); }catch(_){} };
+  const sentAlready=()=>{ try{ return !!sessionStorage.getItem(sentKey); }catch(_){ globalThis.hatiQuiet?.('views/portal:sentAlready', _); return false; } };
+  const markSent=()=>{ try{ sessionStorage.setItem(sentKey,'1'); }catch(_){ globalThis.hatiQuiet?.('views/portal:markSent', _);} };
   const send=async()=>{
     say(i18t('po_code_sending'), true);
     try{
@@ -5649,7 +5649,7 @@ function portalCodeScreen(token, d){
          proves their inbox with is the same code the signature asks for. */
       const r=await fetch('api/shares/'+encodeURIComponent(token)+'/otp',{ method:'POST',
         headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ for:'open' }) });
-      const j=await r.json().catch(()=>null);
+      const j=await r.json().catch((err)=> { globalThis.hatiQuiet?.('views/portal:send (1)', err); return null; });
       /* the server's sentence in the reader's language (Deep Check R10-8): this screen reads the route itself, not api() */
       if(!r.ok) return say((j&&j.error&&window.srvMsg?srvMsg(j.error):j&&j.error)||i18t('po_code_send_failed'));
       markSent();
@@ -5664,7 +5664,7 @@ function portalCodeScreen(token, d){
         :((j&&j.emailError)||i18t('po_code_send_failed')),
         !!(j&&(j.emailSent||queued)));
       if(box) box.focus();
-    }catch(_){ say(i18t('po_code_send_failed')); }
+    }catch(_){ globalThis.hatiQuiet?.('views/portal:send (2)', _); say(i18t('po_code_send_failed')); }
   };
   const go=async()=>{
     const code=String((box&&box.value)||'').replace(/\D/g,'');
@@ -5673,21 +5673,21 @@ function portalCodeScreen(token, d){
     try{
       const r=await fetch('api/shares/'+encodeURIComponent(token)+'/verify-otp',{ method:'POST',
         headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ code }) });
-      const j=await r.json().catch(()=>null);
+      const j=await r.json().catch((err)=> { globalThis.hatiQuiet?.('views/portal:go (1)', err); return null; });
       if(!r.ok||!j||!j.verify) return say((j&&j.error&&window.srvMsg?srvMsg(j.error):j&&j.error)||i18t('po_code_wrong'));
       portalTicketPut(token, j.verify);
       say(i18t('po_code_ok'), true);
       await portalEntry('t:'+token);
-    }catch(_){ say(i18t('po_code_wrong')); }
+    }catch(_){ globalThis.hatiQuiet?.('views/portal:go (2)', _); say(i18t('po_code_wrong')); }
   };
   document.getElementById('pt-code-go')?.addEventListener('click', go);
   document.getElementById('pt-code-send')?.addEventListener('click', send);
-  box?.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } });
+  box?.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); Promise.resolve(go()).catch(err => globalThis.hatiQuiet?.('views/portal:portalCodeScreen (1)', err)); } });
   /* The first code is sent without being asked for, because a reader who has
      just opened a link they were emailed has already asked for it by opening
      it. A refresh does not ask again — it says the code is already out and
      waits for the press. */
-  if(sentAlready()) say(noMail?i18t('po_code_outbox_ask',{who:asker}):i18t('po_code_already'), true); else send();
+  if(sentAlready()) say(noMail?i18t('po_code_outbox_ask',{who:asker}):i18t('po_code_already'), true); else Promise.resolve(send()).catch(err => globalThis.hatiQuiet?.('views/portal:portalCodeScreen (2)', err));
 }
 
 function renderSharePortal(p, opts={}){
@@ -5727,7 +5727,7 @@ function renderSharePortal(p, opts={}){
   try{
     if(p && p.kind==='hati-share' && p.contract
       && portalNegoPhase(p).phase==='negotiate') return renderShareWorkbench(p, opts);
-  }catch(_){ /* fall through to the page below rather than showing nothing */ }
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:renderSharePortal (1)', _); /* fall through to the page below rather than showing nothing */ }
   PORTAL_MODE=true; PORTAL_OPTS=opts; PORTAL_OPTS.payload=p;
   /* Whatever this reader had answered and not sent, put back — see
      portalLoadHeld. Before the room is built, because the room is built FROM
@@ -6059,7 +6059,7 @@ function renderSharePortal(p, opts={}){
       portalPaintSignMarks(c);
       signCopyWatch(sh,c,()=>{ if(window.signCopyFit) signCopyFit(sh); });
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:renderSharePortal (2)', _);}
   if(portalReadOnly()){
     for(const b of portalActionButtons()){ b.disabled=true; b.style.opacity='.4'; b.style.cursor='default'; }
     const rl=document.getElementById('pt-redline-text'); if(rl) rl.readOnly=true;
@@ -6089,7 +6089,7 @@ function renderSharePortal(p, opts={}){
     document.getElementById('pt-doc').classList.toggle('hidden',on);
     if(opts.fresh){ PORTAL_CLAUSE_EDITS={}; PORTAL_CLAUSE_NOTES={}; }
     if(on) wirePortalClauseEditor(c, p);
-    try{ document.getElementById('pt-main')?.scrollIntoView({behavior:'smooth',block:'start'}); }catch(_){}
+    try{ document.getElementById('pt-main')?.scrollIntoView({behavior:'smooth',block:'start'}); }catch(_){ globalThis.hatiQuiet?.('views/portal:showRedline', _);}
   };
   /* The escape hatch. Clause-at-a-time is right for the ordinary case — change
      the payment term, change the delivery window — but a counterparty who
@@ -6144,7 +6144,7 @@ function renderSharePortal(p, opts={}){
   try{
     const me=(Array.isArray(opts.signingOrder)?opts.signingOrder:[]).flatMap(st=>st.rows||[]).find(r=>r&&r.you);
     if(me&&me.title) setIf('pt-title',me.title);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:renderSharePortal (3)', _);}
   /* ---- AND THE NAME THIS BROWSER ALREADY GAVE ----
      Under the share's own name, never over it: the sender addressed this to
      somebody, and that is who it is for. Below that, a reader who has typed
@@ -6529,7 +6529,7 @@ function portalOfferResponseCode(p, response, label){
       </div>`;
     document.getElementById('pt-copy').addEventListener('click',async()=>{
       const ta=document.getElementById('pt-code'); ta.select();
-      try{ await navigator.clipboard.writeText(ta.value); }catch(e){ document.execCommand('copy'); }
+      try{ await navigator.clipboard.writeText(ta.value); }catch(e){ globalThis.hatiQuiet?.('views/portal:portalOfferResponseCode (1)', e); document.execCommand('copy'); }
       toast(i18t('po_response_code_copied'),'ok');
     });
     return code;
@@ -6554,14 +6554,14 @@ function portalOfferResponseCode(p, response, label){
   /* AND IT MOVES OUT OF THE WAY, like every other pop-up window here — one
      helper, one set of rules. See dragDialog in js/core.js. */
   const undrag = window.dragDialog ? window.dragDialog(ov.querySelector('[role="dialog"]')) : null;
-  const close=()=>{ if(undrag){ try{ undrag(); }catch(e){} }
+  const close=()=>{ if(undrag){ try{ undrag(); }catch(e){ globalThis.hatiQuiet?.('views/portal:close (2)', e);} }
     ov.remove(); document.removeEventListener('keydown',onKey); };
   function onKey(e){ if(e.key==='Escape') close(); }
   document.addEventListener('keydown',onKey);
   ov.querySelector('#pt-code-done').addEventListener('click',close);
   ov.querySelector('#pt-copy').addEventListener('click',async()=>{
     const ta=ov.querySelector('#pt-code'); ta.select();
-    try{ await navigator.clipboard.writeText(ta.value); }catch(e){ try{ document.execCommand('copy'); }catch(_){} }
+    try{ await navigator.clipboard.writeText(ta.value); }catch(e){ globalThis.hatiQuiet?.('views/portal:portalOfferResponseCode (2)', e); try{ document.execCommand('copy'); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalOfferResponseCode (3)', _);} }
     toast(i18t('po_response_code_copied'),'ok');
   });
   /* Deliberately no backdrop-click close — see the note above. */
@@ -6702,10 +6702,10 @@ function wirePortalTemplateForm(p){
       const flashPanel=()=>{
         const input=box.querySelector(`[data-ptf="${idx}"]`)||box.querySelector(`[data-ptf-file="${idx}"]`);
         if(!input) return;
-        try{ input.scrollIntoView({block:'center',behavior:'smooth'}); }catch(_){}
+        try{ input.scrollIntoView({block:'center',behavior:'smooth'}); }catch(_){ globalThis.hatiQuiet?.('views/portal:flashPanel (1)', _);}
         input.style.outline='2px solid var(--accent-solid)'; input.style.outlineOffset='1px';
         setTimeout(()=>{ input.style.outline=''; input.style.outlineOffset=''; },1600);
-        try{ input.focus(); }catch(_){}
+        try{ input.focus(); }catch(_){ globalThis.hatiQuiet?.('views/portal:flashPanel (2)', _);}
       };
       if(f.fieldType==='signature_name_title'||f.fieldType==='stamp_image'){
         toast(i18t('po_sigs_on_press_sign'));
@@ -6747,13 +6747,13 @@ function wirePortalTemplateForm(p){
           if(problem){ const err=pop.querySelector('[data-ptf-pop-err]'); err.textContent=problem; err.style.display='block'; return; }
         }
         closePop();
-        commit(idx, val);
+        Promise.resolve(commit(idx, val)).catch(err => globalThis.hatiQuiet?.('views/portal:commitPop', err));
         const panel=box.querySelector(`[data-ptf="${idx}"]`);
         if(panel) panel.value=s2;
       };
       input?.addEventListener('change',commitPop);
       input?.addEventListener('keydown',ev=>{ if(ev.key==='Enter') commitPop(); if(ev.key==='Escape') closePop(); });
-      try{ input?.focus(); }catch(_){}
+      try{ input?.focus(); }catch(_){ globalThis.hatiQuiet?.('views/portal:wirePortalTemplateForm', _);}
     });
   }
 }
@@ -6836,7 +6836,7 @@ async function portalStartOtp(p, info){
   document.getElementById('pt-otp-go').addEventListener('click',()=>portalVerifyAndSign(p, info));
   /* THEIR MARK, FAINT, IN THEIR BOX while the code is entered (O-1, picture
      6): they see where it goes before they confirm. */
-  try{ portalPaintSignMarks(p.contract, { name:info.name, title:info.title, image:info.sig&&info.sig.image }); }catch(_){}
+  try{ portalPaintSignMarks(p.contract, { name:info.name, title:info.title, image:info.sig&&info.sig.image }); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalStartOtp (1)', _);}
   /* L1: a 30-second cooldown on Resend, with a live countdown, so rapid taps do
      not fire repeated sends (each of which silently resets the code and the
      input) and the signer gets an acknowledgement rather than nothing. */
@@ -6852,7 +6852,7 @@ async function portalStartOtp(p, info){
   resendBtn.addEventListener('click',()=>{
     if(Date.now()-_ptLastOtpSend < RESEND_COOLDOWN) return;
     if(_cd){ clearInterval(_cd); _cd=null; }
-    portalStartOtp(p, info);
+    Promise.resolve(portalStartOtp(p, info)).catch(err => globalThis.hatiQuiet?.('views/portal:portalStartOtp (2)', err));
   });
   document.getElementById('pt-otp').focus();
 }
@@ -7075,12 +7075,12 @@ function exportSignPagesHtml(c, execBlock){
       frame:sheet.getAttribute('data-pg-frame')||'' });
     if(!info) return '';
     return pagesPrintPages(sheet);
-  }catch(_){ return ''; }
+  }catch(_){ globalThis.hatiQuiet?.('views/portal:exportSignPagesHtml', _); return ''; }
   finally{ host.remove(); }
 }
 function exportPDF(c, opts){
   /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): asked before the door opens (readGateAsk) */
-  if (!(opts && (opts._rgOk || opts.record)) && typeof readGateOn === 'function' && readGateOn(c)){ readGateAsk(c).then(ok => { if (ok) exportPDF(c, Object.assign({}, opts || {}, { _rgOk: true })); }); return; }
+  if (!(opts && (opts._rgOk || opts.record)) && typeof readGateOn === 'function' && readGateOn(c)){ readGateAsk(c).then(ok => { if (ok) exportPDF(c, Object.assign({}, opts || {}, { _rgOk: true })); }).catch(err => globalThis.hatiQuiet?.('views/portal:exportPDF', err)); return; }
   const record = !!(opts && opts.record);
   let bodyHtml;
   if(isUpload(c) && !printIsHatiExecuted(c)){
@@ -7257,7 +7257,7 @@ async function refreshStats(){
      the figures landed — so archiving or deleting a contract left the door one
      step behind the page until the next navigation (measured). */
   try{ state.serverStats=await api('stats'); if(state.view==='dashboard') renderDashboard();
-    if(window.updateSidebarCounts) updateSidebarCounts(); }catch(e){}
+    if(window.updateSidebarCounts) updateSidebarCounts(); }catch(e){ globalThis.hatiQuiet?.('views/portal:refreshStats', e);}
 }
 
 /* ═══ AN EXPIRED OR WITHDRAWN LINK, THE NEW LOOK (round 8, as drawn; the company's "new look for people outside") ═══
@@ -7266,7 +7266,7 @@ async function refreshStats(){
    here. The drawing's response-code box is not built: HaTi has no step that takes a code on an expired link. */
 function portalGoneNlHtml(opts){
   const w = opts.goneWho || {}, org = w.org || i18t('pnl_the_sender'), sender = w.sender || org, exp = opts.gone === 'expired';
-  const day = w.expiredAt ? (()=>{ try{ return new Date(w.expiredAt).toLocaleDateString(typeof langLocale==='function'?langLocale():'en-GB',{ day:'numeric', month:'long' }); }catch(_){ return ''; } })() : '';
+  const day = w.expiredAt ? (()=>{ try{ return new Date(w.expiredAt).toLocaleDateString(typeof langLocale==='function'?langLocale():'en-GB',{ day:'numeric', month:'long' }); }catch(_){ globalThis.hatiQuiet?.('views/portal:portalGoneNlHtml', _); return ''; } })() : '';
   const head = exp ? (day ? i18t('pnl_exp_said', { org, day }) : i18t('pnl_exp_said_nodate', { org })) : i18t('pnl_rev_said', { org });
   const tok = PORTAL_OPTS && PORTAL_OPTS.token || opts.token || (location.hash.match(/^#share=t:([^&]+)/) || [])[1] || '';
   const asked = !!w.linkAsked;
@@ -7282,7 +7282,7 @@ function portalGoneNlWire(opts){
   const b = document.getElementById('pnl-ask');
   if (b) b.addEventListener('click', async () => { b.disabled = true;
     try{ const r = await fetch('api/shares/' + encodeURIComponent(b.getAttribute('data-tok')) + '/ask-new', { method:'POST', headers:{ 'content-type':'application/json' }, body:'{}' });
-      if (!r.ok) throw new Error(((await r.json().catch(()=>({}))).error) || 'refused');
+      if (!r.ok) throw new Error(((await r.json().catch((err)=> { globalThis.hatiQuiet?.('views/portal:portalGoneNlWire', err); return ({}); })).error) || 'refused');
       const w = opts.goneWho || {}, said = document.getElementById('pnl-ask-said'); if (said) said.textContent = i18t('pnl_asked', { who: w.sender || w.org || i18t('pnl_the_sender') }); b.remove();
       if (typeof toast === 'function') toast(i18t('pnl_asked_toast'), 'ok'); }
     catch(e){ b.disabled = false; if (typeof toast === 'function') toast((e && e.message) || String(e), 'err'); } });

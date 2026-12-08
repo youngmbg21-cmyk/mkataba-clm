@@ -249,7 +249,7 @@ function mWireSentenceTap(){
 
     const sel = window.getSelection && window.getSelection();
     if(!sel) return;
-    try{ sel.removeAllRanges(); sel.addRange(range); }catch(_){ return; }
+    try{ sel.removeAllRanges(); sel.addRange(range); }catch(_){ globalThis.hatiQuiet?.('mobile-copilot:mWireSentenceTap (1)', _); return; }
 
     /* Hand it to the page's own handler, exactly as a finished drag would.
        Dispatched on the tapped element so it bubbles to the host that is
@@ -257,7 +257,7 @@ function mWireSentenceTap(){
     try{
       t.dispatchEvent(new MouseEvent('mouseup', { bubbles:true, cancelable:true,
         clientX:e.clientX, clientY:e.clientY }));
-    }catch(_){}
+    }catch(_){ globalThis.hatiQuiet?.('mobile-copilot:mWireSentenceTap (2)', _);}
   }, false);
 }
 
@@ -293,7 +293,7 @@ function mAiHookPanel(){
     if(mPhone()){
       /* The launcher goes away while the panel is up, and comes back when it
          is not — one repaint of the phone shell covers both. */
-      try{ if(typeof mRender==='function') mRender(); }catch(_){}
+      try{ if(typeof mRender==='function') mRender(); }catch(_){ globalThis.hatiQuiet?.('mobile-copilot:wrapped', _);}
       mAiFeedToBottom();
     }
     return r;
@@ -305,7 +305,7 @@ function mAiHookPanel(){
     if(!window[k] || window[k]._mHooked) return;
     const f = window[k];
     const w = function(){ const r = f.apply(this, arguments);
-      if(mPhone()){ try{ if(typeof mRender==='function') mRender(); }catch(_){} }
+      if(mPhone()){ try{ if(typeof mRender==='function') mRender(); }catch(_){ globalThis.hatiQuiet?.('mobile-copilot:w', _);} }
       return r; };
     w._mHooked = true;
     window[k] = w;
@@ -326,7 +326,7 @@ function mAiFeedToBottom(){
   const feed = document.getElementById('ai-feed');
   if(!feed) return;
   /* the newest turn read from its first line (jamboFeedLand, owner 20 Oct 2026) */
-  const put = ()=>{ try{ if(typeof jamboFeedLand==='function') jamboFeedLand(feed, jamboFeedLast(feed)); else feed.scrollTop = feed.scrollHeight; }catch(_){} };
+  const put = ()=>{ try{ if(typeof jamboFeedLand==='function') jamboFeedLand(feed, jamboFeedLast(feed)); else feed.scrollTop = feed.scrollHeight; }catch(_){ globalThis.hatiQuiet?.('mobile-copilot:put', _);} };
   put();
   if(typeof requestAnimationFrame==='function') requestAnimationFrame(put);
 }

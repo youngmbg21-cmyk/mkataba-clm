@@ -24,14 +24,14 @@ const FOLDER_LS = 'hati.v1.folders';
 // palette cycled for new custom folders, kept distinct from the six built-ins
 const CUSTOM_FOLDER_COLORS = ['#c2410c','#0e7490','#be123c','#4d7c0f','#1d4ed8','#9333ea','#0f766e','#a16207','#b91c1c','#0891b2'];
 function loadCustomFolders(){
-  let saved=null; try{ saved=JSON.parse(localStorage.getItem(FOLDER_LS)); }catch(e){}
+  let saved=null; try{ saved=JSON.parse(localStorage.getItem(FOLDER_LS)); }catch(e){ globalThis.hatiQuiet?.('templates:loadCustomFolders', e);}
   if(Array.isArray(saved)) saved.forEach(f=>{
     if(f && f.id && !FOLDERS[f.id]) FOLDERS[f.id]={ id:f.id, name:f.name, ic:f.ic||'folder', color:f.color||'var(--color-accent)', desc:f.desc||'Custom value stream.', custom:true, local:true };
   });
 }
 function saveCustomFolders(){
   const custom=Object.values(FOLDERS).filter(f=>f.custom&&f.local).map(f=>({ id:f.id, name:f.name, ic:f.ic, color:f.color, desc:f.desc }));
-  try{ localStorage.setItem(FOLDER_LS, JSON.stringify(custom)); }catch(e){}
+  try{ localStorage.setItem(FOLDER_LS, JSON.stringify(custom)); }catch(e){ globalThis.hatiQuiet?.('templates:saveCustomFolders', e);}
 }
 /* ---- A VALUE STREAM IS THE COMPANY'S, NOT THIS BROWSER'S (Young ruled 17 Sep 2026) ----
    *"it is not clear how you create category and value stream but also how you
@@ -263,7 +263,7 @@ function promptNewName(o){
        one helper, one set of rules. See dragDialog in js/core.js. */
     const undrag = window.dragDialog ? window.dragDialog(ov.querySelector('[role="dialog"]')) : null;
     const input=ov.querySelector('#nf-name'); setTimeout(()=>input.focus(),30);
-    const done=v=>{ if(undrag){ try{ undrag(); }catch(e){} } ov.remove(); resolve(v); };
+    const done=v=>{ if(undrag){ try{ undrag(); }catch(e){ globalThis.hatiQuiet?.('templates:done', e);} } ov.remove(); resolve(v); };
     const err=ov.querySelector('#nf-err');
     const save=()=>{ const name=input.value.trim(); if(!name){ err.textContent=i18t('fo_enter_name'); err.style.display='block'; return; }
       /* a name the list already holds, nearly (#18): said here, nothing made */

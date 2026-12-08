@@ -215,7 +215,7 @@ function ndaOf(c){
   out.is = true;
   const W = (typeof window !== 'undefined') ? window : {};
   const start = String(((c.fields || {}).effDate) || ((c.metadata || {}).effectiveDate) || '').slice(0, 10);
-  let end = ''; try { end = String((W.effectiveExpiry ? W.effectiveExpiry(c) : '') || c.expiry || '').slice(0, 10); } catch (_){ end = String(c.expiry || '').slice(0, 10); }
+  let end = ''; try { end = String((W.effectiveExpiry ? W.effectiveExpiry(c) : '') || c.expiry || '').slice(0, 10); } catch (_){ globalThis.hatiQuiet?.('nda:ndaOf (1)', _); end = String(c.expiry || '').slice(0, 10); }
   out.start = ndaDayOk(start) ? start : '';
   out.end = ndaDayOk(end) ? end : '';
   const rec = ndaClean(c.nda);
@@ -223,11 +223,11 @@ function ndaOf(c){
     Object.assign(out, { dir: rec.dir, ends: rec.ends, forGood: rec.forGood, trade: rec.trade, clause: rec.clause, who: rec.who || '', confirmed: true });
     return out;
   }
-  let wait = false; try { wait = !!(W.jamboOnPress && W.jamboOnPress(c)) && !c.triage; } catch (_){ wait = false; }
+  let wait = false; try { wait = !!(W.jamboOnPress && W.jamboOnPress(c)) && !c.triage; } catch (_){ globalThis.hatiQuiet?.('nda:ndaOf (2)', _); wait = false; }
   if (wait){ out.wait = true; return out; }
-  let text = ''; try { text = W.obligationsText ? String(W.obligationsText(c) || '') : ''; } catch (_){ text = ''; }
+  let text = ''; try { text = W.obligationsText ? String(W.obligationsText(c) || '') : ''; } catch (_){ globalThis.hatiQuiet?.('nda:ndaOf (3)', _); text = ''; }
   if (!text.trim()) return out;
-  let ours = ''; try { ours = W.contractParty ? String(W.contractParty(c) || '') : String(c.party || ''); } catch (_){ ours = ''; }
+  let ours = ''; try { ours = W.contractParty ? String(W.contractParty(c) || '') : String(c.party || ''); } catch (_){ globalThis.hatiQuiet?.('nda:ndaOf (4)', _); ours = ''; }
   const theirs = String(c.counterparty || '');
   const key = String(c.id);
   let hit = _ndaMemo.get(key);

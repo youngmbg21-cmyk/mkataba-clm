@@ -72,7 +72,7 @@ function scratchStreamFor(o){
     const party = String(o.party || '');
     read = typeof draftStreamFor === 'function' ? draftStreamFor(o.said || '', { streams: list.map(f => ({ id: f.id, name: f.name || f.id, may: true })), party,
       lastWith: typeof draftStreamLastWith === 'function' ? draftStreamLastWith(party) : '' }) : null;
-  } catch (_){ read = null; }
+  } catch (_){ globalThis.hatiQuiet?.('views/factsheet:scratchStreamFor', _); read = null; }
   return ok(read && read.pick);
 }
 
@@ -116,7 +116,7 @@ function scratchFreeFacts(said, o){
   const title = scratchTitleOf(s);
   if (title) put('title', title, (s.match(new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')) || [title])[0]);
   let who = '';
-  try { who = typeof caDraftWith === 'function' ? caDraftWith(s) : ''; } catch (_){ who = ''; }
+  try { who = typeof caDraftWith === 'function' ? caDraftWith(s) : ''; } catch (_){ globalThis.hatiQuiet?.('views/factsheet:scratchFreeFacts (1)', _); who = ''; }
   if (!who && o && o.prefill && o.prefill.counterparty) who = String(o.prefill.counterparty).trim();
   if (who) put('counterparty', who, s.toLowerCase().includes(who.toLowerCase()) ? who : '');
   /* WHO PAYS WHOM, off the words (MK-527 fix 1): "we pay them" = we are the customer; words saying both are ASKED */
@@ -125,7 +125,7 @@ function scratchFreeFacts(said, o){
   else if (pw.side === 'both'){ F.pays = ''; Q.pays = { q: pw.quote, by: 'both' }; }
   const free = typeof scratchWordsRead === 'function' ? scratchWordsRead(s) : {};
   let read = [];
-  try { read = typeof draftWordsRead === 'function' ? (draftWordsRead(s) || []) : []; } catch (_){ read = []; }
+  try { read = typeof draftWordsRead === 'function' ? (draftWordsRead(s) || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/factsheet:scratchFreeFacts (2)', _); read = []; }
   const R = k => read.find(f => f.k === k);
   if (free.sites) put('sites', free.sites.v, free.sites.q);
   if (free.window) put('season', free.window.v, free.window.q);
@@ -220,13 +220,13 @@ function factsSheetOpen(o){
       const t = e.target && e.target.closest ? e.target : null; if (!t) return;
       if (t.closest('#fs-x') || t.closest('[data-dlg-cancel]')){ closeModal(); return; }
       /* no stream to file in: the rule's own door (7b), asked of an admin, nothing pressed for them */
-      if (t.closest('[data-fs-ask]')){ if (typeof stAskDirect === 'function') stAskDirect('me:stream', _sxT('sx_ask_stream'), said); return; }
+      if (t.closest('[data-fs-ask]')){ if (typeof stAskDirect === 'function') Promise.resolve(stAskDirect('me:stream', _sxT('sx_ask_stream'), said)).catch(err => globalThis.hatiQuiet?.('views/factsheet:factsSheetOpen (1)', err)); return; }
       if (t.closest('#fs-go')){ if (factsOwed(me).length) { factsLight(me); return; }
         const out = { F: me.F, Q: me.Q, folder: me.folder };
         me.done = true; if (_fs === me) _fs = null; closeModal(); resolve(out); }
     });
     /* JAMBO READS WHAT THE WORDS LEFT: only fields still empty, each with the words it was read from */
-    if (said && !prev && typeof draftAiReady === 'function' && draftAiReady()) factsJambo(me);
+    if (said && !prev && typeof draftAiReady === 'function' && draftAiReady()) Promise.resolve(factsJambo(me)).catch(err => globalThis.hatiQuiet?.('views/factsheet:factsSheetOpen (2)', err));
     else if (!prev) { me.jb = 'none'; factsLight(me); }
   });
 }
@@ -267,9 +267,9 @@ function factsOwed(me){
   return out;
 }
 function factsOurName(){
-  try { if (typeof FIRST_PARTY === 'object' && FIRST_PARTY && FIRST_PARTY.name) return String(FIRST_PARTY.name); } catch (_){ /* none */ }
-  try { if (typeof FIRST_PARTY === 'string' && FIRST_PARTY) return FIRST_PARTY; } catch (_){ /* none */ }
-  try { if (window.ORG_BRANDING && ORG_BRANDING.companyName) return String(ORG_BRANDING.companyName); } catch (_){ /* none */ }
+  try { if (typeof FIRST_PARTY === 'object' && FIRST_PARTY && FIRST_PARTY.name) return String(FIRST_PARTY.name); } catch (_){ globalThis.hatiQuiet?.('views/factsheet:factsOurName (1)', _); /* none */ }
+  try { if (typeof FIRST_PARTY === 'string' && FIRST_PARTY) return FIRST_PARTY; } catch (_){ globalThis.hatiQuiet?.('views/factsheet:factsOurName (2)', _); /* none */ }
+  try { if (window.ORG_BRANDING && ORG_BRANDING.companyName) return String(ORG_BRANDING.companyName); } catch (_){ globalThis.hatiQuiet?.('views/factsheet:factsOurName (3)', _); /* none */ }
   return '';
 }
 /* a drop-down drawn as a field (its own small chevron, so a value line of three fits on one row; the menu is still the
@@ -338,8 +338,8 @@ function factsPaint(me){
   host.innerHTML = factsPaperHtml(me);
   host.querySelectorAll('input[data-fs-k]').forEach(factsSize);
   if (desk) desk.scrollTop = top;
-  if (keepK){ const el = host.querySelector(`[data-fs-k="${keepK}"]`); if (el) try { el.focus({ preventScroll: true }); } catch (_){ /* gone */ } }
-  if (typeof popupControlsDress === 'function') try { popupControlsDress(host); } catch (_){ /* plain controls still work */ }
+  if (keepK){ const el = host.querySelector(`[data-fs-k="${keepK}"]`); if (el) try { el.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/factsheet:factsPaint (1)', _); /* gone */ } }
+  if (typeof popupControlsDress === 'function') try { popupControlsDress(host); } catch (_){ globalThis.hatiQuiet?.('views/factsheet:factsPaint (2)', _); /* plain controls still work */ }
   factsLight(me);
 }
 /* one line put right where it stands (a text box left): its fields' colour and its margin, nothing redrawn under the hand */
@@ -478,7 +478,7 @@ const SX_FIELD_OF = [
    "Service Provider legal name" is the other company where we pay them), else the first fact its words name */
 function factsKeyOfBox(f, facts){
   const F = (facts && facts.F) || {};
-  const label = (() => { try { return String(f.label || ''); } catch (_){ return ''; } })();
+  const label = (() => { try { return String(f.label || ''); } catch (_){ globalThis.hatiQuiet?.('views/factsheet:factsKeyOfBox', _); return ''; } })();
   const words = `${f.key} ${label}`.replace(/[_-]+/g, ' ');
   if (typeof tplPartyFact === 'function' && (F.pays === 'supplier' || F.pays === 'customer')){
     const p = tplPartyFact({ label, fieldKey: f.key, fieldType: f.type || '' }, F.pays);
@@ -504,7 +504,7 @@ function factsPrefillFor(fields, facts){
     if (!f || !f.key) return;
     /* who pays: the form's own Who pays whom box (key side, maps category), in the record's one meaning */
     if (f.key === 'side'){ if (F.pays === 'supplier' || F.pays === 'customer') out.side = F.pays; return; }
-    const words = `${f.key} ${(() => { try { return String(f.label || ''); } catch (_){ return ''; } })()}`.replace(/[_-]+/g, ' ');
+    const words = `${f.key} ${(() => { try { return String(f.label || ''); } catch (_){ globalThis.hatiQuiet?.('views/factsheet:factsPrefillFor', _); return ''; } })()}`.replace(/[_-]+/g, ' ');
     const k = factsKeyOfBox(f, facts); if (!k) return;
     let v = '';
     /* a figure fills a box only where the box names the same period ("price per season"; a total only "total"): a

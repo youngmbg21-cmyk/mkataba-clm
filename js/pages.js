@@ -134,7 +134,7 @@ function _pgBlockKids(el){
     if(n.nodeType !== 1) continue;
     if(n.hasAttribute && n.hasAttribute('data-pg-layer')) continue;
     let cs;
-    try{ cs = getComputedStyle(n); }catch(_){ return false; }
+    try{ cs = getComputedStyle(n); }catch(_){ globalThis.hatiQuiet?.('pages:_pgBlockKids', _); return false; }
     if(cs.display === 'none') continue;
     if(cs.position === 'absolute' || cs.position === 'fixed') continue;
     if(cs.float && cs.float !== 'none') return false;
@@ -149,7 +149,7 @@ function _pgBlockKids(el){
   }
   return block > 0;
 }
-function _pgMatches(el, sel){ try{ return !!(el.matches && el.matches(sel)); }catch(_){ return false; } }
+function _pgMatches(el, sel){ try{ return !!(el.matches && el.matches(sel)); }catch(_){ globalThis.hatiQuiet?.('pages:_pgMatches', _); return false; } }
 function pagesAtoms(root){
   const out = [];
   if(!root) return out;
@@ -157,7 +157,7 @@ function pagesAtoms(root){
     for(const el of Array.from(parent.children)){
       if(el.hasAttribute('data-pg-layer')) continue;
       let cs;
-      try{ cs = getComputedStyle(el); }catch(_){ continue; }
+      try{ cs = getComputedStyle(el); }catch(_){ globalThis.hatiQuiet?.('pages:visit', _); continue; }
       if(cs.display === 'none') continue;
       if(cs.position === 'absolute' || cs.position === 'fixed') continue;
       if(cs.float && cs.float !== 'none') continue;
@@ -199,7 +199,7 @@ function pagesClear(sheet){
 function _pgDeskColour(sheet){
   for(let n = sheet && sheet.parentElement; n; n = n.parentElement){
     let bg = '';
-    try{ bg = getComputedStyle(n).backgroundColor; }catch(_){ bg = ''; }
+    try{ bg = getComputedStyle(n).backgroundColor; }catch(_){ globalThis.hatiQuiet?.('pages:_pgDeskColour', _); bg = ''; }
     if(bg && bg !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(bg)) return bg;
   }
   return 'var(--color-bg)';
@@ -233,13 +233,13 @@ function _pgLineLabel(n){
 function pagesLines(sheet){
   if(!sheet || typeof window === 'undefined') return;
   const draw = () => {
-    if(!sheet.isConnected){ if(sheet._pgLinesRO){ try{ sheet._pgLinesRO.disconnect(); }catch(_){} sheet._pgLinesRO = null; } return; }
+    if(!sheet.isConnected){ if(sheet._pgLinesRO){ try{ sheet._pgLinesRO.disconnect(); }catch(_){ globalThis.hatiQuiet?.('pages:draw (1)', _);} sheet._pgLinesRO = null; } return; }
     const W = sheet.offsetWidth, T = sheet.offsetHeight; if(!W || !T) return;
     const H = W * PG_A4, n = Math.max(1, Math.ceil((T - 1) / H));
     let layer = sheet.querySelector(':scope > [data-pg-lines]');
     const key = W + ':' + n;
     if(layer && layer._pgKey === key) return;
-    try{ if(getComputedStyle(sheet).position === 'static') sheet.style.position = 'relative'; }catch(_){ /* no layout */ }
+    try{ if(getComputedStyle(sheet).position === 'static') sheet.style.position = 'relative'; }catch(_){ globalThis.hatiQuiet?.('pages:draw (2)', _); /* no layout */ }
     if(!layer){ layer = document.createElement('div'); layer.className = 'pg-lines'; layer.setAttribute('data-pg-lines', ''); layer.setAttribute('data-pg-layer', ''); layer.setAttribute('aria-hidden', 'true'); sheet.appendChild(layer); }
     layer._pgKey = key;
     let h = '';
@@ -290,7 +290,7 @@ function _pgFurniture(o, k, n, top, h, d){
        caller builds it (it knows the design); a page with no footer says the
        number alone. */
     let fh = '';
-    try{ fh = typeof o.foot === 'function' ? String(o.foot(label, kk - 1, nn) || '') : ''; }catch(_){ fh = ''; }
+    try{ fh = typeof o.foot === 'function' ? String(o.foot(label, kk - 1, nn) || '') : ''; }catch(_){ globalThis.hatiQuiet?.('pages:_pgFurniture', _); fh = ''; }
     /* A page added after somebody else's pages (their PDF's signature page)
        is not "Page 1 of 1" of anything, so it carries no number. */
     if(!fh && (o.noNumber || numOff)){ /* nothing */ } else parts.push(fh
@@ -378,10 +378,10 @@ function pagesLayout(sheet, opts){
     el.setAttribute('data-pg-mt', el.style.marginTop || '');
     el.setAttribute('data-pg-push', String(Math.round(p)));
     let mt = 0;
-    try{ mt = parseFloat(getComputedStyle(el).marginTop) || 0; }catch(_){ mt = 0; }
+    try{ mt = parseFloat(getComputedStyle(el).marginTop) || 0; }catch(_){ globalThis.hatiQuiet?.('pages:pagesLayout (1)', _); mt = 0; }
     let pmb = 0;
     const prev = el.previousElementSibling;
-    if(prev){ try{ pmb = parseFloat(getComputedStyle(prev).marginBottom) || 0; }catch(_){ pmb = 0; } }
+    if(prev){ try{ pmb = parseFloat(getComputedStyle(prev).marginBottom) || 0; }catch(_){ globalThis.hatiQuiet?.('pages:pagesLayout (2)', _); pmb = 0; } }
     el.style.marginTop = (Math.max(mt, pmb) + p) + 'px';
     moved.push({ el, i });
   });
@@ -440,7 +440,7 @@ function pagesLayout(sheet, opts){
   /* The head and the foot are set in the DOCUMENT's face, read off the
      wording itself, so a contract in a serif design is not headed in the
      app's sans. */
-  try{ layer.style.fontFamily = getComputedStyle(sheet.querySelector('.doc-surface') || sheet).fontFamily; }catch(_){}
+  try{ layer.style.fontFamily = getComputedStyle(sheet.querySelector('.doc-surface') || sheet).fontFamily; }catch(_){ globalThis.hatiQuiet?.('pages:pagesLayout (3)', _);}
   layer.innerHTML = parts.join('');
   sheet.appendChild(layer);
   sheet.setAttribute('data-pg-pages', String(n));
@@ -448,7 +448,7 @@ function pagesLayout(sheet, opts){
   sheet._pgInfo = info;
   sheet._pgSeen = { w: sheet.offsetWidth, h: sheet.offsetHeight };
   pagesPlaceBack(placed);
-  if(typeof o.onDone === 'function'){ try{ o.onDone(info); }catch(_){} }
+  if(typeof o.onDone === 'function'){ try{ o.onDone(info); }catch(_){ globalThis.hatiQuiet?.('pages:pagesLayout (4)', _);} }
   return info;
 }
 /* every scroller holding the sheet (a scroller is one whose content runs past it) and where it stands */
@@ -460,14 +460,14 @@ function pagesPlaceNote(sheet){
     }
     const se = document.scrollingElement;
     if(se && se.scrollTop > 0) out.push({ el: se, top: se.scrollTop });
-  }catch(_){ }
+  }catch(_){ globalThis.hatiQuiet?.('pages:pagesPlaceNote', _); }
   return out;
 }
 /* measured at the short length: a scroller that went up AND stands at its foot was clamped (scroll anchoring's own moves
    are left alone) */
 function pagesPlaceClamped(placed){
   (placed || []).forEach(p => {
-    try{ const el = p.el; p.clamped = el.scrollTop < p.top - 1 && el.scrollTop >= el.scrollHeight - el.clientHeight - 1; }catch(_){ p.clamped = false; }
+    try{ const el = p.el; p.clamped = el.scrollTop < p.top - 1 && el.scrollTop >= el.scrollHeight - el.clientHeight - 1; }catch(_){ globalThis.hatiQuiet?.('pages:pagesPlaceClamped', _); p.clamped = false; }
   });
 }
 /* put back only what the clamp took, where it fits again */
@@ -478,7 +478,7 @@ function pagesPlaceBack(placed){
       if(el.scrollTop >= p.top - 1) return;
       const max = Math.max(0, el.scrollHeight - el.clientHeight);
       el.scrollTop = Math.min(p.top, max);
-    }catch(_){ }
+    }catch(_){ globalThis.hatiQuiet?.('pages:pagesPlaceBack', _); }
   });
 }
 
@@ -511,7 +511,7 @@ function pagesWatch(sheet, opts){
 }
 function pagesUnwatch(sheet){
   if(!sheet) return;
-  if(sheet._pgRO){ try{ sheet._pgRO.disconnect(); }catch(_){} sheet._pgRO = null; }
+  if(sheet._pgRO){ try{ sheet._pgRO.disconnect(); }catch(_){ globalThis.hatiQuiet?.('pages:pagesUnwatch', _);} sheet._pgRO = null; }
 }
 /* Re-break now, with whatever the sheet was last given. */
 function pagesRefresh(sheet){
@@ -661,11 +661,11 @@ if(typeof window !== 'undefined'){
    copy of nothing is not a copy. Their paper never wears ours. */
 function pagesLetterheadName(c){
   if(!c || typeof window === 'undefined') return '';
-  try{ if(typeof window.isUpload === 'function' && window.isUpload(c)) return ''; }catch(_){}
+  try{ if(typeof window.isUpload === 'function' && window.isUpload(c)) return ''; }catch(_){ globalThis.hatiQuiet?.('pages:pagesLetterheadName (1)', _);}
   try{
     const db = window.resolveDocBranding ? window.resolveDocBranding(c) : null;
     if(db && db.designId) return String(db.companyName || '').trim();
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('pages:pagesLetterheadName (2)', _);}
   const b = c.branding;
   if(c.templateForm && b && (b.companyName || b.logoUrl)) return String(b.companyName || '').trim();
   return '';
@@ -679,9 +679,9 @@ function pagesLetterheadName(c){
    furniture's `marks` for both copies. Their paper wears none of ours; no look, or a look with none set, = null. */
 function pagesMarksFor(c){
   if(!c || typeof window === 'undefined') return null;
-  try{ if(typeof window.isUpload === 'function' ? window.isUpload(c) : c.source === 'upload') return null; }catch(_){ return null; }
+  try{ if(typeof window.isUpload === 'function' ? window.isUpload(c) : c.source === 'upload') return null; }catch(_){ globalThis.hatiQuiet?.('pages:pagesMarksFor (1)', _); return null; }
   let db = null;
-  try{ db = window.resolveDocBranding ? window.resolveDocBranding(c) : null; }catch(_){ db = null; }
+  try{ db = window.resolveDocBranding ? window.resolveDocBranding(c) : null; }catch(_){ globalThis.hatiQuiet?.('pages:pagesMarksFor (2)', _); db = null; }
   const pm = db && db.designId ? db.pageMarks : null;
   if(!pm) return null;
   const fill = t => window.brFieldsFill ? window.brFieldsFill(t, c, db) : String(t || '');
@@ -710,9 +710,9 @@ function pagesCoverFacts(c){
   let parties = [];
   try{
     if(typeof window.contractParties === 'function') parties = window.contractParties(c).filter(p => p && p.name).map(p => String(p.name));
-  }catch(_){ parties = []; }
+  }catch(_){ globalThis.hatiQuiet?.('pages:pagesCoverFacts (1)', _); parties = []; }
   if(!parties.length){
-    let us = ''; try{ us = (typeof window.contractParty === 'function' ? window.contractParty(c) : '') || window.FIRST_PARTY || ''; }catch(_){ us = ''; }
+    let us = ''; try{ us = (typeof window.contractParty === 'function' ? window.contractParty(c) : '') || window.FIRST_PARTY || ''; }catch(_){ globalThis.hatiQuiet?.('pages:pagesCoverFacts (2)', _); us = ''; }
     parties = [String(us || ''), String(c.counterparty || '')].filter(Boolean);
   }
   const eff = String(c.effectiveDate || (c.fields && c.fields.effDate) || '').trim();
@@ -756,7 +756,7 @@ function pagesSignFoot(c, label, k, n){
       const foot = lay && lay.footer ? String(lay.footer) : '';
       return foot ? `<div class="pg-theirfoot" data-l="${_pgAttr(foot + ' · ' + label)}"></div>` : '';
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('pages:pagesSignFoot (1)', _);}
   let html = '';
   try{
     const db = window.resolveDocBranding ? window.resolveDocBranding(c) : null;
@@ -774,7 +774,7 @@ function pagesSignFoot(c, label, k, n){
       html = window.templateBrandingFooterHtml({ ...c, branding: { ...c.branding,
         footerText: c.branding.footerText + ' · ' + label } });
     }
-  }catch(_){ html = ''; }
+  }catch(_){ globalThis.hatiQuiet?.('pages:pagesSignFoot (2)', _); html = ''; }
   return String(html || '').replace(/^(\s*<div\b[^>]*?style=")margin-top:\s*[\d.]+px;?/, '$1');
 }
 /* "Sign here" on the lines the parties sign on (the owner's pick 5A): the
@@ -827,7 +827,7 @@ function pagesSignRows(c, sigs){
       const rows = window.contractParties(c).filter(p => p.name && (p.side === OURS || p.involvement !== 'none'));
       if(rows.length > 2) lines = rows.map(p => ({ ours: p.side === OURS, id: String(p.id || ''), name: p.name }));
     }
-  }catch(_){ lines = null; }
+  }catch(_){ globalThis.hatiQuiet?.('pages:pagesSignRows', _); lines = null; }
   if(!lines) lines = [{ ours: true }, { ours: false }];
   const used = new Set();
   /* THE PEOPLE WHO WILL SIGN, PRINTED (owner, 11 Nov 2026: "Yes, print them"): a line nobody has signed yet carries
@@ -858,7 +858,7 @@ function pagesSignRows(c, sigs){
 function pagesSignMarks(root, rows){
   if(!root) return 0;
   const T = k => (window.i18t ? window.i18t(k) : k);
-  const day = v => { try{ return window.fmtDT ? window.fmtDT(v) : String(v || ''); }catch(_){ return String(v || ''); } };
+  const day = v => { try{ return window.fmtDT ? window.fmtDT(v) : String(v || ''); }catch(_){ globalThis.hatiQuiet?.('pages:day', _); return String(v || ''); } };
   let n = 0;
   root.querySelectorAll('.rl-paper-foot .rl-sigline').forEach((el, i) => {
     el.querySelectorAll('.rl-sigmark,.rl-sigby,.rl-sigplan').forEach(x => x.remove());
@@ -936,10 +936,10 @@ function pagesSignNames(root, c, opts){
       const ps = window.contractParties(c).filter(p => p.name && (p.side === OURS || p.involvement !== 'none'));
       if(ps.length > 2) names = ps.map(p => String(p.name));
     }
-  }catch(_){ names = null; }
+  }catch(_){ globalThis.hatiQuiet?.('pages:pagesSignNames (1)', _); names = null; }
   if(!names){
     let us = '';
-    try{ us = (typeof window.contractParty === 'function' ? window.contractParty(c) : '') || window.FIRST_PARTY || ''; }catch(_){ us = ''; }
+    try{ us = (typeof window.contractParty === 'function' ? window.contractParty(c) : '') || window.FIRST_PARTY || ''; }catch(_){ globalThis.hatiQuiet?.('pages:pagesSignNames (2)', _); us = ''; }
     names = [String(us || ''), String(c.counterparty || '')];
   }
   const nth = k => (typeof window.i18ord === 'function') ? window.i18ord(k) : String(k);

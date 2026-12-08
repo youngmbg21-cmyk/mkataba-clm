@@ -93,7 +93,7 @@ function _prMarkOf(t){
    template, the filled-in blanks and the dates. Anything of those moved = read afresh; nothing is ever written. */
 const _prKept = (typeof WeakMap === 'function') ? new WeakMap() : null;
 function _prKeyOf(c, today){
-  let fields = ''; try { fields = JSON.stringify([c.fields || null, c.fills || null]); } catch (_){ fields = String(Math.random()); }
+  let fields = ''; try { fields = JSON.stringify([c.fields || null, c.fills || null]); } catch (_){ globalThis.hatiQuiet?.('pricerise:_prKeyOf', _); fields = String(Math.random()); }
   return [String(today || new Date().toISOString().slice(0, 10)), c.status, !!c.archived, c.format, c.template, c.redlineText, c.upload && c.upload.extractedText, c.text,
     c.execution && c.execution.html, c.signedCopy && c.signedCopy.text, fields, c.counterparty, c.value, c.name,
     c.effectiveDate, c.startDate, c.start, c.signedAt];
@@ -110,7 +110,7 @@ function priceRiseRead(c, today){
 function _priceRiseReadNow(c, today){
   if (!c || c.status === 'Declined' || c.archived) return null;
   let text = '';
-  try { text = (typeof docPlainText === 'function') ? docPlainText(c) : ((c.upload && c.upload.extractedText) || c.text || ''); } catch (_){ text = ''; }
+  try { text = (typeof docPlainText === 'function') ? docPlainText(c) : ((c.upload && c.upload.extractedText) || c.text || ''); } catch (_){ globalThis.hatiQuiet?.('pricerise:_priceRiseReadNow', _); text = ''; }
   if (!text) return null;
   const T = _prDay(today) || _prDay(new Date().toISOString());
   const paras = _prParas(text);

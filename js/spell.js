@@ -96,7 +96,7 @@ const _spellSrc = (() => {
   try{
     const cs = (typeof document !== 'undefined') ? document.currentScript : null;
     if (cs && cs.src && typeof URL === 'function') return new URL('../' + SPELL_WORDS_SRC, cs.src).href;
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('spell:load', _);}
   return SPELL_WORDS_SRC;
 })();
 /* ---- WHERE THE CHECK STANDS, ASKED WITHOUT WAITING ----
@@ -124,7 +124,7 @@ function spellLoad(){
   _spellLoading = fetch(_spellSrc)
     .then(r => (r && r.ok) ? r.text() : Promise.reject(new Error('status ' + (r && r.status))))
     .then(t => { spellLoadFrom(t); return true; })
-    .catch(() => { _spellFailed = true; return false; })
+    .catch((err) => { globalThis.hatiQuiet?.('spell:spellLoad', err); _spellFailed = true; return false; })
     .finally(() => { _spellLoading = null; });
   return _spellLoading;
 }
@@ -357,11 +357,11 @@ function spellFixNode(root, word, fix){
    word in, "Leave it" keeps the word for the sitting; the Save beside it now
    reads "Save as written". */
 function _spellT(key, vars){
-  try { if (typeof i18t === 'function') return i18t(key, vars || {}); } catch (_){}
+  try { if (typeof i18t === 'function') return i18t(key, vars || {}); } catch (_){ globalThis.hatiQuiet?.('spell:_spellT', _);}
   return String(key);
 }
 function _spellTn(key, n, vars){
-  try { if (typeof i18tn === 'function') return i18tn(key, n, vars || {}); } catch (_){}
+  try { if (typeof i18tn === 'function') return i18tn(key, n, vars || {}); } catch (_){ globalThis.hatiQuiet?.('spell:_spellTn', _);}
   return String(key);
 }
 function _spellEsc(s){
@@ -434,7 +434,7 @@ function spellUnderlineCan(){
 function spellUnderlineClear(){
   if (_spellUlTimer){ clearTimeout(_spellUlTimer); _spellUlTimer = null; }
   _spellUlArgs = null;
-  try { if (spellUnderlineCan()) CSS.highlights.delete(SPELL_HL); } catch (_){}
+  try { if (spellUnderlineCan()) CSS.highlights.delete(SPELL_HL); } catch (_){ globalThis.hatiQuiet?.('spell:spellUnderlineClear', _);}
 }
 /* The text a reader typed in these roots, as nodes: struck runs left out. */
 function _spellLiveNodes(roots){
@@ -498,7 +498,7 @@ function spellUnderline(roots, before, after, c){
 function spellUnderlineSoon(roots, before, after, c){
   if (!spellUnderlineCan()) return;
   _spellUlArgs = [roots, before, after, c];
-  if (!_spellSet && !_spellFailed) spellLoad().then(ok => { if (ok && _spellUlArgs) spellUnderline(..._spellUlArgs); });
+  if (!_spellSet && !_spellFailed) spellLoad().then(ok => { if (ok && _spellUlArgs) spellUnderline(..._spellUlArgs); }).catch(err => globalThis.hatiQuiet?.('spell:spellUnderlineSoon', err));
   if (_spellUlTimer) clearTimeout(_spellUlTimer);
   _spellUlTimer = setTimeout(() => { _spellUlTimer = null; if (_spellUlArgs) spellUnderline(..._spellUlArgs); }, SPELL_UNDERLINE_MS);
 }

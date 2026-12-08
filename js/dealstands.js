@@ -112,7 +112,7 @@ function dsSignatures(c){ return Array.isArray(c && c.signatures) ? c.signatures
    than a guess, so a stage without the module reads the record, never a
    nearby approximation. */
 function dsExecuted(c){
-  if (typeof window !== 'undefined' && window.negoExecuted) { try { return !!negoExecuted(c); } catch (_){} }
+  if (typeof window !== 'undefined' && window.negoExecuted) { try { return !!negoExecuted(c); } catch (_){ globalThis.hatiQuiet?.('dealstands:dsExecuted', _);} }
   return !!(c && (c.status === 'Signed' || c.hash || (c.execution && c.execution.at)));
 }
 /* A change still on the table. Superseded and parked asks are answered
@@ -127,7 +127,7 @@ function dsOpen(c){ return dsLive(c).filter(x => x.status === 'pending'); }
    the parties list, which is the same list the page's own header prints. */
 function dsPartyNames(c, seat){
   let ps = [];
-  try { ps = (typeof window !== 'undefined' && window.contractParties) ? contractParties(c) : []; } catch (_){ ps = []; }
+  try { ps = (typeof window !== 'undefined' && window.contractParties) ? contractParties(c) : []; } catch (_){ globalThis.hatiQuiet?.('dealstands:dsPartyNames', _); ps = []; }
   if (!ps.length) ps = [{ name: (c && c.party) || '', side: 'ours', involvement: 'negotiate' },
     { name: (c && c.counterparty) || '', side: 'theirs', involvement: 'negotiate' }];
   /* `seat` (their page only, owner's D2 8 Oct 2026): the outside party this
@@ -223,7 +223,7 @@ function dsPoints(c, open, parties){
     if (seen.has(key)) continue;
     seen.add(key);
     let clause = dsClauseOf(ch);
-    try { if (clause && typeof window !== 'undefined' && window.negoClauseName) clause = negoClauseName(clause) || clause; } catch (_){}
+    try { if (clause && typeof window !== 'undefined' && window.negoClauseName) clause = negoClauseName(clause) || clause; } catch (_){ globalThis.hatiQuiet?.('dealstands:dsPoints', _);}
     const holder = ch.authorSide === 'owner' ? them : us;
     const author = ch.authorSide === 'owner' ? us : them;
     /* WHO PROPOSED IT AND WHAT IT PROPOSES (SAP batch 3): the party, never a
@@ -280,7 +280,7 @@ function dsSettled(c, parties){
     if (seen.has(key)) continue;
     seen.add(key);
     let clause = dsClauseOf(ch);
-    try { if (clause && typeof window !== 'undefined' && window.negoClauseName) clause = negoClauseName(clause) || clause; } catch (_){}
+    try { if (clause && typeof window !== 'undefined' && window.negoClauseName) clause = negoClauseName(clause) || clause; } catch (_){ globalThis.hatiQuiet?.('dealstands:dsSettled', _);}
     out.push({ clause, settled: ch.status === 'accepted', what: ch.status === 'accepted' ? dsWhat(ch) : '', at: ch.resolvedAt || '' });
     if (out.length >= DEAL_POINTS_MAX) break;
   }
@@ -299,7 +299,7 @@ function dsLately(c, parties){
   for (const ch of dsChanges(c)){
     if (ch.status === 'superseded') continue;
     let clause = dsClauseOf(ch);
-    try { if (clause && typeof window !== 'undefined' && window.negoClauseName) clause = negoClauseName(clause) || clause; } catch (_){}
+    try { if (clause && typeof window !== 'undefined' && window.negoClauseName) clause = negoClauseName(clause) || clause; } catch (_){ globalThis.hatiQuiet?.('dealstands:dsLately', _);}
     const at = ch.createdAt || ch.at || '';
     const round = Number(ch.roundN) || 0;
     if (at) ev.push({ at, kind: 'asked', party: nameOf(ch.authorSide), clause, round });
@@ -441,15 +441,15 @@ if (typeof window !== 'undefined') Object.assign(window, {
    NOTHING HERE IS A SECOND READING. Every number and every name comes from
    dealStands above, which is itself built out of the record's raw fields. */
 function dsEsc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x])); }
-function dsT(k, v){ try { return (typeof i18t === 'function') ? i18t(k, v) : k; } catch (_){ return k; } }
-function dsTn(k, n, v){ try { return (typeof i18tn === 'function') ? i18tn(k, n, v) : k; } catch (_){ return k; } }
+function dsT(k, v){ try { return (typeof i18t === 'function') ? i18t(k, v) : k; } catch (_){ globalThis.hatiQuiet?.('dealstands:dsT', _); return k; } }
+function dsTn(k, n, v){ try { return (typeof i18tn === 'function') ? i18tn(k, n, v) : k; } catch (_){ globalThis.hatiQuiet?.('dealstands:dsTn', _); return k; } }
 function dsDay(iso){
   if (!iso) return '';
-  try { if (typeof portalDayWords === 'function') return portalDayWords(iso); } catch (_){}
+  try { if (typeof portalDayWords === 'function') return portalDayWords(iso); } catch (_){ globalThis.hatiQuiet?.('dealstands:dsDay (1)', _);}
   const t = Date.parse(iso);
   if (!isFinite(t)) return String(iso).slice(0, 10);
   try { return new Date(t).toLocaleDateString((typeof langLocale === 'function') ? langLocale() : 'en-GB',
-    { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ return String(iso).slice(0, 10); }
+    { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ globalThis.hatiQuiet?.('dealstands:dsDay (2)', _); return String(iso).slice(0, 10); }
 }
 /* ONE SENTENCE PER EVENT, and the actor is always a PARTY. */
 function dsClauseWord(x){ return (x && x.clause) || dsT('ds_a_clause'); }
@@ -602,7 +602,7 @@ function paintStandsPane(c, at){
   host.innerHTML = (typeof window !== 'undefined' && typeof window.newLookOn === 'function' && window.newLookOn())
     ? standsDrawnHtml(c, { acts: dsOwnerActsHtml(c) }) : standsHtml(c, { acts: dsOwnerActsHtml(c) });
   dsWireOwner();
-  dsLoadShares(c);
+  Promise.resolve(dsLoadShares(c)).catch(err => globalThis.hatiQuiet?.('dealstands:paintStandsPane', err));
 }
 if (typeof window !== 'undefined') Object.assign(window, {
   standsHtml, standsDrawnHtml, paintStandsPane, dsEventText, dsRoleWord, dsDay, dsEsc, dsClauseWord,
@@ -631,7 +631,7 @@ function dsStatusShare(shares){
   return (shares || []).find(s => s && s.purpose === 'status' && !s.revokedAt && !s.revoked_at) || null;
 }
 function dsStatusUrl(tok){
-  try { return location.origin + '/deal/' + tok; } catch (_){ return '/deal/' + tok; }
+  try { return location.origin + '/deal/' + tok; } catch (_){ globalThis.hatiQuiet?.('dealstands:dsStatusUrl', _); return '/deal/' + tok; }
 }
 /* The parties a status page is readable by: every outside party on the
    contract. It is one address, so naming them is naming the audience rather
@@ -658,7 +658,7 @@ function standsOwnerHeadHtml(c){
      than opening a send screen that would refuse at its last step. */
   let no = null;
   if (!live && typeof window !== 'undefined' && typeof window.linkRefusal === 'function'){
-    try { no = linkRefusal(c, { purpose: 'status' }); } catch (_){ no = null; }
+    try { no = linkRefusal(c, { purpose: 'status' }); } catch (_){ globalThis.hatiQuiet?.('dealstands:standsOwnerHeadHtml', _); no = null; }
   }
   if (!live) return `<span class="ds-own" data-ds-own="off">
     <button type="button" class="ui-btn ui-btn-primary" data-ds-share${no ? ` disabled aria-disabled="true" title="${dsEsc(no.why)}"` : ''}>${typeof icon === 'function' ? icon('share', 'w-3.5 h-3.5') : ''} ${dsEsc(dsT('ds_link_share_btn'))}</button></span>`;
@@ -676,7 +676,7 @@ async function dsLoadShares(c){
   if (!c || _dsShares[c.id] !== undefined) return;
   _dsShares[c.id] = null;
   if (typeof window.contractShares !== 'function') return;
-  try { _dsShares[c.id] = await contractShares(c); } catch (_){ _dsShares[c.id] = null; }
+  try { _dsShares[c.id] = await contractShares(c); } catch (_){ globalThis.hatiQuiet?.('dealstands:dsLoadShares', _); _dsShares[c.id] = null; }
   dsHostsFor(c).forEach(host => { const slot = host.querySelector('[data-ds-own]'); if (slot) slot.outerHTML = standsOwnerHeadHtml(c); });
 }
 /* every sheet on screen about this contract: the room's pane and the strips' */
@@ -706,7 +706,7 @@ function dsWireOwner(){
       e.preventDefault();
       const url = cp.getAttribute('data-ds-copy');
       try { await navigator.clipboard.writeText(url); if (window.toast) toast(dsT('ds_link_copied'), 'ok'); }
-      catch (_){ if (window.toast) toast(url, 'warn'); }
+      catch (_){ globalThis.hatiQuiet?.('dealstands:dsWireOwner (1)', _); if (window.toast) toast(url, 'warn'); }
       return;
     }
     const off = e.target.closest && e.target.closest('[data-ds-off]');
@@ -722,7 +722,7 @@ function dsWireOwner(){
       catch (err){ if (window.toast) toast((err && err.message) || dsT('ds_off_failed'), 'err'); return; }
       delete _dsShares[c.id];
       if (window.toast) toast(dsT('ds_off_done'), 'ok');
-      dsHostsFor(c).forEach(h => paintStandsPane(c, h.id === 'ws-stands-pane' ? null : h)); dsLoadShares(c);
+      dsHostsFor(c).forEach(h => paintStandsPane(c, h.id === 'ws-stands-pane' ? null : h)); Promise.resolve(dsLoadShares(c)).catch(err => globalThis.hatiQuiet?.('dealstands:dsWireOwner (2)', err));
       return;
     }
     const go = e.target.closest && e.target.closest('[data-ds-go]');
@@ -738,7 +738,7 @@ function dsWireOwner(){
     if (sh){
       e.preventDefault();
       const c = dsPressContract(sh);
-      if (c && window.openShareModal) openShareModal(c, { purpose: 'status' });
+      if (c && window.openShareModal) Promise.resolve(openShareModal(c, { purpose: 'status' })).catch(err => globalThis.hatiQuiet?.('dealstands:dsWireOwner (3)', err));
     }
   });
 }

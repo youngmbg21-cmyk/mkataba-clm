@@ -167,7 +167,7 @@ const JAMBO_FACE = {
    (mPhone, js/mobile.js). JAMBO_MARK_PATH is the one drawing; the bar's door
    and Jambo's window head draw it too. */
 const JAMBO_MARK_PATH = 'M8 1C8.5 5.2 10.8 7.5 15 8C10.8 8.5 8.5 10.8 8 15C7.5 10.8 5.2 8.5 1 8C5.2 7.5 7.5 5.2 8 1Z';
-const jamboBirdHere = () => { try { return typeof window !== 'undefined' && typeof window.mPhone === 'function' && !!window.mPhone(); } catch (_){ return false; } };
+const jamboBirdHere = () => { try { return typeof window !== 'undefined' && typeof window.mPhone === 'function' && !!window.mPhone(); } catch (_){ globalThis.hatiQuiet?.('components:jamboBirdHere', _); return false; } };
 const jamboMarkSvg = (size = 16, cls = '') =>
   `<svg class="jambo-mark${cls ? ' ' + cls : ''}" width="${size}" height="${size}" style="width:${size}px;height:${size}px" viewBox="-4 -4 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="${JAMBO_MARK_PATH}"/></svg>`;
 const jamboFaceHtml = (mood = 'hello', size = 28, cls = '') => jamboBirdHere()
@@ -177,7 +177,7 @@ const jamboFaceHtml = (mood = 'hello', size = 28, cls = '') => jamboBirdHere()
 function jamboFacePaint(root){
   try{ (root || document).querySelectorAll('img[data-jambo-face]').forEach(img => {
     const want = JAMBO_FACE[img.getAttribute('data-jambo-face')] || JAMBO_FACE.hello;
-    if (img.getAttribute('src') !== want) img.setAttribute('src', want); }); }catch(_){}
+    if (img.getAttribute('src') !== want) img.setAttribute('src', want); }); }catch(_){ globalThis.hatiQuiet?.('components:jamboFacePaint', _);}
 }
 /* ---- WHEN SOMETHING IS LOADING, SOMETHING MOVES (owner, 11 Oct 2026: "when
    something is loading, there should be some type of movement on screen so
@@ -236,8 +236,8 @@ const LAND_ANY = 'button:not([disabled]), [href], input:not([type="hidden"]):not
 let _land = null;   // { el, sel, at, obs }
 function landOff(){
   if (!_land) return;
-  try { if (_land.obs) _land.obs.disconnect(); } catch (_){}
-  try { _land.el.classList.remove('is-landed', 'is-landed-held'); } catch (_){}
+  try { if (_land.obs) _land.obs.disconnect(); } catch (_){ globalThis.hatiQuiet?.('components:landOff (1)', _);}
+  try { _land.el.classList.remove('is-landed', 'is-landed-held'); } catch (_){ globalThis.hatiQuiet?.('components:landOff (2)', _);}
   _land = null;
 }
 function landFind(target){
@@ -245,7 +245,7 @@ function landFind(target){
     if (typeof target === 'function') return target();
     if (typeof target === 'string') return document.querySelector(target);
     return target || null;
-  } catch (_){ return null; }
+  } catch (_){ globalThis.hatiQuiet?.('components:landFind', _); return null; }
 }
 const landShown = el => !!(el && el.isConnected && el.getClientRects && el.getClientRects().length);
 function landOn(target, opts = {}){
@@ -261,7 +261,7 @@ function landOn(target, opts = {}){
         resolve(null); return;
       }
       landOff();
-      try { el.scrollIntoView({ block: opts.block || 'nearest', inline: 'nearest' }); } catch (_){}
+      try { el.scrollIntoView({ block: opts.block || 'nearest', inline: 'nearest' }); } catch (_){ globalThis.hatiQuiet?.('components:go (1)', _);}
       el.classList.add('is-landed');
       const L = _land = { el, sel: typeof target === 'string' ? target : null, find: typeof target === 'function' ? target : null, at: Date.now(), obs: null, btn: null };
       /* ITS MAIN BUTTON, READY: Enter does it. A dropdown is never focused by
@@ -269,12 +269,12 @@ function landOn(target, opts = {}){
       const ready = host => {
         if (opts.focus === false || !host) return null;
         let b = null;
-        try { b = opts.focus ? host.querySelector(opts.focus) : (host.matches && host.matches(LAND_ANY) ? host : (host.querySelector(LAND_MAIN) || host.querySelector(LAND_ANY))); } catch (_){ b = null; }
+        try { b = opts.focus ? host.querySelector(opts.focus) : (host.matches && host.matches(LAND_ANY) ? host : (host.querySelector(LAND_MAIN) || host.querySelector(LAND_ANY))); } catch (_){ globalThis.hatiQuiet?.('components:ready (1)', _); b = null; }
         if (!b) return null;
         /* through the one focuser: after a mouse or finger press the button is ready with no ring (fieldFocus) */
-        if (b.tagName === 'SELECT'){ if (typeof fieldFocus === 'function') try { fieldFocus(b); } catch (_){} }
+        if (b.tagName === 'SELECT'){ if (typeof fieldFocus === 'function') try { fieldFocus(b); } catch (_){ globalThis.hatiQuiet?.('components:ready (2)', _);} }
         else if (typeof fieldFocus === 'function') try { fieldFocus(b, { preventScroll: true }); } catch (_){}
-        else try { b.focus({ preventScroll: true }); } catch (_){}
+        else try { b.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('components:ready (3)', _);}
         return b;
       };
       L.btn = ready(el);
@@ -296,14 +296,14 @@ function landOn(target, opts = {}){
              moments the landing keeps it in sight */
           if (Date.now() - L.at < LAND_KEEP_MS && L.el.isConnected){
             const r = L.el.getBoundingClientRect();
-            if (r.top < 0 || r.bottom > innerHeight) try { L.el.scrollIntoView({ block: opts.block || 'nearest', inline: 'nearest' }); } catch (_){}
+            if (r.top < 0 || r.bottom > innerHeight) try { L.el.scrollIntoView({ block: opts.block || 'nearest', inline: 'nearest' }); } catch (_){ globalThis.hatiQuiet?.('components:go (2)', _);}
           }
           if (opts.focus !== false && (!L.btn || !L.btn.isConnected)){
             const a = document.activeElement;
             if (!a || a === document.body) L.btn = ready(L.el);
           }
         });
-        try { L.obs.observe(document.body, { childList: true, subtree: true }); } catch (_){}
+        try { L.obs.observe(document.body, { childList: true, subtree: true }); } catch (_){ globalThis.hatiQuiet?.('components:go (3)', _);}
       }
       resolve(el);
     };
@@ -410,7 +410,7 @@ function wmLiftSet(p, y){
 const WM_STAGES = [['wm-dock', '#ig-dock'], ['wm-ins', '.ins-panel.is-jambo'], ['wm-st', '.st-cr .st-side']];
 function wmStageOf(p){
   if (typeof document === 'undefined' || !p || typeof p.matches !== 'function') return null;
-  const hit = WM_STAGES.find(([, sel]) => { try { return p.matches(sel); } catch (_){ return false; } });
+  const hit = WM_STAGES.find(([, sel]) => { try { return p.matches(sel); } catch (_){ globalThis.hatiQuiet?.('components:wmStageOf', _); return false; } });
   return hit ? document.getElementById(hit[0]) : null;
 }
 function wmStagesMount(){
@@ -580,7 +580,7 @@ function jamboAddFile(){
       window.ceLeaveGuard(() => { if (typeof window.rlCloseClauseEditor === 'function') window.rlCloseClauseEditor(); go(); }); return;
     }
     if (typeof window.tbOnScreen === 'function' && window.tbOnScreen() && typeof window.tbLeave === 'function'){ window.tbLeave(go); return; }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('components:jamboAddFile', _);}
   go();
 }
 /* the card grows with its words up to six lines (CSS caps it); a field that
@@ -628,7 +628,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
      takes its shape on the next frame: after a send, a focus, or a repaint */
   const refit = () => { try{ document.querySelectorAll('.jb-card > textarea').forEach(t => {
     const tall = t.parentElement.classList.contains('is-tall');
-    if ((tall && !t.value) || (!tall && t.value)) jamboCardGrow(t); }); }catch(_){} };
+    if ((tall && !t.value) || (!tall && t.value)) jamboCardGrow(t); }); }catch(_){ globalThis.hatiQuiet?.('components:refit', _);} };
   let _jbRefitAsked = false;
   const refitSoon = () => { if (_jbRefitAsked) return; _jbRefitAsked = true;
     (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : f => setTimeout(f, 16))(() => { _jbRefitAsked = false; refit(); }); };
@@ -636,7 +636,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('.jb-send')) setTimeout(refitSoon, 0); });
   document.addEventListener('focusin', e => { if (e.target && e.target.matches && e.target.matches('.jb-card > textarea')) refitSoon(); });
   if (typeof MutationObserver === 'function' && document.documentElement){
-    try{ new MutationObserver(refitSoon).observe(document.documentElement, { childList: true, subtree: true }); }catch(_){}
+    try{ new MutationObserver(refitSoon).observe(document.documentElement, { childList: true, subtree: true }); }catch(_){ globalThis.hatiQuiet?.('components:load (1)', _);}
   }
   document.addEventListener('keydown', e => {
     const t = e.target; if (!t || !t.matches || !t.matches('textarea[data-jb-enter]') || e.defaultPrevented) return;
@@ -660,9 +660,9 @@ const JB_WAY_FACES = new Set(['document', 'brief', 'fill', 'sign', 'share', 'his
 function jamboWaysHere(){
   /* NO LINKS LINE ON THE CLAUSES TAB (owner, 24 Nov 2026: "delete the highlighted area including the links but only for
      this tab so we can better utilize the space"): Jambo's box stands alone there; every other page keeps its line */
-  try { if (window.pdShowsDesk && window.pdShowsDesk() && window.pdTab && window.pdTab() === 'doc') return { k: 'doc', doors: [] }; } catch (_){}
+  try { if (window.pdShowsDesk && window.pdShowsDesk() && window.pdTab && window.pdTab() === 'doc') return { k: 'doc', doors: [] }; } catch (_){ globalThis.hatiQuiet?.('components:jamboWaysHere (1)', _);}
   let k = null;
-  try { k = (typeof window.guideHereKey === 'function') ? window.guideHereKey() : null; } catch (_){ k = null; }
+  try { k = (typeof window.guideHereKey === 'function') ? window.guideHereKey() : null; } catch (_){ globalThis.hatiQuiet?.('components:jamboWaysHere (2)', _); k = null; }
   if (!k && typeof state !== 'undefined' && state && state.view) k = state.view;
   const row = (k && typeof window.flowMapRow === 'function') ? window.flowMapRow(k) : null;
   if (!row) return { k: k || '', doors: [] };
@@ -686,7 +686,7 @@ function jamboWayGoneSigned(d){
   try {
     const id = jamboWayCid(), c = id && typeof window.getContract === 'function' ? window.getContract(id) : null;
     return !!(c && typeof window.negoWordingFrozen === 'function' && window.negoWordingFrozen(c));
-  } catch (_){ return false; }
+  } catch (_){ globalThis.hatiQuiet?.('components:jamboWayGoneSigned', _); return false; }
 }
 /* A DEAD BUTTON WEARING A LIVE ONE'S CLOTHES IS GREY, WITH ITS REASON (owner, 27 Nov 2026: "grey them out"): on THEIR paper
    (every upload) "fill in" has nothing of ours to fill unless a detail of our record is owed (pdFillGo opens that form) */
@@ -697,7 +697,7 @@ function jamboWayShutWhy(d){
   if (d === 'redline' || d === 'share') try {
     const id = jamboWayCid(), c = id && typeof window.getContract === 'function' ? window.getContract(id) : null;
     if (c && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)) return _jbT(d === 'share' ? 'sh_unread' : 'ng_start_unread');
-  } catch (_){ /* the link stands */ }
+  } catch (_){ globalThis.hatiQuiet?.('components:jamboWayShutWhy (1)', _); /* the link stands */ }
   if (d !== 'fill') return '';
   try {
     const id = jamboWayCid(), c = id && typeof window.getContract === 'function' ? window.getContract(id) : null;
@@ -705,7 +705,7 @@ function jamboWayShutWhy(d){
       && !(typeof window.pd2TheirsDetailsOwed === 'function' && window.pd2TheirsDetailsOwed(c))) return _jbT('pd2_fill_theirs');
     /* signed wording takes no answer (Deep Check R26-2): grey, with why */
     if (c && typeof window.pd2FillHeldWhy === 'function' && window.pd2FillHeldWhy(c) === 'signed' && typeof window.pd2FillFrozenSay === 'function') return window.pd2FillFrozenSay(c);
-  } catch (_){ /* the link stands */ }
+  } catch (_){ globalThis.hatiQuiet?.('components:jamboWayShutWhy (2)', _); /* the link stands */ }
   return '';
 }
 /* which of a row's links stand grey, so a row kept between two papers is redrawn when that changes */
@@ -714,7 +714,7 @@ function jamboWayShutAttr(d){ const w = jamboWayShutWhy(d); return w ? ` disable
 function jamboWayWord(k){
   /* P-31 AS DRAWN (21 Nov 2026): beside the Contracts place, a paper chosen on the Wall included, the links line says them
      in full, as the list's own line does ("upload a document · draft a new agreement · discover") */
-  try { if (window.CA_CHIP_WALL_WORD && window.CA_CHIP_WALL_WORD[k] && typeof window.regPlaceUp === 'function' && window.regPlaceUp()) return _jbT(window.CA_CHIP_WALL_WORD[k]); } catch (_){ /* the short word stands */ }
+  try { if (window.CA_CHIP_WALL_WORD && window.CA_CHIP_WALL_WORD[k] && typeof window.regPlaceUp === 'function' && window.regPlaceUp()) return _jbT(window.CA_CHIP_WALL_WORD[k]); } catch (_){ globalThis.hatiQuiet?.('components:jamboWayWord', _); /* the short word stands */ }
   const w = _jbT('ca_w_' + k); return (w && w !== 'ca_w_' + k) ? w : k; }
 /* THE LINKS LINE'S WORDS START WITH A CAPITAL (owner, 28 Nov 2026: "the first letter of the word should be big letter"):
    "Fill in · Redline · Share · History", on every row the line draws, carries or shortens */
@@ -809,7 +809,7 @@ function jamboShortOf(b){
 }
 let _jbFitCanvas = null;
 function jamboTextW(text, font){
-  try { _jbFitCanvas = _jbFitCanvas || document.createElement('canvas'); const g = _jbFitCanvas.getContext('2d'); g.font = font; return g.measureText(text).width; } catch (_){ return text.length * 7; }
+  try { _jbFitCanvas = _jbFitCanvas || document.createElement('canvas'); const g = _jbFitCanvas.getContext('2d'); g.font = font; return g.measureText(text).width; } catch (_){ globalThis.hatiQuiet?.('components:jamboTextW', _); return text.length * 7; }
 }
 function jamboWaysFitOne(row){
   const btns = [...row.querySelectorAll(':scope > button')].filter(b => b.classList.contains('is-fit-off') || getComputedStyle(b).display !== 'none'); if (!btns.length) return;
@@ -845,7 +845,7 @@ function jamboWaysFit(){
   if (typeof document === 'undefined') return;
   const S0 = jamboWaysFit._rows || (jamboWaysFit._rows = (typeof WeakSet === 'function') ? new WeakSet() : null);
   document.querySelectorAll(JB_FIT_ROWS).forEach(r => {
-    try { jamboWaysFitOne(r); } catch (_){ /* a convenience */ }
+    try { jamboWaysFitOne(r); } catch (_){ globalThis.hatiQuiet?.('components:jamboWaysFit', _); /* a convenience */ }
     /* a row that comes into sight later (its line unhidden, a face turned) or changes width is fitted then */
     if (S0 && !S0.has(r) && typeof ResizeObserver === 'function'){ S0.add(r); let lw = -1; new ResizeObserver(() => { const w = r.clientWidth; if (w === lw) return; lw = w; jamboWaysQueue(); }).observe(r); }
   });
@@ -936,7 +936,7 @@ function tabsFitOne(row){
 }
 function tabsFitAll(){
   if (typeof document === 'undefined') return;
-  document.querySelectorAll(TABS_FIT_ROWS).forEach(r => { r.setAttribute('data-tabs-fit', ''); try { tabsFitOne(r); } catch (_){ /* a convenience */ } });
+  document.querySelectorAll(TABS_FIT_ROWS).forEach(r => { r.setAttribute('data-tabs-fit', ''); try { tabsFitOne(r); } catch (_){ globalThis.hatiQuiet?.('components:tabsFitAll', _); /* a convenience */ } });
 }
 function tabsMenuShut(){ document.querySelectorAll('#tabs-more-menu').forEach(m => m.remove()); document.querySelectorAll('[data-tabs-more][aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false')); }
 function tabsMenuOpen(more){
@@ -966,7 +966,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('tabs-more-menu')) tabsMenuShut(); });
 }
 let _jbWaysQueued = false;
-function jamboWaysQueue(){ if (_jbWaysQueued) return; _jbWaysQueued = true; const run = () => { _jbWaysQueued = false; try { jamboWaysSync(); } catch (_){ /* a convenience */ } try { jamboWaysFit(); } catch (_){ /* a convenience */ } try { tabsFitAll(); } catch (_){ /* a convenience */ } };
+function jamboWaysQueue(){ if (_jbWaysQueued) return; _jbWaysQueued = true; const run = () => { _jbWaysQueued = false; try { jamboWaysSync(); } catch (_){ /* a convenience */ } try { jamboWaysFit(); } catch (_){ globalThis.hatiQuiet?.('components:run (1)', _); /* a convenience */ } try { tabsFitAll(); } catch (_){ globalThis.hatiQuiet?.('components:run (2)', _); /* a convenience */ } };
   /* its own small task after the repaint, never inside the frame that drew it (home-speed-verify: a switch's freeze) */
   setTimeout(run, 0); }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function'){
@@ -1031,11 +1031,11 @@ function splitHtml(o = {}){
 }
 /* the reader's stored width, or null; a browser that keeps nothing keeps nothing */
 function splitPref(key){
-  try { const v = Number(localStorage.getItem(key)); if (v > 0 && isFinite(v)) return Math.round(v); } catch (_){ return null; }
+  try { const v = Number(localStorage.getItem(key)); if (v > 0 && isFinite(v)) return Math.round(v); } catch (_){ globalThis.hatiQuiet?.('components:splitPref', _); return null; }
   return null;
 }
 function splitSave(key, w){
-  try { if (w == null) localStorage.removeItem(key); else localStorage.setItem(key, String(Math.round(w))); } catch (_){}
+  try { if (w == null) localStorage.removeItem(key); else localStorage.setItem(key, String(Math.round(w))); } catch (_){ globalThis.hatiQuiet?.('components:splitSave', _);}
 }
 const splitRest = h => Number(typeof h.w0 === 'function' ? h.w0() : h.w0) || h.min || 0;
 /* The width the panel takes in a room `avail` wide: the reader's choice or
@@ -1122,7 +1122,7 @@ function splitWire(rez, h){
     /* the strip's LEFT edge is the seam (it lies on the panel's side) */
     /* measured from the SEAM itself (the edge less the width in force), never the strip's drawn box: a strip shifted by
        a transform (#ig-resizer's -7px) made the panel jump by the shift at the first move (#762) */
-    let seam = null; try { seam = h.edge() - splitWidth(h); } catch (_){ seam = null; }
+    let seam = null; try { seam = h.edge() - splitWidth(h); } catch (_){ globalThis.hatiQuiet?.('components:splitWire (1)', _); seam = null; }
     const hb = rez.getBoundingClientRect(); grabDx = (Number.isFinite(seam) ? seam : hb.left) - e.clientX;
     /* a width transition would make the handle trail the pointer */
     if (typeof h.dragging === 'function') h.dragging(true);
@@ -1138,7 +1138,7 @@ function splitWire(rez, h){
   });
   rez.addEventListener('dblclick', () => { _splitSaveOf(h, null); splitFit(rez, h); settle(); });
   if (!h._splitResize && typeof h.resize === 'function' && typeof window !== 'undefined' && window.addEventListener){
-    h._splitResize = true; window.addEventListener('resize', () => { try { h.resize(); } catch (_){} });
+    h._splitResize = true; window.addEventListener('resize', () => { try { h.resize(); } catch (_){ globalThis.hatiQuiet?.('components:splitWire (2)', _);} });
   }
 }
 /* ROOM TO SPREAD (owner, 28 Oct 2026: "this design should be for all pages
@@ -1221,7 +1221,7 @@ function listSpreadCheck(){
     /* inside the breath, asked again once it is over — never dropped */
     if (now - last < 600){ if (!_spreadLater){ _spreadLater = setTimeout(() => { _spreadLater = null; listSpreadCheck(); }, 620 - (now - last)); } return; }
     _spreadFlip.set(seat, now);
-    try { v.repaint(); } catch (_){}
+    try { v.repaint(); } catch (_){ globalThis.hatiQuiet?.('components:listSpreadCheck', _);}
   });
 }
 /* ---- THE LIST'S COLUMNS, ONE RULE ON EVERY LIST (owner, 28 Oct 2026: "there should be a rule that one
@@ -1241,12 +1241,12 @@ const LIST_NAME_MAX = 480;
 const LIST_COLW_KEY = 'hati.v1.colw.';
 const _listFit = new Map();
 function listColWidths(seat){
-  try { const v = JSON.parse(localStorage.getItem(LIST_COLW_KEY + seat) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (_){ return {}; }
+  try { const v = JSON.parse(localStorage.getItem(LIST_COLW_KEY + seat) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (_){ globalThis.hatiQuiet?.('components:listColWidths', _); return {}; }
 }
 function listColWidthSet(seat, k, w){
   const all = listColWidths(seat);
   if (w == null) delete all[k]; else all[k] = Math.round(w);
-  try { if (Object.keys(all).length) localStorage.setItem(LIST_COLW_KEY + seat, JSON.stringify(all)); else localStorage.removeItem(LIST_COLW_KEY + seat); } catch (_){}
+  try { if (Object.keys(all).length) localStorage.setItem(LIST_COLW_KEY + seat, JSON.stringify(all)); else localStorage.removeItem(LIST_COLW_KEY + seat); } catch (_){ globalThis.hatiQuiet?.('components:listColWidthSet', _);}
 }
 const listColMin = c => c && c.name ? 200 : Math.max(48, Math.round((Number(c && c.w0) || 80) * 0.6));
 const listColMax = c => c && c.name ? 640 : Math.round((Number(c && c.w0) || 80) * 3);
@@ -1313,12 +1313,12 @@ function listColsLearn(seat, raw){
     { const v0 = _listFit.get(seat), iw0 = typeof innerWidth === 'number' ? innerWidth : 0;
       if (v0 && t.getBoundingClientRect().width > real + 2 && v0.overIw !== iw0 && typeof v0.repaint === 'function'){
         v0.overIw = iw0; v0.settled = Math.max(0, Math.round(real - (_listOff.get(seat) || 0))); v0.settledPanel = true; v0.iw = iw0;
-        try { v0.repaint(); } catch (_){} return; } }
+        try { v0.repaint(); } catch (_){ globalThis.hatiQuiet?.('components:listColsLearn (1)', _);} return; } }
     /* drawn before its page was in sight (no room measured): measured now, drawn once more */
     if (!(raw > 0)){
       if (!(listSpreadMeasure().room > 0) || _listZeroOnce.has(seat)) return;
       _listZeroOnce.add(seat);
-      const v0 = _listFit.get(seat); if (v0 && typeof v0.repaint === 'function') try { v0.repaint(); } catch (_){}
+      const v0 = _listFit.get(seat); if (v0 && typeof v0.repaint === 'function') try { v0.repaint(); } catch (_){ globalThis.hatiQuiet?.('components:listColsLearn (2)', _);}
       return;
     }
     _listZeroOnce.delete(seat);
@@ -1333,7 +1333,7 @@ function listColsLearn(seat, raw){
     const before = v.settled;
     v.settled = fresh; v.settledPanel = fm.panel; v.iw = typeof innerWidth === 'number' ? innerWidth : 0;
     if (Math.abs(now - used) <= 4 || (before > 0 && Math.abs(before - fresh) <= 4 && Math.abs(off - was) <= 4)) return;
-    if (typeof v.repaint === 'function') try { v.repaint(); } catch (_){}
+    if (typeof v.repaint === 'function') try { v.repaint(); } catch (_){ globalThis.hatiQuiet?.('components:listColsLearn (3)', _);}
   });
 }
 let _listFitObs = null;
@@ -1368,7 +1368,7 @@ function listColsCheck(){
     const t0 = Date.now(), last = _listFitFlip.get(seat) || 0;
     if (t0 - last < 600){ if (!_listFitLater) _listFitLater = setTimeout(() => { _listFitLater = null; listColsCheck(); }, 620 - (t0 - last)); return; }
     _listFitFlip.set(seat, t0);
-    try { v.repaint(); } catch (_){}
+    try { v.repaint(); } catch (_){ globalThis.hatiQuiet?.('components:listColsCheck', _);}
   });
 }
 /* the drawing: a <col> per column (its key, its width; data-floor on the name, data-spread on one that
@@ -1399,7 +1399,7 @@ if (typeof document !== 'undefined' && document.addEventListener){
     const move = ev => { w = Math.min(listColMax(spec), Math.max(listColMin(spec), w0 + (ev.clientX - x0))); if (col) col.style.width = Math.round(w) + 'px'; };
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
       g.classList.remove('is-drag'); document.body.style.cursor = '';
-      if (Math.abs(w - w0) >= 2){ listColWidthSet(seat, k, w); if (v && typeof v.repaint === 'function') try { v.repaint(); } catch (_){} } };
+      if (Math.abs(w - w0) >= 2){ listColWidthSet(seat, k, w); if (v && typeof v.repaint === 'function') try { v.repaint(); } catch (_){ globalThis.hatiQuiet?.('components:up', _);} } };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   }, true);
   document.addEventListener('dblclick', e => {
@@ -1407,7 +1407,7 @@ if (typeof document !== 'undefined' && document.addEventListener){
     e.preventDefault(); e.stopPropagation();
     const seat = g.getAttribute('data-lc-grip'), k = g.getAttribute('data-lc-k');
     listColWidthSet(seat, k, null);
-    const v = _listFit.get(seat); if (v && typeof v.repaint === 'function') try { v.repaint(); } catch (_){}
+    const v = _listFit.get(seat); if (v && typeof v.repaint === 'function') try { v.repaint(); } catch (_){ globalThis.hatiQuiet?.('components:load (2)', _);}
   }, true);
   /* a press on the grip is not a press on the head (a sort) */
   document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('.lc-grip')){ e.preventDefault(); e.stopPropagation(); } }, true);
@@ -1427,7 +1427,7 @@ Object.assign(window,{SPLIT_GRIP,SPLIT_OVER_AT,SPLIT_PEEK,splitKeep,splitOver,sp
    pieces. Nothing moves for a reader who asked for less motion. */
 const LIST_GLIDE_MS = 240;
 const LIST_GLIDE_EASE = 'cubic-bezier(.2,.7,.3,1)';   /* --ease */
-function listGlideOff(){ try { return typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_){ return true; } }
+function listGlideOff(){ try { return typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_){ globalThis.hatiQuiet?.('components:listGlideOff', _); return true; } }
 function listGlideTake(scope, sel, attr){
   if (typeof document === 'undefined' || listGlideOff()) return null;
   const host = typeof scope === 'string' ? document.querySelector(scope) : scope; if (!host) return null;
@@ -1476,10 +1476,10 @@ function jamboAskLater(q, busy, run){
 }
 function jamboLaterTick(){
   const h = _jbLater[0]; if (!h) return;
-  let b = false; try { b = !!h.busy(); } catch (_){ b = false; }
+  let b = false; try { b = !!h.busy(); } catch (_){ globalThis.hatiQuiet?.('components:jamboLaterTick (1)', _); b = false; }
   if (b){ setTimeout(jamboLaterTick, JB_LATER_TICK); return; }
   _jbLater.shift();
-  try { h.run(h.q); } catch (_){ /* the host says its own failures */ }
+  try { h.run(h.q); } catch (_){ globalThis.hatiQuiet?.('components:jamboLaterTick (2)', _); /* the host says its own failures */ }
   if (_jbLater.length) setTimeout(jamboLaterTick, JB_LATER_TICK);
 }
 function jamboLaterCount(){ return _jbLater.length; }
@@ -1503,12 +1503,12 @@ const FACE_SWAP_INK_MS = 200;
 function faceSwap(host, keyOf, paint, o = {}){
   host = typeof host === 'string' ? document.querySelector(host) : host;
   const before = host ? host._faceKey : null;
-  let key = null; try { key = keyOf(); } catch (_){ key = null; }
+  let key = null; try { key = keyOf(); } catch (_){ globalThis.hatiQuiet?.('components:faceSwap (1)', _); key = null; }
   const go = !!(host && before != null && key != null && key !== before && !listGlideOff() && typeof host.animate === 'function' && host.getClientRects().length);
   const ink0 = go && o.ink ? host.querySelector(o.ink) : null;
   const inkWas = ink0 ? { k: ink0.getAttribute(o.inkKey || 'data-key'), r: ink0.getBoundingClientRect() } : null;
   const out = paint();
-  if (host){ try { host._faceKey = keyOf(); } catch (_){ host._faceKey = null; } }
+  if (host){ try { host._faceKey = keyOf(); } catch (_){ globalThis.hatiQuiet?.('components:faceSwap (2)', _); host._faceKey = null; } }
   if (!go) return out;
   /* the underline glides from the tab it was under to the tab pressed */
   const ink1 = inkWas && o.ink ? host.querySelector(o.ink) : null;
@@ -1517,7 +1517,7 @@ function faceSwap(host, keyOf, paint, o = {}){
     if (r1.width && r0.width){
       const dx = Math.round(r0.left - r1.left), sx = Math.max(0.2, Math.min(5, r0.width / r1.width));
       try { ink1.animate([{ transform: `translateX(${dx}px) scaleX(${sx})`, transformOrigin: 'left center' }, { transform: 'none', transformOrigin: 'left center' }],
-        { duration: FACE_SWAP_INK_MS, easing: LIST_GLIDE_EASE, pseudoElement: '::after' }); } catch (_){ /* a browser without pseudo-element motion: the line is simply there */ }
+        { duration: FACE_SWAP_INK_MS, easing: LIST_GLIDE_EASE, pseudoElement: '::after' }); } catch (_){ globalThis.hatiQuiet?.('components:faceSwap (3)', _); /* a browser without pseudo-element motion: the line is simply there */ }
     }
   }
   return out;
@@ -1559,14 +1559,14 @@ function jamboTalkShows(key){ return !!_jt.on && (key == null || _jt.key === Str
 /* every scroller of the landing panel that holds an id, read before the view turns */
 function jamboScrollKeep(root){
   const out = [];
-  try { if (root && root.querySelectorAll) [root, ...root.querySelectorAll('[id]')].forEach(el => { if (el && el.id && el.scrollTop > 0) out.push({ id: el.id, top: el.scrollTop }); }); } catch (_){}
+  try { if (root && root.querySelectorAll) [root, ...root.querySelectorAll('[id]')].forEach(el => { if (el && el.id && el.scrollTop > 0) out.push({ id: el.id, top: el.scrollTop }); }); } catch (_){ globalThis.hatiQuiet?.('components:jamboScrollKeep', _);}
   return out;
 }
 function jamboScrollPut(keep){
   if (!Array.isArray(keep) || !keep.length || typeof document === 'undefined') return;
   const put = () => keep.forEach(k => { const el = document.getElementById(k.id); if (el) el.scrollTop = k.top; });
   put();
-  try { requestAnimationFrame(() => { put(); requestAnimationFrame(put); }); } catch (_){}
+  try { requestAnimationFrame(() => { put(); requestAnimationFrame(put); }); } catch (_){ globalThis.hatiQuiet?.('components:jamboScrollPut', _);}
 }
 /* typing turned the panel to Jambo: the landing's scrolls are kept first */
 function jamboTalkOpen(key, root){
@@ -1588,7 +1588,7 @@ function jamboTalkClose(){
 function jamboTalkLeave(){
   if (!_jt.on) return false;
   _jt.on = false; _jt.keep = null;
-  try { if (typeof window !== 'undefined' && typeof window.jlTalkLeft === 'function') window.jlTalkLeft(); } catch (_){}
+  try { if (typeof window !== 'undefined' && typeof window.jlTalkLeft === 'function') window.jlTalkLeft(); } catch (_){ globalThis.hatiQuiet?.('components:jamboTalkLeave', _);}
   return true;
 }
 /* the conversation view is up on the page in front (the record may name a
@@ -1597,7 +1597,7 @@ function jamboTalkUp(){
   if (!_jt.on) return false;
   const h = JT_BACK[String(_jt.key || '').split(':')[0]];
   if (!h) return false;
-  try { return h.here ? !!h.here(_jt.key) : true; } catch (_){ return false; }
+  try { return h.here ? !!h.here(_jt.key) : true; } catch (_){ globalThis.hatiQuiet?.('components:jamboTalkUp', _); return false; }
 }
 /* the one back: the host whose page the record is for turns its panel back */
 function jamboTalkBack(){
@@ -1650,7 +1650,7 @@ function jamboDoorHtml(o){
   /* THE SAP WAY (the owner picked it by name, 10 Nov 2026): the page links ride THIS line, at its right end
      before the bin — not a row of their own above the box. jamboWaysSync keeps them in step with the page. */
   let ways = '';
-  try { if (o.ways !== false && typeof window.jamboWaysHtml === 'function' && typeof window.jamboWaysHere === 'function') ways = window.jamboWaysHtml(window.jamboWaysHere(), 'is-in-door'); } catch (_){ ways = ''; }
+  try { if (o.ways !== false && typeof window.jamboWaysHtml === 'function' && typeof window.jamboWaysHere === 'function') ways = window.jamboWaysHtml(window.jamboWaysHere(), 'is-in-door'); } catch (_){ globalThis.hatiQuiet?.('components:jamboDoorHtml', _); ways = ''; }
   return `<div class="jb-door" data-jb-door${o.on ? '' : ' hidden'}><button type="button" class="jb-door-back" ${o.attr || 'data-jt-back'}="${e(o.back || '')}" title="${e(tip)}" aria-label="${e(tip)}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><use href="#i-left"/></svg><span>${e(to)}</span></button><span class="jb-door-sp"></span>${ways}${o.bin || ''}</div>`;
 }
 /* …AND ITS MIRROR ON THE LANDING (owner picked "\"Jambo ›\" above the box", 28 Oct 2026): once something has been
@@ -1666,7 +1666,7 @@ function jamboFwdHtml(o){
   /* THE PAGE LINKS RIDE THIS LINE TOO (owner, 11 Nov 2026: the links went missing once "Jambo ›" stood above the box):
      it is the same spot as the way back, so it carries them the same way, at its right end */
   let ways = '';
-  try { if (o.ways !== false && typeof window.jamboWaysHtml === 'function' && typeof window.jamboWaysHere === 'function') ways = window.jamboWaysHtml(window.jamboWaysHere(), 'is-in-door'); } catch (_){ ways = ''; }
+  try { if (o.ways !== false && typeof window.jamboWaysHtml === 'function' && typeof window.jamboWaysHere === 'function') ways = window.jamboWaysHtml(window.jamboWaysHere(), 'is-in-door'); } catch (_){ globalThis.hatiQuiet?.('components:jamboFwdHtml', _); ways = ''; }
   return `<div class="jb-door jb-door-fwd-line" data-jb-fwd-door${o.on ? '' : ' hidden'}><button type="button" class="jb-door-back jb-door-fwd${jamboThinkingNow() ? ' is-busy' : ''}" data-jb-fwd="${e(o.host || '')}" title="${e(tip)}" aria-label="${e(tip)}"><span>${e(jb)}</span><span class="jb-fwd-dots" aria-hidden="true"><i></i><i></i><i></i></span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><use href="#i-right"/></svg></button><span class="jb-door-sp"></span>${ways}</div>`;
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !(typeof window !== 'undefined' && window._jbFwdWired)){
@@ -1693,7 +1693,7 @@ const JB_STEP_KEYS = { search_contracts: 'jb_st_search', search_hati: 'jb_st_sea
   compare_contracts: 'jb_st_compare', check_against_playbook: 'jb_st_playbook', get_insights_panel: 'jb_st_insights',
   get_dependents: 'jb_st_family', get_counterparty: 'jb_st_party', get_obligations: 'jb_st_duties',
   walk_through: 'jb_st_walk', deliver_answer: 'jb_st_write' };
-function jamboThinkingNow(){ try { return typeof window.aiThinkingNow === 'function' ? !!window.aiThinkingNow() : !!(window.ai && window.ai.busy); } catch (_){ return false; } }
+function jamboThinkingNow(){ try { return typeof window.aiThinkingNow === 'function' ? !!window.aiThinkingNow() : !!(window.ai && window.ai.busy); } catch (_){ globalThis.hatiQuiet?.('components:jamboThinkingNow', _); return false; } }
 /* the words now: never ending in "…" (the dots say it) */
 function jamboStatusWords(){
   const S = JB_STATUS, tr = (k, v) => (typeof i18t === 'function') ? i18t(k, v) : k;
@@ -1712,7 +1712,7 @@ function jamboStepSay(tool, input){
   let k = JB_STEP_KEYS[String(tool || '')] || 'jb_st_lookup', vars = null;
   if (k === 'jb_st_read'){
     const id = String((input && (input.id || input.ref)) || '').trim();
-    let c = null; try { c = id && typeof window.getContract === 'function' ? window.getContract(id) : null; } catch (_){ c = null; }
+    let c = null; try { c = id && typeof window.getContract === 'function' ? window.getContract(id) : null; } catch (_){ globalThis.hatiQuiet?.('components:jamboStepSay', _); c = null; }
     const ref = c ? String(c.contractNo || c.id) : id.slice(0, 24);
     if (ref) vars = { ref }; else k = 'jb_st_read_any';
   }
@@ -1724,7 +1724,7 @@ function jamboStopGone(g){ return g !== JB_STATUS.gen; }
 function jamboStop(){
   const S = JB_STATUS, fn = S.stop; if (!fn) return;
   S.gen++; S.stop = null; S.live = false; S.key = ''; S.at = 0;
-  try { fn(); } catch (_){}
+  try { fn(); } catch (_){ globalThis.hatiQuiet?.('components:jamboStop', _);}
 }
 function jamboStatusPatch(){
   if (typeof document === 'undefined') return;
@@ -1783,7 +1783,7 @@ function jamboHeadCtxSync(root){
   const t = jamboHeadCtxOf();
   R.querySelectorAll('.jb-head-ctx').forEach(n => { const w = t ? '· ' + t : ''; if (n.textContent !== w) n.textContent = w; n.hidden = !t; if (t) n.title = t; else n.removeAttribute('title'); });
   /* the box's hint follows the Amend many card (caCmdAmnPhSync): "Tell Jambo how to change the wording…" */
-  if (typeof window.caCmdAmnPhSync === 'function') try { window.caCmdAmnPhSync(); } catch (_){}
+  if (typeof window.caCmdAmnPhSync === 'function') try { window.caCmdAmnPhSync(); } catch (_){ globalThis.hatiQuiet?.('components:jamboHeadCtxSync', _);}
 }
 /* shown or hidden in place by a host painted once (the list panel, Settings) */
 function jamboDoorSync(root, on){
@@ -1835,7 +1835,7 @@ function jamboReadStamp(){
   if (!(jamboReadStamp._n <= H.length)) jamboReadStamp._n = 0;
   for (let i = jamboReadStamp._n; i < H.length; i++){
     const m = H[i];
-    if (m && !m.read && (m.role === 'assistant' || m.role === 'st') && !m.err && typeof window.aiReadFrom === 'function'){ try { m.read = window.aiReadFrom(); } catch (_){} }
+    if (m && !m.read && (m.role === 'assistant' || m.role === 'st') && !m.err && typeof window.aiReadFrom === 'function'){ try { m.read = window.aiReadFrom(); } catch (_){ globalThis.hatiQuiet?.('components:jamboReadStamp', _);} }
   }
   jamboReadStamp._n = H.length;
   jamboHeadCtxSync();
@@ -1849,7 +1849,7 @@ function jamboTurnHtml(m, i, H, host){
       : born === 'ai' ? (typeof window.aiMsgHtml === 'function' ? window.aiMsgHtml(m, i) : '')
       : born === 'st' ? (typeof window.stJbTurnHtml === 'function' && m.st ? window.stJbTurnHtml(m.st) : '')
       : (typeof window.igMsgHTML === 'function' ? window.igMsgHTML(m, i, H) : '');
-  } catch (_){ inner = ''; }
+  } catch (_){ globalThis.hatiQuiet?.('components:jamboTurnHtml', _); inner = ''; }
   if (!inner) return '';
   /* the side panel's builder says what it read itself; the others say it here */
   /* THE SAP WAY: the toolbar under an answer carries the source line inside its More menu (igSapHtml); a builder
@@ -1908,9 +1908,9 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     e.preventDefault(); e.stopPropagation();
     const q = ask.getAttribute('data-jb-ask') || '', host = (ask.closest('.jb-turn') || {}).getAttribute ? ask.closest('.jb-turn').getAttribute('data-jb-host') : '';
     if (!q) return;
-    if (host === 'ig' && typeof window.intelAsk === 'function') window.intelAsk(q, { typed: true });
+    if (host === 'ig' && typeof window.intelAsk === 'function') Promise.resolve(window.intelAsk(q, { typed: true })).catch(err => globalThis.hatiQuiet?.('components:load (3)', err));
     else if (host === 'st' && typeof window.stJbAsk === 'function') window.stJbAsk(q);
-    else if (typeof window.aiAskWords === 'function') window.aiAskWords(q);
+    else if (typeof window.aiAskWords === 'function') Promise.resolve(window.aiAskWords(q)).catch(err => globalThis.hatiQuiet?.('components:load (4)', err));
   }, true);
 }
 /* true when this message has been drawn before; the first ask marks it */
@@ -1927,7 +1927,7 @@ var JB_TURN_HOSTS = { ai: ['#ai-feed', '#jl-feed'], ig: ['#ig-dock [data-jb-turn
 function jamboTurnsTake(keep){
   if (typeof document === 'undefined') return;
   Object.values(JB_TURN_HOSTS).flat().forEach(sel => {
-    let el = null; try { el = document.querySelector(sel); } catch (_){ el = null; }
+    let el = null; try { el = document.querySelector(sel); } catch (_){ globalThis.hatiQuiet?.('components:jamboTurnsTake', _); el = null; }
     if (!el || el === keep || (keep && (el.contains(keep) || keep.contains(el)))) return;
     el.querySelectorAll('.jb-turn, .ai-msg, .st-jb-turn').forEach(n => n.remove());
   });
@@ -1936,9 +1936,9 @@ function jamboTurnsTake(keep){
    charts are bound wherever its turns are drawn */
 function jamboTurnsAfter(root){
   if (!root) return;
-  if (root.querySelector('[data-jb-born="ai"]') && typeof window.aiFeedWire === 'function') try { window.aiFeedWire(root); } catch (_){}
-  if (typeof window.aiChartSweep === 'function') try { window.aiChartSweep(); } catch (_){}
-  if (typeof window.aiHydrateCharts === 'function'){ const b = jamboConvo().flatMap(m => (m && m.blocks) || []); if (b.length) try { window.aiHydrateCharts(b); } catch (_){} }
+  if (root.querySelector('[data-jb-born="ai"]') && typeof window.aiFeedWire === 'function') try { window.aiFeedWire(root); } catch (_){ globalThis.hatiQuiet?.('components:jamboTurnsAfter (1)', _);}
+  if (typeof window.aiChartSweep === 'function') try { window.aiChartSweep(); } catch (_){ globalThis.hatiQuiet?.('components:jamboTurnsAfter (2)', _);}
+  if (typeof window.aiHydrateCharts === 'function'){ const b = jamboConvo().flatMap(m => (m && m.blocks) || []); if (b.length) try { Promise.resolve(window.aiHydrateCharts(b)).catch(err => globalThis.hatiQuiet?.('components:jamboTurnsAfter (3)', err)); } catch (_){ globalThis.hatiQuiet?.('components:jamboTurnsAfter (4)', _);} }
 }
 /* a press in a turn drawn away from its own host: go there and press it there */
 var JB_HOST_ROOT = { ig: '#ig-dock', st: '#st-jb-feed' };
@@ -1959,13 +1959,13 @@ function jamboForeignPress(born, i, btn){
       if (typeof window.setView === 'function') window.setView('team');
       if (typeof window.stTalkReopen === 'function') window.stTalkReopen();
     } else return false;
-  } catch (_){ say(); return true; }
+  } catch (_){ globalThis.hatiQuiet?.('components:jamboForeignPress', _); say(); return true; }
   let n = 0;
   const go = () => {
     const root = document.querySelector(JB_HOST_ROOT[born]);
     const turn = root && root.querySelector(`.jb-turn[data-jb-turn="${i}"][data-jb-host="${born}"]`);
     const twin = turn && [...turn.querySelectorAll('button, a, [role="button"], [data-ca-act]')].find(b => jamboPressKey(b) === key);
-    if (twin){ try { twin.scrollIntoView({ block: 'nearest' }); } catch (_){} twin.click(); return; }
+    if (twin){ try { twin.scrollIntoView({ block: 'nearest' }); } catch (_){ globalThis.hatiQuiet?.('components:go (4)', _);} twin.click(); return; }
     if (++n < 30){ setTimeout(go, 100); return; }
     say();
   };
@@ -2053,7 +2053,7 @@ function jamboOverviewHtml(o, slot){
    narrowed to it (regShowOnly), so a tile's number is the list it opens */
 function jov5Signed(){
   const L = (typeof state !== 'undefined' && state && Array.isArray(state.contracts)) ? state.contracts.filter(c => c && (c.status === 'Signed' || c.status === 'Executed') && !c.archived) : [];
-  const day = c => { try { return (typeof window.contractSignedAt === 'function' && window.contractSignedAt(c)) || String(c.lastAction || ''); } catch (_){ return ''; } };
+  const day = c => { try { return (typeof window.contractSignedAt === 'function' && window.contractSignedAt(c)) || String(c.lastAction || ''); } catch (_){ globalThis.hatiQuiet?.('components:day', _); return ''; } };
   return L.map(c => ({ c, day: day(c) })).sort((a, b) => String(b.day).localeCompare(String(a.day)));
 }
 /* a contract's value, short, in its own currency — never shown to a person not allowed to see values, never for
@@ -2065,7 +2065,7 @@ function jov5Money(c){
     if (typeof window.isMonetary === 'function' && !window.isMonetary(c)) return '';
     if (typeof window.fxIsPay === 'function' && window.fxIsPay(c)) return '';
     if (typeof window.fmtMoneyShortIn === 'function' && typeof window.contractCurrency === 'function') return window.fmtMoneyShortIn(Number(c.value), window.contractCurrency(c));
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('components:jov5Money', _);}
   return '';
 }
 function jov5Open(id){ if (typeof window.roomHomeLand === 'function') window.roomHomeLand(id, { open: true }); else if (typeof window.regOpenContract === 'function') window.regOpenContract(id); }
@@ -2173,9 +2173,9 @@ function jamboBinSync(root, talking){
 }
 function jamboBinPress(){
   if (typeof window.aiConvoClear === 'function') window.aiConvoClear(); else if (window.ai) window.ai.history = [];
-  if (typeof window.aiHostsRepaint === 'function') try { window.aiHostsRepaint(); } catch (_){}
-  if (typeof window.renderAIFeed === 'function') try { window.renderAIFeed(); } catch (_){}
-  if (typeof window.calPlanRepaint === 'function') try { window.calPlanRepaint(); } catch (_){}
+  if (typeof window.aiHostsRepaint === 'function') try { window.aiHostsRepaint(); } catch (_){ globalThis.hatiQuiet?.('components:jamboBinPress (1)', _);}
+  if (typeof window.renderAIFeed === 'function') try { window.renderAIFeed(); } catch (_){ globalThis.hatiQuiet?.('components:jamboBinPress (2)', _);}
+  if (typeof window.calPlanRepaint === 'function') try { window.calPlanRepaint(); } catch (_){ globalThis.hatiQuiet?.('components:jamboBinPress (3)', _);}
   if (typeof document !== 'undefined') document.querySelectorAll('[data-jb-bin]').forEach(b => { b.hidden = true; });
   if (typeof window.toast === 'function') window.toast(_jovT('int_conversation_deleted'), 'ok');
 }
@@ -2281,7 +2281,7 @@ function jamboDraftWire(box){
   if (!box || box.dataset.jbDraft) return;
   box.dataset.jbDraft = '1';
   const put = () => { let sel = null;
-    try { if (document.activeElement === box) sel = [box.selectionStart, box.selectionEnd, box.selectionDirection]; } catch (_){ sel = null; }
+    try { if (document.activeElement === box) sel = [box.selectionStart, box.selectionEnd, box.selectionDirection]; } catch (_){ globalThis.hatiQuiet?.('components:put (1)', _); sel = null; }
     jamboDraftSet(box.value, sel); };
   box.addEventListener('input', put);
   box.addEventListener('keyup', put);
@@ -2296,7 +2296,7 @@ function jamboDraftRestore(box, focus){
   if (box.value !== v) box.value = v;
   jamboDraftWire(box);
   if (focus){ const sel = jamboDraftSel();
-    try { box.focus({ preventScroll: true }); if (sel && sel[0] != null) box.setSelectionRange(sel[0], sel[1], sel[2] || 'none'); } catch (_){ } }
+    try { box.focus({ preventScroll: true }); if (sel && sel[0] != null) box.setSelectionRange(sel[0], sel[1], sel[2] || 'none'); } catch (_){ globalThis.hatiQuiet?.('components:jamboDraftRestore', _); } }
   return true;
 }
 /* ---- THE OTHER ASK BOXES KEEP THEIR OWN DRAFTS, BY SEAT (same night) ----
@@ -2340,7 +2340,7 @@ function boxDraftSweep(){
     const el = document.getElementById(id); if (!el || el.disabled || el.value) continue;
     const v = boxDraftOf(id); if (!v) continue;
     el.value = v; put++;
-    if (typeof window.chatFieldGrow === 'function') try { chatFieldGrow(el); } catch (_){ }
+    if (typeof window.chatFieldGrow === 'function') try { chatFieldGrow(el); } catch (_){ globalThis.hatiQuiet?.('components:boxDraftSweep', _); }
   }
   return put;
 }
@@ -2350,13 +2350,13 @@ function boxDraftWatch(){
     || typeof document.addEventListener !== 'function' || !document.documentElement) return;
   window.__boxDraftWatch = true;
   document.addEventListener('input', e => { const t = e.target; if (!t || !t.id) return;
-    if (t.id === 'igd-input'){ let sel = null; try { if (document.activeElement === t) sel = [t.selectionStart, t.selectionEnd, t.selectionDirection]; } catch (_){ sel = null; }
+    if (t.id === 'igd-input'){ let sel = null; try { if (document.activeElement === t) sel = [t.selectionStart, t.selectionEnd, t.selectionDirection]; } catch (_){ globalThis.hatiQuiet?.('components:boxDraftWatch (1)', _); sel = null; }
       jamboDraftSet(t.value, sel); }
     else if (BOX_DRAFT_SEATS[t.id]) boxDraftSet(BOX_DRAFT_SEATS[t.id], t.value); }, true);
   if (typeof MutationObserver !== 'function') return;
   const due = () => { if (boxDraftSweep._due) return; boxDraftSweep._due = true;
     (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : f => setTimeout(f, 16))(boxDraftSweep); };
-  try { new MutationObserver(due).observe(document.documentElement, { childList: true, subtree: true }); } catch (_){ }
+  try { new MutationObserver(due).observe(document.documentElement, { childList: true, subtree: true }); } catch (_){ globalThis.hatiQuiet?.('components:boxDraftWatch (2)', _); }
 }
 boxDraftWatch();
 
@@ -2372,19 +2372,19 @@ function keepScrollIn(host, fn, except){
   const keyOf = el => { if (el.id) return '#' + el.id;
     const cls = [...el.classList].filter(c => /^[a-z][\w-]*$/i.test(c)).map(c => '.' + c).join('');
     const tag = el.tagName.toLowerCase(); let at = -1;
-    try { at = [...host.querySelectorAll(tag + cls)].indexOf(el); } catch (_){ at = -1; }
+    try { at = [...host.querySelectorAll(tag + cls)].indexOf(el); } catch (_){ globalThis.hatiQuiet?.('components:keyOf', _); at = -1; }
     return at < 0 ? null : { tag, cls, at }; };
   const tops = [];
   /* AND THE SCROLLERS AROUND IT (GitHub's guard, 14 Nov 2026: Our paper's list lives in a scroller ABOVE the
      redrawn host, which went back to 0): they are not rebuilt, so they are held by reference */
   try { for (let a = host.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement){
-    if (a.scrollTop && !(except && a.matches && a.matches(except))) tops.push([a, a.scrollTop]); } } catch (_){ }
+    if (a.scrollTop && !(except && a.matches && a.matches(except))) tops.push([a, a.scrollTop]); } } catch (_){ globalThis.hatiQuiet?.('components:keepScrollIn (1)', _); }
   try { for (const el of [host, ...host.querySelectorAll('*')]){ if (!el.scrollTop) continue; if (except && el.matches && el.matches(except)) continue;
-    const k = el === host ? null : keyOf(el); if (el === host) tops.push(['host', el.scrollTop]); else if (k) tops.push([k, el.scrollTop]); } } catch (_){ }
+    const k = el === host ? null : keyOf(el); if (el === host) tops.push(['host', el.scrollTop]); else if (k) tops.push([k, el.scrollTop]); } } catch (_){ globalThis.hatiQuiet?.('components:keepScrollIn (2)', _); }
   const r = fn();
   const find = k => { if (k === 'host') return host; if (k && k.nodeType === 1) return k; if (typeof k === 'string') return document.querySelector(k);
     return host.querySelectorAll(k.tag + k.cls)[k.at] || null; };
-  const put = () => { for (const [k, top] of tops){ let el = null; try { el = find(k); } catch (_){ el = null; } if (el && (!except || !el.matches(except))) el.scrollTop = top; } };
+  const put = () => { for (const [k, top] of tops){ let el = null; try { el = find(k); } catch (_){ globalThis.hatiQuiet?.('components:put (2)', _); el = null; } if (el && (!except || !el.matches(except))) el.scrollTop = top; } };
   if (tops.length){ put(); if (typeof requestAnimationFrame === 'function') requestAnimationFrame(put); }
   return r;
 }
@@ -2409,11 +2409,11 @@ var _jovQuietUntil = 0;
 var _jovSeen = new WeakSet();
 var _jovPlaying = new Map();   // page key -> when it began, so a repaint within the play joins it
 function jovArriveQuiet(ms){ _jovQuietUntil = Date.now() + (ms || 2000); }
-function jovReducedMotion(){ try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_){ return false; } }
+function jovReducedMotion(){ try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_){ globalThis.hatiQuiet?.('components:jovReducedMotion', _); return false; } }
 function jovArriveStore(){
   const u = (typeof currentUser === 'function' && currentUser()) || null; const k = JOV_ARRIVE_KEY + ':' + String((u && u.id) || 'anon');
-  return { get(){ try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (_){ return {}; } },
-    put(m){ try { localStorage.setItem(k, JSON.stringify(m)); } catch (_){} } };
+  return { get(){ try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (_){ globalThis.hatiQuiet?.('components:get', _); return {}; } },
+    put(m){ try { localStorage.setItem(k, JSON.stringify(m)); } catch (_){ globalThis.hatiQuiet?.('components:put (3)', _);} } };
 }
 /* due: never played, played on another day, or 5 hours since it last played */
 function jovArriveDue(key, now){
@@ -2478,17 +2478,17 @@ function jovPlay(el){
   if (el.matches('.pd2-card.is-five')){ const g = el.closest('#pd-glance');
     if (g){ [...g.children].forEach((ch, i) => ch.style.setProperty('--pd2-i', String(i))); g.classList.add('pd2-arrive');
       g.querySelectorAll('[data-pd2-cu], .pd2-score-n').forEach(jovCountOver);
-      setTimeout(() => { try { g.classList.remove('pd2-arrive'); } catch (_){} }, 2400);
+      setTimeout(() => { try { g.classList.remove('pd2-arrive'); } catch (_){ globalThis.hatiQuiet?.('components:jovPlay (1)', _);} }, 2400);
       /* THE PAPER SETTLES ONTO THE DESK (Round C, as drawn): once, with the card's rare arrival — a small lift and fade */
       const cv = document.getElementById('ig-canvas');
-      if (cv && typeof cv.animate === 'function') try { cv.animate([{ opacity: 0.55, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.7,.2,1)' }); } catch (_){} } }
+      if (cv && typeof cv.animate === 'function') try { cv.animate([{ opacity: 0.55, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.7,.2,1)' }); } catch (_){ globalThis.hatiQuiet?.('components:jovPlay (2)', _);} } }
   /* the Board's own figures, lines and bar join its panel's arrival (P-39), never on their own */
-  if (el.getAttribute('data-jov-slot') === 'hb' && typeof window.hbArrivePage === 'function') try { window.hbArrivePage(); } catch (_){}
+  if (el.getAttribute('data-jov-slot') === 'hb' && typeof window.hbArrivePage === 'function') try { window.hbArrivePage(); } catch (_){ globalThis.hatiQuiet?.('components:jovPlay (3)', _);}
   /* READ DOWN ARRIVES WITH ITS PANEL (P-41, as drawn): when its panel plays, the sheet's sentences rise in one after
      another, their graphics draw and the quarter bars grow — on the same rare beat, never on its own */
   const sheet = el.getAttribute('data-jov-slot') === 'rdn' && document.getElementById('rd-page');
   if (sheet){ sheet.querySelectorAll('.rd-row, .rd-q').forEach((x, i) => x.style.setProperty('--rd-i', String(i))); sheet.classList.add('rd-arrive'); }
-  setTimeout(() => { try { el.classList.remove('jov-arrive'); if (sheet) sheet.classList.remove('rd-arrive'); } catch (_){} }, 2200);
+  setTimeout(() => { try { el.classList.remove('jov-arrive'); if (sheet) sheet.classList.remove('rd-arrive'); } catch (_){ globalThis.hatiQuiet?.('components:jovPlay (4)', _);} }, 2200);
 }
 /* AN ARRIVAL IS A NEW PAGE, NOT A NEW ELEMENT: the panel a page keeps unchanged is not drawn again (NOTHING CHANGED,
    NOTHING WRITTEN), so the watcher asks which page the panel in sight belongs to; a page different from the last one
@@ -2526,11 +2526,11 @@ function jovArriveSweep(nodes){
 if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined' && !window._jovArriveWired){
   window._jovArriveWired = true;
   /* a reload is quiet: the pages it draws on the way back in are not arrivals */
-  try { const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0]; if (nav && nav.type === 'reload') jovArriveQuiet(6000); } catch (_){}
+  try { const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0]; if (nav && nav.type === 'reload') jovArriveQuiet(6000); } catch (_){ globalThis.hatiQuiet?.('components:load (5)', _);}
   const pend = []; let raf = 0, trail = 0;
-  const flush = () => { raf = 0; const n = pend.splice(0); try { jovArriveSweep(n); } catch (_){} };
+  const flush = () => { raf = 0; const n = pend.splice(0); try { jovArriveSweep(n); } catch (_){ globalThis.hatiQuiet?.('components:flush', _);} };
   /* a kept panel comes back into sight by being shown, not drawn: one more look just after things settle */
-  const later = () => { clearTimeout(trail); trail = setTimeout(() => { try { jovArriveSweep([]); } catch (_){} }, 160); };
+  const later = () => { clearTimeout(trail); trail = setTimeout(() => { try { jovArriveSweep([]); } catch (_){ globalThis.hatiQuiet?.('components:later', _);} }, 160); };
   const start = () => new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) pend.push(n); })); if (!raf) raf = requestAnimationFrame(flush); later(); })
     .observe(document.body, { childList: true, subtree: true });
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
@@ -2614,7 +2614,7 @@ function lgpOpen(o){
   const root = document.getElementById('modal-root');
   /* the cursor lands on the first line, after the dialog's own focus trap has run, with no ring (NO RING AFTER A PRESS) */
   const land = () => { const f = root && root.querySelector(o.focus || '.lgp .lgp-in:not([disabled])'); if (!f || o.focus === false) return;
-    try { (typeof fieldFocus === 'function') ? fieldFocus(f, { focusVisible: false }) : f.focus({ preventScroll: true, focusVisible: false }); } catch (_){} };
+    try { (typeof fieldFocus === 'function') ? fieldFocus(f, { focusVisible: false }) : f.focus({ preventScroll: true, focusVisible: false }); } catch (_){ globalThis.hatiQuiet?.('components:land', _);} };
   land(); if (typeof requestAnimationFrame === 'function') requestAnimationFrame(land);
   return root && root.querySelector('.lgp');
 }
@@ -2656,7 +2656,7 @@ function lgpStepGo(form, n, names){
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._lgpWired){ document._lgpWired = true;
   document.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target.closest('.lgp [data-lgp-close]') : null;
-    if (!t) return; e.preventDefault(); if (typeof closeModalGuarded === 'function') closeModalGuarded(); else if (typeof closeModal === 'function') closeModal();
+    if (!t) return; e.preventDefault(); if (typeof closeModalGuarded === 'function') Promise.resolve(closeModalGuarded()).catch(err => globalThis.hatiQuiet?.('components:load (6)', err)); else if (typeof closeModal === 'function') closeModal();
   });
   /* a sheet's form never leaves the page: its own handlers act on the press (submit) or on its button (click) */
   document.addEventListener('submit', e => { if (e.target && e.target.classList && e.target.classList.contains('lgp')){ e.preventDefault();
@@ -2674,7 +2674,7 @@ var POP_LIST_Z = 90;   // over the dialog (80), under the toasts (110)
 let _popOneClose = null;
 function popOneOpen(close){
   const prev = _popOneClose; _popOneClose = close || null;
-  if (prev && prev !== close) try { prev(); } catch (_){ /* gone already */ }
+  if (prev && prev !== close) try { prev(); } catch (_){ globalThis.hatiQuiet?.('components:popOneOpen', _); /* gone already */ }
 }
 function popListFloat(list, anchor){
   if (!list || !anchor || typeof window === 'undefined') return false;
@@ -2719,7 +2719,7 @@ var POP_WAVE_FRAME = '.modal-in, .dts-card';
 var POP_WAVE_NOT = '[data-dlg-page], [data-sh-page]';
 var POP_WAVE_NOT_INSIDE = '#na-root, [data-share-sap]';
 function popWaveSkips(f){
-  try { return f.matches(POP_WAVE_NOT) || !!f.querySelector(POP_WAVE_NOT_INSIDE); } catch (_){ return true; }
+  try { return f.matches(POP_WAVE_NOT) || !!f.querySelector(POP_WAVE_NOT_INSIDE); } catch (_){ globalThis.hatiQuiet?.('components:popWaveSkips', _); return true; }
 }
 function lgpWaveSweep(root){
   if (!root || typeof root.querySelectorAll !== 'function') return 0;
@@ -2750,7 +2750,7 @@ function popWaveFit(f){
     if (!(h > 4) || h > POP_WAVE_MAX) return null;
     const v = h + 'px'; if (f.style.getPropertyValue('--pw-h') !== v) f.style.setProperty('--pw-h', v);
     return h;
-  } catch (_){ return null; }
+  } catch (_){ globalThis.hatiQuiet?.('components:popWaveFit', _); return null; }
 }
 var _lgpWaveObs = null;
 function lgpWaveWatch(){

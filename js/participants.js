@@ -66,8 +66,8 @@ const PARTY_ACCESS = [
 const PARTY_ACCESS_OF = Object.fromEntries(PARTY_ACCESS.map(a => [a.k, a]));
 const PARTY_ACCESS_DEFAULT = 'all';
 
-const _ptW = n => { try{ return window[n]; }catch(_){ return undefined; } };
-const _ptCall = (n, ...a) => { const f = _ptW(n); try{ return typeof f === 'function' ? f(...a) : null; }catch(_){ return null; } };
+const _ptW = n => { try{ return window[n]; }catch(_){ globalThis.hatiQuiet?.('participants:_ptW', _); return undefined; } };
+const _ptCall = (n, ...a) => { const f = _ptW(n); try{ return typeof f === 'function' ? f(...a) : null; }catch(_){ globalThis.hatiQuiet?.('participants:_ptCall', _); return null; } };
 const _ptStr = v => String(v == null ? '' : v).trim();
 const _ptFold = v => _ptStr(v).toLowerCase();
 
@@ -883,7 +883,7 @@ function participantsWire(root, carrier, opts){
    has not ruled on it. */
 function shareMoreRowsHtml(c, purposeSel, primaryEmail){
   if(purposeSel==='history') return '';
-  let rows=[]; try{ rows=(window.participantSendRows?participantSendRows(c):[])||[]; }catch(_){ rows=[]; }
+  let rows=[]; try{ rows=(window.participantSendRows?participantSendRows(c):[])||[]; }catch(_){ globalThis.hatiQuiet?.('participants:shareMoreRowsHtml', _); rows=[]; }
   const mine=String(primaryEmail||'').trim().toLowerCase();
   rows=rows.filter(r=>r.email && r.email.toLowerCase()!==mine);
   if(!rows.length) return '';
@@ -997,7 +997,7 @@ function _pcSheet(v){
 function _pcPaint(focus){
   if (!_pc) return; const v = _pcView(_pc.key); if (!v) return;
   if (typeof lgpRepaint === 'function') lgpRepaint(_pcSheet(v));
-  if (focus){ const f = document.getElementById('pc-name'); if (f) try { f.focus({ preventScroll: true }); } catch (_){} }
+  if (focus){ const f = document.getElementById('pc-name'); if (f) try { f.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('participants:_pcPaint', _);} }
 }
 function _pcRead(){
   const d = _pc && _pc.d; if (!d || _pc.step !== 1) return;
@@ -1025,7 +1025,7 @@ function _pcRestore(snaps, moved){
     if (moved && moved.from && moved.to && _ptFold(moved.from) !== _ptFold(moved.to)) contactFollow(c, moved.to, moved.from);
     participantsKeep(c); });
 }
-function _pcAfter(){ ['cuRepaint', 'dirRepaint'].forEach(f => { try { _ptCall(f); } catch (_){} }); }
+function _pcAfter(){ ['cuRepaint', 'dirRepaint'].forEach(f => { try { _ptCall(f); } catch (_){ globalThis.hatiQuiet?.('participants:_pcAfter', _);} }); }
 /* THE ONE SAVE: each of the party's agreements, ticked or not, through the address book's own writer */
 async function _pcApply(ids, removing){
   const d = _pc.d, key = _pc.key, v = _pcView(key); if (!v || !d) return null;
@@ -1033,7 +1033,7 @@ async function _pcApply(ids, removing){
   const snaps = []; let n = 0;
   for (const c0 of (v.items || [])){
     const c = (_ptCall('getContract', c0.id)) || c0;
-    if (typeof ensureFull === 'function'){ try { await ensureFull(c); } catch (_){ continue; } }
+    if (typeof ensureFull === 'function'){ try { await ensureFull(c); } catch (_){ globalThis.hatiQuiet?.('participants:_pcApply (1)', _); continue; } }
     const want = !removing && ids.has(c.id);
     const mine = participantsOf(c).filter(r => _ctOutside(r) && d.was && _pcSame(r, d.was));
     if (!want && !mine.length) continue;
@@ -1045,7 +1045,7 @@ async function _pcApply(ids, removing){
         name: who.name, email: who.email, title: _ptStr(d.title), phone: _ptStr(d.phone), access: d.access, was: d.was ? d.was.email : undefined });
       if (row) n++;
     } else { mine.forEach(r => participantRemove(c, r.id)); n++; }
-    if (typeof logAudit === 'function') try { logAudit(c, 'Record', want ? `Kept ${who.name || who.email} among their people` : `Took ${who.name || who.email} off the contract`); } catch (_){}
+    if (typeof logAudit === 'function') try { logAudit(c, 'Record', want ? `Kept ${who.name || who.email} among their people` : `Took ${who.name || who.email} off the contract`); } catch (_){ globalThis.hatiQuiet?.('participants:_pcApply (2)', _);}
     participantsKeep(c);
   }
   return { n, snaps, who, moved: { from: d.was ? d.was.email : '', to: who.email } };
@@ -1087,7 +1087,7 @@ if (typeof document !== 'undefined' && document.addEventListener && !document._p
     if (t.closest('[data-pc-all-live]')){ e.preventDefault(); const v = _pcView(_pc.key); (v ? v.items || [] : []).filter(_pcLive).forEach(c => _pc.d.ids.add(c.id)); _pcPaint(); return; }
     if (t.closest('[data-pc-remove]')){ e.preventDefault(); _pcRead();
       const ask = typeof confirmDialog === 'function' ? confirmDialog({ title: i18t('pc_remove_q', { name: _pc.d.name || _pc.d.email, party: _pc.name }), message: i18t('pc_remove_msg'), confirmLabel: i18t('pc_remove_all'), danger: true }) : Promise.resolve(true);
-      Promise.resolve(ask).then(ok => { if (ok) _pcSave(true); }); return; }
+      Promise.resolve(ask).then(ok => { if (ok) Promise.resolve(_pcSave(true)).catch(err => globalThis.hatiQuiet?.('participants:load (1)', err)); }).catch(err => globalThis.hatiQuiet?.('participants:load (2)', err)); return; }
   });
   document.addEventListener('change', e => {
     const t = e.target; if (!t || !t.closest || !t.closest('#pc-form') || !_pc || !_pc.d) return;
@@ -1099,7 +1099,7 @@ if (typeof document !== 'undefined' && document.addEventListener && !document._p
   document.addEventListener('input', e => { const t = e.target; if (t && t.closest && t.closest('#pc-form') && _pc) _pcRead(); });
   document.addEventListener('submit', e => { const f = e.target && e.target.closest ? e.target.closest('#pc-form') : null; if (!f || !_pc) return; e.preventDefault();
     if (_pc.step === 1){ _pcRead(); const bad = _pcStepOneBad(); _pc.err = bad; if (!bad){ _pc.step = 2; _pc.page = 1; _pc.show = 'live'; } _pcPaint(); return; }
-    _pcSave(); });
+    Promise.resolve(_pcSave()).catch(err => globalThis.hatiQuiet?.('participants:load (3)', err)); });
 }
 if (typeof window !== 'undefined') Object.assign(window, {
   shareMoreRowsHtml, shareMoreChosen,

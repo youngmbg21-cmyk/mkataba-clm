@@ -91,7 +91,7 @@ function rwStandardDays(){
     }
     if (typeof window !== 'undefined' && Number(window.DESK_STALE_DAYS) > 0)
       return Number(window.DESK_STALE_DAYS);
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('runway:rwStandardDays', _);}
   return 5;
 }
 
@@ -106,7 +106,7 @@ function rwIsoOf(d){
   return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate());
 }
 function rwToday(){
-  try{ if (typeof window !== 'undefined' && typeof window.todayISO === 'function') return window.todayISO(); }catch(_){}
+  try{ if (typeof window !== 'undefined' && typeof window.todayISO === 'function') return window.todayISO(); }catch(_){ globalThis.hatiQuiet?.('runway:rwToday', _);}
   return rwIsoOf(new Date());
 }
 function rwDay(v){

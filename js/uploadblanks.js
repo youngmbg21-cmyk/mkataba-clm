@@ -385,7 +385,7 @@ function upNodesFrom(html, rich){
     return out;
   }
   let host;
-  try{ host = (typeof htmlHost === 'function' ? htmlHost(src) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(src == null ? '' : src); return d; })()); }catch(_){ return []; }   /* inert (FE20-3) */
+  try{ host = (typeof htmlHost === 'function' ? htmlHost(src) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(src == null ? '' : src); return d; })()); }catch(_){ globalThis.hatiQuiet?.('uploadblanks:upNodesFrom', _); return []; }   /* inert (FE20-3) */
   return upNodesOf(host);
 }
 
@@ -440,7 +440,7 @@ function upNodesOf(root){
       out.push({ text: n.data, lead: prev, head, node: n });
       prev = n.data;
     }
-  }catch(_){ return out; }
+  }catch(_){ globalThis.hatiQuiet?.('uploadblanks:upNodesOf', _); return out; }
   return out;
 }
 
@@ -474,7 +474,7 @@ function upNodesOf(root){
    theirs to fill; a change we need in it is a redline. The same one reading, so everything stands down together. */
 function uploadBlanksTheirs(c){
   if(!c) return false;
-  try{ return !!(typeof isUpload === 'function' && isUpload(c)); }catch(_){ return false; }
+  try{ return !!(typeof isUpload === 'function' && isUpload(c)); }catch(_){ globalThis.hatiQuiet?.('uploadblanks:uploadBlanksTheirs', _); return false; }
 }
 
 /* ---- MAY THIS UPLOAD'S BLANKS BE FILLED NOW ----
@@ -491,12 +491,12 @@ function uploadBlanksTheirs(c){
    26 Sep 2026 a file THEY sign, which is uploadBlanksTheirs, above. */
 function uploadBlanksLive(c){
   if(!c) return false;
-  try{ if(!(typeof isUpload === 'function' && isUpload(c))) return false; }catch(_){ return false; }
+  try{ if(!(typeof isUpload === 'function' && isUpload(c))) return false; }catch(_){ globalThis.hatiQuiet?.('uploadblanks:uploadBlanksLive (1)', _); return false; }
   if(typeof PORTAL_MODE !== 'undefined' && PORTAL_MODE) return false;
   if(uploadBlanksTheirs(c)) return false;
   if(c.status === 'Signed') return false;
-  try{ if(typeof canEdit === 'function' && !canEdit()) return false; }catch(_){ }
-  try{ if(typeof uploadWordingEdited === 'function' && uploadWordingEdited(c)) return false; }catch(_){ }
+  try{ if(typeof canEdit === 'function' && !canEdit()) return false; }catch(_){ globalThis.hatiQuiet?.('uploadblanks:uploadBlanksLive (2)', _); }
+  try{ if(typeof uploadWordingEdited === 'function' && uploadWordingEdited(c)) return false; }catch(_){ globalThis.hatiQuiet?.('uploadblanks:uploadBlanksLive (3)', _); }
   return true;
 }
 
@@ -511,7 +511,7 @@ function uploadBlanksShowOnly(c){
   if(!c || !uploadBlanksTheirs(c)) return false;
   if(typeof PORTAL_MODE !== 'undefined' && PORTAL_MODE) return false;
   if(c.status === 'Signed') return false;
-  try{ if(typeof uploadWordingEdited === 'function' && uploadWordingEdited(c)) return false; }catch(_){ }
+  try{ if(typeof uploadWordingEdited === 'function' && uploadWordingEdited(c)) return false; }catch(_){ globalThis.hatiQuiet?.('uploadblanks:uploadBlanksShowOnly', _); }
   const f = c.fields || {};
   return Object.keys(f).some(k => String(f[k] == null ? '' : f[k]).trim());
 }
@@ -526,7 +526,7 @@ function uploadWordingSource(c){
   const body = c.redlineText;
   if(body && String(body).trim()){
     let rich = false;
-    try{ rich = !!(typeof isRich === 'function' && isRich(c.format)); }catch(_){ rich = /<[a-z][\s\S]*>/i.test(String(body)); }
+    try{ rich = !!(typeof isRich === 'function' && isRich(c.format)); }catch(_){ globalThis.hatiQuiet?.('uploadblanks:uploadWordingSource', _); rich = /<[a-z][\s\S]*>/i.test(String(body)); }
     return { text: String(body), rich };
   }
   const t = (c.upload && c.upload.extractedText) || '';
@@ -635,7 +635,7 @@ function uploadBlanksClear(root){
        exists not to do. The characters it was made from ride on the element. */
     p.insertBefore(document.createTextNode(raw == null ? (m.textContent || '') : raw), m);
     p.removeChild(m);
-    try{ p.normalize(); }catch(_){ }
+    try{ p.normalize(); }catch(_){ globalThis.hatiQuiet?.('uploadblanks:uploadBlanksClear', _); }
   }
 }
 

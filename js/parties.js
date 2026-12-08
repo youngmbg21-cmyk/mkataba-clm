@@ -87,10 +87,10 @@ function partyOurName(c){
       const v = _pyStr(window.contractParty(c), PARTY_NAME_MAX);
       if(v) return v;
     }
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('parties:partyOurName (1)', _);}
   const own = _pyStr(c && c.party, PARTY_NAME_MAX);
   if(own) return own;
-  try{ return _pyStr((typeof window !== 'undefined' && window.FIRST_PARTY) || '', PARTY_NAME_MAX); }catch(_){ return ''; }
+  try{ return _pyStr((typeof window !== 'undefined' && window.FIRST_PARTY) || '', PARTY_NAME_MAX); }catch(_){ globalThis.hatiQuiet?.('parties:partyOurName (2)', _); return ''; }
 }
 
 function _pyRow(p, i){
@@ -171,7 +171,7 @@ function partyOurEmail(c){
     const u = (o.id != null && users.find(x => String(x.id) === String(o.id)))
       || (o.name && users.find(x => x.name === o.name)) || null;
     return _pyStr(u && u.email, 200);
-  }catch(_){ return ''; }
+  }catch(_){ globalThis.hatiQuiet?.('parties:partyOurEmail', _); return ''; }
 }
 
 /* Everybody who is not us. THE LIST EVERY "which party" CONTROL OFFERS. */
@@ -286,7 +286,7 @@ function partiesLead(c){
    reason.
    --------------------------------------------------------------------------- */
 function _pyT(key, vars){
-  try{ if(typeof i18t === 'function') return i18t(key, vars); }catch(_){}
+  try{ if(typeof i18t === 'function') return i18t(key, vars); }catch(_){ globalThis.hatiQuiet?.('parties:_pyT', _);}
   return key;
 }
 

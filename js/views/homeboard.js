@@ -148,7 +148,7 @@ function hbS(){
   const uid = hbUid();
   if (_hbS && _hbSUid === uid) return _hbS;
   let v = null;
-  try { v = JSON.parse(localStorage.getItem(HB_LS + uid) || 'null'); } catch (_){ v = null; }
+  try { v = JSON.parse(localStorage.getItem(HB_LS + uid) || 'null'); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbS', _); v = null; }
   const s = hbFresh();
   if (v && typeof v === 'object'){
     if (HB_FACES.includes(v.face)) s.face = v.face;
@@ -258,7 +258,7 @@ function hbSave(){
      aside so it is not drawn behind the view */
   if (_hbCv.v !== 'book' && _hbShape != null && hbShapeOf(s) !== _hbShape) _hbCv = { v: 'book', id: _hbCv.id };
   hbUndoMark(s);
-  try { localStorage.setItem(HB_LS + hbUid(), JSON.stringify(s)); } catch (_){}
+  try { localStorage.setItem(HB_LS + hbUid(), JSON.stringify(s)); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSave', _);}
 }
 /* ---- ONE-PRESS UNDO (work order Part 5) ----
    ONE store, s.undo: the last HB_UNDO_MAX board states (cards, trail,
@@ -278,7 +278,7 @@ function hbUndoMark(s){
     s.undoSeq = (Number(s.undoSeq) || 0) + 1;
     s.undo = (s.undo || []).concat([{ n: s.undoSeq, shape: _hbShape }]).slice(-HB_UNDO_MAX);
     /* one go = everything done before control returns (a microtask closes it) */
-    _hbUndoOpen = true; Promise.resolve().then(() => { _hbUndoOpen = false; });
+    _hbUndoOpen = true; Promise.resolve().then(() => { _hbUndoOpen = false; }).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbUndoMark', err));
   }
   _hbShape = now;
 }
@@ -288,7 +288,7 @@ function hbUndo(n){
   const s = hbS(), list = s.undo || [];
   const i = n == null ? list.length - 1 : list.findIndex(u => u.n === Number(n));
   if (i < 0) return false;
-  let shape = null; try { shape = JSON.parse(list[i].shape); } catch (_){ shape = null; }
+  let shape = null; try { shape = JSON.parse(list[i].shape); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbUndo', _); shape = null; }
   if (!shape) return false;
   s.undo = list.slice(0, i);
   s.panels = Array.isArray(shape.panels) ? shape.panels : []; s.path = Array.isArray(shape.path) ? shape.path : []; s.recipe = shape.recipe && typeof shape.recipe === 'object' ? shape.recipe : {};
@@ -316,7 +316,7 @@ function hbFace(){ return hbS().face; }
    or customer — so "suppliers only" here and the supplier half of the
    Payment terms tab are the same contracts. A contract that does not say is
    in neither lens, and the board says how many that is. */
-function hbSideOf(c){ try { return (typeof paySide === 'function') ? paySide(c) : null; } catch (_){ return null; } }
+function hbSideOf(c){ try { return (typeof paySide === 'function') ? paySide(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSideOf', _); return null; } }
 function hbInLens(c, lens){
   if (!lens || lens === 'all') return true;
   return hbSideOf(c) === (lens === 'suppliers' ? 'supplier' : 'customer');
@@ -337,23 +337,23 @@ function hbValueOf(cs){
 }
 function hbDays(iso){
   if (!iso) return null;
-  try { return (typeof daysUntil === 'function') ? daysUntil(String(iso).slice(0, 10)) : null; } catch (_){ return null; }
+  try { return (typeof daysUntil === 'function') ? daysUntil(String(iso).slice(0, 10)) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbDays', _); return null; }
 }
 /* Waiting on us: a live negotiation whose move is ours — negWhoseMove's own
    word, the one the Negotiations list bands its rows by. */
 function hbWaitingOnUs(cs){
   const ids = new Set(cs.map(c => c.id));
   let live = [];
-  try { live = (typeof negoLiveList === 'function') ? negoLiveList() : []; } catch (_){ live = []; }
+  try { live = (typeof negoLiveList === 'function') ? negoLiveList() : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbWaitingOnUs (1)', _); live = []; }
   return live.filter(c => c && ids.has(c.id) && !c.archived && (() => {
-    try { return typeof negWhoseMove === 'function' && negWhoseMove(c).k === 'you'; } catch (_){ return false; }
+    try { return typeof negWhoseMove === 'function' && negWhoseMove(c).k === 'you'; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbWaitingOnUs (2)', _); return false; }
   })());
 }
 /* Overdue: openObligations' own rows, late and on a contract in the lens. */
 function hbOverdue(cs){
   const ids = new Set(cs.map(c => c.id));
   let rows = [];
-  try { rows = (typeof openObligations === 'function') ? (openObligations() || []) : []; } catch (_){ rows = []; }
+  try { rows = (typeof openObligations === 'function') ? (openObligations() || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbOverdue', _); rows = []; }
   /* a step held back by an earlier one is waiting, not late (obligationLateNow, L-1; Deep Check R25-1) */
   return rows.filter(o => o && ids.has(o.cid) && (typeof obligationLateNow === 'function' ? obligationLateNow(o) : (o.days != null && o.days < 0)));
 }
@@ -406,7 +406,7 @@ function hbBookData(lens, opts){
 /* the three payment-terms figures, read from payTermsData (whole book): a
    side with no terms on file has NO figure (none), never 0 */
 function hbPayFigs(){
-  let P = null; try { P = (typeof payTermsData === 'function') ? payTermsData() : null; } catch (_){ P = null; }
+  let P = null; try { P = (typeof payTermsData === 'function') ? payTermsData() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPayFigs', _); P = null; }
   const side = S => ({ n: S && S.avgDays != null ? S.avgDays : 0, none: !(S && S.avgDays != null), ids: S ? S.rows.map(r => r.id) : [], basis: S ? S.basis : null });
   const cu = side(P && P.customer), su = side(P && P.supplier);
   const gap = P && P.gap != null ? P.gap : null;
@@ -517,7 +517,7 @@ function hbFigSeries(k, d){
   const ids = new Set(cs.map(c => c.id));
   const obs = (typeof allObligations === 'function' ? (allObligations() || []) : []).filter(o => o && ids.has(o.cid));
   /* the ONE signing day (contractSignedAt), else the start: never a raw legacy string */
-  const signedDay = c => { let v = null; try { v = (typeof contractSignedAt === 'function') ? contractSignedAt(c) : c.signedAt; } catch (_){ v = c.signedAt; } return day(v) || born(c); };
+  const signedDay = c => { let v = null; try { v = (typeof contractSignedAt === 'function') ? contractSignedAt(c) : c.signedAt; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:signedDay', _); v = c.signedAt; } return day(v) || born(c); };
   /* a contract that renews itself has not ended unless notice was served or it was let lapse (contractExpired's rule) */
   const rolls = _hbRolls;
   const plus90 = iso => { const t = new Date(iso + 'T12:00:00'); t.setDate(t.getDate() + 90); return hbIsoLocal(t); };   /* the reader's own day, never UTC's (R25-6) */
@@ -557,7 +557,7 @@ function hbFigSeries(k, d){
      the contracts started by then, averaged on the same basis */
   let PT = null;
   const hbPayAt = (iso, born) => {
-    if (!PT){ try { PT = typeof payTermsData === 'function' ? payTermsData() : null; } catch (_){ PT = null; } }
+    if (!PT){ try { PT = typeof payTermsData === 'function' ? payTermsData() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPayAt', _); PT = null; } }
     if (!PT) return null;
     const byId = new Map(cs.map(c => [c.id, c]));
     const avg = S => { const rows = (S && S.rows || []).filter(r => { const c = byId.get(r.id), b = c ? born(c) : null; return !b || b <= iso; });
@@ -624,7 +624,7 @@ function hbMoved(d, base){
 function hbDayWords(iso){
   if (!iso) return '';
   try { return new Date(iso + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined,
-    { weekday: 'long', day: 'numeric', month: 'long' }); } catch (_){ return String(iso); }
+    { weekday: 'long', day: 'numeric', month: 'long' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbDayWords', _); return String(iso); }
 }
 
 /* ---------------- Prepared by Copilot, and done while you were away ----------------
@@ -634,10 +634,10 @@ function hbDayWords(iso){
    baseline day — every item there is already on a contract's trail. */
 function hbAgentsData(sinceIso){
   let D = null;
-  try { D = (typeof agentsData === 'function') ? agentsData() : null; } catch (_){ D = null; }
+  try { D = (typeof agentsData === 'function') ? agentsData() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAgentsData', _); D = null; }
   const keys = Array.isArray(window.AG_KEYS) ? AG_KEYS : [];
   if (!D || !D.agents) return { ready: 0, rows: [], done: [] };
-  const parts = it => { try { return (typeof agCardParts === 'function') ? agCardParts(it) : {}; } catch (_){ return {}; } };
+  const parts = it => { try { return (typeof agCardParts === 'function') ? agCardParts(it) : {}; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:parts (1)', _); return {}; } };
   /* APPROVALS ARE NOT ON THE BOARD (the nine flow rules' rule 6, Young 8 Oct
      2026): work you owe lives in your checklist, the bell and the phone, which
      open the contract on the Paper with the pack. The board keeps Copilot's
@@ -729,7 +729,7 @@ function hbPanelData(kind, lens){
   const d = { kind, lens };
   if (kind === 'obl'){
     let open = [];
-    try { open = (typeof openObligations === 'function') ? (openObligations() || []) : []; } catch (_){ open = []; }
+    try { open = (typeof openObligations === 'function') ? (openObligations() || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPanelData (1)', _); open = []; }
     open = open.filter(o => ids.has(o.cid));
     d.open = open.length;
     d.soon = open.filter(o => o.days != null && o.days >= 0 && o.days <= 30).length;
@@ -738,12 +738,12 @@ function hbPanelData(kind, lens){
     d.n = d.rows.length;
   } else if (kind === 'fric'){
     let st = null;
-    try { st = (typeof intelFrictionStats === 'function') ? intelFrictionStats() : null; } catch (_){ st = null; }
+    try { st = (typeof intelFrictionStats === 'function') ? intelFrictionStats() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPanelData (2)', _); st = null; }
     const L = (st && st.ledger) || { clauses: [], counterparties: [], waiting: [] };
     let live = [];
-    try { live = (typeof negoLiveList === 'function') ? negoLiveList() : []; } catch (_){ live = []; }
+    try { live = (typeof negoLiveList === 'function') ? negoLiveList() : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPanelData (3)', _); live = []; }
     live = live.filter(c => ids.has(c.id));
-    const move = c => { try { return negWhoseMove(c).k; } catch (_){ return 'clear'; } };
+    const move = c => { try { return negWhoseMove(c).k; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:move', _); return 'clear'; } };
     d.live = live.length; d.liveIds = live.map(c => c.id);
     d.us =live.filter(c => move(c) === 'you').length;
     d.them = live.filter(c => move(c) === 'them').length;
@@ -759,7 +759,7 @@ function hbPanelData(kind, lens){
     const cs = hbCounted(lens).filter(c => c.status !== 'Declined');
     const rows = [];
     cs.forEach(c => {
-      let w = null; try { w = (typeof renewalWindow === 'function') ? renewalWindow(c) : null; } catch (_){ w = null; }
+      let w = null; try { w = (typeof renewalWindow === 'function') ? renewalWindow(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPanelData (4)', _); w = null; }
       if (!w || !w.expiry || w.expiresDays == null || w.expiresDays < 0 || w.expiresDays > 90) return;
       rows.push({ id: c.id, days: w.expiresDays, expiry: w.expiry, decided: !!w.decided, inWindow: !!w.inWindow, missed: !!w.missed });
     });
@@ -772,7 +772,7 @@ function hbPanelData(kind, lens){
     d.months = months;
   } else if (kind === 'pay'){
     let P = null;
-    try { P = (typeof payTermsData === 'function') ? payTermsData() : null; } catch (_){ P = null; }
+    try { P = (typeof payTermsData === 'function') ? payTermsData() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPanelData (5)', _); P = null; }
     const want = lens === 'suppliers' ? ['supplier'] : lens === 'customers' ? ['customer'] : ['customer', 'supplier'];
     d.sides = want.map(k => {
       const S0 = (P && P[k]) || { rows: [], over: [] };
@@ -786,7 +786,7 @@ function hbPanelData(kind, lens){
     d.noSide = P && P.noSide ? (P.noSide.n || 0) : 0;
   } else if (kind === 'exp'){
     let E = null;
-    try { E = (typeof exposureData === 'function') ? exposureData() : null; } catch (_){ E = null; }
+    try { E = (typeof exposureData === 'function') ? exposureData() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPanelData (6)', _); E = null; }
     d.rows = ((E && E.rows) || []).map(r => { const inL = r.ids.filter(id => ids.has(id));
       return { k: r.k, title: String(r.title || r.k), n: inL.length, ids: inL }; }).sort((a, b) => b.n - a.n);
     d.lead = d.rows[0] && d.rows[0].n ? d.rows[0].k : null;
@@ -801,7 +801,7 @@ function hbPanelData(kind, lens){
 /* ---------------- the dig-in: what is behind a figure ----------------
    A KEY NAMES ONE READING, and the trail is a list of keys, so a step back is
    the same reading asked again — today's figures, never a remembered list. */
-function hbContract(id){ try { return (typeof getContract === 'function') ? getContract(id) : (state.contracts || []).find(c => c.id === id); } catch (_){ return null; } }
+function hbContract(id){ try { return (typeof getContract === 'function') ? getContract(id) : (state.contracts || []).find(c => c.id === id); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbContract', _); return null; } }
 function hbRef(c){ return c ? ((typeof contractRef === 'function') ? contractRef(c) : c.id) : ''; }
 /* the reference DRAWN on the board wears the reference face (refHtml) */
 const _hbRefH = c => (typeof refHtml === 'function') ? refHtml(c && typeof c === 'object' ? hbRef(c) : c) : _hbE(c && typeof c === 'object' ? hbRef(c) : c);
@@ -1010,7 +1010,7 @@ function hbDigData(key, lens){
   }
   if (k === 'mo'){
     const P = hbPanelData('ren', lens); const M = P.months[Number(a)];
-    let name = ''; try { name = M ? new Date(M.y, M.m, 1).toLocaleDateString(langLocale(), { month: 'long', year: 'numeric' }) : ''; } catch (_){}
+    let name = ''; try { name = M ? new Date(M.y, M.m, 1).toLocaleDateString(langLocale(), { month: 'long', year: 'numeric' }) : ''; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbDigData', _);}
     return { key, kind: 'list', crumb: name, title: i18t('hb_ending_in', { month: name }), ids: M ? M.ids : [], n: M ? M.ids.length : 0, chart: { mode: 'groups', by: 'folder' }, fixed: [] };
   }
   if (k === 'ex'){
@@ -1042,16 +1042,16 @@ function hbCardData(c){
   const money = hbMoneyOk();
   const exp = (typeof effectiveExpiry === 'function') ? effectiveExpiry(c) : (c.expiry || null);
   const days = hbDays(exp);
-  let move = null; try { move = (typeof negWhoseMove === 'function') ? negWhoseMove(c) : null; } catch (_){ move = null; }
+  let move = null; try { move = (typeof negWhoseMove === 'function') ? negWhoseMove(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCardData (1)', _); move = null; }
   const changes = Array.isArray(c.changes) ? c.changes : [];
   const open = changes.filter(x => x && x.status === 'pending' && !x.withdrawn);
   const settled = changes.filter(x => x && (x.status === 'accepted' || x.status === 'rejected')).length;
   const rounds = (c.negotiation && Array.isArray(c.negotiation.rounds)) ? c.negotiation.rounds.length : 0;
   const holding = [...new Set(open.map(x => String(x.clauseLabel || x.clause || x.label || '').trim()).filter(Boolean))].slice(0, 3);
-  let win = null; try { win = (typeof renewalWindow === 'function') ? renewalWindow(c) : null; } catch (_){ win = null; }
+  let win = null; try { win = (typeof renewalWindow === 'function') ? renewalWindow(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCardData (2)', _); win = null; }
   let risks = [];
   try { if (typeof EXPOSURE_KINDS !== 'undefined' && Array.isArray(EXPOSURE_KINDS))
-    risks = EXPOSURE_KINDS.filter(kd => { try { return !!kd.hit(c); } catch (_){ return false; } }).map(kd => String(kd.title || kd.k)); } catch (_){ risks = []; }
+    risks = EXPOSURE_KINDS.filter(kd => { try { return !!kd.hit(c); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCardData (3)', _); return false; } }).map(kd => String(kd.title || kd.k)); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCardData (4)', _); risks = []; }
   const obs = (Array.isArray(c.obligations) ? c.obligations : []).filter(Boolean).map(o => {
     /* its deal on hold reads "On hold"; a step held back is not late (owner, 30 Nov 2026) */
     const s0 = (typeof obState === 'function') ? obState(o) : (o.status || 'open');
@@ -1061,7 +1061,7 @@ function hbCardData(c){
     return { what: o.desc || '', who: o.assignee || '', due, state: st, theirs: !!(typeof obligationIsTheirs === 'function' && obligationIsTheirs(o)) };
   }).filter(o => o.state !== 'done');
   let blockers = [];
-  try { blockers = (typeof signBlockers === 'function' && c.status !== 'Signed') ? (signBlockers(c) || []).map(b => String(b.say || b.text || b.msg || b.why || b.kind || '')).filter(Boolean).slice(0, 4) : []; } catch (_){ blockers = []; }
+  try { blockers = (typeof signBlockers === 'function' && c.status !== 'Signed') ? (signBlockers(c) || []).map(b => String(b.say || b.text || b.msg || b.why || b.kind || '')).filter(Boolean).slice(0, 4) : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCardData (5)', _); blockers = []; }
   const audit = Array.isArray(c.audit) ? c.audit.slice(-4).reverse().map(a => ({ at: a.at || a.date || a.ts || '', what: a.action || '', who: a.user || '' })) : null;
   const brief = (c._brief && typeof triageBriefLine === 'function') ? (triageBriefLine(c._brief) || null) : null;
   return { id: c.id, ref: hbRef(c), name: c.name || '', cp: c.counterparty || '', status: c.status || '',
@@ -1069,7 +1069,7 @@ function hbCardData(c){
     value: money ? Number(c.value || 0) : null, money,
     currency: (typeof contractCurrency === 'function') ? contractCurrency(c) : '',
     expiry: exp ? String(exp).slice(0, 10) : null, days,
-    expired: (() => { try { return typeof contractExpired === 'function' && !!contractExpired(c); } catch (_){ return false; } })(),
+    expired: (() => { try { return typeof contractExpired === 'function' && !!contractExpired(c); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCardData (6)', _); return false; } })(),
     move: move ? move.k : null, moveN: move ? move.n : 0, open: open.length, settled, rounds, holding,
     renewal: win ? { decided: !!win.decided, inWindow: !!win.inWindow, decideBy: win.decideBy ? String(win.decideBy).slice(0, 10) : null, notice: win.notice || 0, auto: !!win.auto, missed: !!win.missed } : null,
     pay: (typeof payDays === 'function') ? payDays(c) : null,
@@ -1279,7 +1279,7 @@ function hbParse(qRaw){
    THE DRAWING — computes nothing
    ============================================================ */
 const _hbE = s => (typeof esc === 'function') ? esc(s) : String(s == null ? '' : s);
-const _hbN = n => { try { return Number(n || 0).toLocaleString((typeof jxLocale === 'function') ? jxLocale() : undefined); } catch (_){ return String(n || 0); } };
+const _hbN = n => { try { return Number(n || 0).toLocaleString((typeof jxLocale === 'function') ? jxLocale() : undefined); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:_hbN', _); return String(n || 0); } };
 const _hbM = v => (typeof fmtMoneyShort === 'function') ? fmtMoneyShort(v || 0) : String(Math.round(v || 0));
 const _hbStatus = s => (typeof statusLabel === 'function') ? statusLabel(s) : s;
 const _hbX = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>';
@@ -1375,7 +1375,7 @@ function hbSinceDay(iso){
     const d = new Date(iso + 'T00:00:00'), days = Math.round((new Date(hbToday() + 'T00:00:00') - d) / 864e5);
     const loc = (typeof langLocale === 'function') ? langLocale() : undefined;
     return days >= 0 && days < 7 ? d.toLocaleDateString(loc, { weekday: 'short' }) : d.toLocaleDateString(loc, { day: 'numeric', month: 'short' });
-  } catch (_){ return String(iso); }
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSinceDay', _); return String(iso); }
 }
 function hbDeltaHtml(k, M, since){
   if (!M) return '';
@@ -1411,13 +1411,13 @@ function hbValueSay(ids){
   (ids || []).forEach(id => {
     const c = hbContract(id); if (!c) return;
     if (c._codeNamed){ const n = String(c.name || '').trim(); if (n && !off.includes(n)) off.push(n); return; }
-    let h = null; try { h = fxCounted(c); } catch (_){ h = null; } if (!h) return;
+    let h = null; try { h = fxCounted(c); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbValueSay (1)', _); h = null; } if (!h) return;
     if (h.pay){ pay = true; return; }
     if (h.private){ const n = String((((typeof FOLDERS === 'object' && FOLDERS) || {})[c.folder] || {}).name || '').trim(); if (n && !off.includes(n)) off.push(n); return; }
     if (h.missing){ left.set(h.code, (left.get(h.code) || 0) + 1); return; }
     if (h.converted && h.rate) rates.set(h.code, h.rate);
   });
-  let fmt = r => String(r); try { const loc = (typeof jxLocale === 'function') ? jxLocale() : undefined; fmt = r => Number(r).toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 4 }); } catch (_){}
+  let fmt = r => String(r); try { const loc = (typeof jxLocale === 'function') ? jxLocale() : undefined; fmt = r => Number(r).toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 4 }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbValueSay (2)', _);}
   const out = [i18t('hb_val_in', { code: fxHomeCode() })];
   [...rates.keys()].sort().forEach(k => out.push(i18t('hb_val_rate', { code: k, rate: fmt(rates.get(k)) })));
   const nLeft = [...left.values()].reduce((a, v) => a + v, 0);
@@ -1432,7 +1432,7 @@ function hbValueSay(ids){
 function hbEndingDecided(ids){
   if (typeof renewalWindow !== 'function') return null;
   return (ids || []).filter(id => { const c = hbContract(id); if (!c) return false;
-    try { const w = renewalWindow(c); return !!(w && w.decided); } catch (_){ return false; } }).length;
+    try { const w = renewalWindow(c); return !!(w && w.decided); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbEndingDecided', _); return false; } }).length;
 }
 function hbOverdueSplitSay(rows){
   const theirs = (rows || []).filter(o => typeof obligationIsTheirs === 'function' && obligationIsTheirs(o)).length;
@@ -1470,7 +1470,7 @@ function hbFigDoor(key){
        chip, keyed obKeyOf) and opens on Late; the whole book keeps the plain Late landing */
     const lensK = hbS().lens || 'all';
     if ((lensK !== 'all' || hbCountIds(lensK)) && typeof obKeyOf === 'function'){
-      let F = null; try { F = hbBookData(lensK).figs.overdue; } catch (_){ F = null; }
+      let F = null; try { F = hbBookData(lensK).figs.overdue; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbFigDoor (1)', _); F = null; }
       const cids = [...new Set(((F && F.rows) || []).map(o => o && o.cid).filter(Boolean))];
       const keys = [];
       cids.forEach(id => { const c = hbContract(id); ((c && c.obligations) || []).forEach((o, i) => { if (o) keys.push(obKeyOf(c.id, o, i)); }); });
@@ -1480,7 +1480,7 @@ function hbFigDoor(key){
     /* the new look's page names its Late pill (obnRender, #762); the old page its Overdue view */
     if (typeof landOn === 'function') landOn((typeof newLookOn === 'function' && newLookOn()) ? '[data-obn-tab="open"]' : '[data-obw-view="overdue"]', { block: 'nearest', focus: false }); return true; }
   if (!HB_FIG_TO_CONTRACTS.includes(k) || typeof regShowOnly !== 'function') return false;
-  let F = null; try { F = hbBookData(hbS().lens || 'all').figs[k]; } catch (_){ F = null; }
+  let F = null; try { F = hbBookData(hbS().lens || 'all').figs[k]; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbFigDoor (2)', _); F = null; }
   const ids = (F && Array.isArray(F.ids)) ? F.ids : []; if (!ids.length) return false;
   const f = HB_FIGS.find(x => x.k === k);
   regShowOnly(ids, f ? i18t(f.word) : '');
@@ -1499,7 +1499,7 @@ const HB_FIG_MAP_FIT = { value: { lens: 'money' }, ending: { view: 4, time: 'dec
   past: { view: 4, time: 'expiry' }, overdue: { lens: 'promises' }, us: { lens: 'obligations' } };
 let _hbFigMenu = null;
 function hbFigContractIds(k){
-  let F = null; try { F = hbBookData(hbS().lens || 'all').figs[k]; } catch (_){ F = null; }
+  let F = null; try { F = hbBookData(hbS().lens || 'all').figs[k]; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbFigContractIds', _); F = null; }
   if (!F) return [];
   const raw = k === 'overdue' ? (F.rows || []).map(o => o && o.cid) : (F.ids || []);
   const seen = new Set(); return raw.filter(id => id && !seen.has(id) && seen.add(id) && hbContract(id));
@@ -1571,7 +1571,7 @@ window.addEventListener('scroll', () => { if (_hbFigMenu) hbFigMenuPlace(); }, t
 window.addEventListener('resize', () => { if (_hbFigMenu) hbFigMenuPlace(); });
 function hbThenWord(month){
   try { return new Date(hbThenDay() + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined,
-    month ? { month: 'long' } : { day: 'numeric', month: 'long' }); } catch (_){ return hbThenDay(); }
+    month ? { month: 'long' } : { day: 'numeric', month: 'long' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbThenWord', _); return hbThenDay(); }
 }
 /* the four parts' figures; the status words a stored trail or an old card may still name read their old figures */
 const HB_STAGE_FIG = { drafting: 'drafting', review: 'review', live: 'live', ended: 'past', 'Draft': 'drafting', 'Under Review': 'review', 'Signed': 'signed' };
@@ -1654,7 +1654,7 @@ function hbNeedsList(){
   const out = [];
   if (typeof needsYouOf === 'function') (state.contracts || []).forEach(c => {
     if (!c || c.archived) return;
-    let L = []; try { L = needsYouOf(c) || []; } catch (_){ L = []; }
+    let L = []; try { L = needsYouOf(c) || []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbNeedsList', _); L = []; }
     L.forEach(it => out.push({ c, it, age: hbNyAge(it) }));
   });
   /* THE URGENT FIRST, THEN THE OLDEST, then the checklist's own order
@@ -1670,10 +1670,10 @@ function hbNeedsList(){
   setTimeout(() => { _hbNyMemo = null; }, 0);
   return L;
 }
-function hbNeedsCount(){ try { return hbNeedsList().length; } catch (_){ return 0; } }
+function hbNeedsCount(){ try { return hbNeedsList().length; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbNeedsCount', _); return 0; } }
 /* the words of one item: the checklist's own title (insNeedWords), and when */
 function hbNyWhat(x){
-  let w = null; try { w = (typeof insNeedWords === 'function') ? insNeedWords(x.c, x.it) : null; } catch (_){ w = null; }
+  let w = null; try { w = (typeof insNeedWords === 'function') ? insNeedWords(x.c, x.it) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbNyWhat', _); w = null; }
   return String((w && w.title) || '');
 }
 function hbNyDays(n){ return n === 0 ? i18t('ins_days_today') : i18tn('ins_days', n, { n }); }
@@ -1716,7 +1716,7 @@ function hbHeadWord(){ return hbBoardHelloOn() && !(typeof naSheetUp === 'functi
    empty box, the Board's moves in "/", the "by" and "in" lists, Ctrl/⌘+Z and
    Esc's step out of an open chart — asks THIS, never the face alone. */
 function hbBoardInFront(){
-  try { return hbS().face === 'board'; } catch (_){ return false; }
+  try { return hbS().face === 'board'; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardInFront', _); return false; }
 }
 function hbBoardHelloOn(){
   return typeof state !== 'undefined' && !!state && state.view === 'dashboard' && hbBoardInFront()
@@ -1729,7 +1729,7 @@ function hbBoardHelloHtml(){
   /* THE BOARD'S REMOTE (owner, 27 Nov 2026): while 🎛️ is pressed the whole panel is the remote */
   if (hbRemoteOn()) return hbRemoteHtml();
   /* A PRICE RISE CHOSEN ON THE PRICE RISES CHIP (owner, 1 Dec 2026, as drawn): the panel reads that row */
-  { let pr = ''; try { pr = typeof window.ndPricePanelHtml === 'function' ? window.ndPricePanelHtml() : ''; } catch (_){ pr = ''; } if (pr) return pr; }
+  { let pr = ''; try { pr = typeof window.ndPricePanelHtml === 'function' ? window.ndPricePanelHtml() : ''; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardHelloHtml (1)', _); pr = ''; } if (pr) return pr; }
   /* BRAIN WELCOME (owner picked it, 13 Nov 2026: "the jambo panel here should be more front page jambo … it is part
      of the page that welcomes you to hati"; replaces the 26 Oct Overview's head and facts on the Board only): the
      Explorer's own brain, small and moving (igMiniBrainHtml), then Jambo's one line, the three numbers of the day
@@ -1737,16 +1737,16 @@ function hbBoardHelloHtml(){
      chips, as pills. Still the one builder's frame (jamboOverviewHtml, `before`). NOTHING NEW IS COUNTED: the one
      desk (ndRead), Jambo's ready work, the book's own Ending figure. The reader is not named here (the page's head
      greets them: "do not name me twice"). No AI. */
-  let ending = 0; try { ending = hbBookData(hbS().lens || 'all').figs.ending.n; } catch (_){ ending = 0; }
-  let views = 0; try { views = (typeof igViewsRead === 'function') ? igViewsRead().length : 0; } catch (_){ views = 0; }
-  let n = 0; try { n = (typeof counterNeedsCount === 'function') ? counterNeedsCount() : hbNeedsCount(); } catch (_){ n = 0; }
+  let ending = 0; try { ending = hbBookData(hbS().lens || 'all').figs.ending.n; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardHelloHtml (2)', _); ending = 0; }
+  let views = 0; try { views = (typeof igViewsRead === 'function') ? igViewsRead().length : 0; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardHelloHtml (3)', _); views = 0; }
+  let n = 0; try { n = (typeof counterNeedsCount === 'function') ? counterNeedsCount() : hbNeedsCount(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardHelloHtml (4)', _); n = 0; }
   _hbNyDockN = n; _hbNyDockBook = (state.contracts || []).length;
   hbNdBoardCatchUp(n);
-  let D = null; try { D = (typeof ndRead === 'function') ? ndRead() : null; } catch (_){ D = null; }
+  let D = null; try { D = (typeof ndRead === 'function') ? ndRead() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardHelloHtml (5)', _); D = null; }
   /* ONE COUNT (ndWaitCounts, review of the merged pages 22 Nov 2026): "I have N things ready", the ring's legend and the
      Board's "Jambo prepared N" chip are one reading — every piece he prepared, late or not */
-  let W = null; try { W = (D && typeof ndWaitCounts === 'function') ? ndWaitCounts(D) : null; } catch (_){ W = null; }
-  let work = 0; try { work = W ? W.jambo : (hbAgentsData(null).ready || 0); } catch (_){ work = 0; }
+  let W = null; try { W = (D && typeof ndWaitCounts === 'function') ? ndWaitCounts(D) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardHelloHtml (6)', _); W = null; }
+  let work = 0; try { work = W ? W.jambo : (hbAgentsData(null).ready || 0); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardHelloHtml (7)', _); work = 0; }
   const late = (D && D.late) || 0;
   /* the ONE count rules: nothing on the desk is said as nothing, whatever a slower count of his work still holds */
   const say = !n ? i18t('hb_jb_counter_none') : work ? i18tn('hbw_ready', work, { n: work }) : i18tn('hbw_needs', n, { n });
@@ -1772,7 +1772,7 @@ function hbBoardHelloHtml(){
      Live figure; days to the next end → the Calendar), the first things that need you as rows, ONE black button. The
      same counts as before (ndRead, the book's figures); no AI. The new look only. */
   if (typeof newLookOn === 'function' && newLookOn() && typeof jamboOverviewHtml === 'function'){
-    let live = 0; try { live = (hbBookData(hbS().lens || 'all').figs.live || {}).n || 0; } catch (_){ live = 0; }
+    let live = 0; try { live = (hbBookData(hbS().lens || 'all').figs.live || {}).n || 0; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardHelloHtml (8)', _); live = 0; }
     const today = (typeof todayISO === 'function') ? todayISO() : '';
     const ends = (state.contracts || []).filter(c => c && !c.archived && c.status !== 'Declined').map(c => (typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '')
       .map(d => String(d).slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today).sort();
@@ -1781,7 +1781,7 @@ function hbBoardHelloHtml(){
        page's Needs you again. "What waits on you" is a RING (late of all) beside ONE bar (red late · amber your move · violet
        Jambo) with its counts; then "Jambo prepared, for your yes": each piece, the paper's words where it has them, a ›. */
     void live; void days;
-    let B = null; try { B = (typeof ndOnBoard === 'function' && D) ? ndOnBoard(D) : null; } catch (_){ B = null; }
+    let B = null; try { B = (typeof ndOnBoard === 'function' && D) ? ndOnBoard(D) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardHelloHtml (9)', _); B = null; }
     /* the ring is the late of ALL that waits; the legend says each chip's own count (a late piece is late AND Jambo's) */
     const cnt = W ? { late: W.late, you: W.you, jambo: W.jambo } : { late: 0, you: 0, jambo: 0 };
     const tot = W ? W.all : 0;
@@ -1789,9 +1789,9 @@ function hbBoardHelloHtml(){
     const ringBar = tot ? `<div class="hbw2-wait"><span class="hbw2-ring" role="img" aria-label="${_hbE(i18t('hbw2_ring', { a: cnt.late, b: tot }))}"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="hbw2-rb" cx="20" cy="20" r="17"/><circle class="hbw2-rf" cx="20" cy="20" r="17" style="stroke-dasharray:${R.toFixed(1)};stroke-dashoffset:${(R * (1 - frac)).toFixed(1)}"/></svg><b>${cnt.late}/${tot}</b></span>`
       + `<span class="hbw2-bw"><span class="hbw2-bar">${['late', 'you', 'jambo'].filter(k => cnt[k]).map(k => `<i class="is-${k}" style="flex:${cnt[k]}"></i>`).join('')}</span>`
       + `<span class="hbw2-leg">${['late', 'you', 'jambo'].filter(k => cnt[k]).map(k => `<button type="button" data-hbw="${k === 'jambo' ? 'jambo' : k === 'late' ? 'late' : 'all'}"><i class="is-${k}" aria-hidden="true"></i>${_hbE(i18tn('hbw2_leg_' + k, cnt[k], { n: cnt[k] }))}</button>`).join('')}</span></span></div>` : '';
-    const parts = r => { try { return (typeof ndParts === 'function') ? ndParts(r) : {}; } catch (_){ return {}; } };
+    const parts = r => { try { return (typeof ndParts === 'function') ? ndParts(r) : {}; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:parts (2)', _); return {}; } };
     /* the paper's words as drawn: "§ 2 · “The lease ends on 11 October 2026”" (cn2QuoteOf, the one reading the rows use) */
-    const quote = r => { try { const Q = typeof window.cn2QuoteOf === 'function' ? cn2QuoteOf(r).filter(q => q.w) : []; return Q.length ? [Q[0].sec, '\u201c' + Q[0].w + '\u201d'].filter(Boolean).join(' \u00b7 ') : ''; } catch (_){ return ''; } };
+    const quote = r => { try { const Q = typeof window.cn2QuoteOf === 'function' ? cn2QuoteOf(r).filter(q => q.w) : []; return Q.length ? [Q[0].sec, '\u201c' + Q[0].w + '\u201d'].filter(Boolean).join(' \u00b7 ') : ''; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:quote', _); return ''; } };
     /* THE LAST ROW IS NEVER CUT (review of the merged pages, 22 Nov 2026: at 1536×730 "Arrival check: Brut Africa Ltd"
        stood half under the links line): as many pieces as fit whole above the panel's foot (hbHelloFitN), and where some
        do not, a last row says how many more — a cap is said, never a silent trim — and opens them on the Board */
@@ -1827,7 +1827,7 @@ function hbHelloFitN(total){
     const rows = Math.floor((H - G.top - 4) / G.row);
     if (!(rows > 0)) return 1;
     return rows >= n ? n : Math.max(1, rows - 1);
-  } catch (_){ return n; }
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbHelloFitN', _); return n; }
 }
 /* the reader is in Jambo's box (the cursor in it) */
 function hbAskTyping(){ const a = typeof document !== 'undefined' ? document.activeElement : null; return !!(a && a.id === 'igd-input'); }
@@ -1847,7 +1847,7 @@ if (typeof window !== 'undefined' && !window._hbHelloFitWired){
     const shown = document.querySelectorAll('#igd-feed .hb-jb-hello [data-hbw-row]').length;
     const D = typeof ndRead === 'function' ? ndRead() : null, all = D && typeof ndOnBoard === 'function' ? ndOnBoard(D).jambo.length : 0;
     if (hbHelloFitN(all) !== shown) renderIntelDock();
-  } catch (_){} };
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:refit', _);} };
   window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(refit, 200); });
   document.addEventListener('focusout', e => { if (_hbRefitOwed && e.target && e.target.id === 'igd-input') setTimeout(() => { if (!hbAskTyping()) refit(); }, 400); });
 }
@@ -1879,7 +1879,7 @@ function hbNyDockFollow(){
     const box = document.getElementById('igd-input');
     if (box && document.activeElement === box) return;
     renderIntelDock();
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbNyDockFollow', _);}
 }
 /* "needs me" (CA_GO.needs): the Board's Needs you card, in view (Home, where it lived since round 17, was deleted on
    10 Nov 2026; the Board is where you land) */
@@ -1917,7 +1917,7 @@ function hbPrepHtml(A, since){
      the brief's mail (hbMovedOf); hbInsCardHtml stays for the day it is asked for by name. */
   void hbInsCardHtml;
   if (typeof ndBoardHtml !== 'function') return '';
-  try { _hbNdBoardN = (typeof counterNeedsCount === 'function') ? counterNeedsCount() : null; } catch (_){ _hbNdBoardN = null; }
+  try { _hbNdBoardN = (typeof counterNeedsCount === 'function') ? counterNeedsCount() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPrepHtml', _); _hbNdBoardN = null; }
   return ndBoardHtml(hbNdOpts(A, since));
 }
 /* THE BOARD'S LIST FOLLOWS THE COUNT (user testing, 2 Dec 2026: "Needs you · 120 things" on the Board while Jambo's
@@ -1928,7 +1928,7 @@ function hbPrepHtml(A, since){
 let _hbNdBoardN = null, _hbNdCatchT = 0;
 function hbNdBoardCatchUp(n){
   if (_hbNdBoardN == null || n === _hbNdBoardN || _hbNdCatchT) return;
-  try { if (hbS().face !== 'board') return; } catch (_){ return; }
+  try { if (hbS().face !== 'board') return; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbNdBoardCatchUp (1)', _); return; }
   _hbNdCatchT = setTimeout(() => {
     _hbNdCatchT = 0;
     try {
@@ -1938,7 +1938,7 @@ function hbNdBoardCatchUp(n){
       const now = (typeof counterNeedsCount === 'function') ? counterNeedsCount() : null;
       if (now == null || now === _hbNdBoardN) return;
       hbPaintBoard();
-    } catch (_){ /* the next paint draws it */ }
+    } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbNdBoardCatchUp (2)', _); /* the next paint draws it */ }
   }, 0);
 }
 /* the Board's parts of the card: a piece of Jambo's opened in place, chasing
@@ -1947,7 +1947,7 @@ function hbNdOpts(A, since){
   const H = A || hbAgentsData(null);
   const at = since || null;
   const done = (H.done && H.done.length) ? `<div class="hb-done">${_hbE(i18t('hb_done_since', { when: hbDayWords(at) }))} ${H.done.map(x => `<button type="button" data-hb-dig="dn:${_hbE(x.k)}">${_hbE(i18tn('hb_done_' + x.k, x.n, { n: _hbN(x.n) }))}</button>`).join('<span aria-hidden="true">·</span>')}<span class="hb-grow"></span><span class="hb-quiet">${_hbE(i18t('hb_done_trail'))}</span></div>` : '';
-  let its = []; try { its = (typeof ndPieces === 'function') ? ndPieces().map(p => p.it) : []; } catch (_){ its = []; }
+  let its = []; try { its = (typeof ndPieces === 'function') ? ndPieces().map(p => p.it) : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbNdOpts', _); its = []; }
   /* THE AGENTS' LEVELS LINE STAYS (review of the merged pages, 22 Nov 2026: P-39 does not draw it, but it is a working
      control — an admin's Change, a member's Ask an admin — and working controls stay though undrawn) */
   const levels = hbAgLevelsHtml();
@@ -1961,10 +1961,10 @@ function hbNdLookHtml(it){
   const c = it.c;
   if (c && !_hbAgLoaded.has(c.id) && typeof agLoadWhole === 'function'){
     _hbAgLoaded.add(c.id);
-    let p = null; try { p = agLoadWhole(c); } catch (_){ p = null; }
-    if (p && p.then) p.then(() => { if (typeof hbPaintBoard === 'function') try { hbPaintBoard(); } catch (_){} }, () => {});
+    let p = null; try { p = agLoadWhole(c); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbNdLookHtml (1)', _); p = null; }
+    if (p && p.then) p.then(() => { if (typeof hbPaintBoard === 'function') try { hbPaintBoard(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbNdLookHtml (2)', _);} }, () => {});
   }
-  const T = (fn, d) => { try { return (typeof window[fn] === 'function') ? window[fn](it) : d; } catch (_){ return d; } };
+  const T = (fn, d) => { try { return (typeof window[fn] === 'function') ? window[fn](it) : d; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:T (1)', _); return d; } };
   const act = T('agRowActOf', null);
   const rest = typeof agActsOf === 'function' ? agActsOf(it).filter(a => a.act !== 'away' && !(act && a.act === act.act)) : [];
   const inBody = typeof agActsInBody === 'function' && agActsInBody(it);
@@ -1992,9 +1992,9 @@ function hbNdLookHtml(it){
 let _hbLvAsking = false, _hbLvWanted = false;
 function hbLvAskState(){
   if (_hbLvAsking) return `<span class="hb-ag-lv-asked">${(typeof busyHtml === 'function') ? busyHtml(i18t('cn_lv_asking')) : _hbE(i18t('cn_lv_asking'))}</span>`;
-  let open = null; try { open = (typeof stAskOpenOn === 'function') ? stAskOpenOn('agents') : null; } catch (_){ open = null; }
+  let open = null; try { open = (typeof stAskOpenOn === 'function') ? stAskOpenOn('agents') : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbLvAskState (1)', _); open = null; }
   if (!open) return `<button type="button" class="hb-link" data-hb-lv-ask>${_hbE(i18t('cn_lv_ask'))}</button>`;
-  let who = ''; try { who = (typeof stAdminsSaid === 'function') ? stAdminsSaid() : ''; } catch (_){ who = ''; }
+  let who = ''; try { who = (typeof stAdminsSaid === 'function') ? stAdminsSaid() : ''; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbLvAskState (2)', _); who = ''; }
   return `<span class="hb-ag-lv-asked" data-hb-lv-asked>${_hbE(who ? i18t('cn_lv_asked', { who }) : i18t('cn_lv_asked_any'))}</span>`;
 }
 async function hbLvAsk(){
@@ -2008,7 +2008,7 @@ async function hbLvAsk(){
   finally { _hbLvAsking = false; hbPaintBoard(); }
 }
 function hbAgLevelsHtml(){
-  let L = null; try { L = (typeof agLevelsSaid === 'function') ? agLevelsSaid() : null; } catch (_){ L = null; }
+  let L = null; try { L = (typeof agLevelsSaid === 'function') ? agLevelsSaid() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAgLevelsHtml', _); L = null; }
   if (!L || !L.groups || !L.groups.length) return '';
   const first = s => String(s || '').trim().split(/\s+/)[0] || '';
   const lv = v => i18t('st_agents_lv_' + v), ag = k => i18t('ag_' + k);
@@ -2029,7 +2029,7 @@ function hbAgLevelsWanted(){
   if (_hbLvWanted || typeof agentsStatus !== 'function' || agentsStatus() || typeof agentsStatusLoad !== 'function') return;
   if (!(typeof API_MODE === 'function' && API_MODE()) || !document.getElementById('hm-agents')) return;
   _hbLvWanted = true;
-  try { agentsStatusLoad().then(s => { if (s && typeof state !== 'undefined' && state && state.view === 'dashboard'){ if (hbS().face === 'board') hbPaintBoard(); else _hbBoardMissed = true; } }, () => {}); } catch (_){}
+  try { agentsStatusLoad().then(s => { if (s && typeof state !== 'undefined' && state && state.view === 'dashboard'){ if (hbS().face === 'board') hbPaintBoard(); else _hbBoardMissed = true; } }, () => {}); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAgLevelsWanted', _);}
 }
 /* C3 (the board as drawn, 11 Oct 2026): TODAY'S INSIGHTS IS ITS OWN CARD under
    Copilot's work — HaTi's own arithmetic, no model; the pictures three across,
@@ -2070,7 +2070,7 @@ function hbRightOf(c, fig){
     const e = (typeof effectiveExpiry === 'function') ? effectiveExpiry(c) : c.expiry; const dd = hbDays(e);
     return dd == null ? '' : `<span class="hb-chip ${dd < 0 ? 'is-bad' : 'is-warn'}">${_hbE(dd < 0 ? i18tn('hb_days_past', -dd, { n: -dd }) : i18tn('hb_days_left', dd, { n: dd }))}</span>`;
   }
-  if (fig === 'us'){ let w = null; try { w = negWhoseMove(c); } catch (_){} return w && w.n ? `<span class="hb-chip is-warn">${_hbE(i18tn('hb_n_waiting', w.n, { n: w.n }))}</span>` : ''; }
+  if (fig === 'us'){ let w = null; try { w = negWhoseMove(c); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRightOf', _);} return w && w.n ? `<span class="hb-chip is-warn">${_hbE(i18tn('hb_n_waiting', w.n, { n: w.n }))}</span>` : ''; }
   return hbMoneyOk() ? `<span>${_hbE((typeof fmtMoneyShortOf === 'function') ? fmtMoneyShortOf(c) : _hbM(c.value))}</span>` : `<span class="hb-quiet">${_hbE(_hbStatus(c.status))}</span>`;
 }
 function hbListFootHtml(cs, label, stage, said){
@@ -2119,13 +2119,13 @@ function hbGroupOf(c, field){
   if (field === 'status') return c.status || '';
   if (field === 'folder') return (typeof FOLDERS !== 'undefined' && FOLDERS && FOLDERS[c.folder] && FOLDERS[c.folder].name) || String(c.folder || '');
   if (field === 'counterparty') return (typeof graphPartyLabel === 'function') ? graphPartyLabel(c.counterparty) : String(c.counterparty || '').trim();
-  if (field === 'kind'){ try { return (typeof cKind === 'function') ? cKind(c) : ''; } catch (_){ return ''; } }
+  if (field === 'kind'){ try { return (typeof cKind === 'function') ? cKind(c) : ''; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbGroupOf (1)', _); return ''; } }
   if (field === 'side'){ const x = hbSideOf(c); return x || ''; }
-  if (field === 'owner'){ try { return String(((typeof contractOwnerName === 'function') ? contractOwnerName(c) : (c.owner && c.owner.name)) || c._raisedBy || '').trim(); } catch (_){ return ''; } }
+  if (field === 'owner'){ try { return String(((typeof contractOwnerName === 'function') ? contractOwnerName(c) : (c.owner && c.owner.name)) || c._raisedBy || '').trim(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbGroupOf (2)', _); return ''; } }
   /* PAYMENT TERMS: the payment-terms tab's own bands (payBucketOf), so the
      board and that page never sort one contract two ways; no terms read is
      its own slice */
-  if (field === 'payterms'){ try { const d = (typeof payDays === 'function') ? payDays(c) : null; return d == null ? '' : ((typeof payBucketOf === 'function') ? payBucketOf(d) : String(d)); } catch (_){ return ''; } }
+  if (field === 'payterms'){ try { const d = (typeof payDays === 'function') ? payDays(c) : null; return d == null ? '' : ((typeof payBucketOf === 'function') ? payBucketOf(d) : String(d)); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbGroupOf (3)', _); return ''; } }
   /* THE DEAL FACTS (the board that answers right, Part 8): each borrows the
      reading its own page draws, RAW off the record — counting never starts a
      negotiation — and a fact HaTi cannot read is a group of its own */
@@ -2172,7 +2172,7 @@ function hbDealGroupOf(c, field){
        CHECKED — a contract nobody checked is a gap, never good news */
     if (field === 'standards') return hbStdStateOf(c);
     if (HB_KEY_TERMS[field]) return hbKeyTermOf(c, field);
-  } catch (_){ return ''; }
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbDealGroupOf', _); return ''; }
   return '';
 }
 /* one reading of a contract against our standards, off the check on record:
@@ -2216,12 +2216,12 @@ function hbGroupLabel(field, g){
   return g;
 }
 function hbGroupWord(field){ return i18t({ status: 'hb_by_stage', folder: 'hb_by_stream', counterparty: 'hb_by_party', kind: 'hb_by_kind', side: 'hb_by_side', owner: 'hb_by_owner', payterms: 'hb_by_payterms', valueBand: 'hb_by_band', move: 'hb_by_move', rounds: 'hb_by_rounds', overdue: 'hb_by_overdue', decision: 'hb_by_decision', risks: 'hb_by_risks', standards: 'hb_by_standards', liabcap: 'hb_by_liabcap', autorenew: 'hb_by_autorenew', priceup: 'hb_by_priceup' }[field] || 'hb_by_stage'); }
-function hbEndOf(c){ try { const e = (typeof effectiveExpiry === 'function') ? effectiveExpiry(c) : c.expiry; return e ? String(e).slice(0, 10) : null; } catch (_){ return c.expiry ? String(c.expiry).slice(0, 10) : null; } }
+function hbEndOf(c){ try { const e = (typeof effectiveExpiry === 'function') ? effectiveExpiry(c) : c.expiry; return e ? String(e).slice(0, 10) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbEndOf', _); return c.expiry ? String(c.expiry).slice(0, 10) : null; } }
 function hbMonthOf(c, byYear){ const e = hbEndOf(c); return e ? (byYear ? e.slice(0, 4) : e.slice(0, 7)) : 'none'; }
 function hbMonthLabel(m, byYear){
   if (m === 'none') return i18t('hb_c_no_end');
   if (byYear) return m;
-  try { return new Date(m + '-01T00:00:00').toLocaleDateString(langLocale(), { month: 'short', year: '2-digit' }); } catch (_){ return m; }
+  try { return new Date(m + '-01T00:00:00').toLocaleDateString(langLocale(), { month: 'short', year: '2-digit' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbMonthLabel', _); return m; }
 }
 /* Round bands over a range: a step of 1, 2, 2.5 or 5 times a power of ten,
    at most eight bands, the first starting on a round number. */
@@ -2275,7 +2275,7 @@ const HB_HUES_DARK = ['#4F82E6', '#1C9E8B', '#C08518', '#9E68D2', '#E07A63', '#8
 const HB_HUES = HB_HUES_DARK;
 const HB_TILE_INK = '#021011';
 function hbHues(){
-  let dark = true; try { dark = hbScreenNow() !== 'light'; } catch (_){ dark = true; }
+  let dark = true; try { dark = hbScreenNow() !== 'light'; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbHues', _); dark = true; }
   return (dark ? HB_HUES_DARK : HB_HUES_LIGHT).slice();
 }
 function hbHueOf(field, g, i){
@@ -2335,7 +2335,7 @@ function hbFitMeasure(){
 if (typeof window !== 'undefined' && !window._hbFitWired){
   window._hbFitWired = true;
   let t = null;
-  window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { try { if (window.state && state.view === 'dashboard') hbFitMeasure(); } catch (_){} }, 120); });
+  window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { try { if (window.state && state.view === 'dashboard') hbFitMeasure(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:load (1)', _);} }, 120); });
 }
 function hbStartOf(c){
   const d = c.effectiveDate || (c.fields && c.fields.effDate) || ((typeof contractSignedAt === 'function') ? contractSignedAt(c) : c.signedAt) || c.createdAt || null;
@@ -2951,7 +2951,7 @@ function hbRecipeRead(qRaw){
   if (show) R.show = show;
   /* what is left once the conditions and the chart words are read */
   let cq = [];
-  try { cq = (typeof igConditions === 'function') ? igConditions(R.condText) : []; } catch (_){ cq = []; }
+  try { cq = (typeof igConditions === 'function') ? igConditions(R.condText) : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRecipeRead', _); cq = []; }
   let left = (typeof igLeftover === 'function') ? igLeftover(R.condText, cq) : R.condText;
   left = (' ' + left + ' ').replace(HB_RC.filler, ' ').replace(/\s+/g, ' ').trim();
   R.left = left; R.conds = cq.map(x => x.label);
@@ -3104,12 +3104,12 @@ function hbDateOf(c, kind){
     if (kind === 'created') return hbIsoOf((typeof repRaisedAt === 'function') ? repRaisedAt(c) : c._raisedAt);
     if (kind === 'decision') return hbIsoOf((typeof graphDecisionOf === 'function') ? graphDecisionOf(c).date : null);
     return hbEndOf(c);
-  } catch (_){ return null; }
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbDateOf', _); return null; }
 }
 function hbMeasureOne(c, m){
   if (m === 'value') return hbValueOfOne(c);
   if (hbSignM(m)){ const s = hbDateOf(c, 'signed'), r = hbDateOf(c, 'created'); if (!s || !r) return null; const d = Math.round((Date.parse(s) - Date.parse(r)) / 864e5); return d >= 0 ? d : null; }
-  if (m === 'payDays'){ try { const d = (typeof payDays === 'function') ? payDays(c) : null; return d == null ? null : Number(d); } catch (_){ return null; } }
+  if (m === 'payDays'){ try { const d = (typeof payDays === 'function') ? payDays(c) : null; return d == null ? null : Number(d); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbMeasureOne', _); return null; } }
   if (m === 'rounds'){ const r = c.negotiation && Array.isArray(c.negotiation.rounds) ? c.negotiation.rounds.length : 0; return r || null; }
   if (m === 'exposure') return hbExposureOf(c);
   if (m === 'avgValue' || m === 'medianValue'){ const v = hbValueOfOne(c); return v > 0 ? v : null; }
@@ -3157,7 +3157,7 @@ function hbBucketLabel(b, unit, short){
   if (/^lt:/.test(b)) return i18t('hb_c_earlier'); if (/^gt:/.test(b)) return i18t('hb_c_later');
   if (unit === 'y') return b;
   if (unit === 'q') return short ? b.slice(5) : b.slice(5) + ' ' + b.slice(0, 4);
-  try { return new Date(b + '-01T00:00:00').toLocaleDateString(langLocale(), short ? { month: 'short' } : { month: 'short', year: 'numeric' }); } catch (_){ return b; }
+  try { return new Date(b + '-01T00:00:00').toLocaleDateString(langLocale(), short ? { month: 'short' } : { month: 'short', year: 'numeric' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBucketLabel', _); return b; }
 }
 function hbInBucket(c, unit, date, b){
   const iso = hbDateOf(c, date); if (b === 'none') return !iso; if (!iso) return false;
@@ -3375,8 +3375,8 @@ function hbSnapsLoad(){
   Promise.resolve().then(() => api('book/snapshots')).then(r => r, () => null).then(r => {
     /* the ONE filter (hbSnapsSet): a picture kept before "live" meant signed and in force says null and is never drawn */
     hbSnapsSet((r && Array.isArray(r.snapshots)) ? r.snapshots : []); _hbSnapsAsked = true;
-    try { if (window.state && state.view === 'dashboard') hbPaintBoard(); } catch (_){}
-  });
+    try { if (window.state && state.view === 'dashboard') hbPaintBoard(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSnapsLoad', _);}
+  }).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbSnapsLoad (chain)', err));
 }
 /* the pictures as they stand, asking for them once if nobody has (a lesson's Then and now reads them: null = not yet) */
 function hbSnapsNow(){ if (_hbSnaps == null) hbSnapsLoad(); return _hbSnaps; }
@@ -3839,7 +3839,7 @@ function hbWinWord(W){
    its name ("Q1 2025"), any other span by its two days, years said */
 function hbPeriodWord(from, to){
   for (const u of ['y', 'q', 'm']){ const b = hbBucketOf(from, u); if (hbBucketStart(b, u) === from && hbBucketEnd(b, u) === to) return hbBucketLabel(b, u, false); }
-  const day = iso => { try { return new Date(iso + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_){ return String(iso); } };
+  const day = iso => { try { return new Date(iso + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:day', _); return String(iso); } };
   return i18t('hb_win_range', { from: day(from), to: day(to) });
 }
 /* the words for the period a comparison is held against */
@@ -4157,11 +4157,11 @@ function hbCompareSvg(D, cs, P, Wc){
    both ask it, so a piece's number is always the list it opens. */
 const HB_FN_STAGES = ['raised', 'review', 'signed'];
 const HB_SP_MIN = 3;
-function _hbDayWord(iso){ try { return new Date(iso + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ return String(iso); } }
+function _hbDayWord(iso){ try { return new Date(iso + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:_hbDayWord', _); return String(iso); } }
 function _hbQuart(xs, q){ const k = xs.length; if (!k) return null; const at = (k - 1) * q, lo = Math.floor(at), hi = Math.ceil(at); return xs[lo] + (xs[hi] - xs[lo]) * (at - lo); }
 function _hbRolls(c){
   if (!(typeof contractRenewsItself === 'function' && contractRenewsItself(c))) return false;
-  let d = null; try { d = (typeof renewalDecisionOf === 'function') ? renewalDecisionOf(c) : null; } catch (_){ d = null; }
+  let d = null; try { d = (typeof renewalDecisionOf === 'function') ? renewalDecisionOf(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:_hbRolls', _); d = null; }
   return !(d && d.answer === 'lapse');
 }
 function hbExtraSets(pic, P, cs0){
@@ -4580,7 +4580,7 @@ async function hbPackMake(only){
     const chart = card.querySelector('svg.hb-svg, .hb-chart-bars'); if (!chart) continue;
     const title = (card.querySelector('.hb-ct') || {}).textContent || '';
     const head = (card.querySelector('.hb-head-line p') || {}).textContent || '';
-    try { const blob = await hbChartPngOf(chart, { title, sub: head, n: 0 }); items.push({ title, head, url: await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); }) }); } catch (_){}
+    try { const blob = await hbChartPngOf(chart, { title, sub: head, n: 0 }); items.push({ title, head, url: await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); }) }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPackMake', _);}
   }
   if (!items.length){ said('hb_pack_none', 'warn'); return; }
   const day = _hbDayWord(hbToday());
@@ -4732,7 +4732,7 @@ function hbChartPngOf(chart, meta){
 }
 function _hbSaveFile(blob, name){
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
-  setTimeout(() => { try { URL.revokeObjectURL(a.href); a.remove(); } catch (_){} }, 1000);
+  setTimeout(() => { try { URL.revokeObjectURL(a.href); a.remove(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:_hbSaveFile', _);} }, 1000);
 }
 function hbCopyChartImage(btn){
   const tools = btn.closest('.hb-open-tools'); if (!tools) return;
@@ -4745,7 +4745,7 @@ function hbCopyChartImage(btn){
       navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(() => said('hb_copy_img_done', 'ok'), fallback);
       return;
     }
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCopyChartImage', _);}
   fallback();
 }
 function hbCopyChartTable(btn){
@@ -4764,7 +4764,7 @@ function hbCopyChartTable(btn){
       navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([tsv], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]).then(() => said('hb_copy_tab_done', 'ok'), plain);
       return;
     }
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCopyChartTable', _);}
   plain();
 }
 function hbLeadMoneyHtml(cs, m, total){
@@ -5061,7 +5061,7 @@ function hbReadingCore(D, cs, P, R){
     if (by.size >= 2){ const [bk, bn] = [...by.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
       if (bn >= 2){ counts.add(bn); say('hb_read_tl_busiest', { a: hbReadMonth(bk), x: { html: hbReadDoor(bn, 'qm:' + D.key + HB_KEY_SEP + 'm' + HB_KEY_SEP + bk) } }, bn); } }
     if (soon.length && typeof renewalWindow === 'function'){
-      const open = soon.filter(r => { try { const w = renewalWindow(r.c); return !!w && !w.decided; } catch (_){ return false; } }).length;
+      const open = soon.filter(r => { try { const w = renewalWindow(r.c); return !!w && !w.decided; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbReadingCore', _); return false; } }).length;
       if (open){ counts.add(open); say('hb_read_tl_undecided', { n: _hbN(open) }, open); } }
     /* the ruby pills: past their end date and still standing as signed */
     const still = past.filter(r => r.c.status === 'Signed').length;
@@ -5077,10 +5077,10 @@ function hbReadCDoor(c){
 }
 /* a month in words, in full: "September 2026" */
 function hbReadMonth(ym){
-  try { return new Date(ym + '-01T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { month: 'long', year: 'numeric' }); } catch (_){ return String(ym); }
+  try { return new Date(ym + '-01T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { month: 'long', year: 'numeric' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbReadMonth', _); return String(ym); }
 }
 function hbReadDay(iso){
-  try { return new Date(iso + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day: 'numeric', month: 'long' }); } catch (_){ return String(iso); }
+  try { return new Date(iso + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day: 'numeric', month: 'long' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbReadDay', _); return String(iso); }
 }
 /* VALUE UNDER CONTRACT, and the Value panel: where the money (or, for a
    reader not shown values, the count) sits by stage; each stage a door */
@@ -5150,7 +5150,7 @@ function hbReadPanelOf(kind, d){
       const full = months.filter(M => M.ids.length);
       const most = full.slice().sort((a, b) => b.ids.length - a.ids.length)[0];
       if (full.length >= 2 && most.ids.length >= 2){ const i = months.indexOf(most), M = months[i];
-        let name = ''; try { name = new Date(M.y, M.m, 1).toLocaleDateString(langLocale(), { month: 'long' }); } catch (_){}
+        let name = ''; try { name = new Date(M.y, M.m, 1).toLocaleDateString(langLocale(), { month: 'long' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbReadPanelOf', _);}
         counts.add(M.ids.length); say('hb_read_ren_month', { a: name, x: { html: hbReadDoor(M.ids.length, 'mo:' + i) } }, M.ids.length); }
       const first = rows[0], c = hbContract(first.id);
       if (c) say(first.decided ? 'hb_read_ren_first_done' : 'hb_read_ren_first_open', { ref: { html: hbReadCDoor(c) }, d: _hbN(first.days) }, first.days);
@@ -5389,7 +5389,7 @@ function hbDataGuide(lens, max){
     lines.push(`- ${word} (date ${k}): ${ds.length} of ${base.length} ${of} have one (${pct(ds.length, base.length)})${ds.length ? `; from ${ds[0].slice(0, 7)} to ${ds[ds.length - 1].slice(0, 7)}` : ''}.`);
   });
   /* the streams this reader may open, by name; any other is never named */
-  const okFolder = (() => { try { const v = (typeof visibleFolders === 'function') ? visibleFolders() : null; return v ? new Set(v.map(f => f.name)) : null; } catch (_){ return null; } })();
+  const okFolder = (() => { try { const v = (typeof visibleFolders === 'function') ? visibleFolders() : null; return v ? new Set(v.map(f => f.name)) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbDataGuide', _); return null; } })();
   const GROUPS = [['folder', 'Stream (split stream)'], ['counterparty', 'Counterparty (split counterparty)'], ['owner', 'Owner (split owner)'], ['kind', 'Type (split type)'], ['side', 'Side (split side)'], ['payterms', 'Payment terms (split payterms — a pie of payment terms; a ring never draws measure payDays)'],
     ['move', 'Whose move in the negotiation (split move)'], ['rounds', 'Negotiation rounds (split rounds)'], ['overdue', 'Has overdue duties (split overdue)'], ['decision', 'Renewal decision quarter (split decision)'], ['risks', 'Open risks found (split risks)'], ['standards', 'Against our standards — off, met or not checked (split standards)'],
     ['liabcap', 'Liability cap, as the wording says — capped, uncapped, unclear or not read (split liabcap)'], ['autorenew', 'Renews by itself, as the wording says (split autorenew)'], ['priceup', 'Price increases, as the wording says — at will, indexed, fixed, none (split priceup)']];
@@ -5587,7 +5587,7 @@ function hbWalkThis(key){
   const s = hbS(); const src = hbReadSrc(key);
   const what = src ? src.title : hbCrumbOf(key, s.lens);
   _hbToolsMenu = null; if (typeof hbPaintBoard === 'function') hbPaintBoard();
-  if (typeof intelWalkAsk === 'function') intelWalkAsk(i18t('hb_walk_q', { what }));
+  if (typeof intelWalkAsk === 'function') Promise.resolve(intelWalkAsk(i18t('hb_walk_q', { what }))).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbWalkThis', err));
 }
 function hbWhyFollow(key){
   const s = hbS(); const src = hbReadSrc(key);
@@ -5719,7 +5719,7 @@ function hbDigBodyHtml(D, lens, big){
       ${(!isOb && D.added.length) ? `<div class="hb-foot"><span>${_hbE(i18t('hb_moved_note'))}</span><button type="button" class="hb-btn" data-hb-map="${_hbE(D.added.join(','))}" data-hb-what="${_hbE(i18t('hb_moved_crumb', { what: i18t(D.word) }))}">${_hbE(i18t('hb_show_map'))}</button></div>` : ''}`;
   }
   if (D.kind === 'agents'){
-    const has = key => { try { return i18t(key) !== key; } catch (_){ return false; } };
+    const has = key => { try { return i18t(key) !== key; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:has', _); return false; } };
     return `<table class="hb-ctab hb-agtab"><thead><tr><th>${_hbE(i18t('hb_agt_agent'))}</th><th>${_hbE(i18t('hb_agt_does'))}</th><th>${_hbE(i18t('hb_agt_runs'))}</th><th class="r">${_hbE(i18t('hb_agt_ready'))}</th><th></th></tr></thead><tbody>`
       + D.rows.map(r => `<tr><td><b>${_hbE(i18t('ag_' + r.k))}</b></td><td class="hb-agt-does">${has('ag_' + r.k + '_does') ? _hbE(i18t('ag_' + r.k + '_does')) : ''}</td><td>${has('ag_' + r.k + '_runs') ? _hbE(i18t('ag_' + r.k + '_runs')) : ''}</td><td class="r">${_hbN(r.n)}</td>`
         + `<td class="r">${r.n ? `<button type="button" class="hb-btn" data-hb-dig="ag:${_hbE(r.k)}">${_hbE(i18t('hb_agt_open'))}</button>` : ''}</td></tr>`).join('') + '</tbody></table>';
@@ -5757,8 +5757,8 @@ function hbAgentWorkHtml(D){
   shown.forEach(it => {
     const c = it.c; if (!c || _hbAgLoaded.has(c.id) || typeof agLoadWhole !== 'function') return;
     _hbAgLoaded.add(c.id);
-    let p = null; try { p = agLoadWhole(c); } catch (_){ p = null; }
-    if (p && p.then) p.then(() => { if (typeof hbPaintBoard === 'function') try { hbPaintBoard(); } catch (_){} }, () => {});
+    let p = null; try { p = agLoadWhole(c); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAgentWorkHtml (1)', _); p = null; }
+    if (p && p.then) p.then(() => { if (typeof hbPaintBoard === 'function') try { hbPaintBoard(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAgentWorkHtml (2)', _);} }, () => {});
   });
   const cards = shown.map(hbAgPieceHtml).join('');
   const more = its.length - shown.length;
@@ -5780,7 +5780,7 @@ function hbAgentWorkHtml(D){
    (agRunAct, through hbAgentWorkPress); the Board adds none. */
 let _hbAgLook = null;
 function hbAgPieceHtml(it){
-  const T = (fn, d) => { try { return (typeof window[fn] === 'function') ? window[fn](it) : d; } catch (_){ return d; } };
+  const T = (fn, d) => { try { return (typeof window[fn] === 'function') ? window[fn](it) : d; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:T (2)', _); return d; } };
   const look = _hbAgLook === it.key;
   const title = T('agPieceTitle', '') || T('agPanelTitle', '');
   const line = T('agPieceLine', '');
@@ -5809,7 +5809,7 @@ function hbAgLookToggle(key){
   hbPaintBoard();
   if (_hbAgLook){
     const el = document.querySelector(`[data-hb-ag-item="${CSS.escape(key)}"]`);
-    if (el) try { el.scrollIntoView({ block: 'nearest' }); } catch (_){}
+    if (el) try { el.scrollIntoView({ block: 'nearest' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAgLookToggle', _);}
   }
 }
 /* ---- CHASE MANY AT ONCE (step 4, Young 8 Oct 2026: "one press for the
@@ -5855,12 +5855,12 @@ async function hbChaseManyRun(box){
   try {
     for (const it of its){
       let r = null;
-      try { r = await obligationChase(it.cid, it.ob.id, { firm: it.kind === 'chase-firm', confirm: false, quiet: true }); } catch (_){ r = null; }
+      try { r = await obligationChase(it.cid, it.ob.id, { firm: it.kind === 'chase-firm', confirm: false, quiet: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbChaseManyRun (1)', _); r = null; }
       if (r && r.sent) tally.sent++; else if (r && r.outbox) tally.outbox++; else tally.failed++;
     }
   } finally { _hbChasing = false; }
   if (typeof toast === 'function') toast(i18t('hb_cm_said', tally), tally.failed ? 'warn' : (tally.outbox ? 'warn' : 'ok'));
-  if (typeof agRepaint === 'function') try { agRepaint(); } catch (_){}
+  if (typeof agRepaint === 'function') try { agRepaint(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbChaseManyRun (2)', _);}
   hbPaintBoard();
 }
 /* The panel's presses, read off the element at press time (one delegated
@@ -5883,7 +5883,7 @@ function hbAgentWorkPress(el){
   const box = sb.querySelector('.ag-sb-box');
   if (el.closest('[data-ag-sb-open]')){ if (box){ box.hidden = !box.hidden; const n = box.hidden ? null : box.querySelector('.ag-sb-note'); if (n) n.focus(); } return true; }
   if (el.closest('[data-ag-sb-cancel]')){ if (box) box.hidden = true; return true; }
-  if (el.closest('[data-ag-sb-go]')){ if (typeof agSendBackPress === 'function') agSendBackPress(key, sb); return true; }
+  if (el.closest('[data-ag-sb-go]')){ if (typeof agSendBackPress === 'function') Promise.resolve(agSendBackPress(key, sb)).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbAgentWorkPress', err)); return true; }
   return false;
 }
 /* EVERY OLD DOOR ONTO COPILOT'S WORK LANDS HERE: the Board, the card open, and
@@ -6037,7 +6037,7 @@ function hbPanelBodyHtml(kind, lens){
   }
   if (kind === 'ren'){
     const mmax = Math.max(1, ...d.months.map(m => m.ids.length));
-    const mname = M => { try { return new Date(M.y, M.m, 1).toLocaleDateString(langLocale(), { month: 'short' }); } catch (_){ return ''; } };
+    const mname = M => { try { return new Date(M.y, M.m, 1).toLocaleDateString(langLocale(), { month: 'short' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:mname', _); return ''; } };
     return `<div class="hb-say">${_hbE(i18tn('hb_p_ren_say', d.n, { n: _hbN(d.n), open: _hbN(d.open) }))}</div>
       ${hbBarsHtml(d.months.map((M, i) => ({ label: mname(M), v: M.ids.length, say: _hbN(M.ids.length), dig: 'mo:' + i, cls: i === 0 ? 'is-warn' : '' })), mmax)}
       <div class="hb-rows">${d.rows.slice(0, 6).map(r => { const c = hbContract(r.id); return c ? hbRowHtml(c, r.decided ? `<span class="hb-chip is-good">${_hbE(i18t('hb_c_decided'))}</span>` : `<span class="hb-chip is-warn">${_hbE(i18tn('hb_days_left', r.days, { n: r.days }))}</span>`) : ''; }).join('')}</div>`;
@@ -6079,9 +6079,9 @@ function hbGiveFormHtml(p){
    on that contract's Dossier on Home (hbSheetGo — ONE DOOR, 22 Oct 2026; the
    card it used to draw here is gone). × or Esc closes it. Reading never writes. */
 let _hbSheet = null;
-function hbSheetOpen(key, within, from){ _hbSheet = { key, within: !!within, from: from || null }; try { hbTipHide(true); } catch (_){} hbPaintBoard(); hbSheetFocus(); }
+function hbSheetOpen(key, within, from){ _hbSheet = { key, within: !!within, from: from || null }; try { hbTipHide(true); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSheetOpen', _);} hbPaintBoard(); hbSheetFocus(); }
 /* the keyboard follows the side list in, and goes back to the door it came from */
-function hbSheetFocus(){ const a = document.querySelector('.hb-sheet'); if (a) try { a.focus({ preventScroll: true }); } catch (_){} }
+function hbSheetFocus(){ const a = document.querySelector('.hb-sheet'); if (a) try { a.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSheetFocus', _);} }
 /* A LIST LEFT LYING OVER THE BOARD IS PUT AWAY when the reader moves (the
    glitch audit's second walk, 24 Oct 2026: a figure's list opened, then Home
    or "board" asked again, still covered the Board and its Needs you buttons).
@@ -6094,7 +6094,7 @@ function hbSheetLetGo(){
   return true;
 }
 function hbSheetClose(){ const from = _hbSheet && _hbSheet.from; _hbSheet = null; hbPaintBoard();
-  const b = from ? document.querySelector(`#hb-board [data-hb-dig="${CSS.escape(from)}"]`) : null; if (b) try { b.focus({ preventScroll: true }); } catch (_){} }
+  const b = from ? document.querySelector(`#hb-board [data-hb-dig="${CSS.escape(from)}"]`) : null; if (b) try { b.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSheetClose', _);} }
 /* THE SIDE LIST IS DRAWN OUTSIDE THE BOARD'S SCROLLER (owner's iPad
    screenshot, 15 Oct 2026: the list sat cut off behind Jambo's panel). iPad
    Safari clips a fixed element to the scrolling box it sits in, so a list
@@ -6321,7 +6321,7 @@ function hbGridBalanced(html){
    counts the map's own reading of each view (igRecipeShown). */
 let _hbCountedAt = '';
 function hbCountedAt(fresh){
-  if (fresh || !_hbCountedAt){ try { _hbCountedAt = new Date().toLocaleTimeString(langLocale(), { hour: '2-digit', minute: '2-digit' }); } catch (_){ _hbCountedAt = ''; } }
+  if (fresh || !_hbCountedAt){ try { _hbCountedAt = new Date().toLocaleTimeString(langLocale(), { hour: '2-digit', minute: '2-digit' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCountedAt', _); _hbCountedAt = ''; } }
   return _hbCountedAt;
 }
 /* ---- THE BOARD IS WHERE YOU LAND, AND ITS HEAD GREETS YOU (owner picked "The Legora Way", 10 Nov 2026) ----
@@ -6335,7 +6335,7 @@ function hbGreetSince(iso){
     const d = new Date(iso + 'T00:00:00'), days = Math.round((new Date(hbToday() + 'T00:00:00') - d) / 864e5);
     const loc = (typeof langLocale === 'function') ? langLocale() : undefined;
     return days >= 0 && days < 7 ? d.toLocaleDateString(loc, { weekday: 'long' }) : d.toLocaleDateString(loc, { day: 'numeric', month: 'long' });
-  } catch (_){ return String(iso || ''); }
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbGreetSince', _); return String(iso || ''); }
 }
 /* THE LATEST, COUNTED, NEVER WRITTEN BY AN AI: what moved since the day the Board compares against (hbMoved: more
    past their end date, value come under contract), then the one desk's own count (ndRead: late, the oldest, what
@@ -6369,7 +6369,7 @@ function hbGreetSayHtml(moved, since){
     if (p && p.d > 0) A.push(link(i18tn('hb_gr_past', p.d, { n: _hbN(p.d) }), 'data-hb-dig="mv:past"'));
     if (v && v.d > 0 && money) A.push(link(i18t('hb_gr_value', { amt: _hbM(v.d) }), 'data-hb-dig="mv:value"'));
   }
-  let D = null; try { D = (typeof window.ndRead === 'function') ? ndRead() : null; } catch (_){ D = null; }
+  let D = null; try { D = (typeof window.ndRead === 'function') ? ndRead() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbGreetSayHtml (1)', _); D = null; }
   const late = D ? Number(D.late) || 0 : 0, jam = D && Array.isArray(D.jambo) ? D.jambo.length : 0;
   /* THE HIGHLIGHTS ARE DOORS TO THEIR CONTRACTS ONLY WHEN THEY MATCH ONE FOR ONE (owner, 30 Nov 2026; reverses 22 Nov's
      "make those 2 highlights be doors to those contracts" for the case they do not): "N things are late" and "I prepared
@@ -6383,7 +6383,7 @@ function hbGreetSayHtml(moved, since){
   if (jam) N.push(link(N.length ? i18tn('cn2_s_jambo', jam, { n: jam }) : cap(i18tn('cn2_s_jambo', jam, { n: jam })), door(D.jambo, jam, cap(i18tn('cn2_s_jambo', jam, { n: jam })), 'data-hb-gr="jambo"')));
   const s1 = A.length ? _hbE(i18t('hb_gr_since', { day: hbGreetSince(since) })) + ' ' + and(A) + '.' : '';
   /* neither late nor prepared, yet things wait: the sentence says how many (the card's own count), never "nothing" */
-  let you = 0; try { you = D && typeof window.ndOnBoard === 'function' ? ndOnBoard(D).n : 0; } catch (_){ you = 0; }
+  let you = 0; try { you = D && typeof window.ndOnBoard === 'function' ? ndOnBoard(D).n : 0; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbGreetSayHtml (2)', _); you = 0; }
   if (!N.length && you) N.push(link(cap(i18tn('cn2_s_you', you, { n: you })), 'data-hb-gr="all"'));
   const s2 = N.length ? and(N) + '.' : (D ? _hbE(i18t('cn2_s_none')) : '');
   return [s1, s2].filter(Boolean).join(' ');
@@ -6394,8 +6394,8 @@ function hbBoardHeadHtml(time, cut, bs, pack, deskBits, latest){
   const acts = `${pack || ''}${bs.btn}${hbRdnBtnHtml()}${hbExplorerBtnHtml()}${hbDiscoverBtnHtml()}${hbUploadBtnHtml()}${hbDraftBtnHtml()}`;
   if (hbGreetOn()){
     void latest;   /* its counted sentence moved into the brief card (hbBoardSumHtml), 10 Nov 2026 */
-    let hello = ''; try { hello = (typeof window.cn2Greet === 'function') ? cn2Greet() : ''; } catch (_){ hello = ''; }
-    let day = ''; try { day = new Date().toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase()); } catch (_){ day = ''; }
+    let hello = ''; try { hello = (typeof window.cn2Greet === 'function') ? cn2Greet() : ''; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardHeadHtml (1)', _); hello = ''; }
+    let day = ''; try { day = new Date().toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase()); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardHeadHtml (2)', _); day = ''; }
     /* AS DRAWN (P-39, owner 21 Nov 2026): the greeting with "● Live · counted <time>" at the right of its own line, the
        pills under it; the day is not said (the bar's clock and the counted time say when) */
     void day;
@@ -6459,12 +6459,12 @@ function hbRdnBook(){
 function hbRdnRead(){
   const L = hbRdnBook(), see = typeof canViewValues === 'function' ? canViewValues() : true;
   const code = typeof fxHomeCode === 'function' ? fxHomeCode() : '';
-  const val = c => { if (!see) return 0; let h = null; try { h = typeof fxCounted === 'function' ? fxCounted(c) : null; } catch (_){ h = null; } return h && !h.missing && !h.private ? (Number(h.v) || 0) : 0; };
+  const val = c => { if (!see) return 0; let h = null; try { h = typeof fxCounted === 'function' ? fxCounted(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:val', _); h = null; } return h && !h.missing && !h.private ? (Number(h.v) || 0) : 0; };
   const money = v => see && v > 0 && typeof fmtMoneyShortIn === 'function' ? fmtMoneyShortIn(v, code || undefined) : '';
   const signed = c => c.status === 'Signed' || !!(typeof contractSignedAt === 'function' && contractSignedAt(c));
   const today = typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10);
   const inYear = (() => { const d = new Date(today + 'T12:00:00'); d.setFullYear(d.getFullYear() + 1); return hbIsoLocal(d); })();   /* the reader's own day (R25-6) */
-  const exp = c => { let e = ''; try { e = String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); } catch (_){ e = ''; } return e; };
+  const exp = c => { let e = ''; try { e = String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:exp', _); e = ''; } return e; };
   const total = L.reduce((s, c) => fxPlus(s, val(c)), 0), sig = L.filter(signed), sigV = sig.reduce((s, c) => fxPlus(s, val(c)), 0);
   const ending = L.filter(c => { const e = exp(c); return e && e >= today && e <= inYear; }).sort((a, b) => exp(a).localeCompare(exp(b)));
   /* renewing by itself, by the ONE reading (contractRenewsItself); c.autoRenew was a field nothing writes — it always said 0 */
@@ -6475,8 +6475,8 @@ function hbRdnRead(){
   const byParty = new Map(); sig.forEach(c => { const p = String(c.counterparty || '').trim(); if (!p) return; const e = byParty.get(p) || { p, v: 0, cs: [] }; e.v += val(c); e.cs.push(c); byParty.set(p, e); });
   const top = [...byParty.values()].sort((a, b) => b.v - a.v)[0] || null;
   const share = top && sigV > 0 ? Math.round(top.v * 100 / sigV) : 0;
-  const nego = L.filter(c => { try { return typeof negoIsLive === 'function' && negoIsLive(c); } catch (_){ return false; } });
-  const ours = nego.filter(c => { let D = null; try { D = typeof dealStands === 'function' ? dealStands(c) : null; } catch (_){ D = null; }
+  const nego = L.filter(c => { try { return typeof negoIsLive === 'function' && negoIsLive(c); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnRead (1)', _); return false; } });
+  const ours = nego.filter(c => { let D = null; try { D = typeof dealStands === 'function' ? dealStands(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnRead (2)', _); D = null; }
     const us = D && (D.parties || []).find(p => p.ours); return !!(D && D.move && us && D.move.party === us.name); });
   /* ONE FACT, ONE READING (Deep Check R25-5): what is late is the Board's own "Duties overdue" list (hbOverdue: both
      sides, a step held back by an earlier one waiting, not late), and the week's are the same open duties due within
@@ -6485,7 +6485,7 @@ function hbRdnRead(){
   const lateRows = typeof hbOverdue === 'function' ? hbOverdue(L) : [];
   late = lateRows.length;
   { const q = lateRows.find(o => o && o.quote); if (q){ const qc = typeof getContract === 'function' ? getContract(q.cid) : null; lateQ = { w: String(q.quote), sec: q.clause ? '§ ' + String(q.clause) : '', name: (qc && qc.name) || q.cname || '' }; } }
-  { const ids = new Set(L.map(c => c.id)); let open = []; try { open = typeof openObligations === 'function' ? (openObligations() || []) : []; } catch (_){ open = []; }
+  { const ids = new Set(L.map(c => c.id)); let open = []; try { open = typeof openObligations === 'function' ? (openObligations() || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnRead (3)', _); open = []; }
     week = open.filter(o => o && ids.has(o.cid) && o.days != null && o.days >= 0 && o.days <= 7
       && !(typeof getContract === 'function' && getContract(o.cid) && (typeof obligationWaits === 'function' ? obligationWaits(o, getContract(o.cid)) : (typeof obligationBlocked === 'function' && obligationBlocked(o, getContract(o.cid)))))).length; }
   L.forEach(c => (Array.isArray(c.obligations) ? c.obligations : []).forEach(o => { if (!o || o.status === 'done') return;
@@ -6500,7 +6500,7 @@ function hbRdnRead(){
      decision due and landed on a Duties page with nothing to decide): the renewal card's own question (hmRenewalDue —
      in force, not answered, its notice day inside the window), soonest notice day first, and only one this reader may
      act on (mayActOn); the first to END stays the fact it is in Look closer */
-  const due = L.map(c => { let r = null; try { r = typeof hmRenewalDue === 'function' ? hmRenewalDue(c) : null; } catch (_){ r = null; }
+  const due = L.map(c => { let r = null; try { r = typeof hmRenewalDue === 'function' ? hmRenewalDue(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnRead (4)', _); r = null; }
     return r && (typeof mayActOn !== 'function' || mayActOn(c)) ? r : null; }).filter(Boolean)
     .sort((a, b) => String(a.dd).localeCompare(String(b.dd)));
   const decide = due[0] || null;
@@ -6568,14 +6568,14 @@ function hbRdnTermQuote(c){
       const sent = parts.find(t => t.includes(yr) && /\b(term|end|expir|renew)/i.test(t)) || parts.find(t => /\b(term|ends?|expir\w*|renew\w*)\b/i.test(t) && t.length > 20);
       if (sent){ const m = /^\s*(\d+(?:\.\d+)*)/.exec(String(cl.num || cl.number || title)); return { w: sent.replace(/[.;]$/, ''), sec: m ? '§ ' + m[1] : '', name: c.name || '' }; }
     }
-  } catch (_){ return null; }
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnTermQuote', _); return null; }
   return null;
 }
-function R_exp(c){ try { return String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); } catch (_){ return ''; } }
-function hbRdnVal(c){ let h = null; try { h = typeof fxCounted === 'function' ? fxCounted(c) : null; } catch (_){ h = null; } return h && !h.missing && !h.private ? (Number(h.v) || 0) : 0; }
-function hbRdnDay(iso){ try { return new Date(iso + 'T00:00:00').toLocaleDateString(langLocale(), { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_){ return iso; } }
+function R_exp(c){ try { return String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:R_exp', _); return ''; } }
+function hbRdnVal(c){ let h = null; try { h = typeof fxCounted === 'function' ? fxCounted(c) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnVal', _); h = null; } return h && !h.missing && !h.private ? (Number(h.v) || 0) : 0; }
+function hbRdnDay(iso){ try { return new Date(iso + 'T00:00:00').toLocaleDateString(langLocale(), { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnDay', _); return iso; } }
 /* the short day the panel's Look closer row says (as drawn: "20 Dec 2026") */
-function hbRdnDayShort(iso){ try { return new Date(iso + 'T00:00:00').toLocaleDateString(langLocale(), { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\bSept\b/, 'Sep'); } catch (_){ return iso; } }
+function hbRdnDayShort(iso){ try { return new Date(iso + 'T00:00:00').toLocaleDateString(langLocale(), { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\bSept\b/, 'Sep'); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnDayShort', _); return iso; } }
 /* READ DOWN, THE STRIPE WAY, WITH JAMBO'S BRIEF (owner picked "the stripe way but in the jambo brief, add the highlights",
    22 Nov 2026; folds "Summarise my board" into this page, the button and its card leave the Board): four figure cards,
    each a door the page already has; Jambo's brief card (the counted sentence with its coloured words, the one to start
@@ -6596,7 +6596,7 @@ function hbRdnBriefHtml(){
   const spark = typeof icon === 'function' ? icon('mkSpark', 'hb-spark-ic', 0) : _hbStar;
   /* the counted sentence with its coloured, pressable words (hbGreetSayHtml), and the one to start with (hbBriefStartHtml) —
      shown only once Summarise is pressed (owner, 11 Nov 2026: "nothing written … you should only see them once you press") */
-  let since = ''; try { since = hbGreetSayHtml(null, null); } catch (_){ since = ''; }
+  let since = ''; try { since = hbGreetSayHtml(null, null); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnBriefHtml', _); since = ''; }
   const x = `<button type="button" class="hb-ib hb-x rd-brief-x" data-hb-bs-x title="${E(i18t('hb_bs_close'))}" aria-label="${E(i18t('hb_bs_close'))}">${_hbX}</button>`;
   const btn = `<button type="button" class="ui-btn ui-btn-sm rd-brief-go" data-hb-why="${E(key)}"${busy ? ' disabled' : ''}${live ? ` title="${E(i18tn('hb_cx_cost', src.cs.length, { n: _hbN(src.cs.length) }))}"` : ` disabled title="${E(i18t('hb_cx_nokey'))}"`}>${E(i18t(kept ? 'hb_bs_again' : 'hb_bs_btn'))}</button>`;
   const head = (right) => `<div class="rd-brief-h"><span class="rd-brief-i" aria-hidden="true">${spark}</span><b>${E(i18t('rd_brief_t'))}</b>${kept ? `<span class="rd-brief-at">${E('· ' + i18t('hb_cx_when', { at: kept.at }))}</span>` : ''}<span class="hb-grow"></span>${right}</div>`;
@@ -6610,13 +6610,13 @@ function hbRdnBriefHtml(){
 }
 function hbRdnHtml(){
   const R = hbRdnRead(), E = _hbE, S = hbRdnSentences(R);
-  let when = ''; try { when = new Date().toLocaleDateString(langLocale(), { weekday: 'long', day: 'numeric', month: 'long' }); } catch (_){ when = ''; }
+  let when = ''; try { when = new Date().toLocaleDateString(langLocale(), { weekday: 'long', day: 'numeric', month: 'long' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnHtml (1)', _); when = ''; }
   const needs = typeof counterNeedsCount === 'function' ? counterNeedsCount() : 0;
-  let D = null; try { D = typeof ndRead === 'function' ? ndRead() : null; } catch (_){ D = null; }
+  let D = null; try { D = typeof ndRead === 'function' ? ndRead() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnHtml (2)', _); D = null; }
   /* the oldest's wait, said the one way the Board says it (hbNyDays: "52 days", "today") */
   const oldest = needs && D && D.oldest != null && typeof hbNyDays === 'function' ? hbNyDays(D.oldest) : null;
   const f = R.ending[0];
-  let firstEnd = ''; try { firstEnd = f ? new Date(R.exp(f) + 'T00:00:00').toLocaleDateString(langLocale(), { month: 'short', year: 'numeric' }).replace(/\bSept\b/, 'Sep') : ''; } catch (_){ firstEnd = ''; }
+  let firstEnd = ''; try { firstEnd = f ? new Date(R.exp(f) + 'T00:00:00').toLocaleDateString(langLocale(), { month: 'short', year: 'numeric' }).replace(/\bSept\b/, 'Sep') : ''; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnHtml (3)', _); firstEnd = ''; }
   const badge = (tone, w) => w ? ` <span class="rd-st is-${tone}">${E(w)}</span>` : '';
   const fig = (go, label, n, b) => `<button type="button" class="rd-fig" data-rd-go="${E(go)}"><span class="rd-fig-k">${E(label)}</span><span class="rd-fig-v"><b>${E(String(n))}</b>${b}</span></button>`;
   const figs = `<div class="rd-figs">${fig('needs', i18t('rd_fig_wait'), needs, oldest != null ? badge('amber', oldest) : '')}`
@@ -6627,7 +6627,7 @@ function hbRdnHtml(){
   const table = `<table class="rd-tbl"><thead><tr><th>${E(i18t('rd_th_reading'))}</th><th>${E(i18t('rd_th_status'))}</th><th>${E(i18t('rd_th_source'))}</th><th class="rd-td-go">${E(i18t('rd_th_open'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
   /* ENDING, BY QUARTER · AGREEMENTS (P-41; was "value on paper"): one bar per quarter by count, the nearest red */
   const max = Math.max(1, ...R.quarters.map(q => q.n));
-  const qName = q => { try { const a = new Date(Number(q.y), q.q * 3, 1), b = new Date(Number(q.y), q.q * 3 + 2, 1); const m = d => d.toLocaleDateString(langLocale(), { month: 'short' }).replace(/^Sept$/, 'Sep'); return m(a) + '–' + m(b) + ' ' + q.y; } catch (_){ return q.k; } };
+  const qName = q => { try { const a = new Date(Number(q.y), q.q * 3, 1), b = new Date(Number(q.y), q.q * 3 + 2, 1); const m = d => d.toLocaleDateString(langLocale(), { month: 'short' }).replace(/^Sept$/, 'Sep'); return m(a) + '–' + m(b) + ' ' + q.y; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:qName', _); return q.k; } };
   const bars = R.quarters.map((q, i) => `<div class="rd-q"><span class="rd-q-k">${E(qName(q))}</span><span class="rd-q-bar"><i class="${i === 0 ? 'is-near' : 'is-signed'}" style="width:${Math.max(2, Math.round(100 * q.n / max))}%"></i></span><span class="rd-q-v">${E(String(q.n))}</span></div>`).join('');
   const foot = [['needs', i18t('rd_f_needs', { n: needs })], ['contracts', i18t('rd_f_contracts', { n: R.L.length })], ['calendar', i18t('rd_f_calendar')], ['explorer', i18t('rd_f_explorer')], ['negotiations', i18t('rd_f_nego')], ['activity', i18t('rd_f_history')]]
     .map(([k, w]) => `<button type="button" class="rd-go" data-rd-go="${E(k)}">${E(w)}</button>`).join('');
@@ -6659,7 +6659,7 @@ function hbRdnPanelFive(R){
       q: tq ? '“' + tq.w + '”' + (tq.sec ? ' ' + tq.sec : '') : '', label: i18t('jov5_rd_act_b', { name: dc.name || '' }),
       run: () => { _hbRdn = false; if (typeof needsYouGo === 'function') needsYouGo('renewal', dc.id); } }
     : { say: i18t(f ? 'jov5_rd_act_none_due' : 'jov5_rd_act_none'), label: i18t('jov5_rd_act_cal'), attr: 'data-rd-go="calendar"' };
-  let time = ''; try { time = new Date().toLocaleTimeString(langLocale(), { hour: '2-digit', minute: '2-digit' }); } catch (_){ time = ''; }
+  let time = ''; try { time = new Date().toLocaleTimeString(langLocale(), { hour: '2-digit', minute: '2-digit' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnPanelFive', _); time = ''; }
   return { eyebrow: i18t('jov5_rd_eb'), title: i18t('jov5_rd_t'), sub: i18t('rd_p_sub_now', { time }),
     act, actFirst: true,
     groups: [{ label: i18t('jov5_rd_closer'), rows }] };
@@ -6691,7 +6691,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && !documen
     const repaint = () => { hbPaintBoard({ force: true }); if (typeof renderIntelDock === 'function') renderIntelDock(); };
     if ((el = t.closest('[data-hb-rdn]'))){ e.preventDefault(); e.stopPropagation(); _hbRdn = true; repaint(); return; }
     if ((el = t.closest('[data-rd-back]'))){ e.preventDefault(); _hbRdn = false; repaint(); return; }
-    if ((el = t.closest('[data-rd-print]'))){ e.preventDefault(); try { window.print(); } catch (_){} return; }
+    if ((el = t.closest('[data-rd-print]'))){ e.preventDefault(); try { window.print(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:load (2)', _);} return; }
     if ((el = t.closest('[data-rd-go]'))){ e.preventDefault(); const k = el.getAttribute('data-rd-go'); _hbRdn = false;
       if (typeof caGo === 'function') caGo({ kind: 'go', place: k }); return; }
     if ((el = t.closest('[data-rd-show]'))){ e.preventDefault(); const ids = el.getAttribute('data-rd-show').split(',').filter(Boolean);
@@ -6733,7 +6733,7 @@ function hbBoardHtml(){
   /* THE COUNTED SENTENCE LIVES IN THE BRIEF (owner picked "The Legora Way", 10 Nov 2026): "Since Monday: … 10 things
      are late … I prepared 53 for you." left the greeting and opens "Your board, in brief", at the card's own size;
      counted with no Jambo call, every fact a door, as before (hbGreetSayHtml) */
-  let since = ''; if (hbGreetOn()) try { since = hbGreetSayHtml(moved, base && base.at); } catch (_){ since = ''; }
+  let since = ''; if (hbGreetOn()) try { since = hbGreetSayHtml(moved, base && base.at); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardHtml', _); since = ''; }
   /* SUMMARISE MY BOARD LIVES ON READ DOWN (owner, 22 Nov 2026: "why do we need to have both summarise my board and read
      down … just have it all combined into read down"): no button and no brief card on the Board; Read down carries the
      brief (hbRdnBriefHtml), its press the same (data-hb-why, HB_BOARD_KEY) */
@@ -6786,9 +6786,9 @@ function hbSetupLeft(){
         const el = document.querySelector('[data-hb-setup-slot]');
         if (el) el.outerHTML = hbSetupDoorHtml() || '<span data-hb-setup-slot hidden></span>';
         if (state.view === 'dashboard' && hbS().face === 'board') hbPaintBoard();
-      }).catch(() => {}); }
+      }).catch((err) => { globalThis.hatiQuiet?.('views/homeboard:hbSetupLeft (1)', err);}); }
     return window.stGoLive().filter(r => !r.ok).length;
-  } catch (_){ return null; }
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSetupLeft (2)', _); return null; }
 }
 function hbSetupGo(){ if (typeof window.openSettingsAt === 'function') window.openSettingsAt('build', 'golive'); }
 function hbSetupDoorHtml(){
@@ -6828,7 +6828,7 @@ function hbPackOfQ(q){
 const _hbPackMemo = new Map();
 /* the dates a pack reads, as days from today */
 function _hbDaysAhead(iso){ return iso ? hbDaysTo(String(iso).slice(0, 10)) : null; }
-function _hbActBy(c){ try { return (typeof renewalDecisionDate === 'function') ? renewalDecisionDate(c) : hbDateOf(c, 'decision'); } catch (_){ return null; } }
+function _hbActBy(c){ try { return (typeof renewalDecisionDate === 'function') ? renewalDecisionDate(c) : hbDateOf(c, 'decision'); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:_hbActBy', _); return null; } }
 /* "renews itself" and "live" are the product's ONE readings (contractRenewsItself, contractIsLive; owner's pick "Signed
    only", 1 Dec 2026) — a pack never says a paper still in review is live, or ending */
 function _hbAuto(c){ return (typeof contractRenewsItself === 'function') ? !!(c && contractRenewsItself(c)) : !!(c && c.metadata && c.metadata.renewalType === 'auto-renew'); }
@@ -6855,7 +6855,7 @@ function hbPackData(name, lens){
     P.rows = rows.slice(0, HB_PACK_ROWS).map(r => {
       const sev = r.risks.slice().sort((a, b) => (HB_RISK_WEIGHT[b.sev] || 0) - (HB_RISK_WEIGHT[a.sev] || 0));
       const why = sev.slice(0, 2).map(it => String((typeof riskTitleOf === 'function' ? riskTitleOf(it) : it.title) || '').trim()).filter(Boolean);
-      const w = (typeof renewalWindow === 'function') ? (() => { try { return renewalWindow(r.c); } catch (_){ return null; } })() : null;
+      const w = (typeof renewalWindow === 'function') ? (() => { try { return renewalWindow(r.c); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPackData (1)', _); return null; } })() : null;
       /* the wording's reading adds the missing cap unless a finding already says it */
       const unc = i18t('hb_pk_why_uncapped');
       if (hbKeyTermOf(r.c, 'liabcap') === 'uncapped' && !why.some(x => x.toLowerCase() === unc.toLowerCase())) why.push(unc);
@@ -6931,11 +6931,11 @@ function hbPackData(name, lens){
     const within = (iso, d) => { const n = _hbDaysAhead(iso); return n != null && n >= -31 && n <= d; };
     const C = [];
     const add = (id, cs, earliest) => { if (cs.length) C.push({ id, cs, v: V(cs), earliest }); };
-    const decisions = live.filter(c => { try { const w = (typeof renewalWindow === 'function') ? renewalWindow(c) : null; return w && !w.decided && within(w.decideBy, 365); } catch (_){ return false; } });
+    const decisions = live.filter(c => { try { const w = (typeof renewalWindow === 'function') ? renewalWindow(c) : null; return w && !w.decided && within(w.decideBy, 365); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPackData (2)', _); return false; } });
     add('decide', decisions, decisions.map(_hbActBy).filter(Boolean).sort()[0]);
     const riskyAuto = live.filter(c => _hbAuto(c) && (hbRiskWeightOf(c) || 0) >= 1 && within(_hbActBy(c), 365));
     add('riskauto', riskyAuto, riskyAuto.map(_hbActBy).filter(Boolean).sort()[0]);
-    const overdue = live.filter(c => { try { return (typeof graphNodeFacts === 'function') ? graphNodeFacts(c).overdue > 0 : false; } catch (_){ return false; } });
+    const overdue = live.filter(c => { try { return (typeof graphNodeFacts === 'function') ? graphNodeFacts(c).overdue > 0 : false; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPackData (3)', _); return false; } });
     add('overdue', overdue, null);
     const offEnding = live.filter(c => hbStdStateOf(c) === 'off' && within(hbEndOf(c), 365));
     add('offend', offEnding, offEnding.map(hbEndOf).filter(Boolean).sort()[0]);
@@ -7014,7 +7014,7 @@ function hbArrivePage(){
   const book = document.getElementById('hb-book'); if (!book) return;
   const parts = [...book.querySelectorAll('.hb-spark, .hb-stagebar')];
   parts.forEach(x => x.classList.add('jov-draw'));
-  setTimeout(() => parts.forEach(x => { try { x.classList.remove('jov-draw'); } catch (_){} }), 2200);
+  setTimeout(() => parts.forEach(x => { try { x.classList.remove('jov-draw'); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbArrivePage', _);} }), 2200);
   /* the numbers count up OVER the true number, which the figure's own text keeps throughout (jovCountOver): a repaint
      meanwhile (hbMorph) simply replaces the span and the count ends there */
   if (typeof window.jovCountOver === 'function') book.querySelectorAll('.hb-fig-n').forEach(b => window.jovCountOver(b));
@@ -7023,12 +7023,12 @@ function hbArrivePage(){
    2026 unless renewed” § 2."): the first late row that is the reader's own to decide (else the first late row) whose paper
    words are on record (cn2QuoteOf); counted, never written by an AI; nothing said where no late row has words */
 function hbBriefStartHtml(){
-  let D = null; try { D = typeof ndRead === 'function' ? ndRead() : null; } catch (_){ D = null; }
+  let D = null; try { D = typeof ndRead === 'function' ? ndRead() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBriefStartHtml (1)', _); D = null; }
   if (!D || typeof window.cn2QuoteOf !== 'function') return '';
   const late = D.you.concat(D.jambo).filter(r => r.late);
   const pick = late.map(r => ({ r, q: (cn2QuoteOf(r) || []).find(q => q && q.w) })).filter(x => x.q);
   const one = pick.find(x => x.r.g !== 'jambo') || pick[0]; if (!one) return '';
-  let P = {}; try { P = typeof ndParts === 'function' ? ndParts(one.r) : {}; } catch (_){ P = {}; }
+  let P = {}; try { P = typeof ndParts === 'function' ? ndParts(one.r) : {}; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBriefStartHtml (2)', _); P = {}; }
   const it = (one.r.y && one.r.y.x && one.r.y.x.it) || one.r.it || {};
   const name = P.name || P.deal || '';
   const what = (it.kind === 'renewal' || it.kind === 'notice') && name ? i18t('hb_bs_start_renewal', { name }) : [P.title, name].filter(Boolean).join(', ');
@@ -7288,7 +7288,7 @@ const HB_STORY_ORDER = ['quarter', 'friction', 'renewals', 'pipeline', 'risk', '
 function hbStoryId(sid){
   const s = String(sid || ''), at = s.indexOf('~');
   const topic = at < 0 ? s : s.slice(0, at);
-  let arg = null; if (at >= 0){ try { arg = decodeURIComponent(s.slice(at + 1)); } catch (_){ arg = null; } }
+  let arg = null; if (at >= 0){ try { arg = decodeURIComponent(s.slice(at + 1)); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbStoryId', _); arg = null; } }
   return { topic, arg };
 }
 function hbStorySid(topic, arg){ return arg == null ? topic : topic + '~' + encodeURIComponent(arg).replace(/\./g, '%2E'); }
@@ -7362,7 +7362,7 @@ function hbStoryData(sid, lens){
     ch('c1', { pic: 'cols', split: { by: 'date', unit: 'm', date: 'signed' }, measure: 'rounds', trend: true, window: last12 }, book);
     ch('c2', { pic: 'cols', split: { by: 'date', unit: 'm', date: 'signed' }, measure: 'medianDaysToSign', trend: true, window: last12 }, book);
     /* which clauses get redlined: the friction tab's own ledger, its year */
-    let st = null; try { st = (typeof intelFrictionStats === 'function') ? intelFrictionStats({ days: 365 }) : null; } catch (_){ st = null; }
+    let st = null; try { st = (typeof intelFrictionStats === 'function') ? intelFrictionStats({ days: 365 }) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbStoryData', _); st = null; }
     const inL = new Set(ids(book));
     barCh('c3', ((st && st.clauses) || []).map(cl => { const cs = (cl.ids || []).filter(x => inL.has(x)); return { label: cl.label, ids: cs, n: cs.length }; }),
       'Clauses redlined in negotiations active in the last 12 months (clause: contracts):', 'hb_sy_bars_top');
@@ -7783,7 +7783,7 @@ function _hbGlideId(el){
   const txt = t ? (t.getAttribute('data-hb-tt') || t.textContent) : (el.getAttribute('data-hb-tt') || el.getAttribute('title') || '');
   const at = txt.lastIndexOf(': '); return at > 0 ? txt.slice(0, at) : txt;
 }
-function _hbGlideOff(){ try { return !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_){ return true; } }
+function _hbGlideOff(){ try { return !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:_hbGlideOff', _); return true; } }
 function hbGlideTake(host){
   if (!host || _hbGlideOff()) return null;
   const out = { svg: new Map(), bars: new Map() };
@@ -7791,7 +7791,7 @@ function hbGlideTake(host){
     if (svg.classList.contains('hb-ring')) return;
     const m = new Map();
     svg.querySelectorAll('[data-hb-part]').forEach(g => { const sh = g.querySelector(':scope > :is(path,rect,circle):not([fill="transparent"])'); if (!sh) return;
-      try { const b = sh.getBBox(); if (b.width > 0 || b.height > 0) m.set(_hbGlideId(g), { x: b.x, y: b.y, w: b.width, h: b.height }); } catch (_){} });
+      try { const b = sh.getBBox(); if (b.width > 0 || b.height > 0) m.set(_hbGlideId(g), { x: b.x, y: b.y, w: b.width, h: b.height }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbGlideTake', _);} });
     out.svg.set(svg.getAttribute('data-hb-fit'), { w: svg.getAttribute('data-hb-w'), kind: svg.getAttribute('class'), m });
   });
   host.querySelectorAll('.hb-chart-bars').forEach((box, i) => {
@@ -7808,14 +7808,14 @@ function hbGlidePlay(host, was){
     svg.querySelectorAll('[data-hb-part]').forEach(g => {
       const o = W0.m.get(_hbGlideId(g)); if (!o) return;
       const sh = g.querySelector(':scope > :is(path,rect,circle):not([fill="transparent"])'); if (!sh) return;
-      let n; try { n = sh.getBBox(); } catch (_){ return; }
+      let n; try { n = sh.getBBox(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbGlidePlay (1)', _); return; }
       if (!(n.width > 0.5 && n.height > 0.5)) return;
       if (Math.abs(n.x - o.x) < 0.5 && Math.abs(n.y - o.y) < 0.5 && Math.abs(n.width - o.w) < 0.5 && Math.abs(n.height - o.h) < 0.5){ g.style.animation = 'none'; return; }
       g.style.animation = 'none';
       sh.style.transformBox = 'view-box'; sh.style.transformOrigin = '0 0';
       const sx = Math.max(0, o.w) / n.width, sy = Math.max(0, o.h) / n.height;
       const from = `translate(${(o.x - n.x * sx).toFixed(2)}px,${(o.y - n.y * sy).toFixed(2)}px) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
-      try { sh.animate([{ transform: from }, { transform: 'none' }], { duration: HB_GLIDE_MS, easing: ease }); } catch (_){}
+      try { sh.animate([{ transform: from }, { transform: 'none' }], { duration: HB_GLIDE_MS, easing: ease }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbGlidePlay (2)', _);}
     });
   });
   host.querySelectorAll('.hb-chart-bars').forEach((box, i) => {
@@ -7823,7 +7823,7 @@ function hbGlidePlay(host, was){
     box.querySelectorAll('.hb-cbar').forEach(b => { const f = b.querySelector('.hb-cbar-f'), t = b.querySelector('.hb-cbar-t'); if (!f || !t) return;
       const w0 = m.get(t.textContent); if (w0 == null || w0 === f.style.width) { if (w0 != null) f.style.animation = 'none'; return; }
       f.style.animation = 'none';
-      try { f.animate([{ width: w0 }, { width: f.style.width }], { duration: HB_GLIDE_MS, easing: ease }); } catch (_){} });
+      try { f.animate([{ width: w0 }, { width: f.style.width }], { duration: HB_GLIDE_MS, easing: ease }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbGlidePlay (3)', _);} });
   });
 }
 /* ---- THE BOARD KEEPS YOUR PLACE (owner, 10 Oct 2026: "when you click to
@@ -7916,14 +7916,14 @@ function hbPaintBoard(opts){
      is made small (igDockStepAside) */
   const pg = hbPage();
   if (pg){ const big = !!document.querySelector('#hb-focus .hb-dig.is-big');
-    if (pg.classList.contains('hb-dig-big') !== big){ pg.classList.toggle('hb-dig-big', big); if (typeof igDockStepAside === 'function') igDockStepAside(big); if (typeof igFitSplit === 'function') setTimeout(() => { try { igFitSplit(); } catch (_){} }, 60);
+    if (pg.classList.contains('hb-dig-big') !== big){ pg.classList.toggle('hb-dig-big', big); if (typeof igDockStepAside === 'function') igDockStepAside(big); if (typeof igFitSplit === 'function') setTimeout(() => { try { igFitSplit(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPaintBoard (1)', _);} }, 60);
       /* MADE BIGGER, IT IS BROUGHT INTO VIEW (the Board walk-through, 15 Oct
          2026: on an iPad the larger chart opened below the screen's bottom) */
-      if (big) setTimeout(() => { try { hbShowCard(host, document.querySelector('#hb-focus .hb-dig.is-big')); } catch (_){} }, 360); } }
+      if (big) setTimeout(() => { try { hbShowCard(host, document.querySelector('#hb-focus .hb-dig.is-big')); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPaintBoard (2)', _);} }, 360); } }
   if (had){
     const dig = (opts && opts.jump === 'focus') ? document.querySelector('#hb-focus [data-hb-crumb]') : null;
     const back = dig || hbFocusFind(host, had);
-    if (back && back.focus) try { back.focus({ preventScroll: true }); } catch (_){}
+    if (back && back.focus) try { back.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPaintBoard (3)', _);}
   }
   const jump = opts && opts.jump;
   /* the reader's place first: the pressed card stays where it was */
@@ -7955,7 +7955,7 @@ function hbFitWatch(host){
   _hbFitObsHost = host;
   let last = host.clientWidth;
   _hbFitObs = new ResizeObserver(() => { const w = host.clientWidth; if (Math.abs(w - last) < 4) return; last = w;
-    clearTimeout(_hbFitObsT); _hbFitObsT = setTimeout(() => { try { if (window.state && state.view === 'dashboard') hbFitMeasure(); } catch (_){} }, 120); });
+    clearTimeout(_hbFitObsT); _hbFitObsT = setTimeout(() => { try { if (window.state && state.view === 'dashboard') hbFitMeasure(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbFitWatch', _);} }, 120); });
   _hbFitObs.observe(host);
 }
 /* AN OPEN DROPDOWN IS ON THE SCREEN (7 Oct 2026, owner: "fix the 2 older
@@ -8019,7 +8019,7 @@ function hbApplyFace(){
   /* the Calendar tab draws the calendar into its own cover over the stage */
   const cal = document.getElementById('hb-cal');
   if (cal){ cal.hidden = s.face !== 'calendar';
-    if (s.face === 'calendar' && typeof window.renderCalendar === 'function') try { renderCalendar({ fromFace: true }); } catch (_){}  /* the panel Home's opening painted a moment ago is not painted again (the calendar's speed, 10 Nov 2026) */
+    if (s.face === 'calendar' && typeof window.renderCalendar === 'function') try { renderCalendar({ fromFace: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbApplyFace', _);}  /* the panel Home's opening painted a moment ago is not painted again (the calendar's speed, 10 Nov 2026) */
     else if (s.face !== 'calendar') cal.innerHTML = ''; }
 }
 /* Home on the desktop. The page is Explorer's (renderIntel draws it with
@@ -8044,9 +8044,9 @@ function hbRender(){
     if (s.face === 'board') hbPaintBoard(); else { _hbBoardMissed = true; hbPaintHead();
       /* the Contracts place follows the book it lists (step 7): drawn again
          only when that book moved, so a quiet beat keeps the reader's scroll */
-      if (s.face === 'paper' && typeof window.regHomeStale === 'function' && regHomeStale() && typeof window.igPlacePaint === 'function') try { igPlacePaint(); } catch (_){}
+      if (s.face === 'paper' && typeof window.regHomeStale === 'function' && regHomeStale() && typeof window.igPlacePaint === 'function') try { igPlacePaint(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRender (1)', _);}
       /* the book moved under the Calendar tab: the calendar reads it again */
-      if (s.face === 'calendar' && typeof window.renderCalendar === 'function') try { renderCalendar({ ifMoved: true }); } catch (_){} }
+      if (s.face === 'calendar' && typeof window.renderCalendar === 'function') try { renderCalendar({ ifMoved: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRender (2)', _);} }
     return;
   }
   hbMount();
@@ -8063,8 +8063,8 @@ function hbAnalyze(id){
   const s = hbS(); s.face = 'paper'; hbSave();
   hbMount();
   if (typeof igAnalyze === 'function') Promise.resolve(igAnalyze(id)).then(() => {
-    const box = document.getElementById('igd-input'); if (box) try { box.focus({ preventScroll: true }); } catch (_){}
-  }).catch(() => {});
+    const box = document.getElementById('igd-input'); if (box) try { box.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAnalyze (1)', _);}
+  }).catch((err) => { globalThis.hatiQuiet?.('views/homeboard:hbAnalyze (2)', err);});
 }
 /* ASK COPILOT FROM THE BOARD (Young, 4 Oct 2026): the question goes into the
    Copilot panel beside the board, ready — never the chat window outside the
@@ -8095,7 +8095,7 @@ function hbPageLeaveThen(go){
   const r = window.closeModalFirst();
   if (r === true) return hbPageScreenUp();
   if (r === false) return true;
-  Promise.resolve(r).then(ok => { if (ok !== false && !hbPageScreenUp()) go(); }).catch(() => {});
+  Promise.resolve(r).then(ok => { if (ok !== false && !hbPageScreenUp()) go(); }).catch((err) => { globalThis.hatiQuiet?.('views/homeboard:hbPageLeaveThen', err);});
   return true;
 }
 function hbOpenExplorer(){
@@ -8108,7 +8108,7 @@ function hbOpenExplorer(){
    tab — its one way in since the menu row went (owner, 11 Oct 2026) */
 function hbOpenCalendar(){
   if (typeof hbPageLeaveThen === 'function' && hbPageLeaveThen(hbOpenCalendar)) return;
-  if (typeof window.teachDid === 'function') try { window.teachDid('week'); } catch (_){}
+  if (typeof window.teachDid === 'function') try { window.teachDid('week'); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbOpenCalendar', _);}
   const s = hbS(); s.face = 'calendar'; hbSave();
   if (typeof setView === 'function') setView('dashboard'); else hbMount();
 }
@@ -8177,7 +8177,7 @@ function hbSetFace(f){
   hbSave();
   /* the Notes door and the panel's Notes tab follow the face: the Board has no
      contract in front (paintChatDoor, js/app.js) */
-  try { if (window.paintChatDoor) window.paintChatDoor(); } catch (_){}
+  try { if (window.paintChatDoor) window.paintChatDoor(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSetFace (1)', _);}
   /* a presentation carries on across the turn; the pen's marks were drawn
      over the other side, so they go */
   if (_hbPresenting){ _hbStroke = null; hbInkClear(); }
@@ -8204,9 +8204,9 @@ function hbSetFace(f){
   hbMount();
   /* the ask box says what it asks about: the paper's contract on Paper, the
      portfolio elsewhere — read after the side has set the paper's mode */
-  if (typeof window.renderIntelDock === 'function' && document.getElementById('igd-input')) try { renderIntelDock(); } catch (_){}
+  if (typeof window.renderIntelDock === 'function' && document.getElementById('igd-input')) try { renderIntelDock(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSetFace (2)', _);}
   /* the whole page is drawn again: the pressed half keeps the keyboard */
-  if (kb){ const b = document.querySelector(`[data-hb-face="${f}"]`); if (b) try { b.focus({ preventScroll: true }); } catch (_){} }
+  if (kb){ const b = document.querySelector(`[data-hb-face="${f}"]`); if (b) try { b.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSetFace (3)', _);} }
 }
 /* WHETHER THE HIDDEN BOARD MISSED A PAINT: a book change repaints the board
    only while it shows (hbRender), so one landing on another side marks it;
@@ -8281,7 +8281,7 @@ function hbDig(key, deeper, keep){
   if (/^c:/.test(key)){
     const c = hbContract(key.slice(2));
     if (c && c._light && !c._loaded && typeof ensureFull === 'function')
-      Promise.resolve(ensureFull(c)).then(() => { if (state.view === 'dashboard' && (hbS().path || []).slice(-1)[0] === key) hbPaintBoard(); }).catch(() => {});
+      Promise.resolve(ensureFull(c)).then(() => { if (state.view === 'dashboard' && (hbS().path || []).slice(-1)[0] === key) hbPaintBoard(); }).catch((err) => { globalThis.hatiQuiet?.('views/homeboard:hbDig', err);});
   }
 }
 function hbAddPanel(kind, opts){
@@ -8374,7 +8374,7 @@ function hbInsChart(key, extra){
   const D = hbDigData(key, 'all'); if (!D || D.kind !== 'list') return null;
   const cs0 = hbListOf(D.ids, 'all'), P = Object.assign({}, hbPlan(D), extra || {});
   let R = null, cs = cs0;
-  try { if (['cols', 'blocks', 'bars', 'ring'].includes(P.pic)){ const run = hbChartRun(D, cs0, P); R = run.R; cs = run.cs; } } catch (_){ R = null; }
+  try { if (['cols', 'blocks', 'bars', 'ring'].includes(P.pic)){ const run = hbChartRun(D, cs0, P); R = run.R; cs = run.cs; } } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbInsChart', _); R = null; }
   return R ? { D, cs, P, R } : null;
 }
 /* WHOSE: the reader's own contracts, when there are enough of them to have a
@@ -8463,7 +8463,7 @@ function hbInsCandidate(k){
     if (!lit || !first) return view(C, i18t('hb_ins_s_trend', { from: hbMeasureFmt(m, T.y0), to: hbMeasureFmt(m, T.y1), n: _hbN(T.span), units: i18tn('hb_tr_units_' + T.unit, T.span, { n: T.span }) }));
     const pct = (lit.y - first.y) / Math.max(Math.abs(first.y), 1e-9), dir = Math.abs(pct) < 0.05 ? 'flat' : pct > 0 ? 'up' : 'down';
     const bare = v => m === 'rounds' ? hbMeasureFmt(m, v) : _hbN(Math.round(v));
-    let month = first.b; try { month = new Date(first.b + '-01T00:00:00').toLocaleDateString(langLocale(), { month: 'long' }); } catch (_){ month = first.b; }
+    let month = first.b; try { month = new Date(first.b + '-01T00:00:00').toLocaleDateString(langLocale(), { month: 'long' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbInsCandidate', _); month = first.b; }
     return view(C, i18t('hb_ins_s_' + k + '_' + dir, { v: hbMeasureFmt(m, lit.y), w: bare(first.y), m: month }), i18t('hb_ins_h_' + k + '_' + dir), lit.b);
   }
   if (k === 'ren'){
@@ -8501,16 +8501,16 @@ function hbInsMemoSig(){
   let h = 5381;
   for (const c of cs){ const t = String((c && c.id) || '') + ':' + String((c && (c.version || c.updatedAt || c.updated_at)) || '') + ':' + String((c && c.status) || '');
     for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; }
-  let r = ''; try { r = JSON.stringify([s.recipe || {}, s.lens || '', s.insKept || {}, s.insRest || null]); } catch (_){ r = String(Math.random()); }
+  let r = ''; try { r = JSON.stringify([s.recipe || {}, s.lens || '', s.insKept || {}, s.insRest || null]); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbInsMemoSig', _); r = String(Math.random()); }
   return [hbToday(), hbInsBookSig(), h.toString(36), r].join('|');
 }
 function hbInsCandidateMemo(k){
-  if (!_hbInsMemo.has(k)){ let v = null; try { v = hbInsCandidate(k); } catch (_){ v = null; } _hbInsMemo.set(k, v); }
+  if (!_hbInsMemo.has(k)){ let v = null; try { v = hbInsCandidate(k); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbInsCandidateMemo', _); v = null; } _hbInsMemo.set(k, v); }
   return _hbInsMemo.get(k);
 }
 function hbInsFindingMemo(k, mine){
   const mk = 'F:' + k + (mine ? '.mine' : '');
-  if (!_hbInsMemo.has(mk)){ let v = null; try { v = hbInsFinding(k, !!mine); } catch (_){ v = null; } _hbInsMemo.set(mk, v); }
+  if (!_hbInsMemo.has(mk)){ let v = null; try { v = hbInsFinding(k, !!mine); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbInsFindingMemo', _); v = null; } _hbInsMemo.set(mk, v); }
   return _hbInsMemo.get(mk);
 }
 /* which book, and whose: its size, a short hash of its ids, and the reader */
@@ -8750,10 +8750,10 @@ function hbKeptSync(){
   if (s.keptSent === sig) return;
   const out = views.slice(0, 8).map(p => { let say = '';
     try { if (p.recipe) hbCardSet(p.key, p.recipe, { seed: true });
-      const C = hbInsChart(p.key); if (C) say = C.R.say || i18tn('hb_all_counted', C.cs.length, { n: _hbN(C.cs.length) }); } catch (_){}
+      const C = hbInsChart(p.key); if (C) say = C.R.say || i18tn('hb_all_counted', C.cs.length, { n: _hbN(C.cs.length) }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbKeptSync (1)', _);}
     return { title: hbPanelWord(p), say, at: hbToday() }; });
   s.keptSent = sig; hbSave();
-  Promise.resolve(api('home/kept', 'PUT', { views: out })).catch(() => { s.keptSent = ''; hbSave(); });
+  Promise.resolve(api('home/kept', 'PUT', { views: out })).catch((err) => { globalThis.hatiQuiet?.('views/homeboard:hbKeptSync (2)', err); s.keptSent = ''; hbSave(); });
 }
 
 /* ---- "WHAT MOVED", FOR THE BRIEF (work order "the board that answers
@@ -8765,7 +8765,7 @@ function hbKeptSync(){
    own daily / weekly / off decides whether they go; there is no switch here. */
 const HB_MOVED_MAX = 3;
 function hbMovedOf(){
-  let I = []; try { I = hbInsightsToday(); } catch (_){ I = []; }
+  let I = []; try { I = hbInsightsToday(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbMovedOf', _); I = []; }
   return I.filter(x => x && x.id && x.title).slice(0, HB_MOVED_MAX)
     .map(x => ({ say: hbPlainText(x.title + (x.say ? ' — ' + x.say : ''), 240), key: x.id, at: hbToday() }));
 }
@@ -8781,7 +8781,7 @@ function hbMovedSync(){
   const sig = hbToday() + '|' + out.map(x => x.key + ':' + x.say).join('§');
   if (_hbMovedSent === sig) return;
   _hbMovedSent = sig;
-  Promise.resolve(api('home/moved', 'PUT', { items: out })).catch(() => {});
+  Promise.resolve(api('home/moved', 'PUT', { items: out })).catch((err) => { globalThis.hatiQuiet?.('views/homeboard:hbMovedSync', err);});
 }
 /* the brief's link lands here (core.js openFromHash, HASH_GO.moved): the board,
    with that finding's chart open — or simply the board, when the finding is no
@@ -8866,7 +8866,7 @@ function hbFollowUpRead(qRaw){
   const refer = HB_FU.refer.test(low), verb = HB_FU.verb.test(low) || HB_FU.bare.test(low), lead = HB_FU.lead.test(low), narrow = HB_FU.narrow.test(low);
   const s = hbS(); const D = hbDigData(key, s.lens), P0 = hbPlan(D);
   const R = hbRecipeRead(q);
-  let cq = []; try { cq = (typeof igConditions === 'function') ? igConditions(R ? R.condText : q) : []; } catch (_){ cq = []; }
+  let cq = []; try { cq = (typeof igConditions === 'function') ? igConditions(R ? R.condText : q) : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbFollowUpRead', _); cq = []; }
   /* "only Juno", "show these for Naivas": the open chart's contracts, narrowed */
   if (cq.length && (narrow || refer)){
     const nk = 'qn:' + key + HB_KEY_SEP + cq.map(x => x.hit || x.label).join(' ');
@@ -8978,7 +8978,7 @@ function hbCardCheck(D, raw, spec){
   if ((clean.pic && clean.pic !== P.pic && !(clean.pic === 'bars' && P.pic === 'cols')) || (clean.pic && splitMoved))
     say('pic', { pic: i18t('hb_pic_' + (clean.pic === 'cols' ? 'cols_m' : clean.pic)), split: hbSplitWord(clean.split || P.split).toLowerCase() });
   if (P.dropped && P.dropped.length) say('dropped', { what: P.dropped.map(k => i18t('hb_part_' + k)).join(', ') });
-  let run = null; try { run = P.pic === 'list' ? null : hbChartRun(D, cs0, P); } catch (_){ run = null; }
+  let run = null; try { run = P.pic === 'list' ? null : hbChartRun(D, cs0, P); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCardCheck', _); run = null; }
   if (P.window && run && !run.cs.length) say('period', { what: P.window.vs ? hbWinWord(P.window) : hbWinWord(P.window).toLowerCase() });
   /* too many groups to read, with no top N */
   const field = P.split && P.split.by !== 'date' && P.split.by !== 'valueBand' ? P.split.by : null;
@@ -9055,7 +9055,7 @@ const HB_TOPG_SPLIT = { folder: 'folder', counterparty: 'counterparty', status: 
 const HB_MEND_PICS = [['heat', /\bheat ?map\b/], ['ring', /\b(?:pie|ring|donut|doughnut)\b/], ['cols', /\bcolumns?\b/], ['bars', /\bbars?\b/], ['list', /\b(?:table|list)\b/], ['blocks', /\b(?:blocks|tree ?map)\b/], ['bubbles', /\bbubbles?\b/]];
 function hbMendPic(words){ const t = String(words || '').toLowerCase(); const hit = HB_MEND_PICS.find(([, re]) => re.test(t)); return hit ? hit[0] : null; }
 function hbMendWhich(words){
-  let c = []; try { c = (typeof igConditions === 'function') ? igConditions(String(words || '').toLowerCase()) : []; } catch (_){ c = []; }
+  let c = []; try { c = (typeof igConditions === 'function') ? igConditions(String(words || '').toLowerCase()) : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbMendWhich', _); c = []; }
   const hits = c.filter(x => ['folder', 'status', 'kind'].includes(x.field) && x.hit).map(x => x.hit);
   return hits.length ? { q: hits.join(' ') } : { all: true };
 }
@@ -9080,12 +9080,12 @@ function hbResMend(res, q){
   let actions = Array.isArray(res.actions) && res.actions.length ? res.actions : null;
   /* the model's own chart for the card on screen is its answer (this-is-the-open-chart): nothing to mend */
   if (!actions && res.chart && typeof res.chart === 'object') return res;
-  let last = null; try { last = hbCardRef('open'); } catch (_){ last = null; }
+  let last = null; try { last = hbCardRef('open'); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbResMend (1)', _); last = null; }
   const edit = !!(last && last.key) && HB_CARD_EDIT_RE.test(words) && !/^\s*(?:show|draw)\b/i.test(words);
   /* a top N of GROUPS, said in the map's language: one card, split by the group — or, for a change to the chart on
      screen ("make it a bar chart"), that chart changed, its own split kept */
   /* "bottom 3 counterparties by value" answered as a top N of contracts: the words name the GROUPS, so it is one */
-  if (!actions && res.top && !res.top.groups && Number(res.top.n) > 0 && typeof igTopGroupsWord === 'function'){ let g = null; try { g = igTopGroupsWord(words.toLowerCase()); } catch (_){ g = null; }
+  if (!actions && res.top && !res.top.groups && Number(res.top.n) > 0 && typeof igTopGroupsWord === 'function'){ let g = null; try { g = igTopGroupsWord(words.toLowerCase()); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbResMend (2)', _); g = null; }
     if (g && HB_TOPG_SPLIT[g.key]) res = Object.assign({}, res, { top: Object.assign({}, res.top, { groups: true, per: g.key }) }); }
   if (!actions && res.top && res.top.groups && Number(res.top.n) > 0){
     const by = HB_TOPG_SPLIT[res.top.per] || hbMendFacts(words)[0] || null, cnt = res.top.by === 'count' || count, pic = hbMendPic(words);
@@ -9138,7 +9138,7 @@ async function hbBoardTakesChecked(res, retry, q){
   let fixed = [], ran = false, still = bad;
   if (typeof retry === 'function'){
     let res2 = null;
-    try { res2 = await retry(hbRepairNote(bad)); ran = true; } catch (_){ res2 = null; ran = true; }
+    try { res2 = await retry(hbRepairNote(bad)); ran = true; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardTakesChecked', _); res2 = null; ran = true; }
     res2 = hbResMend(res2, _hbAskQ);
     const again = res2 && Array.isArray(res2.actions) ? res2.actions : [];
     const bad2 = hbActionsCheck(again);
@@ -9212,7 +9212,7 @@ async function hbBoardNoMap(res, retry, q){
     if (r.did.length) return r.html + hbNoteUndo(u0);
   }
   if (typeof retry === 'function'){
-    let res2 = null; try { res2 = await retry(HB_NO_MAP_NOTE); } catch (_){ res2 = null; }
+    let res2 = null; try { res2 = await retry(HB_NO_MAP_NOTE); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardNoMap', _); res2 = null; }
     if (res2 && Array.isArray(res2.actions) && res2.actions.length){
       const said = await hbBoardTakesChecked(res2, null, _hbAskQ);
       if (said) return said;
@@ -9271,9 +9271,9 @@ function hbAmbiguity(q){
     say = i18t('hb_ch_owner_said');
   }
   if (!choices.length && typeof igConditions === 'function'){
-    let cq = []; try { cq = igConditions(R ? R.condText : q); } catch (_){ cq = []; }
+    let cq = []; try { cq = igConditions(R ? R.condText : q); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAmbiguity (1)', _); cq = []; }
     const cp = cq.find(x => x.field === 'counterparty');
-    if (cp){ const names = [...new Set(hbBook(hbS().lens).filter(c => { try { return cp.fn(c); } catch (_){ return false; } }).map(c => String(c.counterparty || '').trim()).filter(Boolean))];
+    if (cp){ const names = [...new Set(hbBook(hbS().lens).filter(c => { try { return cp.fn(c); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAmbiguity (2)', _); return false; } }).map(c => String(c.counterparty || '').trim()).filter(Boolean))];
       if (names.length >= 2 && names.length <= HB_CHOICES_MAX){
         names.sort().forEach(n => choices.push({ label: i18t('hb_ch_only', { who: n }), board: [{ do: 'filter_board', which: { q: n } }] }));
         say = i18t('hb_ch_party_said', { word: cp.hit || cp.label, n: names.length }); } }
@@ -9365,7 +9365,7 @@ function hbPreviewSettle(id, html, undo){
     const m = h.find(x => x && x.role === 'assistant' && x.preview && x.preview.id === id);
     if (m){ m.text = html; delete m.preview; if (undo) m.undo = undo; }
     if (typeof renderIntelDock === 'function') renderIntelDock();
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPreviewSettle', _);}
 }
 
 /* ---- THE BOARD'S TOOLS, AS COPILOT IS GIVEN THEM (the server's list is the same, f497) ---- */
@@ -9378,7 +9378,7 @@ function hbWhichOf(which, lens){
   if (w.ids){ const inL = new Set(book.map(c => c.id)); const ids = w.ids.filter(id => inL.has(id));
     return { ids, label: i18tn('hb_n_contracts', ids.length, { n: ids.length }), whole: false, fields: [] }; }
   if (w.q && typeof igConditions === 'function'){
-    let cq = []; try { cq = igConditions(w.q); } catch (_){ cq = []; }
+    let cq = []; try { cq = igConditions(w.q); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbWhichOf', _); cq = []; }
     if (cq.length){ const ids = (typeof igIdsWhere === 'function') ? igIdsWhere(cq, book) : [];
       return { ids, label: cq.map(x => x.label).join(' · '), whole: false, fields: cq.map(x => x.field), unread: false }; }
     return { ids: [], label: hbPlainText(w.q, 80), whole: false, fields: [], unread: true };
@@ -9618,13 +9618,13 @@ function hbNextQuestions(key){
   const P0 = hbPlan(D), sig0 = _hbPlanSig(P0), out = [];
   for (const q of hbNextCandidates(D, P0)){
     if (out.length >= HB_NEXT_MAX) break;
-    let r = null; try { r = hbFollowUpRead(q); } catch (_){ r = null; }
+    let r = null; try { r = hbFollowUpRead(q); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbNextQuestions (1)', _); r = null; }
     if (!r) continue;
     if (r.narrow){ const N = hbDigData(r.narrow, s.lens); if (N && N.n > 0 && N.n < D.n) out.push(q); continue; }
     const spec1 = Object.assign({}, hbPlanSpec(D), hbCardClean(r.chart));
     const P1 = hbCardPlan(spec1, D);
     if (_hbPlanSig(P1) === sig0) continue;
-    let bad = []; try { bad = hbCardCheck(D, r.chart, spec1); } catch (_){ bad = [{}]; }
+    let bad = []; try { bad = hbCardCheck(D, r.chart, spec1); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbNextQuestions (2)', _); bad = [{}]; }
     if (!bad.length) out.push(q);
   }
   return out;
@@ -9650,8 +9650,8 @@ function hbDockRepaint(){
     });
     if (!done && typeof renderIntelDock === 'function') renderIntelDock();
     /* a chip's menu is placed against the panel, never left to hang under a chip the feed clips away */
-    else if (typeof window.igMorePlace === 'function') try { igMorePlace(); } catch (_p){ /* no panel */ }
-  } catch (_){ if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_e){ /* the panel is not up */ } }
+    else if (typeof window.igMorePlace === 'function') try { igMorePlace(); } catch (_p){ globalThis.hatiQuiet?.('views/homeboard:hbDockRepaint (1)', _p); /* no panel */ }
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbDockRepaint (2)', _); if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_e){ globalThis.hatiQuiet?.('views/homeboard:hbDockRepaint (3)', _e); /* the panel is not up */ } }
 }
 /* a chip's choice, through the card's own writer; a change right after an
    answer is kept as a possible misreading (Part 6, kind 'fix') */
@@ -9685,7 +9685,7 @@ const HB_WORD_SPLIT = { status: 'stage', folder: 'stream', counterparty: 'counte
 const HB_WORD_MEASURE = { count: 'how many', value: 'value', daysToSign: 'days to sign', medianDaysToSign: 'median days to sign', payDays: 'payment days', rounds: 'negotiation rounds', live: 'live contracts' };
 const HB_WORD_STAGE = { 'Draft': 'drafts', 'Under Review': 'in review', 'Signed': 'signed', 'Declined': 'declined' };
 const HB_WORD_KINDS = ['set', 'split', 'measure', 'stage', 'type', 'side'];
-function hbWords(){ try { const l = state && state.settings && state.settings.boardWords; return Array.isArray(l) ? l.filter(w => w && w.say && w.means) : []; } catch (_){ return []; } }
+function hbWords(){ try { const l = state && state.settings && state.settings.boardWords; return Array.isArray(l) ? l.filter(w => w && w.say && w.means) : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbWords', _); return []; } }
 /* the phrase the board's own reader knows, for one meaning */
 function hbWordPhrase(m){
   if (!m) return '';
@@ -9981,7 +9981,7 @@ function hbWordClash(say){
     if (hbParse(w)) return true;
     const R = hbRecipeRead('contracts by ' + w); if (R && R.split && !R.left) return true;
     if (typeof igConditions === 'function' && igConditions(w).length) return true;
-  } catch (_){ return false; }
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbWordClash', _); return false; }
   return false;
 }
 /* the built-in words, drawn read-only in the drawer: read off the reader's
@@ -10082,7 +10082,7 @@ function hbFoundTitle(q, top){
   const whole = hbPlainText(raw.replace(/[?!.]+$/, ''), 2000);
   let t = whole;
   if (whole.length > HB_FOUND_TITLE_MAX){
-    let conds = []; try { conds = (typeof igConditions === 'function') ? (igConditions(whole) || []) : []; } catch (_){ conds = []; }
+    let conds = []; try { conds = (typeof igConditions === 'function') ? (igConditions(whole) || []) : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbFoundTitle', _); conds = []; }
     t = conds.length ? conds.map(c => c.label).join(' · ') : whole.slice(0, HB_FOUND_TITLE_MAX - 1).trimEnd() + '…';
   }
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : i18t('hb_found_list');
@@ -10114,7 +10114,7 @@ function hbProseChecked(text, opts){
   const s = hbS(); const key = hbOpenListKey();
   const D = key ? hbDigData(key, s.lens) : null, P = D ? hbPlan(D) : null;
   const counts = new Set();
-  try { (String(hbBoardNow() || '').match(/\d[\d,]*/g) || []).forEach(x => counts.add(Number(x.replace(/,/g, '')))); } catch (_){ /* no board to read */ }
+  try { (String(hbBoardNow() || '').match(/\d[\d,]*/g) || []).forEach(x => counts.add(Number(x.replace(/,/g, '')))); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbProseChecked', _); /* no board to read */ }
   if (D) counts.add(D.n);
   const first = hbWhyCheck(text, counts);
   let dropped = first.dropped;
@@ -10143,7 +10143,7 @@ function hbCopilotTail(own, q, opts){
    said on the page for a 'fix' or a 'disconnect'. */
 function hbFeedbackSend(rec){
   if (!rec || typeof API_MODE !== 'function' || !API_MODE() || typeof api !== 'function') return null;
-  try { const p = api('board/feedback', 'POST', rec); return p && p.catch ? p.catch(() => null) : p; } catch (_){ return null; }
+  try { const p = api('board/feedback', 'POST', rec); return p && p.catch ? p.catch((err) => { globalThis.hatiQuiet?.('views/homeboard:hbFeedbackSend (1)', err); return null; }) : p; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbFeedbackSend (2)', _); return null; }
 }
 /* ============================================================
    RIGHT OR WRONG (work order "the board that answers right", Part 6, 5 Oct
@@ -10166,7 +10166,7 @@ function hbMarkPress(i, kind){
   const q = (h.slice(0, i).reverse().find(x => x && x.role === 'user') || {}).text || '';
   const before = (h.slice(0, i).reverse().filter(x => x && x.role === 'user')[1] || {}).text || '';
   let recipe = null;
-  try { const key = m.reading && m.reading.key; const D = key ? hbDigData(key, hbS().lens) : null; if (D && D.kind === 'list') recipe = hbCardClean(hbPlan(D)); } catch (_){ recipe = null; }
+  try { const key = m.reading && m.reading.key; const D = key ? hbDigData(key, hbS().lens) : null; if (D && D.kind === 'list') recipe = hbCardClean(hbPlan(D)); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbMarkPress', _); recipe = null; }
   const said = String(m.text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600);
   hbFeedbackSend({ kind, q, after: before, recipe, said });
   return true;
@@ -10176,10 +10176,10 @@ function hbMarksRepaint(i){
     const turn = document.querySelector(`[data-ig-turn="${i}"]`); const el = turn && turn.querySelector('.hb-fb');
     const m = window.intel && intel.history[i];
     if (el && m) el.outerHTML = hbMarksHtml(i, m); else if (typeof renderIntelDock === 'function') renderIntelDock();
-  } catch (_){ /* the panel is not up */ }
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbMarksRepaint', _); /* the panel is not up */ }
 }
 /* a reply asked on the board carries the marks */
-function hbBoardReplyMeta(){ try { return (window.state && state.view === 'dashboard' && hbS().face === 'board') ? { boardReply: true } : {}; } catch (_){ return {}; } }
+function hbBoardReplyMeta(){ try { return (window.state && state.view === 'dashboard' && hbS().face === 'board') ? { boardReply: true } : {}; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbBoardReplyMeta', _); return {}; } }
 /* ---- VERIFIED VIEWS (work order "the board that answers right", Part 9,
    5 Oct 2026; Power BI's verified answers) ----
    An admin saves a card as the company's answer to named questions
@@ -10201,7 +10201,7 @@ function hbVerifiedHit(q){
 function hbVerBadgeHtml(p){ if (!p || !p.verified) return ''; const v = hbVerifiedOf(p); return `<span class="hb-vb" title="${_hbE(v ? hbVerifiedByLine(v) : '')}">${_hbE(i18t('hb_ver_badge'))}</span>`; }
 function hbVerifiedOf(p){ return p && p.verified && p.verified.id ? hbVerifiedList().find(v => v.id === p.verified.id) || null : null; }
 function hbDayShort(iso){
-  try { return new Date(String(iso).slice(0, 10) + 'T00:00:00').toLocaleDateString(langLocale(), { day: 'numeric', month: 'short' }); } catch (_){ return String(iso || ''); }
+  try { return new Date(String(iso).slice(0, 10) + 'T00:00:00').toLocaleDateString(langLocale(), { day: 'numeric', month: 'short' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbDayShort', _); return String(iso || ''); }
 }
 function hbVerifiedByLine(v){
   return i18t('hb_ver_by', { by: v.by || '—', at: hbDayShort(v.at), qs: v.phrases.slice(0, 3).map(p => '“' + p + '”').join(', ') });
@@ -10217,7 +10217,7 @@ function hbVerifiedAnswer(v){
   hbDig(p.key, false);
   const D = hbDigData(p.key, s.lens) || { n: 0, kind: 'list', ids: [] };
   let warn = '';
-  if (D.kind === 'list'){ try { const pr = hbCardCheck(D, v.recipe, Object.assign(hbPlanSpec(D), hbCardClean(v.recipe))); if (pr.length) warn = ' ' + _hbE(i18t('hb_ver_stale', { why: pr.map(x => x.say).join('; ') })); } catch (_){ /* the line is a courtesy */ } }
+  if (D.kind === 'list'){ try { const pr = hbCardCheck(D, v.recipe, Object.assign(hbPlanSpec(D), hbCardClean(v.recipe))); if (pr.length) warn = ' ' + _hbE(i18t('hb_ver_stale', { why: pr.map(x => x.say).join('; ') })); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbVerifiedAnswer', _); /* the line is a courtesy */ } }
   _hbMeta = Object.assign(_hbMeta || {}, { verified: { id: v.id } });
   return `<span class="hb-vb">${_hbE(i18t('hb_ver_badge'))}</span> ${hbAnswerSay(D)}${warn}`
     + (left ? ' ' + _hbE(i18t('hb_panel_left', { what: hbPanelWord(left) })) : '')
@@ -10317,7 +10317,7 @@ function hbAnalyticAsk(q){
   /* a "show me" chart sent here from another page (boardShowGo): the Board takes that one question as a chart */
   if (typeof boardShowAsking === 'function' && boardShowAsking(t)) return true;
   /* a short change to the chart that is open */
-  let open = null; try { const C = hbCardRef('open'); open = C && C.key; } catch (_){ open = null; }
+  let open = null; try { const C = hbCardRef('open'); open = C && C.key; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAnalyticAsk', _); open = null; }
   return !!open && t.split(/\s+/).length <= 12 && HB_CARD_EDIT_RE.test(t);
 }
 /* words that ask for a PICTURE the free reader could not read whole ("bubble chart of value for the grumpy
@@ -10334,7 +10334,7 @@ function hbCommandAsk(qRaw){
   if (HB_CMD_RE.test(t) || hbChartWords(t)) return true;
   /* the Board's own extra readers ("my saved views") act too */
   if (HB_VIEWS_ASK_RE.test(t)) return true;
-  let A = null; try { A = hbAskReadingOf(t); } catch (_) { A = null; }
+  let A = null; try { A = hbAskReadingOf(t); } catch (_) { globalThis.hatiQuiet?.('views/homeboard:hbCommandAsk', _); A = null; }
   /* "make it monthly", "make this look like a league table" follow the OPEN chart: a command; "create a table for
      juno llc payment terms" (a brain verb, nothing open it points at, no chart word) is the brain's, whatever the
      reader thought it could add */
@@ -10358,7 +10358,7 @@ function hbDrawAsk(qRaw, onFace){
   /* BOTH HALVES (owner picked it by name, 25 Oct 2026): "tell me more about what ends this quarter" is drawn too —
      the lead words are taken off and what is left is read as the Board reads a question; "create…" keeps the brain */
   if (hbBrainVerb(t) && !hbChartWords(t)) return !!hbTellSubject(t, onFace);
-  let A = null; try { A = hbAskReadingOf(t, onFace); } catch (_) { A = null; }
+  let A = null; try { A = hbAskReadingOf(t, onFace); } catch (_) { globalThis.hatiQuiet?.('views/homeboard:hbDrawAsk', _); A = null; }
   return hbDrawsSomething(A);
 }
 /* ---- BOTH HALVES — DRAWN AND EXPLAINED, WHATEVER THE VERB (owner picked it by name, 25 Oct 2026: "if you ask to
@@ -10378,7 +10378,7 @@ function hbSubjectDraws(A){ return hbDrawsSomething(A) && (HB_EXPLAIN_KINDS.incl
 function hbTellSubject(qRaw, onFace){
   const m = HB_TELL_RE.exec(String(qRaw || '')); if (!m || !m[1]) return null;
   const sub = m[1].trim(); if (!sub || /^(?:it|this|that|them|these|those|more|det|detta|dem)$/i.test(sub)) return null;
-  let A = null; try { A = hbAskReadingOf(sub, onFace); } catch (_){ A = null; }
+  let A = null; try { A = hbAskReadingOf(sub, onFace); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbTellSubject', _); A = null; }
   return hbSubjectDraws(A) ? sub : null;
 }
 /* what the Board draws for these words: the subject of a "tell me…" sentence, else the words as typed */
@@ -10466,7 +10466,7 @@ function hbAskPreviewText(A){
     if (r.act === 'panel' || r.act === 'remove') return i18t(r.act === 'panel' ? 'hb_pre_panel' : 'hb_pre_remove', { what: i18t(HB_KINDS[r.kind].word) }) + free;
     if (r.act === 'openc'){ const K = hbCardData(hbContract(r.id)); return i18t('hb_opening') + ' ' + K.ref + ' · ' + K.name + free; }
     if (r.act === 'card' || r.act === 'analyze'){ const K = hbCardData(hbContract(r.id)); return i18t(r.act === 'card' ? 'hb_pre_card' : 'hb_pre_analyze', { what: K.ref + ' · ' + K.name }) + free; }
-  } catch (_){ /* the line is a courtesy: say the plain thing */ }
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAskPreviewText', _); /* the line is a courtesy: say the plain thing */ }
   return i18t('hb_pre_cmd') + free;
 }
 /* ---- WHAT A FREE READING FOUND, SAID AWAY FROM THE BOARD (owner, 22 Oct
@@ -10517,10 +10517,10 @@ function hbAskFound(A){
    where they are — Jambo's panel on Explorer, under Your day (owner, 10 Nov 2026). Free; nothing is opened or written. */
 const HB_VIEWS_ASK_RE = /^(?:(?:show |list )?(?:me )?(?:my|the) )?saved views\??$|^(?:(?:visa )?(?:mina )?)sparade vyer\??$/;
 function hbSavedViewsSay(){
-  let v = []; try { v = (typeof igViewsRead === 'function') ? igViewsRead() : []; } catch (_){ v = []; }
+  let v = []; try { v = (typeof igViewsRead === 'function') ? igViewsRead() : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSavedViewsSay (1)', _); v = []; }
   const free = `<div class="hb-cost">${_hbE(i18t('hb_free'))}</div>`;
   if (!v.length) return _hbE(i18t('hb_jb_views_none')) + free;
-  const list = v.slice().reverse().map(x => { let n = null; try { n = (typeof igRecipeShown === 'function') ? igRecipeShown(x.recipe) : null; } catch (_){ n = null; }
+  const list = v.slice().reverse().map(x => { let n = null; try { n = (typeof igRecipeShown === 'function') ? igRecipeShown(x.recipe) : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSavedViewsSay (2)', _); n = null; }
     return `“${_hbE(x.name)}”${n != null ? ' ' + _hbN(n) : ''}`; }).join(' · ');
   return _hbE(i18tn('hb_jb_views_say', v.length, { n: v.length })) + ' ' + list + '. ' + _hbE(i18t('hb_jb_views_where')) + free;
 }
@@ -10537,7 +10537,7 @@ function hbAsk(q){
     const S = hbStoryData(A.story, hbS().lens);
     const live = typeof copilotAvailable === 'function' && copilotAvailable();
     const w = hbStoryWords(A.story, hbS().lens);
-    if (live && !(w && !w.stale && w.lead)) hbStoryWrite(A.story);
+    if (live && !(w && !w.stale && w.lead)) Promise.resolve(hbStoryWrite(A.story)).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbAsk (1)', err));
     return `<b>${_hbE(S.title)}</b> — ${_hbE(i18tn('hb_sy_said', S.chapters.length, { n: S.chapters.length, when: S.period }))}<div class="hb-cost">${_hbE(i18t(live ? (w && !w.stale && w.lead ? 'hb_sy_cost_kept' : 'hb_sy_cost') : 'hb_sy_cost_nokey'))}${hbNoteUndo(u)}</div>`;
   }
   if (A.kind === 'pack'){
@@ -10585,7 +10585,7 @@ function hbAsk(q){
     hbMount();
     return say(_hbE(i18t('hb_reset_said')), { noPaint: true });
   }
-  if (r.act === 'boardsum'){ hbSetFace('board'); hbWhyAsk(HB_BOARD_KEY); return say(_hbE(i18t('hb_bs_busy')), { noPaint: true }); }
+  if (r.act === 'boardsum'){ hbSetFace('board'); Promise.resolve(hbWhyAsk(HB_BOARD_KEY)).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbAsk (2)', err)); return say(_hbE(i18t('hb_bs_busy')), { noPaint: true }); }
   if (r.act === 'face'){ hbSetFace(r.face); return say(_hbE(i18t(r.face === 'explorer' ? 'hb_face_said_map' : 'hb_face_said_board')), { noPaint: true }); }
   if (r.act === 'present'){ hbPresent(true); return say(_hbE(i18t('hb_present_said')), { noPaint: true }); }
   if (r.act === 'lens'){ hbSetLens(r.lens); return say(_hbE(i18t('hb_lens_said', { lens: i18t('hb_lens_' + r.lens).toLowerCase() })), { noPaint: true }); }
@@ -10638,7 +10638,7 @@ function hbAsk(q){
     if (/^q:/.test(r.key)){ const A = hbAmbiguity(r.key.slice(2)); if (A){ warn += ' ' + _hbE(A.say); _hbMeta = Object.assign(_hbMeta || {}, { choices: A.choices }); } }
     /* THE FREE READER'S CARD IS CHECKED TOO (work order Part 4): no retry —
        it is drawn as asked — and what is wrong with it is said, the same line */
-    if (/^q:/.test(r.key) && D.kind === 'list' && D.n){ try { const pr = hbCardCheck(D, {}, hbPlanSpec(D)); if (pr.length) warn += ' ' + _hbE(i18t('hb_chk_free', { why: pr.map(p => p.say).join('; ') })); } catch (_){ /* the line is a courtesy */ } }
+    if (/^q:/.test(r.key) && D.kind === 'list' && D.n){ try { const pr = hbCardCheck(D, {}, hbPlanSpec(D)); if (pr.length) warn += ' ' + _hbE(i18t('hb_chk_free', { why: pr.map(p => p.say).join('; ') })); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAsk (3)', _); /* the line is a courtesy */ } }
     /* THE ANSWER SAYS WHAT IS DRAWN, and money where the card measures it:
        ONE writer (hbAnswerSay) for every reply on the board */
     return say(hbAnswerSay(D) + warn, { noPaint: true });
@@ -10680,7 +10680,7 @@ function hbDataSuggestions(key){
     const soon = cs.filter(c => { const e = hbEndOf(c); if (!e || c.status !== 'Signed') return false; const d = hbDaysTo(e); return d >= 0 && d <= HB_SUG_SOON; }).length;
     if (soon) out.push(i18tn('hb_sug_soon', soon, { n: _hbN(soon) }));
     if (P.split && P.split.by === 'date' && !P.compare && P.measure !== 'live') out.push(i18t('hb_sug_cmp'));
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbDataSuggestions', _);}
   return out.slice(0, 2);
 }
 function hbSuggestions(){
@@ -10729,7 +10729,7 @@ function hbShowFound(ids, title, chart){
    A rule this person set, read where the number is; it becomes a row in the
    bell when the line is crossed, and nothing is sent. buildAlerts asks this. */
 function hbWatchAlerts(){
-  let s; try { s = hbS(); } catch (_){ return []; }
+  let s; try { s = hbS(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbWatchAlerts', _); return []; }
   const charts = hbChartWatchAlerts(s);
   if (!s.watches || !s.watches.length) return charts;
   const d = hbBookData('all', { whole: true });
@@ -10744,7 +10744,7 @@ function hbChartWatchAlerts(s){
   return (s.chartWatches || []).filter(hbChartWatchFired).map(w => ({ k: 'chart', text: i18t('hb_watch_alert', { what: w.title || w.key, now: _hbN(hbChartWatchNow(w.key)), dir: i18t('hb_watch_' + w.dir), n: _hbN(w.n) }),
     go: () => { if (typeof setView === 'function'){ const st = hbS(); st.face = 'board'; st.path = [w.key]; hbSave(); setView('dashboard'); } } }));
 }
-function hbAlertsChanged(){ try { if (typeof updateAlertBadge === 'function') updateAlertBadge(); } catch (_){} }
+function hbAlertsChanged(){ try { if (typeof updateAlertBadge === 'function') updateAlertBadge(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAlertsChanged', _);} }
 
 /* ---------------- GIVE A PANEL TO A COLLEAGUE ----------------
    A RECORD, NOT A PERMISSION. What travels is the panel's NAME — the kind,
@@ -10769,7 +10769,7 @@ function hbGiftsLoad(force){
   if (_hbGifts.busy){ _hbGifts.again = true; return; }
   if (!force && Date.now() - _hbGifts.at < 60000) return;
   _hbGifts.busy = true; _hbGifts.again = false;   /* raised before the promise exists */
-  try { _hbGifts.me = (window.REMOTE && REMOTE.me && REMOTE.me.id) || null; } catch (_) { _hbGifts.me = null; }
+  try { _hbGifts.me = (window.REMOTE && REMOTE.me && REMOTE.me.id) || null; } catch (_) { globalThis.hatiQuiet?.('views/homeboard:hbGiftsLoad (1)', _); _hbGifts.me = null; }
   api('home/gifts').then(r => {
     if (!r) return;
     _hbGifts.at = Date.now();
@@ -10783,14 +10783,14 @@ function hbGiftsLoad(force){
       if (state.view === 'dashboard' && hbS().face === 'board') hbPaintBoard();
       hbAlertsChanged();
     }
-  }).catch(() => {}).then(() => { _hbGifts.busy = false; if (_hbGifts.again){ _hbGifts.again = false; hbGiftsLoad(); } });
+  }).catch((err) => { globalThis.hatiQuiet?.('views/homeboard:hbGiftsLoad (2)', err);}).then(() => { _hbGifts.busy = false; if (_hbGifts.again){ _hbGifts.again = false; hbGiftsLoad(); } }).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbGiftsLoad (chain)', err));
 }
 /* ONCE PER PERSON WHO IS SIGNED IN: the board's paint asks for the gifts when
    the last read was sent for nobody (before sign-in finished) or for someone
    else — sign-in then draws the board and the colleague's gift arrives at once.
    A read that fails for the signed-in person is not retried by painting. */
 function hbGiftsKeep(){
-  let me = null; try { me = (window.REMOTE && REMOTE.me && REMOTE.me.id) || null; } catch (_) {}
+  let me = null; try { me = (window.REMOTE && REMOTE.me && REMOTE.me.id) || null; } catch (_) { globalThis.hatiQuiet?.('views/homeboard:hbGiftsKeep', _);}
   if (me && _hbGifts.me !== me) hbGiftsLoad(true);
 }
 async function hbGive(pid, to, note){
@@ -10811,7 +10811,7 @@ async function hbUngive(id){
   _hbGifts.sent = _hbGifts.sent.filter(g => g.id !== id); hbPaintBoard();
 }
 async function hbDropGift(id){
-  try { await api('home/gifts/' + encodeURIComponent(id) + '/dismiss', 'POST', {}); } catch (_){}
+  try { await api('home/gifts/' + encodeURIComponent(id) + '/dismiss', 'POST', {}); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbDropGift', _);}
   _hbGifts.received = _hbGifts.received.filter(g => g.id !== id); hbPaintBoard();
 }
 
@@ -10891,10 +10891,10 @@ function hbPresent(on){
   const fsHost = document.getElementById('content') || pg;
   /* full screen is granted later: a Present ended before it arrives leaves it again,
      or #content would stay over the bar with nothing to take it down */
-  if (on){ _hbTool = ''; if (fsHost && fsHost.requestFullscreen) fsHost.requestFullscreen().then(() => { if (!_hbPresenting && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }).catch(() => {}); }
-  else { _hbTool = ''; hbInkClear(); if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
+  if (on){ _hbTool = ''; if (fsHost && fsHost.requestFullscreen) fsHost.requestFullscreen().then(() => { if (!_hbPresenting && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch((err) => { globalThis.hatiQuiet?.('views/homeboard:hbPresent (1)', err);}); }).catch((err) => { globalThis.hatiQuiet?.('views/homeboard:hbPresent (2)', err);}); }
+  else { _hbTool = ''; hbInkClear(); if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch((err) => { globalThis.hatiQuiet?.('views/homeboard:hbPresent (3)', err);}); }
   hbToolsPaint();
-  if (typeof igSyncDockWidth === 'function') setTimeout(() => { try { if (typeof igFitSplit === 'function') igFitSplit(); } catch (_){} }, 60);
+  if (typeof igSyncDockWidth === 'function') setTimeout(() => { try { if (typeof igFitSplit === 'function') igFitSplit(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPresent (4)', _);} }, 60);
 }
 
 /* ============================================================
@@ -10920,7 +10920,7 @@ const HB_CV_WORD = { book: 'hb_book', oblig: 'tab_obligations', hist: 'tab_histo
 /* the phone draws the room: a view's own tab there */
 const HB_CV_ROOM_TAB = { oblig: 'oblig', hist: 'history' };
 let _hbCvShare = false;
-function hbCvContract(){ try { return (typeof window.pdContract === 'function') ? pdContract() : null; } catch (_){ return null; } }
+function hbCvContract(){ try { return (typeof window.pdContract === 'function') ? pdContract() : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCvContract', _); return null; } }
 /* the view shown: a contract's view only while that contract is the paper's */
 function hbCvNow(){
   const c = hbCvContract();
@@ -10934,7 +10934,7 @@ function hbCvSet(v, id){ _hbCv = { v: HB_CVIEWS.includes(v) ? v : 'book', id: id
    coloured late only when one of them is overdue, the sidebar counts' rule */
 function hbCvCounts(c){
   const n = { oblig: 0, obligLate: false };
-  try { if (typeof window.obligationTabState === 'function'){ const st = obligationTabState(c); n.oblig = st.open; n.obligLate = st.overdue > 0; } } catch (_){}
+  try { if (typeof window.obligationTabState === 'function'){ const st = obligationTabState(c); n.oblig = st.open; n.obligLate = st.overdue > 0; } } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCvCounts', _);}
   return n;
 }
 /* the history reads the trail, which the light list leaves out: until the
@@ -10972,7 +10972,7 @@ function hbCvPaint(force){
   if (v === 'oblig'){
     if (typeof window.roomPaintObligations !== 'function') return;
     let sig = '';
-    try { sig = JSON.stringify([c.obligations || [], c.obReview || null, typeof obtView === 'function' ? obtView(c.id) : '', typeof insFits === 'function' ? insFits() : '', typeof langId === 'function' ? langId() : '']); } catch (_){ sig = String(Math.random()); }
+    try { sig = JSON.stringify([c.obligations || [], c.obReview || null, typeof obtView === 'function' ? obtView(c.id) : '', typeof insFits === 'function' ? insFits() : '', typeof langId === 'function' ? langId() : '']); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbCvPaint', _); sig = String(Math.random()); }
     if (!force && host._obSig === sig) return;
     host._obSig = sig;
     roomPaintObligations(c, host);
@@ -10991,7 +10991,7 @@ function hbCvPaint(force){
       if (_hbCvAsked !== String(c.id) && typeof window.ensureFull === 'function'){
         const id = String(c.id); _hbCvAsked = id;
         Promise.resolve(ensureFull(c)).then(() => { _hbCvFail = null; }, () => { _hbCvFail = id; _hbCvAsked = null; })
-          .then(() => { if (window.state && state.view === 'dashboard' && hbS().face === 'board') hbPaintBoard(); });
+          .then(() => { if (window.state && state.view === 'dashboard' && hbS().face === 'board') hbPaintBoard(); }).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbCvPaint (chain)', err));
       }
       return;
     }
@@ -11011,7 +11011,7 @@ function hbOpenView(id, v){
   const phone = typeof window !== 'undefined' && window.innerWidth && window.innerWidth < 768;
   if (phone || typeof window.igPaperHold !== 'function'){
     if (typeof openWorkspace === 'function') openWorkspace(c.id);
-    if (typeof roomGoTab === 'function') try { roomGoTab(getContract(c.id) || c, HB_CV_ROOM_TAB[v]); } catch (_){}
+    if (typeof roomGoTab === 'function') try { roomGoTab(getContract(c.id) || c, HB_CV_ROOM_TAB[v]); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbOpenView', _);}
     return true;
   }
   /* EVERY OLD DOOR LANDS ON ITS BETTER HOME (owner, 15 Oct 2026): the
@@ -11036,13 +11036,13 @@ function hbCvPick(v){
 function hbCvReportOf(v){ return v === 'oblig' ? window.obReportHtml : null; }
 function hbCvPrint(){
   const now = hbCvNow(); if (!now.c || now.v === 'book' || !hbCvReady(now)) return;
-  if (now.v === 'hist'){ if (typeof window.negoHistoryPrintRun === 'function') negoHistoryPrintRun(now.c); return; }
+  if (now.v === 'hist'){ if (typeof window.negoHistoryPrintRun === 'function') Promise.resolve(negoHistoryPrintRun(now.c)).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbCvPrint (1)', err)); return; }
   const build = hbCvReportOf(now.v);
-  if (typeof build === 'function' && typeof window.printWindowRun === 'function') printWindowRun(() => build(now.c), 'hb_cv_print_fail');
+  if (typeof build === 'function' && typeof window.printWindowRun === 'function') Promise.resolve(printWindowRun(() => build(now.c), 'hb_cv_print_fail')).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbCvPrint (2)', err));
 }
 function hbCvDownload(){
   const now = hbCvNow(); if (!now.c || now.v === 'book' || !hbCvReady(now)) return;
-  if (now.v === 'hist'){ if (typeof window.negoHistoryExportRun === 'function') negoHistoryExportRun(now.c); return; }
+  if (now.v === 'hist'){ if (typeof window.negoHistoryExportRun === 'function') Promise.resolve(negoHistoryExportRun(now.c)).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbCvDownload', err)); return; }
   const build = hbCvReportOf(now.v); if (typeof build !== 'function' || typeof window.downloadFile !== 'function') return;
   const ref = (typeof contractRef === 'function') ? contractRef(now.c) : now.c.id;
   downloadFile(`${ref}-obligations.html`, build(now.c), 'text/html');
@@ -11090,7 +11090,7 @@ function hbCvGiftHtml(g){
 function hbGiftSeen(g){
   if (!g || g.seenAt) return;
   g.seenAt = new Date().toISOString();
-  if (typeof api === 'function') api('home/gifts/' + encodeURIComponent(g.id) + '/seen', 'POST', {}).catch(() => {});
+  if (typeof api === 'function') api('home/gifts/' + encodeURIComponent(g.id) + '/seen', 'POST', {}).catch((err) => { globalThis.hatiQuiet?.('views/homeboard:hbGiftSeen', err);});
   hbAlertsChanged();
 }
 function hbCvGiftOpen(id){
@@ -11110,7 +11110,7 @@ function hbGiftsSeenSay(){
    bell asks for the gifts at most once a minute (hbGiftsLoad); nothing is
    written by reading. */
 function hbGiftAlerts(){
-  try { if (window.REMOTE && REMOTE.me) hbGiftsLoad(); } catch (_){}
+  try { if (window.REMOTE && REMOTE.me) hbGiftsLoad(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbGiftAlerts', _);}
   return (_hbGifts.received || []).filter(g => hbCvGiftValid(g) && !g.seenAt).map(g => {
     const c = (typeof getContract === 'function') ? getContract(g.spec.cid) : null; if (!c) return null;
     const ref = (typeof contractRef === 'function') ? contractRef(c) : c.id;
@@ -11124,9 +11124,9 @@ function hbGiftAlerts(){
    this person's own record — and on the map, the map's own recipe. */
 function hbPlace(){
   const s = hbS(); const p = { face: s.face, path: (s.path || []).slice() };
-  if (s.face === 'explorer' && typeof igRecipeNow === 'function'){ try { p.recipe = igRecipeNow(); p.cam = intel.cam ? { ...intel.cam, w: intel.cam.w.slice() } : null; } catch (_){} }
+  if (s.face === 'explorer' && typeof igRecipeNow === 'function'){ try { p.recipe = igRecipeNow(); p.cam = intel.cam ? { ...intel.cam, w: intel.cam.w.slice() } : null; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPlace (1)', _);} }
   /* the Calendar tab keeps its month, week and view across a refresh */
-  if (s.face === 'calendar' && typeof window.calPlace === 'function'){ try { p.cal = calPlace(); } catch (_){} }
+  if (s.face === 'calendar' && typeof window.calPlace === 'function'){ try { p.cal = calPlace(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPlace (2)', _);} }
   /* the Document tab keeps its contract and its panel tab (11 Oct 2026: the
      contract's own Document tab is gone, so this is where a refresh lands) */
   if (s.face === 'paper' && typeof window.pdContract === 'function'){ try { const c = pdContract(); if (c){ p.paper = { id: String(c.id), tab: typeof pdTab === 'function' ? pdTab() : '' };
@@ -11143,13 +11143,13 @@ function hbPlace(){
     if (typeof window.pd2HistUp === 'function' && pd2HistUp(c.id)) p.paper.mid = 'hist';
     else if (typeof window.pd2StandsUp === 'function' && pd2StandsUp(c.id)) p.paper.mid = 'where';
     /* and the contract's Duties page in the middle (the one door since 23 Nov 2026, where the Obligations tab was kept) */
-    else if (typeof window.pdMidUp === 'function' && pdMidUp('obs:' + String(c.id))) p.paper.mid = 'duties'; } } catch (_){} }
+    else if (typeof window.pdMidUp === 'function' && pdMidUp('obs:' + String(c.id))) p.paper.mid = 'duties'; } } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPlace (3)', _);} }
   /* the Board keeps Needs you's tab, kind and find words (Round A) */
-  if (s.face === 'board' && typeof window.ndPlace === 'function'){ try { p.nd = ndPlace(); } catch (_){} }
+  if (s.face === 'board' && typeof window.ndPlace === 'function'){ try { p.nd = ndPlace(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPlace (4)', _);} }
   /* the Board keeps a contract's view and its contract (stage 4, 14 Oct 2026) */
   /* with nothing chosen, the Contracts place keeps its view, tab, filters and
      set (13 Oct 2026; the register's own state since step 7) */
-  if (s.face === 'paper' && !p.paper && typeof window.igWallPlace === 'function'){ try { p.wall = igWallPlace(); } catch (_){} }
+  if (s.face === 'paper' && !p.paper && typeof window.igWallPlace === 'function'){ try { p.wall = igWallPlace(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPlace (5)', _);} }
   /* and with a paper open, the place's Wall | List under it (20 Oct 2026: the
      place lands on the List, so a reader's Wall is kept across a refresh) */
   if (s.face === 'paper' && p.paper && window.state && state.reg && state.reg.show) p.show = state.reg.show;
@@ -11164,13 +11164,13 @@ function hbPlacePut(p){
   if (HB_FACES.includes(p.face)) s.face = p.face;
   if (Array.isArray(p.path)) s.path = p.path.filter(k => typeof k === 'string').slice(-HB_PATH_MAX);
   hbSave();
-  if (p.recipe && typeof igRecipeSet === 'function'){ try { igRecipeSet(p.recipe); } catch (_){} }
+  if (p.recipe && typeof igRecipeSet === 'function'){ try { igRecipeSet(p.recipe); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPlacePut (1)', _);} }
   /* a view hidden for now (Brain, Wiring) is not put back: the map opens on its first shown view */
   if (p.cam && Array.isArray(p.cam.w) && window.intel && typeof IGB_NV !== 'undefined' && p.cam.w.length === IGB_NV && !(typeof window.igbViewShown === 'function' && !igbViewShown(p.cam.view))) intel.cam = { ...p.cam, w: p.cam.w.slice() };
-  if (p.cal && typeof window.calPlacePut === 'function'){ try { calPlacePut(p.cal); } catch (_){} }
-  if (p.nd && typeof window.ndPlacePut === 'function'){ try { ndPlacePut(p.nd); } catch (_){} }
-  if (p.wall && typeof window.igWallPlacePut === 'function'){ try { igWallPlacePut(p.wall); } catch (_){} }
-  if (!p.wall && (p.show === 'wall' || p.show === 'list') && typeof window.regPlaceSet === 'function'){ try { regPlaceSet({ show: p.show }); } catch (_){} }
+  if (p.cal && typeof window.calPlacePut === 'function'){ try { calPlacePut(p.cal); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPlacePut (2)', _);} }
+  if (p.nd && typeof window.ndPlacePut === 'function'){ try { ndPlacePut(p.nd); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPlacePut (3)', _);} }
+  if (p.wall && typeof window.igWallPlacePut === 'function'){ try { igWallPlacePut(p.wall); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPlacePut (4)', _);} }
+  if (!p.wall && (p.show === 'wall' || p.show === 'list') && typeof window.regPlaceSet === 'function'){ try { regPlaceSet({ show: p.show }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbPlacePut (5)', _);} }
   if (typeof p.folders === 'boolean' && typeof window.regFoldersSet === 'function') regFoldersSet(p.folders);
   /* a contract's view saved before 15 Oct 2026 (p.cv) is dropped: the views are gone */
   /* the contract goes back on the Document face once the list holds it,
@@ -11210,7 +11210,7 @@ function hbPlacePut(p){
         /* filling in comes back through its one door, once the paper stands (#762) */
         const fillBack = () => { if (want.fill && typeof window.pdFillGo === 'function') setTimeout(() => { try {
           const pc = (typeof window.pdContract === 'function') ? pdContract() : null;
-          if (!pc || String(pc.id) !== String(want.id)) return; pdFillGo(want.id); } catch (_){} }, 400); };
+          if (!pc || String(pc.id) !== String(want.id)) return; pdFillGo(want.id); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:fillBack', _);} }, 400); };
         /* THE MIDDLE PAGE WAITS FOR ITS PAPER, BOUNDED (2 Dec 2026: every-door G went red one run in two — a fixed 300ms
            wait gave up when the contract was still being read on a slow runner): it is put back once this contract's
            paper stands, never while another contract is in front, never after the reader's own hand, never past ~6s */
@@ -11224,13 +11224,13 @@ function hbPlacePut(p){
           if (pc && String(pc.id) !== String(want.id)){ off(); return; }
           /* …and only while its paper is still what stands: a reader who left for a page with no paper (Contracts) is never pulled back */
           if (pc && (typeof window.pdOnPaper !== 'function' || pdOnPaper()) && !(window.intel && intel.opening)){ off(); fn(pc); return; }
-          } catch (_){ off(); return; }
+          } catch (_){ globalThis.hatiQuiet?.('views/homeboard:tick', _); off(); return; }
           if (++k < 60) setTimeout(tick, 100); else off(); };
           HB_RESUME_HAND.forEach(e => window.addEventListener(e, mine, { capture: true, passive: true }));
           setTimeout(tick, 300); };
         const midBack = () => { fillBack();
-          if ((want.mid === 'hist' || want.mid === 'where') && typeof window.hbStripBring === 'function') whenPaper(() => { try { hbStripBring(want.id, want.mid); } catch (_){} });
-          if (want.mid === 'duties' && typeof window.dutiesOpen === 'function') whenPaper(pc => { try { window.dutiesOpen(getContract(want.id) || pc, { tab: 'on' }); } catch (_){} }); };
+          if ((want.mid === 'hist' || want.mid === 'where') && typeof window.hbStripBring === 'function') whenPaper(() => { try { hbStripBring(want.id, want.mid); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:midBack (1)', _);} });
+          if (want.mid === 'duties' && typeof window.dutiesOpen === 'function') whenPaper(pc => { try { window.dutiesOpen(getContract(want.id) || pc, { tab: 'on' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:midBack (2)', _);} }); };
         if (want.face && window.PD_FACE_WORDS && PD_FACE_WORDS.includes(want.face) && typeof window.pdOpenOnHome === 'function'){ pdOpenOnHome(want.id, want.face); midBack(); done(); return; }
         igWalk([want.id], 0, { tab: want.tab || undefined }); midBack(); done(); return; }
       if (++n < 60) setTimeout(go, 150); else done();
@@ -11311,7 +11311,7 @@ function hbOnClick(e){
   if (on('[data-hb-tip-ask]')){ e.preventDefault(); hbTipAsk(); return; }
   if (on('#hb-tip [data-hb-dig]')) hbTipHide(true);
   if (on('[data-hb-setup]')){ e.preventDefault(); hbSetupGo(); return; }
-  if (on('[data-hb-chase-many]')){ e.preventDefault(); hbChaseManyRun(t.closest('[data-hb-chase-many-box]')); return; }
+  if (on('[data-hb-chase-many]')){ e.preventDefault(); Promise.resolve(hbChaseManyRun(t.closest('[data-hb-chase-many-box]'))).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnClick (1)', err)); return; }
   if (on('[data-hb-chase-key]')){ const bx = t.closest('[data-hb-chase-many-box]'); hbChaseManyCount(bx); setTimeout(() => hbChaseManyCount(t.closest('[data-hb-chase-many-box]') || bx), 0); return; }
   if ((el = on('[data-hb-ag-look]'))){ e.stopPropagation(); hbAgLookToggle(el.getAttribute('data-hb-ag-look')); return; }
   if (on('[data-hb-ag-item]') && hbAgentWorkPress(t)){ e.stopPropagation(); return; }
@@ -11321,7 +11321,7 @@ function hbOnClick(e){
   if ((el = on('[data-hb-tool]'))){ const k = el.getAttribute('data-hb-tool');
     if (k === 'clear') hbInkClear(); else if (k === 'exit') hbPresent(false); else hbSetTool(k); return; }
   if ((el = on('[data-hb-jump]'))){ const sec = document.getElementById(el.getAttribute('data-hb-jump'));
-    if (sec){ try { sec.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_){} sec.classList.add('is-lit'); setTimeout(() => sec.classList.remove('is-lit'), 1400); } return; }
+    if (sec){ try { sec.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbOnClick (2)', _);} sec.classList.add('is-lit'); setTimeout(() => sec.classList.remove('is-lit'), 1400); } return; }
   if ((el = on('[data-hb-crumb]'))){ const i = Number(el.getAttribute('data-hb-crumb')); hbCrumb(i); hbPaintBoard({ jump: i < 0 ? null : 'focus' }); return; }
   /* THE ROW EDITS ITS OWN CARD: the open dig-in's, or a panel's */
   const rkey = x => { const row = x.closest('[data-hb-rkey]'); return row ? row.getAttribute('data-hb-rkey') : (hbS().path || []).slice(-1)[0]; };
@@ -11356,12 +11356,12 @@ function hbOnClick(e){
     hbPaintBoard(); if (typeof toast === 'function') toast(i18t(ok ? 'hb_undo_done' : 'hb_undo_none'), ok ? 'ok' : 'warn'); return; }
   if ((el = on('[data-hb-odd]'))){ const k = el.getAttribute('data-hb-odd'); if (_hbOddOn.has(k)) _hbOddOn.delete(k); else _hbOddOn.add(k); hbPaintBoard(); return; }
   if ((el = on('[data-hb-lines]'))){ const w = el.closest('[data-hb-lines-key]'), k = w && w.getAttribute('data-hb-lines-key'); _hbLinesOpen = _hbLinesOpen === k ? null : k; hbPaintBoard();
-    if (_hbLinesOpen){ const f = document.getElementById('hb-ref-tgt-in'); if (f && f.closest('.hb-lines-menu')){ const b = f.closest('.hb-lines-menu').querySelector('button:not([disabled])'); if (b) try { b.focus({ preventScroll: true }); } catch (_){} } } return; }
+    if (_hbLinesOpen){ const f = document.getElementById('hb-ref-tgt-in'); if (f && f.closest('.hb-lines-menu')){ const b = f.closest('.hb-lines-menu').querySelector('button:not([disabled])'); if (b) try { b.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbOnClick (3)', _);} } } return; }
   if ((el = on('[data-hb-line]'))){ if (el.disabled) return; const w = el.closest('[data-hb-lines-key]'), k = w && w.getAttribute('data-hb-lines-key'); const v = el.getAttribute('data-hb-line');
     if (k){ if (v === 'tgt-off') hbRefsSet(k, 'tgt', null); else hbRefsSet(k, v); } hbPaintBoard(); return; }
   if ((el = on('[data-hb-copy-img]'))){ hbCopyChartImage(el); hbPaintBoard(); return; }
   if ((el = on('[data-hb-saveq]'))){ hbMyqSave(el.getAttribute('data-hb-saveq')); return; }
-  if (on('[data-hb-pack-dl]')){ hbPackMake(); return; }
+  if (on('[data-hb-pack-dl]')){ Promise.resolve(hbPackMake()).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnClick (4)', err)); return; }
   if ((el = on('[data-hb-gr]'))){ if (typeof window.ndOpenBoard === 'function') ndOpenBoard(el.getAttribute('data-hb-gr')); return; }
   if ((el = on('[data-hb-whatif]'))){ hbWhatIfToggle(el.getAttribute('data-hb-whatif')); return; }
   if ((el = on('[data-hb-copy-tab]'))){ hbCopyChartTable(el); hbPaintBoard(); return; }
@@ -11374,15 +11374,15 @@ function hbOnClick(e){
   if ((el = on('[data-hb-cwatch-stop]'))){ const s = hbS(); (s.chartWatches || []).splice(Number(el.getAttribute('data-hb-cwatch-stop')), 1); hbSave(); hbAlertsChanged(); hbPaintBoard(); return; }
   if ((el = on('[data-hb-cwatch]'))){ const k = 'chart:' + el.getAttribute('data-hb-cwatch'); _hbToolsMenu = null; _hbWatchForm = _hbWatchForm === k ? null : k; hbPaintBoard(); return; }
   if ((el = on('[data-hb-pack-one]'))){ const c0 = el.closest('.hb-card'), pid = c0 && c0.getAttribute('data-hb-pid'); _hbToolsMenu = null; hbPaintBoard();
-    const card = pid ? document.querySelector(`#hb-board [data-hb-pid="${CSS.escape(pid)}"]`) : document.querySelector('#hb-focus .hb-card'); if (card) hbPackMake([card]); return; }
+    const card = pid ? document.querySelector(`#hb-board [data-hb-pid="${CSS.escape(pid)}"]`) : document.querySelector('#hb-focus .hb-card'); if (card) Promise.resolve(hbPackMake([card])).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnClick (5)', err)); return; }
   if (on('[data-hb-give-cancel]')){ _hbGiveForm = null; hbPaintBoard(); return; }
   if (on('[data-hb-ver-cancel]')){ _hbVerForm = null; hbPaintBoard(); return; }
-  if ((el = on('[data-hb-ver-off]'))){ hbVerSave(el.getAttribute('data-hb-ver-off'), '', '', true); return; }
-  if ((el = on('[data-hb-ungive]'))){ hbUngive(el.getAttribute('data-hb-ungive')); return; }
+  if ((el = on('[data-hb-ver-off]'))){ Promise.resolve(hbVerSave(el.getAttribute('data-hb-ver-off'), '', '', true)).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnClick (6)', err)); return; }
+  if ((el = on('[data-hb-ungive]'))){ Promise.resolve(hbUngive(el.getAttribute('data-hb-ungive'))).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnClick (7)', err)); return; }
   if ((el = on('[data-hb-act]'))){
     const card = el.closest('[data-hb-pid]'); const pid = card && card.getAttribute('data-hb-pid'); if (!pid) return;
     const act = el.getAttribute('data-hb-act');
-    if (/^gift:/.test(pid)){ if (act === 'x') hbDropGift(pid.slice(5)); return; }
+    if (/^gift:/.test(pid)){ if (act === 'x') Promise.resolve(hbDropGift(pid.slice(5))).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnClick (8)', err)); return; }
     if (hbPanelAct(pid, act)) hbPaintBoard(); return; }
   if ((el = on('[data-hb-analyze]'))){ hbAnalyze(el.getAttribute('data-hb-analyze')); return; }
   if ((el = on('[data-hb-map]'))){ hbShowOnMap(el.getAttribute('data-hb-map'), el.getAttribute('data-hb-what')); return; }
@@ -11395,7 +11395,7 @@ function hbOnClick(e){
   if ((el = on('[data-hb-room]'))){ const id = el.getAttribute('data-hb-room');
     if (!(window.roomHomeLand && roomHomeLand(id, { open: true })) && typeof openWorkspace === 'function') openWorkspace(id); return; }
   if ((el = on('[data-hb-bs-x]'))){ hbBriefShut(); return; }
-  if ((el = on('[data-hb-why]'))){ hbWhyAsk(el.getAttribute('data-hb-why')); return; }
+  if ((el = on('[data-hb-why]'))){ Promise.resolve(hbWhyAsk(el.getAttribute('data-hb-why'))).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnClick (9)', err)); return; }
   /* Explorer, beside it (29 Oct 2026): the same mover the face switch and the word use */
   if (on('[data-hb-upload]')){ if (typeof window.pdDropDoor === 'function') pdDropDoor(); return; }
   if (on('[data-hb-draft]')){ if (typeof caGo === 'function') caGo({ kind: 'go', place: 'draft' }); else if (typeof openNewAgreement === 'function') openNewAgreement(); return; }
@@ -11406,12 +11406,12 @@ function hbOnClick(e){
   if ((el = on('[data-hb-howon]'))){ const k = el.getAttribute('data-hb-howon'); if (_hbHowOn.has(k)) _hbHowOn.delete(k); else _hbHowOn.add(k); hbPaintBoard(); return; }
   /* ⋯ → Full screen on a kept chart: it opens, filling the screen */
   if ((el = on('[data-hb-fullkey]'))){ hbDig(el.getAttribute('data-hb-fullkey')); _hbFull = true; hbPaintBoard(); return; }
-  if ((el = on('[data-hb-dd-on]'))){ if (!el.disabled){ const k = el.getAttribute('data-hb-dd-on'); _hbToolsMenu = null; _hbReadOpen.add(k); hbPaintBoard(); hbWhyAsk(k); } return; }
+  if ((el = on('[data-hb-dd-on]'))){ if (!el.disabled){ const k = el.getAttribute('data-hb-dd-on'); _hbToolsMenu = null; _hbReadOpen.add(k); hbPaintBoard(); Promise.resolve(hbWhyAsk(k)).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnClick (10)', err)); } return; }
   if ((el = on('[data-hb-dd-far]'))){ if (!el.disabled) hbDdOnPress(el.getAttribute('data-hb-dd-far')); return; }
-  if ((el = on('[data-hb-deeper]'))){ if (!el.disabled){ _hbToolsMenu = null; hbDigDeeper(el.getAttribute('data-hb-deeper')); } return; }
+  if ((el = on('[data-hb-deeper]'))){ if (!el.disabled){ _hbToolsMenu = null; Promise.resolve(hbDigDeeper(el.getAttribute('data-hb-deeper'))).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnClick (11)', err)); } return; }
   if ((el = on('[data-hb-sy-deeper]'))){ if (!el.disabled) hbStoryDeeper(el.getAttribute('data-hb-sy-deeper')); return; }
   if ((el = on('[data-hb-sy-stop]'))){ hbStoryStop(el.getAttribute('data-hb-sy-stop')); return; }
-  if ((el = on('[data-hb-sy-write]'))){ hbStoryWrite(el.getAttribute('data-hb-sy-write')); return; }
+  if ((el = on('[data-hb-sy-write]'))){ Promise.resolve(hbStoryWrite(el.getAttribute('data-hb-sy-write'))).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnClick (12)', err)); return; }
   if ((el = on('[data-hb-sy-give]'))){ const k = 'sy:' + el.getAttribute('data-hb-sy-give'); _hbGiveForm = _hbGiveForm === k ? null : k; hbPaintBoard(); return; }
   if ((el = on('[data-hb-dd-add]'))){ hbDdAddCards(el.getAttribute('data-hb-dd-add')); return; }
   if ((el = on('[data-hb-read-more]'))){ hbReadMoreToggle(el.getAttribute('data-hb-read-more')); return; }
@@ -11480,15 +11480,15 @@ function hbOnSubmit(e){
   }
   if (f && f.matches && f.matches('[data-hb-ver-form]')){
     e.preventDefault();
-    hbVerSave(f.getAttribute('data-hb-ver-form'), f.elements.vtitle.value, f.elements.phrases.value);
+    Promise.resolve(hbVerSave(f.getAttribute('data-hb-ver-form'), f.elements.vtitle.value, f.elements.phrases.value)).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnSubmit (1)', err));
     return;
   }
   if (f && f.matches && f.matches('[data-hb-give-form]')){
     e.preventDefault();
-    hbGive(f.getAttribute('data-hb-give-form'), f.to.value, f.note.value);
+    Promise.resolve(hbGive(f.getAttribute('data-hb-give-form'), f.to.value, f.note.value)).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnSubmit (2)', err));
     return;
   }
-  if (f && f.matches && f.matches('[data-hb-cv-give]')){ e.preventDefault(); hbCvGive(f); }
+  if (f && f.matches && f.matches('[data-hb-cv-give]')){ e.preventDefault(); Promise.resolve(hbCvGive(f)).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbOnSubmit (3)', err)); }
 }
 function hbOnPointer(e){
   /* a page left by the keyboard takes the veil with it */
@@ -11510,7 +11510,7 @@ function hbOnPenDown(e){
   if (_hbTool !== 'pen' || !e.target || e.target.id !== 'hb-ink') return;
   const col = document.getElementById('hb-col'); if (!col) return;
   const r = col.getBoundingClientRect(); _hbStroke = [[e.clientX - r.left, e.clientY - r.top]];
-  try { e.target.setPointerCapture(e.pointerId); } catch (_){}
+  try { e.target.setPointerCapture(e.pointerId); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbOnPenDown', _);}
   e.preventDefault();
 }
 function hbOnPenUp(){ if (!_hbStroke) return; if (_hbStroke.length > 1) _hbInk.push(_hbStroke); _hbStroke = null; hbInkDraw(); }
@@ -11525,23 +11525,23 @@ function hbOnKey(e){
     if (typeof toast === 'function') toast(i18t(ok ? 'hb_undo_done' : 'hb_undo_none'), ok ? 'ok' : 'warn'); return;
   }
   if (e.key === 'Escape' && _hbCvShare){ _hbCvShare = false; hbPaintBoard();
-    const b = document.querySelector('[data-hb-cv-act="share"]'); if (b) try { b.focus({ preventScroll: true }); } catch (_){} return; }
+    const b = document.querySelector('[data-hb-cv-act="share"]'); if (b) try { b.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbOnKey (1)', _);} return; }
   if (e.key === 'Escape' && _hbSheet && document.querySelector('.hb-sheet')){ hbSheetClose(); return; }
-  if (e.key === 'Escape' && _hbFigPick){ _hbFigPick = false; hbPaintBoard(); const b = document.querySelector('[data-hb-figpick]'); if (b) try { b.focus({ preventScroll: true }); } catch (_){} return; }
+  if (e.key === 'Escape' && _hbFigPick){ _hbFigPick = false; hbPaintBoard(); const b = document.querySelector('[data-hb-figpick]'); if (b) try { b.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbOnKey (2)', _);} return; }
   if (e.key === 'Escape' && (_hbDrawnOpen || _hbToolsMenu)){
     /* the keyboard goes back to the button that opened it */
     const back = _hbDrawnOpen ? `[data-hb-drawn="${CSS.escape(_hbDrawnOpen)}"]` : `[data-hb-tools-more="${CSS.escape(_hbToolsMenu)}"]`;
     _hbDrawnOpen = null; _hbToolsMenu = null; hbPaintBoard();
-    const b = document.querySelector(back); if (b) try { b.focus({ preventScroll: true }); } catch (_){}
+    const b = document.querySelector(back); if (b) try { b.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbOnKey (3)', _);}
     return; }
   if (e.key === 'Escape' && _hbRdOpen){ _hbRdOpen = null; hbDockRepaint(); return; }
   if (e.key === 'Escape' && _hbLinesOpen){ const k = _hbLinesOpen; _hbLinesOpen = null; hbPaintBoard();
-    const w = [...document.querySelectorAll('[data-hb-lines-key]')].find(x => x.getAttribute('data-hb-lines-key') === k), b = w && w.querySelector('[data-hb-lines]'); if (b) try { b.focus({ preventScroll: true }); } catch (_){} return; }
+    const w = [...document.querySelectorAll('[data-hb-lines-key]')].find(x => x.getAttribute('data-hb-lines-key') === k), b = w && w.querySelector('[data-hb-lines]'); if (b) try { b.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbOnKey (4)', _);} return; }
   /* the hover card is not a layer the reader opened: Esc takes it down and still steps back */
   if (e.key === 'Escape' && _hbTipFor) hbTipHide(true);
   if (e.key === 'Escape' && _hbRcOpen){ const at = _hbRcOpen.lastIndexOf('|'), k = _hbRcOpen.slice(0, at), p = _hbRcOpen.slice(at + 1); _hbRcOpen = null; hbPaintBoard();
     const row = [...document.querySelectorAll('[data-hb-rkey]')].find(r => r.getAttribute('data-hb-rkey') === k);
-    const b = row && row.querySelector(`[data-hb-rc="${p}"]`); if (b) try { b.focus({ preventScroll: true }); } catch (_){} return; }
+    const b = row && row.querySelector(`[data-hb-rc="${p}"]`); if (b) try { b.focus({ preventScroll: true }); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbOnKey (5)', _);} return; }
   if (e.key === 'Enter' || e.key === ' '){
     /* an SVG piece is not a button: Enter and Space press it as one would */
     const el = e.target && e.target.closest ? e.target.closest('.hb-svg [data-hb-dig]') : null;
@@ -11637,7 +11637,7 @@ function hbTipData(el){
   try {
     if (/^c:/.test(dig)) D.one = hbContract(dig.slice(2)) || null;
     else { const Dd = hbDigData(dig, hbS().lens); if (Dd && Dd.kind === 'list' && Array.isArray(Dd.ids)){ D.ids = Dd.ids; D.n = Dd.n; } }
-  } catch (_){}
+  } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbTipData', _);}
   _hbTipMemo.set(dig, { ids: D.ids, n: D.n, one: D.one });
   return D;
 }
@@ -11722,12 +11722,12 @@ function hbTipAsk(){
   _hbAskAbout = { label: D.label, say: D.say, ids: D.ids ? D.ids.slice() : null, one: D.one || null, at: Date.now() };
   hbTipHide(true);
   const door = document.getElementById('igd-expand');
-  if (door && door.offsetParent !== null) try { door.click(); } catch (_){}
+  if (door && door.offsetParent !== null) try { door.click(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbTipAsk (1)', _);}
   setTimeout(() => {
     const box = document.getElementById('igd-input'); if (!box) return;
     box.value = i18t('hb_tip_ask_q', { what: D.label, say: D.say || '' }).replace(/\s*\(\)\s*/, ' ').trim();
-    try { box.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){}
-    try { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } catch (_){}
+    try { box.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbTipAsk (2)', _);}
+    try { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbTipAsk (3)', _);}
   }, 60);
 }
 function _hbPieceOf(t){ return t && t.closest ? t.closest('.hb-svg [data-hb-dig], .hb-chart [data-hb-dig]') : null; }
@@ -11806,7 +11806,7 @@ let _hbPop = null;            // { mode, rows, on, moved, start }
 const _hbAskHist = []; let _hbHistAt = -1;
 /* THE BOX ON HOME'S DOCUMENT TOO (the one-page Home plan, stage 1): "/" there
    lists the places; the gallery and the "by"/"in" helpers stay the Board's */
-function hbAskBoxUp(){ try { return !!(window.state && state.view === 'dashboard' && (hbS().face === 'board' || hbS().face === 'paper')); } catch (_){ return false; } }
+function hbAskBoxUp(){ try { return !!(window.state && state.view === 'dashboard' && (hbS().face === 'board' || hbS().face === 'paper')); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbAskBoxUp', _); return false; } }
 /* the groupings this book has (two groups or more), in the reader's words */
 let _hbGwMemo = null;
 function hbGroupingsHere(){
@@ -11875,9 +11875,9 @@ function hbAskPopRead(inp){
   hbAskPopPaint(inp);
 }
 function _hbAskSet(inp, v){
-  inp.value = v; try { inp.setSelectionRange(v.length, v.length); inp.focus(); } catch (_){}
-  if (typeof chatFieldGrow === 'function') try { chatFieldGrow(inp); } catch (_){}
-  try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){}
+  inp.value = v; try { inp.setSelectionRange(v.length, v.length); inp.focus(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:_hbAskSet (1)', _);}
+  if (typeof chatFieldGrow === 'function') try { chatFieldGrow(inp); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:_hbAskSet (2)', _);}
+  try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:_hbAskSet (3)', _);}
 }
 /* a choice from the list: fill, do, or draw — never ask Copilot by itself */
 function hbAskPopChoose(inp, i){
@@ -11891,7 +11891,7 @@ function hbAskPopChoose(inp, i){
     /* a word the Board's own reader answers here ("/obligations" is its
        panel) is still a use of the place */
     if (typeof window.caReadPlace === 'function' && !caReadPlace(r.word) && typeof window.caUseBump === 'function') caUseBump(r.k);
-    if (typeof window.intelAsk === 'function') intelAsk(r.word);
+    if (typeof window.intelAsk === 'function') Promise.resolve(intelAsk(r.word)).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbAskPopChoose', err));
     return;
   }
   if (r.kind === 'slash'){
@@ -11950,7 +11950,7 @@ function hbMyqSave(key){
     if (typeof toast === 'function') toast(i18t('hb_myq_saved', { name: n }), 'ok');
   };
   const def = hbCrumbOf(key, s.lens);
-  if (typeof promptDialog === 'function') Promise.resolve(promptDialog({ title: i18t('hb_myq_title'), label: i18t('hb_myq_label'), value: def, confirmLabel: i18t('hb_myq_save'), required: true })).then(v => { if (v != null) keep(v); });
+  if (typeof promptDialog === 'function') Promise.resolve(promptDialog({ title: i18t('hb_myq_title'), label: i18t('hb_myq_label'), value: def, confirmLabel: i18t('hb_myq_save'), required: true })).then(v => { if (v != null) keep(v); }).catch(err => globalThis.hatiQuiet?.('views/homeboard:hbMyqSave', err));
   else keep(def);
 }
 function hbMyqRun(i){
@@ -11976,7 +11976,7 @@ function hbMyqDel(i){ const s = hbS(); s.myq = (s.myq || []).filter((_, k) => k 
 let _hbRm = false;
 function hbRemoteOn(){ return !!_hbRm && hbBoardHelloOn(); }
 function hbRemoteHas(kind, lens){
-  let d = null; try { d = hbPanelData(kind, lens); } catch (_){ return false; }
+  let d = null; try { d = hbPanelData(kind, lens); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRemoteHas', _); return false; }
   if (kind === 'obl' || kind === 'ren') return d.n > 0;
   if (kind === 'fric') return d.live > 0;
   if (kind === 'pay') return (d.sides || []).some(S => S.n > 0);
@@ -11985,7 +11985,7 @@ function hbRemoteHas(kind, lens){
   return false;
 }
 /* a reading's line, never money: the value one says what it draws, not what it adds up to */
-function hbRemoteSay(kind, lens){ try { return hbPlainText(hbPanelSay(kind, lens), 160); } catch (_){ return ''; } }
+function hbRemoteSay(kind, lens){ try { return hbPlainText(hbPanelSay(kind, lens), 160); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRemoteSay', _); return ''; } }
 function hbRemoteRows(){
   const s = hbS(), lens = s.lens || 'all', P = s.panels || [];
   const kinds = HB_KIND_KEYS.map(k => ({ key: 'k:' + k, kind: 'kind', k, word: i18t(HB_KINDS[k].word), say: hbRemoteSay(k, lens),
@@ -12115,7 +12115,7 @@ if (typeof document !== 'undefined' && !document._hbAskWired){
       return;
     }
     if (e.key === 'ArrowUp' && _hbAskHist.length && (!String(t.value || '').trim() || _hbHistAt >= 0)){
-      e.preventDefault(); _hbHistAt = Math.min(_hbHistAt + 1, _hbAskHist.length - 1); const v = _hbAskHist[_hbHistAt]; t.value = v; try { t.setSelectionRange(v.length, v.length); } catch (_){} return; }
+      e.preventDefault(); _hbHistAt = Math.min(_hbHistAt + 1, _hbAskHist.length - 1); const v = _hbAskHist[_hbHistAt]; t.value = v; try { t.setSelectionRange(v.length, v.length); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:load (3)', _);} return; }
     if (e.key === 'ArrowDown' && _hbHistAt >= 0){ e.preventDefault(); _hbHistAt--; const v = _hbHistAt >= 0 ? _hbAskHist[_hbHistAt] : ''; t.value = v; return; }
   }, true);
   document.addEventListener('mousedown', e => {
@@ -12130,7 +12130,7 @@ if (typeof document !== 'undefined' && !document._hbAskWired){
 function hbSlashKey(e){
   if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || !hbAskBoxUp()) return false;
   const t = e.target; if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return false;
-  const door = document.getElementById('igd-expand'); if (door && door.offsetParent !== null) try { door.click(); } catch (_){}
+  const door = document.getElementById('igd-expand'); if (door && door.offsetParent !== null) try { door.click(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbSlashKey', _);}
   const inp = document.getElementById('igd-input'); if (!inp) return false;
   e.preventDefault(); _hbAskSet(inp, '/'); hbAskPopRead(inp); return true;
 }
@@ -12152,7 +12152,7 @@ if (typeof document !== 'undefined' && !document._hbWired){
   if (typeof window !== 'undefined') window.addEventListener('storage', e => {
     if (!e || !e.key || e.key.indexOf(HB_LS) !== 0) return;
     _hbS = null;
-    try { if (window.state && state.view === 'dashboard' && hbS().face === 'board') hbPaintBoard(); } catch (_){}
+    try { if (window.state && state.view === 'dashboard' && hbS().face === 'board') hbPaintBoard(); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:load (4)', _);}
   });
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && _hbPresenting) hbPresent(false); });
   if (typeof window !== 'undefined') window.addEventListener('resize', () => { if (_hbInk.length || _hbStroke) hbInkDraw(); });

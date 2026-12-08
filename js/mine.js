@@ -24,10 +24,10 @@ let _mine = { event: [], note: [], pref: null, loaded: false, loading: null };
 
 const mineServer = () => typeof API_MODE === 'function' && API_MODE();
 function mineLocalRead(){
-  try{ const j = JSON.parse(localStorage.getItem(MINE_LS) || 'null'); return j && typeof j === 'object' ? j : null; }catch(_){ return null; }
+  try{ const j = JSON.parse(localStorage.getItem(MINE_LS) || 'null'); return j && typeof j === 'object' ? j : null; }catch(_){ globalThis.hatiQuiet?.('mine:mineLocalRead', _); return null; }
 }
 function mineLocalWrite(){
-  try{ localStorage.setItem(MINE_LS, JSON.stringify({ event: _mine.event, note: _mine.note, pref: _mine.pref })); }catch(_){}
+  try{ localStorage.setItem(MINE_LS, JSON.stringify({ event: _mine.event, note: _mine.note, pref: _mine.pref })); }catch(_){ globalThis.hatiQuiet?.('mine:mineLocalWrite', _);}
 }
 /* Loaded once per sitting; a page that needs it awaits it and repaints. */
 function mineLoad(force){
@@ -48,7 +48,7 @@ function mineLoad(force){
         _mine.pref = j.pref || null;
       }
       _mine.loaded = true;
-    }catch(_){ _mine.loaded = false; }
+    }catch(_){ globalThis.hatiQuiet?.('mine:mineLoad', _); _mine.loaded = false; }
     _mine.loading = null;
     return _mine;
   })();
@@ -108,13 +108,13 @@ function mineNotesDue(){
 /* What changed is repainted where it shows: the page on screen and the
    rail's count. */
 function mineChanged(){
-  try{ if (typeof paintMyNotesCount === 'function') paintMyNotesCount(); }catch(_){}
+  try{ if (typeof paintMyNotesCount === 'function') paintMyNotesCount(); }catch(_){ globalThis.hatiQuiet?.('mine:mineChanged (1)', _);}
   try{
     const v = typeof state === 'object' && state ? state.view : '';
     /* the calendar is Home's tab since 11 Oct 2026: calOnScreen answers both homes */
     if ((typeof calOnScreen === 'function' ? calOnScreen() : v === 'calendar') && typeof renderCalendar === 'function') renderCalendar();
     if (v === 'mynotes' && typeof renderMyNotes === 'function') renderMyNotes();
-  }catch(_){}
+  }catch(_){ globalThis.hatiQuiet?.('mine:mineChanged (2)', _);}
 }
 
 Object.assign(window, { mineLoad, mineList, mineLoaded, minePref, mineGet, mineSave, mineDelete, mineNotesDue,
