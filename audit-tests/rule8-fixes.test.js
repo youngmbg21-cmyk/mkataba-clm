@@ -461,6 +461,42 @@ describe('D3–D7 — the erase takes only the stored person, whole, previewed, 
     });
     assert.ok(JSON.stringify(X.rec('MK-UU1')).includes('Uma Undone'), 'her history stays as it was');
   });
+  /* SECOND FRESH REVIEW (8 Dec 2026): an admin whose own details wait to be erased could withdraw that erase, or ask for
+     its preview and so overwrite the second admin's (their confirm then refused); any other admin, the orderer too,
+     could overwrite it the same way. The person erased now cannot touch it (nor is it listed or counted for them); the
+     orderer asks no preview of their own order; and a second admin's preview stands its 30 minutes. */
+  test('D7 (second fresh review): the person being erased cannot withdraw or spoil it; a second admin\'s preview is not overwritten', async () => {
+    const { W, h, db, member } = X;
+    const sam = await member('Sam Subject', 'sam@example.co.ke', 'admin');
+    await H.plantRecord(h, { ...H.fixtureContract('MK-SS1', 'Sam Draft', 'Co SS1', H.FOLDER_A, 1, 'Under Review') });
+    const full = await sam.json('/api/contracts/MK-SS1'); const v = full._v; delete full._v;
+    assert.equal((await sam.raw('/api/contracts/MK-SS1', { method: 'PUT', body: { contract: { ...full, lastAction: 'Sam edited' }, baseVersion: v } })).status, 200);
+    const sid = db(d => d.prepare("SELECT id FROM users WHERE email='sam@example.co.ke'").get().id);
+    const p = await preview(W.admin, { userId: sid });
+    assert.equal(p.status, 200, p.text);
+    const r = await run(W.admin, p.json);
+    assert.equal(r.status, 202, r.text);
+    const id = r.json.eraseId;
+    const base = `/api/people/erase/requests/${id}`;
+    /* the subject: not listed, not counted, cannot preview, withdraw or confirm */
+    assert.ok(!(await sam.json('/api/people/erase/requests')).requests.some(x => x.id === id), 'not listed for the person erased');
+    assert.equal((await sam.raw(base + '/withdraw', { method: 'POST', body: {} })).status, 403);
+    assert.equal((await sam.raw(base + '/preview', { method: 'POST', body: {} })).status, 403);
+    assert.equal((await sam.raw(base + '/confirm', { method: 'POST', body: { confirm: p.json.confirm } })).status, 403);
+    /* the orderer asks no preview of their own order (they cannot confirm it) */
+    assert.equal((await W.admin.raw(base + '/preview', { method: 'POST', body: {} })).status, 403);
+    /* the second admin's preview stands: a third admin's preview inside its 30 minutes is refused, not written over it */
+    const v2 = await member('Vic Second', 'vic@example.co.ke', 'admin');
+    const v3 = await member('Wen Third', 'wen@example.co.ke', 'admin');
+    const p2 = await v2.json(base + '/preview', { method: 'POST', body: {} });
+    const p3 = await v3.raw(base + '/preview', { method: 'POST', body: {} });
+    assert.equal(p3.status, 409, p3.text);
+    assert.match(p3.json.error, /Vic Second/);
+    /* the same admin may look again */
+    assert.equal((await v2.raw(base + '/preview', { method: 'POST', body: {} })).status, 200);
+    const done = await v2.raw(base + '/confirm', { method: 'POST', body: { confirm: p2.confirm } });
+    assert.equal(done.status, 200, done.text);
+  });
 });
 
 /* D9 — THE HISTORY CHAIN: any change to the history made around HaTi is DETECTED and SHOWN to an admin; it cannot be

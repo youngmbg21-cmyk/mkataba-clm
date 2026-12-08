@@ -26331,6 +26331,13 @@ function eraseExpireSweep() {
 setInterval(eraseExpireSweep, 10 * 60 * 1000).unref();
 app.use('/api/people/erase', (req, res, next) => { eraseExpireSweep(); next(); });
 const eraseReqGet = id => db.prepare('SELECT * FROM erase_requests WHERE id=?').get(String(id || ''));
+/* IS THIS ADMIN THE PERSON THE ERASE NAMES? (second fresh review, 8 Dec 2026): they may not confirm, withdraw or preview it
+   (a preview of theirs would write over the second admin's), and it is neither listed nor counted for them */
+function eraseIsSubject(rq, u) {
+  let tq = {}; try { tq = JSON.parse((rq && rq.target) || '{}') || {}; } catch (_) { hatiQuiet('server:eraseIsSubject', _); }
+  return !!u && ((tq.userId && tq.userId === String(u.id)) || (tq.email && tq.email === eraseFold(u.email)));
+}
+const ERASE_SUBJECT_SAY = 'You cannot confirm, look at or withdraw the erase of your own details: another admin decides it.';
 /* ORDER IT: the person, the reason — the answer is the preview; nothing is written but the request itself */
 app.post('/api/people/erase/preview', auth, admin, (req, res) => {
   const b = req.body || {};
@@ -26463,19 +26470,26 @@ const integrityBook = me => ({ history: historyIntegrity ? { ok: historyIntegrit
   keyed: historyIntegrity.keyed, lines: historyIntegrity.lines } : null, keySay: INTEGRITY_KEY_SAY || null,
   anchor: anchorUrl() ? { on: true, last: (db.prepare("SELECT at, kind FROM integrity_events WHERE kind IN ('anchored','anchor-failed') ORDER BY id DESC LIMIT 1").get() || null) }
     : { on: false, say: ANCHOR_BLOCKED_SAY },
-  eraseWaiting: (db.prepare("SELECT COUNT(*) n FROM erase_requests WHERE status='waiting' AND by_id<>?").get(String(me.id)) || {}).n || 0 });
+  eraseWaiting: db.prepare("SELECT by_id, target FROM erase_requests WHERE status='waiting' AND by_id<>?").all(String(me.id)).filter(r => !eraseIsSubject(r, me)).length });
 /* the former members an admin may choose from (names and ids HaTi's own records hold; never typed) */
 app.get('/api/people/erase/former', auth, admin, (req, res) => {
   res.json({ former: eraseFormerList().map(f => ({ id: f.id, name: f.names[0] || f.emails[0] || f.id })) });
 });
 /* THE SECOND ADMIN (D7): sees the waiting erase's preview again, made now, and confirms that exact one */
 app.get('/api/people/erase/requests', auth, admin, (req, res) => {
-  const rows = db.prepare("SELECT id, at, by_id, by_name, reason FROM erase_requests WHERE status='waiting' ORDER BY at").all();
+  const rows = db.prepare("SELECT id, at, by_id, by_name, reason, target FROM erase_requests WHERE status='waiting' ORDER BY at").all().filter(r => !eraseIsSubject(r, req.user));
   res.json({ requests: rows.map(r => ({ id: r.id, at: r.at, by: r.by_name, mine: r.by_id === String(req.user.id), reason: ERASE_REASONS[r.reason] || r.reason })) });
 });
 app.post('/api/people/erase/requests/:id/preview', auth, admin, (req, res) => {
   const rq = eraseReqGet(req.params.id);
   if (!rq || rq.status !== 'waiting') return res.status(404).json({ error: 'No erase waiting by that id.' });
+  if (eraseIsSubject(rq, req.user)) return res.status(403).json({ secondAdmin: true, error: ERASE_SUBJECT_SAY });
+  if (rq.by_id === String(req.user.id)) return res.status(403).json({ secondAdmin: true, error: 'A different admin must look at and confirm an erase you ordered.' });
+  /* a second admin's preview stands its 30 minutes: another admin's is refused, never written over it (it would refuse theirs) */
+  if (rq.confirm_by && rq.confirm_by !== String(req.user.id) && rq.confirm_hash && Date.parse(rq.confirm_at) + ERASE_PREVIEW_MS >= Date.now()) {
+    const who = (db.prepare('SELECT name, email FROM users WHERE id=?').get(rq.confirm_by) || {});
+    return res.status(409).json({ busy: true, error: `${who.name || who.email || 'Another admin'} is looking at this erase now. Wait for them, or try again after 30 minutes.` });
+  }
   const tq = JSON.parse(rq.target || '{}');
   const t = eraseWhoOf(tq.userId ? { userId: tq.userId } : tq.formerId ? { formerId: tq.formerId } : { email: tq.email, kind: tq.bKind }, req.user);
   if (t.error) return res.status(t.status).json({ error: t.error });
@@ -26489,20 +26503,19 @@ app.post('/api/people/erase/requests/:id/confirm', auth, admin, (req, res) => {
   const rq = eraseReqGet(req.params.id);
   if (!rq || rq.status !== 'waiting') return res.status(404).json({ error: 'No erase waiting by that id.' });
   if (rq.by_id === String(req.user.id)) return res.status(403).json({ secondAdmin: true, error: 'A different admin must confirm an erase you ordered.' });
-  const tq = JSON.parse(rq.target || '{}');
-  if (tq.userId && tq.userId === String(req.user.id)) return res.status(403).json({ secondAdmin: true, error: 'You cannot confirm the erase of your own details.' });
-  if (tq.email && tq.email === eraseFold(req.user.email)) return res.status(403).json({ secondAdmin: true, error: 'You cannot confirm the erase of your own details.' });
+  if (eraseIsSubject(rq, req.user)) return res.status(403).json({ secondAdmin: true, error: ERASE_SUBJECT_SAY });
   const seen = rq.confirm_by === String(req.user.id) && rq.confirm_hash && Date.parse(rq.confirm_at) + ERASE_PREVIEW_MS >= Date.now();
   if (!seen) return res.status(409).json({ previewChanged: true, error: 'Look at the preview of this erase first (within 30 minutes), then confirm it.' });
   if (typeof (req.body || {}).confirm !== 'string' || req.body.confirm !== rq.confirm_hash) return res.status(409).json({ previewChanged: true, error: 'Confirm the preview of this erase you were shown.' });
   const r = eraseRun(rq, { id: rq.by_id, name: rq.by_name, email: '' }, req.user, rq.confirm_hash);
   res.status(r.status).json(r.body);
 });
-/* WITHDRAW (fresh review of D7): a waiting erase is taken back by any admin — the one who ordered it, or the second
+/* WITHDRAW (fresh review of D7): a waiting erase is taken back by any admin but the person it names — the one who ordered it, or the second
    admin who will not confirm it. It forgets whom it named; the trail says who withdrew it. Nothing is erased. */
 app.post('/api/people/erase/requests/:id/withdraw', auth, admin, (req, res) => {
   const rq = eraseReqGet(req.params.id);
   if (!rq || rq.status !== 'waiting') return res.status(404).json({ error: 'No erase waiting by that id.' });
+  if (eraseIsSubject(rq, req.user)) return res.status(403).json({ secondAdmin: true, error: ERASE_SUBJECT_SAY });
   db.prepare("UPDATE erase_requests SET status='withdrawn', target=NULL, confirm_hash=NULL, decided_at=?, decided_by=? WHERE id=?").run(now(), String(req.user.id), rq.id);
   acctRecord(req.user, { id: '', name: '' }, 'erase-withdrawn', `Erase request ${rq.id} (ordered by ${rq.by_name || 'an admin'}) withdrawn; nothing was erased.`);
   res.json({ ok: true, withdrawn: rq.id });
