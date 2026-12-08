@@ -2515,7 +2515,7 @@ function calPlanHtml(){
     <div class="jl-foot cal-plan-foot">
       ${talk&&typeof window.jamboDoorHtml==='function'?jamboDoorHtml({ on:true, attr:'data-cal-talk-back', back:'cal', to:land, bin:typeof window.jamboBinHtml==='function'?jamboBinHtml(calConvo().length>0):'' })
         :((calConvo().length||_calPlan.seq||_calPlan.ask)&&typeof window.jamboFwdHtml==='function'?jamboFwdHtml({ on:true, host:'cal' }):'')}
-      ${_calJbCard({ cls: 'cal-plan-box', field: `<textarea id="cal-plan-in" rows="1" maxlength="600" enterkeyhint="send" data-ca-slash autocomplete="off" placeholder="${_esc(i18t('jl_ph_week'))}" aria-label="${_esc(i18t('jl_ph_week'))}" title="${_esc(cost)}"${off}></textarea>`, send: _calJbSend(`id="cal-plan-go"${off}`, i18t('int_ask'), { cls: 'jl-send', title: cost }) })}
+      ${_calJbCard({ cls: 'cal-plan-box', field: `<textarea id="cal-plan-in" rows="1" maxlength="600" enterkeyhint="send" data-ca-slash autocomplete="off" placeholder="${_esc(i18t('cal_jb_ph'))}" aria-label="${_esc(i18t('cal_jb_ph'))}" title="${_esc(cost)}"${off}></textarea>`, send: _calJbSend(`id="cal-plan-go"${off}`, i18t('int_ask'), { cls: 'jl-send', title: cost }) })}
     </div>
   </aside>`;
 }
@@ -2825,6 +2825,17 @@ function calLsWhosePass(r, w, me){
   if(w==='theirs') return r.e.type==='obligation'&&!!r.e.theirs;
   return true;
 }
+/* THE TOP BOX FILTERS (owner, 8 Dec 2026, as the other list pages' since 22 Nov): every word typed must appear in the
+   row's own words (what, the paper's words, §, agreement, party); nothing is asked of Jambo, nothing stored */
+let _calLsText='';
+function calLsTextNow(){ return String(_calLsText||'').trim(); }
+function calLsWords(){ return calLsTextNow().toLowerCase().split(/\s+/).filter(Boolean); }
+function calLsTextPass(hay){
+  const w=calLsWords(); if(!w.length) return true;
+  const h=hay.filter(Boolean).join(' ').toLowerCase();
+  return w.every(x=>h.includes(x));
+}
+function calLsRowPass(r){ return calLsTextPass([r.title, r.q, r.sec, r.cname, r.party, r.e&&r.e.cref, i18t(CAL_LS_KIND_WORD[r.kind]||'cal_kind_round')]); }
 /* the dates each tab may draw, before its chips */
 function calLsWeek(){ return calWeekBounds(new Date(calToday()+'T12:00:00')); }
 function calLsMonthRange(){
@@ -2850,7 +2861,7 @@ function calLsBase(view){
 function calLsRead(view){
   const F=calLsF(), base=calLsBase(view);
   const me=window.currentUser?currentUser():null;
-  const narrowed=base.filter(r=>(F.kind==='all'||r.kind===F.kind)&&(F.cid==='all'||r.cid===F.cid)&&calLsWhosePass(r,F.whose,me));
+  const narrowed=base.filter(r=>(F.kind==='all'||r.kind===F.kind)&&(F.cid==='all'||r.cid===F.cid)&&calLsWhosePass(r,F.whose,me)&&calLsRowPass(r));
   const late=narrowed.filter(r=>r.kind==='late');
   const show=(F.show==='late'&&late.length)?'late':'all';
   return { base, narrowed, late, show, rows:show==='late'?late:narrowed };
@@ -2935,7 +2946,7 @@ function calLsTableHtml(rows, chosen){
 function calLsAgendaHtml(R){
   const E=_esc, rows=R.rows.slice(0,CAL_AGENDA_VIEW_ROWS);
   const chosen=calLsPicked('agenda', rows.map(r=>r.key));
-  if(!rows.length) return `<section class="cls-list" id="cal-ag"><p class="cls-none">${E(i18t('calls_none_ag',{ n:CAL_AGENDA_VIEW_DAYS }))}</p></section>`;
+  if(!rows.length) return `<section class="cls-list" id="cal-ag"><p class="cls-none">${E(calLsTextNow()?i18t('calls_none_q',{ q:calLsTextNow() }):i18t('calls_none_ag',{ n:CAL_AGENDA_VIEW_DAYS }))}</p></section>`;
   /* A CAP IS A FACT */
   const cap=R.rows.length>rows.length?`<p class="cls-foot">${E(i18t('cal_showing_of',{ shown:rows.length, total:R.rows.length }))}</p>`:'';
   return `<section class="cls-list" id="cal-ag">${calLsTableHtml(rows, chosen)}${cap}</section>`;
@@ -2948,12 +2959,12 @@ function calLsWeekHtml(R){
   const F=calLsF(), me=window.currentUser?currentUser():null, today=calToday();
   const ctx={ today, byId:new Map((state.contracts||[]).map(c=>[c.id,c])) };
   const then=(calEventsOnce()||[]).filter(e=>e&&!e.own&&!e.done&&e.date>=a&&e.date<=z).concat(calOwnEvents(a,z,{ all:true })).map(e=>calLsRow(e,ctx))
-    .filter(r=>(F.kind==='all'||r.kind===F.kind)&&(F.cid==='all'||r.cid===F.cid)&&calLsWhosePass(r,F.whose,me)&&(R.show!=='late'))
+    .filter(r=>(F.kind==='all'||r.kind===F.kind)&&(F.cid==='all'||r.cid===F.cid)&&calLsWhosePass(r,F.whose,me)&&calLsRowPass(r)&&(R.show!=='late'))
     .sort((x,y)=>x.date.localeCompare(y.date));
   const range=`${calDateWords(a,{ day:'numeric', month:'short' })} – ${calDateWords(z,{ day:'numeric', month:'short' })}`;
   const thenHtml=`<div class="cls-then"><p class="cls-then-h">${E(i18t('calls_then',{ range }))} · ${E(i18tn('calls_n_dates',then.length,{ n:then.length }))}</p>`
     +(then.length?`<p class="cls-then-s">${E(calLsDayW(then[0].date)+' · '+then[0].title)}${then.length>1?E(i18tn('calls_then_more',then.length-1,{ n:then.length-1 })):''} <a class="cls-link" data-cal-view="agenda" role="button" tabindex="0">${E(i18t('calls_show_them'))}</a></p>`:'')+`</div>`;
-  const table=rows.length?calLsTableHtml(rows, chosen):`<p class="cls-none">${E(i18t('calls_none_wk'))}</p>`;
+  const table=rows.length?calLsTableHtml(rows, chosen):`<p class="cls-none">${E(calLsTextNow()?i18t('calls_none_q',{ q:calLsTextNow() }):i18t('calls_none_wk'))}</p>`;
   return `<section class="cls-list" id="cal-ag"><div id="cal-week">${table}</div>${thenHtml}</section>`;
 }
 /* THE MONTH IN ONE SOFT FRAME: seven columns, the weekend narrower and lightly shaded, another month's days light;
@@ -2993,7 +3004,7 @@ function calLsHzRead(){
   const auto=c=>(typeof window.contractRenewsItself==='function')?!!contractRenewsItself(c):((c.metadata&&c.metadata.renewalType)==='auto-renew');
   const stream=c=>(window.FOLDERS&&c&&FOLDERS[c.folder]&&FOLDERS[c.folder].name)||'';
   const base=calHorizonRows().map(r=>Object.assign(r,{ st:calLsHzStatus(r,today), auto:auto(r.c), stream:stream(r.c) }));
-  const narrowed=base.filter(r=>F.stream==='all'||r.stream===F.stream);
+  const narrowed=base.filter(r=>(F.stream==='all'||r.stream===F.stream)&&(!calLsWords().length||calLsTextPass([r.c.name, r.c.counterparty, window.contractRef?contractRef(r.c):r.c.id, r.stream, r.st&&r.st.text, (calLsTermQuote(r.c)||{}).w])));
   const passed=narrowed.filter(r=>r.st.k==='passed'), autos=narrowed.filter(r=>r.auto);
   const show=(F.hz==='passed'&&passed.length)?'passed':(F.hz==='auto'&&autos.length)?'auto':'all';
   let rows=show==='passed'?passed:show==='auto'?autos:narrowed;
@@ -3030,7 +3041,7 @@ function calLsHzHtml(H){
       +`<td class="cls-dec"><span class="cls-b is-${st.tone}">${E(st.text)}</span>${may?`<button type="button" class="cls-link" data-cal-ct="${E(c.id)}" data-cal-act="decide">${E(i18t('cal_ag_decide'))}</button>`:''}</td>`
       +`<td class="cls-end">${E(day(r.exp))}${r.notice?`<span class="cls-ts">${E(i18t('calls_notice_on',{ d:day(r.notice) }))}</span>`:''}</td></tr>`; }).join('');
   void today;
-  if(!H.rows.length) return `<section class="cls-list is-hz"><p class="cls-none">${E(i18t('cal_hz_none'))}</p></section>`;
+  if(!H.rows.length) return `<section class="cls-list is-hz"><p class="cls-none">${E(calLsTextNow()?i18t('calls_none_q',{ q:calLsTextNow() }):i18t('cal_hz_none'))}</p></section>`;
   return `<section class="cls-list is-hz"><table class="cls-t is-hz"><colgroup><col><col class="c-left"><col class="c-dec"><col class="c-end"></colgroup>`
     +`<thead><tr><th>${E(i18t('calls_col_ag'))}</th><th>${E(i18t('calls_col_left'))}</th><th>${E(i18t('cal_hz_decision'))}</th><th class="r">${E(i18t('calls_col_ends'))}</th></tr></thead><tbody>${body}</tbody></table></section>`;
 }
@@ -3040,12 +3051,29 @@ function calLsPageHtml(view, moreHtml){
   const seg=`<nav class="cls-seg cal-nl-tabs" role="group" aria-label="${E(i18t('cal_v_group'))}">${CAL_VIEWS.map(k=>`<a class="${view===k?'on':''}" data-cal-view="${k}" role="button" tabindex="0" aria-pressed="${view===k?'true':'false'}">${E(i18t('cal_v_'+k))}</a>`).join('')}</nav>`;
   const head=`<div class="cls-head"><h2 class="ctf-h cls-ttl">${E(i18t('nav_calendar'))}</h2><span class="cls-sp"></span>${seg}`
     +`<button type="button" class="cls-new" id="cal-new">${typeof icon==='function'?icon('plus','w-3.5 h-3.5'):'+'}${E(i18t('cal_new_event_drawn'))}</button>${moreHtml}</div>`;
-  const ph=i18t(view==='horizon'?'calls_ask_hz':'calls_ask');
-  const ask=`<label class="cls-ask"><span class="cls-spark" aria-hidden="true">${typeof icon==='function'?icon('sparkle','w-3.5 h-3.5'):'✦'}</span><input id="cal-ls-ask" type="text" maxlength="600" autocomplete="off" enterkeyhint="send" data-ca-slash placeholder="${E(ph)}" aria-label="${E(ph)}"></label>`;
-  let chips, main;
-  if(view==='horizon'){ const H=calLsHzRead(); chips=calLsHzChipsHtml(H); main=calLsHzHtml(H); }
-  else { const R=calLsRead(view); chips=calLsChipsHtml(view,R); main=view==='month'?calLsMonthHtml(R):view==='week'?calLsWeekHtml(R):calLsAgendaHtml(R); }
-  return `${head}${ask}${chips}<div class="cls-body scroll-thin" id="cal-ls-body">${main}</div>`;
+  /* THE TOP BOX FILTERS, JAMBO'S BOX ASKS (owner, 8 Dec 2026): the magnifying glass and "Filter this list"; every word
+     narrows the tab's rows as it is typed; Enter hands nothing to Jambo (his box is at the panel's foot) */
+  const ph=i18t('lh_filter_ph');
+  const ask=`<label class="cls-ask is-filter"><span class="cls-spark" aria-hidden="true">${typeof icon==='function'?icon('search','w-3.5 h-3.5'):''}</span><input id="cal-ls-ask" type="search" maxlength="200" autocomplete="off" placeholder="${E(ph)}" aria-label="${E(ph)}" value="${E(_calLsText)}"></label>`;
+  const P=calLsParts(view);
+  return `${head}${ask}${P.chips}<div class="cls-body scroll-thin" id="cal-ls-body">${P.main}</div>`;
+}
+function calLsParts(view){
+  if(view==='horizon'){ const H=calLsHzRead(); return { chips:calLsHzChipsHtml(H), main:calLsHzHtml(H) }; }
+  const R=calLsRead(view); return { chips:calLsChipsHtml(view,R), main:view==='month'?calLsMonthHtml(R):view==='week'?calLsWeekHtml(R):calLsAgendaHtml(R) };
+}
+/* A LETTER TYPED REDRAWS THE CHIPS AND THE ROWS ONLY: the box is never redrawn under the caret; the month's ‹ Today ›
+   (wired per paint) is carried over whole; the panel says the tab's chosen row again (it may have gone) */
+function calLsFilterSet(v){ _calLsText=String(v||''); calLsFilterPaint(); }
+function calLsFilterPaint(){
+  if(typeof document==='undefined') return;
+  const page=document.querySelector('.cal-page.is-ls'); if(!page) return;
+  const P=calLsParts(calView());
+  const body=page.querySelector('#cal-ls-body'); if(body) body.innerHTML=P.main;
+  const old=page.querySelector('.cls-chips');
+  if(old&&typeof document.createElement==='function'){ const t=document.createElement('div'); t.innerHTML=P.chips; const nw=t.firstElementChild;
+    if(nw){ const oNav=old.querySelector('.cls-nav'), nNav=nw.querySelector('.cls-nav'); if(oNav&&nNav) nNav.replaceWith(oNav); old.replaceWith(nw); } }
+  calLsSidePaint();
 }
 /* ---- THE SIDE PANEL FOLLOWS THE TAB: plain sections, hairlines between, NO cards, NO money; Jambo's box stays at the
    panel's foot (calPlanHtml draws it) ---- */
@@ -3190,9 +3218,14 @@ if(typeof document!=='undefined'&&!document._calLsWired){ document._calLsWired=t
   });
   document.addEventListener('keydown',e=>{
     const t=e.target; if(!t||!t.closest) return;
-    if(t.id==='cal-ls-ask'&&e.key==='Enter'){ e.preventDefault(); const v=String(t.value||''); if(!v.trim()) return; t.value='';
-      if(typeof window.boxDraftClear==='function') boxDraftClear('calendar-ask'); calBoxAsk(v,{ typed:true }); return; }
+    /* the filter box: Enter only keeps the words (it asks nothing); Esc empties it */
+    if(t.id==='cal-ls-ask'&&e.key==='Enter'){ e.preventDefault(); return; }
+    if(t.id==='cal-ls-ask'&&e.key==='Escape'&&t.value){ e.preventDefault(); t.value=''; calLsFilterSet(''); return; }
     if((e.key==='Enter'||e.key===' ')&&t.matches&&t.matches('.cal-page.is-ls [data-cal-pick]')){ e.preventDefault(); calLsPick(t.getAttribute('data-cal-pick')); }
+  });
+  document.addEventListener('input',e=>{
+    const t=e.target; if(!t||t.id!=='cal-ls-ask') return;
+    calLsFilterSet(t.value);
   });
   document.addEventListener('change',e=>{
     const s=e.target&&e.target.closest?e.target.closest('[data-cal-ls-sort]'):null; if(!s) return;
@@ -3219,6 +3252,7 @@ function calLsCss(){ return `
   html.lg-new .cal-page.is-ls .cal-acts{flex:none;position:relative}
   html.lg-new .cal-page.is-ls .cls-ask{flex:none;display:flex;align-items:center;gap:8px;margin-top:14px;padding:8px 0;border-bottom:1px solid var(--color-neutral-300);color:var(--color-neutral-400);cursor:text}
   html.lg-new .cal-page.is-ls .cls-spark{display:inline-flex;color:var(--accent-ink);flex:none}
+  html.lg-new .cal-page.is-ls .cls-ask.is-filter .cls-spark{color:var(--color-neutral-400)}
   html.lg-new .cal-page.is-ls .cls-ask input{flex:1;min-width:0;border:0;outline:0;box-shadow:none;background:none;padding:0;font:400 14px/1.4 var(--font-body);color:var(--color-text)}
   html.lg-new .cal-page.is-ls .cls-ask input::placeholder{color:var(--color-neutral-400)}
   html.lg-new .cal-page.is-ls .cls-chips{flex:none;display:flex;align-items:center;gap:8px;margin-top:16px;min-width:0;flex-wrap:wrap}
@@ -3348,7 +3382,7 @@ function calLsCss(){ return `
   html.lg-new .cls-side .cls-tl li.is-end{color:var(--color-quiet)}
 `; }
 
-Object.assign(window,{calOverviewFive,CAL_LS_TONE,CAL_LS_DEF,calLsF,calLsOn,calLsKindOf,calLsBase,calLsRead,calLsChoices,calLsChipsHtml,calLsAct,calLsTableHtml,calLsAgendaHtml,calLsWeekHtml,calLsMonthHtml,calLsHzRead,calLsHzStatus,calLsHzHtml,calLsHzChipsHtml,calLsPageHtml,calLsSideHtml,calLsSidePaint,calLsPick,calLsRepaint,calLsTermQuote,calLsCss,calLevelLight,calEventsOnce,calStyleEnsure,calDateWords,calMineBrought,CAL_TALK_KEY,calTalkBack,calTalkOpen,calBoxAsk,calConvo,calConvoHtml,calTurnsAfter,calPlanRepaint,calendarDoorCount,calOnScreen,calWireOwn,calState,calPlace,calPlacePut,calMonth,calView,calScope,CAL_VIEWS,CAL_EVENT,CAL_PRIORITY,
+Object.assign(window,{calOverviewFive,CAL_LS_TONE,CAL_LS_DEF,calLsF,calLsOn,calLsKindOf,calLsBase,calLsRead,calLsChoices,calLsChipsHtml,calLsAct,calLsTableHtml,calLsAgendaHtml,calLsWeekHtml,calLsMonthHtml,calLsHzRead,calLsHzStatus,calLsTextPass,calLsRowPass,calLsParts,calLsFilterSet,calLsFilterPaint,calLsHzHtml,calLsHzChipsHtml,calLsPageHtml,calLsSideHtml,calLsSidePaint,calLsPick,calLsRepaint,calLsTermQuote,calLsCss,calLevelLight,calEventsOnce,calStyleEnsure,calDateWords,calMineBrought,CAL_TALK_KEY,calTalkBack,calTalkOpen,calBoxAsk,calConvo,calConvoHtml,calTurnsAfter,calPlanRepaint,calendarDoorCount,calOnScreen,calWireOwn,calState,calPlace,calPlacePut,calMonth,calView,calScope,CAL_VIEWS,CAL_EVENT,CAL_PRIORITY,
   calendarEvents,calEventMine,calPeriod,calInPeriod,calLegendHtml,calFitDays,CAL_DAY_MIN,CAL_DAY_MAX,calVisible,calDecisionsThisWeek,calWeekBounds,
   calToday,calChipText,calIcsFor,calUpcoming,calSummaryLines,calSummaryIds,calMonthGridHtml,calPanelHtml,
   CAL_AGENDA_DAYS,CAL_AGENDA_WINDOWS,CAL_AGENDA_ROWS,calAgendaDays,calSetAgendaDays,CAL_AGENDA_VIEW_DAYS,CAL_AGENDA_VIEW_ROWS,calAgendaViewHtml,

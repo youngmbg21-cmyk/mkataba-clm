@@ -265,7 +265,7 @@ Paper's own numbers and titles: mark = cite (`docThreadRowHtml`; `_xrLead`, `XR_
 Built on every page by its own `…Five` (`pd2CardFiveHtml`, `rlFiveHead`, `hbRdnPanelFive`, `iknPanelFive`, `obPanelFive`, `obDecisionFive`, `fmPanelFive`, `naTheirsFive`); chosen rows `apnLeadFiveHtml`, `mnnPanelFiveHtml`, `migNlPanelFiveHtml`, `ngnPanelFiveHtml`. REDLINES head Changes · Notes · Ladder (`.rl-seg`); cards first.
 ## THE LIST HEAD (js/views/listhead.js)
 - ONE head, ten lists (`lhRegister`, `lhHtml`, `lhHeadSync`), Columns `LC_*`; 0 tab hidden unless lit; Filter only values with rows.
-- THE TOP BOX FILTERS, JAMBO'S BOX ASKS: list pages' top box `is-filter`, `lh_filter_ph`, every word narrows, Enter hands nothing to Jambo; the page's example question in Jambo's box (`jlPagePh`/`JL_PAGE_ASKS`). Discover and Import's first screen still ask.
+- THE TOP BOX FILTERS, JAMBO'S BOX ASKS: list pages' top box `is-filter`, `lh_filter_ph`, every word narrows, Enter hands nothing to Jambo; the page's example question in Jambo's box (`jlPagePh`/`JL_PAGE_ASKS`; Calendar `calLsFilterSet`, `cal_jb_ph`). Discover and Import's first screen still ask.
 - AN APPLIED FILTER IS IN COLOUR: every filter-in-force chip reads `--filter-on-bg`/`-edge`/`-ink`; a chosen TAB that narrows carries `.is-narrow` (All stays plain); Import's setting chips stay white.
 - LIST LANGUAGE (js/listlang.js): `listMarkHtml`, `listWordHtml`, `listChipHtml`; `stdRowWordsHtml`.
 - COLUMN RULE `listCols(seat, cols, repaint)`: step aside by `rank`; name `SPREAD_NAME_MIN`…`LIST_NAME_MAX`; drag (`LIST_COLW_KEY`); Contracts own (`regHomeWide`).

@@ -160,7 +160,8 @@ describe('f792 (4) both pages say it alike', () => {
     assert.doesNotMatch(p, /data-cal-talk /, 'no Jambo tab to press');
     assert.match(p, /jamboTalkLabelHtml\('jl-tab'\)/, 'his name heads the conversation');
     assert.match(p, /jamboDoorHtml\(\{ on:true, attr:'data-cal-talk-back', back:'cal', to:land/, 'the talk carries its way back, above the box');
-    assert.match(p, /placeholder="\$\{_esc\(i18t\('jl_ph_week'\)\)\}"/);
+    /* RE-POINTED 8 Dec 2026 (owner: the Calendar's top box filters, not Jambo): the page's example question moved here */
+    assert.match(p, /placeholder="\$\{_esc\(i18t\('cal_jb_ph'\)\)\}"/);
     /* RE-POINTED 20 Oct 2026 (Chambers: no hint line under any Jambo box) */
     assert.doesNotMatch(p, /jamboHintHtml|jb-hint/, 'no hint line under the box');
     assert.ok(!/cal_plan_q_hour/.test(p), 'two asks, as drawn');

@@ -85,13 +85,16 @@ test('f1197 (1) the head: one switch, + New event, one ask box; no figure cards 
     assert.match(seg[1], new RegExp(`class="on" data-cal-view="${v}"`), v + ': its own tab lit');
     assert.match(h, /<h2 class="ctf-h cls-ttl">nav_calendar<\/h2>/, v + ': the serif title');
     assert.match(h, /id="cal-new"[^>]*>[\s\S]*?cal_new_event_drawn<\/button>/, v + ': + New event');
-    assert.equal((h.match(/id="cal-ls-ask"/g) || []).length, 1, v + ': ONE ask box');
-    assert.match(h, new RegExp(`placeholder="${v === 'horizon' ? 'calls_ask_hz' : 'calls_ask'}"`), v + ': its own question');
+    /* RE-POINTED 8 Dec 2026 (owner: "This feature should act as filter not jambo"): ONE filter box, the glass, no spark */
+    assert.equal((h.match(/id="cal-ls-ask"/g) || []).length, 1, v + ': ONE filter box');
+    assert.match(h, /<label class="cls-ask is-filter">/, v + ': a filter');
+    assert.match(h, /placeholder="lh_filter_ph"/, v + ': "Filter this list"');
+    assert.doesNotMatch(h, /calls_ask|data-ca-slash/, v + ': no question asked of Jambo in the top box');
     assert.ok(!/cal-ladder|cal-lad |obs-tile|cls-tile|jov5-glance/.test(h), v + ': no figure cards');
   }
-  /* the ask box is the calendar's own reader, never a second door */
-  assert.match(CAL, /t\.id==='cal-ls-ask'&&e\.key==='Enter'[\s\S]{0,300}?calBoxAsk\(v,\{ typed:true \}\)/);
-  assert.match(read('js/components.js'), /'cal-ls-ask': 'calendar-ask'/, 'its half-typed words are kept like every ask box');
+  /* Enter hands nothing to Jambo; the words are the filter's, not a half-typed question */
+  assert.doesNotMatch(CAL, /t\.id==='cal-ls-ask'&&e\.key==='Enter'[\s\S]{0,300}?calBoxAsk/);
+  assert.doesNotMatch(read('js/components.js'), /'cal-ls-ask'/, 'a filter is no half-typed question');
 });
 
 test('f1197 (2) Agenda and Week: one calm table, the paper\'s words and § under each title, a soft badge, the act', () => {
@@ -226,4 +229,35 @@ test('f1197 (7) both books carry every new word; the new look draws the page, th
   const HB = read('js/handbook.js'), ch = HB.slice(HB.indexOf("{ k: '5.2'"), HB.indexOf("{ k: '5.3'"));
   assert.match(ch, /\{ui:calls_chip_kind\}/);
   assert.match(ch, /sel: '#cal-ag \.cls-r'/);
+});
+
+test('f1197 (8) the top box FILTERS (owner, 8 Dec 2026: "This feature should act as filter not jambo"): every word narrows every tab, counts follow, nothing asked', () => {
+  const W = world();
+  const rowsOf = h => [...h.matchAll(/data-cal-pick="([^"]+)"/g)].length;
+  /* Agenda: several dates before; "tonnage" leaves one, All counts it, the box keeps the words */
+  const n0 = rowsOf(page(W, 'agenda'));
+  assert.ok(n0 > 2, 'several dates before');
+  W.calLsFilterSet('tonnage');
+  const one = page(W, 'agenda');
+  assert.equal(rowsOf(one), 1, 'one date matches "tonnage"');
+  assert.match(one, /Deliver the tonnage report/);
+  assert.match(one, /calls_all <b>1<\/b>/, 'All counts the filtered list');
+  assert.match(one, /id="cal-ls-ask"[^>]*value="tonnage"/, 'the box keeps the words');
+  /* every word must appear: "tonnage pay" matches nothing, and says so */
+  W.calLsFilterSet('tonnage pay');
+  assert.match(page(W, 'agenda'), /calls_none_q\{&quot;q&quot;:&quot;tonnage pay&quot;\}/, 'no match is said');
+  /* the paper's words count: a word only in the quote */
+  W.calLsFilterSet('certificate');
+  assert.equal(rowsOf(page(W, 'agenda')), 1, 'the paper\'s words are searched');
+  /* Horizon: the agreement's words — "lease" leaves the Office Lease only */
+  W.calLsFilterSet('lease');
+  const hz = page(W, 'horizon');
+  assert.equal(rowsOf(hz), 1, 'Horizon narrows too');
+  assert.match(hz, /Office Lease/);
+  assert.doesNotMatch(hz, /Supply of Packaging/);
+  /* emptied, everything is back */
+  W.calLsFilterSet('');
+  assert.equal(rowsOf(page(W, 'agenda')), n0, 'emptied, every date is back');
+  /* Enter hands nothing to Jambo; the words are read on input */
+  assert.match(strip(CAL), /addEventListener\('input',e=>\{\s*const t=e\.target; if\(!t\|\|t\.id!=='cal-ls-ask'\) return;\s*calLsFilterSet\(t\.value\);/);
 });
