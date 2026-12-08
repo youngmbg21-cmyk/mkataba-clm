@@ -26408,7 +26408,9 @@ function historyCheckNow() {
    outside the database file, so a whole file replaced or a chain re-made can be compared against what was sent. Each
    send is written in the protections' log ('anchored' or 'anchor-failed'). Nothing is sent while the switch is off. */
 const ANCHOR_BLOCKED_SAY = 'Blocked – needs owner: which outside place?';
-const anchorUrl = () => { const u = String(process.env.HATI_ANCHOR_URL || '').trim(); return /^https?:\/\//i.test(u) ? u : ''; };
+/* https only — the anchor leaves the server — save a place on this same machine (http://localhost, a test's receiver) */
+const anchorUrl = () => { const u = String(process.env.HATI_ANCHOR_URL || '').trim();
+  return /^https:\/\/[^\s/]/i.test(u) || /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(u) ? u : ''; };
 async function anchorSend(why) {
   const url = anchorUrl();
   if (!url || !INTEGRITY_KEY) return null;

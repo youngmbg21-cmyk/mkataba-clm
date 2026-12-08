@@ -976,5 +976,11 @@ describe('D13 — a backup is checked before it is restored; the outside anchor 
       assert.equal(b3.integrity.anchor.on, true); assert.equal(b3.integrity.anchor.last.kind, 'anchored');
       assert.equal((await W3.unrestricted.json('/api/bootstrap')).integrity, undefined, 'an Editor is not shown it');
     } finally { await h3.stop(); srv.close(); }
+    /* fresh review: the anchor leaves the server, so only https — plain http only to this same machine */
+    const h4 = await H.startHati({ HATI_ANCHOR_URL: 'http://anchor.example.com/in' });
+    try {
+      const W4 = await H.seedWorkspace(h4, { approvalRules: [] });
+      assert.equal((await W4.admin.json('/api/bootstrap')).integrity.anchor.on, false, 'plain http to another machine is not taken');
+    } finally { await h4.stop(); }
   });
 });
