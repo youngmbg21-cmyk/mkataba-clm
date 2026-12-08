@@ -595,7 +595,10 @@ txn0(() => {
    an entry ('redaction'), made by HaTi with the key, so it is told apart from tampering. A line HaTi did not write
    itself (another connection, or while HaTi was stopped) is chained as 'foreign' and reported, never blessed.
    Without the key the chain is still made, with a plain fingerprint, and every check says it is UNKEYED: then anyone
-   with the file could re-make it. A plain entry after a keyed one is reported as tampering. */
+   with the file could re-make it. A plain entry after a keyed one is reported as tampering.
+   WHAT IT CANNOT SEE ON ITS OWN: the WHOLE file swapped for an older genuine copy (a rollback) — every entry in it is
+   HaTi's own, keyed. Only a copy of the chain's end kept OUTSIDE (the outside anchor, off until the owner names a
+   place) can show it. And a changed integrity key makes the entries made with the old one uncheckable (said as such). */
 const INTEGRITY_MIN_CHARS = 32;
 const INTEGRITY_KEY = (() => { const k = String(process.env.HATI_INTEGRITY_KEY || '').trim(); return k.length >= INTEGRITY_MIN_CHARS ? k : ''; })();
 const INTEGRITY_KEY_SAY = INTEGRITY_KEY ? '' : (String(process.env.HATI_INTEGRITY_KEY || '').trim()

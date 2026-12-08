@@ -975,6 +975,16 @@ describe('D13 — a backup is checked before it is restored; the outside anchor 
     } finally { await h2.stop(); }
   });
 
+  /* fresh review: the admin's own words say plainly what the check cannot see while the anchor is off */
+  test('the admin is told plainly, in both languages, that a rollback of the whole file needs the outside anchor', () => {
+    const I = fs.readFileSync(path.join(__dirname, '..', 'js', 'i18n.js'), 'utf8');
+    const said = [...I.matchAll(/^\s*st_hist_honest: '(.*)',$/gm)].map(m => m[1]);
+    assert.equal(said.length, 2, 'English and Swedish');
+    assert.match(said[0], /WHOLE file swapped for an older genuine copy/); assert.match(said[0], /outside anchor/); assert.match(said[0], /cannot stop it/);
+    assert.match(said[1], /HELA filen byts mot en äldre äkta kopia/); assert.match(said[1], /yttre ankaret/);
+    assert.doesNotMatch(said[0], /cannot be changed/i, 'never "cannot be changed"');
+  });
+
   test('THE OUTSIDE ANCHOR: off and said "Blocked – needs owner" until a place is named; switched on, a backup sends the chain\'s last entry, keyed, and it is written down', async () => {
     const boot = await W.admin.json('/api/bootstrap');
     assert.deepEqual(boot.integrity.anchor, { on: false, say: 'Blocked – needs owner: which outside place?' });
