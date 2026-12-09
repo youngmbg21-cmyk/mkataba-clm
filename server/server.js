@@ -1072,7 +1072,10 @@ function dateOnly(v) {
 }
 const rid = (n=24) => crypto.randomBytes(n).toString('hex');
 const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 64).toString('hex');
-const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+/* W7: both sides are fingerprinted first, so the compare takes the same time whatever the lengths — it returned early on a
+   length difference, which told a guesser how long the Pulse token (or any secret compared here) is */
+const safeEq = (a, b) => crypto.timingSafeEqual(crypto.createHash('sha256').update(String(a), 'utf8').digest(),
+  crypto.createHash('sha256').update(String(b), 'utf8').digest());
 
 /* A SECRET SETTING (aiKey, mailKey) IS STORED SEALED and handed to its reader opened; one that does not open reads
    as '' — no key — and is never used (E11, security round 2). */
@@ -1587,6 +1590,7 @@ function addColumnIfMissing(table, col, decl) {
   if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${decl}`);
 }
 addColumnIfMissing('users', 'lang', 'TEXT');   // per-person UI + email language (js/i18n.js)
+addColumnIfMissing('outbox', 'job_id', 'TEXT');   // W7: the job that tries a kept email again (added only; older rows have none)
 /* DISCOVER (docs/PLAN-jambo-discover.md, owner 25 Oct 2026): a kept question
    may carry THE COMPANY'S RULE (what breaks it, said in words; an answer is then
    judged in or outside it), and an admin may keep it as a COMPANY FACT (read for
@@ -5955,32 +5959,29 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
     ? opts.attachments.filter(a => a && a.filename && a.content)
         .map(a => ({ filename: String(a.filename).slice(0, 120), content: String(a.content) }))
     : [];
+  let retry = null;
   if (EMAIL_ON()) {
     const from = mailFrom();
-    try {
-      // Base URL overridable exactly as ANTHROPIC_BASE_URL is, so the refusal
-      // paths can be exercised against a stub instead of live-firing at Resend.
-      const r = await fetch((process.env.RESEND_BASE_URL || 'https://api.resend.com') + '/emails', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + mailKey(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to: [to], subject, text: body,
-          ...(opts.html ? { html: String(opts.html) } : {}),
-          ...(mailReplyAddr(opts.replyTo) ? { reply_to: [mailReplyAddr(opts.replyTo)] } : {}),
-          ...(attachments.length ? { attachments } : {}) }),
-        /* RULE 16: a mail service that takes the call and never answers held each send for the browser's own limit (about
-           five minutes); it is asked to answer inside MAIL_HTTP_TIMEOUT_MS, and a late answer is "could not reach", the same
-           outbox row as any refusal */
-        signal: AbortSignal.timeout(MAIL_HTTP_TIMEOUT_MS),
-      });
-      if (r.ok) { sent = 1; provider = 'resend'; }
-      else { provider = 'resend-http-' + r.status; detail = (await resendError(r)) || `Resend rejected this message (${r.status}).`; }
-    } catch (e) {
-      provider = 'resend-error';
-      detail = `Could not reach Resend. Reference ${srvFailLog('sending mail through Resend', e)}.`;
+    const msg = { from, to, subject, text: body, html: opts.html ? String(opts.html) : null,
+      replyTo: mailReplyAddr(opts.replyTo), attachments };
+    const r = await mailProviderSend(msg);
+    sent = r.sent; provider = r.provider; detail = r.detail;
+    /* W7 — A MOMENT'S OUTAGE DOES NOT LOSE AN EMAIL (owner, 9 Dec 2026): the mail service could not be reached, or said
+       "too busy" (429) or failed on its side (5xx). The email is SAVED, sealed, as a job and tried again by itself with
+       growing waits (MAIL_TRIES), then waits on the admin's failed list — never tried once and forgotten. A refusal no
+       retry can change (a 4xx: an unverified address, a bad key) is said at once, as before. */
+    if (!sent && r.transient) {
+      try {
+        const jid = 'jb_' + rid(8);
+        jobAdd('mail', { id: jid, payload: secretSealBytes(Buffer.from(JSON.stringify({ ...msg, outboxId: id }), 'utf8'), MAIL_JOB_CTX(jid)),
+          about: `An email to ${String(to || 'someone').slice(0, 120)}`, tries: MAIL_TRIES, lane: 'mail' });
+        /* the next try waits a moment (jobBackoff), so a service that is down for a second is not asked again at once */
+        db.prepare('UPDATE jobs SET next_at=? WHERE id=?').run(new Date(Date.now() + jobBackoff(1)).toISOString(), jid);
+        retry = jid;
+        detail += ' HaTi has kept it and will try again by itself.';
+        setImmediate(jobsPump);
+      } catch (e) { srvFailLog('keeping an email to try again', e); }
     }
-    // The sending identity is half of most refusals, and it is not otherwise
-    // visible anywhere in the product.
-    if (detail) detail += ` · sent from ${from}`;
   }
   /* THE ATTACHMENT NAMES ARE THE OUTBOX ROW'S NOTE, NOT AN ERROR (9 Oct 2026).
      They used to be folded into the returned `detail`, which every caller
@@ -5991,9 +5992,63 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
   const rowDetail = attachments.length
     ? [detail, 'attachments: ' + attachments.map(a => a.filename).join(', ')].filter(Boolean).join(' · ')
     : detail;
-  db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at) VALUES (?,?,?,?,?,?,?,?,?)')
-    .run(id, to || '', subject, sent ? srvLinksOutOf(body) : body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at);
-  return { id, sent, provider, detail, attached: attachments.map(a => a.filename) };
+  db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at,job_id) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run(id, to || '', subject, sent ? srvLinksOutOf(body) : body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at, retry);
+  return { id, sent, provider, detail, attached: attachments.map(a => a.filename), ...(retry ? { retrying: true, job: retry } : {}) };
+}
+/* ONE TRY AT THE MAIL SERVICE: { sent, provider, detail, transient } — `transient` when trying again later may work (it
+   could not be reached or did not answer in time, 429, 5xx). `detail` ends with the sending identity, half of most
+   refusals and not otherwise visible anywhere in the product. */
+async function mailProviderSend(m) {
+  let sent = 0, provider = 'outbox', detail = null, transient = false;
+  try {
+    // Base URL overridable exactly as ANTHROPIC_BASE_URL is, so the refusal
+    // paths can be exercised against a stub instead of live-firing at Resend.
+    const r = await fetch((process.env.RESEND_BASE_URL || 'https://api.resend.com') + '/emails', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + mailKey(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: m.from, to: [m.to], subject: m.subject, text: m.text,
+        ...(m.html ? { html: String(m.html) } : {}),
+        ...(m.replyTo ? { reply_to: [m.replyTo] } : {}),
+        ...(m.attachments && m.attachments.length ? { attachments: m.attachments } : {}) }),
+      /* RULE 16: a mail service that takes the call and never answers held each send for the browser's own limit (about
+         five minutes); it is asked to answer inside MAIL_HTTP_TIMEOUT_MS, and a late answer is "could not reach", the same
+         outbox row as any refusal */
+      signal: AbortSignal.timeout(MAIL_HTTP_TIMEOUT_MS),
+    });
+    if (r.ok) { sent = 1; provider = 'resend'; }
+    else { provider = 'resend-http-' + r.status; transient = r.status === 429 || r.status >= 500;
+      detail = (await resendError(r)) || `Resend rejected this message (${r.status}).`; }
+  } catch (e) {
+    provider = 'resend-error'; transient = true;
+    detail = `Could not reach Resend. Reference ${srvFailLog('sending mail through Resend', e)}.`;
+  }
+  if (detail) detail += ` · sent from ${m.from}`;
+  return { sent, provider, detail, transient };
+}
+const MAIL_TRIES = 5;
+const MAIL_JOB_CTX = id => 'jobs.mail:' + id;
+/* ONE MORE TRY OF A KEPT EMAIL, from the queue: sent → its outbox row says so; still unreachable → the queue tries again
+   later (jobBackoff), and the last try leaves it on the admin's failed list; a refusal no retry changes fails at once */
+async function mailJobDeliver(job) {
+  const pl = db.prepare('SELECT payload FROM job_payloads WHERE id=?').get(job.id);
+  const opened = pl && pl.payload ? secretOpenBytes(Buffer.from(pl.payload), MAIL_JOB_CTX(job.id)) : null;
+  if (!opened) throw jobRefusal('The kept email does not open with this server\'s key.');
+  let m; try { m = JSON.parse(opened.buf.toString('utf8')); } catch (_) { throw jobRefusal('The kept email could not be read.'); }
+  if (!EMAIL_ON()) throw jobRefusal('Email is no longer set up on this server; the message is in the outbox.');
+  const r = await mailProviderSend(m);
+  const row = (sql, ...v) => { try { db.prepare(sql).run(...v); } catch (e) { srvFailLog('the outbox', e); } };
+  if (r.sent) {
+    row('UPDATE outbox SET sent=1, provider=?, body=?, detail=? WHERE id=?', r.provider, srvLinksOutOf(String(m.text || '')),
+      `Sent on try ${job.tries + 1}.` + ((m.attachments || []).length ? ' · attachments: ' + m.attachments.map(a => a.filename).join(', ') : ''), String(m.outboxId || ''));
+    return { sent: true, outboxId: m.outboxId || null };
+  }
+  const last = !r.transient || job.tries >= job.max_tries;
+  row('UPDATE outbox SET provider=?, detail=? WHERE id=?', r.provider,
+    r.detail + (last ? ` HaTi stopped trying after ${job.tries + 1} tries; it waits on the failed list.` : ' HaTi will try again by itself.'), String(m.outboxId || ''));
+  if (!r.transient) throw jobRefusal(r.detail);
+  const e = new Error('the mail service could not be reached'); e.say = 'The mail service could not be reached. It will be tried again.';
+  throw e;
 }
 
 /* WHAT A ROUTE SAYS ABOUT A MESSAGE IT JUST TRIED TO SEND — one shape, named
@@ -6016,7 +6071,7 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
    documentation has always promised. */
 function mailReport(r) {
   const sent = !!(r && r.sent);
-  return { emailSent: sent, emailConfigured: EMAIL_ON(), outbox: !EMAIL_ON(),
+  return { emailSent: sent, emailConfigured: EMAIL_ON(), outbox: !EMAIL_ON(), ...(r && r.retrying ? { emailRetrying: true } : {}),
     emailError: sent ? null : (r && r.detail) || (EMAIL_ON()
       ? 'The email provider refused the message.'
       : 'Email is not configured on this server — the message is in the outbox.') };
@@ -6041,7 +6096,9 @@ function mailReportPublic(r) {
    take the mark (srvOnceTake), send and wait, and give it back (srvOnceGiveBack) where nothing went, so the next run
    sends it; count and record only what went. Went = the provider took it, or it waits in the outbox of a server with
    no provider (honest delivery, mailReport's third answer). */
-const srvMailWent = r => !!(r && (r.sent || r.provider === 'outbox'));
+/* W7: an email KEPT to be tried again (`retrying`) went too, as far as a once-only mark is concerned — the queue sends it,
+   so a second run must not send it again (it would arrive twice) */
+const srvMailWent = r => !!(r && (r.sent || r.provider === 'outbox' || r.retrying));
 const srvMailWentN = n => n > 0 || !EMAIL_ON();
 function srvOnceTake(rkey) {
   if (db.prepare('SELECT rkey FROM reminders WHERE rkey=?').get(rkey)) return false;
@@ -17222,6 +17279,7 @@ const jobBackoff = n => Math.min(JOB_RETRY_CAP_MS, JOB_RETRY_MS * Math.pow(4, Ma
 const JOB_KINDS = {
   mailroom: { run: job => mailroomJobRun(job), via: { method: 'POST', path: '/api/mailroom', params: {} } },
   webhook: { run: job => webhookDeliver(job), via: null },
+  mail: { run: job => mailJobDeliver(job), via: null },
   export: { run: null, via: null },   // run while its admin waits (jobRunNow); recorded here so a failure is listed
 };
 /* a refusal that no retry can change (an email that is not JSON, an address refused): failed at once, said plainly */
@@ -17698,12 +17756,18 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   if (seen) { forget(); return seen; }
   if (!files.length) { forget(); return { ids: [], skipped: [{ why: 'no attachment' }] }; }
   const filed = [], skipped = [], keep = [];
+  /* W6 — THE REPLY STAYS SMALL (owner, 9 Dec 2026): at most MAILROOM_SKIPPED_SAID refusals are named; `skippedCount`
+     says how many there were in all, so none is dropped in silence (5,000 tiny attachments made a reply of 5,000) */
+  let skippedCount = 0;
+  skipped.push = (...xs) => { for (const x of xs) { skippedCount++; if (skipped.length < MAILROOM_SKIPPED_SAID) Array.prototype.push.call(skipped, x); } return skipped.length; };
+  const told = () => ({ skipped, skippedCount });
   const folder = clean(((getSetting('appSettings') || {}).mailroom || {}).folder) || '';
   const fromVerified = mailroomFromVerified(b, from);
   const owner = mailroomOwnerFor(from, folder, fromVerified);
   /* A CAP IS A FACT, NEVER A SILENT TRIM (Deep Check R22-6): every attachment past the tenth is named in `skipped` */
-  for (const f of files.slice(MAILROOM_MAX_FILES))
+  for (const f of files.slice(MAILROOM_MAX_FILES, MAILROOM_MAX_FILES + MAILROOM_SKIPPED_SAID))
     skipped.push({ name: clean(f && f.filename).slice(0, 200), why: `more than ${MAILROOM_MAX_FILES} attachments in one email — send the rest in another` });
+  skippedCount += Math.max(0, files.length - MAILROOM_MAX_FILES - MAILROOM_SKIPPED_SAID);
   /* E12: EVERY ATTACHMENT THROUGH THE ONE GATE FIRST (the byte check for programs, scripts and macros, then the virus
      scan), here on the server's line — fileGate's scanner is the server's — with the bytes the heavy-work thread decoded
      and handed back. A scanner that cannot answer files NOTHING of the email: the job goes back in the queue and is
@@ -17747,7 +17811,7 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
     room -= one.dataUrlLength;
     keep.push({ i, fileId: one.fileId, name: name || 'document', type: kind.type, one, fname: name });
   }
-  if (!keep.length) { forget(); return { ids: [], skipped, ...(scan ? { scan } : {}) }; }
+  if (!keep.length) { forget(); return { ids: [], ...told(), ...(scan ? { scan } : {}) }; }
   /* the documents' bytes (sealed on the heavy-work thread under each file's own id) are written there too, in one
      transaction; the drafts that hold them are written here, in another. A failure in the second takes the first back,
      so a failure part-way files nothing — and a retry cannot file twice (the Message-ID is written with the drafts). */
@@ -17813,7 +17877,7 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   /* AND THE JOB IS DONE IN THE SAME TRANSACTION (Rule 13): the filing and its job's end commit together, so no crash can
      leave a filed email whose job is still "running" — to be filed again on the restart. The answer is the one
      mailroomJobRun gives. */
-  if (filed.length) jobDoneIn(jobId, { ids: filed, skipped, ...(scan ? { scan } : {}),
+  if (filed.length) jobDoneIn(jobId, { ids: filed, ...told(), ...(scan ? { scan } : {}),
     ...(String(messageId || '').startsWith('fp:') ? { messageId: null, byFingerprint: true } : { messageId }) });
   });
   } catch (e) {
@@ -17823,8 +17887,9 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   }
   if (twin) { await heavyWork.heavyRun('filesDrop', { ids: keep.map(k => k.fileId) }).catch(x => srvFailLog('the Mailroom', x)); return twin; }
   if (_storedBytes != null) _storedBytes += keep.reduce((n, k) => n + k.one.dataUrlLength, 0);
-  return { ids: filed, skipped, ...(scan ? { scan } : {}) };
+  return { ids: filed, ...told(), ...(scan ? { scan } : {}) };
 }
+const MAILROOM_SKIPPED_SAID = 10;
 /* WHO IS SENDING, BEFORE THE BODY'S SHAPE (Deep Check of round 2, Rules 6 + 12): with the Mailroom ON, the key or the
    signature is checked here, in front of the route's shape gate — a stranger's post is refused 401 and written to
    mailroom_log, whatever its body — and a shape refusal of a post let in is written to mailroom_log too
@@ -17884,8 +17949,8 @@ app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, mailroomDoor, 
   const answer = res.json.bind(res);
   res.json = body => answer({ ...body, ...once, job: jobId, ...(body && body.note ? { note: body.note } : {}), ...(r.scan ? { scan: r.scan } : {}) });
   if (r.duplicate) return res.json({ ok: true, filed: 0, duplicate: true, ids: r.ids || [], skipped: [], note: r.note });
-  const filed = Array.isArray(r.ids) ? r.ids : [], skipped = Array.isArray(r.skipped) ? r.skipped : [];
-  res.json({ ok: true, filed: filed.length, ids: filed, skipped });
+  const filed = Array.isArray(r.ids) ? r.ids : [], skipped = Array.isArray(r.skipped) ? r.skipped.slice(0, MAILROOM_SKIPPED_SAID) : [];
+  res.json({ ok: true, filed: filed.length, ids: filed, skipped, skippedCount: Number.isFinite(r.skippedCount) ? r.skippedCount : skipped.length });
 });
 
 /* ═══ "WHERE IS MY CONTRACT?" — THE TRACKING LINK OPENS THE REQUEST IN HaTi (user testing, 2 Dec 2026; owner's pick
@@ -32055,7 +32120,9 @@ app.get('/api/outbox', auth, admin, (req, res) => {
      be wrong: the executed copy was telling counterparties to "open it in
      HaTi" and handing them the platform's front door. What cannot be read
      back cannot be checked. */
-  const all = db.prepare('SELECT id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at FROM outbox ORDER BY created_at DESC LIMIT 40').all();
+  /* W7: a kept email's job rides its row — still being tried, or on the failed list with Try again */
+  const all = db.prepare(`SELECT o.id,o.to_addr,o.subject,o.body,o.sent,o.provider,o.dev_hint,o.detail,o.created_at,o.job_id,j.status AS job_status
+    FROM outbox o LEFT JOIN jobs j ON j.id = o.job_id ORDER BY o.created_at DESC LIMIT 40`).all();
   const marks = outsideMarksFor(req.user);
   const rows = all.filter(r => !namesOutside(marks, r.subject, r.body, r.detail));
   res.json({ emailConfigured: EMAIL_ON(), items: rows, hidden: all.length - rows.length, health: emailHealth(), mail: mailCfgOf() });
@@ -32891,7 +32958,8 @@ async function pushSendOne(sub, msg) {
   try {
     const k = pushKeys();
     if (!k) return { ok: false, why: 'key' };
-    const r = await fetch(sub.endpoint, { method: 'POST',
+    /* W7: a push service answers here or not at all — a redirect is never followed to another address */
+    const r = await fetch(sub.endpoint, { method: 'POST', redirect: 'manual',
       headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(PUSH_TTL_S),
         Urgency: msg.urgent ? 'high' : 'normal', Authorization: `vapid t=${pushJwt(new URL(sub.endpoint).origin, k)}, k=${k.pub}` },
       body: pushEncrypt(sub.p256dh, sub.auth, JSON.stringify(msg)),

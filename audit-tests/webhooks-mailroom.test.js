@@ -173,11 +173,12 @@ describe('Mailroom (inbound) — forged senders, signatures, once-only, shape, l
     assert.equal(filed(h.dataDir, 'sig-old').length, 0);
   });
 
-  test('2.2 CONSTANT TIME (code-read): the key and the signature are compared with timingSafeEqual; the Pulse token compare leaks only its length', () => {
+  test('2.2 CONSTANT TIME (code-read; FIXED was "the Pulse token compare leaks its length", W7): the key and the signature are compared with timingSafeEqual; safeEq fingerprints both sides first', () => {
     const fnOf = name => { const i = SERVER_SRC.indexOf('function ' + name + '('); assert.ok(i > 0, name); return SERVER_SRC.slice(i, SERVER_SRC.indexOf('\n}\n', i)); };
     assert.match(fnOf('mailroomKeyOk'), /timingSafeEqual/);
     assert.match(fnOf('mailroomSignatureWhy'), /timingSafeEqual/);
-    assert.match(SERVER_SRC, /const safeEq = \(a, b\) => a\.length === b\.length && crypto\.timingSafeEqual/, 'safeEq returns early on a length difference (length is the only leak)');
+    assert.doesNotMatch(SERVER_SRC, /const safeEq = \(a, b\) => a\.length === b\.length/, 'safeEq no longer returns early on a length difference');
+    assert.match(SERVER_SRC, /const safeEq = \(a, b\) => crypto\.timingSafeEqual\(crypto\.createHash\('sha256'\)/, 'both sides are fingerprinted, so every compare is 32 bytes against 32');
   });
 
   test('2.3 RACE: the same signed post sent five times at once — exactly one 200, the rest 409, ONE draft', async () => {
@@ -324,12 +325,20 @@ describe('Mailroom (inbound) — forged senders, signatures, once-only, shape, l
   });
 
 
-  test('2.5 MANY TINY ATTACHMENTS: 5,000 of them are answered under a second; ten are looked at, the rest named in `skipped` (the reply grows with the count)', async () => {
+  test('2.5 FIXED (was: the reply grows with the count) MANY TINY ATTACHMENTS: 5,000 of them are answered under a second; ten are looked at, at most ten refusals are named and `skippedCount` says all 5,000 (W6)', async () => {
     const atts = Array.from({ length: 5000 }, (_, i) => ({ filename: 'f' + i + '.pdf', content: 'QQ==' }));
     const r = await byKey(h.base, { from: 'a@b.example', subject: 'many-tiny', attachments: atts });
     assert.ok(r.status === 200 || r.status === 202, r.text.slice(0, 200));
     assert.ok(r.ms < 1000, 'answered in ' + r.ms + ' ms');
-    if (r.status === 200) assert.equal(r.json.skipped.length, 5000, 'every attachment is accounted for, none silently dropped');
+    let out = r.json;
+    if (r.status === 202) {   // still being filed: its job's own answer, once done
+      assert.ok(await until(() => withDb(h.dataDir, d => (d.prepare('SELECT status FROM jobs WHERE id=?').get(r.json.job) || {}).status) === 'done'
+        || withDb(h.dataDir, d => (d.prepare('SELECT status FROM jobs WHERE id=?').get(r.json.job) || {}).status) === 'failed', 20000));
+      out = JSON.parse(withDb(h.dataDir, d => d.prepare('SELECT result FROM jobs WHERE id=?').get(r.json.job).result) || '{}') || {};
+    }
+    assert.ok(out.skipped.length <= 10, 'at most ten named: ' + out.skipped.length);
+    assert.equal(out.skippedCount, 5000, 'every attachment is accounted for, none silently dropped');
+    assert.ok(r.text.length < 4000, 'the reply stays small: ' + r.text.length + ' characters');
   });
 
   test('2.7 LOOPS: filing an email (even an out-of-office auto-reply) sends no mail back — nothing in the outbox, so no mail loop can start', async () => {
@@ -501,6 +510,65 @@ describe('Mailroom — the start-up changes only ADD (W1 plain key kept for an e
       if (h1) await h1.stop(); if (h2) await h2.stop();
       for (const d0 of [dir, copy]) try { fs.rmSync(d0, { recursive: true, force: true }); } catch (_) { /* gone */ }
     }
+  });
+});
+
+/* ═══ W7 — OUTGOING MAIL IS KEPT AND TRIED AGAIN, NOT TRIED ONCE (fix round, 9 Dec 2026) ═══ */
+describe('Outgoing mail — a first try that fails is kept, tried again with growing waits, then waits on the failed list', () => {
+  let h, W, n = 0;
+  before(async () => { h = await H.startHatiWithMail({ mode: 'dead' }, { HATI_JOB_RETRY_MS: '200' }); W = await H.seedWorkspace(h, { approvalRules: [] }); });
+  after(async () => { await h.stop(); });
+  const outboxOf = to => withDb(h.dataDir, d => d.prepare('SELECT o.*, j.status job_status, j.tries job_tries FROM outbox o LEFT JOIN jobs j ON j.id=o.job_id WHERE o.to_addr=? ORDER BY o.created_at').all(to));
+  const invite = async () => { const email = 'w7-' + (++n) + '@example.co.ke';
+    const r = await W.admin.raw('/api/users', { method: 'POST', body: { name: 'W7 Person ' + n, email, role: 'legal', password: 'temporary-pass-1' } });
+    assert.ok(r.status === 200 || r.status === 201, r.text.slice(0, 200)); return { email, r }; };
+
+  test('W7 THE FIRST TRY FAILS, A LATER ONE SENDS: the provider is unreachable, the email is kept (sealed) and sent once it is back — exactly once', async () => {
+    h.mail.setMode('dead');
+    const { email, r } = await invite();
+    assert.equal(r.json.emailSent, false); assert.equal(r.json.emailRetrying, true, 'the answer says it will be tried again');
+    const [row] = outboxOf(email);
+    assert.ok(row && row.job_id, 'its job rides the outbox row'); assert.equal(row.sent, 0);
+    const pl = withDb(h.dataDir, d => d.prepare('SELECT payload FROM job_payloads WHERE id=?').get(row.job_id).payload);
+    assert.ok(!Buffer.from(pl).toString('latin1').includes(email), 'the kept email is sealed, not readable in the database');
+    h.mail.setMode('ok');
+    assert.ok(await until(() => (outboxOf(email)[0] || {}).sent === 1, 20000), 'sent on a later try');
+    const after0 = outboxOf(email)[0];
+    assert.match(after0.detail, /Sent on try [2-9]/);
+    assert.equal(after0.job_status, 'done');
+    await wait(800);
+    assert.equal(h.mail.sent.filter(m => m.to === email).length, 1, 'it arrived once');
+    assert.equal(withDb(h.dataDir, d => d.prepare('SELECT COUNT(*) n FROM job_payloads WHERE id=?').get(after0.job_id).n), 0, 'what it carried is gone once sent');
+  });
+
+  test('W7 NEVER LOST: still unreachable after every try, it waits on the failed list (said on its outbox row); an admin\'s Try again sends it; an Editor may not', async () => {
+    h.mail.setMode('dead');
+    const { email } = await invite();
+    const jid = outboxOf(email)[0].job_id;
+    assert.ok(await until(() => (outboxOf(email)[0] || {}).job_status === 'failed', 60000), 'on the failed list after its tries');
+    const row = outboxOf(email)[0];
+    assert.equal(row.job_tries, 5); assert.match(row.detail, /stopped trying after 6 tries/);
+    const list = await W.admin.json('/api/jobs?status=failed');
+    assert.ok((list.jobs || []).some(j => j.id === jid && j.kind === 'mail'), 'on the admin\'s failed list');
+    const ob = await W.admin.json('/api/outbox');
+    assert.ok(ob.items.some(i => i.job_id === jid && i.job_status === 'failed'), 'the outbox list carries it, with Try again');
+    assert.equal((await W.unrestricted.raw('/api/jobs/' + jid + '/retry', { method: 'POST', body: {} })).status, 403, 'an Editor may not');
+    h.mail.setMode('ok');
+    assert.equal((await W.admin.raw('/api/jobs/' + jid + '/retry', { method: 'POST', body: {} })).status, 200);
+    assert.ok(await until(() => (outboxOf(email)[0] || {}).sent === 1, 20000), 'sent after Try again');
+  });
+
+  test('W7 A REFUSAL NO RETRY CHANGES IS SAID AT ONCE: a 4xx from the provider keeps no job; a 503 or 429 does', async () => {
+    h.mail.setMode('refuse', { status: 422 });
+    const a = await invite();
+    assert.equal(outboxOf(a.email)[0].job_id, null, 'nothing kept for a 422');
+    assert.ok(!a.r.json.emailRetrying);
+    for (const st of [503, 429]) {
+      h.mail.setMode('refuse', { status: st });
+      const b = await invite();
+      assert.ok(outboxOf(b.email)[0].job_id, st + ' is kept to try again');
+    }
+    h.mail.setMode('ok');
   });
 });
 

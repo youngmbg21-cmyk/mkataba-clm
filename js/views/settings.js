@@ -10306,9 +10306,17 @@ function stLoadOutbox(){
             <div class="text-[10px] font-mono text-brand-800/65 truncate">→ ${esc(it.to_addr||'')} · ${fmtDT(it.created_at)}</div>
             ${it.detail?`<div class="mt-1 text-[10px] text-gold-700 bg-gold-500/10 rounded px-1.5 py-1 leading-relaxed">${i18t('set_why_failed',{why:esc(it.detail)})}</div>`:''}
             ${it.dev_hint?`<div class="mt-1 text-[10px] font-mono text-gold-700 bg-gold-500/10 rounded px-1.5 py-0.5 inline-block">${esc(it.dev_hint)}</div>`:''}
+            ${!it.sent&&it.job_id&&it.job_status==='failed'?`<button type="button" data-st-ob-retry="${esc(it.job_id)}" style="${ST_BTN_SM};margin-top:var(--s-1)">${esc(i18t('set_mailroom_jobs_retry'))}</button>`:''}
           </div>`).join('')}</div>`:`<div class="text-[11px] text-brand-800/65">${i18t('set_no_messages')}</div>`)+
         /* the stream wall leaves rows out (Deep Check R2-5); how many is said, never a silent trim */
         (Number(r.hidden)>0?`<div class="mt-1.5 text-[10.5px] text-brand-800/65">${esc(i18t('set_outbox_hidden',{n:Number(r.hidden)}))}</div>`:'');
+      /* W7: an email HaTi stopped trying is sent back to the queue — one press, said, the list read again */
+      host.querySelectorAll('[data-st-ob-retry]').forEach(b=>b.addEventListener('click',async()=>{
+        b.disabled=true;
+        try{ await api('jobs/'+encodeURIComponent(b.dataset.stObRetry)+'/retry','POST',{}); toast(i18t('set_outbox_retried'),'ok'); }
+        catch(err){ toast((err&&err.message)||i18t('co_settings_save_failed'),'err'); }
+        stLoadOutbox();
+      }));
       return { ok:true, n:(r.items||[]).length };
     }catch(e){
       const host=document.getElementById('outbox-list');
