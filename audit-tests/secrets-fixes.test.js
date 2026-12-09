@@ -384,3 +384,34 @@ describe('S4 — two-step recovery codes', () => {
     assert.equal(/sha\(cd\)/.test(reg), false, 'no new set is kept as a plain SHA-256');
   });
 });
+
+/* ---------- S3: no link's token in the server log, by any line that names a request ---------- */
+describe('S3 — the server log never carries a link\'s token', () => {
+  let h, W;
+  before(async () => { h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] }); });
+  after(() => h && h.stop());
+  test('a share page, a status page and a reset that fail each log a reference with the token masked; no token in the log', async () => {
+    const tok = (await W.admin.json('/api/shares', { method: 'POST', body: {
+      payload: { kind: 'hati-share', purpose: 'view', org: 'Highland', contract: (await W.admin.json('/api/contracts/MK-A2')) },
+      recipient: { name: 'Reader', email: 'reader3@example.co.ke' }, channel: 'link', purpose: 'view' } })).token;
+    withDb(h.dataDir, d => d.prepare("UPDATE shares SET payload='{broken' WHERE token=?").run('sha256:' + crypto.createHash('sha256').update(tok).digest('hex')));
+    const anon = h.client('anon-s3');
+    assert.equal((await anon.raw('/api/shares/' + tok)).status, 500);
+    await anon.raw('/deal/' + tok);
+    await anon.raw('/api/shares/' + tok + '/otp', { method: 'POST', body: {} });
+    const fake = crypto.randomBytes(24).toString('hex');
+    await anon.raw('/r/' + fake);
+    const log = h.log();
+    assert.match(log, /reference ERR-/, 'a failure was logged (so the search below looked at real lines)');
+    assert.equal(log.includes(tok), false, 'the server log carries a share link\'s token');
+    assert.equal(log.includes(fake), false, 'the server log carries a request-check link\'s token');
+  });
+  test('ONE mask: every log line that names a request reads logPathOf (srvWhere, the error handler, the history\'s writer)', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+    assert.match(src, /const srvWhere = req => \(req && req\.method \? `\$\{req\.method\} \$\{logPathOf\(req\)\}`/);
+    assert.equal((src.match(/function logPathOf\(/g) || []).length, 1, 'one mask');
+    assert.equal(/console\.(?:log|warn|error|info)\([^;\n]*req\.(?:path|url|originalUrl)\b/.test(src), false, 'no log line writes a raw address');
+    const actor = src.slice(src.indexOf('function histActorNow()'), src.indexOf('const _histActorSet'));
+    assert.equal(/: req\.path\)/.test(actor), false, 'the history\'s writer never keeps the raw path');
+  });
+});

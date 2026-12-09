@@ -210,7 +210,7 @@ describe('E11 secrets audit — what reaches a browser, what the database and th
     assert.deepEqual(found, [], 'the server log carries a secret');
   });
 
-  test('GAP (Low): a link page that fails writes the link\'s plain token into the server log (srvFailReply logs the raw path; the error handler\'s logPathOf masks it)', async () => {
+  test('FIXED (was GAP (Low): a link page that failed wrote the link\'s plain token into the server log — srvFailReply logged the raw path; the error handler\'s logPathOf masked it)', async () => {
     const tok = (await W.admin.json('/api/shares', { method: 'POST', body: {
       payload: { kind: 'hati-share', purpose: 'view', org: 'Highland', contract: (await W.admin.json('/api/contracts/MK-A2')) },
       recipient: { name: 'Reader', email: 'reader2@example.co.ke' }, channel: 'link', purpose: 'view' } })).token;
@@ -219,7 +219,8 @@ describe('E11 secrets audit — what reaches a browser, what the database and th
     const r = await h.client('anon').raw('/api/shares/' + tok);
     assert.equal(r.status, 500);
     assert.equal(r.text.includes(tok), false, 'the reply itself carries no token');
-    assert.equal(h.log().includes(tok), true, 'the plain link token is no longer in the log — flip to FIXED');
+    assert.equal(h.log().includes(tok), false, 'the server log carries the link\'s plain token');
+    assert.match(h.log(), /GET \/api\/shares\/:token failed — reference ERR-/, 'the failure is still logged, the token masked');
   });
 
   test('FIXED (was GAP (Low): two-step recovery codes were 40-bit codes kept as a plain fast SHA-256 with no salt — a copy of the database could find them by brute force)', async () => {

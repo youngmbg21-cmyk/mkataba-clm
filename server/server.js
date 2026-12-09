@@ -969,7 +969,7 @@ function histActorNow() {
   const agent = (typeof agentRunCtx !== 'undefined' && agentRunCtx.getStore()) || null;
   const agentName = agent && (agent.agent || agent.key || agent.name) ? String(agent.agent || agent.key || agent.name) : undefined;
   if (!req) return { kind: 'system', ...(agentName ? { agent: agentName } : {}) };
-  const via = req.method + ' ' + (req.route && req.route.path ? (req.baseUrl || '') + req.route.path : req.path);
+  const via = req.method + ' ' + (req.route && req.route.path ? (req.baseUrl || '') + req.route.path : logPathOf(req));   // S3: never a link's token
   const u = req.user;
   if (u && u.id) return { kind: 'user', id: String(u.id), name: u.name || u.email || String(u.id), via, ...(agentName ? { agent: agentName } : {}) };
   const token = req.params && req.params.token;
@@ -1536,7 +1536,15 @@ function aiFailSaid(where, detail, { status, head } = {}) {
   const h = head || (status != null ? `Jambo provider error (${Number(status) || 0}): ` : 'Jambo request failed: ');
   return { ref, say: `${h}${AI_FAIL_SAY} Reference ${ref}.` };
 }
-const srvWhere = req => (req && req.method ? `${req.method} ${req.path}` : 'a request');
+/* E13 (security round 2, 7 Dec 2026): what the host's log may say about a request — its path with any long
+   token-like segment (a share link's token, a reset token) masked, and no query string.
+   ONE MASK FOR EVERY LOG LINE (S3, secrets audit, 9 Dec 2026): a route's own failure (srvFailReply) wrote the raw
+   path, so a link page that failed put the link's token in the host's log; it and the history's writer now read it. */
+function logPathOf(req) {
+  return String((req && req.path) || '').split('/')
+    .map(s => (s.length >= 16 && /^[A-Za-z0-9_.~%-]+$/.test(s)) ? ':token' : s).join('/').slice(0, 200);
+}
+const srvWhere = req => (req && req.method ? `${req.method} ${logPathOf(req)}` : 'a request');
 /* A route's own fixed sentence for a 5xx, with the reference after it and the detail in the log. */
 function srvFailReply(req, res, status, say, detail) {
   const ref = srvFailLog(srvWhere(req), detail);
@@ -39767,10 +39775,6 @@ app.use((req, res) => {
    api() could only say "Request failed (413)". Registered LAST, after every
    route and static tree, which is what makes it the error handler. The detail
    goes to the server log; the reader gets a sentence. */
-/* E13 (security round 2, 7 Dec 2026): what the host's log may say about a request — its path with any long
-   token-like segment (a share link's token, a reset token) masked, and no query string */
-const logPathOf = req => String((req && req.path) || '').split('/')
-  .map(s => (s.length >= 16 && /^[A-Za-z0-9_.~%-]+$/.test(s)) ? ':token' : s).join('/').slice(0, 200);
 app.use((err, req, res, next) => {
   const status = Number(err && (err.status || err.statusCode)) || 500;
   /* E13: the route's path only, never the query string or a link's token. RULE 9 (security round 2): a server failure is logged whole under a reference and the reader gets the sentence
