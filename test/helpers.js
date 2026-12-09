@@ -714,6 +714,21 @@ const pageFn = w => (typeof w === 'string' ? new Function('return (' + w + ')') 
    server stores — the same sha256 the server's srvTokenKey makes of the secret in the URL. */
 const shareKey = t => 'sha256:' + require('node:crypto').createHash('sha256').update(String(t)).digest('hex');
 
-module.exports = { TEST_INTEGRITY_KEY, shareKey, pageFn, wsDay, bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
+/* THE OUTBOX AS AN ADMIN READS IT, LINKS SHOWN (S1, secrets audit, 9 Dec 2026): the outbox keeps no live link or code —
+   "…" where each was — and, while email is off, the original words SEALED behind an Admin's Show link (POST
+   /api/outbox/:id/reveal, written in the company history). A test that stands in for the person's inbox reads a mail
+   the way the admin now hands it over: each row that has a link to show is opened; `stored` keeps what the row itself
+   holds. Rows with nothing to show are returned as they are. */
+async function outboxShown(admin) {
+  const items = ((await admin.json('/api/outbox')).items || []);
+  for (const m of items) {
+    m.stored = m.body; m.storedHint = m.dev_hint;
+    if (!m.revealable) continue;
+    const r = await admin.json('/api/outbox/' + m.id + '/reveal', { method: 'POST', body: {} });
+    m.body = r.body; m.dev_hint = r.hint;
+  }
+  return items;
+}
+module.exports = { outboxShown, TEST_INTEGRITY_KEY, shareKey, pageFn, wsDay, bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
   seedWorkspace, fixtureContract, FIXTURE_BODY_A1,
   FIXTURES, FOLDER_A, FOLDER_B, B_MARKERS, mentionsFolderB, nameASigner, Client, CAL_TODAY_ASIDE, ckOpenRowOf, ckConfirm, CHIP_READERS, chipEnter };

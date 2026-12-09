@@ -48,7 +48,8 @@ describe('F72 — an executed copy sends each party to the door that is theirs',
   const distribute = (id, recipients) => W.admin.json('/api/contracts/' + id + '/distribute',
     { method: 'POST', body: { recipients, appUrl: APP } });
   const mailTo = async addr => {
-    const items = (await W.admin.json('/api/outbox')).items || [];
+    /* S1 (secrets audit): the outbox keeps "…"; the link is read the way an admin now hands it over (Show link) */
+    const items = await require('./helpers').outboxShown(W.admin);
     return items.find(i => i.to_addr === addr) || null;
   };
   const bothParties = [

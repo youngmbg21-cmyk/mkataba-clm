@@ -29,7 +29,8 @@ describe('f118 — W8: the invited address, never a typed one', () => {
       contract: { id, name: 'Raw Milk Collection', docText: 'Article 1\n\nWording.' } },
     channel: 'link', recipient, expiryDays: 30, durable: false, purpose: 'sign' } });
 
-  const codeMails = async to => ((await W.admin.json('/api/outbox')).items || [])
+  /* S1 (secrets audit): the outbox keeps "…"; the code is read the way an admin now hands it over (Show link) */
+  const codeMails = async to => (await require('./helpers').outboxShown(W.admin))
     .filter(m => /signing code/i.test(m.subject || '') && (!to || m.to_addr === to));
 
   /* A signing route on the contract these links are issued against. Since

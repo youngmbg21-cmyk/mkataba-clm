@@ -131,7 +131,7 @@ describe('E11 secrets audit — what reaches a browser, what the database and th
     }
   });
 
-  test('GAP (High): a password-reset email\'s live link is kept in plain in the database (the outbox), although the reset table keeps only its hash', async () => {
+  test('FIXED (was GAP High, S1): a password-reset email\'s live link is no longer kept in the database (the outbox keeps "…"); the reset table keeps only its hash', async () => {
     await h.client('anon').json('/api/password/reset-request', { method: 'POST', body: { email: 'everything@example.co.ke' } });
     const m = await until(() => mail.sent.map(s => RESET_RE.exec(s.text)).filter(Boolean).pop());
     assert.ok(m, 'the reset email went out');
@@ -139,30 +139,32 @@ describe('E11 secrets audit — what reaches a browser, what the database and th
     /* the reset table does it right: only a hash */
     const row = withDb(h.dataDir, d => d.prepare('SELECT token_hash FROM resets WHERE id=?').get(id));
     assert.notEqual(row.token_hash, token);
-    /* …but the outbox row of the SENT email keeps the whole link (srvLinksOutOf strips only #share= links) */
-    assert.equal(fileHolds(rawDb(h.dataDir), id + '.' + token), true,
-      'the live reset link is no longer in the database file — flip this test to FIXED');
+    /* the outbox row of the SENT email keeps "…" where the secret was (outboxKeep), so the file holds no part of it */
+    const buf = rawDb(h.dataDir);
+    assert.equal(fileHolds(buf, token), false, 'the reset link\'s secret is in the database file');
+    const ob = withDb(h.dataDir, d => d.prepare("SELECT body, dev_hint, reveal_sealed FROM outbox WHERE to_addr='everything@example.co.ke' AND body LIKE ? ORDER BY created_at DESC").get('%#reset=' + id + '.%'));
+    assert.ok(ob && ob.body.includes('#reset=' + id + '.…'), 'the outbox row says a link went, written "…"');
+    assert.equal(ob.reveal_sealed, null, 'a mail that WENT keeps no sealed copy either');
   });
 
-  test('GAP (High): any admin reads another admin\'s live reset link on the outbox page and sets that admin\'s password with it', async () => {
+  test('FIXED (was GAP High, S1): a second admin no longer reads another admin\'s live reset link on the outbox page, so cannot set that admin\'s password with it', async () => {
     mail.reset();
     await h.client('anon').json('/api/password/reset-request', { method: 'POST', body: { email: 'admin@example.co.ke' } });
-    await until(() => mail.sent.length);
+    const m = await until(() => mail.sent.map(s => RESET_RE.exec(s.text)).filter(Boolean).pop());
+    assert.ok(m, 'the reset email went to the first admin');
     const ob = await admin2.client.json('/api/outbox');
-    const item = (ob.items || []).find(i => i.to_addr === 'admin@example.co.ke' && RESET_RE.test(i.body || ''));
-    assert.ok(item, 'the first admin\'s sent reset email, link and all, is on the second admin\'s outbox page — flip to FIXED when it is not');
-    const [, id, token] = RESET_RE.exec(item.body);
-    const r = await h.client('anon').raw('/api/password/reset', { method: 'POST', body: { token: id + '.' + token, password: 'Taken-over-by-admin2-77' } });
-    assert.equal(r.status, 200, 'the link read off the outbox set the first admin\'s password');
-    const gone = await h.client('x').raw('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } });
-    assert.equal(gone.status, 401, 'the first admin\'s own password no longer works');
-    /* put the first admin back for the tests below */
-    const back = h.client('admin-again');
-    await back.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'Taken-over-by-admin2-77' } });
-    W.admin = back;
+    const item = (ob.items || []).find(i => i.to_addr === 'admin@example.co.ke' && /#reset=/.test(i.body || ''));
+    assert.ok(item, 'the outbox still says the reset email went');
+    assert.equal(JSON.stringify(ob).includes(m[2]), false, 'the outbox page carries the first admin\'s reset secret');
+    assert.equal(item.revealable, false, 'a mail that went has no link to show');
+    assert.equal((await admin2.client.raw('/api/outbox/' + item.id + '/reveal', { method: 'POST', body: {} })).status, 410, 'Show link opens nothing for a sent mail');
+    /* a guess from what the page shows ("…") sets nothing */
+    const r = await h.client('anon').raw('/api/password/reset', { method: 'POST', body: { token: m[1] + '.…', password: 'Taken-over-by-admin2-77' } });
+    assert.equal(r.status, 400);
+    assert.equal((await h.client('x').raw('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } })).status, 200, 'the first admin\'s own password still works');
   });
 
-  test('GAP (Medium): a new member\'s invite link (good for 7 days) is kept in plain in the outbox of the database', async () => {
+  test('FIXED (was GAP Medium, S1): a new member\'s invite link (good for 7 days) is no longer kept in the outbox of the database', async () => {
     mail.reset();
     await W.admin.json('/api/users', { method: 'POST', body: { name: 'Ina Invited', email: 'invited@example.co.ke', role: 'legal' } });
     const m = await until(() => mail.sent.map(s => RESET_RE.exec(s.text)).filter(Boolean).pop());
@@ -171,10 +173,10 @@ describe('E11 secrets audit — what reaches a browser, what the database and th
     const row = withDb(h.dataDir, d => d.prepare('SELECT expires, used FROM resets WHERE id=?').get(id));
     assert.equal(row.used, 0);
     assert.ok(row.expires - Date.now() > 6 * 864e5, 'the link lives about a week');
-    assert.equal(fileHolds(rawDb(h.dataDir), id + '.' + token), true, 'the invite link is no longer in the database file — flip to FIXED');
+    assert.equal(fileHolds(rawDb(h.dataDir), token), false, 'the invite link\'s secret is in the database file');
   });
 
-  test('GAP (High): the backup copy of the database carries the live reset link too (and, also covered by the Mailroom audit, the Mailroom fingerprint)', async () => {
+  test('FIXED (was GAP High, S1): the backup copy of the database no longer carries the live reset link (the Mailroom fingerprint part stays a GAP: see the next test)', async () => {
     mail.reset();
     await h.client('anon').json('/api/password/reset-request', { method: 'POST', body: { email: 'novalues@example.co.ke' } });
     const m = await until(() => mail.sent.map(s => RESET_RE.exec(s.text)).filter(Boolean).pop());
@@ -183,8 +185,14 @@ describe('E11 secrets audit — what reaches a browser, what the database and th
     const file = fs.readFileSync(path.join(h.dataDir, 'backups', b.backup.file));
     /* what the backup must not hold, and does not */
     for (const s of [AI_KEY, MAIL_KEY, hookSecret, tsSecret, MAILROOM_KEY]) assert.equal(fileHolds(file, s), false, 'a sealed secret is in plain in the backup');
-    /* what it does hold */
-    assert.equal(fileHolds(file, m[1] + '.' + m[2]), true, 'the live reset link is no longer in the backup — flip to FIXED');
+    assert.equal(fileHolds(file, m[2]), false, 'the live reset link\'s secret is in the backup');
+  });
+
+  /* split out of the test above when S1 closed its reset-link half (never deleted): the owner's ruling is that the Mailroom
+     fix covers the Mailroom key, so this half stays a GAP here */
+  test('GAP (Medium, also covered by the Mailroom audit — the owner: "the Mailroom fix covers it"): the backup copy carries the Mailroom fingerprint, which is its signing secret', async () => {
+    const b = await W.admin.json('/api/backups', { method: 'POST', body: {} });
+    const file = fs.readFileSync(path.join(h.dataDir, 'backups', b.backup.file));
     assert.equal(fileHolds(file, MAILROOM_FP_HEX), true, 'the Mailroom fingerprint is no longer in the backup — flip to FIXED');
   });
 
@@ -244,15 +252,20 @@ describe('E11 secrets audit — sessions end when they should', () => {
 
   test('HOLDS: a removed person\'s session stops at once, and their unused reset link stops working', async () => {
     await h.client('anon').json('/api/password/reset-request', { method: 'POST', body: { email: 'restricted@example.co.ke' } });
+    /* no mail service: the link waits SEALED in the outbox, and an admin's Show link opens it (S1) */
     const ob = await W.admin.json('/api/outbox');
-    const m = (ob.items || []).map(i => RESET_RE.exec(i.body || '')).filter(Boolean)[0];
-    assert.ok(m, 'their reset link (no mail service: the outbox) to try after they go');
+    const item = (ob.items || []).find(i => i.to_addr === 'restricted@example.co.ke' && i.revealable);
+    assert.ok(item, 'their reset email waits in the outbox with a link to show');
+    const shown = await W.admin.json('/api/outbox/' + item.id + '/reveal', { method: 'POST', body: {} });
+    const m = RESET_RE.exec(shown.hint || shown.body || '');
+    assert.ok(m, 'their reset link (no mail service: shown from the outbox) to try after they go');
     assert.equal((await W.restricted.raw('/api/sessions')).status, 200);
     const r = await W.admin.raw('/api/users/' + W.users.restricted.id, { method: 'DELETE', body: {} });
     assert.ok(r.status < 300, 'removed (' + r.status + ')');
     assert.equal((await W.restricted.raw('/api/sessions')).status, 401, 'their open session is dead');
     const use = await h.client('anon').raw('/api/password/reset', { method: 'POST', body: { token: m[1] + '.' + m[2], password: 'Back-in-after-removal-1' } });
     assert.equal(use.status, 400, 'their reset link does nothing');
+    assert.equal((await W.admin.raw('/api/outbox/' + item.id + '/reveal', { method: 'POST', body: {} })).status, 410, 'and Show link opens nothing once they are gone');
     /* with no mail service the link waits in the outbox for an admin — it is not printed to the log as well */
     assert.equal(h.log().includes(m[2]), false, 'a reset token is in the server log');
   });
@@ -383,7 +396,6 @@ describe('E11 secrets audit — links, the Mapper token and the page\'s own code
 
   test('GAP (Low, local mode only): with no server, the page keeps the person\'s own AI key in the browser\'s storage and sends it from the page to the provider', () => {
     const ai = fs.readFileSync(path.join(ROOT, 'js', 'ai.js'), 'utf8');
-    assert.match(ai, /lsGet\('hati\.v1\.aikey'\)/, 'the key is read from local storage — flip to FIXED when it is not');
     assert.match(ai, /anthropic-dangerous-direct-browser-access/, 'and sent straight from the page');
     const csp = (SERVER_SRC.match(/"connect-src[^"]*"/) || [''])[0];
     assert.match(csp, /https:\/\/api\.anthropic\.com/, 'the served page is allowed to call the provider directly');

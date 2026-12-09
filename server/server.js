@@ -1590,6 +1590,7 @@ function addColumnIfMissing(table, col, decl) {
   if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${decl}`);
 }
 addColumnIfMissing('users', 'lang', 'TEXT');   // per-person UI + email language (js/i18n.js)
+addColumnIfMissing('resets', 'door', 'TEXT');   // S1: which door a link came by (reset · invite), said in the history when it is used
 addColumnIfMissing('outbox', 'job_id', 'TEXT');   // W7: the job that tries a kept email again (added only; older rows have none)
 addColumnIfMissing('outbox', 'mail_key', 'TEXT');   // W7: the same email (address, subject, words) while it is still being tried
 addColumnIfMissing('outbox', 'share_token', 'TEXT');   // W7: the link a kept email is about, told when the email goes
@@ -4541,6 +4542,7 @@ const BODY_SHAPES = {
   'POST /api/webhooks': { url: 'str', events: 'arr' },
   /* the stored job queue (Rules 14 and 15): Try again on a failed job takes nothing but the job named in the address */
   'POST /api/jobs/:id/retry': {},
+  'POST /api/outbox/:id/reveal': {},   // S1: an Admin's Show link — nothing is read from the body
   'DELETE /api/webhooks/:id': {},
   'PUT /api/org/branding': { companyName: 'str', registrationNumber: 'str', address: 'str', designId: 'str', structureId: 'str', logoPosition: 'str',
     accentColor: 'str', accentSource: 'str', logoUrl: 'text', logoBlackUrl: 'text', defaultFooterText: 'str', streamLooks: 'obj', pageMarks: 'obj', palette: 'obj|arr' },
@@ -5950,6 +5952,141 @@ function mailReplyFor(req, share, c) {
     || mailReplyToUser(share && share.created_by)
     || mailReplyToUser(c && c.owner && c.owner.id) || null;
 }
+/* ═══ S1 — THE OUTBOX KEEPS NO LIVE LINK OR CODE (secrets audit, owner's ruling, 9 Dec 2026) ═══
+   The outbox is the record that an email was made: to whom, which kind, when, and whether it went. It is NOT a second
+   place a working link or code lives — an admin (or anyone with a copy of the database or a backup) read a colleague's
+   reset link there and took the account. EVERY email names its own secrets (sendEmail's `opts.secrets`: the link's
+   token, the code), and ONE function, outboxKeep, decides what the row may keep: each named secret is written "…", in
+   the subject, the words and the hint alike. No pattern guesses at a secret; the sender says what it put in.
+   NO MAIL SERVICE SET UP: the person can only get the link through an admin, so the row also keeps the ORIGINAL words
+   SEALED with the master key (outbox.reveal_sealed, bound to the row), until the link runs out (`opts.secretsUntil`,
+   never longer than OUTBOX_REVEAL_MAX_DAYS). Only an Admin opens it, by a deliberate press (POST /api/outbox/:id/reveal),
+   and every opening is a line in the company's history: who opened which link, for which account. Once the link has
+   run out, been used or been replaced, the sealed copy opens nothing and is wiped (outboxRevealSweep). */
+const OUTBOX_REVEAL_MAX_DAYS = 30;
+const OUTBOX_REVEAL_CTX = id => 'outbox.reveal:' + id;
+addColumnIfMissing('outbox', 'reveal_sealed', 'TEXT');   // S1: the original words, sealed, only while email is off and the link lives
+addColumnIfMissing('outbox', 'reveal_until', 'TEXT');    // S1: when the link (so the sealed copy) runs out
+addColumnIfMissing('outbox', 'reveal_ref', 'TEXT');      // S1: the record the link is (resets:<id>, ikcheck:<request id>, share:<key>)
+addColumnIfMissing('outbox', 'about_user', 'TEXT');      // S1: the account the link opens, when it is one of ours
+/* the secrets one email names: text only, at least four characters (a word like "a" is no secret and would eat the
+   letter), longest first so a token inside a link is never half-written */
+const outboxSecretsOf = list => [...new Set((Array.isArray(list) ? list : [list]).flat()
+  .map(s => (s == null ? '' : String(s))).filter(s => s.length >= 4))].sort((a, b) => b.length - a.length);
+const outboxMask = (text, secrets) => {
+  if (text == null) return text;
+  let s = String(text);
+  for (const x of secrets) s = s.split(x).join('…');
+  return srvLinksOutOf(s);   /* E8's share-link rule, kept as it was (no new pattern) */
+};
+/* THE ONE DECIDER: what an outbox row may keep → { subject, body, devHint, sealed } (sealed: the original words, sealed,
+   or null). `id` binds the sealed copy to its row. */
+function outboxKeep({ id, subject, body, devHint, secrets, sent, emailOn }) {
+  const list = outboxSecretsOf(secrets);
+  const keep = { subject: outboxMask(subject, list), body: outboxMask(body, list), devHint: devHint == null ? null : outboxMask(devHint, list), sealed: null };
+  if (!sent && !emailOn && list.length)
+    keep.sealed = secretSeal(JSON.stringify({ subject: String(subject || ''), body: String(body || ''), hint: devHint == null ? null : String(devHint) }), OUTBOX_REVEAL_CTX(id));
+  return keep;
+}
+/* until when a sealed copy may open: the link's own end, never past OUTBOX_REVEAL_MAX_DAYS */
+function outboxRevealUntil(until) {
+  const cap = Date.now() + OUTBOX_REVEAL_MAX_DAYS * 864e5;
+  const t = until == null || until === '' ? NaN : (typeof until === 'number' ? until : Date.parse(String(until)));
+  return new Date(Number.isFinite(t) ? Math.min(t, cap) : cap).toISOString();
+}
+/* does the link a sealed copy holds still work? (a used or replaced reset/invite link, an answered or replaced request
+   check, a withdrawn or ended share link: no) */
+function outboxRefLive(ref) {
+  const [kind, ...rest] = String(ref || '').split(':'); const key = rest.join(':');
+  try {
+    if (kind === 'resets') { const r = db.prepare('SELECT used, expires FROM resets WHERE id=?').get(key); return !!r && !r.used && Date.now() <= Number(r.expires); }
+    if (kind === 'ikcheck') { const r = db.prepare('SELECT check_token_hash, check_token_exp, check_answer FROM intake_requests WHERE id=?').get(key);
+      return !!r && !!r.check_token_hash && !r.check_answer && Date.parse(r.check_token_exp || '') > Date.now(); }
+    if (kind === 'share') { const s = db.prepare('SELECT revoked_at, expires_at FROM shares WHERE token=?').get(key); return !!s && !s.revoked_at && !shareExpired(s); }
+    if (kind === 'otp') { const o = db.prepare('SELECT expires FROM share_otp WHERE token=?').get(key); return !!o && Number(o.expires) > Date.now(); }
+  } catch (e) { srvFailLog('checking an outbox link', e); return false; }
+  return !ref;   /* no record named: the time alone decides */
+}
+/* a sealed copy whose link has run out is wiped, so a later backup no longer holds it */
+function outboxRevealSweep() {
+  try {
+    const rows = db.prepare('SELECT id, reveal_until, reveal_ref FROM outbox WHERE reveal_sealed IS NOT NULL').all();
+    const wipe = db.prepare('UPDATE outbox SET reveal_sealed=NULL WHERE id=?');
+    let n = 0;
+    for (const r of rows) if (!(Date.parse(r.reveal_until || '') > Date.now()) || !outboxRefLive(r.reveal_ref)) { wipe.run(r.id); n++; }
+    return n;
+  } catch (e) { srvFailLog('wiping run-out outbox links', e); return 0; }
+}
+setInterval(outboxRevealSweep, 10 * 60 * 1000).unref?.();
+/* S1 — WHAT AN OLDER HaTi KEPT IN THE OUTBOX IS WRITTEN OUT ON START (like E8's share links): rows written before every
+   mail named its secrets. Their secrets are found the only way an old row allows — the share links' own secrets (read
+   from the shares table, sealed), and the three shapes HaTi wrote a reset/invite link, a request-check link and a
+   signing code in — and each is written "…" through outboxKeep, the one decider. A row whose link still works and was
+   never sent (email off) keeps it SEALED for an admin's Show link until it runs out: no outstanding link is cancelled.
+   Only words are rewritten and fields added; nothing is deleted. Said once in the log with the count, never a value.
+   Run every start; a row already clean has nothing to find, so the count is then 0. */
+function outboxSecretsMigrate() {
+  const rows = db.prepare(`SELECT id, subject, body, dev_hint, sent, reveal_sealed FROM outbox
+    WHERE body LIKE '%#share=t:%' OR body LIKE '%#reset=r_%' OR body LIKE '%/r/%' OR body LIKE '%Your code is %'
+       OR dev_hint LIKE '%#share=t:%' OR dev_hint LIKE '%#reset=r_%' OR dev_hint LIKE '%/r/%' OR dev_hint LIKE '%OTP for signing:%' OR dev_hint LIKE '%sign turn (external):%'`).all();
+  if (!rows.length) return { rewritten: 0, sealed: 0 };
+  const shares = [];
+  for (const sh of db.prepare('SELECT token, token_sealed, expires_at, revoked_at FROM shares WHERE token_sealed IS NOT NULL').all()) {
+    const plain = secretOpen(sh.token_sealed, SHARE_TOKEN_CTX);
+    if (plain) shares.push({ plain, key: sh.token, row: sh });
+  }
+  const put = db.prepare('UPDATE outbox SET subject=?, body=?, dev_hint=?, reveal_sealed=?, reveal_until=?, reveal_ref=?, about_user=? WHERE id=?');
+  let rewritten = 0, sealed = 0;
+  db.exec('BEGIN');
+  try {
+    for (const r of rows) {
+      const text = [r.subject, r.body, r.dev_hint].map(x => String(x || '')).join('\n');
+      const secrets = []; let ref = null, until = null, about = null;
+      for (const sh of shares) if (text.includes(sh.plain)) { secrets.push(sh.plain); if (!ref) { ref = 'share:' + sh.key; until = sh.row.expires_at; } }
+      for (const m of text.matchAll(/#reset=(r_[0-9a-f]+)\.([0-9a-f]{8,})/g)) {
+        secrets.push(m[2]);
+        const rr = db.prepare('SELECT user_id, expires FROM resets WHERE id=? AND token_hash=?').get(m[1], sha(m[2]));
+        if (rr) { ref = 'resets:' + m[1]; until = Number(rr.expires); about = rr.user_id; }
+      }
+      for (const m of text.matchAll(/\/r\/([a-f0-9]{48})\b/g)) {
+        secrets.push(m[1]);
+        const ik = db.prepare('SELECT id, by_id, check_token_exp FROM intake_requests WHERE check_token_hash=?').get(crypto.createHash('sha256').update(m[1]).digest('hex'));
+        if (ik) { ref = 'ikcheck:' + ik.id; until = ik.check_token_exp; about = ik.by_id; }
+      }
+      for (const m of text.matchAll(/(?:OTP for signing: |Your code is )(\d{4,8})\b/g)) secrets.push(m[1]);
+      for (const m of text.matchAll(/sign turn \(external\): (?!sha256:)([A-Za-z0-9_-]{16,})/g)) secrets.push(m[1]);
+      if (!secrets.length) continue;
+      /* email-off rows only (a hint was kept): seal while the link still works; a sent row, or a dead link, keeps nothing */
+      const live = !r.sent && r.dev_hint != null && !!ref && outboxRefLive(ref);
+      const k = outboxKeep({ id: r.id, subject: r.subject, body: r.body, devHint: r.dev_hint, secrets, sent: !live, emailOn: false });
+      const keepSealed = live ? k.sealed : r.reveal_sealed || null;
+      put.run(k.subject, k.body, k.devHint, keepSealed, keepSealed ? outboxRevealUntil(until) : null, keepSealed ? ref : null, about, r.id);
+      rewritten++; if (live && k.sealed) sealed++;
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  if (rewritten) {
+    console.warn(`[outbox] S1: ${rewritten} stored email${rewritten === 1 ? '' : 's'} had a live link or code; written "…" in the outbox`
+      + (sealed ? ` (${sealed} kept sealed for an admin's Show link until ${sealed === 1 ? 'it runs' : 'they run'} out)` : '') + '.');
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:outboxSecretsMigrate', _); }
+  }
+  return { rewritten, sealed };
+}
+/* THE ONE WRITER OF AN OUTBOX ROW: every INSERT goes through here (sendEmail and the six notes a sweep keeps when it
+   could not send), so no row can be written around outboxKeep */
+function outboxWrite(r) {
+  const k = outboxKeep({ id: r.id, subject: r.subject, body: r.body, devHint: r.devHint, secrets: r.secrets, sent: !!r.sent, emailOn: EMAIL_ON() });
+  db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at,job_id,mail_key,share_token,reveal_sealed,reveal_until,reveal_ref,about_user) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(r.id, r.to || '', k.subject, k.body, r.sent ? 1 : 0, r.provider || 'outbox', k.devHint, r.detail || null, r.at || now(),
+      r.job || null, r.mailKey || null, r.shareToken || null,
+      k.sealed, k.sealed ? outboxRevealUntil(r.secretsUntil) : null, k.sealed ? (r.secretsRef || null) : null, r.aboutUser ? String(r.aboutUser) : null);
+  /* ONE SEALED COPY PER RECORD: a fresh code (or a resend) for the same link replaces the earlier one, so Show link never
+     hands over a code that no longer works */
+  if (k.sealed && r.secretsRef) db.prepare('UPDATE outbox SET reveal_sealed=NULL WHERE reveal_ref=? AND id<>? AND reveal_sealed IS NOT NULL').run(String(r.secretsRef), r.id);
+  return k;
+}
+/* a sweep's note to the admins that it could not run: no email made, no secret named — still the one writer */
+const outboxNote = (id, to, subject, body, hint) => outboxWrite({ id, to, subject, body, devHint: hint, provider: 'system', sent: 0, secrets: [], at: now() });
 async function sendEmail(to, subject, body, devHint, opts = {}) {
   /* a confidential deal reaches a colleague outside its list by its code name (piece 11) */
   { const m = cnMailMask(to, { subject, body, html: opts.html || null }); subject = m.subject; body = m.body; if (opts.html) opts = { ...opts, html: m.html }; }
@@ -6004,8 +6141,9 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
   const rowDetail = attachments.length
     ? [detail, 'attachments: ' + attachments.map(a => a.filename).join(', ')].filter(Boolean).join(' · ')
     : detail;
-  db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at,job_id,mail_key,share_token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-    .run(id, to || '', subject, sent ? srvLinksOutOf(body) : body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at, retry, retry ? mailKey : null, null);
+  /* S1: the row keeps what outboxKeep allows — never a live link or code (opts.secrets names them) */
+  outboxWrite({ id, to, subject, body, sent, provider, devHint: EMAIL_ON() ? null : (devHint || null), detail: rowDetail, at,
+    job: retry, mailKey: retry ? mailKey : null, secrets: opts.secrets, secretsUntil: opts.secretsUntil, secretsRef: opts.secretsRef, aboutUser: opts.aboutUser });
   return { id, sent, provider, detail, attached: attachments.map(a => a.filename), ...(retry ? { retrying: true, job: retry } : {}) };
 }
 /* ONE TRY AT THE MAIL SERVICE: { sent, provider, detail, transient } — `transient` when trying again later may work (it
@@ -6055,7 +6193,9 @@ async function mailJobDeliver(job) {
   const r = await mailProviderSend(m);
   const row = (sql, ...v) => { try { db.prepare(sql).run(...v); } catch (e) { srvFailLog('the outbox', e); } };
   if (r.sent) {
-    row('UPDATE outbox SET sent=1, provider=?, body=?, detail=? WHERE id=?', r.provider, srvLinksOutOf(String(m.text || '')),
+    /* S1: the row's words were written once, by outboxKeep, with every secret out — a later try never writes them again
+       from the kept message (that put the reset link, the code, back in plain) */
+    row('UPDATE outbox SET sent=1, provider=?, detail=? WHERE id=?', r.provider,
       `Sent on try ${job.tries + 1}.` + ((m.attachments || []).length ? ' · attachments: ' + m.attachments.map(a => a.filename).join(', ') : ''), String(m.outboxId || ''));
     /* "SENT" MEANS SENT: the link this email was about (srvShareMailMark wrote it on the row) learns it went */
     const sh = mailOutboxShare(m.outboxId);
@@ -16936,7 +17076,9 @@ app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
       + `\n${tFor(L, 'mail_ik_check_tap', { days: IK_CHECK_LINK_DAYS })}\n${ikCheckLinkUrl(req, tok)}\n`
       + `\n${tFor(L, ikCheckTargetDays() === 1 ? 'mail_ik_check_due_one' : 'mail_ik_check_due_other', { n: ikCheckTargetDays() })}\n`
       + `\n${contractUrl(req, r.contract_id)}\n\n${tFor(L, 'mail_ik_check_how')}\n\n${tFor(L, 'mail_automated_notice')}`;
-    mail = mailReport(await sendEmail(u.email, tFor(L, 'mail_ik_check_subject', vars), body, `request check: ${r.id}`));
+    /* S1: the check link's secret is named, so the outbox keeps "…" (sealed for an admin's Show link while email is off) */
+    mail = mailReport(await sendEmail(u.email, tFor(L, 'mail_ik_check_subject', vars), body, `request check: ${r.id}`,
+      { secrets: [tok], secretsUntil: Date.now() + IK_CHECK_LINK_DAYS * 864e5, secretsRef: 'ikcheck:' + r.id, aboutUser: u.id }));
   }
   const after = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id);
   res.json({ ok: true, request: intakeRowFor(after, req.user), mail });
@@ -23038,10 +23180,10 @@ async function srvDistributeTo(c, recipients, appUrl) {
        they get the seal and no link at all — which is what the part-signed
        notice already does, and is honest. */
     const external = r.party === 'counterparty' || r.party === 'external';
-    let door = external ? '' : appUrl;
+    let door = external ? '' : appUrl, own = null;
     if (external) {
       /* their own link (R10-5), written the one way their page reads a server link (#share=t:…, R10-6) */
-      const own = srvTheirLinkFor(c.id, email);
+      own = srvTheirLinkFor(c.id, email);
       if (own) door = `${String(appUrl || '').replace(/\/+$/, '')}/#share=t:${shPlain(own.token)}`;
     }
     const doorLine = door
@@ -23072,7 +23214,8 @@ async function srvDistributeTo(c, recipients, appUrl) {
     const drawnHtml = (external && outsideLookOn()) ? smTextLetterHtml(body, { drop: ['This is an automated notice from HaTi CLM.'], sign: { org: ourOrg } }) : null;
     const sent = await sendEmail(email, subject, body,
       st.fully ? `executed copy: ${c.id}` : `part-signed notice: ${c.id}`,
-      { ...(external ? { replyTo: mailReplyFor(null, null, c) } : {}), ...(att ? { attachments: [att] } : {}), ...(drawnHtml ? { html: drawnHtml } : {}) });
+      { ...(external ? { replyTo: mailReplyFor(null, null, c) } : {}), ...(att ? { attachments: [att] } : {}), ...(drawnHtml ? { html: drawnHtml } : {}),
+        ...(own && door ? shareMailSecrets(own) : {}) });   /* S1: their link's secret named */
     /* Say what actually happened to each message. 'sent' used to stand for
        every non-delivered outcome, so a provider refusal and a not-configured
        outbox both wore a green light. Delivered / outbox / failed now, with
@@ -24072,9 +24215,11 @@ function srvChaseNoteIn(body, note) {
 }
 async function srvChaseSend(req, c, o, to, { firm = false, note = '' } = {}) {
   /* the Legora way where the outside look is on: the same words in the letter's shape (it is already signed) */
+  const own = srvTheirLinkFor(c.id, to);   /* S1: the link srvChaseMail writes, named so the outbox keeps "…" */
   const m0 = srvChaseMail(req, c, o, to, { firm });
   const m = { ...m0, body: srvChaseNoteIn(m0.body, note) };
-  const r = await sendEmail(to, m.subject, m.body, `chase: ${c.name || c.id}`, { replyTo: mailReplyFor(req, null, c), ...(outsideLookOn() ? { html: smTextLetterHtml(m.body) } : {}) });
+  const r = await sendEmail(to, m.subject, m.body, `chase: ${c.name || c.id}`, { replyTo: mailReplyFor(req, null, c), ...(outsideLookOn() ? { html: smTextLetterHtml(m.body) } : {}),
+    ...(own && own.token ? shareMailSecrets(own) : {}) });
   return r;
 }
 function srvChaseMail(req, c, o, to, { firm = false } = {}) {
@@ -24285,7 +24430,7 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
   for (const p of people){
     if (p.id && String(p.id) === String(req.user.id)) continue;   /* nobody is told about their own note */
     const u = p.id ? db.prepare('SELECT * FROM users WHERE id=?').get(p.id) : null;
-    let to = '', name = p.name, link = appUrl, inside = true;
+    let to = '', name = p.name, link = appUrl, inside = true, own = null;
     if (u){
       if (!inScope(folderScopeFor(u), row.folder)){
         skipped.push({ id: p.id, name: u.name, why: 'no-access' }); continue;
@@ -24302,7 +24447,7 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
       if (!to && key && key === cpName) to = String(c.counterpartyEmail || '').trim();
       name = (r2 && r2.name) || p.name;
       /* THEIR OWN link, by their address — never the contract's newest, whoever it was made for (R10-5) */
-      const own = srvTheirLinkFor(req.params.id, to);
+      own = srvTheirLinkFor(req.params.id, to);
       link = own ? shareUrl(req, own.token) : ''; inside = false;
       if (!r2 && key !== cpName){ skipped.push({ id: p.id, name: p.name, why: 'unknown' }); continue; }
       if (!crossed) { skipped.push({ id: p.id, name, why: 'not-shared' }); continue; }
@@ -24324,7 +24469,7 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
         + `\n${tFor(L, 'mail_automated_notice')}`,
       `mention: ${req.params.id} -> ${to}`,
       /* f1021: somebody on the other side who presses Reply reaches the colleague who tagged them (mailReplyFor). */
-      inside ? {} : { replyTo: mailReplyFor(req, null, c) });
+      inside ? {} : { replyTo: mailReplyFor(req, null, c), ...(own ? shareMailSecrets(own) : {}) });   /* S1: their link's secret named */
     told.push({ id: p.id, name, to, ...mailReport(r3) });
     /* EVERY MAIL TO THE OTHER SIDE IS SAID IN HISTORY, sent or not (FE15-2) — as the chase route says its own */
     if (!inside) {
@@ -25206,12 +25351,14 @@ app.post('/api/users', auth, admin, async (req, res) => {
      temporary password, and nobody finds out until they say so. It is awaited
      now and reported for what actually happened; the admin can then hand the
      password over another way, which is the whole point of being told. */
-  const link = inviteLinkMint(u, req);
-  const mailed = await welcomeMail(u, req, 'invite', link);
+  const inv = inviteLinkMint(u, req);
+  const mailed = await welcomeMail(u, req, 'invite', inv);
   /* the link goes back to the ADMIN only where the mail did not go (owner's pick: "copy the link instead"), so they can
      hand it over another way — the same rule as a reset's temporary password, shown once */
   const went = mailReport(mailed);
-  res.json({ ok: true, user: publicUser(u), ...went, ...(went.emailSent ? {} : { inviteLink: link }) });
+  /* S5: the reply may carry the link, so no copy of it is kept on the way (no-store) */
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, user: publicUser(u), ...went, ...(went.emailSent ? {} : { inviteLink: inv.link }) });
 });
 /* THE INVITE LINK: one use, INVITE_LINK_DAYS long, the reset route's own record (a row in `resets`), so the page that
    sets a new password from a link is the one place a password is set from a link. A fresh one retires every earlier
@@ -25219,19 +25366,23 @@ app.post('/api/users', auth, admin, async (req, res) => {
 const INVITE_LINK_DAYS = 7;
 function inviteLinkMint(u, req) {
   db.prepare('UPDATE resets SET used=1 WHERE user_id=? AND used=0').run(u.id);
-  const token = rid(16), id = 'r_' + rid(6);
-  db.prepare('INSERT INTO resets (id,user_id,token_hash,expires,used) VALUES (?,?,?,?,0)').run(id, u.id, sha(token), Date.now() + INVITE_LINK_DAYS * 864e5);
-  return `${srvAppUrl(req)}#reset=${id}.${token}`;
+  const token = rid(16), id = 'r_' + rid(6), until = Date.now() + INVITE_LINK_DAYS * 864e5;
+  db.prepare('INSERT INTO resets (id,user_id,token_hash,expires,used,door) VALUES (?,?,?,?,0,?)').run(id, u.id, sha(token), until, 'invite');
+  /* S1: the link with its own secret, end and record, so the welcome names them to the outbox (welcomeMail) */
+  return { link: `${srvAppUrl(req)}#reset=${id}.${token}`, token, until, ref: 'resets:' + id };
 }
 /* THE WELCOME, ONE TEXT for the first send and any later one, so the two can
    never say different things. It never carries the password: the admin hands
    that over, which is why the account starts with mustChangePassword. */
-function welcomeMail(u, req, tag, link){
+function welcomeMail(u, req, tag, inv){
+  const link = inv.link;
   const org = getSetting('org');
   /* the welcome carries the link where they set their own password (owner, 2 Dec 2026); it never carries a password */
   return sendEmail(u.email, `You've been added to ${org?.name || 'a HaTi workspace'}`,
     `${req.user.name} added you to ${org?.name || 'the workspace'} on HaTi as ${srvRolePlain(u.role)}.\n\nSet your own password here (the link works once, for ${INVITE_LINK_DAYS} days):\n${link}\n\nThen sign in at ${srvAppUrl(req).replace(/\/$/, '')} with your email and that password.\n\nNew to HaTi? Once you are in, tell Jambo "I'm new" and he will show you around.`,
-    `${tag}: ${u.email} (${u.role})`);
+    `${tag}: ${u.email} (${u.role})`,
+    /* S1: the invite link's secret named; the outbox keeps "…" (sealed for an admin's Show link while email is off) */
+    { secrets: [inv.token], secretsUntil: inv.until, secretsRef: inv.ref, aboutUser: u.id });
 }
 /* ---- SEND THE WELCOME AGAIN (16 Oct 2026, the Control Room built in full:
    "1 invitation not accepted — Resend") ----
@@ -25248,13 +25399,14 @@ app.post('/api/users/:id/invite', auth, admin, async (req, res) => {
   if (!prefs.mustChangePassword)
     return res.status(409).json({ error: `${u.name || u.email} has already signed in — there is no invitation to send again` });
   if (!validEmail(u.email)) return res.status(409).json({ error: `${u.name || 'This member'} has no email address on file` });
-  const link = inviteLinkMint(u, req);
-  const mailed = await welcomeMail(u, req, 'invite again', link);
+  const inv = inviteLinkMint(u, req);
+  const mailed = await welcomeMail(u, req, 'invite again', inv);
   prefs.invitedAgainAt = now();
   db.prepare('UPDATE users SET prefs=? WHERE id=?').run(JSON.stringify(prefs), u.id);
   acctRecord(req.user, u, 'invite', 'a fresh link to set their own password; the earlier one no longer works');
   const went = mailReport(mailed);
-  res.json({ ok: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)), ...went, ...(went.emailSent ? {} : { inviteLink: link }) });
+  res.set('Cache-Control', 'no-store');   /* S5 */
+  res.json({ ok: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)), ...went, ...(went.emailSent ? {} : { inviteLink: inv.link }) });
 });
 
 /* ---- AN ADMIN RESETS A COLLEAGUE'S PASSWORD (owner, 25 Nov 2026: "give me the ability to reset someones password";
@@ -27336,8 +27488,16 @@ const appUrlWarn = () => {
     + ' anyone. Set APP_URL to this deployment\'s public address, e.g. APP_URL=https://hati.example.com');
 };
 /* a link is written from its SECRET: a caller holding the stored key (or the row) is given the secret back (shPlain) */
+/* the secret a link is written from (S1: the same value a mail names in `secrets`, so the outbox keeps "…") */
+const shareSecretOf = token => (shIsKey(token) ? shPlain(token) : (token && typeof token === 'object' ? shPlain(token) : token)) || '';
 const shareUrl = (req, token) =>
-  (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/#share=t:' + (shIsKey(token) ? shPlain(token) : (token && typeof token === 'object' ? shPlain(token) : token));
+  (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/#share=t:' + shareSecretOf(token);
+/* S1: what a mail about one share link names to the outbox — its secret, its end and its record */
+const shareMailSecrets = s => {
+  const key = s && typeof s === 'object' ? s.token : s;
+  const row = s && typeof s === 'object' ? s : (key ? db.prepare('SELECT token, expires_at FROM shares WHERE token=?').get(String(key)) : null);
+  return { secrets: [shareSecretOf(row || key)], secretsUntil: row && row.expires_at ? row.expires_at : null, secretsRef: row ? 'share:' + row.token : null };
+};
 const shareExpired = s => !!(s.expires_at && Date.parse(s.expires_at) < Date.now());
 /* ---- THEIR OWN LINK, OR NONE (Deep Check R10-5, 30 Nov 2026) ----
    A mail to somebody on the other side carries the link THEY hold: the newest live link made for their address on
@@ -28039,7 +28199,7 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
          out in English, including from a Swedish workspace. The internal
          signer's own notification has passed this all along. */
       senderLang: req && req.user && req.user.lang });
-    const r = await sendEmail(ns.recipient_email, mail.subject, mail.body, `sign turn (external): ${ns.token}`, { replyTo: mailReplyFor(req, ns, srvStoredContract(contractId)), ...(mail.html ? { html: mail.html } : {}) });
+    const r = await sendEmail(ns.recipient_email, mail.subject, mail.body, `sign turn (external): ${ns.token}`, { ...shareMailSecrets(ns), replyTo: mailReplyFor(req, ns, srvStoredContract(contractId)), ...(mail.html ? { html: mail.html } : {}) });
     srvShareMailMark(ns.token, r, r.detail);
   } catch (_) { hatiQuiet('server:releaseOneSignerLink (3)', _); /* the signature that triggered this is safe regardless */ }
 }
@@ -28641,7 +28801,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
         const mail = signerTurnEmail({ signer: signerRow, plan: rt.plan, payload,
           link: exLink, expiresAt: existing.expires_at,
           senderLang: req && req.user && req.user.lang });   /* see the note above */
-        const r2 = await sendEmail(sendTo, mail.subject, mail.body, `sign turn (external): ${existing.token}`, { replyTo: mailReplyFor(req, existing), ...(mail.html ? { html: mail.html } : {}) });
+        const r2 = await sendEmail(sendTo, mail.subject, mail.body, `sign turn (external): ${existing.token}`, { ...shareMailSecrets(existing), replyTo: mailReplyFor(req, existing), ...(mail.html ? { html: mail.html } : {}) });
         exSent = !!r2.sent; exErr = r2.detail || null;
         // sent_at means the provider ACCEPTED it; a failed attempt records why.
         srvShareMailMark(existing.token, r2, exErr);
@@ -28696,7 +28856,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
   if (ch === 'email' && signerId && !heldForTurn) {
     const mail = signerTurnEmail({ signer: signerRow, plan: signerPlanAll, payload, link, expiresAt: expires,
       senderLang: req && req.user && req.user.lang });   /* see the note above */
-    const r = await sendEmail(email, mail.subject, mail.body, `sign turn (external): ${token}`, { replyTo: mailReplyFor(req), ...(mail.html ? { html: mail.html } : {}) });
+    const r = await sendEmail(email, mail.subject, mail.body, `sign turn (external): ${token}`, { ...shareMailSecrets(token), replyTo: mailReplyFor(req), ...(mail.html ? { html: mail.html } : {}) });
     emailSent = !!r.sent; emailError = r.detail || null;
     // sent_at means the provider ACCEPTED it; a failed attempt records why,
     // so the Signature-progress row can say "send failed — resend" instead of
@@ -28767,7 +28927,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
       ...srvMailCodeOf(shareId) });
     const r = await sendEmail(email,
       mail.subject,
-      mail.body, `share link: ${link}`, { replyTo: mailReplyFor(req), html: mail.html });
+      mail.body, `share link: ${link}`, { ...shareMailSecrets(token), replyTo: mailReplyFor(req), html: mail.html });
     emailSent = !!r.sent; emailError = r.detail || null;
     /* ---- THE RECORD SAYS WHAT ACTUALLY HAPPENED ----
        This stamped sent_at whatever the provider did, and never wrote
@@ -30784,7 +30944,7 @@ app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShar
       org: payload.org, cName: pc.name || s.contract_id || 'a contract', recName: String(letter.recName || s.recipient_name || '').slice(0, 120),
       message: note, subject: letter.subject, link, expires: s.expires_at, durable: !!s.durable, round: shareRoundOf(pc.negotiation), answers: shareAnswersOf(pc, s.contract_id ? srvStoredContract(s.contract_id) : null), codeOn: shareNeedsCode(s),
       ...srvMailCodeOf(s.contract_id) });
-    const r = await sendEmail(s.recipient_email, mail.subject, mail.body, `share letter: ${link}`, { replyTo: mailReplyFor(req, s), html: mail.html });
+    const r = await sendEmail(s.recipient_email, mail.subject, mail.body, `share letter: ${link}`, { ...shareMailSecrets(s), replyTo: mailReplyFor(req, s), html: mail.html });
     emailSent = !!r.sent; emailError = r.detail || null;
     if (!emailSent && !emailError) emailError = mailReport(r).emailError;
     srvShareMailMark(s.token, r, emailError);
@@ -30806,7 +30966,7 @@ app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShar
     ]).filter(Boolean).join('\n');
     const r = await sendEmail(s.recipient_email,
       turnMail ? `Your turn: "${cName}"` : `Updated: "${cName}" is ready for your review`,
-      body, `${turnMail ? 'your turn' : 'share refresh'}: ${link}`, { replyTo: mailReplyFor(req, s) });
+      body, `${turnMail ? 'your turn' : 'share refresh'}: ${link}`, { ...shareMailSecrets(s), replyTo: mailReplyFor(req, s) });
     emailSent = !!r.sent; emailError = r.detail || null;
     if (!emailSent && !emailError) emailError = mailReport(r).emailError;
     /* See the note on the mint route above: only a real send is recorded as one. */
@@ -30933,10 +31093,10 @@ app.post('/api/shares/:token/resend', auth, editor, rlShareSend, async (req, res
     let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) { hatiQuiet('server:POST /api/shares/:token/resend', _);}
     const cName = (p.contract && p.contract.name) || s.contract_id || 'a contract';
     const L = outsideLookOn() ? srvReminderMail(s, p, req.user.name, req.user.title || '', !s.first_opened_at) : null;
-    const r = L ? await sendEmail(s.recipient_email, L.subject, L.body, `share resend: ${link}`, { replyTo: mailReplyFor(req, s), html: L.html })
+    const r = L ? await sendEmail(s.recipient_email, L.subject, L.body, `share resend: ${link}`, { ...shareMailSecrets(s), replyTo: mailReplyFor(req, s), html: L.html })
       : await sendEmail(s.recipient_email, `Reminder: "${cName}" is waiting for your review`,
       `${req.user.name} at ${p.org || 'HaTi'} is waiting for your response on "${cName}".\n\nReview it here — no account needed:\n${link}\n\n${s.expires_at ? `This link expires on ${chaseDayWords(s.expires_at, 'en')}.` : ''}`,
-      `share resend: ${link}`, { replyTo: mailReplyFor(req, s) });
+      `share resend: ${link}`, { ...shareMailSecrets(s), replyTo: mailReplyFor(req, s) });
     emailSent = !!r.sent; emailError = r.detail || null;
     /* See the note on the mint route above: only a real send is recorded as one. */
     srvShareMailMark(s.token, r, emailError);
@@ -31098,7 +31258,9 @@ app.post('/api/shares/:token/otp', rlOtp, rlOtpToken, async (req, res) => {     
   const cm = codeMailOf({ code, open: (req.body || {}).for === 'open' && shareNeedsCode(s), minutes: 10,
     cName: srvMailCodeOf(s.contract_id).code ? shareMailNameOf(srvMailCodeOf(s.contract_id)) : ((otpP.contract && otpP.contract.name) || ''),
     sender: otpP.sharedBy || '', drawn: outsideLookOn() });
-  const mailed = await sendEmail(invited, cm.subject, cm.body, `OTP for signing: ${code}`, { replyTo: mailReplyFor(null, s), ...(cm.html ? { html: cm.html } : {}) });
+  /* S1: the code is named, so the outbox keeps "…" (sealed for an admin's Show link while email is off, ten minutes) */
+  const mailed = await sendEmail(invited, cm.subject, cm.body, `OTP for signing: ${code}`, { replyTo: mailReplyFor(null, s), ...(cm.html ? { html: cm.html } : {}),
+    secrets: [code], secretsUntil: expires, secretsRef: 'otp:' + req.params.token });
   // The code is NEVER returned to the caller. This endpoint is public and the
   // caller is the party being verified — handing them the code makes the check
   // theatre. With no mail provider the code queues to the admin-only outbox
@@ -32063,7 +32225,7 @@ app.post('/api/password/reset-request', rlReset, async (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE email=?').get(email);
   if (u) {
     const token = rid(16), id = 'r_' + rid(6);
-    db.prepare('INSERT INTO resets (id,user_id,token_hash,expires,used) VALUES (?,?,?,?,0)').run(id, u.id, sha(token), Date.now() + 30 * 60 * 1000);
+    db.prepare('INSERT INTO resets (id,user_id,token_hash,expires,used,door) VALUES (?,?,?,?,0,?)').run(id, u.id, sha(token), Date.now() + 30 * 60 * 1000, 'reset');
     /* this deployment's own address, never the Host a request names (fresh eyes on Deep Check R8-3: a reset token mailed on a link to anybody's site) */
     const link = `${srvAppUrl(req)}#reset=${id}.${token}`;
     // C-2: the reset link goes to email, or (no provider) to the ADMIN-ONLY
@@ -32082,7 +32244,9 @@ app.post('/api/password/reset-request', rlReset, async (req, res) => {
        message it will not admit to having sent. The failure is a fact for the
        ADMIN, who can see it on Build & Launch and in the outbox; it is not a
        fact this response may carry. */
-    await sendEmail(email, 'Reset your HaTi password', `Open this link to set a new password (valid 30 minutes):\n${link}`, `Reset link: ${link}`);
+    /* S1: the link's secret is named, so the outbox keeps "…" (sealed for an admin's Show link while email is off) */
+    await sendEmail(email, 'Reset your HaTi password', `Open this link to set a new password (valid 30 minutes):\n${link}`, `Reset link: ${link}`,
+      { secrets: [token], secretsUntil: Date.now() + 30 * 60 * 1000, secretsRef: 'resets:' + id, aboutUser: u.id });
   }
   res.json({ ok: true, emailSent: EMAIL_ON() }); // never leak whether the email exists, and never return the token
 });
@@ -32110,12 +32274,29 @@ app.post('/api/password/change', auth, rlPwChange, (req, res) => {
   // every other session for this user is invalidated; this one keeps working
   db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(u.id, req.token);
   srvRetireResetLinks(u.id);
+  srvPasswordSetSaid(u, 'change');   /* S1: on record, and the person told */
   res.json({ ok: true });
 });
 
 /* EVERY UNUSED INVITE OR RESET LINK OF ONE PERSON, RETIRED (fresh-eyes check, 3 Dec 2026): called wherever a password
    is set and when the person is removed — the only links left working are ones minted after it */
 function srvRetireResetLinks(userId){ db.prepare('UPDATE resets SET used=1 WHERE user_id=? AND used=0').run(String(userId || '')); }
+/* S1 — A PASSWORD SET IS ON RECORD, AND ITS OWNER IS TOLD (secrets audit, owner's ruling, 9 Dec 2026): every completed
+   reset, invite acceptance or own change writes one line in the company's history (who, when, which door) and, where
+   email works, mails the person "your password was changed" — so a link taken by somebody else (read from an outbox, a
+   backup, a forwarded email) cannot set a password unseen. The mail carries no link and no password. */
+ACCT_KINDS.pwset = 'Password set';
+const PW_DOOR_WORDS = { reset: 'with a reset link', invite: 'with their invitation link', change: 'by changing it while signed in', link: 'with a link' };
+function srvPasswordSetSaid(u, door) {
+  if (!u) return;
+  const how = PW_DOOR_WORDS[door] || PW_DOOR_WORDS.link;
+  acctRecord(u, u, 'pwset', how);
+  if (!EMAIL_ON() || !validEmail(u.email)) return;
+  const org = getSetting('org');
+  Promise.resolve(sendEmail(u.email, `Your ${org?.name || 'HaTi'} password was changed`,
+    `Hello ${u.name || ''},\n\nThe password of your HaTi account (${u.email}) was changed ${how}, on ${new Date().toUTCString()}.\n\nIf this was you, there is nothing to do.\nIf it was not you, tell an admin of ${org?.name || 'your workspace'} at once: they can reset it and end every session.\n\nThis email carries no link and no password.`,
+    `password changed: ${u.email} (${door})`)).catch(err => hatiQuiet('server:srvPasswordSetSaid', err));
+}
 app.post('/api/password/reset', (req, res) => {
   const { token, password } = req.body || {};
   const [id, raw] = String(token || '').split('.');
@@ -32129,6 +32310,7 @@ app.post('/api/password/reset', (req, res) => {
   db.prepare('UPDATE users SET salt=?, hash=?, prefs=?, pw_at=? WHERE id=?').run(salt, hashPw(password, salt), JSON.stringify(rprefs), now(), row.user_id);
   srvRetireResetLinks(row.user_id);   /* this link and every other one still unused (an invite too) */
   db.prepare('DELETE FROM sessions WHERE user_id=?').run(row.user_id); // force re-login everywhere
+  srvPasswordSetSaid(ru, row.door || 'link');   /* S1: on record, and the person told */
   res.json({ ok: true });
 });
 
@@ -32195,12 +32377,38 @@ app.get('/api/outbox', auth, admin, (req, res) => {
      back cannot be checked. */
   /* W7: a kept email's job rides its row — still being tried, or on the failed list with Try again */
   /* …and every email on the failed list rides too, however old, so its Try again is always on a screen */
-  const all = db.prepare(`SELECT o.id,o.to_addr,o.subject,o.body,o.sent,o.provider,o.dev_hint,o.detail,o.created_at,o.job_id,j.status AS job_status
+  /* S1: a row says only WHETHER a sealed link waits behind "Show link" (revealable), never the sealed form */
+  outboxRevealSweep();
+  const all = db.prepare(`SELECT o.id,o.to_addr,o.subject,o.body,o.sent,o.provider,o.dev_hint,o.detail,o.created_at,o.job_id,j.status AS job_status,
+    (o.reveal_sealed IS NOT NULL) AS revealable, o.reveal_until
     FROM outbox o LEFT JOIN jobs j ON j.id = o.job_id WHERE o.id IN (SELECT id FROM outbox ORDER BY created_at DESC LIMIT 40) OR j.status='failed'
-    ORDER BY o.created_at DESC LIMIT 240`).all();
+    ORDER BY o.created_at DESC LIMIT 240`).all().map(r => ({ ...r, revealable: !!r.revealable, reveal_until: r.revealable ? r.reveal_until : null }));
   const marks = outsideMarksFor(req.user);
   const rows = all.filter(r => !namesOutside(marks, r.subject, r.body, r.detail));
   res.json({ emailConfigured: EMAIL_ON(), items: rows, hidden: all.length - rows.length, health: emailHealth(), mail: mailCfgOf() });
+});
+/* S1 — SHOW LINK: an Admin's deliberate press opens ONE sealed link from the outbox (email is not set up, so this is
+   how a person gets their reset or invite link). Every opening is a line in the company's history — who opened which
+   email's link, for which account — so no Admin reads another person's link (another Admin's included) without it
+   being on record. The answer is never kept by the browser beyond the screen (no-store). A link that ran out, was used
+   or was replaced opens nothing (410) and its sealed copy is wiped. The stream wall holds as it does for the list. */
+ACCT_KINDS.linkshown = 'Link shown from the outbox';
+app.post('/api/outbox/:id/reveal', auth, admin, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const r = db.prepare('SELECT id, to_addr, subject, body, detail, reveal_sealed, reveal_until, reveal_ref, about_user FROM outbox WHERE id=?').get(String(req.params.id || ''));
+  if (!r || namesOutside(outsideMarksFor(req.user), r.subject, r.body, r.detail)) return res.status(404).json({ error: 'No such email in the outbox' });
+  if (!r.reveal_sealed) return res.status(410).json({ error: 'This email keeps no link to show: it went, or its link has run out or been used.' });
+  if (!(Date.parse(r.reveal_until || '') > Date.now()) || !outboxRefLive(r.reveal_ref)) {
+    db.prepare('UPDATE outbox SET reveal_sealed=NULL WHERE id=?').run(r.id);
+    return res.status(410).json({ error: 'This link has run out, been used or been replaced, so there is nothing to show. Send a fresh one.' });
+  }
+  const opened = secretOpen(r.reveal_sealed, OUTBOX_REVEAL_CTX(r.id));
+  let orig = null; try { orig = opened ? JSON.parse(opened) : null; } catch (e) { hatiQuiet("server:POST /api/outbox/:id/reveal", e); orig = null; }
+  if (!orig) return res.status(410).json({ error: 'This link does not open with this server\'s key, so there is nothing to show. Send a fresh one.' });
+  const about = r.about_user ? db.prepare('SELECT id, name, email FROM users WHERE id=?').get(String(r.about_user)) : null;
+  acctRecord(req.user, about || { id: '', name: String(r.to_addr || '') }, 'linkshown',
+    `the link in “${String(r.subject || '').slice(0, 120)}” to ${String(r.to_addr || '').slice(0, 120)}, shown from the outbox because email is not set up`);
+  res.json({ ok: true, hint: orig.hint || null, body: orig.body || '', until: r.reveal_until });
 });
 /* SAVE OR REMOVE THE MAIL KEY (and the From address) from the screen — the
    PUT /api/ai/config pattern: admin only, stored server-side, never returned.
@@ -32282,10 +32490,10 @@ function runShareNudges() {
     let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) { hatiQuiet('server:runShareNudges (2)', _);}
     const cName = (p.contract && p.contract.name) || s.contract_id || 'a contract';
     const L = outsideLookOn() ? srvReminderMail(s, p, p.sharedBy || '', '', true) : null;
-    const went = L ? sendEmail(s.recipient_email, L.subject, L.body, 'share nudge', { replyTo: mailReplyFor(null, s), html: L.html })
+    const went = L ? sendEmail(s.recipient_email, L.subject, L.body, 'share nudge', { ...shareMailSecrets(s), replyTo: mailReplyFor(null, s), html: L.html })
       : sendEmail(s.recipient_email, `Reminder: "${cName}" is waiting for your review`,
       `${p.sharedBy || 'The sender'} at ${p.org || 'HaTi'} shared "${cName}" with you ${SHARE_NUDGE_DAYS} days ago and it hasn't been opened yet.\n\nReview it here — no account needed:\n${shareUrl(null, s.token)}\n\n${s.expires_at ? `This link expires on ${chaseDayWords(s.expires_at, 'en')}.` : ''}`,
-      'share nudge', { replyTo: mailReplyFor(null, s) });
+      'share nudge', { ...shareMailSecrets(s), replyTo: mailReplyFor(null, s) });
     /* `reminded_at` MEANS A REMINDER WENT (Deep Check R9-4): stamped once the provider took it, or it waits in the outbox
        of a server with no provider (honest delivery); a refused one is not stamped, so the next sweep tries again. */
     Promise.resolve(went).then(r => {
@@ -34575,10 +34783,10 @@ async function runAgent(k, trigger, who, fn, { subject = '' } = {}) {
     console.warn(`[agent:${k}] run failed:`, msg);
     db.prepare('UPDATE agent_runs SET finished_at=?, error=?, cost=? WHERE id=?').run(now(), msg.slice(0, 500), cost, id);
     try {
-      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
-        .run('ag_' + rid(6), 'admin', `A Jambo agent did not finish: ${AGENT_NAME_EN[k] || k}`,
-          `The "${AGENT_NAME_EN[k] || k}" agent stopped part-way through this run, so some of its work was not done.\n\nReason: ${msg}`,
-          'system', 'agent run failure', now());
+      /* S1: through the one outbox writer (outboxNote → outboxWrite → outboxKeep) */
+      outboxNote(
+        'ag_' + rid(6), 'admin', `A Jambo agent did not finish: ${AGENT_NAME_EN[k] || k}`,
+          `The "${AGENT_NAME_EN[k] || k}" agent stopped part-way through this run, so some of its work was not done.\n\nReason: ${msg}`, 'agent run failure');
     } catch (_) { hatiQuiet('server:runAgent', _);}
     return { error: msg, runId: id, cost };
   } finally { _agentBusy.delete(busyKey); }
@@ -35406,10 +35614,10 @@ function reminderSweep() {
     console.warn('[reminders] sweep failed, no reminders went out this cycle:', msg);
     recordReminderRun(false, msg);
     try {
-      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
-        .run('rem_' + rid(6), 'admin', 'Renewal reminders did not run',
-          `The automatic renewal-reminder sweep failed and no reminders went out this cycle.\n\nReason: ${msg}\n\nRenewal, notice and expiry alerts are paused until this is resolved. Check the most recently edited contract's dates.`,
-          'system', 'reminder sweep failure', now());
+      /* S1: through the one outbox writer (outboxNote → outboxWrite → outboxKeep) */
+      outboxNote(
+        'rem_' + rid(6), 'admin', 'Renewal reminders did not run',
+          `The automatic renewal-reminder sweep failed and no reminders went out this cycle.\n\nReason: ${msg}\n\nRenewal, notice and expiry alerts are paused until this is resolved. Check the most recently edited contract's dates.`, 'reminder sweep failure');
     } catch (_) { hatiQuiet('server:reminderSweep (1)', _);}
   });
   /* APPROVAL BEFORE SIGNING's own reminders ride the same timer, under their
@@ -35420,10 +35628,10 @@ function reminderSweep() {
     const msg = srvFailSaid('the sign-approval reminder sweep', e).say;
     console.warn('[sign-approval] reminder sweep failed:', msg);
     try {
-      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
-        .run('sa_' + rid(6), 'admin', 'Approval reminders did not run',
-          `HaTi could not send this cycle's reminders about contracts waiting on an approval before signing.\n\nReason: ${msg}`,
-          'system', 'sign approval reminder failure', now());
+      /* S1: through the one outbox writer (outboxNote → outboxWrite → outboxKeep) */
+      outboxNote(
+        'sa_' + rid(6), 'admin', 'Approval reminders did not run',
+          `HaTi could not send this cycle's reminders about contracts waiting on an approval before signing.\n\nReason: ${msg}`, 'sign approval reminder failure');
     } catch (_) { hatiQuiet('server:reminderSweep (2)', _);}
   });
   /* THE HANDOVER'S OWN REMINDERS (26 Sep 2026) ride the same timer under
@@ -35433,10 +35641,10 @@ function reminderSweep() {
     const msg = srvFailSaid('the handover reminder sweep', e).say;
     console.warn('[handover] reminder sweep failed:', msg);
     try {
-      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
-        .run('ho_' + rid(6), 'admin', 'Handover reminders did not run',
-          `HaTi could not send this cycle's reminders about contracts out with the other side for signature.\n\nReason: ${msg}`,
-          'system', 'handover reminder failure', now());
+      /* S1: through the one outbox writer (outboxNote → outboxWrite → outboxKeep) */
+      outboxNote(
+        'ho_' + rid(6), 'admin', 'Handover reminders did not run',
+          `HaTi could not send this cycle's reminders about contracts out with the other side for signature.\n\nReason: ${msg}`, 'handover reminder failure');
     } catch (_) { hatiQuiet('server:reminderSweep (3)', _);}
   });
   /* The daily brief rides the same timer under its OWN catch: neither sweep
@@ -35448,10 +35656,10 @@ function reminderSweep() {
     const msg = srvFailSaid('the daily-brief sweep', e).say;
     console.warn('[daily-brief] sweep failed, no briefs went out this cycle:', msg);
     try {
-      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
-        .run('db_' + rid(6), 'admin', 'The daily brief did not run',
-          `The daily-brief sweep failed and no briefs went out this cycle.\n\nReason: ${msg}`,
-          'system', 'daily brief failure', now());
+      /* S1: through the one outbox writer (outboxNote → outboxWrite → outboxKeep) */
+      outboxNote(
+        'db_' + rid(6), 'admin', 'The daily brief did not run',
+          `The daily-brief sweep failed and no briefs went out this cycle.\n\nReason: ${msg}`, 'daily brief failure');
     } catch (_) { hatiQuiet('server:reminderSweep (4)', _);}
   });
   /* THE RENEWAL PREPARATION AND THE STANDARDS REVIEW ON INCOMING PAPER NO
@@ -35678,10 +35886,10 @@ async function monthlyReportSweep() {
     try {
       /* RULE 16: one note a DAY, not one every 6 hours for as long as it keeps failing (the outbox grew without end) */
       if (srvOnceTake('mrfail:' + new Date().toISOString().slice(0, 10)))
-      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
-        .run('mr_' + rid(6), 'admin', 'The monthly report did not go out',
-          `Building or sending the monthly report failed this cycle.\n\nReason: ${msg}\n\nIt will be retried on the next sweep; nothing else is affected.`,
-          'system', 'monthly report failure', now());
+      /* S1: through the one outbox writer (outboxNote → outboxWrite → outboxKeep) */
+      outboxNote(
+        'mr_' + rid(6), 'admin', 'The monthly report did not go out',
+          `Building or sending the monthly report failed this cycle.\n\nReason: ${msg}\n\nIt will be retried on the next sweep; nothing else is affected.`, 'monthly report failure');
     } catch (_) { hatiQuiet('server:monthlyReportSweep', _);}
   }
 }
@@ -39551,6 +39759,10 @@ process.on('uncaughtException', e => {
 });
 /* AND A FROZEN LINE ENDS THE PROCESS TOO: a thread of its own watches the heartbeat (server/watchdog.js) */
 try { require('./watchdog.js').startWatchdog(); } catch (e) { console.error('[watchdog] could not start:', (e && e.message) || e); }
+
+/* S1: an older HaTi's outbox rows lose their live links and codes before the first request (every table and reader is
+   defined by now) */
+outboxSecretsMigrate();
 
 // Log the port actually bound, not the one requested — with PORT=0 the OS
 // picks one, and "which port is it on?" should not need a second guess.

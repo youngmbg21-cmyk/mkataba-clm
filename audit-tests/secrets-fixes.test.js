@@ -1,0 +1,317 @@
+/* SECRETS FIXES — S1 to S8 of the secrets audit (E11 "Secrets", E2 "Encryption"), branch claude/hati-secrets-audit-74s38a,
+   9 Dec 2026. The audit's own GAP tests live in audit-tests/secrets.test.js and are flipped there to "FIXED (was GAP …)";
+   this file holds the STRONGER tests the owner asked for. Every test RUNS a real server.
+   NO TEST PRINTS A SECRET: a failing assertion names the place and the kind of secret, never its value. */
+'use strict';
+const { test, describe, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const sqlite = require('node:sqlite');
+const H = require('../test/helpers');
+
+const rawDb = dir => Buffer.concat(['hati.db', 'hati.db-wal', 'hati.db-shm']
+  .map(f => { try { return fs.readFileSync(path.join(dir, f)); } catch (_) { return Buffer.alloc(0); } }));
+const holds = (buf, s) => buf.includes(Buffer.from(String(s), 'utf8'));
+const withDb = (dir, fn) => { const d = new sqlite.DatabaseSync(path.join(dir, 'hati.db')); try { d.exec('PRAGMA busy_timeout = 5000'); return fn(d); } finally { d.close(); } };
+const until = async (fn, ms = 9000) => { const end = Date.now() + ms;
+  for (;;) { const v = await fn(); if (v || Date.now() > end) return v; await new Promise(r => setTimeout(r, 100)); } };
+const RESET_RE = /#reset=(r_[0-9a-f]+)\.([0-9a-f]{32})/;
+const CHECK_RE = /\/r\/([a-f0-9]{48})\b/;
+const CODE_RE = /(?:Your code is |OTP for signing: )(\d{6})\b/;
+
+/* THE FIVE MAILS THAT CARRY A SECRET, made on one server. Returns the outbox rows they wrote, by kind. */
+async function makeFive(h, W) {
+  const anon = h.client('forgot');
+  /* 1. a forgotten password (a member who is not an admin) */
+  await anon.json('/api/password/reset-request', { method: 'POST', body: { email: 'restricted@example.co.ke' } });
+  /* 2. a new colleague's invitation, 3. the invitation sent again */
+  const made = await W.admin.json('/api/users', { method: 'POST', body: { name: 'Ina Invited', email: 'invited@example.co.ke', role: 'legal' } });
+  const again = await W.admin.json('/api/users/' + made.user.id + '/invite', { method: 'POST', body: {} });
+  /* 4. a request's check link to the person who asked */
+  const k = JSON.parse(JSON.stringify(H.FIXTURES[0]));
+  Object.assign(k, { id: 'MK-S1', name: 'Warehousing — Nordic Storage', status: 'Draft', folder: H.FOLDER_A, redlineText: '<p>1. Storage. The Operator stores the goods.</p>',
+    format: 'rich', hash: null, signatures: [], signedAt: null });
+  assert.equal((await W.admin.raw('/api/contracts/MK-S1', { method: 'PUT', body: { contract: k, baseVersion: 0 } })).status, 200);
+  const rq = (await W.restricted.json('/api/intake', { method: 'POST', body: { title: 'Warehousing for Q2', need: 'Storage with Nordic Storage AB', folder: H.FOLDER_A } })).request;
+  assert.equal((await W.admin.raw('/api/intake/' + rq.id, { method: 'PATCH', body: { status: 'drafted', contractId: 'MK-S1' } })).status, 200);
+  const ck = await W.admin.raw('/api/intake/' + rq.id + '/check', { method: 'POST', body: { note: 'Please check the storage clause.' } });
+  assert.equal(ck.status, 200, 'the request check was sent');
+  /* 5. a signing code to the invited signer */
+  await H.nameASigner(W.admin, 'MK-A2', { name: 'Their Board', email: '' });
+  const share = await W.admin.json('/api/shares', { method: 'POST', body: {
+    payload: { kind: 'hati-share', purpose: 'sign', purposeChosen: 'sign', org: 'Highland Corporate Ltd', sharedBy: 'Amina Otieno', at: new Date().toISOString(),
+      contract: { id: 'MK-A2', name: 'Raw Milk Collection', docText: 'Article 1\n\nWording.' } },
+    channel: 'link', recipient: { name: 'Their MD', email: 'md@nordfrakt.example' }, expiryDays: 30, durable: false, purpose: 'sign' } });
+  assert.ok(share.token, 'a signing link was made');
+  await anon.json('/api/shares/' + share.token + '/otp', { method: 'POST', body: {} });
+  const ob = await W.admin.json('/api/outbox');
+  const row = (to, re) => (ob.items || []).find(i => i.to_addr === to && re.test(String(i.subject || '') + '\n' + String(i.body || '')));
+  return { made, again, share, ob,
+    rows: { reset: row('restricted@example.co.ke', /Reset your HaTi password/), invite: (ob.items || []).filter(i => i.to_addr === 'invited@example.co.ke' && /added you/.test(i.body || '')).pop(),
+      inviteAgain: (ob.items || []).filter(i => i.to_addr === 'invited@example.co.ke' && /added you/.test(i.body || ''))[0],
+      check: row('restricted@example.co.ke', /\/r\//), code: row('md@nordfrakt.example', /code/i) } };
+}
+const takeBackup = async W => { const b = await W.admin.json('/api/backups', { method: 'POST', body: {} }); assert.ok(b.backup && b.backup.file && !b.backup.error, 'a backup was taken'); return b.backup.file; };
+
+describe('S1 — email ON: no live link or code is kept anywhere — database file, the admin\'s outbox reply, a backup', () => {
+  let h, W, five, secrets;
+  before(async () => {
+    h = await H.startHatiWithMail(); W = await H.seedWorkspace(h, { approvalRules: [] });
+    h.mail.reset();
+    five = await makeFive(h, W);
+    const texts = await until(() => h.mail.sent.length >= 5 && h.mail.sent.map(m => String(m.text || '')));
+    const pick = (to, re) => { for (const m of h.mail.sent) if (m.to === to || (Array.isArray(m.to) && m.to.includes(to))) { const x = re.exec(String(m.text || '')); if (x) return x; } return null; };
+    secrets = {
+      'reset link': (pick('restricted@example.co.ke', RESET_RE) || [])[2],
+      'invite link (first)': (RESET_RE.exec(texts.find(t => /added you/.test(t)) || '') || [])[2],
+      'invite link (again)': (RESET_RE.exec(texts.filter(t => /added you/.test(t)).pop() || '') || [])[2],
+      'request check link': (pick('restricted@example.co.ke', CHECK_RE) || [])[1],
+      'signing code': (pick('md@nordfrakt.example', CODE_RE) || [])[1],
+    };
+  });
+  after(async () => { await h.stop(); });
+
+  test('each of the five mails went, and each carried its secret (so the search below looks for something real)', () => {
+    for (const [k, v] of Object.entries(secrets)) assert.ok(v, k + ' was in its email');
+    assert.notEqual(secrets['invite link (first)'], secrets['invite link (again)'], 'sending again made a fresh link');
+  });
+
+  test('the database file holds none of them; each outbox row says the mail went, written "…", with no sealed copy', () => {
+    const buf = rawDb(h.dataDir);
+    for (const [k, v] of Object.entries(secrets)) assert.equal(holds(buf, k === 'signing code' ? 'is ' + v : v), false, 'the database file holds the ' + k);
+    for (const [k, r] of Object.entries(five.rows)) {
+      assert.ok(r, 'an outbox row for the ' + k);
+      assert.equal(r.sent, 1, 'the ' + k + ' mail is recorded as sent');
+      assert.match(String(r.body || ''), /…/, 'the ' + k + ' row is written "…" where its secret was');
+      assert.equal(r.revealable, false, 'a sent ' + k + ' mail keeps nothing to show');
+    }
+    assert.equal(withDb(h.dataDir, d => d.prepare('SELECT COUNT(*) n FROM outbox WHERE reveal_sealed IS NOT NULL').get().n), 0, 'no sealed copy is kept while email works');
+  });
+
+  test('the admin\'s outbox reply holds none of them', async () => {
+    const reply = JSON.stringify(await W.admin.json('/api/outbox'));
+    for (const [k, v] of Object.entries(secrets)) assert.equal(reply.includes(k === 'signing code' ? 'is ' + v : v), false, 'the outbox reply carries the ' + k);
+  });
+
+  test('a backup holds none of them', async () => {
+    const file = fs.readFileSync(path.join(h.dataDir, 'backups', await takeBackup(W)));
+    for (const [k, v] of Object.entries(secrets)) assert.equal(holds(file, k === 'signing code' ? 'is ' + v : v), false, 'the backup holds the ' + k);
+  });
+
+  test('the invite reply hands the admin no link when the mail went (the link reaches the person only)', () => {
+    assert.equal(five.made.inviteLink, undefined); assert.equal(five.again.inviteLink, undefined);
+  });
+
+  test('a completed reset writes a history line (who, when, which door) and mails the person "your password was changed" — no link, no password', async () => {
+    h.mail.reset();
+    await h.client('forgot2').json('/api/password/reset-request', { method: 'POST', body: { email: 'restricted@example.co.ke' } });
+    const m = await until(() => h.mail.sent.map(x => RESET_RE.exec(String(x.text || ''))).filter(Boolean).pop());
+    assert.ok(m, 'the reset email went');
+    const r = await h.client('forgot2').raw('/api/password/reset', { method: 'POST', body: { token: m[1] + '.' + m[2], password: 'A-new-pass-from-reset-41' } });
+    assert.equal(r.status, 200);
+    const told = await until(() => h.mail.sent.find(x => /password was changed/i.test(String(x.subject || ''))));
+    assert.ok(told, 'the person was mailed that their password changed');
+    assert.equal(told.to, 'restricted@example.co.ke');
+    assert.match(String(told.text), /with a reset link/);
+    assert.doesNotMatch(String(told.text), /#reset=|A-new-pass-from-reset-41/, 'the mail carries no link and no password');
+    const line = withDb(h.dataDir, d => d.prepare("SELECT * FROM account_acts WHERE kind='pwset' AND user_id=? ORDER BY id DESC").get(W.users.restricted.id));
+    assert.ok(line && /reset link/.test(line.detail) && line.at && line.by_id === W.users.restricted.id, 'the history says who, when and which door');
+  });
+
+  test('an invitation accepted writes its own history line, by its own door, and the newcomer is told too', async () => {
+    h.mail.reset();
+    const again = await W.admin.json('/api/users/' + five.made.user.id + '/invite', { method: 'POST', body: {} });
+    assert.equal(again.inviteLink, undefined, 'the mail went, so the admin is not handed the link');
+    const im = await until(() => h.mail.sent.map(x => RESET_RE.exec(String(x.text || ''))).filter(Boolean).pop());
+    assert.ok(im, 'the invitation went');
+    assert.equal((await h.client('newcomer').raw('/api/password/reset', { method: 'POST', body: { token: im[1] + '.' + im[2], password: 'Newcomer-own-pass-31' } })).status, 200);
+    const line = withDb(h.dataDir, d => d.prepare("SELECT * FROM account_acts WHERE kind='pwset' AND user_id=? ORDER BY id DESC").get(five.made.user.id));
+    assert.ok(line && /invitation link/.test(line.detail), 'the history says it was their invitation link');
+    assert.ok(await until(() => h.mail.sent.find(x => x.to === 'invited@example.co.ke' && /password was changed/i.test(String(x.subject || '')))), 'the newcomer is told by email');
+  });
+
+  test('a password changed while signed in is on record too, and the person is told', async () => {
+    h.mail.reset();
+    assert.equal((await W.unrestricted.raw('/api/password/change', { method: 'POST', body: { current: 'their-own-pass-9', password: 'Changed-while-in-77' } })).status, 200);
+    assert.ok(withDb(h.dataDir, d => d.prepare("SELECT 1 FROM account_acts WHERE kind='pwset' AND user_id=? AND detail LIKE '%changing it%'").get(W.users.unrestricted.id)));
+    assert.ok(await until(() => h.mail.sent.find(x => /password was changed/i.test(String(x.subject || '')))), 'told by email');
+  });
+});
+
+describe('S1 — email OFF: the link waits SEALED; only an Admin opens it, by a press that is written in the history', () => {
+  let h, W, five, shown, admin2, adminId;
+  before(async () => {
+    h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] });
+    adminId = withDb(h.dataDir, d => d.prepare("SELECT id FROM users WHERE email='admin@example.co.ke'").get().id);
+    five = await makeFive(h, W);
+    shown = {};
+    for (const [k, r] of Object.entries(five.rows)) {
+      assert.ok(r, 'an outbox row for the ' + k);
+      const res = await W.admin.raw('/api/outbox/' + r.id + '/reveal', { method: 'POST', body: {} });
+      shown[k] = res.status === 200 ? JSON.parse(res.text) : { status: res.status };
+    }
+    /* a second admin */
+    await W.admin.json('/api/users', { method: 'POST', body: { name: 'Second Admin', email: 'admin2@example.co.ke', role: 'admin', password: 'temporary-pass-1' } });
+    admin2 = h.client('admin2');
+    await admin2.json('/api/login', { method: 'POST', body: { email: 'admin2@example.co.ke', password: 'temporary-pass-1' } });
+    await admin2.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'admin2-own-pass-9' } });
+  });
+  after(async () => { await h.stop(); });
+
+  const secretOf = (k, x) => { const t = String((x && (x.hint || '')) + '\n' + (x && x.body || ''));
+    const m = k === 'check' ? CHECK_RE.exec(t) : k === 'code' ? CODE_RE.exec(t) : RESET_RE.exec(t);
+    return m ? (k === 'check' || k === 'code' ? m[1] : m[2]) : null; };
+
+  test('each row is kept with a link to show; Show link gives it back — and the first invitation, replaced by the second, shows nothing', () => {
+    for (const [k, r] of Object.entries(five.rows)) {
+      assert.equal(r.sent, 0, k + ': no mail service, so it did not go');
+      if (k === 'invite') { assert.equal(r.revealable, false, 'a replaced invitation keeps nothing to show'); assert.equal(shown[k].status, 410); continue; }
+      assert.equal(r.revealable, true, k + ': a link waits to be shown');
+      assert.ok(secretOf(k, shown[k]), k + ': Show link gave the link or code back');
+    }
+  });
+
+  test('the invite reply to the admin who made it still carries the link (the owner\'s flow), and it is the same one Show link opens', () => {
+    assert.equal(RESET_RE.exec(five.again.inviteLink || '')[2], secretOf('inviteAgain', shown.inviteAgain));
+  });
+
+  test('the database file holds only the sealed form: no secret in plain, the sealed copy is there', () => {
+    const buf = rawDb(h.dataDir);
+    for (const k of Object.keys(five.rows).filter(k => k !== 'invite')) {
+      const v = secretOf(k, shown[k]);
+      assert.ok(v, 'the ' + k + ' to look for');
+      assert.equal(holds(buf, k === 'code' ? 'is ' + v : v), false, 'the database file holds the ' + k + ' in plain');
+      if (k === 'code') assert.equal(holds(buf, 'signing: ' + v), false, 'the code is in plain in the hint');
+    }
+    assert.ok(withDb(h.dataDir, d => d.prepare("SELECT COUNT(*) n FROM outbox WHERE reveal_sealed LIKE 'enc:v1:%'").get().n) >= 4, 'the sealed copies are kept');
+  });
+
+  test('the admin\'s outbox reply and a backup hold none of them', async () => {
+    const reply = JSON.stringify(await W.admin.json('/api/outbox'));
+    const file = fs.readFileSync(path.join(h.dataDir, 'backups', await takeBackup(W)));
+    for (const k of Object.keys(five.rows).filter(k => k !== 'invite')) {
+      const v = secretOf(k, shown[k]), probe = k === 'code' ? 'is ' + v : v;
+      assert.equal(reply.includes(probe) || reply.includes(': ' + v), false, 'the outbox reply carries the ' + k);
+      assert.equal(holds(file, probe), false, 'the backup holds the ' + k + ' in plain');
+    }
+    assert.equal(reply.includes('enc:v1:'), false, 'nor its sealed form');
+  });
+
+  test('every Show link was written in the company history: who, which link, for which account', () => {
+    const lines = withDb(h.dataDir, d => d.prepare("SELECT by_id, user_id, user_name, detail FROM account_acts WHERE kind='linkshown'").all());
+    assert.ok(lines.length >= 4, 'one line per press that opened something (' + lines.length + ')');
+    assert.ok(lines.every(l => l.by_id === adminId), 'each names the admin who pressed');
+    assert.ok(lines.some(l => l.user_id === W.users.restricted.id && /Reset your HaTi password/.test(l.detail)), 'the reset line names the account it opens');
+    const trail = withDb(h.dataDir, d => d.prepare("SELECT COUNT(*) n FROM account_acts WHERE kind='linkshown' AND detail LIKE '%#reset=%'").get().n);
+    assert.equal(trail, 0, 'the history line itself carries no link');
+  });
+
+  test('a second admin cannot read the first admin\'s reset link without a history line, and cannot take over silently', async () => {
+    await h.client('x').json('/api/password/reset-request', { method: 'POST', body: { email: 'admin@example.co.ke' } });
+    const row = ((await admin2.json('/api/outbox')).items || []).find(i => i.to_addr === 'admin@example.co.ke' && i.revealable);
+    assert.ok(row, 'the first admin\'s reset waits in the outbox');
+    assert.equal(JSON.stringify(row).includes('#reset=r_') && RESET_RE.test(JSON.stringify(row)), false, 'the list shows no live link');
+    const me2 = withDb(h.dataDir, d => d.prepare("SELECT id FROM users WHERE email='admin2@example.co.ke'").get().id);
+    const before = withDb(h.dataDir, d => d.prepare("SELECT COUNT(*) n FROM account_acts WHERE kind='linkshown' AND by_id=? AND user_id=?").get(me2, adminId).n);
+    const got = await admin2.json('/api/outbox/' + row.id + '/reveal', { method: 'POST', body: {} });
+    const m = RESET_RE.exec(got.hint || got.body || '');
+    assert.ok(m, 'the second admin can hand the link over — but…');
+    const shownLine = withDb(h.dataDir, d => d.prepare("SELECT * FROM account_acts WHERE kind='linkshown' AND by_id=? AND user_id=?").get(me2, adminId));
+    assert.ok(shownLine, '…it is written in the history, naming the second admin and the first admin\'s account');
+    assert.equal(before, 0);
+    const r = await h.client('taker').raw('/api/password/reset', { method: 'POST', body: { token: m[1] + '.' + m[2], password: 'Taken-by-admin2-77' } });
+    assert.equal(r.status, 200);
+    const setLine = withDb(h.dataDir, d => d.prepare("SELECT * FROM account_acts WHERE kind='pwset' AND user_id=? ORDER BY id DESC").get(adminId));
+    assert.ok(setLine && /reset link/.test(setLine.detail), 'and the password set is a history line too: nothing is silent');
+    assert.equal((await admin2.raw('/api/outbox/' + row.id + '/reveal', { method: 'POST', body: {} })).status, 410, 'a used link shows nothing afterwards');
+    /* put the first admin back for the tests below */
+    W.admin = h.client('admin-back');
+    await W.admin.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'Taken-by-admin2-77' } });
+  });
+
+  test('WHO MUST NOT: signed out, a Viewer, an Editor, an invited person and a person who forgot their password cannot open Show link; a removed admin\'s session cannot either', async () => {
+    await h.client('y').json('/api/password/reset-request', { method: 'POST', body: { email: 'restricted@example.co.ke' } });
+    const row = ((await W.admin.json('/api/outbox')).items || []).find(i => i.to_addr === 'restricted@example.co.ke' && i.revealable);
+    assert.ok(row, 'a link waits');
+    const ask = c => c.raw('/api/outbox/' + row.id + '/reveal', { method: 'POST', body: {} });
+    assert.equal((await ask(h.client('signed-out'))).status, 401, 'signed out');
+    assert.equal((await ask(h.client('forgot-again'))).status, 401, 'the person who forgot their password (not signed in)');
+    await W.admin.json('/api/users', { method: 'POST', body: { name: 'Vera Viewer', email: 'viewer@example.co.ke', role: 'viewer', password: 'temporary-pass-1' } });
+    const viewer = h.client('viewer');
+    await viewer.json('/api/login', { method: 'POST', body: { email: 'viewer@example.co.ke', password: 'temporary-pass-1' } });
+    await viewer.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'viewer-own-pass-9' } });
+    assert.equal((await ask(viewer)).status, 403, 'a Viewer');
+    assert.equal((await ask(W.unrestricted)).status, 403, 'an Editor');
+    /* the invited person: they accept their invitation, and are then an Editor (legal) — still no */
+    const inv = await W.admin.json('/api/users/' + five.made.user.id + '/invite', { method: 'POST', body: {} });
+    const im = RESET_RE.exec(inv.inviteLink || '');
+    assert.ok(im, 'their fresh invitation');
+    assert.equal((await h.client('inv').raw('/api/password/reset', { method: 'POST', body: { token: im[1] + '.' + im[2], password: 'Invited-own-pass-23' } })).status, 200);
+    const invited = h.client('invited');
+    await invited.json('/api/login', { method: 'POST', body: { email: 'invited@example.co.ke', password: 'Invited-own-pass-23' } });
+    assert.equal((await ask(invited)).status, 403, 'the invited person');
+    /* a removed admin's session */
+    const me2 = withDb(h.dataDir, d => d.prepare("SELECT id FROM users WHERE email='admin2@example.co.ke'").get().id);
+    assert.ok((await W.admin.raw('/api/users/' + me2, { method: 'DELETE', body: {} })).status < 300, 'the second admin removed');
+    assert.equal((await ask(admin2)).status, 401, 'a removed admin');
+    /* the admin can, once */
+    assert.equal((await ask(W.admin)).status, 200);
+  });
+});
+
+describe('S1 — what an older HaTi kept in the outbox is written out on start, proved on a copy; no outstanding link is cancelled', () => {
+  let dir;
+  before(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-s1-mig-')); });
+  after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} });
+
+  test('old rows: a live reset link waiting (email off), a sent reset link, a live share link waiting, a signing code — rewritten, counted, the live ones still work', async () => {
+    const h1 = await H.startHati({ HATI_DATA: dir });
+    const W1 = await H.seedWorkspace(h1, { approvalRules: [] });
+    const share = (await W1.admin.json('/api/shares', { method: 'POST', body: {
+      payload: { kind: 'hati-share', purpose: 'view', org: 'Highland', contract: (await W1.admin.json('/api/contracts/MK-A2')) },
+      recipient: { name: 'Reader', email: 'reader@example.co.ke' }, channel: 'link', purpose: 'view' } })).token;
+    h1.proc.kill('SIGKILL'); await new Promise(r => h1.proc.on('exit', r)); await h1.ai.stop();
+    /* the rows an older HaTi wrote, as it wrote them */
+    const live = crypto.randomBytes(16).toString('hex'), dead = crypto.randomBytes(16).toString('hex');
+    const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+    const uid = withDb(dir, d => d.prepare("SELECT id FROM users WHERE email='restricted@example.co.ke'").get().id);
+    const at = new Date().toISOString();
+    withDb(dir, d => {
+      d.prepare('INSERT INTO resets (id,user_id,token_hash,expires,used) VALUES (?,?,?,?,0)').run('r_a1b2c3d4e5f6', uid, sha(live), Date.now() + 30 * 60 * 1000);
+      d.prepare('INSERT INTO resets (id,user_id,token_hash,expires,used) VALUES (?,?,?,?,1)').run('r_0f1e2d3c4b5a', uid, sha(dead), Date.now() + 30 * 60 * 1000);
+      const ins = d.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,?,?,?,?)');
+      ins.run('e_old1', 'restricted@example.co.ke', 'Reset your HaTi password', 'Open this link to set a new password (valid 30 minutes):\nhttp://x/#reset=r_a1b2c3d4e5f6.' + live, 0, 'outbox', 'Reset link: http://x/#reset=r_a1b2c3d4e5f6.' + live, at);
+      ins.run('e_old2', 'restricted@example.co.ke', 'Reset your HaTi password', 'Open this link to set a new password (valid 30 minutes):\nhttp://x/#reset=r_0f1e2d3c4b5a.' + dead, 1, 'resend', null, at);
+      ins.run('e_old3', 'reader@example.co.ke', 'Shared with you', 'Review it here:\nhttp://x/#share=t:' + share, 0, 'outbox', 'share letter: http://x/#share=t:' + share, at);
+      ins.run('e_old4', 'md@nordfrakt.example', 'Your signing code for the agreement', 'Your code is 913527.\n\nIt works for 10 minutes.', 0, 'outbox', 'OTP for signing: 913527', at);
+      ins.run('e_old5', 'someone@example.co.ke', 'A plain notice', 'Nothing secret here.', 1, 'resend', null, at);
+    });
+    const h2 = await H.startHati({ HATI_DATA: dir });
+    try {
+      assert.match(h2.log(), /\[outbox\] S1: 4 stored emails had a live link or code; written "…" in the outbox \(2 kept sealed for an admin's Show link until they run out\)\./, 'the count is said, with no value');
+      for (const s of [live, dead, share, '913527']) assert.equal(h2.log().includes(s), false, 'the log carries a secret');
+      const buf = rawDb(dir);
+      for (const [k, s] of Object.entries({ 'live reset': live, 'dead reset': dead, 'share link': share, 'code': 'is 913527' })) assert.equal(holds(buf, s), false, 'the ' + k + ' is still in plain');
+      const rows = withDb(dir, d => Object.fromEntries(d.prepare('SELECT id, body, dev_hint, reveal_sealed, reveal_ref, about_user FROM outbox WHERE id LIKE ?').all('e_old%').map(r => [r.id, r])));
+      assert.ok(rows.e_old1.reveal_sealed && rows.e_old1.reveal_ref === 'resets:r_a1b2c3d4e5f6' && rows.e_old1.about_user === uid, 'the live waiting reset is kept sealed, for its account');
+      assert.equal(rows.e_old2.reveal_sealed, null, 'a sent (and used) link keeps nothing');
+      assert.ok(rows.e_old3.reveal_sealed, 'the live waiting share link is kept sealed');
+      assert.equal(rows.e_old4.reveal_sealed, null, 'a code is written out (no record names it)');
+      assert.equal(rows.e_old5.body, 'Nothing secret here.', 'a row with no secret is left as it was');
+      /* not cancelled: the share link still opens, the live reset link still sets a password (after an admin shows it) */
+      assert.equal((await h2.client('anon').raw('/api/shares/' + share)).status, 200, 'the share link still works');
+      const a = h2.client('admin'); await a.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } });
+      const got = await a.json('/api/outbox/e_old1/reveal', { method: 'POST', body: {} });
+      assert.match(String(got.hint || ''), /#reset=r_a1b2c3d4e5f6\./, 'Show link gives the old link back');
+      assert.equal((await h2.client('p').raw('/api/password/reset', { method: 'POST', body: { token: 'r_a1b2c3d4e5f6.' + live, password: 'Still-works-after-migration-5' } })).status, 200, 'the outstanding link still works');
+    } finally { await h2.stop(); }
+  });
+
+  test('started again, nothing is left to write out (the count is 0, nothing said)', async () => {
+    const h3 = await H.startHati({ HATI_DATA: dir });
+    try { assert.doesNotMatch(h3.log(), /\[outbox\] S1:/); } finally { h3.proc.kill('SIGKILL'); await new Promise(r => h3.proc.on('exit', r)); await h3.ai.stop(); }
+  });
+});

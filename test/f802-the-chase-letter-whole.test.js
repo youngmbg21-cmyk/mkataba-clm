@@ -177,10 +177,12 @@ describe('f802 (5) the letter as it will leave, link and all — the preview rou
     assert.match(lines[2], /\nhttps?:\/\/\S+/, 'the link itself, under its sentence');
     const n0 = ((await W.admin.json('/api/outbox')).items || []).length;
     await W.admin.json('/api/contracts/MK-CL5/chase', { method: 'POST', body: { obligationId: 'ob-late' } });
-    const box = ((await W.admin.json('/api/outbox')).items || []);
+    /* S1 (secrets audit): the outbox keeps "…"; the letter is read the way an admin now hands it over (Show link) */
+    const box = await require('./helpers').outboxShown(W.admin);
     assert.equal(box.length, n0 + 1);
     const sent = box.find(m => m.to_addr === 'insurance@kettle.example' && /insurance certificate/.test(m.body));
     assert.equal(sent.body, pv.body, 'what Look showed is what the inbox got, word for word');
+    assert.equal(sent.stored.includes(pv.body.split('#share=t:')[1] || '\u0000'), false, 'and the outbox row itself keeps no live link');
   });
   test('5c the firmer one too', async () => {
     const pv = await W.admin.json(PV + 'ob-firm2');

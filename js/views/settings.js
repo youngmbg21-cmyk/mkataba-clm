@@ -10317,9 +10317,22 @@ function stLoadOutbox(){
             ${it.detail?`<div class="mt-1 text-[10px] text-gold-700 bg-gold-500/10 rounded px-1.5 py-1 leading-relaxed">${i18t('set_why_failed',{why:esc(it.detail)})}</div>`:''}
             ${it.dev_hint?`<div class="mt-1 text-[10px] font-mono text-gold-700 bg-gold-500/10 rounded px-1.5 py-0.5 inline-block">${esc(it.dev_hint)}</div>`:''}
             ${!it.sent&&it.job_id&&it.job_status==='failed'?`<button type="button" data-st-ob-retry="${esc(it.job_id)}" style="${ST_BTN_SM};margin-top:var(--s-1)">${esc(i18t('set_mailroom_jobs_retry'))}</button>`:''}
+            ${it.revealable?`<button type="button" data-st-ob-show="${esc(it.id)}" style="${ST_BTN_SM};margin-top:var(--s-1)">${esc(i18t('set_outbox_show'))}</button><div data-st-ob-shown="${esc(it.id)}" hidden></div>`:''}
           </div>`).join('')}</div>`:`<div class="text-[11px] text-brand-800/65">${i18t('set_no_messages')}</div>`)+
         /* the stream wall leaves rows out (Deep Check R2-5); how many is said, never a silent trim */
         (Number(r.hidden)>0?`<div class="mt-1.5 text-[10.5px] text-brand-800/65">${esc(i18t('set_outbox_hidden',{n:Number(r.hidden)}))}</div>`:'');
+      /* S1: the sealed link of an email that could not go is shown on a deliberate press — asked first, written in the
+         company's history by the server, shown on this screen only (never stored by the page) */
+      host.querySelectorAll('[data-st-ob-show]').forEach(b=>b.addEventListener('click',async()=>{
+        const id=b.dataset.stObShow, out=host.querySelector(`[data-st-ob-shown="${CSS.escape(id)}"]`);
+        if(!await confirmDialog({title:i18t('set_outbox_show_q'), message:i18t('set_outbox_show_msg'), confirmLabel:i18t('set_outbox_show')})) return;
+        b.disabled=true;
+        try{ const r=await api('outbox/'+encodeURIComponent(id)+'/reveal','POST',{});
+          if(out){ out.hidden=false; out.innerHTML=`<div class="mt-1 text-[10px] font-mono text-gold-700 bg-gold-500/10 rounded px-1.5 py-1 break-all">${esc(r.hint||r.body||'')}</div>`
+            +(r.until?`<div class="mt-0.5 text-[10px] text-brand-800/65">${esc(i18t('set_outbox_shown_until',{when:fmtDT(r.until)}))}</div>`:''); }
+          b.remove(); toast(i18t('set_outbox_shown'),'ok'); }
+        catch(err){ b.disabled=false; toast((err&&err.message)||i18t('co_settings_save_failed'),'err'); }
+      }));
       /* W7: an email HaTi stopped trying is sent back to the queue — one press, said, the list read again */
       host.querySelectorAll('[data-st-ob-retry]').forEach(b=>b.addEventListener('click',async()=>{
         b.disabled=true;
