@@ -6854,21 +6854,24 @@ async function stHooksLoad(){
   const rows=state.webhooks||[];
   if(!rows.length){ host.innerHTML=`<p class="st-note" style="margin:0">${esc(i18t('st_hooks_none'))}</p>`; return; }
   host.innerHTML=rows.map(w=>{
-    const tone=w.paused?'amber':(w.lastOk===false?'ruby':(w.lastOk?'green':'steel'));
+    const tone=(w.paused||w.unclaimed)?'amber':(w.lastOk===false?'ruby':(w.lastOk?'green':'steel'));
     /* S8: a webhook a former admin set says who and why, and waits for Confirm or Replace secret */
     const said=w.paused?i18t('st_hooks_paused',{ name:w.paused.name, why:i18t(w.paused.why==='downgraded'?'st_hooks_paused_down':'st_hooks_paused_removed') })
+      /* deep check M1: one made before HaTi kept who made it, matching no admin — it still sends, and waits to be confirmed */
+      :w.unclaimed?i18t('st_hooks_unclaimed')
       :(w.lastAt?`${w.lastOk?i18t('st_hooks_ok'):i18t('st_hooks_bad')} · ${w.lastStatus||''}`:i18t('st_hooks_never'));
     return `<div style="display:flex;align-items:center;gap:9px;font-size:var(--t-meta)">
       <span class="pill-x" style="background:var(--st-${tone}-bg);color:var(--st-${tone}-fg);flex:none">${w.active?i18t('st_hooks_live'):i18t('st_hooks_off')}</span>
       <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(w.url)}
         <span class="st-note" style="margin:0">${esc(said)}</span></span>
-      ${w.paused?`<button data-wh-ok="${esc(w.id)}" style="${ST_BTN_SM};flex:none">${i18t('st_hooks_confirm')}</button>`:''}
+      ${(w.paused||w.unclaimed)?`<button data-wh-ok="${esc(w.id)}" style="${ST_BTN_SM};flex:none">${i18t('st_hooks_confirm')}</button>`:''}
       <button data-wh-new="${esc(w.id)}" style="${ST_BTN_SM};flex:none">${i18t('st_hooks_replace')}</button>
       <button data-wh-del="${esc(w.id)}" style="${ST_BTN_SM};flex:none">${i18t('st_hooks_remove')}</button>
     </div>`;
   }).join('');
   host.querySelectorAll('[data-wh-ok]').forEach(b=>b.addEventListener('click',async()=>{
-    if(!await confirmDialog({ title:i18t('st_hooks_confirm_q'), message:i18t('st_hooks_confirm_msg'), confirmLabel:i18t('st_hooks_confirm') })) return;
+    const hw=(state.webhooks||[]).find(x=>x.id===b.getAttribute('data-wh-ok'));
+    if(!await confirmDialog({ title:i18t('st_hooks_confirm_q'), message:i18t(hw&&hw.unclaimed?'st_hooks_claim_msg':'st_hooks_confirm_msg'), confirmLabel:i18t('st_hooks_confirm') })) return;
     try{ await api('webhooks/'+encodeURIComponent(b.getAttribute('data-wh-ok'))+'/confirm','POST',{}); toast(i18t('st_hooks_confirmed'),'ok');
       Promise.resolve(stHooksLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:stHooksLoad (3)', err)); stRepaintRow('webhooks'); }
     catch(e){ stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
@@ -10150,9 +10153,12 @@ function stWireEngine(){
         :`<span class="text-gold-600">${i18t('set_not_configured')}</span>${i18t('set_falls_back')}`)
         /* S8: the key a former admin saved waits — said with who and why, and Confirm beside it (a new key typed below replaces it) */
         +(c.paused?`<br><span style="color:var(--st-amber-fg)">${esc(i18t('set_key_paused',{ name:c.paused.name, why:i18t(c.paused.why==='downgraded'?'st_hooks_paused_down':'st_hooks_paused_removed') }))}</span>
+          <button id="ai-key-confirm" style="${ST_BTN_SM}">${esc(i18t('set_key_confirm'))}</button>`
+        /* deep check M1: a key saved before HaTi kept who saved it — it works, and waits for Confirm (or a new key) */
+        :c.unclaimed?`<br><span style="color:var(--st-amber-fg)">${esc(i18t('set_key_unclaimed'))}</span>
           <button id="ai-key-confirm" style="${ST_BTN_SM}">${esc(i18t('set_key_confirm'))}</button>`:'');
       document.getElementById('ai-key-confirm')?.addEventListener('click',async()=>{
-        if(!await confirmDialog({ title:i18t('set_key_confirm_q'), message:i18t('set_key_confirm_msg'), confirmLabel:i18t('set_key_confirm') })) return;
+        if(!await confirmDialog({ title:i18t('set_key_confirm_q'), message:i18t(c.unclaimed?'set_key_claim_msg':'set_key_confirm_msg'), confirmLabel:i18t('set_key_confirm') })) return;
         try{ await api('ai/config','PUT',{ confirmKey:true }); toast(i18t('set_key_confirmed'),'ok'); Promise.resolve(refreshAiCfg()).catch(err => globalThis.hatiQuiet?.('views/settings:aiKeyConfirm', err)); }
         catch(e){ stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
       });

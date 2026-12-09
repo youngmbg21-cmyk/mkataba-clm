@@ -10030,6 +10030,8 @@ const STRINGS = {
     st_hooks_paused: 'Paused — set by {name}, {why}',
     st_hooks_paused_removed: 'who was removed',
     st_hooks_paused_down: 'who is no longer an admin',
+    st_hooks_unclaimed: 'Made before HaTi kept who made it — confirm it, or replace its secret',
+    st_hooks_claim_msg: 'It keeps sending as it does now, under your name. Whoever made it may still hold its secret — replace the secret instead if in doubt.',
     st_hooks_confirm: 'Confirm',
     st_hooks_confirm_q: 'Keep this webhook?',
     st_hooks_confirm_msg: 'It starts sending again, under your name. Its signing secret stays the same, so whoever set it may still hold it — replace the secret if in doubt.',
@@ -22342,6 +22344,8 @@ const STRINGS = {
     set_key_confirm_q: 'Keep this Jambo key?',
     set_key_confirm_msg: 'Jambo uses it again, under your name. Whoever saved it may still hold it — type a new key instead if in doubt.',
     set_key_confirmed: 'Jambo key confirmed.',
+    set_key_unclaimed: 'This key was saved before HaTi kept who saved it. Confirm it, or type a new key below.',
+    set_key_claim_msg: 'Jambo keeps using it, now under your name. Whoever saved it may still hold it — type a new key instead if in doubt.',
     /* THE VERB SAYS WHAT IT CAN DO (21 Sep 2026). Two refusals and two
        costs: a key set in the server’s environment is not this app’s to
        delete, and removing a stored key means two different things
@@ -40438,6 +40442,8 @@ const STRINGS = {
     st_hooks_paused: 'Pausad — tillagd av {name}, {why}',
     st_hooks_paused_removed: 'som har tagits bort',
     st_hooks_paused_down: 'som inte längre är admin',
+    st_hooks_unclaimed: 'Skapad innan HaTi sparade vem som skapade den — bekräfta den, eller byt hemlighet',
+    st_hooks_claim_msg: 'Den fortsätter skicka som nu, i ditt namn. Den som skapade den kan fortfarande ha hemligheten — byt hemlighet om du är osäker.',
     st_hooks_confirm: 'Bekräfta',
     st_hooks_confirm_q: 'Behålla den här webhooken?',
     st_hooks_confirm_msg: 'Den börjar skicka igen, i ditt namn. Signeringshemligheten är densamma, så den som lade till den kan fortfarande ha den — byt hemlighet om du är osäker.',
@@ -52439,6 +52445,8 @@ const STRINGS = {
     set_key_confirm_q: 'Behålla den här Jambo-nyckeln?',
     set_key_confirm_msg: 'Jambo använder den igen, i ditt namn. Den som sparade den kan fortfarande ha den — skriv in en ny nyckel om du är osäker.',
     set_key_confirmed: 'Jambo-nyckeln är bekräftad.',
+    set_key_unclaimed: 'Nyckeln sparades innan HaTi sparade vem som sparade den. Bekräfta den, eller skriv in en ny nyckel nedan.',
+    set_key_claim_msg: 'Jambo fortsätter använda den, nu i ditt namn. Den som sparade den kan fortfarande ha den — skriv in en ny nyckel om du är osäker.',
     set_key_env_locked: 'Den här nyckeln är satt på servern och kan inte tas bort här — ta bort den där serverns miljövariabler hanteras.',
     set_key_none_to_remove: 'Det finns ingen sparad nyckel att ta bort.',
     set_mail_key: 'E-postnyckel (Resend)',

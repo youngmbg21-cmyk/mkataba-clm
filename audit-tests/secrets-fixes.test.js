@@ -768,3 +768,142 @@ describe('Rotation — the master key changed: old key kept for one start, new k
     try { assert.deepEqual(await works(h3), NONE, 'and the OLD key alone opens nothing now'); } finally { await kill(h3); }
   });
 });
+
+/* ---------- DEEP CHECK FOLLOW-UPS (fresh reviewer, 9 Dec 2026): M1, L1, L2, L4, N4 ---------- */
+describe('Deep check M1 — a key or webhook whose setter HaTi never kept is not silently trusted: admins confirm or replace it', () => {
+  let h, W;
+  before(async () => { h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] }); });
+  after(async () => { if (h) await h.stop(); });
+  const trail = () => withDb(h.dataDir, d => d.prepare('SELECT kind, detail FROM account_acts ORDER BY rowid').all());
+
+  test('a Jambo key saved before HaTi kept who saved it keeps working, is marked to admins only, and an admin confirms it (in the history); a second confirm is refused', async () => {
+    await W.admin.json('/api/ai/config', { method: 'PUT', body: { key: 'sk-ant-M1-' + crypto.randomBytes(10).toString('hex') } });
+    withDb(h.dataDir, d => d.prepare("DELETE FROM settings WHERE key='aiKeyBy'").run());
+    const cfg = await W.admin.json('/api/ai/config');
+    assert.equal(cfg.unclaimed, true, 'the admin is asked to confirm or replace it');
+    assert.equal(cfg.source, 'settings', 'it keeps working meanwhile');
+    assert.equal((await W.restricted.json('/api/ai/config')).unclaimed, false, 'an Editor is not told');
+    assert.equal((await W.restricted.raw('/api/ai/config', { method: 'PUT', body: { confirmKey: true } })).status, 403, 'an Editor cannot confirm');
+    assert.equal((await W.admin.raw('/api/ai/config', { method: 'PUT', body: { confirmKey: true } })).status, 200);
+    assert.equal((await W.admin.json('/api/ai/config')).unclaimed, false);
+    assert.ok(trail().some(l => l.kind === 'setconfirmed' && /before HaTi kept who saved it/.test(l.detail)), 'the confirm is in the history');
+    assert.equal((await W.admin.raw('/api/ai/config', { method: 'PUT', body: { confirmKey: true } })).status, 409, 'nothing left to confirm');
+  });
+
+  test('a webhook that matches no admin by name stays unclaimed (still live); confirming claims it without changing whether it is live', async () => {
+    const hook = (await W.admin.json('/api/webhooks', { method: 'POST', body: { url: 'https://192.0.2.1/m1', events: ['intake.requested'] } })).webhook;
+    withDb(h.dataDir, d => d.prepare("UPDATE webhooks SET created_by_id=NULL, created_by='Someone Long Gone' WHERE id=?").run(hook.id));
+    let w = ((await W.admin.json('/api/webhooks')).webhooks || []).find(x => x.id === hook.id);
+    assert.equal(w.unclaimed, true); assert.equal(w.active, true);
+    assert.equal((await W.restricted.raw('/api/webhooks/' + hook.id + '/confirm', { method: 'POST', body: {} })).status, 403);
+    assert.equal((await W.admin.raw('/api/webhooks/' + hook.id + '/confirm', { method: 'POST', body: {} })).status, 200);
+    w = ((await W.admin.json('/api/webhooks')).webhooks || []).find(x => x.id === hook.id);
+    assert.equal(w.unclaimed, false); assert.equal(w.active, true);
+    assert.ok(trail().some(l => l.kind === 'setconfirmed' && /before HaTi kept who made it/.test(l.detail)));
+  });
+
+  test('on start, a name is matched only to an ADMIN (members\' names are unique): a name only a non-admin carries, or nobody, stays unclaimed', async () => {
+    assert.equal((await W.admin.raw('/api/users', { method: 'POST', body: { name: 'Not An Admin', email: 'notadmin@example.co.ke', role: 'legal' } })).status, 200);
+    const mk = async (u, by) => { const id = (await W.admin.json('/api/webhooks', { method: 'POST', body: { url: 'https://192.0.2.1/' + u, events: ['intake.requested'] } })).webhook.id;
+      withDb(h.dataDir, d => d.prepare('UPDATE webhooks SET created_by_id=NULL, created_by=? WHERE id=?').run(by, id)); return id; };
+    const twin = await mk('gone', 'Nobody By This Name'), plain = await mk('plain', 'Not An Admin');
+    h.proc.kill('SIGKILL'); await new Promise(r => h.proc.on('exit', r)); await h.ai.stop();
+    const dir = h.dataDir;
+    h = await H.startHati({ HATI_DATA: dir });
+    const ids = withDb(dir, d => [twin, plain].map(id => d.prepare('SELECT created_by_id FROM webhooks WHERE id=?').get(id).created_by_id));
+    assert.deepEqual(ids, [null, null], 'neither is attached to an account by guesswork');
+  });
+});
+
+describe('Deep check L1 — an email waiting in the retry queue follows a key change, and still goes out under the new key alone', () => {
+  const OLD = crypto.randomBytes(32).toString('hex'), NEW = crypto.randomBytes(32).toString('hex');
+  let dir, mail;
+  const kill = async h => { h.proc.kill('SIGKILL'); await new Promise(r => h.proc.on('exit', r)); await h.ai.stop(); };
+  const mailEnv = () => ({ RESEND_API_KEY: 'test-mail-key-not-real', RESEND_BASE_URL: mail.base, EMAIL_FROM: 'HaTi <hello@hati.test>' });
+  before(async () => { mail = await H.startMailStub({ mode: 'dead' }); dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-l1-')); });
+  after(async () => { await mail.stop(); for (const x of [dir, dir + '-key']) { try { fs.rmSync(x, { recursive: true, force: true }); } catch (_) {} } });
+
+  test('queued under the OLD key; moved by NEW+PREVIOUS; then NEW alone opens and sends it', async () => {
+    let h = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: OLD, ...mailEnv() });
+    await H.seedWorkspace(h, { approvalRules: [] });
+    await h.client('forgot').json('/api/password/reset-request', { method: 'POST', body: { email: 'restricted@example.co.ke' } });
+    const q = () => withDb(dir, d => d.prepare("SELECT p.id, p.payload FROM job_payloads p JOIN jobs j ON j.id=p.id WHERE j.kind='mail'").get());
+    const first = await until(async () => q());
+    assert.ok(first, 'the unreachable service left the email in the retry queue');
+    await kill(h);
+    h = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: NEW, HATI_SECRET_KEY_PREVIOUS: OLD, ...mailEnv() });
+    const moved = q();
+    await kill(h);
+    assert.ok(moved && !Buffer.from(moved.payload).equals(Buffer.from(first.payload)), 'the queued email was sealed again under the new key');
+    /* the service is back; the queued email is due now; only the NEW key is given */
+    mail.setMode('ok'); mail.reset();
+    withDb(dir, d => d.prepare("UPDATE jobs SET status='queued', next_at=? WHERE id=?").run(new Date(Date.now() - 1000).toISOString(), moved.id));
+    h = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: NEW, ...mailEnv() });
+    try {
+      const got = await until(async () => mail.sent.find(m => m.to === 'restricted@example.co.ke' && /reset/i.test(m.subject + m.text)), 15000);
+      assert.ok(got, 'the reset email went out, opened with the new key alone');
+    } finally { await kill(h); }
+  });
+});
+
+describe('Deep check L2 — a signing-code proof is kept only as its fingerprint; the page\'s proof still works', () => {
+  const S = require('../test/f1302-deep-check-r10-steps');
+  let h, W, token, ticket;
+  const codeFrom = m => ((m.text || '') + ' ' + (m.subject || '')).match(/\b(\d{6})\b/)[1];
+  before(async () => {
+    ({ h, W, token } = await S.codeWorld('MK-L2'));
+    await S.codeOn(W);
+    h.mail.sent.length = 0;
+    assert.equal((await S.stranger(h, token, '/otp', { method: 'POST', body: { for: 'open' } })).status, 200);
+    const v = await S.stranger(h, token, '/verify-otp', { method: 'POST', body: { code: codeFrom(h.mail.sent[h.mail.sent.length - 1]) } });
+    assert.equal(v.status, 200); ticket = v.json.verify;
+  });
+  after(async () => { await h.stop(); });
+
+  test('the database holds the proof\'s fingerprint, never the proof', () => {
+    assert.ok(ticket && ticket.length >= 16, 'the page got a proof');
+    const row = withDb(h.dataDir, d => d.prepare('SELECT verify FROM share_otp WHERE verify IS NOT NULL').all());
+    assert.ok(row.length >= 1);
+    assert.ok(row.some(r => r.verify === crypto.createHash('sha256').update(ticket).digest('hex')), 'its fingerprint is kept');
+    assert.ok(!holds(rawDb(h.dataDir), ticket), 'the proof itself is nowhere in the database file');
+  });
+
+  test('the proof still opens the link, and an answer sent with it is verified — and the answer kept carries no proof', async () => {
+    const as = (p, o = {}) => S.stranger(h, token, p, { ...o, headers: { 'X-Hati-Ticket': ticket } });
+    assert.equal((await as('')).status, 200);
+    assert.equal((await S.stranger(h, token, '', { headers: { 'X-Hati-Ticket': 'nope' } })).status, 401);
+    const r = await as('/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decline', name: 'Grace Njeri', comment: 'Not now.', verify: ticket } });
+    assert.equal(r.status, 200);
+    const resp = JSON.parse(S.shareRow(h, token).response);
+    assert.equal(resp.verified, true);
+    assert.equal(resp.verify, undefined, 'the proof is not stored with the answer');
+    assert.ok(!holds(rawDb(h.dataDir), ticket), 'still nowhere in the database file');
+  });
+
+  test('a proof an older HaTi kept in plain becomes its fingerprint on start; the page\'s copy keeps working', async () => {
+    const plain = crypto.randomBytes(12).toString('hex');
+    const key = withDb(h.dataDir, d => d.prepare('SELECT token FROM share_otp WHERE verify IS NOT NULL').get().token);
+    withDb(h.dataDir, d => d.prepare('UPDATE share_otp SET verify=?, verified=1 WHERE token=?').run(plain, key));
+    const dir = h.dataDir, mail = h.mail;
+    h.proc.kill('SIGKILL'); await new Promise(r => h.proc.on('exit', r)); await h.ai.stop();
+    h = await H.startHati({ HATI_DATA: dir, RESEND_API_KEY: 'test-mail-key-not-real', RESEND_BASE_URL: mail.base, EMAIL_FROM: 'HaTi <hello@hati.test>' });
+    h.mail = mail; const stop = h.stop; h.stop = async () => { await stop(); await mail.stop(); };
+    const v = withDb(dir, d => d.prepare('SELECT verify FROM share_otp WHERE token=?').get(key).verify);
+    assert.equal(v, crypto.createHash('sha256').update(plain).digest('hex'));
+    assert.equal((await S.stranger(h, token, '', { headers: { 'X-Hati-Ticket': plain } })).status, 200);
+  });
+});
+
+describe('Deep check L4 and N4 — a burned code is not shown; fingerprints are compared in constant time', () => {
+  test('Show link answers 410 for a signing code burned by too many wrong tries (source: the liveness check reads attempts and use)', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+    const f = src.slice(src.indexOf('function outboxRefLive('), src.indexOf('function outboxRevealSweep('));
+    assert.match(f, /kind === 'otp'[\s\S]*attempts[\s\S]*OTP_MAX_ATTEMPTS[\s\S]*!o\.verified/);
+  });
+  test('the reset link and the signing code are compared with shaEq (constant time), never !==', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+    assert.doesNotMatch(src, /token_hash !== sha\(/);
+    assert.doesNotMatch(src, /code_hash !== sha\(/);
+    assert.match(src, /const shaEq = [^\n]*\n[^\n]*timingSafeEqual/);
+  });
+});

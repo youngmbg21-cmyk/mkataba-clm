@@ -4581,9 +4581,9 @@ const BODY_SHAPES = {
   'POST /api/webhooks': { url: 'str', events: 'arr' },
   /* the stored job queue (Rules 14 and 15): Try again on a failed job takes nothing but the job named in the address */
   'POST /api/jobs/:id/retry': {},
-  'POST /api/outbox/:id/reveal': {},
+  'POST /api/outbox/:id/reveal': {},   // S1: an Admin's Show link — nothing is read from the body
   'POST /api/webhooks/:id/confirm': {},
-  'POST /api/webhooks/:id/secret': {},   // S1: an Admin's Show link — nothing is read from the body
+  'POST /api/webhooks/:id/secret': {},   // S8: a new signing secret, made by the server — nothing is read from the body
   'DELETE /api/webhooks/:id': {},
   'PUT /api/org/branding': { companyName: 'str', registrationNumber: 'str', address: 'str', designId: 'str', structureId: 'str', logoPosition: 'str',
     accentColor: 'str', accentSource: 'str', logoUrl: 'text', logoBlackUrl: 'text', defaultFooterText: 'str', streamLooks: 'obj', pageMarks: 'obj', palette: 'obj|arr' },
@@ -5879,6 +5879,9 @@ const AI_ESTIMATE = {
   ocrPageOutputTokens: 900,
 };
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+/* two fingerprints compared in constant time, so the time a refusal takes says nothing (secrets audit deep check N4) */
+const shaEq = (want, got) => { const a = Buffer.from(String(want || '')), b = Buffer.from(String(got || ''));
+  return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b); };
 const code6 = () => String(crypto.randomInt(0, 1000000)).padStart(6, '0');
 
 /* ---------- email (pluggable) ----------
@@ -6052,7 +6055,9 @@ function outboxRefLive(ref) {
     if (kind === 'ikcheck') { const r = db.prepare('SELECT check_token_hash, check_token_exp, check_answer FROM intake_requests WHERE id=?').get(key);
       return !!r && !!r.check_token_hash && !r.check_answer && Date.parse(r.check_token_exp || '') > Date.now(); }
     if (kind === 'share') { const s = db.prepare('SELECT revoked_at, expires_at FROM shares WHERE token=?').get(key); return !!s && !s.revoked_at && !shareExpired(s); }
-    if (kind === 'otp') { const o = db.prepare('SELECT expires FROM share_otp WHERE token=?').get(key); return !!o && Number(o.expires) > Date.now(); }
+    /* a code burned by too many wrong tries, or already used, opens nothing: its copy is not shown (deep check L4) */
+    if (kind === 'otp') { const o = db.prepare('SELECT expires, attempts, verified FROM share_otp WHERE token=?').get(key);
+      return !!o && Number(o.expires) > Date.now() && Number(o.attempts || 0) < OTP_MAX_ATTEMPTS && !o.verified; }
   } catch (e) { srvFailLog('checking an outbox link', e); return false; }
   return !ref;   /* no record named: the time alone decides */
 }
@@ -11852,6 +11857,9 @@ app.get('/api/ai/config', auth, (req, res) => {
     source: aiStoredKey() ? 'settings' : (process.env.ANTHROPIC_API_KEY ? 'env' : null),
     /* S8: a saved key paused because the admin who saved it left — said to admins only, with who and why */
     paused: req.user.role === 'admin' && getSetting('aiKey') ? setByPausedOf(getSetting('aiKeyPaused')) : null,
+    /* a saved key whose setter HaTi never kept (saved before S8): no removal can pause it, so admins are asked to
+       confirm or replace it (secrets audit deep check M1) */
+    unclaimed: req.user.role === 'admin' && !!getSetting('aiKey') && !getSetting('aiKeyBy') && !getSetting('aiKeyPaused'),
     /* WHETHER THE SERVER'S OWN ENVIRONMENT HOLDS A KEY, as a boolean and never
        the key (owner-reported 21 Sep 2026). `source` above already says so
        whenever nothing is stored in settings; what it cannot say is that a
@@ -11999,9 +12007,12 @@ app.put('/api/ai/config', auth, admin, (req, res) => {
   if (clear) { setSetting('aiKey', ''); setSetting('aiKeyBy', null); setSetting('aiKeyPaused', null); return res.json({ ok: true, configured: !!process.env.ANTHROPIC_API_KEY }); }
   /* S8: CONFIRM the paused key — it answers again, with the confirming admin as its setter */
   if ((req.body || {}).confirmKey === true) {
-    if (!getSetting('aiKey') || !getSetting('aiKeyPaused')) return res.status(409).json({ error: 'There is no paused Jambo key to confirm.' });
+    /* a key saved before HaTi kept who saved it (no aiKeyBy) is confirmed the same way: it keeps working meanwhile, and
+       the confirming admin becomes its setter (secrets audit deep check M1) */
+    const unclaimed = !getSetting('aiKeyBy');
+    if (!getSetting('aiKey') || (!getSetting('aiKeyPaused') && !unclaimed)) return res.status(409).json({ error: 'There is no paused Jambo key to confirm.' });
     setSetting('aiKeyPaused', null); setSetting('aiKeyBy', { id: String(req.user.id), at: now() });
-    acctRecord(req.user, req.user, 'setconfirmed', 'the Jambo key a former admin saved');
+    acctRecord(req.user, req.user, 'setconfirmed', unclaimed ? 'the Jambo key saved before HaTi kept who saved it' : 'the Jambo key a former admin saved');
     return res.json({ ok: true, configured: true });
   }
   /* A key is one word starting "sk-ant-" (27 Sep 2026): a browser-filled
@@ -16775,12 +16786,14 @@ const webhookQueue = (kind, factsFn) => { Promise.resolve().then(() => webhookFi
    stored, not used — Jambo falls back to the server's own key, if any). One history line says so. The admins then see
    each on Settings, "set by a former admin", and CONFIRM it (it takes the confirming admin as its setter) or REPLACE it
    (a webhook's signing secret in place, POST /api/webhooks/:id/secret; a new AI key). A webhook made before this kept
-   only a name: it is matched to an account on start when exactly one account carries that name. */
+   only a name: it is matched to an account on start when exactly one ADMIN carries that name (only admins make
+   webhooks). One that matches nobody — its maker since gone, or two admins with the name — stays "unclaimed": it keeps
+   working and the admins are asked to Confirm or Replace it, as is a Jambo key saved before HaTi kept who saved it. */
 addColumnIfMissing('webhooks', 'created_by_id', 'TEXT');
 addColumnIfMissing('webhooks', 'paused_why', 'TEXT');
 try {
   for (const w of db.prepare("SELECT id, created_by FROM webhooks WHERE created_by_id IS NULL AND COALESCE(created_by,'') <> ''").all()) {
-    const us = db.prepare('SELECT id FROM users WHERE name=?').all(String(w.created_by));
+    const us = db.prepare("SELECT id FROM users WHERE name=? AND role='admin'").all(String(w.created_by));
     if (us.length === 1) db.prepare('UPDATE webhooks SET created_by_id=? WHERE id=?').run(String(us[0].id), w.id);
   }
 } catch (e) { srvFailLog('matching webhooks to who made them', e); }
@@ -16799,6 +16812,9 @@ function srvSetByPause(target, why, by) {
 }
 const webhookPublic = r => ({ id: r.id, url: r.url, events: (() => { try { return JSON.parse(r.events || '[]'); } catch (_) { hatiQuiet('server:webhookPublic', _); return []; } })(),
   active: !!r.active, createdAt: r.created_at, createdBy: r.created_by || '', paused: setByPausedOf(r.paused_why),
+  /* nobody's account is named as its setter (made before S8 and no single account carries the name kept): it keeps
+     working, and waits for an admin's Confirm or Replace secret (secrets audit deep check M1) */
+  unclaimed: !r.created_by_id && !r.paused_why,
   lastAt: r.last_at || null, lastOk: r.last_ok == null ? null : !!r.last_ok, lastStatus: r.last_status || '', fails: r.fails || 0 });
 app.get('/api/webhooks', auth, admin, (req, res) => {
   res.json({ webhooks: db.prepare('SELECT * FROM webhooks ORDER BY created_at DESC').all().map(webhookPublic),
@@ -16825,9 +16841,11 @@ app.post('/api/webhooks', auth, admin, rlHookAdd, (req, res) => {
 app.post('/api/webhooks/:id/confirm', auth, admin, (req, res) => {
   const r = db.prepare('SELECT * FROM webhooks WHERE id=?').get(req.params.id);
   if (!r) return res.status(404).json({ error: 'Not found' });
-  if (!r.paused_why) return res.status(409).json({ error: 'That webhook is not waiting to be confirmed.' });
-  db.prepare('UPDATE webhooks SET active=1, fails=0, paused_why=NULL, created_by=?, created_by_id=? WHERE id=?').run(req.user.name || '', String(req.user.id), r.id);
-  acctRecord(req.user, req.user, 'setconfirmed', 'a webhook a former admin set, to ' + (() => { try { return new URL(r.url).host; } catch (_) { hatiQuiet('server:webhookConfirm', _); return 'an address'; } })());
+  if (!r.paused_why && r.created_by_id) return res.status(409).json({ error: 'That webhook is not waiting to be confirmed.' });
+  /* an unclaimed one (no setter kept) is only claimed: whether it is live stays as it was */
+  if (r.paused_why) db.prepare('UPDATE webhooks SET active=1, fails=0, paused_why=NULL, created_by=?, created_by_id=? WHERE id=?').run(req.user.name || '', String(req.user.id), r.id);
+  else db.prepare('UPDATE webhooks SET created_by=?, created_by_id=? WHERE id=?').run(req.user.name || '', String(req.user.id), r.id);
+  acctRecord(req.user, req.user, 'setconfirmed', (r.paused_why ? 'a webhook a former admin set' : 'a webhook made before HaTi kept who made it') + ', to ' + (() => { try { return new URL(r.url).host; } catch (_) { hatiQuiet('server:webhookConfirm', _); return 'an address'; } })());
   res.json({ ok: true, webhook: webhookPublic(db.prepare('SELECT * FROM webhooks WHERE id=?').get(r.id)) });
 });
 /* S8: REPLACE THE SIGNING SECRET IN PLACE — same address, same events, a new secret shown once; the old one stops
@@ -29536,11 +29554,18 @@ function shareCodeMask(email) {
    again eleven minutes into reading a contract. Asking for a fresh code clears
    it (verify=NULL on the /otp route's own upsert), which is what shuts a
    previous opener out. */
+/* a proof an older HaTi kept in plain becomes its fingerprint on start (secrets audit deep check L2): the page's copy
+   still works, the stored one no longer opens anything. Only this secret column is rewritten. */
+try {
+  const plainOtp = db.prepare("SELECT token, verify FROM share_otp WHERE verify IS NOT NULL AND length(verify) <> 64").all();
+  for (const o of plainOtp) db.prepare('UPDATE share_otp SET verify=? WHERE token=?').run(sha(o.verify), o.token);
+  if (plainOtp.length) console.log(`[secrets] ${plainOtp.length} signing-code proof(s) kept in plain now kept as a fingerprint.`);
+} catch (e) { srvFailLog('fingerprinting signing-code proofs', e); }
 function shareDoorOtpOk(token, t) {
-  const got = String(t || '');
-  if (!got) return false;
+  if (!String(t || '')) return false;
   const row = db.prepare('SELECT verified, verify FROM share_otp WHERE token=?').get(token);
-  const want = String((row && row.verified && row.verify) || '');
+  /* only the proof's fingerprint is stored (secrets audit deep check L2), as sessions and resets keep theirs */
+  const want = String((row && row.verified && row.verify) || ''), got = sha(String(t));
   return !!want && want.length === got.length
     && crypto.timingSafeEqual(Buffer.from(want), Buffer.from(got));
 }
@@ -31454,13 +31479,14 @@ app.post('/api/shares/:token/verify-otp', rlOtp, rlOtpToken, (req, res) => {  //
      request a new one, which resets the counter. */
   if (Number(row.attempts || 0) >= OTP_MAX_ATTEMPTS)
     return res.status(429).json({ error: 'Too many incorrect attempts on this code. Request a new signing code and try again.', retryAfter: 60 });
-  if (row.code_hash !== sha(String(code || '') + req.params.token)) {
+  if (!shaEq(row.code_hash, sha(String(code || '') + req.params.token))) {
     db.prepare('UPDATE share_otp SET attempts=attempts+1 WHERE token=?').run(req.params.token);
     const left = Math.max(0, OTP_MAX_ATTEMPTS - Number(row.attempts || 0) - 1);
     return res.status(400).json({ error: left > 0 ? `Incorrect code — ${left} attempt${left === 1 ? '' : 's'} left before you need a new code.` : 'Incorrect code — that was the last attempt. Request a new signing code.' });
   }
   const verify = rid(12);
-  db.prepare('UPDATE share_otp SET verified=1, verify=?, attempts=0 WHERE token=?').run(verify, req.params.token);
+  /* the proof goes to the page once; the server keeps only its fingerprint (secrets audit deep check L2) */
+  db.prepare('UPDATE share_otp SET verified=1, verify=?, attempts=0 WHERE token=?').run(sha(verify), req.params.token);
   res.json({ ok: true, verify });
 });
 
@@ -31773,7 +31799,7 @@ app.post('/api/shares/:token/respond', rlShare, shareTokenKnown, inlineFilesGate
        a verification a signer can decline is not a verification — it would let
        anyone holding the link skip the check by choosing to, invisibly. */
     const otp = db.prepare('SELECT * FROM share_otp WHERE token=?').get(req.params.token);
-    const verified = !!(otp && otp.verified && r.verify && otp.verify === r.verify);
+    const verified = !!(otp && otp.verified && r.verify && shareDoorOtpOk(req.params.token, r.verify));
     if (!verified) {
       if (EMAIL_ON())
         return res.status(403).json({ error: 'Email verification required before signing' });
@@ -31818,6 +31844,9 @@ app.post('/api/shares/:token/respond', rlShare, shareTokenKnown, inlineFilesGate
     r.verifiedEmail = ok ? (otp.email || null) : null;
     r.invitedEmail = s.recipient_email || null;
   }
+  /* the proof itself is never stored with the answer — r.verified says whether it held (secrets audit deep check L2;
+     it also ends an unproved string on a codeless signature reading as "checked by email code") */
+  delete r.verify;
   const at = r.at;
   // H-2: this is the public write that must not be dropped — a counterparty's
   // signature or response. Retried if SQLite reports the file momentarily busy.
@@ -32457,7 +32486,7 @@ app.post('/api/password/reset', (req, res) => {
   const { token, password } = req.body || {};
   const [id, raw] = String(token || '').split('.');
   const row = db.prepare('SELECT * FROM resets WHERE id=?').get(id || '');
-  if (!row || row.used || Date.now() > row.expires || row.token_hash !== sha(raw || ''))
+  if (!row || row.used || Date.now() > row.expires || !shaEq(row.token_hash, sha(raw || '')))
     return res.status(400).json({ error: 'This reset link is invalid or expired' });
   const ru = db.prepare('SELECT * FROM users WHERE id=?').get(row.user_id);
   { const weak = srvPasswordProblem(password, ru); if (weak) return res.status(400).json({ error: weak }); }
@@ -37137,6 +37166,15 @@ function linkSealsMove() {
       if (!o.old) continue;
       db.prepare(`UPDATE ${table} SET ${col}=? WHERE rowid=?`).run(secretSeal(o.buf.toString('utf8'), ctx), r.rid); moved++;
     }
+  }
+  /* a mail waiting in the queue (or failed, kept for Try again) holds the whole email sealed, reset link and code
+     included: it follows the key too, so dropping the old key never strands it (secrets audit deep check L1) */
+  for (const r of db.prepare("SELECT p.id, p.payload FROM job_payloads p JOIN jobs j ON j.id=p.id WHERE j.kind='mail'").all()) {
+    const ctx = MAIL_JOB_CTX(r.id);
+    const o = r.payload ? secretOpenBytes(Buffer.from(r.payload), ctx) : null;
+    if (!o) { secretRefused(ctx, 'it does not open with this server\'s key'); continue; }
+    if (!o.old) continue;
+    db.prepare('UPDATE job_payloads SET payload=? WHERE id=?').run(secretSealBytes(o.buf, ctx), r.id); moved++;
   }
   if (moved) {
     try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:linkSealsMove', _); }
