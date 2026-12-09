@@ -12219,7 +12219,7 @@ function roomHeadTitle(c){
   return (looksLikeCp && head.length >= 8) ? head : name;
 }
 /* The quiet line under the title: who it is with, what kind of paper it is, and
-   which round — the design's own "Kabras Sugar Ltd · Raw material supply ·
+   which round — the design's own "Kalimo Sugar Ltd · Raw material supply ·
    Round 3 of negotiation". Every part is BORROWED (c.counterparty, cKind,
    negoRound) and each is dropped when absent rather than drawn as an em-dash:
    this is a sentence, not a facts row, and the facts row is directly below it. */
@@ -12642,7 +12642,7 @@ function roomHeadHtml(c,opts={}){
         ${''/* ---- ONE TITLE READING FOR BOTH HEADS (Young ruled 12 Sep 2026:
                "drop from title") ----
                The room printed `c.name` whole, so a contract named
-               "Warehousing and Transportation Services — AIT Worldwide
+               "Warehousing and Transportation Services — Aerion Worldwide
                Logistics Norway AS" said the counterparty in the title AND in
                the Counterparty fact thirty pixels below. roomHeadTitle is the
                reading the workbench already used; both heads ask it now, so

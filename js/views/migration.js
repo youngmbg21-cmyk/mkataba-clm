@@ -3017,7 +3017,7 @@ function migWhyHtml(c){
 let _migKept = {};
 const migCkKept = id => new Set(_migKept[id] || []);
 function migCkKeep(id, k){ const s = migCkKept(id); s.add(k); _migKept[id] = [...s]; }
-/* THE PARTIES THE PAPER ITSELF NAMES, as it lists them in its opening ("(1) NSK Europe Limited, registered …", "between
+/* THE PARTIES THE PAPER ITSELF NAMES, as it lists them in its opening ("(1) NKV Europe Limited, registered …", "between
    A and B"), ours left out; a bracketed blank ("[Supplier name]") is a blank, never a name. A reading, nothing kept. */
 const MIG_CK_NAME_RE = /^(?:[A-ZÅÄÖ0-9][\w.&'’-]*|of|and|&|de|för|och)(?:\s+(?:[A-ZÅÄÖ0-9][\w.&'’()-]*|of|and|&|de|för|och))*$/;
 function migCkPartyCands(text, c){
@@ -3049,7 +3049,7 @@ function migCkWhere(text, at){
   const num = /^[ \t]*(?:§[ \t]*\d|(?:clause|section|article|punkt|avsnitt|artikel)[ \t]+\d|\d{1,2}(?:\.\d+)*[.)][ \t])/im.exec(t);
   return (num ? at.s < num.index : at.s < 600) ? i18t('mig_ckq_opening') : '';
 }
-/* the paper's own words for a place: a name with its line's start ("(1) NSK Europe Limited, registered …"), a longer
+/* the paper's own words for a place: a name with its line's start ("(1) NKV Europe Limited, registered …"), a longer
    phrase from where it starts, a capital title in sentence case; no sum outside the Value row (migNlNoSum) */
 function migCkQuote(text, at, k, heading){
   const t = String(text || ''); if (!at) return '';

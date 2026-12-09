@@ -7,8 +7,8 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startHati, startScriptedAi, seedWorkspace } = require('./helpers');
-const SECRET = 'Naivas pays a listing fee of four percent on every shelf';
-const DRAWN = (SECRET + '. Invoices are payable within thirty days of delivery to each Naivas store. ').repeat(3);
+const SECRET = 'Navira pays a listing fee of four percent on every shelf';
+const DRAWN = (SECRET + '. Invoices are payable within thirty days of delivery to each Navira store. ').repeat(3);
 const PLAYBOOK = { _default: { label: 'Company standard', positions: [{ category: 'Payment terms', preferred: 'Pay within 30 days' }] } };
 function answer(body) {
   const tool = (body.tool_choice && body.tool_choice.name) || '';

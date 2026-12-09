@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const { startHati, startScriptedAi, seedWorkspace } = require('./helpers');
 
 let ai, h, W, viewer;
-const NOTE = 'Board wants out of the Naivas deal by March — keep quiet until the offsite.';
+const NOTE = 'Board wants out of the Navira deal by March — keep quiet until the offsite.';
 const RESEARCH = 'My working theory: the exclusivity clause is unenforceable after year two.';
 const ask = (cl, q, words, kinds, answer) => {
   ai.reset();
@@ -42,13 +42,13 @@ before(async () => {
 after(async () => { await h.stop(); await ai.stop(); });
 
 test('a turn that read the asker\'s private note: another admin sees it happened, not its words (red before the fix)', async () => {
-  const q = 'f1349: what did I note about Naivas?';
-  const r = await ask(W.unrestricted, q, 'Naivas offsite', ['note'], 'Your note says the board wants out by March.');
+  const q = 'f1349: what did I note about Navira?';
+  const r = await ask(W.unrestricted, q, 'Navira offsite', ['note'], 'Your note says the board wants out by March.');
   assert.equal(r.status, 200, r.text);
-  assert.match(JSON.stringify(ai.calls), /Board wants out of the Naivas deal/, 'control: Jambo was handed the private note');
+  assert.match(JSON.stringify(ai.calls), /Board wants out of the Navira deal/, 'control: Jambo was handed the private note');
   const log = await W.admin.json('/api/ai/log?limit=500');
   const text = JSON.stringify(log);
-  assert.doesNotMatch(text, /f1349: what did I note about Naivas|board wants out by March/, 'another admin reads the colleague\'s private words');
+  assert.doesNotMatch(text, /f1349: what did I note about Navira|board wants out by March/, 'another admin reads the colleague\'s private words');
   const e = log.entries.find(x => x.privateRead && x.userEmail === 'everything@example.co.ke');
   assert.ok(e, 'the turn is still in the log: that it happened is the audit');
   assert.equal(e.question, null); assert.equal(e.answer, null);
@@ -66,7 +66,7 @@ test('a turn that read a document on the asker\'s Mine shelf is kept the same wa
 
 test('the person who asked still reads their own turn, words and all', async () => {
   const log = await W.unrestricted.json('/api/ai/log?limit=500');
-  const e = log.entries.find(x => x.question === 'f1349: what did I note about Naivas?');
+  const e = log.entries.find(x => x.question === 'f1349: what did I note about Navira?');
   assert.ok(e, 'the asker reads their own question'); assert.equal(e.privateRead, true);
   assert.match(e.answer, /board wants out by March/);
 });
@@ -81,14 +81,14 @@ test('control: a turn that read nothing private keeps its words for every admin'
 
 test('a follow-up that carries the private answer in its history is kept too, though it searched nothing (second reviewer)', async () => {
   /* the first answer came back marked, so the page can say so on the next ask */
-  const first = await ask(W.unrestricted, 'f1349: remind me of my Naivas note', 'Naivas offsite', ['note'], 'Your note says the board wants out by March.');
+  const first = await ask(W.unrestricted, 'f1349: remind me of my Navira note', 'Navira offsite', ['note'], 'Your note says the board wants out by March.');
   assert.equal(first.status, 200, first.text);
   assert.equal(JSON.parse(first.text).privateRead, true, 'the answer says it read private words');
   const follow = async (privateCarried, q) => {
     ai.reset();
     ai.script([{ type: 'tool_use', id: 'tu_d', name: 'deliver_answer', input: { answer: 'Shorter: board out by March, keep quiet.', citations: [] } }]);
     return W.unrestricted.raw('/api/ai/chat', { method: 'POST', body: { context: privateCarried ? { privateCarried: true } : {}, messages: [
-      { role: 'user', content: 'f1349: remind me of my Naivas note' }, { role: 'assistant', content: 'Your note says the board wants out by March.' },
+      { role: 'user', content: 'f1349: remind me of my Navira note' }, { role: 'assistant', content: 'Your note says the board wants out by March.' },
       { role: 'user', content: q }] } });
   };
   const r = await follow(true, 'f1349: make it shorter');

@@ -42,7 +42,7 @@ function formStage(){
   return w;
 }
 describe('f1355 (3) the Details form quotes the words Jambo read each answer from', () => {
-  const SAID = 'Starts 1 Dec 2026, it is refined sugar from the Mumias mill';
+  const SAID = 'Starts 1 Dec 2026, it is refined sugar from the Mulima mill';
   test('3a pd2FormAsk keeps the route\'s quote on each answer, checked against what was said', () => {
     const src = read('js/paperdesk.js');
     const ask = src.slice(src.indexOf('async function pd2FormAsk('), src.indexOf('\n}\n', src.indexOf('async function pd2FormAsk(')));
@@ -153,7 +153,7 @@ function phoneHome(me, feed){
   for (const f of ['js/views/counter.js', 'js/mobile.js', 'js/mobile-contract.js', 'js/mobile-screens.js']) w.eval(read(f));
   Object.assign(w, {
     cnNeeds: () => [], watchesFired: () => [], watchHitsUnseen: () => [], hbSetupLeft: () => 0,
-    mineNotesDue: () => [{ id: 'n1', title: 'Call Naivas about the price list', reviewBy: '2026-11-30' }],
+    mineNotesDue: () => [{ id: 'n1', title: 'Call Navira about the price list', reviewBy: '2026-11-30' }],
     /* the walls under test are ndRead's own (ndPieces, ndAlerts) and each source's (intake, Settings): these stand in
        for those sources as each answers a person of this role */
     intakeAlertRows: () => me.role === 'viewer' ? [] : [{ id: 'rq1', title: 'NDA for Kettle & Co', by: { id: 'u9', name: 'Sara Ali' }, createdAt: '2026-11-29T08:00:00Z' }],

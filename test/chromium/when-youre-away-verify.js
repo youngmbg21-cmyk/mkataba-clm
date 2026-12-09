@@ -40,7 +40,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n);
 (async () => {
   const h = await H.startHati();
   const W = await H.seedWorkspace(h, { approvalRules: [], contracts: [
-    { ...H.fixtureContract('MK-W1', 'Route-to-market distribution', 'Naivas Supermarkets', H.FOLDER_B, 3e6, 'Under Review') },
+    { ...H.fixtureContract('MK-W1', 'Route-to-market distribution', 'Navira Supermarkets', H.FOLDER_B, 3e6, 'Under Review') },
     { ...H.fixtureContract('MK-W4', 'Pallet wrap supply', 'Mto Packaging', H.FOLDER_A, 1e6, 'Under Review') },
   ] });
   const U = W.users.unrestricted, N = W.users.novalues;

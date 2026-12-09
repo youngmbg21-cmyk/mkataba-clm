@@ -19,8 +19,8 @@ const LESSON = fs.readFileSync(path.join(__dirname, '..', 'js/lesson.js'), 'utf8
 const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const OFF = { A: 1, B: 1, C: 20, D: 63, E: 400 };
 const BOOK = [
-  { id: 'A', name: 'Renewal No. 1', counterparty: 'Brut Africa', folder: 'proc', status: 'Signed', q: 'renews for a further 12 months unless either party gives notice' },
-  { id: 'B', name: 'CUSTOMER INFORMATION REQUEST', counterparty: 'Brut Africa', folder: 'proc', status: 'Signed' },
+  { id: 'A', name: 'Renewal No. 1', counterparty: 'Brava Africa', folder: 'proc', status: 'Signed', q: 'renews for a further 12 months unless either party gives notice' },
+  { id: 'B', name: 'CUSTOMER INFORMATION REQUEST', counterparty: 'Brava Africa', folder: 'proc', status: 'Signed' },
   { id: 'C', name: 'SaaS — nShift', counterparty: 'nShift', folder: 'sales', status: 'Signed', self: true },
   { id: 'D', name: 'Freight', counterparty: '', folder: 'dist', status: 'Signed' },
   { id: 'E', name: 'Far one', counterparty: 'X', folder: 'corp', status: 'Signed' }];

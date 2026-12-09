@@ -473,7 +473,7 @@ function createFromWizard(tid, vars, opts){
   const cp=values.counterparty||'';
   /* THE NAME THEY TYPED IS THE COUNTERPARTY, not just a word in the title.
      This wrote `counterparty:''` and folded `cp` into the display name only,
-     so a contract drafted for Kabras was titled "…— Kabras" while the field
+     so a contract drafted for Kalimo was titled "…— Kalimo" while the field
      the register filters on, the reports total by, and the signing readiness
      check reads ("Complete: counterparty name") stayed empty. The operator
      then re-typed, in the workspace, a fact they had already given the wizard.

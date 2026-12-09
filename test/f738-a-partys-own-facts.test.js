@@ -46,34 +46,34 @@ describe('f738 — a party\'s city and organisation number, one home', () => {
   test('(1) an editor sets them; the answer, the reading and the bootstrap say them', async () => {
     const boot0 = await W.admin.json('/api/bootstrap');
     assert.deepEqual(boot0.partyRecords, {}, 'the bootstrap carries the one home, empty to begin with');
-    const r = await W.restricted.json('/api/party-records', { method: 'PUT', body: { name: 'Kabras  sugar', city: 'Kisumu', orgNo: 'PVT-AB12' } });
+    const r = await W.restricted.json('/api/party-records', { method: 'PUT', body: { name: 'Kalimo  sugar', city: 'Kisumu', orgNo: 'PVT-AB12' } });
     assert.equal(r.record.city, 'Kisumu');
     assert.equal(r.record.orgNo, 'PVT-AB12');
     assert.equal(r.record.by, 'Restricted Legal', 'who set it is said');
     const g = await W.admin.json('/api/party-records');
-    assert.ok(g.records['kabras sugar'], 'keyed as the Parties page keys a party: case and spacing do not make a second party');
-    assert.equal(g.records['kabras sugar'].city, 'Kisumu');
+    assert.ok(g.records['kalimo sugar'], 'keyed as the Parties page keys a party: case and spacing do not make a second party');
+    assert.equal(g.records['kalimo sugar'].city, 'Kisumu');
     const boot = await W.unrestricted.json('/api/bootstrap');
-    assert.equal(boot.partyRecords['kabras sugar'].orgNo, 'PVT-AB12');
+    assert.equal(boot.partyRecords['kalimo sugar'].orgNo, 'PVT-AB12');
   });
 
   test('(2) the wall: a Viewer may not write; an unknown name is not found', async () => {
-    assert.equal((await viewer.raw('/api/party-records', { method: 'PUT', body: { name: 'Kabras Sugar', city: 'Nairobi' } })).status, 403);
+    assert.equal((await viewer.raw('/api/party-records', { method: 'PUT', body: { name: 'Kalimo Sugar', city: 'Nairobi' } })).status, 403);
     assert.equal((await W.admin.raw('/api/party-records', { method: 'PUT', body: { name: 'Nobody Ltd', city: 'Nairobi' } })).status, 404);
     assert.equal((await W.admin.raw('/api/party-records', { method: 'PUT', body: { name: '', city: 'Nairobi' } })).status, 404);
     const still = await W.admin.json('/api/party-records');
-    assert.equal(still.records['kabras sugar'].city, 'Kisumu', 'a refused write wrote nothing');
+    assert.equal(still.records['kalimo sugar'].city, 'Kisumu', 'a refused write wrote nothing');
   });
 
   test('(2b) a stream the reader cannot open hides its party, and refuses a write to it', async () => {
-    await W.admin.json('/api/party-records', { method: 'PUT', body: { name: 'Naivas Supermarkets', city: 'Nairobi' } });
+    await W.admin.json('/api/party-records', { method: 'PUT', body: { name: 'Navira Supermarkets', city: 'Nairobi' } });
     const mine = await W.restricted.json('/api/party-records');
-    assert.ok(mine.records['kabras sugar'], 'the restricted member sees the party in their stream');
-    assert.equal(mine.records['naivas supermarkets'], undefined, 'and not the party only in a stream they cannot open');
-    assert.equal(JSON.stringify(mine).includes('Naivas'), false);
-    assert.equal((await W.restricted.raw('/api/party-records', { method: 'PUT', body: { name: 'Naivas Supermarkets', city: 'Mombasa' } })).status, 404);
+    assert.ok(mine.records['kalimo sugar'], 'the restricted member sees the party in their stream');
+    assert.equal(mine.records['navira supermarkets'], undefined, 'and not the party only in a stream they cannot open');
+    assert.equal(JSON.stringify(mine).includes('Navira'), false);
+    assert.equal((await W.restricted.raw('/api/party-records', { method: 'PUT', body: { name: 'Navira Supermarkets', city: 'Mombasa' } })).status, 404);
     const boot = await W.restricted.json('/api/bootstrap');
-    assert.equal(boot.partyRecords['naivas supermarkets'], undefined, 'nor by the bootstrap');
+    assert.equal(boot.partyRecords['navira supermarkets'], undefined, 'nor by the bootstrap');
   });
 
   test('(2c) a confidential deal\'s party is never told to somebody outside its list', async () => {
@@ -102,7 +102,7 @@ describe('f738 — a party\'s city and organisation number, one home', () => {
     const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const q = `/api/trail/export?from=${day}&to=${day}&as=csv`;
     const csv = (await W.admin.raw(q)).text;
-    assert.match(csv, /"Party details","Kabras  ?sugar: City set to Kisumu; Organisation no\. set to PVT-AB12"/i);
+    assert.match(csv, /"Party details","Kalimo  ?sugar: City set to Kisumu; Organisation no\. set to PVT-AB12"/i);
     assert.match(csv, /"Party details","Nandi Dairy: City removed \(was Kap sabet/);
     assert.match(csv, /"Party details","Falcon Holdings Ltd: City set to Nanyuki"/, 'the deal\'s own list (the admin who set it) reads it');
   });

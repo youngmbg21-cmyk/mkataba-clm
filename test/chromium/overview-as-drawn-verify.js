@@ -112,8 +112,8 @@ const SEC = (suffix) => {
   const h = await startHati();
   const W = await seedWorkspace(h);
   const c = {
-    id: 'MK-OV1', name: 'Raw material supply — Kabras Sugar',
-    counterparty: 'Kabras Sugar Ltd', counterpartyEmail: 'legal@kabras.example',
+    id: 'MK-OV1', name: 'Raw material supply — Kalimo Sugar',
+    counterparty: 'Kalimo Sugar Ltd', counterpartyEmail: 'legal@kalimo.example',
     party: 'Highland Corporate Ltd', folder: 'proc', status: 'Under Review',
     value: 62000000, template: 'RM', fields: { effDate: '2026-09-24' },
     expiry: '2027-10-31',

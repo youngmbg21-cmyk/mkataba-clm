@@ -84,7 +84,7 @@ const contrast = (a, b) => {
    read zero and took as much of the page as the two that did not. */
 const SEED = () => {
   const mk = (id, value, meta) => ({
-    id, name: 'Staged ' + id, counterparty: 'Naivas ' + id, status: 'Signed',
+    id, name: 'Staged ' + id, counterparty: 'Navira ' + id, status: 'Signed',
     value, valueType: 'fixed', folder: 'proc', changes: [],
     metadata: Object.assign({ currency: 'KES' }, meta),
     audit: [{ action: 'Created', at: new Date().toISOString(), user: 'Amina' }],

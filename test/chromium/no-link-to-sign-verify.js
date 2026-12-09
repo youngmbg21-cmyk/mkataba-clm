@@ -72,7 +72,7 @@ const inRound = (id, name, cp) => {
     /* ---- the stage, through the server's own routes ---- */
     const put = async c => W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
     await put(inRound('MK-NL1', 'Cane Supply Agreement', 'Nordkust Industri AB'));
-    await put(inRound('MK-NL2', 'Freight Services Agreement', 'Kabras Sugar'));
+    await put(inRound('MK-NL2', 'Freight Services Agreement', 'Kalimo Sugar'));
     const ns = fixtureContract('MK-NS1', 'Distribution Agreement', 'Savanna Foods Ltd', FOLDER_A, 480000, 'Under Review', DOC);
     ns.signerPlan = [
       { id: 'sg-cp-1', party: 'counterparty', order: 1, name: 'Grace Njeri', email: 'grace@savanna.example', role: 'Director', signed: false },
@@ -82,7 +82,7 @@ const inRound = (id, name, cp) => {
       payload: payloadFor(id, { purpose: over.purpose }), durable: !!over.durable, channel: 'link', purpose: over.purpose,
       recipient: over.recipient, signerId: over.signerId } });
     const nl1 = await mint('MK-NL1', { purpose: 'negotiate', durable: true, recipient: { name: 'Erik Lindqvist', email: 'erik@nordkust.example' } });
-    await mint('MK-NL2', { purpose: 'negotiate', durable: false, recipient: { name: 'Otieno Kabras', email: 'ops@kabras.example' } });
+    await mint('MK-NL2', { purpose: 'negotiate', durable: false, recipient: { name: 'Otieno Kalimo', email: 'ops@kalimo.example' } });
     const ns1 = await mint('MK-NS1', { purpose: 'sign', durable: false, signerId: 'sg-cp-1', recipient: { name: 'Grace Njeri', email: 'grace@savanna.example' } });
     await W.admin.json('/api/shares/' + ns1.token + '/revoke', { method: 'POST', body: {} });
     /* NL1's standing link ran out three days ago — a row backdated, as time passing would. */

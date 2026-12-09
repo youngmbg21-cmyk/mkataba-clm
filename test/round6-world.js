@@ -14,8 +14,8 @@ function r6Contracts(){
   Object.assign(cr, { expiry: day(1155), playbook: { at: iso(-3), standards: 12, checked: 12, verdicts: Array.from({ length: 9 }, (_, i) => ({ id: 'a' + i, category: 'Standard ' + (i + 1), status: 'aligned' }))
     .concat([{ id: 'm1', category: 'Insurance', status: 'missing' }, { id: 'm2', category: 'Liability cap', status: 'missing' }, { id: 'd1', category: 'Payment', status: 'deviation', position: 'Pays in 14 days' }]) } });
   const it = fixtureContract('MK-IT', 'Parcel Delivery SaaS', 'Parcelway Logistics Ltd', 'corp', 2400000, 'Under Review');
-  const nda = fixtureContract('MK-NDA', 'Mutual NDA', 'Naivas Supermarkets', 'corp', 0, 'Signed');
-  Object.assign(nda, { signedAt: iso(-300), nda: { confirmed: true }, signatures: [{ party: 'first', name: 'Amina Otieno', at: iso(-300) }, { party: 'counterparty', name: 'Naivas', at: iso(-300) }] });
+  const nda = fixtureContract('MK-NDA', 'Mutual NDA', 'Navira Supermarkets', 'corp', 0, 'Signed');
+  Object.assign(nda, { signedAt: iso(-300), nda: { confirmed: true }, signatures: [{ party: 'first', name: 'Amina Otieno', at: iso(-300) }, { party: 'counterparty', name: 'Navira', at: iso(-300) }] });
   const old = [['MK-X1', 'Packaging Supply 2024', 'Kenpoly', 'proc', 18000000, -700], ['MK-X2', 'Distributor Agreement — Rift', 'Rift Traders', 'sales', 14000000, -500], ['MK-X3', 'Audit Engagement 2025', 'KPMG Kenya', 'corp', 10000000, -330]]
     .map(([id, name, cp, f, v, at]) => Object.assign(fixtureContract(id, name, cp, f, v, 'Signed'), { archived: true, signedAt: iso(at), expiry: day(at + 365),
       signatures: [{ party: 'first', name: 'Amina Otieno', at: iso(at) }, { party: 'counterparty', name: cp, at: iso(at) }] }));
@@ -23,7 +23,7 @@ function r6Contracts(){
   const imp = (id, name, cp, f, v, file, mg, extra) => Object.assign(fixtureContract(id, name, cp, f, v, 'Signed'), { upload: { fileName: file }, migration: Object.assign({ importedAt: iso(-1), aiSource: 'ai' }, mg) }, extra || {});
   const imports = [imp('MK-I1', 'Agency agreement Mombasa', 'Pwani Agents', 'sales', 0, 'Agency agreement Mombasa.docx', { needsReview: true }, { expiry: '', metadata: { contractType: 'Agency' } }),
     imp('MK-I2', 'IMG_4471', '', '', 0, 'IMG_4471.jpg', { blocked: true }, { expiry: '', metadata: {} }),
-    imp('MK-I3', 'Sugar supply 2023', 'Kabras Sugar', 'proc', 41000000, 'Sugar supply 2023.pdf', {}, { signedAt: iso(-700), expiry: day(-60), metadata: { contractType: 'Supply' } }),
+    imp('MK-I3', 'Sugar supply 2023', 'Kalimo Sugar', 'proc', 41000000, 'Sugar supply 2023.pdf', {}, { signedAt: iso(-700), expiry: day(-60), metadata: { contractType: 'Supply' } }),
     imp('MK-I4', 'Transport SLA Rift', 'Rift Haulage', 'proc', 700000, 'Transport SLA Rift.pdf', {}, { signedAt: iso(-500), expiry: day(240), metadata: { contractType: 'Service level' } })];
   return cs.concat([cr, it, nda], old, imports);
 }
@@ -31,12 +31,12 @@ function r6Contracts(){
    the transport yes on 30 days' notice; the milk collection not read yet. The stand-in answers each contract by its
    party, quoting the document's own first long sentence so the route's quote check passes as it would live. */
 const R6_Q = 'Can we end it for convenience?';
-const R6_ANS = [[/Kabras/, { answer: 'No, only for breach', detail: '', yes: false, clause: '14 · Termination' }],
+const R6_ANS = [[/Kalimo/, { answer: 'No, only for breach', detail: '', yes: false, clause: '14 · Termination' }],
   [/Tana Cold/, { answer: 'No', detail: '', yes: false, clause: '9 · Term' }],
   [/Rift Haulage/, { answer: "Yes, 30 days' notice", detail: '', yes: true, clause: '11 · Ending early' }]];
 /* the second kept question (not on the list): how many days we have to pay — the cold room alone says 14 */
 const R6_Q2 = 'Within how many days must we pay?';
-const R6_PAY = [[/Kabras/, '30 days'], [/Nandi/, '45 days'], [/Rift Haulage/, '30 days'], [/Tana Cold/, '14 days']];
+const R6_PAY = [[/Kalimo/, '30 days'], [/Nandi/, '45 days'], [/Rift Haulage/, '30 days'], [/Tana Cold/, '14 days']];
 function r6Answer(tool, body){
   if (tool !== 'column_answers') return null;
   const msg = String(((body.messages || [])[0] || {}).content || '');
@@ -57,7 +57,7 @@ async function seedRound6(h){
 /* in the page, once signed in: the question read over three of the folder's four and kept (the fourth not yet read) */
 async function R6_IN_PAGE(){
   /* the parties' own facts, as drawn on Parties: city and organisation no. (the record's one writer) */
-  for (const [name, city, orgNo] of [['Naivas Supermarkets', 'Mombasa', 'P051-2231'], ['Kabras Sugar', 'Kakamega', 'P051-0417'], ['Nandi Dairy', 'Nandi Hills', ''],
+  for (const [name, city, orgNo] of [['Navira Supermarkets', 'Mombasa', 'P051-2231'], ['Kalimo Sugar', 'Kakamega', 'P051-0417'], ['Nandi Dairy', 'Nandi Hills', ''],
     ['Tana Cold Stores', 'Malindi', 'P051-3390'], ['Rift Haulage', 'Nakuru', 'P051-1188'], ['Parcelway Logistics Ltd', 'Nairobi', '']]){
     try { await partyRecordSet(name, { city, orgNo }); } catch (_){ /* a party the reader cannot see */ }
   }
@@ -65,13 +65,13 @@ async function R6_IN_PAGE(){
   if (typeof mineSave === 'function'){
     const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
     const t = (typeof todayISO === 'function') ? todayISO() : day(0);
-    const notes = [{ title: 'Ask Naivas about the Coast store closing before I approve the 90 days', body: "Ask Naivas about the Coast store closing before I approve the 90 days. Wanjiru's request says it closes in March; the listing runs to 2028.", contractId: 'MK-B2', reviewBy: t },
+    const notes = [{ title: 'Ask Navira about the Coast store closing before I approve the 90 days', body: "Ask Navira about the Coast store closing before I approve the 90 days. Wanjiru's request says it closes in March; the listing runs to 2028.", contractId: 'MK-B2', reviewBy: t },
       { title: 'Rotich prefers to sign Fridays; send links Thursday', body: 'Rotich prefers to sign Fridays; send links Thursday.', contractId: 'MK-A2' },
       { title: 'Check whether the Parcelway cap should follow the SaaS standard or the supply one', body: 'Check whether the Parcelway cap should follow the SaaS standard or the supply one.', contractId: 'MK-IT', reviewBy: day(14), reviewedAt: new Date(Date.now() - 4 * 864e5).toISOString() }];
     for (const n of notes){ try { await mineSave('note', n); } catch (_){ /* a note the page draws without */ } }
   }
   /* the requests, as drawn on Requests: an NDA a colleague asked for, the milk collection's next term */
-  for (const q of [{ title: 'NDA for the Volvo pilot', need: 'We need an NDA with Volvo Trucks before the cold-chain pilot starts in January.', counterparty: 'Volvo Trucks', folder: 'proc' },
+  for (const q of [{ title: 'NDA for the Velta pilot', need: 'We need an NDA with Velta Trucks before the cold-chain pilot starts in January.', counterparty: 'Velta Trucks', folder: 'proc' },
     { title: 'Renew the milk collection', need: 'The collection agreement needs its next term.', counterparty: 'Nandi Dairy', folder: 'proc' }]){
     try { await api('intake', 'POST', q); } catch (_){ /* a request the page draws without */ }
   }

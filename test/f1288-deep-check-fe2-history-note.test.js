@@ -6,7 +6,7 @@ const { buildPortal } = require('./portalworld');
 const BODY = ['SUPPLY AGREEMENT', '1. SUPPLY', '1. The Supplier shall deliver the goods monthly.'].join('\n');
 test('our internal aside on a change is not in the outward history file', async () => {
   const { win } = buildPortal();
-  const c = { id: 'MK-N1', name: 'Supply', counterparty: 'Kabras', status: 'Under Review', folder: 'proc',
+  const c = { id: 'MK-N1', name: 'Supply', counterparty: 'Kalimo', status: 'Under Review', folder: 'proc',
     redlineText: BODY, format: 'text', fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [] };
   win.state = Object.assign({}, win.state, { contracts: [c], activeId: c.id });
   win.getContract = id => (id === c.id ? c : null);

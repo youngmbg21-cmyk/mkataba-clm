@@ -43,7 +43,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n);
 (async () => {
   const h = await H.startHati({ HATI_AGENTS_AUTO: 'off' });
   const w = await H.seedWorkspace(h, { approvalRules: [], contracts: H.FIXTURES.concat([
-    { ...H.fixtureContract('MK-W1', 'Route-to-market distribution', 'Naivas Supermarkets', H.FOLDER_B, 3e6, 'Under Review') },
+    { ...H.fixtureContract('MK-W1', 'Route-to-market distribution', 'Navira Supermarkets', H.FOLDER_B, 3e6, 'Under Review') },
   ]) });
   const boot = await w.admin.json('/api/bootstrap');
   const adminId = boot.me.id, U = w.users.unrestricted, R = w.users.restricted.id;

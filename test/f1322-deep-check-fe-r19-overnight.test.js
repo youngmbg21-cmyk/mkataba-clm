@@ -27,7 +27,7 @@ describe('f1322 fresh eyes on round 19: the overnight runs', () => {
   const about = s => h.mail.sent.filter(m => (m.subject + ' ' + m.text).includes(s));
   const settle = async (pred, ms = 2500) => { const end = Date.now() + ms; while (Date.now() < end && !pred()) await wait(25); await wait(200); };
   const run = () => W.admin.raw('/api/reminders/run', { method: 'POST', body: {} });
-  const plant = (id, over) => H.plantContract(h, W.admin, { ...H.fixtureContract(id, 'Cold store ' + id, 'Kabras Sugar', H.FOLDER_A, 900000, 'Signed', 'Words.'),
+  const plant = (id, over) => H.plantContract(h, W.admin, { ...H.fixtureContract(id, 'Cold store ' + id, 'Kalimo Sugar', H.FOLDER_A, 900000, 'Signed', 'Words.'),
     hash: 'x', ...over });
   const get = id => W.admin.json('/api/contracts/' + id);
   const sql = fn => { const sqlite = require('node:sqlite'); const d = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db'));

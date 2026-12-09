@@ -23,7 +23,7 @@ const tick = () => new Promise(r => setTimeout(r, 1));
 
 function world(){
   const w = buildWorld({ intelView: true }).win;
-  const cs = Array.from({ length: 12 }, (_, k) => ({ id: 'MK-' + (100 + k), name: 'A' + k, counterparty: ['Juno AB', 'Naivas', 'Bidco'][k % 3], status: k % 3 ? 'Signed' : 'Draft', value: 1e6, folder: k % 2 ? 'proc' : 'sales', audit: [], metadata: {} }));
+  const cs = Array.from({ length: 12 }, (_, k) => ({ id: 'MK-' + (100 + k), name: 'A' + k, counterparty: ['Juno AB', 'Navira', 'Bredo'][k % 3], status: k % 3 ? 'Signed' : 'Draft', value: 1e6, folder: k % 2 ? 'proc' : 'sales', audit: [], metadata: {} }));
   w.state = { contracts: cs, settings: {}, view: 'dashboard' };
   w.FOLDERS = { proc: { id: 'proc', name: 'Procurement' }, sales: { id: 'sales', name: 'Sales' } };
   w.cKind = c => c.kind || 'Contract';

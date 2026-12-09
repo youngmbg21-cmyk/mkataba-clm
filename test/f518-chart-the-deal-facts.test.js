@@ -38,12 +38,12 @@ function dealWorld(contracts){
 }
 const BOOK = () => [
   light('D1', { cp: 'Juno AB', extra: { _reach: { move: 'you' }, negotiation: { rounds: [{}, {}] }, changes: [{ id: 'x1' }] } }),
-  light('D2', { cp: 'Naivas', extra: { _reach: { move: 'you' }, negotiation: { rounds: [{}, {}, {}, {}, {}] }, changes: [{ id: 'x2' }] } }),
-  light('D3', { cp: 'Bidco', extra: { _reach: { move: 'them' }, negotiation: { rounds: [{}] }, changes: [{ id: 'x3' }] } }),
+  light('D2', { cp: 'Navira', extra: { _reach: { move: 'you' }, negotiation: { rounds: [{}, {}, {}, {}, {}] }, changes: [{ id: 'x2' }] } }),
+  light('D3', { cp: 'Bredo', extra: { _reach: { move: 'them' }, negotiation: { rounds: [{}] }, changes: [{ id: 'x3' }] } }),
   light('D4', { cp: 'Juno AB', status: 'Signed', extra: { obligations: [{ id: 'o1', due: '1999-01-01' }], metadata: { decisionQ: 'Q3 2027' } } }),
-  light('D5', { cp: 'Kabras', status: 'Signed', extra: { metadata: { decisionQ: 'Q3 2027' },
+  light('D5', { cp: 'Kalimo', status: 'Signed', extra: { metadata: { decisionQ: 'Q3 2027' },
     _briefLite: { data: { watchouts: [{ point: 'No liability cap', quote: '', why: '', wording: true }, { point: 'Auto renews', quote: '', why: '', wording: true }, { point: 'Call them', quote: '', why: '', wording: false }], unusual: [] } } } }),
-  light('D6', { cp: 'Kabras', status: 'Draft', extra: { scan: { findings: [] } } }),
+  light('D6', { cp: 'Kalimo', status: 'Draft', extra: { scan: { findings: [] } } }),
 ];
 /* the card's own groups: its set, each contract labelled by the card's split */
 const countOf = w => { const { D, P } = openPlan(w); const out = {};
@@ -94,7 +94,7 @@ describe('F518 (B) — the deal questions read free', () => {
     const { D, P } = openPlan(w);
     assert.equal(P.split.by, 'counterparty');
     assert.match(D.setLabel, /waiting on us/);
-    assert.deepEqual(countOf(w), { 'Juno AB': 1, Naivas: 1 });
+    assert.deepEqual(countOf(w), { 'Juno AB': 1, Navira: 1 });
   });
   test('"negotiations by stage" counts the deals that have one, and offers the round', () => {
     const w = dealWorld(BOOK());

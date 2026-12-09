@@ -556,7 +556,7 @@ describe('F274 — the overnight desk', () => {
     const withNotice = o => {
       const { win } = buildWorld({ notice: true, desk: true });
       const c = Object.assign({
-        id: 'MK-N', name: 'Modern Trade Listing', counterparty: 'Naivas Supermarkets', status: 'Signed',
+        id: 'MK-N', name: 'Modern Trade Listing', counterparty: 'Navira Supermarkets', status: 'Signed',
         audit: [{ at: '2024-01-01T00:00:00.000Z', user: 'x', action: 'Created' }],
         expiry: day(40), metadata: { expiryDate: day(40), noticePeriodDays: 30, renewalType: 'auto-renew',
           effectiveDate: '2025-07-24', currency: 'KES' } }, o || {});
@@ -631,7 +631,7 @@ describe('F274 — the overnight desk', () => {
     const letter = o => {
       const { win } = buildWorld({ notice: true, desk: true });
       const c = Object.assign({
-        id: 'MK-N', name: 'Modern Trade Listing', counterparty: 'Naivas Supermarkets', status: 'Signed',
+        id: 'MK-N', name: 'Modern Trade Listing', counterparty: 'Navira Supermarkets', status: 'Signed',
         audit: [{ at: '2024-01-01T00:00:00.000Z', user: 'x', action: 'Created' }],
         expiry: day(40), metadata: { expiryDate: day(40), noticePeriodDays: 30, renewalType: 'auto-renew',
           effectiveDate: '2025-07-24', currency: 'KES' } }, o || {});

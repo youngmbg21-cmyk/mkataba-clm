@@ -61,13 +61,13 @@ function world() {
 function withBook(w, contracts) { w.win.state = { contracts, settings: {} }; return w.win; }
 
 const BOOK = [
-  contract('MK-P1', 'Kabras Sugar', [
+  contract('MK-P1', 'Kalimo Sugar', [
     change({ id: 'CHG-1', label: 'Payment terms', status: 'accepted', side: 'counterparty',
       oldText: 'within thirty (30) days', newText: 'within forty-five (45) days' }),
     change({ id: 'CHG-2', label: 'Liability cap', status: 'rejected', side: 'counterparty',
       oldText: 'capped at twelve (12) months fees', newText: 'capped at three (3) months fees' }),
   ]),
-  contract('MK-P2', 'Kabras Sugar', [
+  contract('MK-P2', 'Kalimo Sugar', [
     change({ id: 'CHG-3', label: 'Payment terms', status: 'accepted', side: 'counterparty',
       oldText: 'within thirty (30) days', newText: 'within forty-five (45) days' }),
     change({ id: 'CHG-4', label: 'Payment terms', status: 'rejected', side: 'counterparty',
@@ -122,10 +122,10 @@ describe('F222 — the reading', () => {
   test('it narrows to one counterparty with the same arithmetic', () => {
     const win = withBook(world(), BOOK);
     const all = win.precedentMine();
-    const kabras = win.precedentMine({ counterparty: 'Kabras Sugar' });
+    const kalimo = win.precedentMine({ counterparty: 'Kalimo Sugar' });
     assert.equal(all.payment.theirs.accepted, 2);
-    assert.equal(kabras.payment.theirs.accepted, 2);
-    assert.equal(kabras.payment.ours.accepted, 0, 'Nandi Dairy is somebody else');
+    assert.equal(kalimo.payment.theirs.accepted, 2);
+    assert.equal(kalimo.payment.ours.accepted, 0, 'Nandi Dairy is somebody else');
     const nandi = win.precedentMine({ counterparty: 'Nandi Dairy' });
     assert.equal(nandi.payment.ours.accepted, 1);
   });
@@ -185,7 +185,7 @@ describe('F222 — the sentence, and the seat it is never said in', () => {
     const win = withBook(world(), BOOK);
     const c = BOOK[0];
     const line = win.precedentLine(win.precedentForChange(c, c.changes[0]));
-    assert.match(line, /Kabras Sugar/);
+    assert.match(line, /Kalimo Sugar/);
     assert.match(line, /Payment terms/);
     assert.match(line, /agreed 2/);
     assert.match(line, /held 1/);
@@ -316,7 +316,7 @@ describe('F222 — the words a contract actually uses', () => {
           oldText: 'terminate on thirty (30) days written notice',
           newText: 'terminate on sixty (60) days written notice' }),
       ]),
-      contract('MK-T2', 'Kabras Sugar', [
+      contract('MK-T2', 'Kalimo Sugar', [
         change({ id: 'CHG-T2', label: '12. Termination for convenience', status: 'rejected', side: 'counterparty',
           oldText: 'terminate on sixty (60) days written notice',
           newText: 'terminate on thirty (30) days written notice' }),

@@ -25,7 +25,7 @@ describe('f1226 (1) likes: the server writes them, and the wall holds', () => {
   let h, W, A, viewer;
   before(async () => {
     h = await H.startHati({ HATI_AGENTS_AUTO: 'off' });
-    const c = H.fixtureContract('MK-LV1', 'Live Notes', 'Naivas Supermarkets', 'f-ops', 1000, 'Under Review');
+    const c = H.fixtureContract('MK-LV1', 'Live Notes', 'Navira Supermarkets', 'f-ops', 1000, 'Under Review');
     const at = new Date().toISOString();
     c.thread = [{ id: 'lv-in', side: 'owner', visibility: 'internal', who: 'Amina', at, text: 'An internal word.' },
       { id: 'lv-out', side: 'owner', visibility: 'shared', who: 'Amina', at, text: 'A word to them.' }];
@@ -87,13 +87,13 @@ test('f1226 (2) a highlight\'s "Add a note" offers the rooms; the room opens a n
   assert.equal(typeof win.negoSelBarHtml, 'function'); assert.equal(typeof win.rlNoteRoomActs, 'function');
   const bar = win.document.createElement('div');
   bar.innerHTML = win.negoSelBarHtml([{ id: 'note:internal', room: 'internal', label: 'Internal' },
-    { id: 'note:p:1', room: 'p:1', ext: true, label: 'Naivas Supermarkets East Africa Holdings Ltd', full: 'Naivas Supermarkets East Africa Holdings Ltd' }, { id: 'ask', label: 'Ask Jambo' }]);
+    { id: 'note:p:1', room: 'p:1', ext: true, label: 'Navira Supermarkets East Africa Holdings Ltd', full: 'Navira Supermarkets East Africa Holdings Ltd' }, { id: 'ask', label: 'Ask Jambo' }]);
   {
     const grp = bar.querySelector('.nego-selnote-grp');
     assert.ok(grp, 'one dark bubble');
     assert.match(grp.textContent, /^Add a note/);
     assert.equal(grp.querySelectorAll('.nego-selroom').length, 2, 'Internal and theirs');
-    assert.equal(grp.querySelector('.nego-selroom.is-ext').getAttribute('title'), 'Naivas Supermarkets East Africa Holdings Ltd', 'the whole name on hover');
+    assert.equal(grp.querySelector('.nego-selroom.is-ext').getAttribute('title'), 'Navira Supermarkets East Africa Holdings Ltd', 'the whole name on hover');
     assert.ok(bar.querySelector('[data-nego-ai="ask"]'), 'the other verbs stay beside it');
   }
   assert.match(V, /room: side === 'counterparty' \? 'external' : \(opts\.room \? negoRoomKey\(opts\.room\) : 'internal'\)/, 'the room chosen is the pin\'s');

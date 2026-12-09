@@ -63,8 +63,8 @@ describe('f866 (2) a passage of the wording, and where it sits', () => {
     assert.ok(r.fixed[0].read.includes('confidentiality'), JSON.stringify(r.fixed));
   });
   test('a party once, however many contracts name it; kinds narrow', async () => {
-    const r = await find(W.admin, 'Naivas', '&kinds=party');
-    assert.deepEqual(r.hits.map(x => [x.kind, x.title]), [['party', 'Naivas Supermarkets']]);
+    const r = await find(W.admin, 'Navira', '&kinds=party');
+    assert.deepEqual(r.hits.map(x => [x.kind, x.title]), [['party', 'Navira Supermarkets']]);
   });
   test('nothing found is an empty answer with the words it looked for, never an error', async () => {
     /* RE-POINTED 28 Nov 2026: the Handbook's 0.2 now says "choosing", and the search forgives a slip of two letters, so
@@ -90,7 +90,7 @@ describe('f866 (3) kept current by the database', () => {
 
 describe('f866 (4) the walls, asked off the live record', () => {
   test('a reader restricted to one stream finds nothing of another', async () => {
-    const r = await find(W.restricted, 'Naivas modern trade listing retail');
+    const r = await find(W.restricted, 'Navira modern trade listing retail');
     assert.deepEqual(mentionsFolderB(JSON.stringify(r)), []);
     /* HaTi's own templates are on everyone's shelf (stage 3d), and so is the Handbook (kind guide, 26 Oct 2026):
        only they may answer */
@@ -118,9 +118,9 @@ describe('f866 (4) the walls, asked off the live record', () => {
   test('a private stream shuts the readers it does not name', async () => {
     await W.admin.json('/api/private-streams/sales', { method: 'PUT', body: { on: true, ids: [ids.restricted] } });
     try {
-      assert.deepEqual(mentionsFolderB(JSON.stringify(await find(W.unrestricted, 'Naivas listing'))), []);
-      assert.deepEqual(mentionsFolderB(JSON.stringify(await find(W.admin, 'Naivas listing'))), [], 'an admin not named is shut too');
-      assert.ok((await find(W.restricted, 'Naivas listing')).hits.some(x => x.contractId === 'MK-B1'), 'the named member finds it');
+      assert.deepEqual(mentionsFolderB(JSON.stringify(await find(W.unrestricted, 'Navira listing'))), []);
+      assert.deepEqual(mentionsFolderB(JSON.stringify(await find(W.admin, 'Navira listing'))), [], 'an admin not named is shut too');
+      assert.ok((await find(W.restricted, 'Navira listing')).hits.some(x => x.contractId === 'MK-B1'), 'the named member finds it');
     } finally {
       await W.admin.json('/api/private-streams/sales', { method: 'PUT', body: { on: false, ids: [] } });
     }
@@ -157,7 +157,7 @@ describe('f866 (5) Jambo\'s tool', () => {
     const r = await tool(W.admin, { words: 'secret confidential nondisclosure', kinds: ['clause'] });
     assert.ok(r.hits.length && r.hits.every(x => x.kind === 'clause'));
     assert.ok(r.hits.some(x => x.contractId === 'MK-A1'));
-    const s = await tool(W.restricted, { words: 'Naivas retail listing' });
+    const s = await tool(W.restricted, { words: 'Navira retail listing' });
     assert.deepEqual(mentionsFolderB(JSON.stringify(s)), [], 'the wall stands before the model reads');
   });
 });

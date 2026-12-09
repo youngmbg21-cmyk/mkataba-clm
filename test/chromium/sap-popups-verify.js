@@ -33,7 +33,7 @@ const wait = async (page, fn, arg, ms = 5000) => {
 };
 const CONTRACTS = [
   H.fixtureContract('MK-P1', 'Raw Milk Collection', 'Nandi Dairy', H.FOLDER_A, 36000000, 'Under Review'),
-  { ...H.fixtureContract('MK-P2', 'Packaging Supply', 'Nampak Kenya', H.FOLDER_A, 4000000, 'Draft'), status: 'Draft' },
+  { ...H.fixtureContract('MK-P2', 'Packaging Supply', 'Namvik Kenya', H.FOLDER_A, 4000000, 'Draft'), status: 'Draft' },
 ];
 
 (async () => {

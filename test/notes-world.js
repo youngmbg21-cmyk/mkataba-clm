@@ -14,8 +14,8 @@ const CL = [
   ['8. Return of Equipment', 'On expiry the Lessee shall return the equipment in good working order, fair wear and tear excepted.'],
   ['9. Governing Law', 'This lease is governed by the laws of Kenya.']
 ];
-const HTML = '<h1>Forklift Fleet Lease — Plant</h1><p>Between Highland Corporate Ltd and CFAO Equipment Kenya</p>'
-  + '<p>This Equipment Lease is made on [DATE] between Highland Corporate Ltd (the "Lessee") and CFAO Equipment Kenya (the "Lessor") for the lease of [EQUIPMENT] installed at the Lessee\'s plant.</p>'
+const HTML = '<h1>Forklift Fleet Lease — Plant</h1><p>Between Highland Corporate Ltd and COFA Equipment Kenya</p>'
+  + '<p>This Equipment Lease is made on [DATE] between Highland Corporate Ltd (the "Lessee") and COFA Equipment Kenya (the "Lessor") for the lease of [EQUIPMENT] installed at the Lessee\'s plant.</p>'
   + CL.map(([h, t]) => `<h2>${h.replace('&', '&amp;')}</h2><p>${t}</p>`).join('');
 const BREAKDOWN = { head: 'Fix the liability cap first', sub: '', links: [],
   regions: [{ name: 'Money', status: 'look', kind: 'pay', headline: '', items: [{ ref: '2', title: 'Lease Charges' }], quotes: [] },
@@ -34,7 +34,7 @@ const BREAKDOWN = { head: 'Fix the liability cap first', sub: '', links: [],
     /* a point with no place on the paper: Clauses lists it at the end; the paper says nothing (nothing guessed) */
     { clause: '', after: '', region: 1, status: 'look', missing: true, title: 'No data protection clause', stake: 'Personal data is not mentioned.', quote: '', links: [] }] };
 function lease(){
-  const b = fixtureContract('MK-110', 'Forklift Fleet Lease — Plant', 'CFAO Equipment Kenya', 'proc', 3600000, 'Under Review', 'x');
+  const b = fixtureContract('MK-110', 'Forklift Fleet Lease — Plant', 'COFA Equipment Kenya', 'proc', 3600000, 'Under Review', 'x');
   Object.assign(b, { redlineText: HTML, format: 'rich', template: null, source: 'upload', fields: {}, expiry: '2028-06-30',
     upload: { name: 'Forklift_Lease.docx', extractedText: HTML.replace(/<[^>]+>/g, ' '), uploadedAt: new Date().toISOString(), uploadedBy: 'Amina Otieno' },
     scan: { at: 'today', on: new Date().toISOString().slice(0, 10), lang: 'en', dismissed: [], findings: [

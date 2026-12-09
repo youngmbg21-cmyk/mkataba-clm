@@ -25,9 +25,9 @@ const { startHati, seedWorkspace, fixtureContract, FIXTURES } = require('../help
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'map-asked-bubbles');
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
-const NAMES = ['Naivas Supermarkets', 'Kabras Sugar', 'Ramogi Distributors', 'Wilmar East Africa', 'Kevian Kenya', 'Statpack Industries',
-  'Apex Logistics', 'Bullion Packaging', 'Chui Foods', 'Senator Transport', 'Wasoko', 'Twiga Foods', 'Bidco Africa', 'Kenafric Industries',
-  'Unilever Kenya', 'Safaricom PLC', 'Coast Motors', 'Quickmart', 'Serena Group', 'Nandi Dairy', 'Brookside Dairy', 'Mumias Sugar'];
+const NAMES = ['Navira Supermarkets', 'Kalimo Sugar', 'Ramogi Distributors', 'Wilvar East Africa', 'Kevaro Kenya', 'Statveck Industries',
+  'Apex Logistics', 'Bullion Packaging', 'Chui Foods', 'Senator Transport', 'Wamoko', 'Ngiri Foods', 'Bredo Africa', 'Kenovira Industries',
+  'Univerna Kenya', 'Savanacom PLC', 'Coast Motors', 'Swiftmart', 'Selena Group', 'Nandi Dairy', 'Brookvale Dairy', 'Mulima Sugar'];
 const BOOK = FIXTURES.concat(NAMES.flatMap((n, i) => Array.from({ length: 1 + (i % 3) }, (_, j) =>
   fixtureContract('MK-B' + i + '-' + j, 'Supply ' + i + '-' + j, n, ['proc', 'sales'][(i + j) % 2], (i + 1) * 1e6, ['Signed', 'Draft', 'Under Review'][(i + j) % 3]))))
   /* Juno sits in two value streams: a bundle must cross them */

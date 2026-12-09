@@ -81,7 +81,7 @@ describe('capacity — where it is read from when signing', () => {
 
 describe('capacity — what the signed contract shows', () => {
   const SIGNED = title => ({
-    id: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar', folder: 'proc',
+    id: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar', folder: 'proc',
     status: 'Signed', value: 48000000, valueType: 'standard', template: 'RM',
     hash: 'f'.repeat(64), signedAt: '10 Jul 2026', sealVersion: 2,
     execution: { at: '2026-07-10T06:00:00.000Z', textHash: 'a'.repeat(64), html: '<p>x</p>', hashMode: 'text' },
@@ -127,7 +127,7 @@ describe('capacity — the seal is unaffected', () => {
   test('adding a title does not change the string a contract is sealed over', () => {
     const sb = loadCore();
     sb.FIRST_PARTY = 'Highland Corporate Ltd';
-    const base = { id: 'MK-A1', counterparty: 'Kabras', value: 48000000, valueType: 'standard',
+    const base = { id: 'MK-A1', counterparty: 'Kalimo', value: 48000000, valueType: 'standard',
       sealVersion: 2, execution: { at: '2026-07-10T06:00:00.000Z', textHash: 'a'.repeat(64) } };
     const without = sb.sealString({ ...base, signatures: [sig({})] });
     const withTitle = sb.sealString({ ...base, signatures: [sig({ title: 'Chief Operating Officer' })] });

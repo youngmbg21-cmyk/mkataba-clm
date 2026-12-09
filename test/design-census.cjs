@@ -123,7 +123,7 @@ const SWEEP=()=>{
   const admin=h.client('admin');
   await admin.json('/api/setup',{method:'POST',body:{org:'Highland Corporate Ltd',name:'Amina Otieno',
     email:'amina@highland.co.ke',password:'adminpassword1',data:{uid:300,contracts:[
-      {id:'MK-82',name:'Retail Supply — Coast',counterparty:'Naivas Supermarkets',folder:'proc',
+      {id:'MK-82',name:'Retail Supply — Coast',counterparty:'Navira Supermarkets',folder:'proc',
        value:78000000,valueType:'standard',status:'Under Review',template:'RM',lastAction:'06 Aug 2026',
        expiry:'2027-06-30',fields:{effDate:'2026-07-01'},metadata:{},comments:[],audit:[],signatures:[],
        obligations:[],rounds:[],versions:[],redlineText:BASE,format:'text'},

@@ -75,7 +75,7 @@ describe('f1318 round 18 on the page', () => {
 
 describe('f1318 round 18 on the server', () => {
   let h, W;
-  const plant = (id, over) => H.plantContract(h, W.admin, { ...H.fixtureContract(id, 'Cold store ' + id, 'Kabras Sugar', H.FOLDER_A, 900000, 'Signed', 'Words.'),
+  const plant = (id, over) => H.plantContract(h, W.admin, { ...H.fixtureContract(id, 'Cold store ' + id, 'Kalimo Sugar', H.FOLDER_A, 900000, 'Signed', 'Words.'),
     hash: 'x', ...over });
   const get = id => W.admin.json('/api/contracts/' + id);
   before(async () => {
@@ -87,7 +87,7 @@ describe('f1318 round 18 on the server', () => {
   test('R18-3 a notice is recorded as served only in the saver\'s name, and never on a day still to come', async () => {
     await plant('MK-R18-3', {});
     const full = await get('MK-R18-3');
-    full.notice = { servedOn: day(-2), way: 'post', ref: 'DHL 1', at: new Date().toISOString(), by: 'Amina Otieno' };
+    full.notice = { servedOn: day(-2), way: 'post', ref: 'KXL 1', at: new Date().toISOString(), by: 'Amina Otieno' };
     const r = await W.unrestricted.raw('/api/contracts/MK-R18-3', { method: 'PUT', body: { contract: full, baseVersion: full._v } });
     assert.equal(r.status, 200, r.text);
     const now = await get('MK-R18-3');

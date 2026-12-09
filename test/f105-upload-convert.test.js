@@ -165,7 +165,7 @@ describe('f105 — upload-and-convert', () => {
   test('the Brut form converts: extraction reaches the model in reading order, the draft carries typed fields', async () => {
     stubMode = 'brut';
     const r = await w.admin.json('/api/templates/upload', { method: 'POST', body: {
-      fileName: 'brut-account-opening.docx', name: 'Brut Africa — Account Opening',
+      fileName: 'brut-account-opening.docx', name: 'Brava Africa — Account Opening',
       dataUrl: dataUrl(FIX('brut-account-opening.docx')) } });
     assert.equal(r.converted, true);
     assert.equal(r.fieldsDetected, BRUT_FIELDS.length);

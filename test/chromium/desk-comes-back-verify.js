@@ -115,8 +115,8 @@ const R = 'MK-9701', Q = 'MK-9702', KID = 'MK-9703';
          signed record stored without the fields the load step adds would
          refuse every later save as a change to its frozen parts (measured —
          a 409 on `rounds`), and the put-away would never reach the server. */
-      const a = migrateContract(mk(r, 'Primary Distribution — Nairobi to Coast', 'Sendy Ltd', '2027-06-30'));
-      const b = migrateContract(mk(q, 'Central Warehouse & 3PL — Industrial Area', 'Siginon Group', '2027-06-15'));
+      const a = migrateContract(mk(r, 'Primary Distribution — Nairobi to Coast', 'Senda Ltd', '2027-06-30'));
+      const b = migrateContract(mk(q, 'Central Warehouse & 3PL — Industrial Area', 'Sigoran Group', '2027-06-15'));
       /* PLANTED, not saved (Deep Check R6, 29 Nov 2026): a save can no longer make a record Signed — only
          signing does — so the staged records go straight into the store and the reload below reads them. */
       return [a, b];

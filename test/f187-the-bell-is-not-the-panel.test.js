@@ -377,7 +377,7 @@ describe('f187 (4) — the phone has no such pair', () => {
 describe('f187 (5) — the model, on a real stage', () => {
   const ME = { id: 'u_me', name: 'Wanjiru Kamau', role: 'legal', email: 'wanjiru@w.co.ke' };
   const BODY = '<h1>Supply</h1><h2>Clause 5 · Pricing</h2><p>Prices are fixed.</p>';
-  const contract = over => ({ id: 'MK-A1', name: 'Supply Agreement', counterparty: 'Naivas',
+  const contract = over => ({ id: 'MK-A1', name: 'Supply Agreement', counterparty: 'Navira',
     status: 'Under Review', folder: 'proc', fields: {}, metadata: {}, audit: [], rounds: [],
     versions: [], signatures: [], comments: [], redlineText: BODY, format: 'rich', ...over });
 

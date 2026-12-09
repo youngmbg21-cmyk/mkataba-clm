@@ -151,8 +151,8 @@ describe('Rule 5 — the sums the earlier work missed count in whole cents', () 
     const h = await H.startHati();
     try {
       const W = await H.seedWorkspace(h, { approvalRules: [], contracts: [
-        H.fixtureContract('DC-M1', 'Ten cents', 'Kabras Sugar', H.FOLDER_A, 0.1, 'Signed'),
-        H.fixtureContract('DC-M2', 'Twenty cents', 'Naivas Supermarkets', H.FOLDER_B, 0.2, 'Signed'),
+        H.fixtureContract('DC-M1', 'Ten cents', 'Kalimo Sugar', H.FOLDER_A, 0.1, 'Signed'),
+        H.fixtureContract('DC-M2', 'Twenty cents', 'Navira Supermarkets', H.FOLDER_B, 0.2, 'Signed'),
       ] });
       const snaps = (await W.admin.json('/api/book/snapshots')).snapshots;
       assert.ok(snaps.length >= 1, 'this month\'s picture is taken');

@@ -5,7 +5,7 @@
      M1 the Send button said "Sent ✓" when no email went out;
      G1 Enter did nothing on the choose-your-password screen; G2 its "you're all set" line was a silent toast;
      G3 the upload walkthrough sent people to Contracts, which had no Upload button;
-     J1 "mark the deposit payment to Kabras done", asked in the clause editor, stayed on the clause;
+     J1 "mark the deposit payment to Kalimo done", asked in the clause editor, stayed on the clause;
      J2 the server dropped the "go to this clause" link from a plain question;
      G6 Jambo is told to name a contract before its number, on both hosts alike. */
 const { test, describe } = require('node:test');
@@ -69,8 +69,8 @@ describe('f1390 — our own staff', () => {
     const user = { id: 'u_test', name: 'Test User', role: 'admin', email: 't@x.co' };
     const w = buildWorld({ intelView: true, registerView: true, user }).win;
     w.state = { contracts: [
-      { id: 'MK-A1', contractNo: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar', status: 'Signed', folder: 'proc', audit: [], metadata: {},
-        obligations: [{ id: 'ob-dep', desc: 'Deposit payment to Kabras', due: '2099-01-01', party: 'ours', status: 'open' }] },
+      { id: 'MK-A1', contractNo: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar', status: 'Signed', folder: 'proc', audit: [], metadata: {},
+        obligations: [{ id: 'ob-dep', desc: 'Deposit payment to Kalimo', due: '2099-01-01', party: 'ours', status: 'open' }] },
       { id: 'MK-A2', contractNo: 'MK-A2', name: 'Raw Milk Collection', counterparty: 'Nandi Dairy', status: 'Draft', folder: 'proc', audit: [], metadata: {} },
     ], settings: {}, view: 'register' };   /* the editor stands over a contract, never the Board's own face */
     w.FOLDERS = { proc: { id: 'proc', name: 'Procurement' } };
@@ -79,12 +79,12 @@ describe('f1390 — our own staff', () => {
     w.currentUser = () => user; w.isAdmin = () => true;
     for (const f of ['vendor/minisearch-7.2.0.umd.js', 'js/views/homeboard.js', 'js/copilotacts.js', 'js/jambomap.js', 'js/draft.js', 'js/navmap.js']) w.eval(R(f));
     w.eval('intel.lenses=[]; intel.groups=null; intel.groupBy="folder"; intel.history=[];');
-    const u = w.caLeavesFor('mark the deposit payment to Kabras done', 'editor');
+    const u = w.caLeavesFor('mark the deposit payment to Kalimo done', 'editor');
     assert.ok(u, 'the editor lets go of the clause');
     assert.equal(u.nav && u.nav.k, 'duty');
     assert.equal(u.nav.oid, 'ob-dep');
     assert.equal(w.caLeavesFor('make this clause mutual', 'editor'), null, 'an ask about the clause still stays');
-    assert.equal(w.caLeavesFor('change the deposit payment to Kabras to 30 days', 'editor'), null, 'an edit that names the duty\'s words stays');
+    assert.equal(w.caLeavesFor('change the deposit payment to Kalimo to 30 days', 'editor'), null, 'an edit that names the duty\'s words stays');
     assert.equal(w.caLeavesFor('add that either party may request an audit', 'editor'), null, 'the word request alone stays');
   });
   test('J2: a clause named in an answer keeps its link; a door onto the whole contract is still the citation\'s', () => {

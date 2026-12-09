@@ -19,7 +19,7 @@
      6. a refresh lands back on the story with its words, and no new call;
      7. no page errors;
      8. the other seven topics: the quarterly review and one counterparty's
-        story ("brief me on Kevian Kenya Ltd") open with four chapters drawn.
+        story ("brief me on Kevaro Kenya Ltd") open with four chapters drawn.
    Copilot is a stub on its routes (no key in CI). Waits ask for the state.
    Run: node test/chromium/board-stories-verify.js */
 const fs = require('node:fs');
@@ -36,7 +36,7 @@ const monthsAgo = (m, day) => { const d = new Date(); d.setDate(1); d.setMonth(d
 const BOOK = [];
 const CLAUSES = ['Limitation of liability', 'Payment terms', 'Indemnity'];
 for (let k = 0; k < 12; k++){
-  const c = fixtureContract('MK-' + (900 + k), 'Agreement ' + k, ['Kevian Kenya Ltd', 'Naivas', 'Juno AB'][k % 3], k % 2 ? 'proc' : 'sales', 1e6 * (k + 1), 'Signed');
+  const c = fixtureContract('MK-' + (900 + k), 'Agreement ' + k, ['Kevaro Kenya Ltd', 'Navira', 'Juno AB'][k % 3], k % 2 ? 'proc' : 'sales', 1e6 * (k + 1), 'Signed');
   const signed = monthsAgo(11 - k, 12), raised = new Date(signed); raised.setDate(raised.getDate() - (12 + 3 * k));
   c.signedAt = signed.toISOString();
   c.audit = [{ at: raised.toISOString(), user: 'System', action: 'Created', detail: 'fixture' }];
@@ -66,14 +66,14 @@ const CARD = over('rgba(255,255,255,.62)', [255, 255, 255]);
   await page.route('**/api/ai/chat/stream', r => r.abort());
   await page.route('**/api/ai/chat', async r => { chats++;
     await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer:
-      'LEAD: Negotiations took more rounds as the year went on.\nC1: Rounds per contract peaked at 4.\nC2: Signing took longer at the peak. It once took 9999 days.\nC3: Limitation of liability was redlined most.\nC4: Kevian Kenya Ltd took the most rounds.' }) }); });
+      'LEAD: Negotiations took more rounds as the year went on.\nC1: Rounds per contract peaked at 4.\nC2: Signing took longer at the peak. It once took 9999 days.\nC3: Limitation of liability was redlined most.\nC4: Kevaro Kenya Ltd took the most rounds.' }) }); });
   await page.route('**/api/board/analyst', async r => {
     const body = JSON.parse(r.request().postData() || '{}'); analyst.push(body);
     const step = (body.steps || []).length === 0
       ? { name: 'calculate', input: { why: 'Is one counterparty behind the rise?', which: { all: true }, recipe: { pic: 'bars', split: { by: 'counterparty' }, measure: 'rounds' } } }
-      : { name: 'finish', input: { summary: 'Kevian Kenya Ltd took the most rounds.', cards: [], next: [],
-          chapters: [{ step: 1, title: 'Who drove it', text: 'Kevian Kenya Ltd took the most rounds.' }],
-          watch: [{ text: 'Kevian Kenya Ltd has the most contracts.', step: 1 }], aside: [{ idea: 'Bigger contracts take more rounds', why: 'Only a weak link.' }] } };
+      : { name: 'finish', input: { summary: 'Kevaro Kenya Ltd took the most rounds.', cards: [], next: [],
+          chapters: [{ step: 1, title: 'Who drove it', text: 'Kevaro Kenya Ltd took the most rounds.' }],
+          watch: [{ text: 'Kevaro Kenya Ltd has the most contracts.', step: 1 }], aside: [{ idea: 'Bigger contracts take more rounds', why: 'Only a weak link.' }] } };
     await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ step, steps: (body.steps || []).length, max: 15 }) });
   });
   const until = async (fn, arg, ms = 10000) => { let v; const t0 = Date.now();
@@ -137,14 +137,14 @@ const CARD = over('rgba(255,255,255,.62)', [255, 255, 255]);
     check('5 Share opens the give form on the story', !!(await until(() => document.querySelector('#hb-board .hb-sy [data-hb-give-form="sy:friction"], #hb-board .hb-sy .hb-inl') ? true : null, null, 4000)));
 
     /* 8. the other seven topics: the quarterly review and one counterparty's story */
-    for (const [q, sid, n] of [['build our quarterly contract review', 'quarter', '8a'], ['brief me on Kevian Kenya Ltd before the renewal meeting', 'party~Kevian%20Kenya%20Ltd', '8b']]){
+    for (const [q, sid, n] of [['build our quarterly contract review', 'quarter', '8a'], ['brief me on Kevaro Kenya Ltd before the renewal meeting', 'party~Kevaro%20Kenya%20Ltd', '8b']]){
       await page.evaluate(async q => { await intelAsk(q); }, q);
       const got = await until(sid => { const p = (hbS().path || []).slice(-1)[0]; const g = document.querySelector('#hb-board .hb-sy-chs');
         return p === 'sy:' + sid && g ? [...g.children].map(ch => ({ t: (ch.querySelector('h4') || {}).textContent, drawn: !!ch.querySelector('svg, .hb-chart, .hb-quiet') })) : null; }, sid);
       check(`${n} "${q}" opens its story: four chapters, each drawn`, !!got && got.length === 4 && got.every(c => c.drawn), JSON.stringify(got));
     }
     const party = await page.evaluate(() => (document.querySelector('#hb-focus .hb-ct') || {}).textContent || '');
-    check('8c one counterparty\'s story wears their name', /Kevian Kenya Ltd/.test(party), party);
+    check('8c one counterparty\'s story wears their name', /Kevaro Kenya Ltd/.test(party), party);
     await page.screenshot({ path: path.join(OUT, 'story-party.png') });
 
     /* 6. a refresh lands back on the story with its words, and no new call */

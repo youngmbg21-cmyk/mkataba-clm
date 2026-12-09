@@ -21,7 +21,7 @@ const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 const { startHati, startAiStub, seedWorkspace, fixtureContract, FIXTURES } = require('./helpers');
 
-const UPLOAD_B3 = { ...fixtureContract('MK-B3', 'Uploaded Listing Terms', 'Carrefour Kenya', 'sales', 5000000, 'Under Review',
+const UPLOAD_B3 = { ...fixtureContract('MK-B3', 'Uploaded Listing Terms', 'Carrevale Kenya', 'sales', 5000000, 'Under Review',
   'LISTING TERMS\n\nPayment is due within thirty days of invoice.'), source: 'upload', template: null };
 
 let h, W, ai, adminId;
@@ -55,7 +55,7 @@ describe('f697 (1) the night helpers pass a private folder by', () => {
     assert.equal((r.skipped || {}).private, 3);
     const kept = bookRows();
     assert.ok(!kept.some(id => /^MK-B/.test(id)), 'no reading of a private contract is kept: ' + kept.join(','));
-    assert.ok(!/Naivas|Carrefour/.test(ai.allPayloadText()), 'and none of their words reached the model');
+    assert.ok(!/Navira|Carrevale/.test(ai.allPayloadText()), 'and none of their words reached the model');
   });
 });
 

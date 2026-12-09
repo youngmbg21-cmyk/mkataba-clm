@@ -2969,7 +2969,7 @@ function regOpenContract(id){
 /* THE TITLE COLUMN IS THE TITLE, not the party.
    Everywhere else in HaTi a contract is headed by the OTHER SIDE — cPrimary
    returns the counterparty and falls back to the name (see js/core.js): on a
-   card or a board tile, "Naivas Ltd" is what a reader is scanning for. The
+   card or a board tile, "Navira Ltd" is what a reader is scanning for. The
    reference's register is built the other way, with Contract Title and
    Counterparty as two separate columns, so reusing cPrimary here printed the
    same company twice on every row. cPrimary is left alone — the Queue board,

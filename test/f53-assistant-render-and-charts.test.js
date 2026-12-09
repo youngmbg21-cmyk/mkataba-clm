@@ -70,10 +70,10 @@ describe('a reply cannot inject markup', () => {
 describe('markdown renders as markdown', () => {
   const w = W();
   test('headings, lists, bold and code', () => {
-    const html = w.mdParse('## Renewals\n\n- **Naivas** expires soon\n- Siginon is `signed`\n');
+    const html = w.mdParse('## Renewals\n\n- **Navira** expires soon\n- Sigoran is `signed`\n');
     assert.match(html, /<h2 class="ai-h">Renewals<\/h2>/);
     assert.match(html, /<ul[^>]*class="ai-list"/);
-    assert.match(html, /<strong>Naivas<\/strong>/);
+    assert.match(html, /<strong>Navira<\/strong>/);
     assert.match(html, /<code>signed<\/code>/);
   });
 
@@ -195,11 +195,11 @@ describe('charts are built from state, never from the reply', () => {
   function seeded(){
     const w = W();
     w.state = { contracts: [
-      { id:'MK-1', name:'Supply', counterparty:'Naivas', status:'Signed', folder:'proc',
+      { id:'MK-1', name:'Supply', counterparty:'Navira', status:'Signed', folder:'proc',
         value:4000000, expiry:monthsOn(3), signedAt:monthsOn(-10), audit:[] },
-      { id:'MK-2', name:'3PL', counterparty:'Siginon', status:'Under Review', folder:'dist',
+      { id:'MK-2', name:'3PL', counterparty:'Sigoran', status:'Under Review', folder:'dist',
         value:2500000, expiry:monthsOn(5), audit:[] },
-      { id:'MK-3', name:'Lease', counterparty:'Britam', status:'Draft', folder:'corp',
+      { id:'MK-3', name:'Lease', counterparty:'Brivam', status:'Draft', folder:'corp',
         value:1200000, audit:[] },
     ] };
     return w;
@@ -228,7 +228,7 @@ describe('charts are built from state, never from the reply', () => {
   test('value charts read the counterparties that are really there', () => {
     const w = seeded();
     const cfg = w.AI_CHART_RECIPES.valueByCounterparty();
-    assert.deepEqual(Array.from(cfg.data.labels), ['Naivas', 'Siginon', 'Britam']);
+    assert.deepEqual(Array.from(cfg.data.labels), ['Navira', 'Sigoran', 'Brivam']);
     assert.deepEqual(Array.from(cfg.data.datasets[0].data), [4000000, 2500000, 1200000]);
     assert.equal(cfg.options.indexAxis, 'y', 'names are words, so the bars run across');
   });
@@ -291,7 +291,7 @@ describe('charts are built from state, never from the reply', () => {
   test('the catalog names this workspace\'s real counterparties', () => {
     const w = seeded();
     const cat = w.aiSeriesCatalogText();
-    assert.match(cat, /counterparty\.naivas/);
+    assert.match(cat, /counterparty\.navira/);
     assert.match(cat, /never invent one/);
   });
 

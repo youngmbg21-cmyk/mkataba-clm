@@ -128,7 +128,7 @@ const TEXT = [
     /* RE-POINTED (owner, 8 Nov 2026: "remove all information related to jambo calls"): no cost is said */
     check(dlg && !!(say && !say.hidden && say.go === 'Look them up online' && /up to 5 web searches/i.test(say.title) && /Not a credit check/.test(say.title) && !/\bcalls?\b|\bfree\b|costs? nothing/i.test(say.go + ' ' + say.title + ' ' + say.text)),
       '1d its pop-up carries the press, no cost on it', say);
-    check(!!(say && /haven't looked Naivas Supermarkets up yet/.test(say.text)), '1e and says nothing is kept yet', say && say.text);
+    check(!!(say && /haven't looked Navira Supermarkets up yet/.test(say.text)), '1e and says nothing is kept yet', say && say.text);
 
     /* ============ 2 · THE PRESS ============ */
     const release = ai.holdOn();
@@ -142,13 +142,13 @@ const TEXT = [
     const res = await drive(() => { const d = document.querySelector('.pw-dlg');
       return { text: d.innerText.replace(/\s+/g, ' '), links: [...d.querySelectorAll('a.pw-src')].map(a => [a.textContent, a.getAttribute('href'), a.target, a.rel]),
         go: document.querySelector('.pw-dlg [data-pw-go]').innerText.trim() }; }, null, null);
-    check(found && !!(res && /Here's what I found about Naivas Supermarkets on the web/.test(res.text)), '2b the facts he found', res && res.text);
+    check(found && !!(res && /Here's what I found about Navira Supermarkets on the web/.test(res.text)), '2b the facts he found', res && res.text);
     check(!!(res && res.links.length === 2 && res.links[0][0] === 'naivassupermarkets.example' && res.links[0][2] === '_blank' && /noopener/.test(res.links[0][3])), '2c each with its source, a link that opens apart', res && res.links);
     check(!!(res && /couldn't find: how many people it employs/.test(res.text) && /left out 1 thing/.test(res.text) && !/best company/.test(res.text)),
       '2d what could not be found is said; the unsourced line is left out and counted', res && res.text);
     /* RE-POINTED (owner, 8 Nov 2026: "remove all information related to jambo calls"): no cost is said */
     check(!!(res && res.go === 'Look up again'), '2e the press now looks again, no cost on it', res && res.go);
-    check(ai.searches.length === 1 && ai.searches[0].who === 'Naivas Supermarkets' && !/Highland|MK-B2|Retail Supply/.test(ai.searches[0].raw.replace(/"system":"[^"]*"/, '')),
+    check(ai.searches.length === 1 && ai.searches[0].who === 'Navira Supermarkets' && !/Highland|MK-B2|Retail Supply/.test(ai.searches[0].raw.replace(/"system":"[^"]*"/, '')),
       '2f one search, and only the company\'s name left HaTi', ai.searches.map(s => s.who));
     await still(P); await P.screenshot({ path: path.join(OUT, '1440x780-found.png') });
 

@@ -28,8 +28,8 @@ test('f1124 (1) many questions in one request; wording only where the server nee
   const h = await startHati();
   try {
     const stored = ['DL-01', 'DL-02'], drawn = 'DL-03';
-    const cs = stored.map(id => fixtureContract(id, 'Supply Agreement', 'Kabras Sugar', FOLDER_A, 1000000, 'Signed', BODY))
-      .concat([fixtureContract(drawn, 'Services Agreement', 'Kabras Sugar', FOLDER_A, 500000, 'Signed')]);
+    const cs = stored.map(id => fixtureContract(id, 'Supply Agreement', 'Kalimo Sugar', FOLDER_A, 1000000, 'Signed', BODY))
+      .concat([fixtureContract(drawn, 'Services Agreement', 'Kalimo Sugar', FOLDER_A, 500000, 'Signed')]);
     const W = await seedWorkspace(h, { contracts: cs });
     const all = stored.concat([drawn]), texts = { [drawn]: DRAWN };
     const a1 = (await W.admin.json('/api/ai/column', { method: 'POST', body: { question: 'Does the supplier act as a data processor?', name: 'Processor', ids: all, texts } })).ask.id;

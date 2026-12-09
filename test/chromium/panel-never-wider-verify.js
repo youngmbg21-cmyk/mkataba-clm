@@ -10,12 +10,12 @@ const { startHati, seedWorkspace, fixtureContract, pageFn } = require('../helper
 const EXEC = process.env.CHROMIUM_BIN || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const until = async (p, fn, a, ms = 15000) => { try { await p.waitForFunction(fn, a, { timeout: ms }); return true; } catch (_) { return false; } };
 let fails = 0; const check = (n, ok, m) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${m ? ' — ' + (typeof m === 'string' ? m : JSON.stringify(m)) : ''}`); if (!ok) fails++; };
-const HTML = '<h1>SOFTWARE AS A SERVICE AGREEMENT</h1><p>This Agreement is made between Maersk A/S ("Maersk") and nShift Group A/S ("Supplier").</p>'
-  + '<h1>1 SCOPE</h1><p>1.1 <b>Scope.</b> The Agreement sets out the terms and conditions for the delivery of Services to Maersk or any of its Affiliates.</p>'
-  + '<h1>2 CHARGES</h1><p>2.1 <b>Price changes.</b> Supplier may revise pricing by providing thirty (30) days\' written notice to Maersk at any time during the term.</p>'
+const HTML = '<h1>SOFTWARE AS A SERVICE AGREEMENT</h1><p>This Agreement is made between Mervik A/S ("Mervik") and nShift Group A/S ("Supplier").</p>'
+  + '<h1>1 SCOPE</h1><p>1.1 <b>Scope.</b> The Agreement sets out the terms and conditions for the delivery of Services to Mervik or any of its Affiliates.</p>'
+  + '<h1>2 CHARGES</h1><p>2.1 <b>Price changes.</b> Supplier may revise pricing by providing thirty (30) days\' written notice to Mervik at any time during the term.</p>'
   + '<h1>3 GOVERNING LAW</h1><p>3.1 <b>Law.</b> This Agreement is governed by the laws of Denmark and the parties submit to the exclusive jurisdiction of its courts.</p>';
 const PB = { verdicts: [
-  { category: 'Price changes', status: 'deviation', quote: 'Supplier may revise pricing by providing thirty (30) days\' written notice to Maersk at any time during the term.', position: 'Prices fixed for a year' },
+  { category: 'Price changes', status: 'deviation', quote: 'Supplier may revise pricing by providing thirty (30) days\' written notice to Mervik at any time during the term.', position: 'Prices fixed for a year' },
   { category: 'Governing law', status: 'deviation', quote: 'This Agreement is governed by the laws of Denmark and the parties submit to the exclusive jurisdiction of its courts.', position: 'Swedish law' },
   { category: 'Data protection', status: 'missing', position: 'A data processing clause' }] };
 (async () => {

@@ -40,7 +40,7 @@ const RICH = [
 
 function contractFixture(over = {}){
   return { id: 'MK-902', name: 'Supply and Services Agreement',
-    counterparty: 'Naivas Supermarkets', template: 'RM', status: 'Under Review',
+    counterparty: 'Navira Supermarkets', template: 'RM', status: 'Under Review',
     folder: 'proc', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
     signatures: [], comments: [], redlineText: RICH, format: 'rich', ...over };
 }
@@ -383,7 +383,7 @@ describe('F929 (5) — the counterparty link gets the same column, seat-flipped'
   test('THE SEAT FLIP SURVIVES THE PILL, on the ATTRIBUTE rather than in words', async () => {
     /* THE CLAIM THIS REVERSES: from their chair the pills swapped sides — the
        sender was NAMED ("Wanjiru Catering Ltd's ask") and their own counter-ask
-       read "Your ask", never "Naivas", because c.counterparty on that page is
+       read "Your ask", never "Navira", because c.counterparty on that page is
        the reader themselves. That was the whole point of naming the party
        rather than siding it, and the flip it proved is still load-bearing: the
        coloured spine has to mean "theirs" from whichever chair is reading.
@@ -405,7 +405,7 @@ describe('F929 (5) — the counterparty link gets the same column, seat-flipped'
     /* THE CLAIM THIS REVERSES: "the Counterparty tooltip names the SENDER,
        never the reader's own company". The tooltip went with the pill; the
        fact it protected did not, and it is on the line under the head, which
-       is read from the AUTHOR's side on either seat. Naivas is the reader on
+       is read from the AUTHOR's side on either seat. Navira is the reader on
        that page and must never be printed as the party who asked. */
     const p = await page({ myChange: true });
     const meta = theirSeat(p).querySelector('[data-rl-origin="them"] .rl-card-meta');
@@ -413,8 +413,8 @@ describe('F929 (5) — the counterparty link gets the same column, seat-flipped'
     /* The name rides the HOVER since 16 Aug 2026 — see the owner-seat twin. */
     assert.match(meta.getAttribute('title') || '', /Wanjiru Catering Ltd/,
       'the author\'s organisation — opts.org, the portal\'s sender');
-    assert.ok(!(meta.getAttribute('title') || '').includes('Naivas')
-      && !meta.textContent.includes('Naivas'),
+    assert.ok(!(meta.getAttribute('title') || '').includes('Navira')
+      && !meta.textContent.includes('Navira'),
       'c.counterparty on that page is the reader themselves');
   });
 

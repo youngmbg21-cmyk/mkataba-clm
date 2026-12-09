@@ -8,7 +8,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startHatiWithMail, seedWorkspace } = require('./helpers');
 
-const contract = () => ({ id: 'MK-TG1', name: 'Warehousing Services Agreement', counterparty: 'Brut Africa Ltd',
+const contract = () => ({ id: 'MK-TG1', name: 'Warehousing Services Agreement', counterparty: 'Brava Africa Ltd',
   counterpartyName: 'Guliz Cetin', counterpartyEmail: 'guliz@brutafrica.example',
   folder: 'proc', template: 'WH', status: 'Under Review', format: 'text',
   redlineText: 'Article 1 Payment\n\nPayable within thirty (30) days.',

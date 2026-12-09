@@ -45,7 +45,7 @@ const long = (s, n) => (s + ' ').repeat(n);
 /* The owner's own shape: clause 2 is a numbered heading with NO paragraph
    under it; clause 3 is a real section title over 3.1 and 3.2. */
 const BODY = '<h1>LOGISTICS SERVICES AGREEMENT</h1>'
-  + '<p>This agreement is made between Highland Corporate Ltd and AIT Worldwide Logistics Norway AS.</p>'
+  + '<p>This agreement is made between Highland Corporate Ltd and Aerion Worldwide Logistics Norway AS.</p>'
   + '<h2>1. Services and Applicable Terms</h2><p>' + long('The Provider shall perform freight forwarding, customs clearance and warehousing services for the Client.', 6)
   + 'The Provider may appoint subcontractors to perform any part of the services without the Client’s prior consent.</p>'
   + '<h2>2. Term and Termination</h2>'
@@ -55,7 +55,7 @@ const BODY = '<h1>LOGISTICS SERVICES AGREEMENT</h1>'
   + '<h2>4. Liability</h2><p>' + long('The Provider’s liability shall not exceed the fees paid in the three (3) months before the claim.', 6) + '</p>'
   + '<h2>5. Confidentiality and Data</h2><p>' + long('Each party shall keep the other party’s confidential information secret for the term of this agreement.', 6) + '</p>'
   + '<h2>6. Governing Law and Disputes</h2><p>' + long('This agreement is governed by the laws of Norway and disputes are referred to arbitration in Oslo.', 6) + '</p>';
-const deal = () => ({ id: ID, contractNo: ID, name: 'AIT Logistics Services', counterparty: 'AIT Worldwide Logistics Norway AS', folder: 'proc',
+const deal = () => ({ id: ID, contractNo: ID, name: 'AIT Logistics Services', counterparty: 'Aerion Worldwide Logistics Norway AS', folder: 'proc',
   value: 42000000, valueType: 'standard', status: 'Under Review', template: '', format: 'rich', redlineText: BODY,
   lastAction: '14 Oct 2026', expiry: '2029-09-30', hash: null, signedAt: null,
   fields: {}, metadata: { value: 42000000, currency: 'KES' }, comments: [], signatures: [], obligations: [], rounds: [], changes: [],

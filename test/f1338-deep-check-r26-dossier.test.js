@@ -64,19 +64,19 @@ test('R26-1 a negotiated company standard filled in on the paper is not held for
   assert.equal(win.tplFormNegotiated(c), true, 'control: the paper is negotiated');
   assert.ok(win.signBlockers(c).some(b => b.key === 'fields'), 'control: before Fill in, the empty box holds signing');
   /* Fill in's Save on a negotiated paper: the answer kept on the paper (pd2NegoFile → negoFillsSet) … */
-  assert.equal(win.negoFillsSet(c, first, { 'f:buyer_name~0': 'Kabras Sugar Ltd' }), true, 'control: the answer is kept');
-  assert.match(c.redlineText, /Kabras Sugar Ltd/, 'control: the wording carries it');
+  assert.equal(win.negoFillsSet(c, first, { 'f:buyer_name~0': 'Kalimo Sugar Ltd' }), true, 'control: the answer is kept');
+  assert.match(c.redlineText, /Kalimo Sugar Ltd/, 'control: the wording carries it');
   /* … and its form's too, through pd2NegoFile's own write */
   const nf = fnSrc(PD, 'pd2NegoFile');
   assert.match(strip(nf), /tplFormCommit\(c, i, x\.v[^)]*\)/, 'control: pd2NegoFile writes the answer into the form');
-  win.tplFormCommit(c, 0, 'Kabras Sugar Ltd', { onPaper: true });
+  win.tplFormCommit(c, 0, 'Kalimo Sugar Ltd', { onPaper: true });
   const held = win.signBlockers(c).filter(b => b.key === 'fields');
   assert.deepEqual([...held.map(b => b.label)], [], 'signing is held by a box the paper has answered');
   const owed = win.detailsOf(c).items.filter(x => x.open).map(x => x.key);
   assert.ok(!owed.includes('buyer_name'), 'the Details tab still asks for an answer the paper carries');
   /* a record already stuck (answered on the paper, form empty) is read the same way */
   const old = standard(win); win.negoInit(old); old.negotiation.round = 2;
-  win.negoFillsSet(old, win.negoClauseList(old)[0].clauseId, { 'f:buyer_name~0': 'Kabras Sugar Ltd' });
+  win.negoFillsSet(old, win.negoClauseList(old)[0].clauseId, { 'f:buyer_name~0': 'Kalimo Sugar Ltd' });
   assert.ok(!win.signBlockers(old).some(b => b.key === 'fields'), 'an answer kept on the paper alone still holds signing');
   /* the other side's page asks the same reading of what the link carries (the form and the paper's answers) */
   const gate = PT.slice(PT.indexOf("if(action==='sign' && portalTemplateForm(p)"), PT.indexOf("if(action==='changes' && !comment)"));
@@ -86,8 +86,8 @@ test('R26-1 a negotiated company standard filled in on the paper is not held for
 test('R26-1b a negotiated, unsigned paper\'s form keeps the answer; a signed one still keeps none', () => {
   const win = stage(), c = standard(win);
   win.negoInit(c); c.negotiation.round = 2;
-  win.tplFormCommit(c, 0, 'Kabras Sugar Ltd', { onPaper: true });
-  assert.equal(c.templateForm.values.buyer_name, 'Kabras Sugar Ltd', 'the answer filed on the paper is its form\'s too');
+  win.tplFormCommit(c, 0, 'Kalimo Sugar Ltd', { onPaper: true });
+  assert.equal(c.templateForm.values.buyer_name, 'Kalimo Sugar Ltd', 'the answer filed on the paper is its form\'s too');
   const s = standard(win); win.negoInit(s); s.negotiation.round = 2;
   s.signerPlan = [{ id: 's1', party: 'counterparty', name: 'Wanjiru', signed: true }];
   win.tplFormCommit(s, 0, 'Someone Else', { onPaper: true });
@@ -124,7 +124,7 @@ test('R26-2b Fill in\'s Save on a company standard counts only what the form kep
   win.eval('var _pd2Fill = null, _pdT = (k, v) => i18t(k, v), _pdTn = (k, n, v) => i18tn(k, n, v);');
   win.eval('var pd2FillBlanks = () => [{ key: "buyer_name", kind: "f" }], pd2FillTermOwed = () => "", pd2FillSigTyped = () => [], pd2FillStop = () => { _pd2Fill = null; }, pdGlanceRepaint = () => {};');
   win.eval(fnSrc(PD, 'pd2FillSave'));
-  win.eval('_pd2Fill = { id: "MK-26", vals: { buyer_name: "Kabras Sugar Ltd" }, was: { buyer_name: "" }, walk: [], cur: "", sig: {}, q: {}, sec: {} };');
+  win.eval('_pd2Fill = { id: "MK-26", vals: { buyer_name: "Kalimo Sugar Ltd" }, was: { buyer_name: "" }, walk: [], cur: "", sig: {}, q: {}, sec: {} };');
   const n = win.pd2FillSave();
   assert.equal(c.templateForm.values.buyer_name, undefined, 'control: the signed form kept nothing');
   assert.equal(n, 0, 'the Save counts an answer the form refused');
@@ -169,8 +169,8 @@ test('R26-2c the form beside a negotiated or signed paper draws no box it would 
   win.renderTemplateFormSection(open);
   assert.ok(host.querySelector('[data-tplf]'), 'control: an unsigned, un-negotiated form is typed in');
   const c = standard(win); win.negoInit(c); c.negotiation.round = 2;
-  win.negoFillsSet(c, win.negoClauseList(c)[0].clauseId, { 'f:buyer_name~0': 'Kabras Sugar Ltd' });
+  win.negoFillsSet(c, win.negoClauseList(c)[0].clauseId, { 'f:buyer_name~0': 'Kalimo Sugar Ltd' });
   win.renderTemplateFormSection(c);
   assert.equal(host.querySelector('[data-tplf]'), null, 'a box drawn typable where tplFormCommit keeps nothing');
-  assert.match(host.textContent, /Kabras Sugar Ltd/, 'the form reads the answer the paper carries');
+  assert.match(host.textContent, /Kalimo Sugar Ltd/, 'the form reads the answer the paper carries');
 });

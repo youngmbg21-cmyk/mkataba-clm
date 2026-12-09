@@ -1,6 +1,6 @@
 /* f860 — JAMBO'S STANDING WATCHES ARE THE PERSON'S OWN, AND TELL THEM ONCE
    (owner, 21 Oct 2026: "build the chatbot as recommended" — "tell me when
-   Siginon replies", "warn me if any contract renews within 60 days", "remind
+   Sigoran replies", "warn me if any contract renews within 60 days", "remind
    me Friday about the NDA")
    (1) the wall: no session, no watches; a contract outside the person's
        streams is refused as if it were not there (404), never stored
@@ -24,10 +24,10 @@ const { startHati, seedWorkspace, fixtureContract, FOLDER_A, FOLDER_B } = requir
 /* days relative to the run, never a calendar date (THE DAY IT RUNS) */
 const dayOff = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const CONTRACTS = [
-  { ...fixtureContract('MK-A1', 'Supply agreement', 'Siginon Group', FOLDER_A, 900000, 'Under Review'), expiry: dayOff(20) },
-  { ...fixtureContract('MK-A2', 'Office lease', 'Britam Properties', FOLDER_A, 400000, 'Signed'), expiry: dayOff(400),
+  { ...fixtureContract('MK-A1', 'Supply agreement', 'Sigoran Group', FOLDER_A, 900000, 'Under Review'), expiry: dayOff(20) },
+  { ...fixtureContract('MK-A2', 'Office lease', 'Brivam Properties', FOLDER_A, 400000, 'Signed'), expiry: dayOff(400),
     obligations: [{ id: 'ob1', desc: 'Pay the deposit', due: dayOff(-3), status: 'open', party: 'ours' }] },
-  { ...fixtureContract('MK-B1', 'Listing agreement', 'Naivas Supermarkets', FOLDER_B, 100000, 'Under Review'), expiry: dayOff(15) },
+  { ...fixtureContract('MK-B1', 'Listing agreement', 'Navira Supermarkets', FOLDER_B, 100000, 'Under Review'), expiry: dayOff(15) },
 ];
 
 let h, W;
@@ -74,7 +74,7 @@ describe('f860 Jambo\'s watches', () => {
     const csv = (await W.admin.raw(`/api/trail/export?as=csv&from=${dayOff(-1)}&to=${dayOff(1)}`)).text;
     assert.match(csv, /Started a Jambo watch[^\n]*a renewal within 30 days/);
     assert.match(csv, /Stopped a Jambo watch[^\n]*a renewal within 30 days/);
-    assert.doesNotMatch(csv, /Started a Jambo watch[^\n]*Siginon/, 'the trail names no contract');
+    assert.doesNotMatch(csv, /Started a Jambo watch[^\n]*Sigoran/, 'the trail names no contract');
   });
   test('(5) the sweep fires each hit once; a paused watch does not fire', async () => {
     remind = (await W.restricted.json('/api/me/watches', { method: 'POST', body: { kind: 'remind', params: { on: dayOff(-1), what: 'the NDA' } } })).watch;
@@ -84,7 +84,7 @@ describe('f860 Jambo\'s watches', () => {
     const paused = (await W.restricted.json('/api/me/watches', { method: 'POST', body: { kind: 'remind', params: { on: dayOff(-1), what: 'paused' } } })).watch;
     await W.restricted.json('/api/me/watches/' + paused.id, { method: 'PATCH', body: { paused: true } });
     /* their note lands on MK-A1 after the reply watch began */
-    await W.admin.json('/api/contracts/MK-A1/messages', { method: 'POST', body: { topic: 'general', body: 'We accept clause 4.', viaWordComment: true, author: 'Siginon' } });
+    await W.admin.json('/api/contracts/MK-A1/messages', { method: 'POST', body: { topic: 'general', body: 'We accept clause 4.', viaWordComment: true, author: 'Sigoran' } });
     const r1 = await run();
     assert.ok(r1.fired >= 4, JSON.stringify(r1));
     const L = Object.fromEntries((await mine(W.restricted)).map(w => [w.id, w]));

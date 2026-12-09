@@ -62,18 +62,18 @@ const check = (name, pass, detail) => {
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
       const mk = o => Object.assign({ valueType: 'standard', audit: [], folder: 'proc', rounds: [] }, o);
       state.contracts = [
-        mk({ id: 'MK-P1', name: 'Roofing — Block A', counterparty: 'Naivas', status: 'Signed',
+        mk({ id: 'MK-P1', name: 'Roofing — Block A', counterparty: 'Navira', status: 'Signed',
           value: 9000000, expiry: day(120), signedAt: day(-4),
           metadata: { category: 'works', retentionPct: 10, warrantyMonths: 12 } }),
-        mk({ id: 'MK-P2', name: 'One-month fit-out', counterparty: 'Siginon', status: 'Signed',
+        mk({ id: 'MK-P2', name: 'One-month fit-out', counterparty: 'Sigoran', status: 'Signed',
           value: 5000000, expiry: day(14), metadata: { category: 'works', effectiveDate: day(2), warrantyMonths: 6 } }),
-        mk({ id: 'MK-P3', name: 'Long refurbishment', counterparty: 'Britam', status: 'Under Review',
+        mk({ id: 'MK-P3', name: 'Long refurbishment', counterparty: 'Brivam', status: 'Under Review',
           value: 3000000, expiry: day(320), metadata: { category: 'works', effectiveDate: day(-15), retentionPct: 5 } }),
         mk({ id: 'MK-P4', name: 'No dates at all', counterparty: 'Zamara', status: 'Under Review',
           value: 800000, metadata: { category: 'works', retentionPct: 4 } }),
         mk({ id: 'MK-P5', name: 'Lost bid', counterparty: 'Kwezi', status: 'Declined',
           value: 2000000, expiry: day(90), metadata: { category: 'works', effectiveDate: day(3) } }),
-        mk({ id: 'MK-P6', name: 'Standing supply', counterparty: 'Naivas', status: 'Signed',
+        mk({ id: 'MK-P6', name: 'Standing supply', counterparty: 'Navira', status: 'Signed',
           value: 4000000, expiry: day(210), metadata: { category: 'supply' } }),
       ];
       if (window.wsSet) wsSet(['standing', 'project'], 'job');
@@ -159,7 +159,7 @@ const check = (name, pass, detail) => {
       const r = blk.getBoundingClientRect(), dock = document.getElementById('ig-dock').getBoundingClientRect();
       const btn = blk.querySelector('[data-ig-deps]');
       /* The reading's own answer, so the card is checked AGAINST it rather
-         than against a count typed here — an earlier section adds a Naivas
+         than against a count typed here — an earlier section adds a Navira
          contract to this book, and a party dependent is a fact, not noise. */
       const d = (typeof graphDependents === 'function') ? graphDependents('MK-P1') : { contracts: [] };
       return { there: true, w: Math.round(r.width), h: Math.round(r.height), inDock: r.left >= dock.left && r.right <= dock.right + 1,
@@ -280,7 +280,7 @@ const check = (name, pass, detail) => {
        that party. Against the parent the hub is a name over a count. */
     await page.evaluate(() => {
       const by = id => state.contracts.find(c => c.id === id);
-      /* Naivas: two live contracts on paper that says 30 and 60 days, as a
+      /* Navira: two live contracts on paper that says 30 and 60 days, as a
          supplier; one promise met on time, one missed. */
       for (const id of ['MK-P1', 'MK-P6']) Object.assign(by(id).metadata = by(id).metadata || {}, { category: 'supplier' });
       by('MK-P1').metadata.paymentTerms = '30 days'; by('MK-P6').metadata.paymentTerms = '60 days';
@@ -291,14 +291,14 @@ const check = (name, pass, detail) => {
     });
     await page.waitForTimeout(1600);
     const hub = await page.evaluate(() => {
-      const n = IG.nodes.find(x => x.kind === 'hub' && /naivas/i.test(x.label)); if (!n) return { there: false };
+      const n = IG.nodes.find(x => x.kind === 'hub' && /navira/i.test(x.label)); if (!n) return { there: false };
       const lines = [...n.g.querySelectorAll('[data-ig-cp-line]')].map(t => ({ text: t.textContent, w: Math.round(t.getBBox().width), fill: getComputedStyle(t).fill }));
       const bar = n.g.querySelector('.ig-cp-share'); const track = bar && bar.previousSibling;
-      const p = (typeof graphPartyStats === 'function') ? graphPartyStats('Naivas') : { share: null, contracts: 0 };
+      const p = (typeof graphPartyStats === 'function') ? graphPartyStats('Navira') : { share: null, contracts: 0 };
       return { there: true, h: n.h, lines, full: n.lines || [], bar: bar ? { w: Number(bar.getAttribute('width')), track: Number(track.getAttribute('width')) } : null,
         share: p.share, contracts: p.contracts, pay: p.pay, onTime: p.onTime };
     });
-    check('13a the Naivas hub carries its lines as painted text — contracts and share, on-time, and the payment terms',
+    check('13a the Navira hub carries its lines as painted text — contracts and share, on-time, and the payment terms',
       hub.there && hub.lines.length === 3 && hub.lines.every((l, i) => l.w > 20 && hub.full[i].startsWith(l.text.replace(/…$/, ''))) && hub.h > 60
         && new RegExp(hub.contracts + ' contracts · ' + Math.round(hub.share * 100) + '% of the book').test(hub.full[0])
         && /1 of 2 met on time/.test(hub.full[1]) && /Pays 45 d out/.test(hub.full[2]),
@@ -311,7 +311,7 @@ const check = (name, pass, detail) => {
        A REAL PRESS on the party card FOLDS its contracts into it and narrows
        nothing; a second press opens it again. */
     const narrowed = await page.evaluate(() => {
-      const n = IG.nodes.find(x => x.kind === 'hub' && /naivas/i.test(x.label));
+      const n = IG.nodes.find(x => x.kind === 'hub' && /navira/i.test(x.label));
       const was = !!n.folded;
       n.g.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       const r = { was, folded: !!n.folded, lenses: intel.lenses.map(l => l.label), shown: IG.nodes.filter(x => x.kind === 'contract').map(x => x.id).sort() };
@@ -573,7 +573,7 @@ const check = (name, pass, detail) => {
     /* A contract with no expiry on record: the retired Friction section used
        to add one, and it is what gives this book a third expiry window. */
     await drive18(() => { if (!state.contracts.some(c => c.id === 'MK-P7')) state.contracts.push({ id: 'MK-P7', name: 'Open-ended supply',
-      counterparty: 'Naivas', status: 'Under Review', value: 1000000, valueType: 'standard', audit: [], folder: 'proc', rounds: [] }); }, null);
+      counterparty: 'Navira', status: 'Under Review', value: 1000000, valueType: 'standard', audit: [], folder: 'proc', rounds: [] }); }, null);
     await drive18(() => { intel.lenses = []; intel.groups = null; intel.groupBy = 'folder'; intel.history = []; rebuildIntelGraph(); renderIntelDock(); }, null);
     await page.waitForTimeout(400);
     const expiryBuckets = await drive18(() => [...new Set(state.contracts.map(c => groupLabelOf(c, 'expiry', null)))].sort(), []);

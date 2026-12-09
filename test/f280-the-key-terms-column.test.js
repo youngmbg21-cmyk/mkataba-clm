@@ -242,7 +242,7 @@ describe('f280 (6) — a cut-short brief, driven', () => {
    "nothing was kept" cannot pass against a server that keeps nothing.
    ==========================================================================*/
 describe('f280 (7) — a cut-short brief is not kept', () => {
-  const WORDING = 'This Supply Agreement is made between Highland Corporate Ltd and Kabras '
+  const WORDING = 'This Supply Agreement is made between Highland Corporate Ltd and Kalimo '
     + 'Sugar. The Supplier shall deliver each consignment within thirty (30) days of the '
     + 'purchase order. The Buyer shall pay each invoice within forty-five (45) days of '
     + 'receipt. Either party may terminate on ninety (90) days written notice.';

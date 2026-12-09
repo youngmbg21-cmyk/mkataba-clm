@@ -6,8 +6,8 @@
         changes THAT card (same card, monthly, still by signing date) and the
         panel says so;
      2. "as a pie" draws it as a ring;
-     3. "signed contracts by stream", then "only Naivas" narrows it — a card
-        nested under it in the trail, Naivas's contracts only;
+     3. "signed contracts by stream", then "only Navira" narrows it — a card
+        nested under it in the trail, Navira's contracts only;
      4. a follow-up HaTi cannot read goes to Copilot WITH the open chart's
         settings; Copilot's chart-only answer (target "open") is applied to
         the open chart, the panel says what changed, the map is untouched and
@@ -30,7 +30,7 @@ const BOOK = []; let n = 0;
 const add = (cp, status, o) => { const c = fixtureContract('MK-' + (400 + n), 'Agreement ' + n, cp, n % 2 ? 'proc' : 'sales', 2e6 + n * 1e5, status); n++;
   c.expiry = dayIn(8 + (n % 10), 10); Object.assign(c, o || {}); BOOK.push(c); };
 for (let k = 0; k < 8; k++) add('Juno AB', 'Signed', { signedAt: dayIn(-1 - k, 10) + 'T10:00:00.000Z' });
-for (let k = 0; k < 6; k++) add('Naivas Supermarkets', 'Signed', { signedAt: dayIn(-2 - k, 12) + 'T10:00:00.000Z' });
+for (let k = 0; k < 6; k++) add('Navira Supermarkets', 'Signed', { signedAt: dayIn(-2 - k, 12) + 'T10:00:00.000Z' });
 for (let k = 0; k < 4; k++) add('Baltic Oy', 'Draft');
 
 const results = [];
@@ -96,16 +96,16 @@ const check = (name, pass, detail) => {
     const p2 = await card();
     check('2a "as a pie" draws the same card as a ring', !!c2 && p2.k === c0.k && p2.pic === 'ring', JSON.stringify(p2));
 
-    /* ================= 3. ONLY NAIVAS ================= */
+    /* ================= 3. ONLY NAVIRA ================= */
     await ask('signed contracts by stream');
     const c3a = await card();
-    const said3 = await ask('only Naivas');
+    const said3 = await ask('only Navira');
     const c3 = await card();
-    check('3a "only Naivas" narrows the open card: nested under it, Naivas only', !!c3 && c3.depth === 2 && /^qn:/.test(c3.k) && c3.n === 6 && c3a && c3a.n === 14, JSON.stringify({ before: c3a && c3a.n, c3 }));
-    check('3b the trail reads Board › the card › Naivas', !!c3 && c3.trail.length >= 3 && /Naivas/.test(c3.trail[c3.trail.length - 1]), JSON.stringify(c3 && c3.trail));
+    check('3a "only Navira" narrows the open card: nested under it, Navira only', !!c3 && c3.depth === 2 && /^qn:/.test(c3.k) && c3.n === 6 && c3a && c3a.n === 14, JSON.stringify({ before: c3a && c3a.n, c3 }));
+    check('3b the trail reads Board › the card › Navira', !!c3 && c3.trail.length >= 3 && /Navira/.test(c3.trail[c3.trail.length - 1]), JSON.stringify(c3 && c3.trail));
     check('3c and the panel says how many', /: 6 contracts, on the board\./.test(said3 || ''), said3);
     await page.waitForTimeout(600);
-    await page.screenshot({ path: path.join(OUT, '3-only-naivas.png') });
+    await page.screenshot({ path: path.join(OUT, '3-only-navira.png') });
 
     /* ================= 4. COPILOT PRESSES THE BUTTONS ================= */
     await ask('Juno contracts by stage');

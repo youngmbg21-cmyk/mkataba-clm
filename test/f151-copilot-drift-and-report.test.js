@@ -27,14 +27,14 @@ const ago = days => new Date(Date.now() - days * 86400000).toISOString();
    expiring inside the window, one declined, one sitting long in review,
    one overdue obligation. */
 const CONTRACTS = [
-  { id: 'MK-1', name: 'Supply', counterparty: 'Naivas', folder: 'proc', status: 'Signed',
+  { id: 'MK-1', name: 'Supply', counterparty: 'Navira', folder: 'proc', status: 'Signed',
     value: 4000000, valueType: 'standard', expiry: day(10), lastAction: ago(2), audit: [],
     obligations: [{ id: 'o1', desc: 'Deliver Q3 stock', due: day(-1), status: 'open' }] },
-  { id: 'MK-2', name: '3PL', counterparty: 'Siginon', folder: 'dist', status: 'Under Review',
+  { id: 'MK-2', name: '3PL', counterparty: 'Sigoran', folder: 'dist', status: 'Under Review',
     value: 2500000, valueType: 'standard', expiry: day(45), lastAction: ago(20), audit: [] },
-  { id: 'MK-3', name: 'Lease', counterparty: 'Britam', folder: 'corp', status: 'Signed',
+  { id: 'MK-3', name: 'Lease', counterparty: 'Brivam', folder: 'corp', status: 'Signed',
     value: 1200000, valueType: 'standard', expiry: day(-5), lastAction: ago(1), audit: [] },
-  { id: 'MK-4', name: 'Marketing', counterparty: 'Scanad', folder: 'mktg', status: 'Draft',
+  { id: 'MK-4', name: 'Marketing', counterparty: 'Scavad', folder: 'mktg', status: 'Draft',
     value: 800000, valueType: 'standard', expiry: day(80), lastAction: ago(3), audit: [] },
   { id: 'MK-5', name: 'Old NDA', counterparty: 'Kwezi', folder: 'corp', status: 'Declined',
     value: 500000, valueType: 'standard', expiry: day(30), lastAction: ago(40), audit: [] },
@@ -115,7 +115,7 @@ describe('f151 — the snapshot, the report and the screens count the same thing
     const d = w.healthReportData();
     assert.match(html, new RegExp('>' + d.health.score + '<'));
     for (const n of [1, 2, 3, 4, 5, 6, 7]) assert.match(html, new RegExp('<span class="no">' + n + '</span>'));
-    assert.match(html, /Naivas/);
+    assert.match(html, /Navira/);
     assert.ok(!/undefined/.test(html), 'no undefined leaked into the document');
   });
 });
@@ -188,16 +188,16 @@ describe('f151 — a chart spec is rescued from the wrong wrapping', () => {
    the reason the snapshot and the health report are: three surfaces that count
    the same book differently is how a customer stops believing any of them. */
 const PANEL_CONTRACTS = [
-  { id: 'PJ-1', name: 'Roofing', counterparty: 'Naivas', folder: 'proc', status: 'Signed',
+  { id: 'PJ-1', name: 'Roofing', counterparty: 'Navira', folder: 'proc', status: 'Signed',
     value: 6000000, valueType: 'standard', expiry: day(150), audit: [],
     metadata: { category: 'works', effectiveDate: day(-20), retentionPct: 10, warrantyMonths: 12 } },
-  { id: 'PJ-2', name: 'Fit-out', counterparty: 'Siginon', folder: 'proc', status: 'Under Review',
+  { id: 'PJ-2', name: 'Fit-out', counterparty: 'Sigoran', folder: 'proc', status: 'Under Review',
     value: 4000000, valueType: 'standard', expiry: day(60), audit: [],
     metadata: { category: 'works', effectiveDate: day(0), retentionPct: 5 } },
   { id: 'PJ-3', name: 'Lost bid', counterparty: 'Kwezi', folder: 'corp', status: 'Declined',
     value: 2000000, valueType: 'standard', expiry: day(120), audit: [],
     metadata: { category: 'works', effectiveDate: day(5) } },
-  { id: 'ST-1', name: 'Standing supply', counterparty: 'Naivas', folder: 'proc', status: 'Signed',
+  { id: 'ST-1', name: 'Standing supply', counterparty: 'Navira', folder: 'proc', status: 'Signed',
     value: 5000000, valueType: 'standard', expiry: day(200), audit: [], metadata: { category: 'supply' } },
 ];
 

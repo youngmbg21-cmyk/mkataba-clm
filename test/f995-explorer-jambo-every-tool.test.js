@@ -34,10 +34,10 @@ const AI = read('js/ai.js');
 const day = off => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const FIX = () => [
-  { id: 'MK-1', name: 'Lease A', status: 'Signed', counterparty: 'Naivas', folder: 'proc', value: 100, expiry: day(30) },
-  { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Naivas', folder: 'proc', value: 200, expiry: day(90) },
-  { id: 'MK-3', name: 'Supply C', status: 'Draft', counterparty: 'Britam', folder: 'sales', value: 300, expiry: day(200) },
-  { id: 'MK-4', name: 'Supply D', status: 'Under Review', counterparty: 'Britam', folder: 'sales', value: 400, expiry: day(400) },
+  { id: 'MK-1', name: 'Lease A', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 100, expiry: day(30) },
+  { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 200, expiry: day(90) },
+  { id: 'MK-3', name: 'Supply C', status: 'Draft', counterparty: 'Brivam', folder: 'sales', value: 300, expiry: day(200) },
+  { id: 'MK-4', name: 'Supply D', status: 'Under Review', counterparty: 'Brivam', folder: 'sales', value: 400, expiry: day(400) },
   { id: 'MK-5', name: 'NDA E', status: 'Signed', counterparty: 'Zamara', folder: 'proc', value: 0, expiry: day(500) },
 ];
 function world() {
@@ -73,14 +73,14 @@ test('f995 (1) the server\'s step list is the browser\'s, the tool offers it off
 test('f995 (1b) POST /api/ai/graph keeps a lens, cleans the steps, says the whole map and the rules — red at the parent: the lens was dropped', async () => {
   const h = await startHati();
   try {
-    const { admin: c } = await seedWorkspace(h, { contracts: [fixtureContract('MK-G1', 'Office Lease', 'Twiga', 'sales', 5e6, 'Signed')], approvalRules: [] });
+    const { admin: c } = await seedWorkspace(h, { contracts: [fixtureContract('MK-G1', 'Office Lease', 'Ngiri', 'sales', 5e6, 'Signed')], approvalRules: [] });
     h.ai.answerWith(name => name === 'render_graph' ? { note: 'x', answer: '', look: { lens: 'risk' }, within: true,
-      steps: [{ do: 'dateLine', date: '2027-03-31', time: 'expiry', which: 'Sales' }, { do: 'nonsense' }, { do: 'asOf', date: 'last spring' }, { do: 'whatIf', party: 'Twiga' }] } : null);
+      steps: [{ do: 'dateLine', date: '2027-03-31', time: 'expiry', which: 'Sales' }, { do: 'nonsense' }, { do: 'asOf', date: 'last spring' }, { do: 'whatIf', party: 'Ngiri' }] } : null);
     const screen = { groupBy: 'folder', recipe: { view: 'timeline', colourBy: 'risk', lens: 'money', dateLine: '2027-01-31', names: 'none', floorsBy: 'bad value!' } };
     const r = await c.json('/api/ai/graph', { method: 'POST', body: { query: 'risk lens', contracts: [{ id: 'MK-G1', name: 'Office Lease' }], screen } });
     assert.deepEqual(r.look, { lens: 'risk' }, 'the lens arrives');
     assert.equal(r.within, true);
-    assert.deepEqual(r.steps, [{ do: 'dateLine', date: '2027-03-31', time: 'expiry', which: 'Sales' }, { do: 'asOf' }, { do: 'whatIf', party: 'Twiga' }],
+    assert.deepEqual(r.steps, [{ do: 'dateLine', date: '2027-03-31', time: 'expiry', which: 'Sales' }, { do: 'asOf' }, { do: 'whatIf', party: 'Ngiri' }],
       'an unknown step is dropped, a date that is not a day is dropped');
     const sent = h.ai.lastPayloadText();
     assert.match(sent, /The map now: view timeline; coloured by risk; the money lens on; a date line at 2027-01-31; names hidden\./, 'the whole map on screen travels, clamped');
@@ -113,7 +113,7 @@ test('f995 (2) graphAskScreen carries the view and every role, the lens, the dat
 test('f995 (3) igStepActs reads each step into the free reader\'s acts; what it cannot place is listed', () => {
   const win = world();
   const r = win.igStepActs([
-    { do: 'lens', lens: 'risk' }, { do: 'dateLine', date: '2027-03-31', time: 'expiry' }, { do: 'whatIf', party: 'naivas' },
+    { do: 'lens', lens: 'risk' }, { do: 'dateLine', date: '2027-03-31', time: 'expiry' }, { do: 'whatIf', party: 'navira' },
     { do: 'compare', a: 'sales', b: 'procurement' }, { do: 'linked', id: 'mk-3' }, { do: 'cliff' }, { do: 'yourDay' },
     { do: 'undo' },
   ]);
@@ -124,7 +124,7 @@ test('f995 (3) igStepActs reads each step into the free reader\'s acts; what it 
   assert.deepEqual(acts[0], { undo: true }, 'undo goes first, so what else was asked lands on it');
   assert.deepEqual(acts.find(a => a.lens), { lens: 'risk' });
   assert.deepEqual(acts.find(a => a.until), { until: '2027-03-31', time: 'expiry', conds: null });
-  assert.deepEqual(acts.find(a => a.whatIf), { whatIf: 'Naivas' }, 'a party found the what-if reader\'s way (igPartyFind)');
+  assert.deepEqual(acts.find(a => a.whatIf), { whatIf: 'Navira' }, 'a party found the what-if reader\'s way (igPartyFind)');
   assert.equal(acts.find(a => a.compare).compare.aLabel.length > 0, true);
   assert.deepEqual(acts.find(a => a.linked), { linked: 'MK-3' });
   assert.deepEqual(acts.find(a => a.role), { role: 'group', fact: 'decision' }, 'the renewal cliff is the decision quarters');
@@ -162,17 +162,17 @@ test('f995 (4b) undo as a step takes back the last change', () => {
 });
 
 /* ---------- (5) HaTi NAMES THE SET ---------- */
-test('f995 (5) the tag is read off the where the map applied — the audit\'s "Naivas excluded" over Naivas\'s own', () => {
+test('f995 (5) the tag is read off the where the map applied — the audit\'s "Navira excluded" over Navira\'s own', () => {
   const win = world();
-  win.intelGraphApply('what if Naivas left', { where: { counterparty: ['Naivas'] }, note: 'Naivas excluded', answer: '' });
+  win.intelGraphApply('what if Navira left', { where: { counterparty: ['Navira'] }, note: 'Navira excluded', answer: '' });
   const lens = win.eval('intel.lenses').find(l => l.action === 'filter');
-  assert.equal(lens.label, 'Naivas');
-  assert.match(last(win).text, /Showing 2 of 5 · Naivas/);
-  assert.equal(win.graphWhereLabel({ counterparty: 'Bidco', status: ['Signed'], move: 'you', expiringWithinDays: 90 }), 'Bidco · Signed · ends within 90 days · waiting on us');
+  assert.equal(lens.label, 'Navira');
+  assert.match(last(win).text, /Showing 2 of 5 · Navira/);
+  assert.equal(win.graphWhereLabel({ counterparty: 'Bredo', status: ['Signed'], move: 'you', expiringWithinDays: 90 }), 'Bredo · Signed · ends within 90 days · waiting on us');
   /* a new set replaces Jambo's last one; "of those" narrows inside it */
   win.intelGraphApply('only the signed ones', { where: { status: ['Signed'] }, note: 'x', answer: '' });
   assert.equal(win.eval('intel.lenses').filter(l => l.action === 'filter').length, 1, 'replaced');
-  win.intelGraphApply('of those only Naivas', { where: { counterparty: ['Naivas'] }, within: true, note: 'x', answer: '' });
+  win.intelGraphApply('of those only Navira', { where: { counterparty: ['Navira'] }, within: true, note: 'x', answer: '' });
   assert.equal(win.eval('intel.lenses').filter(l => l.action === 'filter').length, 2, 'narrowed inside');
   assert.equal(win.intelActive().ids.size, 2);
 });
@@ -182,22 +182,22 @@ test('f995 (6) "Eight contracts" over two shown is not printed; a sentence that 
   assert.equal(world().igCountSaid('Eight contracts expire by March.'), 8);
   assert.equal(world().igCountSaid('12 agreements'), 12);
   const win = world();
-  win.intelGraphApply('Naivas', { where: { counterparty: ['Naivas'] }, note: 'x', answer: 'Eight contracts sit with Naivas.' });
+  win.intelGraphApply('Navira', { where: { counterparty: ['Navira'] }, note: 'x', answer: 'Eight contracts sit with Navira.' });
   assert.ok(!/Eight/.test(last(win).text));
   const w2 = world();
-  w2.intelGraphApply('Naivas', { where: { counterparty: ['Naivas'] }, note: 'x', answer: 'Both are leases signed with Naivas in the Procurement stream, the larger at 200.' });
-  assert.match(last(w2).text, /Both are leases signed with Naivas/);
-  assert.equal(w2.igMapSentenceKept('The timeline now shows a marker at 31 March. Bidco leads.'), 'Bidco leads.');
+  w2.intelGraphApply('Navira', { where: { counterparty: ['Navira'] }, note: 'x', answer: 'Both are leases signed with Navira in the Procurement stream, the larger at 200.' });
+  assert.match(last(w2).text, /Both are leases signed with Navira/);
+  assert.equal(w2.igMapSentenceKept('The timeline now shows a marker at 31 March. Bredo leads.'), 'Bredo leads.');
   /* a list stays a list (analyze-on-the-graph 0b): the cut works line by line */
-  assert.equal(w2.igMapSentenceKept('**Two renew soon.** Kabras on 30 Sep.\n\n- Kabras: give notice by 1 Sep\n- Nandi: no notice clause'),
-    '**Two renew soon.** Kabras on 30 Sep.\n\n- Kabras: give notice by 1 Sep\n- Nandi: no notice clause');
-  assert.equal(w2.igMapSentenceKept('Here\'s the grid view.\n- Bidco leads'), '- Bidco leads');
+  assert.equal(w2.igMapSentenceKept('**Two renew soon.** Kalimo on 30 Sep.\n\n- Kalimo: give notice by 1 Sep\n- Nandi: no notice clause'),
+    '**Two renew soon.** Kalimo on 30 Sep.\n\n- Kalimo: give notice by 1 Sep\n- Nandi: no notice clause');
+  assert.equal(w2.igMapSentenceKept('Here\'s the grid view.\n- Bredo leads'), '- Bredo leads');
   /* the exam re-run (10 Nov 2026): a cut at "e.g." inside brackets kept the tail of a dropped claim, and a stray quote
      closed the sentence — the whole claim goes, the quote goes, a quote that belongs stays */
-  assert.equal(w2.igMapSentenceKept('Marked 31 March on the timeline (e.g. Cold Chain Logistics with Bidco) cluster right around that date. Bidco leads.'), 'Bidco leads.');
-  assert.equal(w2.igMapSentenceKept('Bidco\'s signed book spans three deals, the largest at KES 94M."'), 'Bidco\'s signed book spans three deals, the largest at KES 94M.');
-  assert.equal(w2.igMapSentenceKept('Twiga calls it "the old lease" in its notes.'), 'Twiga calls it "the old lease" in its notes.');
-  assert.deepEqual(JSON.parse(JSON.stringify(w2.igSentencesOf('Bidco leads (i.e. by value). Naivas follows, e.g. in Sales. Done!'))), ['Bidco leads (i.e. by value).', 'Naivas follows, e.g. in Sales.', 'Done!']);
+  assert.equal(w2.igMapSentenceKept('Marked 31 March on the timeline (e.g. Cold Chain Logistics with Bredo) cluster right around that date. Bredo leads.'), 'Bredo leads.');
+  assert.equal(w2.igMapSentenceKept('Bredo\'s signed book spans three deals, the largest at KES 94M."'), 'Bredo\'s signed book spans three deals, the largest at KES 94M.');
+  assert.equal(w2.igMapSentenceKept('Ngiri calls it "the old lease" in its notes.'), 'Ngiri calls it "the old lease" in its notes.');
+  assert.deepEqual(JSON.parse(JSON.stringify(w2.igSentencesOf('Bredo leads (i.e. by value). Navira follows, e.g. in Sales. Done!'))), ['Bredo leads (i.e. by value).', 'Navira follows, e.g. in Sales.', 'Done!']);
 });
 
 /* ---------- (7) THE CHECK ---------- */
@@ -208,7 +208,7 @@ test('f995 (7) the free reading against the AI\'s: the gap, and only arrangement
   assert.deepEqual(JSON.parse(JSON.stringify(win.igReadingGap(free, { note: 'Risk lens' }))), ['lens:risk'], 'a reply that does nothing leaves the lens out');
   assert.deepEqual(JSON.parse(JSON.stringify(win.igReadingGap(free, { look: { lens: 'risk' } }))), []);
   assert.deepEqual(JSON.parse(JSON.stringify(win.igReadingGap(free, { steps: [{ do: 'lens', lens: 'risk' }] }))), []);
-  assert.equal(win.igFreeReading('why is the book so heavy on Naivas'), null, 'only a whole reading is held against the AI');
+  assert.equal(win.igFreeReading('why is the book so heavy on Navira'), null, 'only a whole reading is held against the AI');
   /* "switch to the grid view": the grid, without the floors, columns and size the audit's AI added */
   const g = win.igFreeReading('switch to the grid view');
   const t = win.igTrimToAsked({ view: 'grid', floorsBy: 'status', columnsBy: 'folder', sizeBy: 'value', groupBy: 'folder' }, g, 'switch to the grid view');

@@ -82,7 +82,7 @@ const INK = `(() => {
    levels, a bullet list — and NOT ONE NUMBER IN ITS TEXT. */
 const BODY =
   styledPara('Title', null, 0, 'DISTRIBUTION AGREEMENT') +
-  para('This Agreement is made between Highland Corporate Ltd and Naivas Supermarkets.') +
+  para('This Agreement is made between Highland Corporate Ltd and Navira Supermarkets.') +
   styledPara('Heading1', 1, 0, 'Definitions') +
   para('In this Agreement the following words have the meanings given below.') +
   styledPara('Heading1', 1, 0, 'Term and Termination') +
@@ -137,7 +137,7 @@ const BODY =
     check('0a the upload dialog offers a real file input', !!input, input ? 'present' : 'absent');
     await input.setInputFiles(file);
     await page.waitForTimeout(4000);
-    await page.fill('#up-cp', 'Naivas Supermarkets').catch(() => {});
+    await page.fill('#up-cp', 'Navira Supermarkets').catch(() => {});
     await page.screenshot({ path: path.join(OUT, '01-confirm.png') });
 
     /* ---- 1. THE STRIP SAYS WHAT IT FOUND, AND IT IS NOT A BAND ---- */
@@ -351,7 +351,7 @@ const BODY =
        because the guesswork is kept exactly where the file declares none. */
     const plain = await page.evaluate(async () => {
       const p = t => `<w:p><w:r><w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
-      const body = p('SUPPLY AGREEMENT') + p('Between Highland Ltd and Naivas Ltd.')
+      const body = p('SUPPLY AGREEMENT') + p('Between Highland Ltd and Navira Ltd.')
         + p('DEFINITIONS') + p('In this Agreement the words below have the meanings given.')
         + p('PAYMENT') + p('The Buyer shall pay within thirty (30) days.');
       const xml = '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/'
@@ -365,7 +365,7 @@ const BODY =
       !!(plain && plain.styled === false && plain.heads >= 3 && plain.segs === 2),
       plain ? `${plain.heads} headings, ${plain.segs} clauses, styled ${plain.styled}` : '—');
 
-    /* ---- 8. THE MAERSK SHAPE: THE NUMBERS AND THE SPACES ON THE PAPER
+    /* ---- 8. THE MERVIK SHAPE: THE NUMBERS AND THE SPACES ON THE PAPER
        (Young reported it 23 Sep 2026; f370 is the reading) ----
        A list that points at another list through a list style, and spaces
        Word kept in runs of their own, bold or underlined. At the parent the
@@ -381,9 +381,9 @@ const BODY =
         + P8('Heading1', 1, 0, R8('TERM AND TERMINATION'))
         + P8('Heading2', 2, 1, R8('Term of the Agreement.', '<w:b/>') + R8(' This Agreement shall commence on the Effective Date.'))
         + P8('Heading2', 2, 1, R8('Term of Service Order.', '<w:b/>') + R8(' ', '<w:b/>') + R8('Unless otherwise specified, the term of any agreed') + R8(' ', '<w:u w:val="single"/>') + R8('Service Order(s) is six (6) months.'))
-        + P8('Heading2', 1, 1, R8('Extension of a Service Order.', '<w:b/>') + R8(' If relevant, Maersk may renew the Service Order(s).'))
+        + P8('Heading2', 1, 1, R8('Extension of a Service Order.', '<w:b/>') + R8(' If relevant, Mervik may renew the Service Order(s).'))
         + P8('Heading2', 1, 1, R8('Termination for convenience'))
-        + P8('Heading3', 2, 2, R8('The Agreement.', '<w:b/>') + R8(' Maersk may terminate the Agreement upon three (3) months notice.'));
+        + P8('Heading3', 2, 2, R8('The Agreement.', '<w:b/>') + R8(' Mervik may terminate the Agreement upon three (3) months notice.'));
       const bytes8 = mkDocx(body8, { parts: [
         { name: 'word/numbering.xml', data: `<?xml version="1.0"?><w:numbering ${W8}><w:abstractNum w:abstractNumId="10"><w:styleLink w:val="MaerskList"/>${L8}</w:abstractNum><w:abstractNum w:abstractNumId="11"><w:numStyleLink w:val="MaerskList"/></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="10"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="11"/></w:num></w:numbering>` },
         { name: 'word/styles.xml', data: `<?xml version="1.0"?><w:styles ${W8}>${H8(1)}${H8(2)}${H8(3)}</w:styles>` },
@@ -395,7 +395,7 @@ const BODY =
       const in8 = await page.$('#up-file');
       await in8.setInputFiles(file8);
       await page.waitForTimeout(4000);
-      await page.fill('#up-cp', 'Maersk A/S').catch(() => {});
+      await page.fill('#up-cp', 'Mervik A/S').catch(() => {});
       const go8 = await page.$('#up-go');
       if (go8) await go8.click();
       await page.waitForTimeout(3500);
@@ -414,14 +414,14 @@ const BODY =
       const wanted = [['3.1', 'Term of the Agreement'], ['3.2', 'Term of Service Order'], ['3.3', 'Extension of a Service Order'],
         ['3.4', 'Termination for convenience'], ['3.4.1', 'The Agreement']];
       const wrong = wanted.filter(([n, w]) => !at(n, w)).map(([n]) => n);
-      check('8a the painted sheet numbers the Maersk clauses as Word does — 3.1 to 3.4.1',
+      check('8a the painted sheet numbers the Mervik clauses as Word does — 3.1 to 3.4.1',
         !!id8 && wrong.length === 0, id8 ? (wrong.length ? 'not found: ' + wrong.join(', ') : 'all five') : 'the upload did not file');
       check('8b and no word is joined to its neighbour',
         /Order\. Unless/.test(sheet) && /agreed Service/.test(sheet) && !/Order\.Unless|agreedService/.test(sheet),
         (sheet.match(/Term of Service Order[^\n]{0,70}/) || [''])[0]);
-      await page.screenshot({ path: path.join(OUT, '08-maersk-shape.png') });
+      await page.screenshot({ path: path.join(OUT, '08-mervik-shape.png') });
     } catch (e) {
-      check('8 the Maersk-shaped upload ran', false, e.message);
+      check('8 the Mervik-shaped upload ran', false, e.message);
     }
 
     /* ---- 9. THE WAREHOUSING SHAPE: A PAGE BANNER IS NOT A CLAUSE

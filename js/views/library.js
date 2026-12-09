@@ -67,11 +67,11 @@ const _tplEsc=s=>String(s||'').replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>'
 
 // The bundled sample documents (see sample-contracts/) — importable as templates.
 const HATI_SAMPLES=[
-  {file:'01_Naivas_Supplier_Agreement.pdf',        name:'Naivas Supplier Agreement',            folder:'sales'},
-  {file:'02_KCB_Overdraft_Facility_Letter.pdf',    name:'KCB Overdraft Facility Letter',        folder:'corp'},
-  {file:'03_Britam_Head_Office_Lease.pdf',         name:'Britam Head Office Lease',             folder:'corp'},
-  {file:'04_Givaudan_Flavour_Supply_Terms.pdf',    name:'Givaudan Flavour Supply Terms',        folder:'proc'},
-  {file:'05_Siginon_Warehousing_3PL_Agreement.pdf',name:'Siginon Warehousing & 3PL Agreement',  folder:'dist'},
+  {file:'01_Naivas_Supplier_Agreement.pdf',        name:'Navira Supplier Agreement',            folder:'sales'},
+  {file:'02_KCB_Overdraft_Facility_Letter.pdf',    name:'KZB Overdraft Facility Letter',        folder:'corp'},
+  {file:'03_Britam_Head_Office_Lease.pdf',         name:'Brivam Head Office Lease',             folder:'corp'},
+  {file:'04_Givaudan_Flavour_Supply_Terms.pdf',    name:'Gavardin Flavour Supply Terms',        folder:'proc'},
+  {file:'05_Siginon_Warehousing_3PL_Agreement.pdf',name:'Sigoran Warehousing & 3PL Agreement',  folder:'dist'},
 ];
 
 /* Create a working draft whose document body IS the template's text. It flows

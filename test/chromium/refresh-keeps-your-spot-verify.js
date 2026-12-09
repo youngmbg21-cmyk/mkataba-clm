@@ -27,7 +27,7 @@ const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 /* enough contracts that every list scrolls */
 const BOOK = FIXTURES.concat(Array.from({ length: 70 }, (_, i) => {
-  const c = fixtureContract('MK-R' + i, ['Packaging Film Supply', 'Cold Chain Logistics', 'Distributor Agreement', 'Office Lease'][i % 4], ['Naivas', 'Bidco', 'Kenafric', 'Twiga'][i % 4],
+  const c = fixtureContract('MK-R' + i, ['Packaging Film Supply', 'Cold Chain Logistics', 'Distributor Agreement', 'Office Lease'][i % 4], ['Navira', 'Bredo', 'Kenovira', 'Ngiri'][i % 4],
     ['proc', 'sales', 'mfg', 'dist', 'mktg'][i % 5], ((i * 37) % 90 + 5) * 1e6, ['Draft', 'Under Review', 'Signed', 'Signed', 'Declined'][i % 5]);
   c.expiry = ['2026-12-31', '2027-03-31', '2027-09-30', '2028-06-30'][i % 4];
   return c;
@@ -82,14 +82,14 @@ const check = (name, pass, detail) => {
     await page.evaluate(async () => { for (const id of ['MK-R1', 'MK-R6', 'MK-R11', 'MK-R16', 'MK-R21']) { const c = getContract(id); if (window.ensureFull) await ensureFull(c); negoInit(c); const cl = negoClauseList(c)[1] || negoClauseList(c)[0]; negoEditClause(c, cl.clauseId, String(cl.bodyHtml || '<p>' + cl.text + '</p>').replace(/<\/p>$/, ' promptly.</p>')); persist(c); } });
     await page.waitForTimeout(800);
     /* RE-POINTED 16 Nov 2026 (#762): the new look's Negotiations page is ngnRender's list (tr[data-ngn-row]) with its
-       own box (#ngn-q); what must come back is that list, still searched for "Bidco" */
+       own box (#ngn-q); what must come back is that list, still searched for "Bredo" */
     await page.evaluate(() => openNegotiations({ list: true }));
     await until(() => !!document.querySelector('.ngn-page tr[data-ngn-row]') && !!document.getElementById('ngn-q'));
-    await page.fill('#ngn-q', 'Bidco');
+    await page.fill('#ngn-q', 'Bredo');
     await page.waitForTimeout(600);
     await reload();
     const n1 = await until(() => document.querySelector('.ngn-page') && document.getElementById('ngn-q') ? { view: state.view, q: document.getElementById('ngn-q').value, rows: document.querySelectorAll('.ngn-page tr[data-ngn-row]').length } : null);
-    check('1b the Negotiations list comes back as the list, still searched for "Bidco"', !!n1 && n1.q === 'Bidco', JSON.stringify(n1));
+    check('1b the Negotiations list comes back as the list, still searched for "Bredo"', !!n1 && n1.q === 'Bredo', JSON.stringify(n1));
 
     /* ================= 2. A CONTRACT: THE TAB, THE READING, THE SCROLL ======= */
     /* RE-POINTED 11 Oct 2026: the contract's Document tab is gone (owner); the

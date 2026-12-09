@@ -25,7 +25,7 @@ const until = async (page, fn, arg, ms = 15000) => { try { await page.waitForFun
   const h = await startHati(); const w = await seedWorkspace(h, { approvalRules: [] });
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const s = await w.admin.json('/api/shares', { method: 'POST', body: { payload: { v: 1, kind: 'hati-share', org: 'Highland Corporate Ltd', sharedBy: 'Amina Otieno', at: new Date().toISOString(), docHash: 'x', purpose: 'negotiate',
-    contract: { id: 'MK-A1', name: 'Supply Agreement', counterparty: 'Kabras Sugar', value: 1, valueType: 'standard' } }, channel: 'email', recipient: { name: 'Erik Lindqvist', email: 'erik@parcelway.example' }, expiryDays: 30 } });
+    contract: { id: 'MK-A1', name: 'Supply Agreement', counterparty: 'Kalimo Sugar', value: 1, valueType: 'standard' } }, channel: 'email', recipient: { name: 'Erik Lindqvist', email: 'erik@parcelway.example' }, expiryDays: 30 } });
   { const db = new DatabaseSync(path.join(h.dataDir, 'hati.db')); db.exec('PRAGMA busy_timeout = 5000');
     db.prepare('UPDATE shares SET expires_at=? WHERE token=?').run(new Date(Date.now() - 3 * 864e5).toISOString(), shareKey(s.token)); db.close(); }
   const fresh = async () => (await browser.newContext({ viewport: { width: 1440, height: 780 } })).newPage();

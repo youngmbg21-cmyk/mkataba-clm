@@ -226,7 +226,7 @@ describe('Rule 2 deep check — what replies carry', () => {
   test('a private stream: nobody outside it (an admin, a Viewer, an Editor) reads a word of its contracts on any GET, with or without a search', async () => {
     const wrong = [];
     for (const [who, c] of [['admin', W.admin], ['viewer', viewer], ['editor', W.restricted], ['no-money', W.novalues]]) {
-      for (const r of gets()) for (const q of ['', '?q=Naivas&query=Naivas']) {
+      for (const r of gets()) for (const q of ['', '?q=Navira&query=Navira']) {
         const res = await call(h, c.cookie, 'GET', urlOf(r.p, q));
         const seen = H.mentionsFolderB(res.text);
         if (seen.length) wrong.push(`${who} GET ${urlOf(r.p, q)} (${res.status}) said ${seen.join(', ')}`);
@@ -234,7 +234,7 @@ describe('Rule 2 deep check — what replies carry', () => {
     }
     /* and the counted readings: the admin's totals count only the two contracts they may see */
     const stats = await W.admin.json('/api/stats');
-    assert.ok(!/Naivas|Modern Trade/.test(JSON.stringify(stats)));
+    assert.ok(!/Navira|Modern Trade/.test(JSON.stringify(stats)));
     assert.deepEqual(wrong, []);
   });
 
@@ -264,7 +264,7 @@ describe('Rule 2 deep check — what replies carry', () => {
     assert.ok(share && share.token, 'a link was made: ' + JSON.stringify(share).slice(0, 200));
     const open = await call(h, null, 'GET', '/api/shares/' + share.token);
     assert.equal(open.status, 200);
-    for (const other of ['MK-A1', 'MK-B1', 'MK-B2', 'Refined Sugar', 'Kabras', 'Naivas', 'Modern Trade'])
+    for (const other of ['MK-A1', 'MK-B1', 'MK-B2', 'Refined Sugar', 'Kalimo', 'Navira', 'Modern Trade'])
       assert.ok(!open.text.includes(other), 'the link carried another contract: ' + other);
     for (const mail of ['everything@example.co.ke', 'restricted@example.co.ke', 'novalues@example.co.ke', 'vic@example.co.ke'])
       assert.ok(!open.text.includes(mail), 'the link carried a colleague\'s address: ' + mail);
@@ -313,7 +313,7 @@ describe('Rule 2 deep check — what replies carry', () => {
     assert.equal((await call(h, null, 'GET', '/api/pulse', null, { Authorization: 'Bearer wrong-token' })).status, 401);
     const p = await call(h, null, 'GET', '/api/pulse', null, { Authorization: 'Bearer mapper-token-r2' });
     assert.equal(p.status, 200);
-    assert.ok(!/Refined Sugar|Raw Milk|Naivas|Kabras|Nandi|@example\.co\.ke/.test(p.text), 'the Mapper\'s counts named a contract or a person');
+    assert.ok(!/Refined Sugar|Raw Milk|Navira|Kalimo|Nandi|@example\.co\.ke/.test(p.text), 'the Mapper\'s counts named a contract or a person');
   });
 
   test('an advice tracker reaches its one request and shows the customer no internal notes or our people', async () => {
@@ -338,7 +338,7 @@ describe('Rule 2 deep check — what replies carry', () => {
   /* FIXED (was GAP, Low; Rule 2 fix P4): run, not read — the stored row is a SHA-256 key, and that key opens nothing.
      The end date and the move of old links: audit-tests/rule2-fixes.test.js */
   test('FIXED (was GAP, Low): tracking and advice-tracker tokens are kept only as their SHA-256, like share links', async () => {
-    const made = await W.unrestricted.json('/api/intake', { method: 'POST', body: { title: 'NDA with Kabras', need: 'An NDA', counterparty: 'Kabras Sugar', folder: 'proc' } });
+    const made = await W.unrestricted.json('/api/intake', { method: 'POST', body: { title: 'NDA with Kalimo', need: 'An NDA', counterparty: 'Kalimo Sugar', folder: 'proc' } });
     const id = (made.request || made).id;
     const stored = sql(h.dataDir, 'SELECT track_token FROM intake_requests WHERE id=?', id)[0].track_token;
     assert.match(stored, /^sha256:[0-9a-f]{64}$/, 'the tracking token is kept as it was sent');
@@ -408,8 +408,8 @@ describe('Rule 2 deep check — sub-actions inside routes an Editor may use', ()
   test('FIXED (was GAP, Low): marking a link\'s answer as applied asks the contract\'s stream before it writes', async () => {
     const DOC = 'ARTICLE 1\nPayment within 30 days.';
     const tok = (await W.admin.json('/api/shares', { method: 'POST', body: { payload: { v: 1, kind: 'hati-share', org: 'Highland Corporate Ltd', sharedBy: 'Amina Otieno', at: new Date().toISOString(), docHash: 'h1',
-      contract: { id: 'MK-B2', name: 'Retail Supply — Coast', counterparty: 'Naivas Supermarkets', fields: {}, redlineText: DOC, format: 'text', docText: DOC, versions: [] }, purpose: 'negotiate', purposeChosen: 'negotiate' },
-      durable: true, channel: 'link', purpose: 'negotiate', recipient: { name: 'Grace Wanjiru', email: 'grace@naivas.example' } } })).token;
+      contract: { id: 'MK-B2', name: 'Retail Supply — Coast', counterparty: 'Navira Supermarkets', fields: {}, redlineText: DOC, format: 'text', docText: DOC, versions: [] }, purpose: 'negotiate', purposeChosen: 'negotiate' },
+      durable: true, channel: 'link', purpose: 'negotiate', recipient: { name: 'Grace Wanjiru', email: 'grace@navira.example' } } })).token;
     sql(h.dataDir, 'INSERT INTO share_responses (token, response, at, applied) VALUES (?,?,?,0)', H.shareKey(tok), '{"note":"ok"}', new Date().toISOString());
     const rid = sql(h.dataDir, 'SELECT MAX(id) id FROM share_responses')[0].id;
     const r = await W.restricted.raw('/api/shares/' + tok + '/applied', { method: 'POST', body: { responseId: rid } });

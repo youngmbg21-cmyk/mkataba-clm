@@ -51,7 +51,7 @@ const deliver = (answer, ids) => [{ type: 'tool_use', id: 'tu_w', name: 'deliver
     const turns = () => page.evaluate(() => intel.history.map((m, i) => ({ i, role: m.role, text: String(m.text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140), reading: !!m.reading, nextKey: m.nextKey || null })));
 
     console.log('\nA · "tell me more about …" beside the Board: drawn, then explained');
-    ai.reset(); ai.script(deliver('Two deals wait on us, both with Naivas Supermarkets; the older has waited nine days.'));
+    ai.reset(); ai.script(deliver('Two deals wait on us, both with Navira Supermarkets; the older has waited nine days.'));
     await ask('tell me more about which contracts are waiting on us');
     await waitCalls(1); await until(() => !intel.busy);
     const A = await page.evaluate(() => ({ key: (hbS().path || []).slice(-1)[0] || null, face: hbS().face, view: state.view }));
@@ -61,7 +61,7 @@ const deliver = (answer, ids) => [{ type: 'tool_use', id: 'tu_w', name: 'deliver
     const board = tA.find(t => t.role === 'assistant' && t !== words);
     check('A1 the Board drew the subject (a card is open on the Board)', !!A.key && A.face === 'board' && A.view === 'dashboard', JSON.stringify(A));
     check('A2 the Board said its own line first, no cost said', !!board && board.i < (words ? words.i : -1) && !/\bfree\b|\bcalls?\b|costs? nothing/i.test(board.text), board && board.text);
-    check('A3 and Jambo explained it under that line, in one call', !!words && /Naivas/.test(words.text) && ai.calls.length === 1, JSON.stringify({ words: words && words.text, calls: ai.calls.length }));
+    check('A3 and Jambo explained it under that line, in one call', !!words && /Navira/.test(words.text) && ai.calls.length === 1, JSON.stringify({ words: words && words.text, calls: ai.calls.length }));
     const sent = (() => { const c = ai.calls.slice(-1)[0]; const m = c && c.body && c.body.messages; return m ? JSON.stringify(m[m.length - 1]) : ''; })();
     check('A4 the brain was asked the words as typed, told the Board as it stands', /tell me more about which contracts are waiting on us/.test(sent) && /What the board shows now/.test(sent), sent.slice(0, 200));
 
@@ -78,7 +78,7 @@ const deliver = (answer, ids) => [{ type: 'tool_use', id: 'tu_w', name: 'deliver
 
     console.log('\nC · "more" carries it on');
     const keyBefore = A.key;
-    ai.script(deliver('More on it: the Naivas pair stalled on payment terms in round two.'));
+    ai.script(deliver('More on it: the Navira pair stalled on payment terms in round two.'));
     await ask('more');
     await waitCalls(2); await until(() => !intel.busy);
     const tC = await turns();
@@ -86,7 +86,7 @@ const deliver = (answer, ids) => [{ type: 'tool_use', id: 'tu_w', name: 'deliver
     const lastC = tC.filter(t => t.role === 'assistant').slice(-1)[0];
     check('C1 the chat answered "more", one call more', ai.calls.length === 2 && !!lastC && /payment terms/.test(lastC.text), JSON.stringify({ calls: ai.calls.length, last: lastC && lastC.text }));
     const sentC = (() => { const c = ai.calls.slice(-1)[0]; return c && c.body ? JSON.stringify(c.body.messages || []) : ''; })();
-    check('C2 with the conversation before it, so "more" has its subject', /tell me more about which contracts are waiting on us/.test(sentC) && /Naivas/.test(sentC));
+    check('C2 with the conversation before it, so "more" has its subject', /tell me more about which contracts are waiting on us/.test(sentC) && /Navira/.test(sentC));
     check('C3 the chart is left as it was', C.key === keyBefore && C.view === 'dashboard', JSON.stringify(C));
     for (const [w, hh] of SCREENS){ await page.setViewportSize({ width: w, height: hh }); await page.waitForTimeout(350); await page.screenshot({ path: path.join(OUT, `A-drawn-and-explained-${w}x${hh}.png`) }); }
     await page.setViewportSize({ width: 1440, height: 780 });

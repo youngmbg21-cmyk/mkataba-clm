@@ -14,7 +14,7 @@ before(async () => {
   ] });
   const uid = String(W.users.unrestricted.id);
   /* MK-B1 signed, ends in 30 days (the admins' rung) */
-  const m = fixtureContract('MK-B9', 'Modern Trade Listing Nine', 'Naivas Supermarkets', FOLDER_B, 5000, 'Signed');
+  const m = fixtureContract('MK-B9', 'Modern Trade Listing Nine', 'Navira Supermarkets', FOLDER_B, 5000, 'Signed');
   m.expiry = iso(30);
   /* planted: the server no longer lets a save say this (Deep Check round 5) */
   const pr = await plantContract(h, W.admin, m);
@@ -24,7 +24,7 @@ before(async () => {
   h._psSave = p.json;
   await W.admin.json('/api/users/' + uid, { method: 'PATCH', body: { newPaper: true } });
   const c = await W.unrestricted.json('/api/contracts/MK-B2'); const v = c._v; delete c._v;
-  c.redlineText = 'RETAIL SUPPLY\n\n1. Naivas Supermarkets lists the goods.\n\n2. Payment is due in thirty days.'; c.format = 'text';
+  c.redlineText = 'RETAIL SUPPLY\n\n1. Navira Supermarkets lists the goods.\n\n2. Payment is due in thirty days.'; c.format = 'text';
   assert.equal((await W.unrestricted.raw('/api/contracts/MK-B2', { method: 'PUT', body: { contract: c, baseVersion: v } })).status, 200);
   const s = await W.unrestricted.raw('/api/contracts/MK-B2/save-as-template', { method: 'POST', body: { name: 'Zanzibar listing paper' } });
   assert.equal(s.status, 200, s.text);

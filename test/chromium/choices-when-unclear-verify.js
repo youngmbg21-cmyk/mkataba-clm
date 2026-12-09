@@ -17,7 +17,7 @@ const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'choices-
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const BOOK = [];
-for (let k = 0; k < 18; k++){ const c = fixtureContract('MK-' + (800 + k), 'Agreement ' + k, ['Juno AB', 'Naivas', 'Bidco'][k % 3], k % 2 ? 'proc' : 'sales', 1e6, k % 3 ? 'Signed' : 'Draft'); BOOK.push(c); }
+for (let k = 0; k < 18; k++){ const c = fixtureContract('MK-' + (800 + k), 'Agreement ' + k, ['Juno AB', 'Navira', 'Bredo'][k % 3], k % 2 ? 'proc' : 'sales', 1e6, k % 3 ? 'Signed' : 'Draft'); BOOK.push(c); }
 
 const results = [];
 const check = (name, pass, detail) => {

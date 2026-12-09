@@ -35,7 +35,7 @@ function world({ months = 12, per = 6, mine = 3, me = 'u_me', days } = {}){
   const cs = [];
   for (let k = 0; k < months; k++) for (let j = 0; j < per; j++){
     const d = days(k, j, months), signed = mon(k - months, 3 + j), raised = new Date(Date.parse(signed + 'T00:00:00') - d * 864e5);
-    cs.push({ id: 'C' + k + '_' + j, name: 'C ' + k + ' ' + j, counterparty: j % 2 ? 'Juno AB' : 'Kevian Kenya Ltd', status: 'Signed', value: 1e6, expiry: mon(k + 20),
+    cs.push({ id: 'C' + k + '_' + j, name: 'C ' + k + ' ' + j, counterparty: j % 2 ? 'Juno AB' : 'Kevaro Kenya Ltd', status: 'Signed', value: 1e6, expiry: mon(k + 20),
       signedAt: signed, _raisedAt: raised.toISOString(), folder: 'proc', audit: [], metadata: { paymentTerms: '30 days' },
       owner: j < mine ? { id: 'u_me', name: 'Me' } : { id: 'u_x', name: 'Someone' } });
   }

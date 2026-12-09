@@ -44,7 +44,7 @@ describe('f404 — the company-standard door keeps both answers', () => {
   const create = body => w.admin.json(`/api/templates/${tplId}/contracts`, { method: 'POST', body: { folder: 'sales', ...body } });
 
   test('f404 (1) the route stores who we are on the contract, where contractParty reads it', async () => {
-    const { contract: c } = await create({ party: 'Highland Logistics (K) Ltd', counterparty: 'Naivas Supermarkets Ltd' });
+    const { contract: c } = await create({ party: 'Highland Logistics (K) Ltd', counterparty: 'Navira Supermarkets Ltd' });
     assert.equal(c.party, 'Highland Logistics (K) Ltd');
     assert.equal(c.metadata.party, 'Highland Logistics (K) Ltd');
     assert.equal(c.metadata.confidence.party, 'high', 'a person typed it');
@@ -77,7 +77,7 @@ describe('f404 — the company-standard door keeps both answers', () => {
       toast: () => {}, openWorkspace: () => {} };
     vm.createContext(ctx);
     vm.runInContext(m[0] + '\nthis.tplLibCreate = tplLibCreate;', ctx);
-    await ctx.tplLibCreate('T1', { party: 'Highland Logistics (K) Ltd', side: 'supplier', counterparty: 'Naivas' });
+    await ctx.tplLibCreate('T1', { party: 'Highland Logistics (K) Ltd', side: 'supplier', counterparty: 'Navira' });
     assert.equal(sent.length, 1);
     assert.equal(sent[0].body.party, 'Highland Logistics (K) Ltd');
     assert.equal(sent[0].body.side, 'supplier');

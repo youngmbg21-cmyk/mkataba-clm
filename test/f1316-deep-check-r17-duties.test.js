@@ -24,8 +24,8 @@ const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 describe('f1316 round 17 on the server', () => {
   let h, W;
   const sentTo = to => h.mail.sent.filter(m => m.to === to || (Array.isArray(m.to) && m.to.includes(to)));
-  const plant = (id, over) => H.plantContract(h, W.admin, { ...H.fixtureContract(id, 'Cold store ' + id, 'Kabras Sugar', H.FOLDER_A, 900000, 'Signed', 'Words.'),
-    hash: 'x', counterpartyEmail: 'ops@kabras.example', ...over });
+  const plant = (id, over) => H.plantContract(h, W.admin, { ...H.fixtureContract(id, 'Cold store ' + id, 'Kalimo Sugar', H.FOLDER_A, 900000, 'Signed', 'Words.'),
+    hash: 'x', counterpartyEmail: 'ops@kalimo.example', ...over });
   const get = id => W.admin.json('/api/contracts/' + id);
   before(async () => {
     h = await H.startHatiWithMail();
@@ -72,7 +72,7 @@ describe('f1316 round 17 on the server', () => {
 
   test('R17-4a their reminder refused is not recorded as sent, and goes again on the next run', async () => {
     await W.admin.json('/api/settings', { method: 'PUT', body: { remindTheirs: { on: true } } });
-    await plant('MK-R17-4', { participants: [{ id: 'p-peter', name: 'Peter Kamau', email: 'peter@kabras.example', role: 'negotiate' }],
+    await plant('MK-R17-4', { participants: [{ id: 'p-peter', name: 'Peter Kamau', email: 'peter@kalimo.example', role: 'negotiate' }],
       obligations: [{ id: 'o7', desc: 'Send the monthly stock count', due: day(7), party: 'theirs', status: 'open', remindTheirs: true, remindTo: 'p-peter' }] });
     h.mail.reset(); h.mail.setMode('refuse');
     await W.admin.raw('/api/reminders/run', { method: 'POST', body: {} }); await wait(500);
@@ -81,7 +81,7 @@ describe('f1316 round 17 on the server', () => {
     assert.equal(log.reminders.filter(x => x.ob === 'o7').length, 0, 'a refused reminder is not on the timeline');
     h.mail.reset();
     await W.admin.raw('/api/reminders/run', { method: 'POST', body: {} }); await wait(500);
-    assert.equal(sentTo('peter@kabras.example').length, 1, 'it goes on the next run');
+    assert.equal(sentTo('peter@kalimo.example').length, 1, 'it goes on the next run');
     const log2 = await W.admin.json('/api/contracts/MK-R17-4/ob-reminders');
     assert.equal(log2.reminders.filter(x => x.ob === 'o7').length, 1, 'and is recorded once it went');
   });
@@ -110,16 +110,16 @@ describe('f1316 round 17 on the server', () => {
   test('R17-6 a contract on hold, or archived, neither reminds nor chases the other side', async () => {
     await W.admin.json('/api/settings', { method: 'PUT', body: { remindTheirs: { on: true } } });
     const hold = { at: new Date().toISOString(), by: 'Amina Otieno', why: 'Dispute over the March delivery' };
-    await plant('MK-R17-6', { hold, participants: [{ id: 'p-joy', name: 'Joy Wanjiru', email: 'joy@kabras.example', role: 'negotiate' }],
+    await plant('MK-R17-6', { hold, participants: [{ id: 'p-joy', name: 'Joy Wanjiru', email: 'joy@kalimo.example', role: 'negotiate' }],
       obligations: [{ id: 'o7', desc: 'Send the dispute log', due: day(7), party: 'theirs', status: 'open', remindTheirs: true, remindTo: 'p-joy' },
         { id: 'o1', desc: 'Return the crates', due: day(-4), party: 'theirs', status: 'open' }] });
     h.mail.reset();
     await W.admin.raw('/api/reminders/run', { method: 'POST', body: {} }); await wait(500);
-    assert.equal(sentTo('joy@kabras.example').length, 0, 'no automatic reminder while on hold');
+    assert.equal(sentTo('joy@kalimo.example').length, 0, 'no automatic reminder while on hold');
     const ch = await W.admin.raw('/api/contracts/MK-R17-6/chase', { method: 'POST', body: { obligationId: 'o1' } });
     assert.equal(ch.status, 409, 'a chase is refused while on hold');
     assert.match(ch.json.error, /on hold/);
-    assert.equal(sentTo('ops@kabras.example').length, 0);
+    assert.equal(sentTo('ops@kalimo.example').length, 0);
     const pv = await W.admin.raw('/api/contracts/MK-R17-6/chase-preview?obligationId=o1');
     assert.equal(pv.status, 409, 'and the preview says the same');
     await plant('MK-R17-6B', { archived: true, obligations: [{ id: 'o1', desc: 'Return the crates', due: day(-4), party: 'theirs', status: 'open' }] });

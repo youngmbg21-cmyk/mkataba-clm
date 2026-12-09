@@ -84,7 +84,7 @@ describe('F513 (B) — the reader swaps a word before it reads', () => {
 describe('F513 (C) — a built-in word keeps its meaning', () => {
   test('"stage", "value", "suppliers" and a counterparty\'s name clash; a new word does not', () => {
     const w = boardWorld();
-    for (const say of ['stage', 'suppliers', 'renewals', 'Siginon']) assert.equal(w.hbWordClash(say), true, say);
+    for (const say of ['stage', 'suppliers', 'renewals', 'Sigoran']) assert.equal(w.hbWordClash(say), true, say);
     for (const say of ['deals', 'BU', 'ramavtal']) assert.equal(w.hbWordClash(say), false, say);
   });
   test('the drawer refuses a clash before it is sent (source)', () => {

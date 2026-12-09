@@ -70,7 +70,7 @@ function bench(over){
     signatures: [],
     signerPlan: [
       { id: 'r1', name: 'Wanjiku Kamau', party: 'internal', memberId: 'u1', email: 'wanjiku@hati.test' },
-      { id: 'r2', name: 'Naivas Supermarkets', party: 'counterparty', email: 'legal@naivas.test' },
+      { id: 'r2', name: 'Navira Supermarkets', party: 'counterparty', email: 'legal@navira.test' },
     ],
   }, over || {}));
   win.state = Object.assign(win.state || {}, { contracts: [c], activeId: c.id });

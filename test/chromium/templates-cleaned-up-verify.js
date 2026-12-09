@@ -44,7 +44,7 @@ const SEED = () => {
   const ago = d => new Date(Date.now() - d * 86400000).toISOString();
   const V = (category, status) => ({ category, status, quote: '', position: '', redline: '', escalate: false });
   const mk = (id, tpl, days, vs) => ({
-    id, name: 'Staged ' + id, counterparty: 'Naivas', status: 'Under Review',
+    id, name: 'Staged ' + id, counterparty: 'Navira', status: 'Under Review',
     template: tpl, folder: 'proc', value: 1000000, valueType: 'estimated',
     _raisedAt: ago(days), audit: [{ action: 'Created', at: ago(days), user: 'Amina' }],
     changes: [], playbook: vs ? { verdicts: vs } : undefined,

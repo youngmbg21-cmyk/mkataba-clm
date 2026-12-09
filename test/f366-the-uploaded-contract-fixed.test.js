@@ -1,6 +1,6 @@
 /* f366 — THE UPLOADED CONTRACT, FIXED (Young's go, 22 Sep 2026; items A–L)
 
-   A Maersk SaaS agreement uploaded as Word came back with most of its clauses
+   A Mervik SaaS agreement uploaded as Word came back with most of its clauses
    drawn as big bold headings, a Plain English column that stayed white, an
    X-ray that dropped the risk scan, an obligations door that landed on an
    empty tab, and three Overview cards out of line. Each section below is one
@@ -78,7 +78,7 @@ const R = (t, o) => `<w:r>${o ? `<w:rPr>${o}</w:rPr>` : ''}<w:t xml:space="prese
 const P = (style, runs) => `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}</w:pPr>${runs}</w:p>`;
 const doc = inner => '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/'
   + 'wordprocessingml/2006/main"><w:body>' + inner + '</w:body></w:document>';
-/* THE MAERSK SHAPE: the numbering lives on the STYLE, which is how Word numbers
+/* THE MERVIK SHAPE: the numbering lives on the STYLE, which is how Word numbers
    "every Heading 2 is 1.1, 1.2 …". */
 const NUMBERING = '<?xml version="1.0"?><w:numbering xmlns:w="http://schemas.openxmlformats.org/'
   + 'wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0">'
@@ -103,7 +103,7 @@ const BODY =
   P('Heading1', R('SCOPE')) +
   /* A clause in Heading 2: a bold run-in title split across Word runs, then wording. */
   P('Heading2', R('Request ', B) + R('for provision', B) + R(' of Services. ', B)
-    + R('Each Maersk Group Entity shall be entitled at any time to require the provision of Services.')) +
+    + R('Each Mervik Group Entity shall be entitled at any time to require the provision of Services.')) +
   /* A short heading in Heading 2 stays a heading. */
   P('Heading2', R('Testing phase')) +
   /* A list item in Heading 3, the sentence ending "; and". */
@@ -130,11 +130,11 @@ describe('f366 (A) a clause set in a heading style is read as a clause', () => {
     assert.equal(w('', 'Use of sub-processors'), false, 'a short title');
     assert.equal(w('', '1. Definitions.'), false, 'too short to be wording even with a full stop');
   });
-  test('the Maersk shape: the clause becomes a numbered paragraph, the bold stays on its title', async () => {
+  test('the Mervik shape: the clause becomes a numbered paragraph, the bold stays on its title', async () => {
     const r = await D.docxExtractRich(mk(BODY));
     const h = r.html;
     assert.ok(/<h1>1\tSCOPE<\/h1>/.test(h) || /<h\d>1\tSCOPE<\/h\d>/.test(h), 'the section title is still a heading: ' + h.slice(0, 200));
-    assert.ok(/<p[^>]*>1\.1\t<strong>Request <\/strong><strong>for provision<\/strong><strong> of Services\. <\/strong>Each Maersk/.test(h),
+    assert.ok(/<p[^>]*>1\.1\t<strong>Request <\/strong><strong>for provision<\/strong><strong> of Services\. <\/strong>Each Mervik/.test(h),
       'the clause is a paragraph with its number and only its own title in bold');
     assert.ok(!/<h\d[^>]*>1\.1\tRequest/.test(h), 'and it is not a heading');
     assert.ok(/<h\d>1\.2\tTesting phase<\/h\d>/.test(h), 'a short title in the same style stays a heading');
@@ -147,8 +147,8 @@ describe('f366 (A) a clause set in a heading style is read as a clause', () => {
     const r = await D.docxExtractRich(mk(BODY));
     const plain = await D.docxExtract(mk(BODY));
     const t = typeof plain === 'string' ? plain : (plain && plain.text) || '';
-    assert.ok(/1\.1\tRequest for provision of Services\. Each Maersk Group Entity/.test(r.text));
-    if (t) assert.ok(t.replace(/\s+/g, ' ').includes('Request for provision of Services. Each Maersk'),
+    assert.ok(/1\.1\tRequest for provision of Services\. Each Mervik Group Entity/.test(r.text));
+    if (t) assert.ok(t.replace(/\s+/g, ' ').includes('Request for provision of Services. Each Mervik'),
       'the plain reader carries the same words');
   });
 });
@@ -211,7 +211,7 @@ const C = {
     { category: 'Payment terms', status: 'aligned', quote: 'Payment is due sixty (60) days from receipt', position: '60 days' } ] },
   _brief: { data: {
     watchouts: [{ point: 'The supplier cannot pause service.', why: 'It removes the usual protection.', quote: 'Supplier shall meet its obligation to provide the Services' }],
-    unusual: ['Only Maersk may terminate for convenience.',
+    unusual: ['Only Mervik may terminate for convenience.',
       { point: 'A change of owner ends the deal.', why: 'A sale could end this contract free.', quote: 'change of Control of Supplier' }] } },
 };
 /* A heading row that carries the whole clause in its name, as a Word file
@@ -250,11 +250,11 @@ describe('f366 (C, D, E) every concern is placed on its clause; what lands nowhe
   });
   test('G · an unusual term that carries a quote is placed; a bare one is gathered by the dormant reading', () => {
     if (!X) return assert.fail('no X-ray');
-    const row = { headed: false, text: '12.4 Maersk may terminate on a change of Control of Supplier without cost.' };
+    const row = { headed: false, text: '12.4 Mervik may terminate on a change of Control of Supplier without cost.' };
     const m = X.docXrayMarks(C, row);
     assert.ok(m.some(x => x.k === 'odd' && x.grade === 'steel'), 'placed by its own quote');
     const wide = X.docXrayWide(C, [{ row }]);
-    assert.ok(wide.some(x => x.k === 'odd' && x.say === 'Only Maersk may terminate for convenience.'),
+    assert.ok(wide.some(x => x.k === 'odd' && x.say === 'Only Mervik may terminate for convenience.'),
       'an older brief\'s bare sentence is still read');
   });
   test('G · every mark carries its reason, drawn under its point', () => {

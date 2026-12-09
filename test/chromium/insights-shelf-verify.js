@@ -48,7 +48,7 @@ const dayIn = (months, day) => { const d = new Date(); d.setDate(1); d.setMonth(
    in 60. Who owns them is stamped after sign-in (MINE), as the record says. */
 const DRIFT = [];
 for (let m = 12; m >= 1; m--) for (let j = 0; j < 4; j++){
-  const c = fixtureContract(`MK-P${m}-${j}`, `Supply ${m}-${j}`, ['Naivas Supermarkets', 'Kabras Sugar', 'Bidco Africa', 'Twiga Foods'][j], 'proc', 1e6, 'Signed');
+  const c = fixtureContract(`MK-P${m}-${j}`, `Supply ${m}-${j}`, ['Navira Supermarkets', 'Kalimo Sugar', 'Bredo Africa', 'Ngiri Foods'][j], 'proc', 1e6, 'Signed');
   c.signedAt = dayIn(-m, 10 + j); c.metadata = { ...c.metadata, paymentTerms: (m === 1 && j < 3 ? 60 : 30 + (m % 3)) + ' days' };
   /* who owns them is on the record too, so a refresh reads the same book */
   c.owner = j < 3 ? { id: null, name: 'Amina Otieno' } : { id: null, name: 'Someone Else' };

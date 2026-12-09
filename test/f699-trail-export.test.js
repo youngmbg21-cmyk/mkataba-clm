@@ -22,12 +22,12 @@ const crypto = require('node:crypto');
 const { startHati, seedWorkspace, fixtureContract, FOLDER_A, FOLDER_B } = require('./helpers');
 
 const act = (at, user, action, detail) => ({ at, user, action, detail });
-const C1 = { ...fixtureContract('TR-1', 'Refined Sugar Supply', 'Kabras Sugar', FOLDER_A, 48e6, 'Signed'),
+const C1 = { ...fixtureContract('TR-1', 'Refined Sugar Supply', 'Kalimo Sugar', FOLDER_A, 48e6, 'Signed'),
   audit: [act('2026-06-30T23:59:00.000Z', 'Amina Otieno', 'Created', 'before the period'),
-    act('2026-07-02T09:15:00.000Z', 'Amina Otieno', 'Sent', 'to Kabras Sugar'),
+    act('2026-07-02T09:15:00.000Z', 'Amina Otieno', 'Sent', 'to Kalimo Sugar'),
     act('2026-08-11T14:00:00.000Z', 'Grace Wanjiru', 'Signed', '=HYPERLINK("http://x")'),
     act('2026-10-01T00:00:01.000Z', 'Amina Otieno', 'Renewal noted', 'after the period')] };
-const C2 = { ...fixtureContract('TR-2', 'Route-to-market distribution', 'Naivas Supermarkets', FOLDER_B, 12e6, 'Signed'),
+const C2 = { ...fixtureContract('TR-2', 'Route-to-market distribution', 'Navira Supermarkets', FOLDER_B, 12e6, 'Signed'),
   audit: [act('2026-09-30T23:00:00.000Z', 'Peter Kariuki', 'Approved', 'Sales lead')] };
 const Q3 = 'from=2026-07-01&to=2026-09-30';
 const NAMES = encodeURIComponent(JSON.stringify({ [FOLDER_A]: 'Procurement & Raw Materials', [FOLDER_B]: 'Sales & Route-to-Market' }));
@@ -79,7 +79,7 @@ describe('f699 (3) the spreadsheet', () => {
     const lines = csvText.trim().split('\r\n');
     assert.equal(lines[0], '"When (UTC)","Who","What","Detail","Contract","Name","Counterparty","Stream"');
     assert.equal(lines.length, 4, 'a head and three acts');
-    assert.match(lines[1], /^"2026-07-02T09:15:00\.000Z","Amina Otieno","Sent","to Kabras Sugar","TR-1","Refined Sugar Supply","Kabras Sugar","Procurement & Raw Materials"$/);
+    assert.match(lines[1], /^"2026-07-02T09:15:00\.000Z","Amina Otieno","Sent","to Kalimo Sugar","TR-1","Refined Sugar Supply","Kalimo Sugar","Procurement & Raw Materials"$/);
     assert.match(lines[2], /"'=HYPERLINK\(""http:\/\/x""\)"/, 'a cell starting with = is not a formula');
     assert.match(lines[3], /"Sales & Route-to-Market"$/);
   });
@@ -121,7 +121,7 @@ describe('f699 (6) the private stream wall', () => {
     assert.equal(s.acts, 2, 'Sales\'s act is gone');
     assert.equal(s.leftOut, 1);
     const r = await W.admin.raw(`/api/trail/export?${Q3}&as=csv`);
-    assert.doesNotMatch(r.text, /Naivas|TR-2|Peter Kariuki/, 'not even a name of it');
+    assert.doesNotMatch(r.text, /Navira|TR-2|Peter Kariuki/, 'not even a name of it');
   });
   test('named, the admin sees it again, and an open of its contract is an act', async () => {
     const me = (await W.admin.json('/api/bootstrap')).me;

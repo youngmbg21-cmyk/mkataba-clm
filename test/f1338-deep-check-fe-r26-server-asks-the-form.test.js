@@ -31,7 +31,7 @@ test('fe-r26 our signature is refused while a required form box is owed, and tak
   assert.equal((c.signatures || []).length, 0, 'nothing was signed');
   /* Fill in answered it on the paper (c.fills "f:<key>~<n>"): answered, as the page reads it */
   [c, v] = await get(W.unrestricted, 'MK-F26A');
-  c.fills = { p1: { 'f:client_name~0': 'Brut Africa Ltd' } };
+  c.fills = { p1: { 'f:client_name~0': 'Brava Africa Ltd' } };
   const r2 = await put(W.unrestricted, signOurs(W, c), v);
   assert.equal(r2.status, 200, 'the paper carries the answer, so our signature is taken: ' + r2.text);
 });

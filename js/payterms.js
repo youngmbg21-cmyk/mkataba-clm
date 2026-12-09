@@ -428,7 +428,7 @@ function paperPartiesOf(c){
   const head = String(text || '').slice(0, 4000);
   const roleOf = s => { const m = /\(\s*(?:hereinafter\s+)?(?:(?:referred\s+to|called|known)\s+as\s+)?(?:the\s+)?[“"'‘]?([A-Za-z][A-Za-z ]{1,24}?)[”"'’]?\s*\)/i.exec(s); return m ? m[1].trim() : ''; };
   /* A PARTY'S NAME IS ITS NAME, NEVER ITS ADDRESS (user testing, 2 Dec 2026: "Which one is you?" offered part of
-     Maersk's street address and "nShift [address] [address]"): the name ends at its company form (A/S, AB, Ltd …)
+     Mervik's street address and "nShift [address] [address]"): the name ends at its company form (A/S, AB, Ltd …)
      where one stands, else at the end of its own line or the first comma; what still reads as an address (a street
      number, a postcode) is no name and is left out */
   const FORM = /\b(?:A\/S|ApS|AB(?:\s*\(publ\))?|ASA|AS|Oyj|Oy|GmbH|AG|SAS|SARL|S\.A\.|SA|B\.V\.|BV|N\.V\.|NV|Ltd\.?|Limited|L\.L\.C\.|LLC|LLP|Inc\.?|Incorporated|Corp\.?|Corporation|PLC|plc|Pty(?:\s+Ltd\.?)?|Sp\.\s?z\s?o\.o\.)(?=$|[\s,;:.)(“"'])/;

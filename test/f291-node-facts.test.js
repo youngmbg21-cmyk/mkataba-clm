@@ -41,7 +41,7 @@ function stage(opts = {}){
   const w = buildWorld({ intelView: true, playbook: true });
   const win = w.win;
   const ob = o => Object.assign({ id: 'ob_' + Math.random().toString(36).slice(2, 8), desc: 'A duty', due: '', status: 'open' }, o);
-  const c = (id, o) => Object.assign({ id, name: 'Name ' + id, counterparty: 'Naivas', status: 'Signed', value: 1000, folder: 'proc', obligations: [], changes: [] }, o);
+  const c = (id, o) => Object.assign({ id, name: 'Name ' + id, counterparty: 'Navira', status: 'Signed', value: 1000, folder: 'proc', obligations: [], changes: [] }, o);
   win.state = { contracts: [
     /* the decision clock: signed, expiring inside the window */
     c('MK-1', { expiry: day(40), scan: { at: 'x', findings: [] } }),
@@ -65,7 +65,7 @@ function stage(opts = {}){
   win.statusLabel = win.statusLabel || (s => String(s || ''));
   win.isMonetary = win.isMonetary || (() => true);
   /* The register's reading of whose move, stood in with its real shape. */
-  win.negoMoveSay = c => (c.id === 'MK-1') ? { k: 'you', word: 'Mine', say: '2 need you' } : (c.id === 'MK-3') ? { k: 'them', word: 'Theirs', say: 'With Naivas' } : { k: 'clear', word: 'Neither', say: 'Nothing outstanding' };
+  win.negoMoveSay = c => (c.id === 'MK-1') ? { k: 'you', word: 'Mine', say: '2 need you' } : (c.id === 'MK-3') ? { k: 'them', word: 'Theirs', say: 'With Navira' } : { k: 'clear', word: 'Neither', say: 'Nothing outstanding' };
   /* Home's rule, published from home.js for this reading. */
   win.copilotRead = c => !!(c && (c._hasBrief || c._brief || c.playbook || c.scan));
   if (opts.noMoney) win.canViewValues = () => false;
@@ -153,7 +153,7 @@ describe('f291 — the card rows are one builder for the dock and the hover', ()
     const w = stage();
     const h3 = w.win.igFactRowsHtml(w.win.getContract('MK-3'));
     assert.ok(/data-ig-fact="overdue"/.test(h3) && /1 overdue · KES 250/.test(h3));
-    assert.ok(/data-ig-fact="whose"/.test(h3) && /Theirs/.test(h3) && /With Naivas/.test(h3));
+    assert.ok(/data-ig-fact="whose"/.test(h3) && /Theirs/.test(h3) && /With Navira/.test(h3));
     assert.ok(!/data-ig-fact="decide"/.test(h3) && !/data-ig-fact="standard"/.test(h3));
     const h4 = w.win.igFactRowsHtml(w.win.getContract('MK-4'));
     assert.ok(/2 off the playbook/.test(h4) && /data-ig-fact="read"/.test(h4) && /Read</.test(h4));

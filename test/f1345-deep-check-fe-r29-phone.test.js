@@ -25,7 +25,7 @@ function stage(over = {}){
     { runScripts: 'outside-only', url: 'https://hati.test/' });
   const w = dom.window;
   const log = { toasts: [] };
-  const C = over.contract || { id: 'MK-1', name: 'Supply', counterparty: 'Naivas', status: 'Under Review', obligations: [], audit: [] };
+  const C = over.contract || { id: 'MK-1', name: 'Supply', counterparty: 'Navira', status: 'Under Review', obligations: [], audit: [] };
   Object.assign(w, {
     state: { activeId: C.id, contracts: [C] },
     i18t: (k, p) => k + (p ? ' ' + JSON.stringify(p) : ''),
@@ -45,7 +45,7 @@ function stage(over = {}){
 
 describe('FE29-1 every row of the one desk about one contract is on the phone\'s Home', () => {
   const rows = [
-    { g: 'you', key: 'al:cp-ready:MK-1:x', kind: 'sign', al: { kind: 'cp-ready', id: 'MK-1', text: 'Naivas is ready to sign' }, n: 1, late: 0 },
+    { g: 'you', key: 'al:cp-ready:MK-1:x', kind: 'sign', al: { kind: 'cp-ready', id: 'MK-1', text: 'Navira is ready to sign' }, n: 1, late: 0 },
     { g: 'jambo', key: 'p:ours:MK-1', kind: 'jambo', it: { kind: 'ours', key: 'ours:MK-1', cid: 'MK-1' }, agent: 'ours', n: 1, late: 0 },
     { g: 'you', key: 'watch:w1:MK-1', kind: 'ask', y: { k: 'watch', w: { id: 'w1' }, hit: { cid: 'MK-1' } }, n: 1, late: 0 },
   ];
@@ -54,7 +54,7 @@ describe('FE29-1 every row of the one desk about one contract is on the phone\'s
     ndRead: () => ({ jambo: [], you: [r] }),
     cn2Rows: D => D.jambo.concat(D.you).map((x, i) => ({ r: x, i, k: 'you' })),
     cn2Say: L => 'say ' + L.length, cn2Greet: () => 'Hello',
-    ndParts: () => ({ title: 'They are ready to sign', name: 'Supply', party: 'Naivas', deal: 'Supply · Naivas', when: '', btn: 'open' }),
+    ndParts: () => ({ title: 'They are ready to sign', name: 'Supply', party: 'Navira', deal: 'Supply · Navira', when: '', btn: 'open' }),
   } }).w.mHomeNlHtml();
   for (const r of rows){
     test(`a row of kind ${r.al ? 'bell signal' : r.it ? 'Jambo piece by id' : 'alert fired'} is drawn and opens its contract`, () => {

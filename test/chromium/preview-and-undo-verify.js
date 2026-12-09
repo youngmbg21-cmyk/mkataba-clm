@@ -19,7 +19,7 @@ const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'preview-
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const BOOK = [];
-for (let k = 0; k < 18; k++){ const c = fixtureContract('MK-' + (800 + k), 'Agreement ' + k, ['Juno AB', 'Naivas', 'Bidco'][k % 3], k % 2 ? 'proc' : 'sales', 1e6, k % 3 ? 'Signed' : 'Draft'); BOOK.push(c); }
+for (let k = 0; k < 18; k++){ const c = fixtureContract('MK-' + (800 + k), 'Agreement ' + k, ['Juno AB', 'Navira', 'Bredo'][k % 3], k % 2 ? 'proc' : 'sales', 1e6, k % 3 ? 'Signed' : 'Draft'); BOOK.push(c); }
 const add = (title, recipe) => ({ do: 'add_card', which: { all: true }, title, recipe });
 const FIVE = [add('By stage', { pic: 'ring', split: { by: 'status' } }), add('By stream', { pic: 'bars', split: { by: 'folder' } }), add('By party', { pic: 'bars', split: { by: 'counterparty' } }),
   add('Money by stream', { pic: 'blocks', split: { by: 'folder' }, measure: 'value' }), add('Stream and stage', { pic: 'heat', split: { by: 'folder' }, split2: { by: 'status' } })];

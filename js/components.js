@@ -377,7 +377,7 @@ if (typeof document !== 'undefined' && document.addEventListener && !window._nee
   document.addEventListener('change', on, true);
 }
 Object.assign(window,{NEED_BG,needAttrs,needMark});
-/* ---- INITIALS, LETTERS ONLY (P-25 review, 22 Nov 2026: "Bowmans (Coulson Harney LLP)" drew "B(") ----
+/* ---- INITIALS, LETTERS ONLY (P-25 review, 22 Nov 2026: "Bowmont (Coulter Harvey LLP)" drew "B(") ----
    The first letter (or digit: "Buyer 01" is "B0") of each of the first two words that have one — a bracket, a dash,
    an ampersand or a quote is never an initial. A name with no space (an address, "amina.otieno@x") splits at its dots and @ instead, so it still gives
    two. None at all → the fallback. Parties (rows, worklist, panel) and People (rows, panel, avatars) read it. */

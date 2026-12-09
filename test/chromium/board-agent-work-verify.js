@@ -38,7 +38,7 @@ const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'board-ag
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
-const PACKS = ['Muranga Distributors Ltd', 'Orbit Products Africa Ltd', 'Royal Media Services']
+const PACKS = ['Muranga Distributors Ltd', 'Orbit Products Africa Ltd', 'Regal Media Services']
   .map((cp, i) => Object.assign(fixtureContract('MK-AP' + i, 'Supply ' + i, cp, 'proc', 4e7, 'Signed'), {
     hash: 'x', counterpartyEmail: 'ops' + i + '@example.com',
     obligations: [{ id: 'o1', desc: 'Deliver the insurance certificate', party: 'theirs', due: day(-6 - i), status: 'open' }] }));

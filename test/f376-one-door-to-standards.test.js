@@ -580,17 +580,17 @@ describe('f376 (6) from one of our contracts — the check, and every deal detai
   test('the card names what was taken out, and "Put back" restores the words through the one writer and drops the field with its last marker', async () => {
     const win = builderPage({ blocks: [['heading', 'Parties'], ['field_group', 'This agreement is made between Highland Corporate Ltd and {{counterparty_name}}.']],
       fields: ['counterparty_name'], template: { category: 'procurement', folder: 'proc' }, globals: { FOLDERS: { proc: { name: 'Procurement' } } } });
-    await win.openTemplateBuilder('tpl_1', 'tv_1', { start: { kind: 'contract', contractId: 'MK-A1', contractName: 'Refined Sugar Supply', counterparty: 'Kabras Sugar',
-      taken: [{ key: 'counterparty_name', label: 'Counterparty name', value: 'Kabras Sugar', places: 1 }], negotiated: [] } });
+    await win.openTemplateBuilder('tpl_1', 'tv_1', { start: { kind: 'contract', contractId: 'MK-A1', contractName: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar',
+      taken: [{ key: 'counterparty_name', label: 'Counterparty name', value: 'Kalimo Sugar', places: 1 }], negotiated: [] } });
     const lane = () => win.document.getElementById('tb-lane').textContent.replace(/\s+/g, ' ');
     assert.match(lane(), /MK-A1/);
-    assert.match(lane(), /Kabras Sugar → Counterparty name/);
+    assert.match(lane(), /Kalimo Sugar → Counterparty name/);
     assert.ok(win.document.querySelector('[data-tb-putback="counterparty_name"]'), 'with its Put back');
     const missing = win.tbMissingStandards(win.tbCoverage()).map(r => r.category);
     assert.equal(new Set(missing).size, missing.length, 'the missing standards once each');
     win.tbPutBack('counterparty_name');
     const body = win.__run('_tb.blocks[1].content');
-    assert.match(body, /between Highland Corporate Ltd and Kabras Sugar\./, 'the words the paper used are back');
+    assert.match(body, /between Highland Corporate Ltd and Kalimo Sugar\./, 'the words the paper used are back');
     assert.equal(win.__run('_tb.fields.length'), 0, 'and the blank has gone with its last marker');
     assert.ok(!win.document.querySelector('[data-tb-putback="counterparty_name"]'), 'the card no longer offers it');
   });
@@ -612,7 +612,7 @@ describe('f376 (7) Copilot is asked SMALL questions — and only what it was ask
         { id: 'c3', kind: 'delete' },
       ] } }] });
     const r = await w.admin.json('/api/ai/blanks', { method: 'POST', body: { title: 'SaaS', company: 'Highland Corporate Ltd', candidates: [
-      { id: 'c1', text: 'nShift Group A/S', context: 'between Maersk and nShift Group A/S' },
+      { id: 'c1', text: 'nShift Group A/S', context: 'between Mervik and nShift Group A/S' },
       { id: 'c2', text: '[Modify this section as necessary.]', context: '' },
       { id: 'c3', text: '1 March 2026', context: '' }] } });
     assert.deepEqual(r.items.map(x => x.id + ':' + x.kind), ['c1:blank', 'c2:note'], 'only asked ids, only the three kinds');

@@ -9,7 +9,7 @@
 
    · WAS IT ASKED FROM NOTHING? Only the clear phrases (owner's pick, 3 Dec 2026, "Clear phrases only"): "from
      scratch", "from nothing", "brand new", "build new", "new paper", "write it new" — never the bare word "new"
-     ("Draft a new NDA with Volvo" still offers the NDA template).
+     ("Draft a new NDA with Velta" still offers the NDA template).
    · A FIGURE'S PERIOD (per day · week · month · quarter · season · year, or the total): the period said beside an
      amount, so the price written into the template keeps the value's period (the Publish check).
    · THE FACTS THE WORDS SAY: sites, the season's window, a term in seasons, the value's period, insurance, liability,

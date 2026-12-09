@@ -40,22 +40,22 @@ const words = (() => {
 
 describe('f732 (1) the whole request decides, never one word', () => {
   test('a request to book or find time is the Calendar\'s', () => {
-    for (const q of ['book a meeting with Naivas on Tuesday at 2pm', 'Schedule a call with Acme next Thursday',
+    for (const q of ['book a meeting with Navira on Tuesday at 2pm', 'Schedule a call with Acme next Thursday',
       'find time for MK-12 before its notice date', 'block out an hour on Friday to read the Nordkust draft',
       'put the board meeting in my calendar', 'set up a 30 min catch-up with legal', 'plan my week',
       'add a reminder to chase the signature', 'make time for the renewal decision', 'schedule a call to discuss the termination clause',
-      'boka ett möte med Naivas på tisdag kl 14', 'hitta tid för MK-12', 'lägg in styrelsemötet i min kalender', 'planera min vecka'])
+      'boka ett möte med Navira på tisdag kl 14', 'hitta tid för MK-12', 'lägg in styrelsemötet i min kalender', 'planera min vecka'])
       assert.ok(words.igBookAsk(q), 'the Calendar\'s: ' + q);
   });
   test('a question about dates or wording, or a word that only looks like booking, is not', () => {
     for (const q of ['what is due next week?', 'when does MK-3\'s meeting duty start?', 'what does schedule 2 say about the call-off?',
       'schedule 3 of MK-9', 'make a call on whether to renew', 'add a clause about time for payment', 'find the meeting minutes in MK-3',
-      'book value of our supplier contracts', 'which meetings are in the Naivas contract?', 'vad händer nästa vecka?'])
+      'book value of our supplier contracts', 'which meetings are in the Navira contract?', 'vad händer nästa vecka?'])
       assert.ok(!words.igBookAsk(q), 'not the Calendar\'s: ' + q);
   });
   test('only a REQUEST for a starting point reaches the template adviser', () => {
     for (const q of ['Which template should I start from for a supplier deal?', 'recommend a template for a new NDA',
-      'suggest a starting point for the Acme lease', 'which contract should I use as a base for the Naivas renewal?',
+      'suggest a starting point for the Acme lease', 'which contract should I use as a base for the Navira renewal?',
       'vilken mall ska jag använda för ett leverantörsavtal?'])
       assert.ok(words.IG_TEMPLATE_RE.test(q), 'the adviser\'s: ' + q);
     for (const q of ['What does our NDA template say about the notice period?', 'start from where we left off on the Nordkust deal',
@@ -139,12 +139,12 @@ describe('f732 (4) a plan keeps the named time and says why anything is left out
   test('Saturday at 10 was asked for: kept; an unasked block over the board pack: left, with its reason', async () => {
     ai.reset();
     ai.script([{ type: 'tool_use', id: 'tu_p', name: 'propose_blocks', input: { say: 'Booked as you asked.', blocks: [
-      { date: '2026-10-24', start: '10:00', end: '11:00', title: 'Meeting with Naivas', asked: true },
+      { date: '2026-10-24', start: '10:00', end: '11:00', title: 'Meeting with Navira', asked: true },
       { date: '2026-10-20', start: '14:00', end: '15:00', title: 'Read the Nordkust draft' },
     ] } }]);
-    const r = await plan({ ask: 'book a meeting with Naivas on Saturday at 10', until: '2026-12-31' });
+    const r = await plan({ ask: 'book a meeting with Navira on Saturday at 10', until: '2026-12-31' });
     assert.equal(r.kind, 'plan');
-    assert.deepEqual(r.blocks.map(b => [b.date, b.start, b.title, !!b.asked]), [['2026-10-24', '10:00', 'Meeting with Naivas', true]]);
+    assert.deepEqual(r.blocks.map(b => [b.date, b.start, b.title, !!b.asked]), [['2026-10-24', '10:00', 'Meeting with Navira', true]]);
     assert.equal(r.dropped, 1);
     assert.deepEqual(r.left, [{ title: 'Read the Nordkust draft', why: 'clash' }]);
   });

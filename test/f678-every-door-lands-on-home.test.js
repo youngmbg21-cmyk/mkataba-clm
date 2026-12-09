@@ -191,11 +191,11 @@ describe('f678 (3) Open party opens Home\'s Contracts place, narrowed to the par
   const world = () => {
     const win = buildWorld({ registerView: true }).win;
     win.state = Object.assign({}, win.state || {}, { view: 'dashboard', contracts: [
-      { id: 'MK-1', name: 'Supply', counterparty: 'Naivas', status: 'Signed', folder: 'sales', lastAction: '2026-10-02', metadata: {} },
-      { id: 'MK-2', name: 'Listing', counterparty: 'Naivas', status: 'Declined', folder: 'sales', lastAction: '2026-10-03', metadata: {} },
-      { id: 'MK-3', name: 'Amendment 1', counterparty: 'Naivas', status: 'Draft', folder: 'sales', parentId: 'MK-1', relation: 'amendment', lastAction: '2026-10-04', metadata: {} },
-      { id: 'MK-4', name: 'Naivas pricing note', counterparty: 'Carrefour', status: 'Draft', folder: 'sales', lastAction: '2026-10-05', metadata: {} },
-      { id: 'MK-5', name: 'Old', counterparty: 'Naivas', status: 'Signed', folder: 'sales', archived: true, lastAction: '2026-10-06', metadata: {} },
+      { id: 'MK-1', name: 'Supply', counterparty: 'Navira', status: 'Signed', folder: 'sales', lastAction: '2026-10-02', metadata: {} },
+      { id: 'MK-2', name: 'Listing', counterparty: 'Navira', status: 'Declined', folder: 'sales', lastAction: '2026-10-03', metadata: {} },
+      { id: 'MK-3', name: 'Amendment 1', counterparty: 'Navira', status: 'Draft', folder: 'sales', parentId: 'MK-1', relation: 'amendment', lastAction: '2026-10-04', metadata: {} },
+      { id: 'MK-4', name: 'Navira pricing note', counterparty: 'Carrevale', status: 'Draft', folder: 'sales', lastAction: '2026-10-05', metadata: {} },
+      { id: 'MK-5', name: 'Old', counterparty: 'Navira', status: 'Signed', folder: 'sales', archived: true, lastAction: '2026-10-06', metadata: {} },
     ] });
     win.__went = []; win.setView = v => { win.__went.push(v); };
     win.regSetScope(null);
@@ -205,25 +205,25 @@ describe('f678 (3) Open party opens Home\'s Contracts place, narrowed to the par
   test('3b the set: exactly its ids, a closed one kept, an archived one not; the open book is every contract the List holds', () => {
     const w = world();
     assert.equal(ids(w.regFiltered()), 'MK-1,MK-2,MK-3,MK-4', 'no set: the book on the All tab, the closed one on it as on the List (the Wall reads the same rows since step 7)');
-    w.regShowOnly(['MK-1', 'MK-2', 'MK-3', 'MK-5'], 'Naivas');
+    w.regShowOnly(['MK-1', 'MK-2', 'MK-3', 'MK-5'], 'Navira');
     assert.deepEqual(J(w.__went), ['register'], 'the door opens the Contracts place (setView redirects it to Home)');
     assert.equal(ids(w.regFiltered()), 'MK-1,MK-2,MK-3', 'the party\'s closed contract is counted, so it is drawn; the archived one is not');
-    assert.equal(w.state.reg.only.label, 'Naivas');
+    assert.equal(w.state.reg.only.label, 'Navira');
     w.state.reg.query = 'amend';
     assert.equal(ids(w.regFiltered()), 'MK-3', 'the search narrows within the set');
   });
   test('3c it opens on fresh filters, keeping how the reader looks (Wall or List); an empty set is no set', () => {
     const w = world(); const R = w.regState();
     Object.assign(R, { query: 'x', stage: 'Signed', show: 'list' });
-    w.regShowOnly(['MK-1'], 'Naivas');
+    w.regShowOnly(['MK-1'], 'Navira');
     assert.equal(R.query, ''); assert.equal(R.stage, 'all'); assert.equal(R.show, 'list', 'Wall | List is a way of looking, kept');
     w.regShowOnly([], 'Nobody'); assert.equal(w.state.reg.only, null);
   });
   test('3d a refresh brings the set and the view back (Home\'s pair carries the register\'s); anything else is no set', () => {
-    const w = world(); w.regShowOnly(['MK-1', 'MK-3'], 'Naivas'); w.state.reg.show = 'list';
+    const w = world(); w.regShowOnly(['MK-1', 'MK-3'], 'Navira'); w.state.reg.show = 'list';
     const kept = J(w.regPlace());
     const v = world(); v.regPlacePut(kept);
-    assert.deepEqual(J(v.state.reg.only), { ids: ['MK-1', 'MK-3'], label: 'Naivas' });
+    assert.deepEqual(J(v.state.reg.only), { ids: ['MK-1', 'MK-3'], label: 'Navira' });
     assert.equal(v.state.reg.show, 'list');
     for (const junk of [{ ids: 'MK-1' }, { ids: [1, 2] }, { ids: [] }, null]){ v.regPlacePut({ scope: null, st: { only: junk } }); assert.equal(v.state.reg.only, null, JSON.stringify(junk)); }
     v.regPlacePut({ scope: null, st: { show: 'gallery' } }); /* RE-POINTED 20 Oct 2026 (owner: "make the contracts landing page be on list as opposed to paper") */
@@ -247,7 +247,7 @@ describe('f678 (3) Open party opens Home\'s Contracts place, narrowed to the par
     /* RE-POINTED AGAIN (pass 4, round 13 as drawn: "48 contracts  newest
        first"): the agreements, and nothing added to the line */
     assert.equal(ctx.words(w.regFiltered(), { base: w.regRestBase() }), 'igw_count_all#3', 'open: the agreements, an amendment riding with its own');
-    w.regShowOnly(['MK-1', 'MK-3', 'MK-2'], 'Naivas', { party: true });
+    w.regShowOnly(['MK-1', 'MK-3', 'MK-2'], 'Navira', { party: true });
     const R = w.state.reg;
     assert.equal(ctx.words(w.regFiltered(), { only: R.only, base: w.regRestBase() }), 'igw_count[2 of 2]', 'the agreements Parties counted');
     R.stage = 'Signed';

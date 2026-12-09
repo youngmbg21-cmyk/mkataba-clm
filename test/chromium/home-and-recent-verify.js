@@ -47,9 +47,9 @@ const check = (name, pass, detail) => {
 const shot = async (page, name) => { if (!OUT) return; try { await page.screenshot({ path: path.join(OUT, name + '.png') }); } catch (_) {} };
 const CONTRACTS = [
   H.fixtureContract('MK-CN1', 'Raw milk supply', 'Nandi Dairy', H.FOLDER_A, 12e6, 'Signed'),
-  H.fixtureContract('MK-CN2', 'Cold chain logistics', 'Siginon Group', H.FOLDER_A, 8e6, 'Under Review'),
-  H.fixtureContract('MK-CN3', 'Office lease', 'Britam Properties', H.FOLDER_B, 4e6, 'Signed'),
-  H.fixtureContract('MK-CN4', 'Packaging services', 'Nampak Kenya', H.FOLDER_B, 3e6, 'Draft'),
+  H.fixtureContract('MK-CN2', 'Cold chain logistics', 'Sigoran Group', H.FOLDER_A, 8e6, 'Under Review'),
+  H.fixtureContract('MK-CN3', 'Office lease', 'Brivam Properties', H.FOLDER_B, 4e6, 'Signed'),
+  H.fixtureContract('MK-CN4', 'Packaging services', 'Namvik Kenya', H.FOLDER_B, 3e6, 'Draft'),
 ];
 
 (async () => {
@@ -183,7 +183,7 @@ const CONTRACTS = [
     await page.evaluate(() => pdOpenOnHome('MK-CN2', 'copilot'));
     const pap = await until(() => {
       const hd = document.getElementById('hb-head'), bar = document.getElementById('top-header').getBoundingClientRect();
-      if (!hd || !pdContract() || document.getElementById('dk-page').textContent.trim() !== 'Siginon Group · MK-CN2') return null;
+      if (!hd || !pdContract() || document.getElementById('dk-page').textContent.trim() !== 'Sigoran Group · MK-CN2') return null;
       const line = document.elementFromPoint(300, Math.round(bar.bottom) + 6);
       return { headShown: hd.getBoundingClientRect().height > 0, line: line ? (line.closest('#ig-page') ? 'page' : line.tagName) : null, lineText: line ? (line.closest('[class]') || line).textContent.slice(0, 80) : '' };
     }, null, 10000);

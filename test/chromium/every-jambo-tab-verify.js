@@ -99,7 +99,7 @@ const sysOf = c => { const s = c && c.body && c.body.system; return Array.isArra
       const C = await P.evaluate(() => (typeof lhControlsNow === 'function') ? lhControlsNow() : null);
       let page = null, want = null;
       if (does === 'tab' && C){ const S = C.seats[0]; const t = S && S.tabs.find((x, i) => i > 0); if (t){ page = [{ seat: S.seat, do: 'tab', k: t.k }]; want = { seat: S.seat, tab: t.k }; } }
-      if (does === 'search' && C){ const S = C.seats.find(x => x.search); if (S){ page = [{ seat: S.seat, do: 'search', words: 'Naivas' }]; want = { seat: S.seat, q: 'Naivas' }; } }
+      if (does === 'search' && C){ const S = C.seats.find(x => x.search); if (S){ page = [{ seat: S.seat, do: 'search', words: 'Navira' }]; want = { seat: S.seat, q: 'Navira' }; } }
       ai.reset();
       if (does === 'elsewhere') ai.script({ content: [{ type: 'tool_use', id: 'tu_x', name: 'elsewhere', input: { why: 'a page' } }] }, deliver('ANS-' + key));
       else if (does === 'map') ai.script({ content: [{ type: 'tool_use', id: 'tu_g', name: 'render_graph', input: { answer: 'ANS-' + key, note: 'map' } }] });

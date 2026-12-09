@@ -29,8 +29,8 @@ describe('f1321 round 19 on the server', () => {
   let h, W;
   const MEMBER = 'everything@example.co.ke', ADMIN = 'admin@example.co.ke';
   const tries = (to, re) => h.mail.sent.filter(m => m.to === to && re.test(String(m.subject) + '\n' + String(m.text)));
-  const plant = (id, over) => H.plantContract(h, W.admin, { ...H.fixtureContract(id, 'Cold store ' + id, 'Kabras Sugar', H.FOLDER_A, 900000, 'Signed', 'Words.'),
-    hash: 'x', counterpartyEmail: 'ops@kabras.example', ...over });
+  const plant = (id, over) => H.plantContract(h, W.admin, { ...H.fixtureContract(id, 'Cold store ' + id, 'Kalimo Sugar', H.FOLDER_A, 900000, 'Signed', 'Words.'),
+    hash: 'x', counterpartyEmail: 'ops@kalimo.example', ...over });
   const db = () => { const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(path.join(h.dataDir, 'hati.db')); d.exec('PRAGMA busy_timeout = 5000'); return d; };
   const runAll = () => W.admin.json('/api/reminders/run', { method: 'POST', body: {} });
   before(async () => {
@@ -119,12 +119,12 @@ describe('f1321 round 19 on the server', () => {
   test('R19-5 Share the calendar never mails a colleague a contract they cannot open', async () => {
     h.mail.reset();
     const r = await W.admin.raw('/api/calendar/share', { method: 'POST', body: { toId: W.users.restricted.id, note: '',
-      lines: ['2027-01-10 · Renewal — Naivas listing R19 (MK-B1) · in 40 days', '2027-01-12 · Ends — Kabras supply R19 (MK-A1) · in 42 days'],
+      lines: ['2027-01-10 · Renewal — Navira listing R19 (MK-B1) · in 40 days', '2027-01-12 · Ends — Kalimo supply R19 (MK-A1) · in 42 days'],
       ids: ['MK-B1', 'MK-A1'] } });
     await wait(300);
     const got = h.mail.sent.filter(m => m.to === 'restricted@example.co.ke');
-    assert.ok(!got.some(m => /Naivas listing R19/.test(m.text)), 'a stream they cannot open is never named to them');
+    assert.ok(!got.some(m => /Navira listing R19/.test(m.text)), 'a stream they cannot open is never named to them');
     assert.equal(r.status, 200, r.text);
-    assert.ok(got.some(m => /Kabras supply R19/.test(m.text)), 'what they may open still goes');
+    assert.ok(got.some(m => /Kalimo supply R19/.test(m.text)), 'what they may open still goes');
   });
 });

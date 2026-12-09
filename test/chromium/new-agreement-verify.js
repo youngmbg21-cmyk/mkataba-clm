@@ -218,7 +218,7 @@ const READ = () => {
        into. The request below runs to three lines at the new width, which is
        what the claim needs to exercise — the claim itself is unchanged. */
     const grow0 = await page.evaluate(() => document.getElementById('dr-say').getBoundingClientRect().height);
-    await page.fill('#dr-say', 'a two-year packaging supply agreement with Kenafric Industries where we are the supplier, '
+    await page.fill('#dr-say', 'a two-year packaging supply agreement with Kenovira Industries where we are the supplier, '
       + 'payment is forty five days from invoice, ninety days notice to terminate, prices reviewed every six months '
       + 'against the published index, delivery to our Nairobi and Mombasa warehouses, and a cap on liability at the fees paid; '
       /* RE-STAGED 10 Oct 2026: the box is a page's width now, so the request

@@ -31,7 +31,7 @@ describe('f114 — the view link a week later', () => {
   let n = 0;
   async function contractAndView(){
     const id = 'MK-W' + (++n);
-    const c = { id, name: 'Warehousing Agreement ' + n, counterparty: 'Brut Africa Ltd',
+    const c = { id, name: 'Warehousing Agreement ' + n, counterparty: 'Brava Africa Ltd',
       folder: 'proc', value: 1000000, valueType: 'standard', template: 'RM',
       status: 'Under Review', format: 'text', redlineText: BODY_AT_SHARE,
       fields: {}, metadata: {}, comments: [], signatures: [], obligations: [],

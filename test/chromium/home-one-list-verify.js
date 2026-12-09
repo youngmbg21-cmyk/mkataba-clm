@@ -70,7 +70,7 @@ const CONTRACTS = [
     { expiry: day(40), metadata: { value: 12000000, currency: 'KES', category: 'supplier' } }),
   mk('MK-W2', 'Fleet Servicing', 'Coast Motors', 'proc', 6000000, 'Signed',
     { expiry: day(12), metadata: { value: 6000000, currency: 'KES', category: 'supplier' } }),
-  mk('MK-W4', 'Hotel Supply', 'Serena Group', 'sales', 9000000, 'Under Review', {}),
+  mk('MK-W4', 'Hotel Supply', 'Selena Group', 'sales', 9000000, 'Under Review', {}),
   ...FIXTURES,
 ];
 

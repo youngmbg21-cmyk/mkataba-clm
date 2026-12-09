@@ -11,7 +11,7 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const FOOT = '<div id="cv"><div class="rl-paper-foot"><div class="rl-sigline"><span class="rl-sigrule"></span><span class="rl-sigfor">For Highland Ltd</span></div>'
-  + '<div class="rl-sigline"><span class="rl-sigrule"></span><span class="rl-sigfor">For Naivas</span></div></div></div>';
+  + '<div class="rl-sigline"><span class="rl-sigrule"></span><span class="rl-sigfor">For Navira</span></div></div></div>';
 function world(){
   const dom = new JSDOM('<!doctype html><body>' + FOOT + '</body>', { runScripts: 'outside-only' });
   const W = dom.window;
@@ -25,7 +25,7 @@ const said = W => [...W.document.querySelectorAll('.rl-sigline')].map(el => el.t
 
 test('R7-7 two signers in one step are not told "signs 1st" and "signs 2nd"', () => {
   const W = world();
-  W.pagesSignNames(W.document.getElementById('cv'), { id: 'MK-1', counterparty: 'Naivas', signatures: [], signerPlan: [
+  W.pagesSignNames(W.document.getElementById('cv'), { id: 'MK-1', counterparty: 'Navira', signatures: [], signerPlan: [
     { party: 'internal', name: 'Amina Otieno', role: 'CEO', order: 1, step: 1 },
     { party: 'counterparty', name: 'Peter Kamau', role: 'Commercial Director', order: 2, step: 1 }] });
   const lines = said(W);

@@ -8,9 +8,9 @@
 
    THE STAGE is a new workspace with the sample portfolio and five things put
    into states through the product's own acts:
-     MK-149 Carrefour — three of their asks, nine days old (their round);
-     MK-143 Sendy     — ending in 64 days with 30 days' notice (a notice due);
-     MK-131 Kabras    — a promise of theirs six days late, with an address;
+     MK-149 Carrevale — three of their asks, nine days old (their round);
+     MK-143 Senda     — ending in 64 days with 30 days' notice (a notice due);
+     MK-131 Kalimo    — a promise of theirs six days late, with an address;
      MK-158 PwC       — read on arrival, three things to look at, not opened;
      three contracts  — an import batch, two still to check, one unreadable.
 
@@ -100,7 +100,7 @@ const ok = (name, good, detail) => {
         const cl = byName(re); if (!cl) continue;
         const now = negoClauseNowById(w, cl.clauseId);
         const body = (now && now.bodyHtml) || '<p>' + ((now && now.text) || '') + '</p>';
-        await negoEditClause(w, cl.clauseId, edit(body), { side: 'counterparty', author: 'Carrefour Kenya' });
+        await negoEditClause(w, cl.clauseId, edit(body), { side: 'counterparty', author: 'Carrevale Kenya' });
         const last = w.changes[w.changes.length - 1];
         if (last) last.createdAt = new Date(Date.now() - 9 * 864e5).toISOString();
       }
@@ -111,7 +111,7 @@ const ok = (name, good, detail) => {
       r.expiry = day(64);
       r.metadata = Object.assign({}, r.metadata || {}, { expiryDate: day(64), noticePeriodDays: 30 });
       k.obligations = (k.obligations || []).concat([{ id: 'ob_late1', desc: 'Deliver the Q3 stock report', due: day(-6), party: 'theirs' }]);
-      k.counterpartyEmail = k.counterpartyEmail || 'ops@kabras.example';
+      k.counterpartyEmail = k.counterpartyEmail || 'ops@kalimo.example';
       persist(k);
       p.triage = { at: new Date(Date.now() - 2 * 864e5).toISOString(), by: me.name, steps: {
         brief: { ok: true, line: 'An audit engagement for FY2026' },
@@ -271,7 +271,7 @@ const ok = (name, good, detail) => {
     /* ---- 5. late promises: the chase asks before it sends ---- */
     await pick('late');
     const latePanel = await openFirst();
-    ok('5a a late promise is ready, with the address it will go to', latePanel && /ops@kabras\.example/.test(await page.evaluate(() => (document.querySelector(window.__agSel) || {}).textContent || '')));
+    ok('5a a late promise is ready, with the address it will go to', latePanel && /ops@kalimo\.example/.test(await page.evaluate(() => (document.querySelector(window.__agSel) || {}).textContent || '')));
     const mail = await page.evaluate(() => { const m = document.querySelector(window.__agSel + ' .ag-mail'); return m ? m.textContent.replace(/\s+/g, ' ').trim() : null; });
     ok('5a2 the chase\'s panel carries THE MESSAGE it will send — its subject and its words (RED at faa8f95)',
       !!mail && /A reminder about Deliver the Q3 stock report/.test(mail) && /Could you let us know where it stands\?/.test(mail), String(mail).slice(0, 160));
@@ -326,7 +326,7 @@ const ok = (name, good, detail) => {
        Young: "fix the two problems you found". The desk asked the chain
        reading with its arguments the wrong way round, so it never once
        answered "held": a late step whose earlier payment had not happened was
-       offered for chasing on both pages that read the desk. Staged on Kabras:
+       offered for chasing on both pages that read the desk. Staged on Kalimo:
        our deposit first, their delivery after it. 8b is the GATE (the real
        chain reading answers "held" and the step is overdue); 8c and 8d are
        RED at the parent (a0f7cae); 8e is the CONTROL — once the deposit is

@@ -67,7 +67,7 @@ const deliver = (id, answer, citations) => ({ content: [{ type: 'tool_use', id, 
        ran a list into one line; "the question field in copilot does not allow
        for wrap text".) A portfolio question answered through the graph route,
        whose sentence was printed as escaped plain text. */
-    ai.script(deliver('tu_md', '**Two contracts renew soon.** The Kabras supply deal renews on 30 Sep and the Nandi milk deal on 12 Oct.\n\n- Kabras: give notice by 1 Sep\n- Nandi: no notice clause', []));
+    ai.script(deliver('tu_md', '**Two contracts renew soon.** The Kalimo supply deal renews on 30 Sep and the Nandi milk deal on 12 Oct.\n\n- Kalimo: give notice by 1 Sep\n- Nandi: no notice clause', []));
     await page.fill('#igd-input', 'Which contracts renew soon?');
     await page.press('#igd-input', 'Enter');
     await settled();

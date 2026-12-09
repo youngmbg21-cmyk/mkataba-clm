@@ -36,8 +36,8 @@ after(async () => { await h.stop(); });
 
 test('R18 totals (server): the dashboard adds the agreement at 92M, not 85M + 92M', async () => {
   const before = await W.admin.json('/api/stats');
-  const P = { ...fixtureContract('MK-V1', 'Supply Agreement', 'Naivas Supermarkets', FOLDER_A, 85 * M, 'Signed'), hash: 'seal-v1', expiry: '2099-12-31' };
-  const A = { ...fixtureContract('MK-V2', 'Amendment No. 1', 'Naivas Supermarkets', FOLDER_A, 92 * M, 'Signed'), hash: 'seal-v2', expiry: '2099-12-31',
+  const P = { ...fixtureContract('MK-V1', 'Supply Agreement', 'Navira Supermarkets', FOLDER_A, 85 * M, 'Signed'), hash: 'seal-v1', expiry: '2099-12-31' };
+  const A = { ...fixtureContract('MK-V2', 'Amendment No. 1', 'Navira Supermarkets', FOLDER_A, 92 * M, 'Signed'), hash: 'seal-v2', expiry: '2099-12-31',
     parentId: 'MK-V1', relation: 'amendment', valueSetHere: true, metadata: { value: 92 * M, currency: 'KES', effectiveDate: '2026-10-01' } };
   await plantContract(h, null, P);
   await plantContract(h, null, A);

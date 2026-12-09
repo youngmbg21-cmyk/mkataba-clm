@@ -251,8 +251,8 @@ describe('P3 — filing categories, a link\'s answer marked applied, a column\'s
   test('a link\'s answer marked applied: nothing is written for someone outside the contract\'s stream; inside, it is', async () => {
     const DOC = 'ARTICLE 1\nPayment within 30 days.';
     const payload = (id, name) => ({ v: 1, kind: 'hati-share', org: 'Highland Corporate Ltd', sharedBy: 'Amina Otieno', at: new Date().toISOString(), docHash: 'h1',
-      contract: { id, name, counterparty: 'Naivas Supermarkets', fields: {}, redlineText: DOC, format: 'text', docText: DOC, versions: [] }, purpose: 'negotiate', purposeChosen: 'negotiate' });
-    const mint = async (id, name) => (await W.admin.json('/api/shares', { method: 'POST', body: { payload: payload(id, name), durable: true, channel: 'link', purpose: 'negotiate', recipient: { name: 'Grace Wanjiru', email: 'grace@naivas.example' } } })).token;
+      contract: { id, name, counterparty: 'Navira Supermarkets', fields: {}, redlineText: DOC, format: 'text', docText: DOC, versions: [] }, purpose: 'negotiate', purposeChosen: 'negotiate' });
+    const mint = async (id, name) => (await W.admin.json('/api/shares', { method: 'POST', body: { payload: payload(id, name), durable: true, channel: 'link', purpose: 'negotiate', recipient: { name: 'Grace Wanjiru', email: 'grace@navira.example' } } })).token;
     const sales = await mint('MK-B2', 'Retail Supply — Coast');     /* sales: the Restricted Editor cannot open it */
     const proc = await mint('MK-A2', 'Raw Milk Collection');         /* procurement: they can */
     const ans = tok => { sql(h.dataDir, 'INSERT INTO share_responses (token, response, at, applied) VALUES (?,?,?,0)', key(tok), '{"note":"ok"}', new Date().toISOString());
@@ -331,7 +331,7 @@ describe('P4 — the AI key\'s tail, and the request-tracking and advice-tracker
   });
 
   test('a request-tracking link is kept only as its SHA-256; the link still opens; the stored key opens nothing', async () => {
-    const made = await P.editor.json('/api/intake', { method: 'POST', body: { title: 'NDA with Kabras', need: 'An NDA before the pilot', counterparty: 'Kabras Sugar', folder: 'proc' } });
+    const made = await P.editor.json('/api/intake', { method: 'POST', body: { title: 'NDA with Kalimo', need: 'An NDA before the pilot', counterparty: 'Kalimo Sugar', folder: 'proc' } });
     const id = (made.request || made).id;
     const rows = sql(h.dataDir, 'SELECT track_token FROM intake_requests WHERE id=?', id);
     const stored = rows[0].track_token;
@@ -419,7 +419,7 @@ describe('P4 — a link\'s sealed copy follows a new server key (HATI_SECRET_KEY
     const kill = async h => { h.proc.kill('SIGKILL'); await new Promise(r => h.proc.on('exit', r)); await h.ai.stop(); };
     const h1 = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: OLD });
     const W1 = await H.seedWorkspace(h1, { approvalRules: [] });
-    const made = await W1.admin.json('/api/intake', { method: 'POST', body: { title: 'NDA', need: 'An NDA', counterparty: 'Kabras', folder: 'proc' } });
+    const made = await W1.admin.json('/api/intake', { method: 'POST', body: { title: 'NDA', need: 'An NDA', counterparty: 'Kalimo', folder: 'proc' } });
     const reqId = (made.request || made).id;
     const track = ((await W1.admin.json('/api/intake')).requests || []).find(x => x.id === reqId).trackToken;
     const adv = (await h1.client('cust').json('/api/advice/requests', { method: 'POST', body: { service: 'review', name: 'Grace', email: 'g@x.example', description: 'Please read it.' } })).request;

@@ -8,7 +8,7 @@
    each contract, written down beside the wording it rests on.
 
    Ten carry numbered wording; one (DV-11) has none, so "no wording" is
-   measured too. Parties repeat (Siginon twice) and kinds repeat (three
+   measured too. Parties repeat (Sigoran twice) and kinds repeat (three
    leases, three services), so a later stage's "Unusual for you" and the
    party's two minutes have something to count.
 
@@ -96,19 +96,19 @@ const NF = { found: false };
 
 /* [id, name, party, kind, stream, value (KES M), clauses, truth] */
 const BOOK = [
-  ['DV-01', 'Packaging Supply', 'Siginon Group', 'Supply agreement', 'proc', 78,
+  ['DV-01', 'Packaging Supply', 'Sigoran Group', 'Supply agreement', 'proc', 78,
     [['Termination', W.notice90], ['Liability', W.cap12], ['Governing law', W.lawKenya], ['Renewal', W.ren90], ['Payment', W.pay(NUM[30])]],
     { notice: T(R.d90, true, 'in'), cap: T(R.cap12, true, 'in'), law: T(R.kenya, true, 'in'), renewal: T(R.d90, true, 'in'), data: NF, payment: T(R.d30, true, null) }],
-  ['DV-02', 'Bottle Supply', 'Siginon Group', 'Supply agreement', 'proc', 96,
+  ['DV-02', 'Bottle Supply', 'Sigoran Group', 'Supply agreement', 'proc', 96,
     [['Termination', W.notice90], ['Liability', W.cap12], ['Governing law', W.lawKenya], ['Renewal', W.ren90], ['Payment', W.pay(NUM[45])]],
     { notice: T(R.d90, true, 'in'), cap: T(R.cap12, true, 'in'), law: T(R.kenya, true, 'in'), renewal: T(R.d90, true, 'in'), data: NF, payment: T(R.d45, true, null) }],
-  ['DV-03', 'Connectivity Services', 'Safaricom', 'Services agreement', 'sales', 210,
+  ['DV-03', 'Connectivity Services', 'Savanacom', 'Services agreement', 'sales', 210,
     [['Termination', W.notice30them], ['Liability', W.cap2x], ['Governing law', W.lawKenya], ['Renewal', W.ren30], ['Personal data', W.dataSched], ['Payment', W.pay(NUM[60])]],
     { notice: T(R.d30, true, 'out'), cap: T(R.cap2x, true, 'out'), law: T(R.kenya, true, 'in'), renewal: T(R.d30, true, 'out'), data: T(R.dataSched, true, 'in'), payment: T(R.d60, true, null) }],
-  ['DV-04', 'Managed IT Services', 'Equity Bank', 'Services agreement', 'sales', 145,
+  ['DV-04', 'Managed IT Services', 'Imara Bank', 'Services agreement', 'sales', 145,
     [['Termination', W.notice180], ['Liability', W.capNone], ['Governing law', W.lawKenya], ['Term', W.renNo], ['Customer records', W.dataBare], ['Payment', W.pay(NUM[30])]],
     { notice: T(R.d180, true, 'out'), cap: T(R.capNone, false, 'out', NOTHING_LIMITS), law: T(R.kenya, true, 'in'), renewal: T(R.noRenew, false, 'in'), data: T(R.dataBare, true, 'out'), payment: T(R.d30, true, null) }],
-  ['DV-05', 'Warehouse Lease', 'Bidco Africa', 'Lease', 'corp', 12,
+  ['DV-05', 'Warehouse Lease', 'Bredo Africa', 'Lease', 'corp', 12,
     [['Term', W.noticeNone], ['Liability', W.capNoneLease], ['Governing law', W.lawKenya], ['Expiry', W.renNo], ['Rent', W.rent(NUM[7])]],
     { notice: T(R.noExit, false, 'out'), cap: T(R.capNone, false, 'out', NOTHING_LIMITS), law: T(R.kenya, true, 'in'), renewal: T(R.noRenew, false, 'in'), data: NF, payment: T(R.d7, true, null) }],
   ['DV-06', 'Depot Lease', 'Tatu City', 'Lease', 'corp', 48,
@@ -117,13 +117,13 @@ const BOOK = [
   ['DV-07', 'Office Lease', 'Sameer Business Park', 'Lease', 'corp', 9,
     [['Termination', W.notice90], ['Liability', W.capDeposit], ['Governing law', W.lawKenya], ['Renewal', W.ren60], ['Rent', W.rent(NUM[14])]],
     { notice: T(R.d90, true, 'in'), cap: T(R.deposit, true, 'in'), law: T(R.kenya, true, 'in'), renewal: T(R.d60, true, 'in'), data: NF, payment: T(R.d14, true, null) }],
-  ['DV-08', 'Confectionery Supply', 'Kenafric', 'Supply agreement', 'proc', 34,
+  ['DV-08', 'Confectionery Supply', 'Kenovira', 'Supply agreement', 'proc', 34,
     [['Termination', W.notice60], ['Liability', W.cap12], ['Governing law', W.lawKenya], ['Renewal', W.ren30], ['Payment', W.pay(NUM[30])]],
     { notice: T(R.d60, true, 'in'), cap: T(R.cap12, true, 'in'), law: T(R.kenya, true, 'in'), renewal: T(R.d30, true, 'out'), data: NF, payment: T(R.d30, true, null) }],
-  ['DV-09', 'Mutual NDA', 'Twiga Foods', 'NDA', 'sales', 0,
+  ['DV-09', 'Mutual NDA', 'Ngiri Foods', 'NDA', 'sales', 0,
     [['Confidentiality', 'Each Party shall keep the other Party\'s Confidential Information confidential and use it only to evaluate the proposed transaction.'], ['Governing law', W.lawEngland]],
     { notice: NF, cap: NF, law: T(R.england, false, 'out'), renewal: NF, data: NF, payment: NF }],
-  ['DV-10', 'Marketplace Services', 'Jumia Kenya', 'Services agreement', 'sales', 62,
+  ['DV-10', 'Marketplace Services', 'Zuria Kenya', 'Services agreement', 'sales', 62,
     [['Termination', W.notice60], ['Liability', W.cap12], ['Governing law', W.lawKenya], ['Renewal', W.ren60], ['Personal data', W.dataAnnex], ['Payment', W.pay(NUM[30])]],
     { notice: T(R.d60, true, 'in'), cap: T(R.cap12, true, 'in'), law: T(R.kenya, true, 'in'), renewal: T(R.d60, true, 'in'), data: T(R.dataAnnex, true, 'in'), payment: T(R.d30, true, null) }],
 ];

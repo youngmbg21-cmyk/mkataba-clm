@@ -24,7 +24,7 @@ const BODY = ['SUPPLY AGREEMENT', '1. SUPPLY', '1. The Supplier shall deliver th
 
 test('the history Word file names no ruler and carries no held change ', async () => {
   const { win } = buildPortal();
-  const c = { id: 'MK-R3H', name: 'Supply Agreement', counterparty: 'Kabras Sugar', status: 'Under Review', folder: 'proc',
+  const c = { id: 'MK-R3H', name: 'Supply Agreement', counterparty: 'Kalimo Sugar', status: 'Under Review', folder: 'proc',
     redlineText: BODY, format: 'text', fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [] };
   win.state = Object.assign({}, win.state, { contracts: [c], activeId: c.id });
   win.getContract = id => (id === c.id ? c : null);

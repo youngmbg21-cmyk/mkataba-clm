@@ -57,7 +57,7 @@ const check = (name, pass, detail) => {
 const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
 const CONTRACTS = [
   H.fixtureContract('MK-S1', 'Raw Material Supply Agreement', 'Nandi Dairy', H.FOLDER_A, 800000, 'Under Review'),
-  H.fixtureContract('MK-S2', 'Office lease', 'Britam Properties', H.FOLDER_B, 4e6, 'Signed'),
+  H.fixtureContract('MK-S2', 'Office lease', 'Brivam Properties', H.FOLDER_B, 4e6, 'Signed'),
 ];
 const LETTER = 'Dear Ann,\nFurther to our call, Nandi Dairy asks that the delivery window move from 14 to 21 days.\nThey also want the liability cap raised to the contract value.\nPlease confirm by Friday.\nRegards, Joe';
 

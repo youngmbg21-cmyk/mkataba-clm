@@ -18,12 +18,12 @@ before(async () => {
   assert.equal((await W.admin.raw('/api/private-streams/' + FOLDER_B, { method: 'PUT', body: { on: true, ids: [uid] } })).status, 200);
   await W.admin.json('/api/users/' + uid, { method: 'PATCH', body: { newPaper: true } });
   const c = await W.unrestricted.json('/api/contracts/MK-B2'); const v = c._v; delete c._v;
-  c.redlineText = 'RETAIL SUPPLY\n\n1. Naivas Supermarkets lists the goods.\n\n2. Payment is due in thirty days.'; c.format = 'text';
+  c.redlineText = 'RETAIL SUPPLY\n\n1. Navira Supermarkets lists the goods.\n\n2. Payment is due in thirty days.'; c.format = 'text';
   assert.equal((await W.unrestricted.raw('/api/contracts/MK-B2', { method: 'PUT', body: { contract: c, baseVersion: v } })).status, 200);
   const s = await W.unrestricted.raw('/api/contracts/MK-B2/save-as-template', { method: 'POST', body: { name: 'Coast listing paper' } });
   assert.equal(s.status, 200, s.text); tid = s.json.templateId;
   /* the older list: a template record filed in the private stream */
-  const t = await W.unrestricted.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [{ id: 'tpl_priv', name: 'Coast listing (list)', folder: FOLDER_B, text: 'Naivas wording', body: 'Naivas wording', fields: [] }] } });
+  const t = await W.unrestricted.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [{ id: 'tpl_priv', name: 'Coast listing (list)', folder: FOLDER_B, text: 'Navira wording', body: 'Navira wording', fields: [] }] } });
   assert.equal(t.status, 200, t.text);
 });
 after(async () => { await h.stop(); });

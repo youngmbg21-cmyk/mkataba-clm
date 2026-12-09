@@ -107,7 +107,7 @@ const mk = (inner, opts) => zip([
    not one number. Word draws them from the definition. */
 const BODY =
   P('Title', null, 0, R('SUPPLY AGREEMENT')) +
-  P(null, null, 0, R('This Agreement is made between Highland and Naivas.')) +
+  P(null, null, 0, R('This Agreement is made between Highland and Navira.')) +
   P('Heading1', 1, 0, R('Definitions')) +
   P(null, null, 0, R('In this Agreement the following words have the meanings given.')) +
   P('Heading1', 1, 0, R('Term and Termination')) +
@@ -585,7 +585,7 @@ describe('f257 (11) — a record filed before this job does not move', () => {
     status: 'Signed', source: 'upload', format: 'text',
     upload: { fileName: 'supply.docx', size: 40960, uploadedBy: 'Amina Otieno',
       uploadedAt: '2025-11-02T09:00:00.000Z', textChars: 678,
-      extractedText: 'SUPPLY AGREEMENT\nThis Agreement is made between Highland Ltd and Naivas Ltd.\n'
+      extractedText: 'SUPPLY AGREEMENT\nThis Agreement is made between Highland Ltd and Navira Ltd.\n'
         + 'DEFINITIONS\nIn this Agreement the words below have the meanings given.\n'
         + 'PAYMENT\nThe Buyer shall pay each invoice within thirty (30) days.' },
     fields: {}, metadata: {}, obligations: [], audit: [], rounds: [], versions: [],

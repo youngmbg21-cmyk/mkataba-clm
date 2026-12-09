@@ -139,7 +139,7 @@ const lastUser = body => { const m = (body.messages || []).filter(x => x.role ==
 
     /* ---- 6 · an ordinary question is not a lesson ---- */
     const before6 = await A.page.evaluate(() => document.querySelectorAll('.lsn').length);
-    await ask(A, 'Why is the Naivas value high?');
+    await ask(A, 'Why is the Navira value high?');
     const ord = await A.until(n => { const t = [...document.querySelectorAll('#ig-dock .jb-turn')].pop(); return t && /An ordinary answer/.test(t.textContent) ? { lessons: document.querySelectorAll('.lsn').length, n } : null; }, before6, 12000);
     check('6 an ordinary question gets an ordinary answer, no lesson', !!ord && ord.lessons === ord.n, JSON.stringify(ord));
 

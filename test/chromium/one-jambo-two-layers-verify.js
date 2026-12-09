@@ -60,12 +60,12 @@ const deliver = (answer, ids) => [{ type: 'tool_use', id: 'tu_w', name: 'deliver
     console.log('\nA · the window on Home draws on the Board, free, and says the Board\'s line');
     check('A · the window is open on Home', !!(await toHomeWindow('board')));
     ai.reset();
-    await winAsk('show me naivas supermarkets on the board');
+    await winAsk('show me navira supermarkets on the board');
     const A = await until(() => { const s = hbS(), k = (s.path || []).slice(-1)[0]; const m = (ai.history || []).filter(x => x.role === 'assistant').slice(-1)[0];
       return k && m ? { key: k, face: s.face, said: String(m.text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() } : null; });
     check('A1 the party\'s card is drawn on the Board', !!A && A.face === 'board' && /^(q:|c:)/.test(A.key), JSON.stringify(A));
     /* RE-POINTED (owner, 8 Nov 2026: "remove all information related to jambo calls"): no cost is said — the Board's own line is known by "Read from your own numbers" */
-    check('A2 and the window says the Board\'s own line (the set, read from your own numbers, no cost), not a folder\'s', !!A && /Naivas/i.test(A.said) && /Read from your own numbers/.test(A.said) && !/\bfree\b|\bcalls?\b|costs? nothing/i.test(A.said) && !/folder/i.test(A.said), A && A.said);
+    check('A2 and the window says the Board\'s own line (the set, read from your own numbers, no cost), not a folder\'s', !!A && /Navira/i.test(A.said) && /Read from your own numbers/.test(A.said) && !/\bfree\b|\bcalls?\b|costs? nothing/i.test(A.said) && !/folder/i.test(A.said), A && A.said);
     check('A3 nothing was spent', ai.calls.length === 0, `${ai.calls.length}×`);
 
     console.log('\nB · "what am i seeing on screen" on Explorer');
@@ -83,7 +83,7 @@ const deliver = (answer, ids) => [{ type: 'tool_use', id: 'tu_w', name: 'deliver
 
     console.log('\nC · a Board question is the chat\'s, told the Board as it stands');
     await toHomeWindow('board');
-    ai.reset(); ai.script(deliver('Naivas Supermarkets is worth the most: SEK 163M over two contracts.', ['MK-B1', 'MK-B2']));
+    ai.reset(); ai.script(deliver('Navira Supermarkets is worth the most: SEK 163M over two contracts.', ['MK-B1', 'MK-B2']));
     await winAsk('which customer is worth the most');
     check('C1 the chat was asked once', await waitCalls(1) && ai.calls.length === 1, `${ai.calls.length}×`);
     await settled();
@@ -94,13 +94,13 @@ const deliver = (answer, ids) => [{ type: 'tool_use', id: 'tu_w', name: 'deliver
 
     console.log('\nD · act first, then explain');
     await toHomeWindow('board');
-    ai.reset(); ai.script(deliver('They stall at Naivas Supermarkets: two deals wait on us.'));
+    ai.reset(); ai.script(deliver('They stall at Navira Supermarkets: two deals wait on us.'));
     await winAsk('which stalled deals are waiting on us, by counterparty');
     check('D1 the chat was asked once, after the Board drew', await waitCalls(1) && ai.calls.length === 1, `${ai.calls.length}×`);
     await settled();
     const D = await lastTurns(2);
     /* RE-POINTED (owner, 8 Nov 2026: "remove all information related to jambo calls"): no cost is said — the Board's own line is known by "Read from your own numbers" */
-    check('D2 the Board\'s own line stands first (read from your own numbers, no cost), Jambo\'s words under it', D.length === 2 && /Read from your own numbers/.test(D[0]) && !/\bfree\b|\bcalls?\b|costs? nothing/i.test(D[0]) && /stall at Naivas/.test(D[1]), JSON.stringify(D));
+    check('D2 the Board\'s own line stands first (read from your own numbers, no cost), Jambo\'s words under it', D.length === 2 && /Read from your own numbers/.test(D[0]) && !/\bfree\b|\bcalls?\b|costs? nothing/i.test(D[0]) && /stall at Navira/.test(D[1]), JSON.stringify(D));
     const dKey = await page.evaluate(() => (hbS().path || []).slice(-1)[0] || '');
     check('D3 and the card is on the Board', /^q:/.test(dKey), dKey);
     for (const [w, hh] of SCREENS){ await page.setViewportSize({ width: w, height: hh }); await page.waitForTimeout(350); await page.screenshot({ path: path.join(OUT, `D-board-explain-${w}x${hh}.png`) }); }
@@ -136,7 +136,7 @@ const deliver = (answer, ids) => [{ type: 'tool_use', id: 'tu_w', name: 'deliver
     console.log('\nG · the same formatting beside the Board');
     await toHomeWindow('board');
     await page.evaluate(() => { if (ai.open) closeAI(); });
-    ai.reset(); ai.script(deliver('| Counterparty | Terms |\n|---|---|\n| Nordvane | Net 60 |\n| Wilmar | Not specified |\n\n**One** is {!over standard}.'));
+    ai.reset(); ai.script(deliver('| Counterparty | Terms |\n|---|---|\n| Nordvane | Net 60 |\n| Wilvar | Not specified |\n\n**One** is {!over standard}.'));
     /* act first, then explain, beside the Board: the Board draws the quarter's card, then Jambo's table under it */
     await page.fill('#igd-input', 'what ends this quarter?');
     await page.press('#igd-input', 'Enter');

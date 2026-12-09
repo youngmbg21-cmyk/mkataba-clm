@@ -10,7 +10,7 @@ const iso = off => new Date(Date.now() + off * DAY).toISOString();
 const day = off => iso(off).slice(0, 10);
 const html = (title, parties, clauses) => `<h1>${title}</h1><p>${parties}</p>` + clauses.map(([h, p]) => `<h2>${h}</h2><p>${p}</p>`).join('');
 
-const SUGAR = html('Refined Sugar Supply Agreement', 'Between Highland Corporate Ltd and Kabras Sugar', [
+const SUGAR = html('Refined Sugar Supply Agreement', 'Between Highland Corporate Ltd and Kalimo Sugar', [
   ['2. Price & Contract Value', 'The estimated annual contract value is KES 48,000,000, based on the agreed per-tonne price reviewed quarterly against published indices.'],
   ['4. Delivery', 'Deliveries are made weekly to the Buyer\'s Nairobi plant; pallets shall be returned to the Supplier within fourteen (14) days of each delivery.'],
   ['5. Term', 'This agreement runs until 30 June 2027 and renews for one year unless either party gives ninety (90) days\' notice before expiry.'],
@@ -20,13 +20,13 @@ const MILK = html('Raw Milk Collection', 'Between Highland Corporate Ltd and Nan
   ['1. Supply & Specification', 'The Supplier shall supply an estimated 5000 metric tonnes per annum meeting the agreed specification and the applicable KEBS standard, delivered DDP to the Buyer\'s plant.'],
   ['2. Price & Contract Value', 'The estimated annual contract value is KES 36,000,000, based on agreed per-tonne pricing reviewed quarterly against published commodity indices. Prices are exclusive of VAT and invoices fall due within 30 days of receipt.'],
   ['3. Quality & Rejection', 'Consignments failing specification may be rejected within 3 days of delivery, with replacement at the Supplier\'s cost.']]);
-const COAST = html('Retail Supply — Coast', 'Between Highland Corporate Ltd and Naivas Supermarkets', [
+const COAST = html('Retail Supply — Coast', 'Between Highland Corporate Ltd and Navira Supermarkets', [
   ['2. Value', 'The contract value is KES 78,000,000 a year.'],
   ['5. Payment', 'Customer shall pay each correct invoice within 90 days of receipt.']]);
 
 function r5Contracts(){
-  const a1 = fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kabras Sugar', 'proc', 48000000, 'Signed', SUGAR);
-  Object.assign(a1, { format: 'rich', signedAt: iso(-50), expiry: day(243), counterpartyEmail: 'procurement@kabras.co.ke',
+  const a1 = fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kalimo Sugar', 'proc', 48000000, 'Signed', SUGAR);
+  Object.assign(a1, { format: 'rich', signedAt: iso(-50), expiry: day(243), counterpartyEmail: 'procurement@kalimo.co.ke',
     signatures: [{ party: 'first', name: 'Amina Otieno', at: iso(-50) }, { party: 'counterparty', name: 'James Wekesa', at: iso(-50) }],
     obligations: [
       { id: 'ob1', desc: 'Return the pallets', due: day(-3), recurring: 'none', assignee: '', status: 'open', party: 'ours', clause: '4', quote: 'pallets shall be returned to the Supplier within fourteen (14) days of each delivery' },
@@ -50,7 +50,7 @@ function r5Contracts(){
     { at: at(-52, 9, 0), user: 'Amina Otieno', action: 'Created', detail: 'Uploaded Kabras_Sugar_Supply.docx' },
     { at: at(-51, 10, 20), user: 'Amina Otieno', action: 'Shared', detail: 'Round 1 sent to James Wekesa by email with a link · 2 changes' },
     { at: at(-49, 9, 12), user: 'Wanjiru Kamau', action: 'Approved', detail: 'Step "Over KES 20M" approved by Wanjiru Kamau (Admin) — Within standard on every point checked; payment at 30 days as we asked.' },
-    { at: at(-50, 16, 5), user: 'HaTi', action: 'Signed', detail: 'Executed & sealed by HaTi the moment the last signature landed — both copies sent to Amina Otieno and Kabras Sugar' },
+    { at: at(-50, 16, 5), user: 'HaTi', action: 'Signed', detail: 'Executed & sealed by HaTi the moment the last signature landed — both copies sent to Amina Otieno and Kalimo Sugar' },
     { at: at(-18, 11, 42), user: 'Otieno Mwangi', action: 'Obligation', detail: 'Completed: Deliver the first batch · delivery note attached' },
     { at: at(-1, 6, 10), user: 'Jambo', action: 'Nudge', detail: 'Return the pallets is overdue · to nobody, no owner yet' }];
   const a2 = fixtureContract('MK-A2', 'Raw Milk Collection', 'Nandi Dairy', 'proc', 36000000, 'Under Review', MILK);
@@ -62,14 +62,14 @@ function r5Contracts(){
   a2.fields = Object.assign({}, a2.fields, { effDate: day(-2), material: 'raw milk' });
   /* Nandi's signature is added in the page (R5_IN_PAGE), after its negotiation stands: the server freezes the wording at the first signature */
   Object.assign(a2, { format: 'rich', expiry: day(243), counterpartyEmail: 'joseph@nandidairy.example' });
-  const b2 = fixtureContract('MK-B2', 'Retail Supply — Coast', 'Naivas Supermarkets', 'proc', 78000000, 'Under Review', COAST);
+  const b2 = fixtureContract('MK-B2', 'Retail Supply — Coast', 'Navira Supermarkets', 'proc', 78000000, 'Under Review', COAST);
   /* as drawn: our standards checked, one differs — payment at 90 against our 60 */
   b2.playbook = { at: iso(-4), standards: 15, checked: 15, verdicts: Array.from({ length: 14 }, (_, i) => ({ id: 'a' + i, category: 'Standard ' + (i + 1), status: 'aligned' }))
     .concat([{ id: 'p1', category: 'Payment', status: 'deviation', position: '90 days · 30 past your standard of 60', quote: 'within 90 days of receipt' }]) };
   /* as drawn: Wanjiru raised it and asked a day ago */
   Object.assign(b2, { format: 'rich', expiry: day(880), lastAction: iso(-1), owner: { id: 'u-wanjiru', name: 'Wanjiru Kamau' } });
-  const b1 = fixtureContract('MK-B1', 'Modern Trade Listing', 'Naivas Supermarkets', 'proc', 85000000, 'Signed');
-  Object.assign(b1, { signedAt: iso(-50), expiry: day(425), signatures: [{ party: 'first', name: 'Amina Otieno', at: iso(-50) }, { party: 'counterparty', name: 'Naivas', at: iso(-50) }] });
+  const b1 = fixtureContract('MK-B1', 'Modern Trade Listing', 'Navira Supermarkets', 'proc', 85000000, 'Signed');
+  Object.assign(b1, { signedAt: iso(-50), expiry: day(425), signatures: [{ party: 'first', name: 'Amina Otieno', at: iso(-50) }, { party: 'counterparty', name: 'Navira', at: iso(-50) }] });
   const cl = fixtureContract('MK-CL', 'Transport Services', 'Rift Haulage', 'proc', 700000, 'Signed');
   Object.assign(cl, { signedAt: iso(-120), expiry: day(243), signatures: [{ party: 'first', name: 'Amina Otieno', at: iso(-120) }, { party: 'counterparty', name: 'Rift', at: iso(-120) }],
     obligations: [{ id: 'oc1', desc: 'Insurance certificate current', due: day(61), recurring: 'yearly', assignee: '', status: 'open', party: 'theirs', clause: '9', quote: 'the Carrier shall keep goods-in-transit insurance current and provide the certificate annually' }] });
@@ -84,7 +84,7 @@ async function seedRound5(h){
   const db = new DatabaseSync(path.join(h.dataDir, 'hati.db')); db.exec('PRAGMA busy_timeout = 5000');
   const put = (id, overview) => db.prepare('INSERT OR REPLACE INTO briefs (contract_id, json, created_at) VALUES (?,?,?)').run(id, JSON.stringify({ v: 1, at: iso(-1), data: { overview, watchouts: [], unusual: [] } }), iso(-1));
   put('MK-A2', 'Nandi Dairy supplies raw milk to Highland\'s plant for a year at an estimated KES 36M, priced per tonne and reviewed quarterly.');
-  put('MK-A1', 'Kabras Sugar supplies refined sugar weekly to Highland\'s Nairobi plant until 30 June 2027, renewing yearly unless notice is given.');
+  put('MK-A1', 'Kalimo Sugar supplies refined sugar weekly to Highland\'s Nairobi plant until 30 June 2027, renewing yearly unless notice is given.');
   db.close();
   return out;
 }

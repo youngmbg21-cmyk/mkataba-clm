@@ -43,10 +43,10 @@ test('FE-2 the phone draws a locked form\'s box as its answer, never a live inpu
   vm.runInContext(fnBody(tf, 'templateFormAnswered'), ctx);
   vm.runInContext(fnBody(MC, 'mDetBoxHtml'), ctx);
   const form = { fields: [{ fieldKey: 'client_name', label: 'Client name', fieldType: 'short_text', required: true }], values: {} };
-  const locked = { templateForm: form, changes: [{ id: 'x' }], fills: { p1: { 'f:client_name~0': 'Brut Africa Ltd' } } };
+  const locked = { templateForm: form, changes: [{ id: 'x' }], fills: { p1: { 'f:client_name~0': 'Brava Africa Ltd' } } };
   const out = ctx.mDetBoxHtml(locked, { kind: 'tplf', key: 'client_name', open: false }, new Map());
   assert.ok(!/data-tplf/.test(out), 'a box the form refuses is not drawn as a live input: ' + out);
-  assert.match(out, /Brut Africa Ltd/, 'the answer Fill in kept on the paper is the one shown');
+  assert.match(out, /Brava Africa Ltd/, 'the answer Fill in kept on the paper is the one shown');
   const open = { templateForm: form, changes: [] };
   assert.match(ctx.mDetBoxHtml(open, { kind: 'tplf', key: 'client_name', open: true }, new Map()), /data-tplf="0"/, 'an open form still takes the answer');
   /* the old "complete the details" page draws the same box: the same rule */
@@ -57,7 +57,7 @@ test('FE-2 the phone draws a locked form\'s box as its answer, never a live inpu
   vm.runInContext(fnBody(CT, 'cdBoxHtml'), ctx2);
   const out2 = ctx2.cdBoxHtml(locked, { kind: 'tplf', key: 'client_name', open: false }, new Map());
   assert.ok(!/data-tplf/.test(out2), 'the details page draws no live box on a locked form: ' + out2);
-  assert.match(out2, /Brut Africa Ltd/, 'and shows the paper\'s answer');
+  assert.match(out2, /Brava Africa Ltd/, 'and shows the paper\'s answer');
   /* an ES module publishes only through its closing Object.assign: the phone's bare read must find it */
   const TL = R('js/views/templatelib.js');
   assert.match(TL.slice(TL.lastIndexOf('Object.assign(window')), /\btplFormLocked\b/, 'tplFormLocked is published for the phone to read');

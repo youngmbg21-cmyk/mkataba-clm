@@ -33,10 +33,10 @@ const AI = read('js/ai.js');
 /* Six contracts: two imported on the Import page (an upload with an import
    record), one single upload, one from a template, two drafted here. */
 const FIX = () => [
-  { id: 'MK-1', name: 'Lease A', status: 'Signed', counterparty: 'Naivas', folder: 'proc', value: 100, source: 'upload', migration: { importedAt: '2026-10-01', batch: 'b1' } },
-  { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Naivas', folder: 'proc', value: 200, source: 'upload', migration: { importedAt: '2026-10-01', batch: 'b1' } },
-  { id: 'MK-3', name: 'Supply C', status: 'Under Review', counterparty: 'Britam', folder: 'sales', value: 300, source: 'upload' },
-  { id: 'MK-4', name: 'Supply D', status: 'Draft', counterparty: 'Britam', folder: 'sales', value: 400, templateId: 't1' },
+  { id: 'MK-1', name: 'Lease A', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 100, source: 'upload', migration: { importedAt: '2026-10-01', batch: 'b1' } },
+  { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 200, source: 'upload', migration: { importedAt: '2026-10-01', batch: 'b1' } },
+  { id: 'MK-3', name: 'Supply C', status: 'Under Review', counterparty: 'Brivam', folder: 'sales', value: 300, source: 'upload' },
+  { id: 'MK-4', name: 'Supply D', status: 'Draft', counterparty: 'Brivam', folder: 'sales', value: 400, templateId: 't1' },
   { id: 'MK-5', name: 'NDA E', status: 'Draft', counterparty: 'Zamara', folder: 'proc', value: 0 },
   { id: 'MK-6', name: 'NDA F', status: 'Draft', counterparty: 'Kwezi', folder: 'sales', value: 50 },
 ];
@@ -95,7 +95,7 @@ test('f919 (2) "imported" is a filter on both hosts, through the one predicate',
 test('f919 (2b) the owner\'s ask on the map: only the imported stay, HaTi counts them, the doors come back', () => {
   const win = world();
   win.intelGraphApply('show me which contracts were imported', { where: { imported: true }, action: 'filter', note: 'Imported',
-    answer: 'These 29 contracts were imported, mostly procurement leases with Naivas.' });
+    answer: 'These 29 contracts were imported, mostly procurement leases with Navira.' });
   assert.equal(win.eval('intel.lenses.length'), 1, 'a lens narrows the map');
   assert.deepEqual(JSON.parse(win.eval('JSON.stringify([...intelActive().ids])')), ['MK-1', 'MK-2']);
   const m = last(win);
@@ -134,12 +134,12 @@ test('f919 (4) nothing narrowed: no count HaTi did not draw, and HaTi\'s line le
   assert.match(m.text, /^Grouped 6 contracts into 4 groups by origin/, 'HaTi\'s line is what is read');
   /* a count HaTi drew (a group's size) stands, after HaTi's line */
   win.intelGraphApply('group by origin', { groupBy: 'source', note: 'By origin',
-    answer: 'The 2 contracts in Imported are both Naivas leases, MK-1 and MK-2.' });
+    answer: 'The 2 contracts in Imported are both Navira leases, MK-1 and MK-2.' });
   m = last(win);
-  assert.match(m.text, /^Grouped 6 contracts into 4 groups by origin<p class="ai-p">The 2 contracts in Imported are both Naivas leases, MK-1 and MK-2\.<\/p>$/);
+  assert.match(m.text, /^Grouped 6 contracts into 4 groups by origin<p class="ai-p">The 2 contracts in Imported are both Navira leases, MK-1 and MK-2\.<\/p>$/);
   assert.equal(m.how, '', 'nothing hidden behind "How this was drawn"');
   /* where HaTi drew no line of its own, the sentence is printed once, never twice */
-  win.intelGraphApply('show it as floors', { view: 'floors', note: 'Floors', answer: 'Floors stack the contracts by stage, Naivas on top of the drafts.' });
+  win.intelGraphApply('show it as floors', { view: 'floors', note: 'Floors', answer: 'Floors stack the contracts by stage, Navira on top of the drafts.' });
   m = last(win);
   assert.equal((m.text.match(/Floors stack the contracts/g) || []).length, 1, 'once: ' + m.text);
   /* and where nothing changed, "nothing changed" stays first */
@@ -149,9 +149,9 @@ test('f919 (4) nothing narrowed: no count HaTi did not draw, and HaTi\'s line le
   assert.equal((m.text.match(/Try grouping by customer/g) || []).length, 1);
   /* over a set the sentence still leads (8 Oct 2026, kept) */
   win.eval('intel.lenses=[]');
-  win.intelGraphApply('imported leases', { where: { imported: true }, action: 'filter', note: 'Imported', answer: 'Both are Naivas leases, MK-1 the smaller.' });
+  win.intelGraphApply('imported leases', { where: { imported: true }, action: 'filter', note: 'Imported', answer: 'Both are Navira leases, MK-1 the smaller.' });
   m = last(win);
-  assert.match(m.text, /^<p class="ai-p">Both are Naivas leases, MK-1 the smaller\.<\/p>$/);
+  assert.match(m.text, /^<p class="ai-p">Both are Navira leases, MK-1 the smaller\.<\/p>$/);
   assert.equal(m.how, 'Showing 2 of 6 · Imported');
 });
 

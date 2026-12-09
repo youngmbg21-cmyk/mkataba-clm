@@ -447,8 +447,8 @@ describe('f861 (11) the box shows the page\'s query', () => {
     assert.equal(x.sb.lhBoxSet('contracts'), 1);
     assert.equal(inp.value, 'Nordkap', 'the question goes; the page\'s query shows');
     assert.equal(x.sb.lhBoxSet('contracts'), 0, 'a box already showing the words is not touched');
-    x.sb.lhBoxSet('contracts', 'Volvo');
-    assert.equal(inp.value, 'Volvo');
+    x.sb.lhBoxSet('contracts', 'Velta');
+    assert.equal(inp.value, 'Velta');
     P.S.q = 'Kaffe';
     assert.equal(x.sb.lhBoxSet(), 1, 'with no seat (the top bar), every head shows its own page\'s query');
     assert.equal(inp.value, 'Kaffe');

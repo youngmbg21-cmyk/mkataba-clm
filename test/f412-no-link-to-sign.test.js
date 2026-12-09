@@ -328,13 +328,13 @@ function stage(){
   const c = sent(supplyContract);
   c._reach = { reply: 'none', last: { how: 'expired', at: iso(-5), to: 'Erik Lindqvist', email: 'erik@nordkust.example',
     sentAt: iso(-20), word: false }, sign: null, fresh: [] };
-  const live = sent(supplyContract, { id: 'MK-L2', counterparty: 'Kabras Sugar' });
+  const live = sent(supplyContract, { id: 'MK-L2', counterparty: 'Kalimo Sugar' });
   live._reach = { reply: 'live', last: null, sign: null, fresh: [] };
-  const unknown = sent(supplyContract, { id: 'MK-L3', counterparty: 'PwC Kenya' });
+  const unknown = sent(supplyContract, { id: 'MK-L3', counterparty: 'Prixa Kenya' });
   const s = supplyContract({ id: 'MK-S1', counterparty: 'Savanna Foods Ltd' });
   s._reach = { reply: 'none', last: null, fresh: [], sign: { how: 'revoked', at: iso(-3), to: 'Grace Njeri',
     email: 'grace@savanna.example', sentAt: iso(-10), signer: 'Grace Njeri', signerEmail: 'grace@savanna.example', n: 2 } };
-  const f = supplyContract({ id: 'MK-F1', counterparty: 'SAP East Africa' });
+  const f = supplyContract({ id: 'MK-F1', counterparty: 'Datavia East Africa' });
   f._reach = { reply: 'live', last: null, sign: null, fresh: [
     { kind: 'reply', at: iso(-1), to: 'Ann Kamau', email: 'ann@sap.example', by: 'Amina Otieno', word: false, was: 'expired' },
     { kind: 'sign', at: iso(-30), to: 'Old', email: 'old@sap.example', by: 'Amina Otieno', signer: 'Old', was: 'revoked' }] };

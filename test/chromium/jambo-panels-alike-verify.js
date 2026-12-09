@@ -12,7 +12,7 @@
      conversation and the panel;
    and on Home:
    5 asked by the AI to draft (aiGotoRun, task draft), the New agreement sheet IS open when he says it is;
-   6 typed "draft an NDA with Volvo", the sheet is open and his card's buttons carry their words.
+   6 typed "draft an NDA with Velta", the sheet is open and his card's buttons carry their words.
    AT THE PARENT (origin/main 963997a): 1 fails on Calendar; 2 on Settings and Calendar; 3 on the list pages,
    Import and Calendar; 4 everywhere but Home; 5 fails (the sheet stays shut).
    Run: node test/chromium/jambo-panels-alike-verify.js */
@@ -144,12 +144,12 @@ const SAY = () => { ai.history.length = 0; ai.history.push({ role: 'user', text:
     /* 6 TYPED ON HOME: the sheet opens and his card's buttons carry words */
     await P.evaluate(() => { try { closeModal(); } catch (_){} try { if (window.naClose) naClose(); } catch (_){} ai.history.length = 0; setView('dashboard'); hbSetFace('board'); });
     await P.waitForTimeout(900);
-    await P.evaluate(() => intelAsk('draft an NDA with Volvo'));
+    await P.evaluate(() => intelAsk('draft an NDA with Velta'));
     const open6 = await until(P, () => (typeof naSheetUp === 'function' && naSheetUp()) || null, null, 6000);
     await P.waitForTimeout(600);
     const bare = await P.evaluate(() => [...document.querySelectorAll('#ig-dock .jb-turn button, #ig-dock .ca-card button')].filter(b => b.getBoundingClientRect().width > 0)
       .filter(b => !b.textContent.trim() && !b.getAttribute('aria-label')).length);
-    check('6 typed "draft an NDA with Volvo": the sheet opens, no wordless button in his turn', !!open6 && bare === 0, JSON.stringify({ open: !!open6, bare }));
+    check('6 typed "draft an NDA with Velta": the sheet opens, no wordless button in his turn', !!open6 && bare === 0, JSON.stringify({ open: !!open6, bare }));
     check('7 no page errors', !errors.length, errors.slice(0, 3).join(' | '));
   } catch (e){ console.error('HARNESS', e); failures++; }
   finally { await browser.close(); await h.stop(); }

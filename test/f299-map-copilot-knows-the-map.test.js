@@ -40,10 +40,10 @@ const day = off => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.g
 /* Six contracts, one per expiry window — the buckets are day windows, so a
    fixture counted in days from today is the reading itself. */
 const FIX = () => [
-  { id: 'MK-1', name: 'Lease A', status: 'Signed', counterparty: 'Naivas', folder: 'proc', value: 100, expiry: day(-10) },
-  { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Naivas', folder: 'proc', value: 200, expiry: day(10) },
-  { id: 'MK-3', name: 'Supply C', status: 'Draft', counterparty: 'Britam', folder: 'sales', value: 300, expiry: day(60) },
-  { id: 'MK-4', name: 'Supply D', status: 'Under Review', counterparty: 'Britam', folder: 'sales', value: 400, expiry: day(200) },
+  { id: 'MK-1', name: 'Lease A', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 100, expiry: day(-10) },
+  { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 200, expiry: day(10) },
+  { id: 'MK-3', name: 'Supply C', status: 'Draft', counterparty: 'Brivam', folder: 'sales', value: 300, expiry: day(60) },
+  { id: 'MK-4', name: 'Supply D', status: 'Under Review', counterparty: 'Brivam', folder: 'sales', value: 400, expiry: day(200) },
   { id: 'MK-5', name: 'NDA E', status: 'Signed', counterparty: 'Zamara', folder: 'proc', value: 0, expiry: day(500) },
   { id: 'MK-6', name: 'NDA F', status: 'Draft', counterparty: 'Kwezi', folder: 'sales', value: 50 },
 ];
@@ -291,8 +291,8 @@ test('f299 (8b) THE SERVER IS THE WALL: a card that arrives carrying a value fro
   const h = await startHati();
   try {
     const W = await seedWorkspace(h);
-    const cards = [{ id: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar', value: 987654321, signedAt: '2025-02-02', text: 'WORDING-SENTINEL', body: 'WORDING-SENTINEL', kind: 'Supply' },
-      { id: 'MK-B1', name: 'Modern Trade Listing', counterparty: 'Naivas Supermarkets', value: 123456789, signedAt: '', kind: 'Listing' }];
+    const cards = [{ id: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar', value: 987654321, signedAt: '2025-02-02', text: 'WORDING-SENTINEL', body: 'WORDING-SENTINEL', kind: 'Supply' },
+      { id: 'MK-B1', name: 'Modern Trade Listing', counterparty: 'Navira Supermarkets', value: 123456789, signedAt: '', kind: 'Listing' }];
     h.ai.reset();
     const r = await W.novalues.json('/api/ai/graph', { method: 'POST', body: { query: 'group by signed year', contracts: cards, total: 2, screen: { groupBy: 'folder', lang: 'English (en)', currency: 'KES' } } });
     assert.ok(r && !r.error, 'the route answers: ' + JSON.stringify(r).slice(0, 120));

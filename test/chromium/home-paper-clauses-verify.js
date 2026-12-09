@@ -53,8 +53,8 @@ const until = async (page, fn, arg, ms = 8000) => page.waitForFunction(fn, arg, 
     const me = (await W.admin.json('/api/bootstrap')).me;
     const owner = { id: me.id, name: me.name };
     const put = c => W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
-    await put(Object.assign(fixtureContract('MK-HP1', 'Warehousing and Transportation Services Agreement', 'AIT Worldwide Logistics Norway AS', FOLDER_A, 900000, 'Under Review', DOC), { owner, scan: SCAN }));
-    await put(Object.assign(fixtureContract('MK-HP2', 'Warehousing and Transportation Services', 'AIT Worldwide Logistics', FOLDER_A, 900000, 'Under Review', DOC),
+    await put(Object.assign(fixtureContract('MK-HP1', 'Warehousing and Transportation Services Agreement', 'Aerion Worldwide Logistics Norway AS', FOLDER_A, 900000, 'Under Review', DOC), { owner, scan: SCAN }));
+    await put(Object.assign(fixtureContract('MK-HP2', 'Warehousing and Transportation Services', 'Aerion Worldwide Logistics', FOLDER_A, 900000, 'Under Review', DOC),
       { owner, scan: SCAN, rounds: [{ n: 1, at: '2026-10-01T10:00:00Z', by: 'Amina', sent: true }] }));
 
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });

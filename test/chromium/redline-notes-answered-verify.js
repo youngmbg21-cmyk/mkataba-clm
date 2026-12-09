@@ -20,7 +20,7 @@
 const { chromium } = require('playwright-core');
 const { startHati, seedWorkspace, fixtureContract } = require('../helpers');
 const until = async (p, fn, a, ms = 15000) => { try { await p.waitForFunction(fn, a, { timeout: ms }); return true; } catch (_) { return false; } };
-const HTML = '<h1>WAREHOUSING AND TRANSPORTATION SERVICES AGREEMENT</h1><p>This Agreement is made between AIT Worldwide Logistics Norway AS ("AIT") and the Customer.</p>'
+const HTML = '<h1>WAREHOUSING AND TRANSPORTATION SERVICES AGREEMENT</h1><p>This Agreement is made between Aerion Worldwide Logistics Norway AS ("AIT") and the Customer.</p>'
   + '<h2>1. Services</h2><p>AIT shall provide warehousing and transportation services as described in the schedules.</p>'
   + '<h2>2. Pricing and Payment</h2><p>The Customer shall pay all rates and charges specified in the applicable rate schedules.</p><p>AIT may revise pricing by providing thirty (30) days\' written notice.</p>'
   + '<h2>3. Liability</h2><p>AIT\'s liability for loss of or damage to goods is limited to two (2) SDR per kilogram.</p>'
@@ -35,7 +35,7 @@ const SCAN = { at: 'today', on: new Date().toISOString().slice(0, 10), lang: 'en
     what: 'The insurance is not defined.', why: 'You cannot check it covers a loss.', fix: 'Name the cover and the amounts.' }] };
 (async () => {
   const h = await startHati();
-  const c = fixtureContract('MK-382', 'Warehousing and Transportation Services', 'AIT Worldwide Logistics Norway AS', 'proc', 1200000, 'Under Review', 'x');
+  const c = fixtureContract('MK-382', 'Warehousing and Transportation Services', 'Aerion Worldwide Logistics Norway AS', 'proc', 1200000, 'Under Review', 'x');
   Object.assign(c, { redlineText: HTML, format: 'rich', template: null, source: 'upload', fields: {}, scan: SCAN,
     playbook: { verdicts: [
       { category: 'Price changes', status: 'deviation', quote: 'AIT may revise pricing by providing thirty (30) days\' written notice.', position: 'Prices fixed for a year' },

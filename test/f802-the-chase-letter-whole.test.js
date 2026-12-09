@@ -150,8 +150,8 @@ describe('f802 (5) the letter as it will leave, link and all — the preview rou
       { id: 'ob-ours', desc: 'Pay the invoice', due: day(-5), party: 'ours', status: 'open' },
       { id: 'ob-done', desc: 'the annex', due: day(-9), party: 'theirs', status: 'done' }];
     /* planted: the server no longer lets a save say this (Deep Check round 5) */ await H.plantContract(h, W.admin, c);
-    const b = H.fixtureContract('MK-CL6', 'Listing', 'Naivas', H.FOLDER_B, 1e6, 'Signed', 'Words.');
-    b.counterpartyEmail = 'ops@naivas.example';
+    const b = H.fixtureContract('MK-CL6', 'Listing', 'Navira', H.FOLDER_B, 1e6, 'Signed', 'Words.');
+    b.counterpartyEmail = 'ops@navira.example';
     b.obligations = [{ id: 'ob-b', desc: 'the listing fee', due: day(-3), party: 'theirs', status: 'open' }];
     /* planted: the server no longer lets a save say this (Deep Check round 5) */ await H.plantContract(h, W.admin, b);
     before0 = await W.admin.json('/api/contracts/MK-CL5');

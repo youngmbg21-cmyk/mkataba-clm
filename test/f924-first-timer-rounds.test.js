@@ -103,9 +103,9 @@ describe('f924 (2) the right template', () => {
   });
   test('2b the old readings still hold: "agreement" counts for nothing; an NDA ask still finds the NDA', () => {
     assert.equal(ctx.S('a lease for the depot', { name: 'NDA', blurb: 'Confidentiality for NPD & vendor onboarding.' }), 0);
-    assert.ok(ctx.S('draft an NDA with Volvo', { name: 'NDA', blurb: 'Confidentiality for NPD & vendor onboarding.' }) > 0);
+    assert.ok(ctx.S('draft an NDA with Velta', { name: 'NDA', blurb: 'Confidentiality for NPD & vendor onboarding.' }) > 0);
     assert.deepEqual(Array.from(ctx.W('the agreement and the contract')), []);
-    assert.deepEqual(Array.from(ctx.SH('Mutual NDA with Naivas', { name: 'NDA', blurb: 'Confidentiality for NPD & vendor onboarding.' })), ['NDA'],
+    assert.deepEqual(Array.from(ctx.SH('Mutual NDA with Navira', { name: 'NDA', blurb: 'Confidentiality for NPD & vendor onboarding.' })), ['NDA'],
       'a word only its family shares is never quoted as asked for');
   });
   test('2c store and move both among the closest: the one question is asked, its answers name the papers', () => {

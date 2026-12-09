@@ -272,10 +272,10 @@ const check = (name, pass, detail) => {
        the whole cause. */
     for (const mw of ['720px', '560px', '480px']) {
       await page.evaluate(w => {
-        const meta = { counterparty: 'AIT Worldwide Logistics Norway AS',
+        const meta = { counterparty: 'Aerion Worldwide Logistics Norway AS',
           contractType: 'Warehousing and Transportation Services Agreement',
           value: 2500000, expiryDate: '2026-12-31',
-          sourceSpans: { counterparty: 'AIT Worldwide Logistics Norway AS', value: 'SEK 2,500,000' },
+          sourceSpans: { counterparty: 'Aerion Worldwide Logistics Norway AS', value: 'SEK 2,500,000' },
           confidence: {} };
         openModal(uploadConfirmHtml({ file: { name: 'AIT.docx' }, textSource: 'docx', upload: {} }, meta),
           { maxWidth: w });

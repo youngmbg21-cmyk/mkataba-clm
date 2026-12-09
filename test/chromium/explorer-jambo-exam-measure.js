@@ -25,7 +25,7 @@ const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'explorer
 const ST = ['proc', 'sales', 'mfg', 'dist', 'mktg'], SG = ['Draft', 'Under Review', 'Signed', 'Signed', 'Declined'];
 const PT = ['30 days', '30 days', '60 days', '90 days', '45 days'];
 const BOOK = FIXTURES.concat(Array.from({ length: 40 }, (_, i) => {
-  const c = fixtureContract('MK-RC' + i, ['Packaging Film Supply', 'Cold Chain Logistics', 'Distributor Agreement', 'Office Lease'][i % 4], ['Naivas', 'Bidco', 'Kenafric', 'Twiga'][i % 4],
+  const c = fixtureContract('MK-RC' + i, ['Packaging Film Supply', 'Cold Chain Logistics', 'Distributor Agreement', 'Office Lease'][i % 4], ['Navira', 'Bredo', 'Kenovira', 'Ngiri'][i % 4],
     ST[i % 5], ((i * 37) % 90 + 5) * 1e6, SG[i % 5]);
   c.metadata = Object.assign({}, c.metadata || {}, { paymentTerms: PT[i % 5], category: ['supplier', 'customer', 'supplier', 'lease'][i % 4] });
   c.expiry = ['2026-12-31', '2027-03-31', '2027-09-30', '2028-06-30'][i % 4];
@@ -40,7 +40,7 @@ const EXAM = [
   ['which contracts expire before the end of March', 1, m => m.sets.length > 0],
   ['put a line on the timeline at 31 March', 1, m => !!m.until && m.view === 'timeline'],
   ['show the map as it was 3 months ago', 1, m => !!m.asOf],
-  ['what if Naivas left', 1, m => hasSet(m, /Naivas/) && m.view === 'wiring'],
+  ['what if Navira left', 1, m => hasSet(m, /Navira/) && m.view === 'wiring'],
   ['compare sales with procurement', 1, m => m.groupBy === 'custom' && hasSet(m, /vs/)],
   ['which contracts are single-sourced', 1, m => hasSet(m, /only one of its kind/i) || /only one in its role|single/i.test(m.said)],
   ['show the amendments with their parents', 1, (m, s) => hasSet(m, /famil/i) || /amendment or a master/i.test(s)],
@@ -49,7 +49,7 @@ const EXAM = [
   ['timeline of when they were signed', 1, m => m.view === 'timeline' && m.timeBy === 'signed'],
   ['group by counterparty and colour by status', 1, m => m.groupBy === 'counterparty' && m.colourBy === 'status'],
   ['make the bubbles bigger and hide the names', 1, m => m.dotScale > 1 && m.namesHidden],
-  ['show only signed contracts with Bidco', 1, m => m.filters === 1 && m.shown > 0],
+  ['show only signed contracts with Bredo', 1, m => m.filters === 1 && m.shown > 0],
   ['now only the ones over 50 million', 0, m => m.filters >= 1 && m.shown > 0 && m.shown < 5],
   ['same but on the timeline', 0, m => m.view === 'timeline' && m.shown > 0 && m.shown < 5],
   ['undo that', 0, (m, s) => /Back to the view before/.test(s)],

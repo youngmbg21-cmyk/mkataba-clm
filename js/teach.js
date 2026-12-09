@@ -17,7 +17,7 @@
    second manual).
 
    THE WHOLE SENTENCE IS READ, NEVER A WORD IN IT. "I'm new to this NDA with
-   Volvo" is a question about a contract, not a request to be taught, so a
+   Velta" is a question about a contract, not a request to be taught, so a
    sentence counts only when nothing is left once greetings ("hi Jambo") and
    courtesy ("please", "thanks") are set aside.
 

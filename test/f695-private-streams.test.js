@@ -56,7 +56,7 @@ describe('f695 (1) a private stream shuts every reader it does not name', () => 
     assert.equal(await status(W.restricted, '/api/contracts/MK-B1'), 200);
   });
   test('search finds nothing of it outside the named', async () => {
-    const r = await W.unrestricted.json('/api/search?q=' + encodeURIComponent('Naivas'));
+    const r = await W.unrestricted.json('/api/search?q=' + encodeURIComponent('Navira'));
     assert.deepEqual(mentionsFolderB(JSON.stringify(r)), []);
   });
   test('the start-up reply says "every stream but" for an unrestricted reader', async () => {

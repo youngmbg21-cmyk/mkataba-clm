@@ -45,11 +45,11 @@ const check = (name, ok, more) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name
 const until = async (page, fn, arg, ms = 15000) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (_) { return false; } };
 
 /* enough approvals that the list is a list, and each one waits a different number of days */
-const NAMES = [['E-commerce Distribution Agreement', 'Copia Global'], ['Digital & Influencer Campaign', 'Aleph Group'],
-  ['Last-Mile Distribution — Western Region', 'Wasoko'], ['Corrugated Carton Supply', 'Statpack Industries Ltd'],
-  ['Trade Activation & Field Marketing', 'Ogilvy Kenya'], ['Raw Material Supply — Juno', 'Juno Limited'],
-  ['Cold Chain Warehousing', 'Bidco'], ['Packaging Film Supply', 'Polyflex'], ['Fleet Leasing', 'Rift Haulage'],
-  ['Security Services', 'KK Guards'], ['Sugar Haulage', 'Mumias Movers'], ['Shelf Space Rental', 'Quickmart']];
+const NAMES = [['E-commerce Distribution Agreement', 'Copiva Global'], ['Digital & Influencer Campaign', 'Alef Group'],
+  ['Last-Mile Distribution — Western Region', 'Wamoko'], ['Corrugated Carton Supply', 'Statveck Industries Ltd'],
+  ['Trade Activation & Field Marketing', 'Olvera Kenya'], ['Raw Material Supply — Juno', 'Juno Limited'],
+  ['Cold Chain Warehousing', 'Bredo'], ['Packaging Film Supply', 'Polyflex'], ['Fleet Leasing', 'Rift Haulage'],
+  ['Security Services', 'KK Guards'], ['Sugar Haulage', 'Mulima Movers'], ['Shelf Space Rental', 'Swiftmart']];
 
 /* THE MARKS ARE THE WHOLE METHOD: stamp the frame, the box and the panel, press
    something, then ask whether those same elements are still the ones on screen.
@@ -83,7 +83,7 @@ const PAGES = [
   /* job 11: Parties. RE-POINTED 19 Nov 2026 (the Parties round): Folders is gone, so both tabs draw the one table
      and step 4 (the tab that drew cards) has nothing to press here */
   { k: 'parties', view: 'customers', rowSel: '[data-cu-screen="list"] #cu-tbody tr', tabSel: '[data-cun-tab]', tabKey: 'data-cun-tab',
-    box: '#cun-q', home: 'all', word: 'kabras', wholeSel: '[data-cu-screen="list"] .apn-table.cun-table thead th', pageSel: '.cun-page[data-cu-screen="list"]',
+    box: '#cun-q', home: 'all', word: 'kalimo', wholeSel: '[data-cu-screen="list"] .apn-table.cun-table thead th', pageSel: '.cun-page[data-cu-screen="list"]',
     facts: '[data-cu-screen="list"] .apn-bar' },   /* RE-POINTED (P-25, owner's pick 20 Nov 2026: Parties the Legora + Stripe way): no facts beside the title — the chips count */
   /* Reads became the Discover page (owner, 12 Nov 2026): it has an ask box, not a filter box, so this file's typed-word
      steps have nothing to type into there; its tab press still swaps only the rows (rdnRender, listRowsSwapHtml) */

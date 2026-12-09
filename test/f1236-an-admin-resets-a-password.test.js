@@ -41,10 +41,10 @@ describe('f1236 (1) the reset on the server', () => {
     const id = W.users.unrestricted.id;
     const short = await W.admin.raw('/api/users/' + id + '/reset-password', { method: 'POST', body: { password: 'abc' } });
     assert.equal(short.status, 400);
-    const r = await W.admin.json('/api/users/' + id + '/reset-password', { method: 'POST', body: { password: 'Tusker-Kiwi-2026' } });
-    assert.equal(r.temp, 'Tusker-Kiwi-2026');   /* RE-POINTED 2 Dec 2026: "Welcome-2026" is now refused as too easy to guess (#4) */
+    const r = await W.admin.json('/api/users/' + id + '/reset-password', { method: 'POST', body: { password: 'Kifaru-Kiwi-2026' } });
+    assert.equal(r.temp, 'Kifaru-Kiwi-2026');   /* RE-POINTED 2 Dec 2026: "Welcome-2026" is now refused as too easy to guess (#4) */
     const c = h.client('everything@example.co.ke#2');
-    const ok = await c.raw('/api/login', { method: 'POST', body: { email: 'everything@example.co.ke', password: 'Tusker-Kiwi-2026' } });
+    const ok = await c.raw('/api/login', { method: 'POST', body: { email: 'everything@example.co.ke', password: 'Kifaru-Kiwi-2026' } });
     assert.equal(ok.status, 200, ok.text);
   });
   test('not on yourself, and never for a non-admin', async () => {

@@ -61,25 +61,25 @@ const cands = [{ id: 'S1', kind: 'lib', name: 'Mutual NDA', blurb: 'Company NDA.
 describe('f753 (1) what the words ask for, and what it is for', () => {
   test('1a the kind, written out in the reader\'s language — never the closest paper\'s title', () => {
     const en = caStage('en'), sv = caStage('sv');
-    assert.equal(en.caDraftKindOf('NDA with Volvo Cars for a pilot'), 'A non-disclosure agreement');
-    assert.equal(sv.caDraftKindOf('NDA med Volvo Cars för en pilot'), 'Ett sekretessavtal');
+    assert.equal(en.caDraftKindOf('NDA with Velta Cars for a pilot'), 'A non-disclosure agreement');
+    assert.equal(sv.caDraftKindOf('NDA med Velta Cars för en pilot'), 'Ett sekretessavtal');
     assert.equal(en.caDraftKindOf('draft a supply agreement with Nordvik'), 'A supply agreement', 'any other kind: the words as asked');
     assert.equal(en.caDraftKindOf('NDA'), '', 'no "with": nothing read, never guessed');
   });
   test('1b what it is for, read after the party\'s "for"; a term is never a purpose', () => {
     const en = caStage('en');
-    assert.equal(en.caDraftForOf('NDA with Volvo Cars for a pilot'), 'a pilot');
-    assert.equal(en.caDraftForOf('NDA med Volvo för en pilot'), 'en pilot');
-    assert.equal(en.caDraftForOf('lease with Britam for two years'), '', 'a span is a term');
-    assert.equal(en.caDraftForOf('lease with Britam for 24 months'), '', 'a number is a term');
-    assert.equal(en.caDraftForOf('NDA for Volvo'), '', 'no party named: "for" says nothing');
+    assert.equal(en.caDraftForOf('NDA with Velta Cars for a pilot'), 'a pilot');
+    assert.equal(en.caDraftForOf('NDA med Velta för en pilot'), 'en pilot');
+    assert.equal(en.caDraftForOf('lease with Brivam for two years'), '', 'a span is a term');
+    assert.equal(en.caDraftForOf('lease with Brivam for 24 months'), '', 'a number is a term');
+    assert.equal(en.caDraftForOf('NDA for Velta'), '', 'no party named: "for" says nothing');
   });
   test('1c the form is opened with both, and the purpose reaches a paper\'s own box where one is declared', () => {
     const calls = [];
     const ctx = caStage('en');
     ctx.openNewAgreement = o => { calls.push(o); };
     ctx.draftPrefillFor = (f, p) => p;
-    ctx.caDraftForm({ sentence: 'NDA with Volvo Cars for a pilot', options: ctx.caDraftRank('NDA with Volvo Cars for a pilot', cands, null), prefill: {} });
+    ctx.caDraftForm({ sentence: 'NDA with Velta Cars for a pilot', options: ctx.caDraftRank('NDA with Velta Cars for a pilot', cands, null), prefill: {} });
     const o = JSON.parse(JSON.stringify(calls[0]));
     assert.equal(o.words.what, 'A non-disclosure agreement');
     assert.equal(o.words.purpose, 'a pilot');
@@ -91,18 +91,18 @@ describe('f753 (1) what the words ask for, and what it is for', () => {
 describe('f753 (2) Jambo\'s line, bold where drawn, one exchange at a time', () => {
   test('2a the party and the paper in bold, the rest escaped', () => {
     const ctx = caStage('en');
-    const a = { kind: 'draft', sentence: 'NDA with <Volvo> Cars', state: 'opened', options: ctx.caDraftRank('NDA with <Volvo> Cars', cands, null), prefill: {} };
+    const a = { kind: 'draft', sentence: 'NDA with <Velta> Cars', state: 'opened', options: ctx.caDraftRank('NDA with <Velta> Cars', cands, null), prefill: {} };
     const html = ctx.caDraftCardHtml(a, 0);
-    assert.match(html, /with <b>&lt;Volvo&gt; Cars<\/b>\. The closest of our paper is our <b>Mutual NDA<\/b>; you pick\./);
+    assert.match(html, /with <b>&lt;Velta&gt; Cars<\/b>\. The closest of our paper is our <b>Mutual NDA<\/b>; you pick\./);
     assert.ok(!/\u0001|\u0002/.test(html), 'no marker is left behind');
   });
   test('2b a new sheet puts away the exchanges of the sheets before it; anything else stays', () => {
     const old1 = { kind: 'draft', state: 'opened' }, old2 = { kind: 'draft', state: 'opened' }, job = { kind: 'job' }, now = { kind: 'draft', state: 'opened' };
     const history = [{ role: 'user', text: 'NDA with Acme' }, { role: 'assistant', act: old1 }, { role: 'user', text: 'risks?' }, { role: 'assistant', act: job },
-      { role: 'user', text: 'NDA with Kettle' }, { role: 'assistant', act: old2 }, { role: 'user', text: 'NDA with Volvo Cars' }, { role: 'assistant', act: now }];
+      { role: 'user', text: 'NDA with Kettle' }, { role: 'assistant', act: old2 }, { role: 'user', text: 'NDA with Velta Cars' }, { role: 'assistant', act: now }];
     const ctx = caStage('en', history);
     assert.equal(ctx.caDraftOneExchange(now), 2);
-    assert.deepEqual(history.map(m => m.text || m.act.kind), ['risks?', 'job', 'NDA with Volvo Cars', 'draft']);
+    assert.deepEqual(history.map(m => m.text || m.act.kind), ['risks?', 'job', 'NDA with Velta Cars', 'draft']);
     assert.ok(history[3].act === now);
   });
   test('2c it runs when the sheet opens from a sentence (caDraftRun)', () => {

@@ -48,7 +48,7 @@ describe('f1397 #4 a password easy to guess is refused', () => {
   const who = { email: 'young.mbagaya@yahoo.com', name: 'Young Mbagaya' };
   for (const p of ['12345678', 'password', 'Password1!', 'qwerty12', 'abcdefgh', 'aaaaaaaa', '87654321', 'young.mbagaya', 'short'])
     test(`"${p}" is refused`, () => assert.ok(rule(p, who)));
-  for (const p of ['temporary-pass-1', 'correct horse battery', 'Tusker-Kiwi-2026'])
+  for (const p of ['temporary-pass-1', 'correct horse battery', 'Kifaru-Kiwi-2026'])
     test(`"${p}" is taken`, () => assert.equal(rule(p, who), null));
   test('every place a password is set asks the one rule', () => {
     assert.equal((SRV.match(/srvPasswordProblem\(/g) || []).length >= 6, true, 'setup, add, change, reset by link, an admin\'s temporary one');
@@ -167,8 +167,8 @@ describe('f1397 #13 which party is us', () => {
     const K = W({}, {});
     const P = K.paperPartiesOf({ text: 'RAW MATERIAL SUPPLY AGREEMENT\nThis Agreement is made on 1 March 2025 between GULIZ LLC, a company incorporated in Turkey (the "Buyer") and SAINT-GOBAIN BYGGEVARER AS, of Oslo (the "Supplier"). WHEREAS' });
     assert.deepEqual(P.map(p => p.name + ':' + p.role).join('|'), 'GULIZ LLC:Buyer|SAINT-GOBAIN BYGGEVARER AS:Supplier');
-    const Q = K.paperPartiesOf({ text: 'FRAMEWORK AGREEMENT\nBETWEEN:\n1. Maersk A/S, a company registered in Denmark ("Customer")\n2. nShift AB, Stockholm ("Provider")\nWHEREAS the parties' });
-    assert.deepEqual(Q.map(p => p.name).join('|'), 'Maersk A/S|nShift AB');
+    const Q = K.paperPartiesOf({ text: 'FRAMEWORK AGREEMENT\nBETWEEN:\n1. Mervik A/S, a company registered in Denmark ("Customer")\n2. nShift AB, Stockholm ("Provider")\nWHEREAS the parties' });
+    assert.deepEqual(Q.map(p => p.name).join('|'), 'Mervik A/S|nShift AB');
   });
   test('their role says who pays whom', () => {
     const K = W({}, {});

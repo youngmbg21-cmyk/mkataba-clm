@@ -9,7 +9,7 @@
        draft, Cancel — and no "Skip the questions" (the way back is the SAP
        bar's: see 1b and 7 below; the desk tabs row is gone on main)
      2 the sheet stands on the desk beside Jambo's panel, which says in one
-       line what he read ("… an NDA, with Volvo Cars. The closest of our paper
+       line what he read ("… an NDA, with Velta Cars. The closest of our paper
        is our NDA; you pick. …") — no line before it, no doors back to a sheet
        that is up, no wall furniture
      3 From your words: What · With (amber, not in Parties yet) · What it is
@@ -73,11 +73,11 @@ const check = (name, pass, detail) => {
   if (!pass) failures++;
 };
 const shot = async (page, name) => { if (!OUT) return; try { await page.screenshot({ path: path.join(OUT, name + '.png') }); } catch (_) {} };
-const SAY = 'NDA with Volvo Cars for a pilot';
+const SAY = 'NDA with Velta Cars for a pilot';
 
 (async () => {
   const h = await H.startHati({ HATI_AGENTS_AUTO: 'off' });
-  const W0 = await H.seedWorkspace(h, { contracts: [H.fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kabras Sugar', H.FOLDER_A, 48000000, 'Under Review')], approvalRules: [] });
+  const W0 = await H.seedWorkspace(h, { contracts: [H.fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kalimo Sugar', H.FOLDER_A, 48000000, 'Under Review')], approvalRules: [] });
   /* 10 — a ledger and a rate, as a workspace that has used Jambo has them: the
      draft read averaged USD 0.00081 a request, the three arrival readings
      USD 0.006925 together, and the admins' dated rate USD → KES 129.5 */
@@ -151,7 +151,7 @@ const SAY = 'NDA with Volvo Cars for a pilot';
     check('1c the reason beside Create draft (none once Jambo has read the stream), then Cancel — no "Skip the questions"', !S1.skip
       && (S1.jbStream ? (S1.acts.join('|') === 'Create draft|Cancel' && !S1.create) : (S1.acts.join('|') === 'Choose a stream first|Create draft|Cancel' && S1.create)), JSON.stringify({ acts: S1.acts, jb: S1.jbStream }));
     check('2a the sheet stands on the desk beside Jambo\'s panel', S1.beside, JSON.stringify({ beside: S1.beside, dock: S1.dockVis }));
-    check('2b Jambo says in one line what he read, and that he picked the closest', S1.said === 'I’ve opened a new agreement on the desk with what I read: an NDA, with Volvo Cars. I picked our NDA, the closest of our paper; Change paper if it is not the one. Nothing is created until you press Create.', S1.said);
+    check('2b Jambo says in one line what he read, and that he picked the closest', S1.said === 'I’ve opened a new agreement on the desk with what I read: an NDA, with Velta Cars. I picked our NDA, the closest of our paper; Change paper if it is not the one. Nothing is created until you press Create.', S1.said);
     check('2c no line in front of it, no doors back to a sheet that is up, no wall furniture', !S1.lines.some(l => /carry this/.test(l)) && !S1.saidActs && !S1.wall, JSON.stringify({ lines: S1.lines, acts: S1.saidActs, wall: S1.wall }));
     /* 2d THE PAGE FOLLOWS THE PANEL (owner's picture, 20 Oct 2026): when Jambo's panel
        leaves, the sheet takes the room it held; when it comes back, the sheet stands
@@ -172,7 +172,7 @@ const SAY = 'NDA with Volvo Cars for a pilot';
     /* RE-POINTED 28 Nov 2026 ("one press fills the form", owner's pick): the green "Let Jambo fill the rest" press is
        gone — the ask box's own arrow matches the words and then has Jambo fill the gaps (one-press-fill-verify) */
     check('3 the counterparty read from the words is in its row, quoting them; no second "Let Jambo fill" press beside the ask box',
-      !!cp3 && /“Volvo Cars”/.test(cp3.from) && S1.fill === '', JSON.stringify({ cp3, fill: S1.fill, W3 }));
+      !!cp3 && /“Velta Cars”/.test(cp3.from) && S1.fill === '', JSON.stringify({ cp3, fill: S1.fill, W3 }));
     /* 9 the panel beside the sheet */
     const P9 = await page.evaluate(() => { const d = document.getElementById('ig-dock'), vis = el => !!(el && el.getClientRects().length && getComputedStyle(el).display !== 'none');
       const said = d.querySelector('.ca-dr-said .ca-say');
@@ -181,7 +181,7 @@ const SAY = 'NDA with Volvo Cars for a pilot';
     /* RE-POINTED 26 Oct 2026 (owner: "the name of the page next to the Jambos which looks like an additional tab. These are to be deleted."): no word beside the tabs */
     check('9a the panel\'s head: its tabs and ›, no word beside them, no bin', P9.word === '' && !P9.bin && P9.fold, JSON.stringify(P9));
     check('9b its box asks "Ask Jambo, or type / for a place"', P9.ph === 'Ask Jambo, or type / for a place', P9.ph);
-    check('9c the party and the paper in bold', P9.bold.join('|') === 'Volvo Cars|NDA', JSON.stringify(P9.bold));
+    check('9c the party and the paper in bold', P9.bold.join('|') === 'Velta Cars|NDA', JSON.stringify(P9.bold));
     /* RE-POINTED 24 Oct 2026: the list stands again behind "Change paper" (picked, it is put away) */
     await page.click('#na-change-paper');
     await until(() => document.getElementById('na-closest') && document.getElementById('na-closest').getClientRects().length ? true : null, null, 4000);
@@ -222,7 +222,7 @@ const SAY = 'NDA with Volvo Cars for a pilot';
        badge says the stream's short name, the shelf on its hover */
     check('5b its head: the paper\'s name and shelf, "N details · …"', /^\d+ details · /.test(S5.count) && !!S5.sub && /template|standard/i.test(S5.subTitle) && !/asks$/.test(S5.cardName), `${S5.cardName} · ${S5.sub} · ${S5.subTitle} · ${S5.count}`);
     const cp5 = (S5.src || []).find(x => /other company/i.test(x.term));
-    check('5c the counterparty the sentence filled says so, quoting the words', !!cp5 && /“Volvo Cars”/.test(cp5.from), JSON.stringify(cp5));
+    check('5c the counterparty the sentence filled says so, quoting the words', !!cp5 && /“Velta Cars”/.test(cp5.from), JSON.stringify(cp5));
     /* RE-POINTED 1 Dec 2026 (#1177, owner: "yes allow another stream, move it up" — Who else stands open under the other
        company as a row of the form, its label "Who else" in the label column; new-agreement-verify 8b, 11 below) */
     check('5d who else: a row named "Who else" under the other company (the long sentence where it stands alone)', /^Who else( is on this agreement · nobody is emailed until you send)?/.test(S5.people)
@@ -348,8 +348,8 @@ const SAY = 'NDA with Volvo Cars for a pilot';
        again by its arrow (still no AI), bring the sheet back read afresh */
     const up16 = await ask();
     const has16 = up16 && await page.evaluate(() => !!document.getElementById('na-reask'));
-    if (has16){ await page.fill('#dr-say', 'Lease with Mumias for two years'); await page.click('#na-reask'); }
-    const L16 = has16 ? await until(() => { const s = document.getElementById('dr-say'); return document.getElementById('na-root') && s && s.value === 'Lease with Mumias for two years' ? { v: s.value } : null; }, null, 8000) : null;
+    if (has16){ await page.fill('#dr-say', 'Lease with Mulima for two years'); await page.click('#na-reask'); }
+    const L16 = has16 ? await until(() => { const s = document.getElementById('dr-say'); return document.getElementById('na-root') && s && s.value === 'Lease with Mulima for two years' ? { v: s.value } : null; }, null, 8000) : null;
     check('16 the ask box is the way to change the ask: new words, its arrow, the sheet read afresh', !!L16, JSON.stringify({ up16: !!up16, has16, L16 }));
     /* 17 HA PUTS THE PAGE AWAY FIRST (owner's picture, 20 Oct 2026): pressed with New
        agreement up, Home's mark closed nothing and the page stood over Home with Jambo's
@@ -365,7 +365,7 @@ const SAY = 'NDA with Volvo Cars for a pilot';
     await until(() => document.getElementById('ig-dock') ? true : null, null, 6000);
     await page.evaluate(() => caDraftForm());
     await until(() => document.getElementById('dr-say') ? true : null, null, 6000);
-    await page.fill('#dr-say', 'NDA with Volvo Cars');
+    await page.fill('#dr-say', 'NDA with Velta Cars');
     await page.click('#dk-mark');
     const asked17 = await until(() => { const b = [...document.querySelectorAll('button')].find(x => x.getClientRects().length && /^Discard my answers$/.test(x.textContent.trim())); return b ? true : null; }, null, 4000);
     await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.getClientRects().length && /^Discard my answers$/.test(x.textContent.trim())); if (b) b.click(); });

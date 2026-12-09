@@ -39,7 +39,7 @@ async function page(opts = {}){
   const { win } = w;
   win.promptDialog = async () => '';
   const c = { id: 'MK-137', name: 'Supply and Services Agreement',
-    counterparty: 'Naivas Supermarkets', template: 'RM', status: 'Under Review',
+    counterparty: 'Navira Supermarkets', template: 'RM', status: 'Under Review',
     folder: 'proc', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
     signatures: [], comments: [], redlineText: BODY, format: 'rich' };
   win.openShareModal = () => {};

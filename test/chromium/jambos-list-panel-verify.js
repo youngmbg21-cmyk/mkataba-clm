@@ -467,7 +467,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.to
        reader finds is SAID IN THE PANEL, free, and the reader stays on
        Approvals; a draft from a sentence is still a door (the one form). */
     await part('10g the ask reads the way the Counter\'s does: nothing spent, no cost said', async () => {
-      for (const [q, want] of [['Nandi Dairy', 'panel'], ['contracts ending in 90 days', 'panel'], ['draft an NDA with Kabras Sugar', 'form']]) {
+      for (const [q, want] of [['Nandi Dairy', 'panel'], ['contracts ending in 90 days', 'panel'], ['draft an NDA with Kalimo Sugar', 'form']]) {
         await page.evaluate(() => setView('approvals'));
         await until(() => document.getElementById('jl-q') && document.querySelector('[data-ap-row]'), null, 8000);
         aiCalls.length = 0;

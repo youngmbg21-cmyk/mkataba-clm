@@ -43,7 +43,7 @@ const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nI
     const owner = { id: me.id, name: me.name };
     const put = c => putFixture(h, W.admin, c);
     await put(Object.assign(fixtureContract('MK-HF1', 'Master Supply Agreement', 'Nordvane AB', FOLDER_A, 9000000, 'Under Review', DOC), { owner }));
-    await put(Object.assign(fixtureContract('MK-HF2', 'Freight Services Agreement', 'Kabras Logistics', FOLDER_A, 7000000, 'Draft', DOC), { owner }));
+    await put(Object.assign(fixtureContract('MK-HF2', 'Freight Services Agreement', 'Kalimo Logistics', FOLDER_A, 7000000, 'Draft', DOC), { owner }));
     await put(Object.assign(fixtureContract('MK-HF3', 'Office Lease', 'Hill Plaza', FOLDER_A, 5000000, 'Draft', DOC), { owner }));
     const ob = fixtureContract('MK-HF4', 'Stock reporting', 'Savanna Foods Ltd', FOLDER_A, 900000, 'Signed', DOC);
     Object.assign(ob, { owner, hash: 'x', counterpartyEmail: 'ops@savanna.example',

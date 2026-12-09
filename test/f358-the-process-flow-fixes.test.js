@@ -62,11 +62,11 @@ describe('f358 (1) every address, in the order a round uses them', () => {
   test('1c four records of one person fold to four rows, one marked', () => {
     const win = w();
     if(typeof win.contractAddressBook !== 'function') return;   /* module absent on this stage */
-    const c = { id:'MK-1', counterparty:'Naivas', counterpartyEmail:'buying@naivas.co.ke',
-      participants:[{ id:'p1', name:'Asha', email:'asha@naivas.co.ke', role:'cpsign', side:'theirs' }] };
+    const c = { id:'MK-1', counterparty:'Navira', counterpartyEmail:'buying@navira.co.ke',
+      participants:[{ id:'p1', name:'Asha', email:'asha@navira.co.ke', role:'cpsign', side:'theirs' }] };
     const book = win.contractAddressBook(c, []);
     const mails = book.rows.map(r => r.email).join(',');
-    assert.ok(mails.includes('asha@naivas.co.ke') && mails.includes('buying@naivas.co.ke'),
+    assert.ok(mails.includes('asha@navira.co.ke') && mails.includes('buying@navira.co.ke'),
       'both are on file and both are shown');
     assert.equal(book.rows.filter(r => r.willUse).length, 1, 'exactly one is what a round uses');
     assert.equal(book.agree, false, 'and the card can say there is more than one');
@@ -175,8 +175,8 @@ describe('f358 (4) whether the notice was served', () => {
     const win = stage();
     if(typeof win.noticeMarkServed !== 'function') return;
     const c = { id:'MK-1', audit:[] };
-    const out = win.noticeMarkServed(c, '2026-09-01', 'courier', 'DHL 991');
-    assert.ok(out && out.servedOn === '2026-09-01' && out.way === 'courier' && out.ref === 'DHL 991');
+    const out = win.noticeMarkServed(c, '2026-09-01', 'courier', 'KXL 991');
+    assert.ok(out && out.servedOn === '2026-09-01' && out.way === 'courier' && out.ref === 'KXL 991');
     assert.equal(c.audit.filter(a => a.action === 'Notice').length, 1);
   });
   test('4d it claims nothing HaTi saw', () => {

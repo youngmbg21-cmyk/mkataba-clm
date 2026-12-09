@@ -44,7 +44,7 @@ function world(o){
   const win = w.win;
   win.state = Object.assign(win.state || {}, { view: 'mynotes', settings: {},
     contracts: [{ id: 'MK-A2', name: 'Raw Milk Collection', counterparty: 'Nandi Dairy', status: 'Signed' },
-                { id: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar', status: 'Signed' }] });
+                { id: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar', status: 'Signed' }] });
   win.getContract = id => win.state.contracts.find(c => c.id === id) || null;
   win.todayISO = () => iso(0);
   win.currentUser = () => ({ id: 'u1', name: 'Amina Otieno', role: 'admin' });
@@ -90,7 +90,7 @@ describe('f798 (1) the band', () => {
     assert.ok(box, 'the one box keeps its id');
     assert.equal(box.getAttribute('placeholder'), 'Filter this list'); /* RE-POINTED 29 Oct 2026 (round 1 "The Legora way", owner's yes): a list's box is a quiet filter */ 
     assert.deepEqual([...head.querySelectorAll('select[data-lh-add] optgroup')].map(g => g.getAttribute('label')), ['Contract']);
-    assert.deepEqual([...head.querySelectorAll('select[data-lh-add] optgroup option')].map(txt), ['MK-A2 · Nandi Dairy (2)', 'MK-A1 · Kabras Sugar (2)', 'No contract (1)']);
+    assert.deepEqual([...head.querySelectorAll('select[data-lh-add] optgroup option')].map(txt), ['MK-A2 · Nandi Dairy (2)', 'MK-A1 · Kalimo Sugar (2)', 'No contract (1)']);
     assert.ok(!head.querySelector('.lh-chip'), 'no chip until one is added');
     assert.ok(!d.querySelector('[data-mn-filter^="c:"]'), 'the contract chips are gone');
   });
@@ -162,7 +162,7 @@ describe('f798 (5) the boxes narrow; Jambo says the ledger', () => {
     sel.value = JSON.stringify(['ct', 'MK-A1']); sel.dispatchEvent(new x.win.Event('change', { bubbles: true }));
     assert.deepEqual([...x.d.querySelectorAll('.mn-t [data-mn-row]')].map(r => r.getAttribute('data-mn-row')), ['nt_3', 'nt_5']);
     assert.equal(txt(x.d.querySelector('[data-lh-foot="mynotes"]')), '1–2 of 2');
-    assert.match(txt(x.d.querySelector('.lh-chip[data-lh-chip="ct"] label')), /^Contract MK-A1 · Kabras Sugar/);
+    assert.match(txt(x.d.querySelector('.lh-chip[data-lh-chip="ct"] label')), /^Contract MK-A1 · Kalimo Sugar/);
     x.d.querySelector('.lh-chip [data-lh-x="ct"]').click();
     assert.ok(!x.d.querySelector('.lh-chip'), '× takes the chip away');
     const q = x.d.getElementById('mn-q'); q.value = 'ugandan'; q.dispatchEvent(new x.win.Event('input', { bubbles: true }));
@@ -262,7 +262,7 @@ describe('f798 (10) the list head, the Legora way', () => {
   test('10c the Contract filter offers only what gives rows behind the tab and the words', async () => {
     const x = await painted();
     x.d.querySelector('[data-mn-tab="later"]').click();
-    assert.deepEqual([...x.d.querySelectorAll('select[data-lh-add] option')].filter(o => o.value).map(txt), ['MK-A1 · Kabras Sugar (1)', 'No contract (1)'], 'MK-A2 has no note under Later');
+    assert.deepEqual([...x.d.querySelectorAll('select[data-lh-add] option')].filter(o => o.value).map(txt), ['MK-A1 · Kalimo Sugar (1)', 'No contract (1)'], 'MK-A2 has no note under Later');
     const box = x.d.getElementById('mn-q');
     box.value = 'price'; box.dispatchEvent(new x.win.Event('input', { bubbles: true }));
     x.win.lhHeadSync('mynotes');

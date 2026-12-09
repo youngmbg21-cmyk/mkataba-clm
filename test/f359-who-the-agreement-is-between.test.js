@@ -65,7 +65,7 @@ const world = () => buildWorld({ contractView: true, metadata: true }).win;
    name, one address, nothing stored under `parties`. */
 const plainContract = () => ({
   id: 'MK-396', name: 'Warehousing and Transportation Services',
-  party: 'Young', counterparty: 'AIT Worldwide Logistics Norway AS',
+  party: 'Young', counterparty: 'Aerion Worldwide Logistics Norway AS',
   counterpartyEmail: 'k.hansen@aitworldwide.no', status: 'Under Review',
 });
 
@@ -74,9 +74,9 @@ const threeParty = () => {
   const c = plainContract();
   c.parties = [
     { id: 'py_us', name: 'Young', role: 'the Customer', side: 'ours' },
-    { id: 'py_prov', name: 'AIT Worldwide Logistics Norway AS', role: 'the Provider',
+    { id: 'py_prov', name: 'Aerion Worldwide Logistics Norway AS', role: 'the Provider',
       side: 'theirs', involvement: 'negotiate', email: 'k.hansen@aitworldwide.no' },
-    { id: 'py_guar', name: 'AIT Worldwide Logistics AS', role: 'the Guarantor',
+    { id: 'py_guar', name: 'Aerion Worldwide Logistics AS', role: 'the Guarantor',
       side: 'theirs', involvement: 'sign' },
   ];
   return c;
@@ -90,7 +90,7 @@ describe('f359 (1) — one reading, and a record on file answers what it always 
     assert.equal(rows[0].side, 'ours');
     assert.equal(rows[0].name, 'Young', 'our entity on THIS agreement, not the workspace');
     assert.equal(rows[1].side, 'theirs');
-    assert.equal(rows[1].name, 'AIT Worldwide Logistics Norway AS');
+    assert.equal(rows[1].name, 'Aerion Worldwide Logistics Norway AS');
     assert.equal(rows[1].email, 'k.hansen@aitworldwide.no', 'the address comes with it');
     assert.equal(rows[1].involvement, 'negotiate', 'the one outside party negotiates');
   });
@@ -166,12 +166,12 @@ describe('f359 (2) — one writer, and c.counterparty is kept in step', () => {
     const c = plainContract();
     const why = w.partiesSet(c, [
       { id: 'py_us', name: 'Young', side: 'ours' },
-      { id: 'py_a', name: 'AIT Worldwide Logistics AS', side: 'theirs' },
+      { id: 'py_a', name: 'Aerion Worldwide Logistics AS', side: 'theirs' },
       { id: 'py_b', name: 'ait worldwide logistics as', side: 'theirs' },
     ]);
     assert.ok(why && /cannot both be called/i.test(why), 'a sentence, folded case: ' + why);
     assert.ok(!c.parties, 'a refusal writes nothing');
-    assert.equal(c.counterparty, 'AIT Worldwide Logistics Norway AS', 'and moves nothing');
+    assert.equal(c.counterparty, 'Aerion Worldwide Logistics Norway AS', 'and moves nothing');
   });
 
   test('a party with no name is refused', () => {
@@ -260,8 +260,8 @@ describe('f359 (5) — the paper names every party', () => {
   test('three parties read as a list, each with the role the paper gives it', () => {
     const w = world();
     const html = w.docPaperHeadHtml(threeParty());
-    assert.ok(/AIT Worldwide Logistics Norway AS/.test(html), 'the provider is named');
-    assert.ok(/AIT Worldwide Logistics AS/.test(html), 'AND THE GUARANTOR IS NAMED');
+    assert.ok(/Aerion Worldwide Logistics Norway AS/.test(html), 'the provider is named');
+    assert.ok(/Aerion Worldwide Logistics AS/.test(html), 'AND THE GUARANTOR IS NAMED');
     assert.ok(/the Guarantor/.test(html), 'with its own role');
   });
 
@@ -286,7 +286,7 @@ describe('f359 (6) — the register, the fact row and the search', () => {
     assert.equal(w.partiesLead(plainContract()).more, 0, 'so no count is drawn there');
     const L = w.partiesLead(threeParty());
     assert.equal(L.more, 1);
-    assert.equal(L.name, 'AIT Worldwide Logistics Norway AS', 'the lead is the first');
+    assert.equal(L.name, 'Aerion Worldwide Logistics Norway AS', 'the lead is the first');
     assert.equal(L.all.length, 2, 'and the hover carries both');
   });
 
@@ -294,7 +294,7 @@ describe('f359 (6) — the register, the fact row and the search', () => {
     const w = world();
     const c = threeParty();
     assert.ok(w.partiesMatch(c, 'guarantee') === false, 'not a word in any name');
-    assert.ok(w.partiesMatch(c, 'AIT Worldwide Logistics AS'), 'the guarantor is findable');
+    assert.ok(w.partiesMatch(c, 'Aerion Worldwide Logistics AS'), 'the guarantor is findable');
     assert.ok(w.partiesMatch(c, 'norway'), 'and so is the provider');
     assert.ok(!w.partiesMatch(c, ''), 'an empty query matches nothing');
   });

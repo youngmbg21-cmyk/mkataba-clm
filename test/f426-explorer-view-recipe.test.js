@@ -38,10 +38,10 @@ function region(src, name){
   throw new Error('unbalanced ' + name);
 }
 const BOOK = [
-  { id: 'MK-1', name: 'A', counterparty: 'Naivas Supermarkets', folder: 'sales', status: 'Draft', value: 10e6, metadata: { liabilityCapped: 'uncapped', governingLaw: 'England' }, obligations: [{ id: 'o1', due: '2027-01-01' }] },
-  { id: 'MK-2', name: 'B', counterparty: 'Carrefour Kenya', folder: 'sales', status: 'Signed', value: 40e6, metadata: { liabilityCapped: 'capped', governingLaw: 'Kenya' } },
-  { id: 'MK-3', name: 'C', counterparty: 'Kabras Sugar', folder: 'proc', status: 'Signed', value: 5e6, metadata: {} },
-  { id: 'MK-4', name: 'D', counterparty: 'Kabras Sugar', folder: 'proc', status: 'Under Review', value: 0, metadata: { liabilityCapped: 'capped' } },
+  { id: 'MK-1', name: 'A', counterparty: 'Navira Supermarkets', folder: 'sales', status: 'Draft', value: 10e6, metadata: { liabilityCapped: 'uncapped', governingLaw: 'England' }, obligations: [{ id: 'o1', due: '2027-01-01' }] },
+  { id: 'MK-2', name: 'B', counterparty: 'Carrevale Kenya', folder: 'sales', status: 'Signed', value: 40e6, metadata: { liabilityCapped: 'capped', governingLaw: 'Kenya' } },
+  { id: 'MK-3', name: 'C', counterparty: 'Kalimo Sugar', folder: 'proc', status: 'Signed', value: 5e6, metadata: {} },
+  { id: 'MK-4', name: 'D', counterparty: 'Kalimo Sugar', folder: 'proc', status: 'Under Review', value: 0, metadata: { liabilityCapped: 'capped' } },
 ];
 function world(){
   const w = buildWorld({ intelView: true });
@@ -132,7 +132,7 @@ test('f426 (6) follow-ups narrow what is showing; a fresh "only" starts again; "
   assert.equal(win.eval('intelActive().ids.size'), 2);
   win.igRecipeRun(win.igRecipeParse('of those, only the drafts'));
   assert.deepEqual([...win.eval('intelActive().ids')], ['MK-1'], 'of those = and');
-  win.igRecipeRun(win.igRecipeParse('only Kabras'));
+  win.igRecipeRun(win.igRecipeParse('only Kalimo'));
   assert.deepEqual([...win.eval('intelActive().ids')].sort(), ['MK-3', 'MK-4'], 'a fresh only starts again');
   win.igRecipeRun(win.igRecipeParse('show everything'));
   win.igRecipeRun(win.igRecipeParse('hide the drafts'));

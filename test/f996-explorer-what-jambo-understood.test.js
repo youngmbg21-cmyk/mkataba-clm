@@ -20,13 +20,13 @@ const ROOT = path.join(__dirname, '..');
 const IG = fs.readFileSync(path.join(ROOT, 'js/views/intelligence.js'), 'utf8');
 
 const FIX = () => [
-  { id: 'MK-1', name: 'Lease A', status: 'Signed', counterparty: 'Naivas', folder: 'proc', value: 100 },
-  { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Naivas', folder: 'proc', value: 900 },
-  { id: 'MK-3', name: 'Supply C', status: 'Draft', counterparty: 'Britam', folder: 'sales', value: 300 },
-  { id: 'MK-4', name: 'Supply D', status: 'Under Review', counterparty: 'Britam', folder: 'sales', value: 400 },
+  { id: 'MK-1', name: 'Lease A', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 100 },
+  { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 900 },
+  { id: 'MK-3', name: 'Supply C', status: 'Draft', counterparty: 'Brivam', folder: 'sales', value: 300 },
+  { id: 'MK-4', name: 'Supply D', status: 'Under Review', counterparty: 'Brivam', folder: 'sales', value: 400 },
   { id: 'MK-5', name: 'Supply E', status: 'Signed', counterparty: 'Zamara', folder: 'mfg', value: 50 },
   { id: 'MK-6', name: 'Supply F', status: 'Draft', counterparty: 'Zamara', folder: 'mfg', value: 60 },
-  { id: 'MK-7', name: 'Lease G', status: 'Signed', counterparty: 'Twiga', folder: 'lease', value: 20 },
+  { id: 'MK-7', name: 'Lease G', status: 'Signed', counterparty: 'Ngiri', folder: 'lease', value: 20 },
 ];
 function world() {
   const w = buildWorld({ intelView: true });
@@ -101,7 +101,7 @@ test('f996 (3) the map keeps the N biggest groups from the free reader and from 
 test('f996 (4) POST /api/ai/graph offers and keeps top.groups, and the company\'s words travel on the map', async () => {
   const h = await startHati();
   try {
-    const { admin: c } = await seedWorkspace(h, { contracts: [fixtureContract('MK-G1', 'Office Lease', 'Twiga', 'sales', 5e6, 'Signed')], approvalRules: [] });
+    const { admin: c } = await seedWorkspace(h, { contracts: [fixtureContract('MK-G1', 'Office Lease', 'Ngiri', 'sales', 5e6, 'Signed')], approvalRules: [] });
     h.ai.answerWith(name => name === 'render_graph' ? { note: 'x', answer: '', top: { n: 5, by: 'value', per: 'folder', groups: true } } : null);
     const r = await c.json('/api/ai/graph', { method: 'POST', body: { query: 'top 5 BUs', contracts: [{ id: 'MK-G1' }], screen: { groupBy: 'folder', words: '- Company words (read them so): "BUs" = split folder.' } } });
     assert.deepEqual(r.top, { n: 5, by: 'value', per: 'folder', groups: true, dir: 'down' });

@@ -19,8 +19,8 @@
    row the room still has to load in full — the case the re-read's timing
    guard exists for:
      MK-A2 Nandi Dairy  — a signer named on each side, so a signing link opens
-     MK-B2 Naivas       — a negotiation with nothing on the table
-     MK-R9 Sendy        — signed, owned by the reader (by name, which is how
+     MK-B2 Navira       — a negotiation with nothing on the table
+     MK-R9 Senda        — signed, owned by the reader (by name, which is how
                           contractOwnedBy reads an owner with no id), ending in
                           50 days with 30 days' notice, so the renewal decision
                           falls in 20 (34 until 15 Oct 2026, when the bell
@@ -75,7 +75,7 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
      the Contracts side panel's checklist that offered Decide earlier went with
      the panel (Home's Contracts place draws none). The door pressed is the
      same one (needsYouGo 'renewal'). */
-  const renewal = { ...fixtureContract('MK-R9', 'Primary Distribution — Nairobi to Coast', 'Sendy Ltd', FOLDER_A, 12000000, 'Signed'),
+  const renewal = { ...fixtureContract('MK-R9', 'Primary Distribution — Nairobi to Coast', 'Senda Ltd', FOLDER_A, 12000000, 'Signed'),
     expiry: day(50), metadata: { value: 12000000, currency: 'KES', expiryDate: day(50), noticePeriodDays: 30 },
     owner: { name: 'Amina Otieno' } };
   /* RE-POINTED 27 Sep 2026: every fixture is over 5,000,000 and this stage signs
@@ -190,12 +190,12 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
       const cl = negoClauseList(c).find(x => x && x.clauseId && x.clauseId !== 'front');
       if (cl) c.changes = (c.changes || []).concat([{ id: 'CHG-GA2', status: 'accepted', authorSide: 'counterparty', clauseId: cl.clauseId,
         clauseLabel: (typeof clauseLabel === 'function' ? clauseLabel(cl) : '') || 'Clause', kind: 'edit', changeType: 'edit',
-        author: 'Naivas Legal', createdAt: new Date(Date.now() - 864e5).toISOString(), resolvedAt: new Date().toISOString(), seq: 1 }]);
+        author: 'Navira Legal', createdAt: new Date(Date.now() - 864e5).toISOString(), resolvedAt: new Date().toISOString(), seq: 1 }]);
       persist(c); await flushSaves();
       const full = await api('contracts/MK-B2');
       const payload = buildSharePayload(full, await sha256(canonicalDoc(full)), null, { purpose: 'negotiate' });
       const r = await api('shares', 'POST', { payload, channel: 'link', purpose: 'negotiate', durable: true,
-        recipient: { name: 'Naivas Legal', email: 'legal@naivas.example' } });
+        recipient: { name: 'Navira Legal', email: 'legal@navira.example' } });
       return r && r.token || null;
     });
     const cp2 = await ctx.newPage();

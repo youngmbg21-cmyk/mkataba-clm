@@ -3,7 +3,7 @@
         currency it was said in — the reader fills it and carries the currency (draftCurrencyOf), the New agreement
         sheet names the value box in it (naCurDress) and stamps the new contract in it (naCurStamp), so every reader
         of its money (fmtMoneyOf → contractCurrency) follows.
-     #3 "Which one is you?" offered part of Maersk's street address and "nShift [address] [address]": a party's name
+     #3 "Which one is you?" offered part of Mervik's street address and "nShift [address] [address]": a party's name
         ends at its company form, else at its own line; an address is no name (paperPartiesOf). */
 'use strict';
 const { test, describe } = require('node:test');
@@ -72,14 +72,14 @@ describe('f1398 #3 a party\'s name is its name, never its address', () => {
       'A.P. Møller - Mærsk A/S:Customer | nShift AB:Provider');
   });
   test('names with their addresses on one line', () => {
-    assert.equal(names('This Agreement is made between Maersk A/S, Esplanaden 50, 1098 Copenhagen K (the "Customer") and nShift AB, Kungsgatan 12, 111 43 Stockholm (the "Provider").'),
-      'Maersk A/S:Customer | nShift AB:Provider');
-    assert.equal(names('This Agreement is made between Maersk A/S Esplanaden 50 1098 Copenhagen (the "Customer") and nShift AB Kungsgatan 12 Stockholm (the "Provider").'),
-      'Maersk A/S:Customer | nShift AB:Provider');
+    assert.equal(names('This Agreement is made between Mervik A/S, Esplanaden 50, 1098 Copenhagen K (the "Customer") and nShift AB, Kungsgatan 12, 111 43 Stockholm (the "Provider").'),
+      'Mervik A/S:Customer | nShift AB:Provider');
+    assert.equal(names('This Agreement is made between Mervik A/S Esplanaden 50 1098 Copenhagen (the "Customer") and nShift AB Kungsgatan 12 Stockholm (the "Provider").'),
+      'Mervik A/S:Customer | nShift AB:Provider');
   });
   test('a numbered BETWEEN block, and the plain sentence, still read', () => {
-    assert.equal(names('FRAMEWORK AGREEMENT\nBETWEEN:\n1. Maersk A/S, a company registered in Denmark ("Customer")\n2. nShift AB, Stockholm ("Provider")\nWHEREAS the parties'),
-      'Maersk A/S:Customer | nShift AB:Provider');
+    assert.equal(names('FRAMEWORK AGREEMENT\nBETWEEN:\n1. Mervik A/S, a company registered in Denmark ("Customer")\n2. nShift AB, Stockholm ("Provider")\nWHEREAS the parties'),
+      'Mervik A/S:Customer | nShift AB:Provider');
     assert.equal(names('This Agreement is made on 1 March 2025 between GULIZ LLC, a company incorporated in Turkey (the "Buyer") and SAINT-GOBAIN BYGGEVARER AS, of Oslo (the "Supplier"). WHEREAS'),
       'GULIZ LLC:Buyer | SAINT-GOBAIN BYGGEVARER AS:Supplier');
   });

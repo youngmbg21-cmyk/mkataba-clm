@@ -46,19 +46,19 @@ const F = (id, sev) => ({ id, sev, title: 'Finding ' + id });
    contract, two ending within ninety days (one decided), an auto-renewal,
    three stages, and the four states a risk-map dot can be in. */
 const BOOK = () => [
-  { id: 'MK-HI', name: 'Supply', counterparty: 'Kabras', status: 'Signed', value: 9000000, rounds: rounds(3),
+  { id: 'MK-HI', name: 'Supply', counterparty: 'Kalimo', status: 'Signed', value: 9000000, rounds: rounds(3),
     expiry: day(30), metadata: { category: 'supply', renewalType: 'auto-renew' },
     scan: { findings: [F('h1', 'high'), F('m1', 'med')], dismissed: [] } },
-  { id: 'MK-SOME', name: 'Services', counterparty: 'Naivas', status: 'Under Review', value: 5000000, rounds: rounds(1),
+  { id: 'MK-SOME', name: 'Services', counterparty: 'Navira', status: 'Under Review', value: 5000000, rounds: rounds(1),
     expiry: day(60), metadata: { category: 'services' },
     scan: { findings: [F('m2', 'med')], dismissed: [] } },
-  { id: 'MK-OK', name: 'Lease', counterparty: 'Britam', status: 'Signed', value: 4000000, rounds: rounds(2),
+  { id: 'MK-OK', name: 'Lease', counterparty: 'Brivam', status: 'Signed', value: 4000000, rounds: rounds(2),
     expiry: day(400), metadata: { category: 'lease' }, scan: { findings: [], dismissed: [] } },
-  { id: 'MK-NEW', name: 'Works', counterparty: 'KenGen', status: 'Draft', value: 3000000, rounds: [],
+  { id: 'MK-NEW', name: 'Works', counterparty: 'RifGen', status: 'Draft', value: 3000000, rounds: [],
     expiry: day(500), metadata: { category: 'works' } },
-  { id: 'MK-OLD', name: 'Old cleaning', counterparty: 'Bidco', status: 'Signed', value: 2000000, rounds: rounds(1),
+  { id: 'MK-OLD', name: 'Old cleaning', counterparty: 'Bredo', status: 'Signed', value: 2000000, rounds: rounds(1),
     expiry: day(-30), metadata: { category: 'services' }, scan: { findings: [], dismissed: [] } },
-  { id: 'MK-NDA', name: 'NDA', counterparty: 'Twiga', status: 'Signed', value: 0, valueType: 'none', rounds: [],
+  { id: 'MK-NDA', name: 'NDA', counterparty: 'Ngiri', status: 'Signed', value: 0, valueType: 'none', rounds: [],
     expiry: day(700), metadata: { category: 'nda' } },
   { id: 'MK-GONE', name: 'Declined', counterparty: 'Ghost', status: 'Declined', value: 99000000, rounds: [],
     expiry: day(40), metadata: { category: 'supply' } },
@@ -205,10 +205,10 @@ describe('F429 (4) — the risk map is coloured by what Copilot found, never by 
     const w = world();
     const svg = w.pfRiskSvg(w.pfRiskData(), 600);
     const dot = cp => (svg.match(new RegExp(`data-pf-cp="${cp}"[\\s\\S]*?<circle[^>]*>`)) || [''])[0];
-    assert.match(dot('Kabras'), /fill="var\(--st-ruby-dot\)"/);
-    assert.match(dot('Naivas'), /fill="var\(--st-amber-dot\)"/);
-    assert.match(dot('Britam'), /fill="var\(--st-green-dot\)"/);
-    assert.match(dot('KenGen'), /fill="var\(--color-surface\)" stroke="var\(--color-neutral-400\)"/);
+    assert.match(dot('Kalimo'), /fill="var\(--st-ruby-dot\)"/);
+    assert.match(dot('Navira'), /fill="var\(--st-amber-dot\)"/);
+    assert.match(dot('Brivam'), /fill="var\(--st-green-dot\)"/);
+    assert.match(dot('RifGen'), /fill="var\(--color-surface\)" stroke="var\(--color-neutral-400\)"/);
   });
   test('the old risk band is not asked', () => {
     const body = PF.slice(PF.indexOf('function pfFindState'), PF.indexOf('function pfRiskMap'));

@@ -50,7 +50,7 @@ const NEW = t => t
   const errors = [];
   try {
     const me = (await W.admin.json('/api/bootstrap')).me;
-    const c0 = fixtureContract(ID, 'Warehousing and Transportation Services', 'AIT Worldwide Logistics Norway AS', FOLDER_A, 900000, 'Under Review', DOC);
+    const c0 = fixtureContract(ID, 'Warehousing and Transportation Services', 'Aerion Worldwide Logistics Norway AS', FOLDER_A, 900000, 'Under Review', DOC);
     Object.assign(c0, { owner: { id: me.id, name: me.name }, negotiation: { round: 1, turn: 'owner', turnAt: new Date().toISOString(), rounds: [] } });
     await W.admin.json('/api/contracts/' + ID, { method: 'PUT', body: { contract: c0, baseVersion: 0 } });
     const page = await (await browser.newContext({ viewport: { width: 1536, height: 730 } })).newPage();

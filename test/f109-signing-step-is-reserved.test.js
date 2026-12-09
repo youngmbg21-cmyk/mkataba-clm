@@ -48,7 +48,7 @@ describe('f109 — a reserved signing step is reserved on the server', () => {
   /* A contract whose FIRST step is reserved for the CFO (Deep Check R7-2, 29 Nov 2026: our signature is asked its turn
      too, so the CFO signs first here — the reserved-step rule is what is measured, not the order). */
   async function withRoute(id){
-    const c = { id, name: 'Supply Agreement ' + id, counterparty: 'Kabras Sugar',
+    const c = { id, name: 'Supply Agreement ' + id, counterparty: 'Kalimo Sugar',
       folder: 'proc', value: 1000000, valueType: 'standard', template: 'RM',
       status: 'Under Review', format: 'text', redlineText: 'Article 1\n\nWording.',
       fields: {}, metadata: {}, comments: [], obligations: [], rounds: [], versions: [],

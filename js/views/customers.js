@@ -49,8 +49,8 @@ const _cu = { stream: 'all', owner: 'all', nda: 'all', status: 'live', q: '', sh
 const CU_PAGE = 10;
 
 function cuNameOf(c){ return String((c && c.counterparty) || '').trim(); }
-/* One shelf per name, whatever its case or spacing: "Naivas Ltd" and "naivas
-   ltd" are one customer; "Naivas Supermarkets" and "Naivas Ltd" are two until
+/* One shelf per name, whatever its case or spacing: "Navira Ltd" and "navira
+   ltd" are one customer; "Navira Supermarkets" and "Navira Ltd" are two until
    the contract is renamed — HaTi has no customer record of its own, and this
    is not a second place for a fact that lives on the contract. */
 function cuKeyOf(name){ return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
@@ -121,7 +121,7 @@ function cuCustomers(book){
   }
   return [...map.values()].map(r => {
     /* The shelf wears the spelling most of its contracts use; on a tie the
-       one written with capitals ("Naivas Supermarkets" over "naivas
+       one written with capitals ("Navira Supermarkets" over "navira
        supermarkets"), then the first in the alphabet — never the order the
        list happened to arrive in. */
     r.name = Object.keys(r.spell).sort((a, b) => (r.spell[b] - r.spell[a])
@@ -555,7 +555,7 @@ async function partyLookup(name, opts){
 }
 /* WHAT A CONTRACT'S PARTIES CLAUSE SAYS OF WHERE THEY ARE — a suggestion,
    never a fact. The address their own parties row carries on a contract, else
-   the sentence of the wording that names them ("…Kabras Sugar Ltd of P.O. Box
+   the sentence of the wording that names them ("…Kalimo Sugar Ltd of P.O. Box
    30, Kisumu, Kenya…"). The city offered is the address's last part that is a
    place's name: never a number, a box, a postcode or a country (the
    browser's own list of countries, Intl.DisplayNames). Where no part is a
@@ -592,7 +592,7 @@ function cuCityFromAddress(addr){
   }
   return '';
 }
-/* the address a sentence gives right after the party's name: "…Kabras Sugar
+/* the address a sentence gives right after the party's name: "…Kalimo Sugar
    Ltd of P.O. Box 30, Kisumu (the "Supplier")…" — up to its first bracket,
    semicolon, quote, line, "and", "hereinafter" or the sentence's end */
 const CU_ADDR_LEAD = /^[\s,]*(?:(?:(?!\.\s)[^;()\n"“]){0,80}?[\s,])?(?:of|at|located at|situated at|based in|whose (?:registered )?(?:office|address|place of business) is(?: at)?|having its (?:registered )?(?:office|address|place of business) (?:at|in)|(?:registered|principal) (?:office|address)(?: is)?(?: at)?)\s+/i;
@@ -626,7 +626,7 @@ function partyCitySuggest(key){
 }
 /* TELL JAMBO, HE FILLS IT IN (owner, 19 Nov 2026: "I am simply able to instruct jambo to add so and so as the contact
    for this company and then it does it for me and I just have to press add or save"). One sentence typed in any Jambo
-   box — "Add Grace Wambui, Head of Buying, grace@naivas.co.ke, +254 722 418 305, she signs for them" — is READ HERE,
+   box — "Add Grace Wambui, Head of Buying, grace@navira.co.ke, +254 722 418 305, she signs for them" — is READ HERE,
    by rule, no AI: the party (named in the words, else the one chosen on Parties), the name, job title, email, phone and
    role. It opens the ONE contact sheet filled in, each line marked "from your words"; NOTHING is saved until Add.
    Null when the words are not asking to add a contact (the other readers go on). */
@@ -735,7 +735,7 @@ function cuMonthYear(iso, short){
   try { return new Date(iso + 'T00:00:00Z').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { month: short ? 'short' : 'long', year: 'numeric', timeZone: 'UTC' }); } catch (_){ globalThis.hatiQuiet?.('views/customers:cuMonthYear', _); return iso; }
 }
 /* the party's name as a sentence says it: "People at Nordvik", "Draft an
-   agreement with Kabras Sugar" — its legal form left off, never anything else */
+   agreement with Kalimo Sugar" — its legal form left off, never anything else */
 const CU_LEGAL_TAIL = /[\s,]+(?:ab|ltd\.?|limited|plc|llc|inc\.?|oy|oyj|as|asa|a\/s|aps|gmbh|bv|nv|sa|sarl|srl|spa|pty|pte|co\.?\s*ltd\.?|company limited|corp\.?|corporation)$/i;
 function cuShortName(name){
   const n = String(name || '').trim();

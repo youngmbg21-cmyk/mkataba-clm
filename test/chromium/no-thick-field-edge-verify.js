@@ -69,7 +69,7 @@ const check = (name, pass, detail) => { console.log(`${pass ? 'PASS' : 'FAIL'}  
       check(`${name}: no pressed field shows a ring, a glow, a thick or a dark edge (${R.n} fields)`, R.n > 0 && R.bad.length === 0, R.bad.slice(0, 3).join(' | '));
     };
     await visit('Parties', () => setView('customers'), () => !!document.querySelector('#cun-q'));
-    await visit('Contacts pop-up', () => partyContactsOpen('naivas supermarkets', { add: true }), () => !!document.getElementById('pc-name'));
+    await visit('Contacts pop-up', () => partyContactsOpen('navira supermarkets', { add: true }), () => !!document.getElementById('pc-name'));
     await page.evaluate(() => { try { closeModal(); } catch (_) {} });
     await visit('Contracts', () => { regPlaceSet({ show: 'list' }); setView('register'); }, () => !!document.querySelector('#ct-place input[type="search"]'));
     await visit('People', () => setView('directory'), () => !!document.querySelector('#dirn-q'));

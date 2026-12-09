@@ -167,7 +167,7 @@ describe('f800 (5) the possessive, in the reader\'s language', () => {
     const was = win.langId();
     try {
       win.langSet('sv');
-      assert.deepEqual(['Sara', 'Jonas', 'Kettle & Co', 'IKEA', 'Nordvik Logistik'].map(n => win.agPoss(n)), ['Saras', 'Jonas', 'Kettle & Co:s', 'IKEA:s', 'Nordvik Logistiks']);
+      assert.deepEqual(['Sara', 'Jonas', 'Kettle & Co', 'VIKA', 'Nordvik Logistik'].map(n => win.agPoss(n)), ['Saras', 'Jonas', 'Kettle & Co:s', 'VIKA:s', 'Nordvik Logistiks']);
     } finally { win.langSet(was); }
   });
 });

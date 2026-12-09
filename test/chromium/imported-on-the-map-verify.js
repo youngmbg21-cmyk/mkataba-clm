@@ -44,9 +44,9 @@ const imp = (id, name, cp, folder, value) => ({ ...fixtureContract(id, name, cp,
   upload: { fileName: name + '.pdf' }, migration: { importedAt: '2026-10-01T09:00:00Z', batch: 'b-1', needsReview: false } });
 const up = (id, name, cp, folder, value) => ({ ...fixtureContract(id, name, cp, folder, value, 'Under Review'), source: 'upload', upload: { fileName: name + '.pdf' } });
 const BOOK = FIXTURES.concat([
-  imp('MK-I1', 'Old lease one', 'Naivas Supermarkets', 'proc', 3e6), imp('MK-I2', 'Old lease two', 'Kabras Sugar', 'sales', 2e6),
+  imp('MK-I1', 'Old lease one', 'Navira Supermarkets', 'proc', 3e6), imp('MK-I2', 'Old lease two', 'Kalimo Sugar', 'sales', 2e6),
   imp('MK-I3', 'Old supply', 'Nandi Dairy', 'proc', 1e6),
-  up('MK-U1', 'Single upload one', 'Wasoko', 'proc', 4e6), up('MK-U2', 'Single upload two', 'Twiga Foods', 'sales', 5e6)]);
+  up('MK-U1', 'Single upload one', 'Wamoko', 'proc', 4e6), up('MK-U2', 'Single upload two', 'Ngiri Foods', 'sales', 5e6)]);
 
 (async () => {
   const ai = await startScriptedAi();
@@ -78,7 +78,7 @@ const BOOK = FIXTURES.concat([
     console.log('\n1 · the owner\'s ask, in the dock\'s own box');
     ai.reset();
     ai.script({ content: [{ type: 'tool_use', id: 'tu_g', name: 'render_graph', input: { where: { imported: true }, action: 'filter', note: 'Imported',
-      answer: 'These 29 contracts were imported, the largest the Naivas lease.' } }] });
+      answer: 'These 29 contracts were imported, the largest the Navira lease.' } }] });
     if (await askInBox('Show me which contracts were imported')) {
       const got = await until(n => { const m = intel.history[intel.history.length - 1]; if (!m || m.role !== 'assistant' || !m.listIds) return null;
         const act = intelActive(); return { kept: act.ids ? [...act.ids].sort() : null, action: act.action, list: m.listIds.slice().sort(),

@@ -16,7 +16,7 @@ const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const FOOT = '<div id="cv"><div class="rl-paper-foot"><div class="rl-sigline"><span class="rl-sigrule"></span><span class="rl-sigfor">For Highland Ltd</span></div>'
-  + '<div class="rl-sigline"><span class="rl-sigrule"></span><span class="rl-sigfor">For Naivas</span></div></div></div>';
+  + '<div class="rl-sigline"><span class="rl-sigrule"></span><span class="rl-sigfor">For Navira</span></div></div></div>';
 function world(){
   const dom = new JSDOM('<!doctype html><body>' + FOOT + '</body>', { runScripts: 'outside-only' });
   const W = dom.window;
@@ -31,14 +31,14 @@ const said = W => [...cv(W).querySelectorAll('.rl-sigline')].map(el => el.textCo
 
 test('f1195 (1) a named signer: name, order badge, title for company', () => {
   const W = world();
-  const c = { id: 'MK-1', counterparty: 'Naivas', signatures: [], signerPlan: [
+  const c = { id: 'MK-1', counterparty: 'Navira', signatures: [], signerPlan: [
     { party: 'internal', name: 'Amina Otieno', role: 'Chief Executive Officer' }, { party: 'counterparty', name: 'Peter Kamau', role: 'Commercial Director' }] };
   assert.equal(W.pagesSignNames(cv(W), c), 2);
-  assert.deepEqual(said(W), ['Amina Otienosigns 1stChief Executive Officer, for Highland Ltd', 'Peter Kamausigns 2ndCommercial Director, for Naivas']);
+  assert.deepEqual(said(W), ['Amina Otienosigns 1stChief Executive Officer, for Highland Ltd', 'Peter Kamausigns 2ndCommercial Director, for Navira']);
 });
 
 test('f1195 (2) nobody named: an amber space, none when it may not be owed', () => {
-  const W = world(), c = { id: 'MK-2', counterparty: 'Naivas', signatures: [], signerPlan: [] };
+  const W = world(), c = { id: 'MK-2', counterparty: 'Navira', signatures: [], signerPlan: [] };
   assert.equal(W.pagesSignNames(cv(W), c), 2);
   assert.equal(cv(W).querySelectorAll('.rl-sn-owed').length, 2);
   assert.equal(W.pagesSignNames(cv(W), c, { owed: false }), 0);
@@ -46,11 +46,11 @@ test('f1195 (2) nobody named: an amber space, none when it may not be owed', () 
 });
 
 test('f1195 (3) painted twice draws once; taken off, the foot is as it was', () => {
-  const W = world(), c = { id: 'MK-1', counterparty: 'Naivas', signatures: [], signerPlan: [{ party: 'internal', name: 'Amina Otieno', role: 'CEO' }] };
+  const W = world(), c = { id: 'MK-1', counterparty: 'Navira', signatures: [], signerPlan: [{ party: 'internal', name: 'Amina Otieno', role: 'CEO' }] };
   W.pagesSignNames(cv(W), c); W.pagesSignNames(cv(W), c);
   assert.equal(cv(W).querySelectorAll('.rl-signames').length, 2);
   W.pagesSignNamesOff(cv(W));
-  assert.deepEqual(said(W), ['For Highland Ltd', 'For Naivas']);
+  assert.deepEqual(said(W), ['For Highland Ltd', 'For Navira']);
 });
 
 test('f1195 (4) wired where the paper is painted, standing aside where it must', () => {

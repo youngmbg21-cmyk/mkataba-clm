@@ -33,7 +33,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'views', 'contract.
 function stage(){
   const w = buildWorld({ negotiationView: true, contractView: true });
   const { win } = w;
-  const c = { id: 'MK-1', name: 'Agreement MK-1', counterparty: 'Kabras Sugar',
+  const c = { id: 'MK-1', name: 'Agreement MK-1', counterparty: 'Kalimo Sugar',
     template: 'RM', status: 'Under Review', folder: 'proc', fields: {}, metadata: {},
     audit: [], rounds: [], versions: [], signatures: [], comments: [], changes: [],
     redlineText: 'SUPPLY AGREEMENT\n1. SUPPLY\nThe Supplier shall supply goods.',

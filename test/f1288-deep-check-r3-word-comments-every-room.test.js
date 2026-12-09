@@ -15,14 +15,14 @@ const BODY = ['SUPPLY AGREEMENT', '1. SUPPLY', '1. The Supplier shall deliver th
   '2. PAYMENT', '2. All invoices are payable within thirty days.'].join('\n');
 test('the Word file for one party carries no other party\'s notes and no adviser\'s', async () => {
   const { win } = buildPortal();
-  const c = { id: 'MK-W6', name: 'Supply Agreement', counterparty: 'Kabras Sugar', status: 'Draft', folder: 'proc',
+  const c = { id: 'MK-W6', name: 'Supply Agreement', counterparty: 'Kalimo Sugar', status: 'Draft', folder: 'proc',
     redlineText: BODY, format: 'text', fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [],
-    parties: [{ id: 'p1', name: 'Kabras Sugar', side: 'theirs', involvement: 'negotiate' },
-      { id: 'p2', name: 'Mumias Logistics', side: 'theirs', involvement: 'negotiate' }],
+    parties: [{ id: 'p1', name: 'Kalimo Sugar', side: 'theirs', involvement: 'negotiate' },
+      { id: 'p2', name: 'Mulima Logistics', side: 'theirs', involvement: 'negotiate' }],
     _messages: [
-      { id: 1, side: 'counterparty', author: 'Erik at Kabras', topic: 'general', body: 'KABRAS-ROOM-NOTE about monthly', at: '2026-11-01T09:00:00Z',
+      { id: 1, side: 'counterparty', author: 'Erik at Kalimo', topic: 'general', body: 'KALIMO-ROOM-NOTE about monthly', at: '2026-11-01T09:00:00Z',
         partyId: 'p1', meta: { id: 'n1', anchor: { clauseId: 'cl_x', quote: 'deliver the goods monthly' } } },
-      { id: 2, side: 'counterparty', author: 'Otieno at Mumias', topic: 'general', body: 'MUMIAS-ROOM-NOTE about monthly', at: '2026-11-02T09:00:00Z',
+      { id: 2, side: 'counterparty', author: 'Otieno at Mulima', topic: 'general', body: 'MULIMA-ROOM-NOTE about monthly', at: '2026-11-02T09:00:00Z',
         partyId: 'p2', meta: { id: 'n2', anchor: { clauseId: 'cl_x', quote: 'deliver the goods monthly' } } },
       { id: 3, side: 'adviser', author: 'Our outside counsel', topic: 'general', body: 'ADVISER-NOTE do not give way on thirty days', at: '2026-11-03T09:00:00Z',
         meta: { id: 'n3', anchor: { clauseId: 'cl_x', quote: 'payable within thirty days' } } },
@@ -33,7 +33,7 @@ test('the Word file for one party carries no other party\'s notes and no adviser
   const f = win.wordTrackedFile(c, { side: 'owner' });
   const x = await win.docxExtract(f.bytes);
   const all = JSON.stringify(x) + ' ' + Buffer.from(f.bytes).toString('latin1');
-  assert.ok(/KABRAS-ROOM-NOTE/.test(all), 'control: the file carries the external notes as comments (' + JSON.stringify(f.comments || {}) + ')');
-  const adviser = /ADVISER-NOTE/.test(all), other = /MUMIAS-ROOM-NOTE/.test(all);
+  assert.ok(/KALIMO-ROOM-NOTE/.test(all), 'control: the file carries the external notes as comments (' + JSON.stringify(f.comments || {}) + ')');
+  const adviser = /ADVISER-NOTE/.test(all), other = /MULIMA-ROOM-NOTE/.test(all);
   assert.ok(!adviser && !other, `crossed into the Word file: adviser's note ${adviser}, the other party's room note ${other}`);
 });

@@ -41,7 +41,7 @@ test('R6-3 a route naming only our side is not a signing: one signature of ours 
   c.signerPlan[0].signed = true; c.signerPlan[0].at = iso();
   const r = await put(W.unrestricted, c, v);
   [c] = await get(W.admin, 'MK-B2');
-  assert.notEqual(c.status, 'Signed', `sealed as executed with only our signature — Naivas never signed (route save ${r0.status}, sign ${r.status})`);
+  assert.notEqual(c.status, 'Signed', `sealed as executed with only our signature — Navira never signed (route save ${r0.status}, sign ${r.status})`);
 });
 
 test('R6-3 our signature is refused where nobody is named to sign (the page asks "Add signers" first)', async () => {

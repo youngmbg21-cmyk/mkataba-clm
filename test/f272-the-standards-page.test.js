@@ -46,7 +46,7 @@ const change = o => ({
   createdAt: o.at, updatedAt: o.at,
 });
 const contract = (id, changes, extra) => Object.assign({
-  id, name: id + ' agreement', counterparty: 'Kabras Sugar', status: 'Signed',
+  id, name: id + ' agreement', counterparty: 'Kalimo Sugar', status: 'Signed',
   folder: 'proc', fields: {}, metadata: {}, obligations: [], audit: [],
   rounds: [], versions: [], signatures: [], comments: [], changes,
   negotiation: { round: 2 },

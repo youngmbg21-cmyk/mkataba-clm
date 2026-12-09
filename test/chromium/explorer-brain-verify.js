@@ -24,7 +24,7 @@ const { startHati, seedWorkspace, fixtureContract, FIXTURES } = require('../help
    and one contract (MK-BR7) twelve times the size of its neighbours. */
 const STREAMS = ['proc', 'sales', 'mfg', 'dist', 'mktg'], STAGES = ['Draft', 'Under Review', 'Signed', 'Signed', 'Declined'];
 const NAMES = ['Packaging Film Supply', 'Cold Chain Logistics', 'Distributor Agreement', 'Office Lease', 'Audit Engagement', 'Media Buying', 'Retail Listing', 'IT Support'];
-const BOOK = FIXTURES.concat(Array.from({ length: 40 }, (_, i) => fixtureContract('MK-BR' + i, NAMES[i % NAMES.length], ['Naivas', 'Bidco', 'Kenafric', 'Twiga'][i % 4],
+const BOOK = FIXTURES.concat(Array.from({ length: 40 }, (_, i) => fixtureContract('MK-BR' + i, NAMES[i % NAMES.length], ['Navira', 'Bredo', 'Kenovira', 'Ngiri'][i % 4],
   STREAMS[i % STREAMS.length], ((i * 37) % 90 + 5) * 1e6 * (i === 7 ? 12 : 1), STAGES[i % STAGES.length])));
 
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'explorer-brain');

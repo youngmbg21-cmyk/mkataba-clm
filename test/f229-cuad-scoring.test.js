@@ -172,8 +172,8 @@ test('f229-5c role words are skipped, or everything would match something', () =
   // spans. The roles drop out first, so "first-named" means the first real
   // COMPANY, not the word "Seller".
   const key = [span('Seller', 0), span('ACME HOLDINGS INC', 8),
-               span('Buyer', 30), span('NAIVAS LIMITED', 40)];
-  assert.equal(S.counterpartyVerdict('Naivas', key), true);
+               span('Buyer', 30), span('NAVIRA LIMITED', 40)];
+  assert.equal(S.counterpartyVerdict('Navira', key), true);
   assert.equal(S.counterpartyVerdict('Acme Holdings', key), false, 'still the first-named');
   assert.equal(S.counterpartyVerdict('Buyer', key), false, 'a role is not a party');
 });
@@ -181,8 +181,8 @@ test('f229-5c role words are skipped, or everything would match something', () =
 test('f229-5c2 one company name and the rest roles cannot be judged -> excluded', () => {
   // The single name IS the first-named, so the owner's rule has nothing to
   // accept. Excluded is the honest answer; guessing would invent a verdict.
-  const key = [span('Seller', 0), span('Buyer', 8), span('NAIVAS LIMITED', 20)];
-  assert.equal(S.counterpartyVerdict('Naivas', key), null);
+  const key = [span('Seller', 0), span('Buyer', 8), span('NAVIRA LIMITED', 20)];
+  assert.equal(S.counterpartyVerdict('Navira', key), null);
 });
 
 test('f229-5d corporate suffixes are noise, not a wrong answer', () => {

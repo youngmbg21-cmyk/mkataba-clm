@@ -159,7 +159,7 @@ const STATUS_DOT = {'Draft':'var(--st-gray-dot)','Under Review':'var(--st-amber-
    would start a negotiation on a contract merely asked about. */
 const GRAPH_EDGE_KINDS = ['family','chain','party'];
 /* Fold a counterparty name the way obligationAlreadyOn folds a description:
-   case and whitespace go, nothing else — "Naivas Ltd" and "Naivas" are two
+   case and whitespace go, nothing else — "Navira Ltd" and "Navira" are two
    parties, because saying they are one is a guess about the record. */
 /* A SPAN OF DAYS SAID AT THE SCALE IT IS (Young, 3 Oct 2026: "3385 d past
    decision" on the map). Under two months in days, under two years in months,
@@ -1569,7 +1569,7 @@ function graphInterpret(qRaw){
    that says "template" or "start from" goes on as any question. */
 const IG_TEMPLATE_RE=/\btemplates?\b[^.?!]{0,40}\b(?:to use|should (?:i|we) use|do (?:i|we) use|could (?:i|we) use|to start|start(?:ing)? (?:from|with)|for (?:a|an|this|my|our|the next|a new|new)\b)|\b(?:recommend|suggest|pick|choose|find)\b[^.?!]{0,20}\b(?:a |the |our )?(?:best |right |good )?(?:templates?|starting point|precedent|base)\b|\b(?:starting point|precedent|model (?:contract|agreement))\b[^.?!]{0,20}\bfor\b|\bwhich (?:contract|agreement|deal)\b[^.?!]{0,40}\b(?:base|start from|use as)\b|(?<!\p{L})(?:vilken mall|vilka mallar|föreslå en mall|rekommendera en mall|utgångspunkt för|vilket avtal ska (?:jag|vi) utgå från)(?!\p{L})/iu;
 /* A REQUEST TO BOOK OR FIND TIME is the Calendar's (owner, 18 Oct 2026): "book
-   a meeting with Naivas on Tuesday at 2pm" was read as a question about the
+   a meeting with Navira on Tuesday at 2pm" was read as a question about the
    contract map. A calendar verb with something to put in a calendar — a
    meeting, a call, an hour, time for or with someone, "in my calendar" — goes
    to the Calendar's own Jambo (calHandOff), who plans and answers. */
@@ -1869,8 +1869,8 @@ function igHomeValue(c){ if(typeof window.fxRankValue==='function') return fxRan
   if(!c||(typeof isMonetary==='function'&&!isMonetary(c))||!(Number(c.value||0)>0)) return null; return Number(c.value||0); }
 /* THE READER'S WORDS, FOR BOTH SCREENS (the owner's review, 3 Oct 2026
    evening: "Show me all Juno contracts" showed everything). Every condition
-   carries the FIELD it reads (conditions on one field are OR-ed — "Naivas
-   and Carrefour", "drafts and signed" — and fields are AND-ed) and the HIT,
+   carries the FIELD it reads (conditions on one field are OR-ed — "Navira
+   and Carrevale", "drafts and signed" — and fields are AND-ed) and the HIT,
    the words in the question it was read from, so a reader can tell whether
    anything in the question was left unread (igLeftover). A counterparty is
    named by its whole name or by its first word — three letters or more and
@@ -1998,8 +1998,8 @@ function igLeftover(text, conds){
     t=t.split(h).join(' '); });
   return t.replace(IG_FILLER,' ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 }
-/* AND across fields, OR within one: "Naivas and Carrefour" is either, "signed
-   Naivas contracts" is both. */
+/* AND across fields, OR within one: "Navira and Carrevale" is either, "signed
+   Navira contracts" is both. */
 function igIdsWhere(conds, base){
   const groups={}; (conds||[]).forEach(x=>{ const f=x.field||x.label; (groups[f]||(groups[f]=[])).push(x); });
   const gs=Object.values(groups);
@@ -2155,7 +2155,7 @@ function igLookRead(q){
     if(!igFactFind(what)&&!/^(?:groups?|grupp(?:er)?|everything|allt)$/.test(what)){
       const c=igConditions(what); if(c.length) return [{ bundle:{ q:what, label:c.map(x=>x.label).join(' · ') } }];
       return [{ namesUnknown:what }]; } }
-  /* some names: "only show names for Juno and Naivas", "names only for signed", "hide the names of drafts" */
+  /* some names: "only show names for Juno and Navira", "names only for signed", "hide the names of drafts" */
   m=q.match(new RegExp('^(?:only\\s+|just\\s+)?(?:show|keep|leave|put)\\s+(?:the\\s+)?'+IG_NAMES_RE+'\\s+(?:only\\s+|just\\s+)?(?:for|of|on)\\s+(?:the\\s+)?(.+)$'))
     ||q.match(new RegExp('^(?:only|just)\\s+'+IG_NAMES_RE+'\\s+(?:for|of|on)\\s+(?:the\\s+)?(.+)$'))
     ||q.match(new RegExp('^'+IG_NAMES_RE+'\\s+only\\s+(?:for|of|on)\\s+(?:the\\s+)?(.+)$'))
@@ -2424,7 +2424,7 @@ function igRecipeParse(qRaw){
   if(vs){ const a=igFactFind(vs[1]), b=igFactFind(vs[2]);
     if(a&&b&&a.key!==b.key&&(views.some(([k])=>k===3)||/against|versus|\bvs\b|\bmot\b|×|\bx\b/.test(rest)||/grid|matrix|rutnät|matris/.test(rest)))
       return { acts:[{ role:'columns', fact:a.key }, { role:'floors', fact:b.key }, { view:3 }], rest:'' }; }
-  /* compare two sets: "compare Sales with Procurement", "Naivas vs Carrefour" */
+  /* compare two sets: "compare Sales with Procurement", "Navira vs Carrevale" */
   const cm=rest.match(/^(?:compare|jämför)\s+(.+?)\s+(?:with|and|to|against|vs\.?|versus|med|och|mot)\s+(.+)$/)||rest.match(/^(.+?)\s+(?:vs\.?|versus)\s+(.+)$/);
   if(cm){ const A=igConditions(cm[1]), B=igConditions(cm[2]); if(A.length&&B.length) return { acts:[{ compare:{ a:A, b:B, aLabel:A.map(x=>x.label).join(' '), bLabel:B.map(x=>x.label).join(' ') } }], rest:'' }; }
   /* WHAT IF A PARTY LEFT (8 Nov 2026, "Build it"): "what if Juno left" */
@@ -2508,7 +2508,7 @@ function igRecipeParse(qRaw){
   const bare=q.replace(/^(?:(?:show(?: me)?|the|our|my|contracts?|avtal(?:en)?|visa|by|efter)\s+)+/,'');
   const f=igFactFind(bare); if(f&&bare.length<=f.len+2) return { acts:[{ ask:f.key }], rest:'' };
   /* CONDITIONS WITH NO VERB ("Juno contracts", "NDAs", "contracts expiring in
-     the next 6 months", "Carrefour drafts") narrow, when the conditions are
+     the next 6 months", "Carrevale drafts") narrow, when the conditions are
      the whole of the question; a question word makes it a highlight. What
      the conditions do not cover goes on to Copilot. */
   { const cq=igConditions(q); if(cq.length&&!igLeftover(q,cq)) return { acts:[{ narrow:{ conds:cq, mode:/^(?:which|what|vilka|vad)\b/.test(q)?'highlight':'only' } }], rest:'' }; }
@@ -3033,7 +3033,7 @@ function igChoicesTwoWays(q, free, res){
   else if(aw.length) choices.push({ label:aw.join(' · '), graph:{ q, res } });
   intel.history.push({ role:'assistant', text:igEsc(i18t('int_choice_ask')), choices });
 }
-/* HaTi NAMES THE SET (Explorer's Jambo audit: "Naivas excluded" stood over Naivas's own twelve): the tag is read off
+/* HaTi NAMES THE SET (Explorer's Jambo audit: "Navira excluded" stood over Navira's own twelve): the tag is read off
    the `where` the map applied, in the map's own words; a set picked by id alone keeps the model's short label */
 function graphWhereLabel(where){
   if(!where||typeof where!=='object') return '';
@@ -3074,7 +3074,7 @@ function igMapSentenceKept(s){
     return parts.length?lead+parts.join(' '):null; }).filter(x=>x!==null);
   return igStrayQuoteOff(kept.join('\n').replace(/\n{3,}/g,'\n\n').trim());
 }
-/* SENTENCES, NOT FULL STOPS (the owner's exam re-run, 10 Nov 2026: "…(e.g. Cold Chain Logistics with Bidco) cluster…"
+/* SENTENCES, NOT FULL STOPS (the owner's exam re-run, 10 Nov 2026: "…(e.g. Cold Chain Logistics with Bredo) cluster…"
    was cut at "e.g." and its tail kept after its head was dropped): a sentence ends at . ! ? before a space, but never
    inside brackets and never after a short abbreviation (e.g., i.e., etc., vs., Ltd., a single letter) */
 const IG_ABBREV_RE=/(?:^|[\s(])(?:e\.g|i\.e|etc|vs|incl|approx|ltd|co|inc|no|nr|cf|al|[a-z])\.$/i;
@@ -3089,7 +3089,7 @@ function igSentencesOf(text){
 }
 /* A STRAY QUOTE MARK at the end (or start) of Jambo's sentence — one with no partner — is not his words */
 /* A SENTENCE ABOUT WHAT IS NOT ON THE MAP IS NOT PRINTED (the analyst exam, 10 Nov 2026: the map kept Sales,
-   Warehousing and Manufacturing and the sentence praised Procurement; "Juno and Kevian each appear 10 times" over
+   Warehousing and Manufacturing and the sentence praised Procurement; "Juno and Kevaro each appear 10 times" over
    12 and 9): with a set on the map, a sentence naming a group the set left out goes; so does one stating a count of
    contracts HaTi did not draw (the book, what is shown, one group's size). */
 function igMapSentenceHonest(text, total){
@@ -3406,7 +3406,7 @@ async function intelAsk(qRaw, opts){
     return;
   }
   /* A WATCH FROM A SENTENCE (21 Oct 2026, js/jambopress.js): "tell me when
-     Siginon replies", "remind me Friday about the NDA" — read without AI and
+     Sigoran replies", "remind me Friday about the NDA" — read without AI and
      proposed here as a card the person presses; before the Calendar's hand-off,
      which would read "remind me Friday" as a booking */
   /* "WHAT AM I LOOKING AT?" TYPED HERE (21 Oct 2026): the side panel's own free reading of the page in front
@@ -8386,9 +8386,9 @@ function intelFrictionLedgerPick(led, lens){
 }
 const _igfPc=v=>Math.round(v*100);
 /* A negotiation is named "<contract> — <counterparty>", unless the contract's
-   own name already says who it is with (a name typed "MSA — Naivas" would
-   otherwise read "MSA — Naivas — Naivas"). The party's first word counts as
-   saying so where it is a real word: "MSA — Naivas" is already about Naivas
+   own name already says who it is with (a name typed "MSA — Navira" would
+   otherwise read "MSA — Navira — Navira"). The party's first word counts as
+   saying so where it is a real word: "MSA — Navira" is already about Navira
    Supermarkets. A display choice only; nothing is matched or counted by it. */
 const _igfDealName=(name,cp)=>{ const n=String(name||''), p=String(cp||'');
   if(!p||p==='(no counterparty)') return n;

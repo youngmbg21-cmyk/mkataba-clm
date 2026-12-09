@@ -38,7 +38,7 @@ function stage(){
   const ob = o => Object.assign({ id: 'ob' + (++n), desc: 'Duty ' + n, due: '', recurring: 'none',
     assignee: '', status: 'open' }, o);
   win.state = { contracts: [
-    { id: 'MK-1', name: 'Supply', counterparty: 'Naivas', status: 'Signed', owner: { name: 'Former Colleague' },
+    { id: 'MK-1', name: 'Supply', counterparty: 'Navira', status: 'Signed', owner: { name: 'Former Colleague' },
       obligations: [
         ob({ due: day(12), assignee: 'Amina Otieno' }),
         ob({ due: day(12), assignee: 'Amina Otieno' }),       // same day: a stacked dot

@@ -3,7 +3,7 @@
 
    Two halves of the same complaint. A Stockholm prospect opening HaTi for the
    first time was shown thirty Kenyan contracts priced in shillings — "Regional
-   Distributor — Mt. Kenya", "Naivas Supermarkets", "Football Kenya Federation"
+   Distributor — Mt. Kenya", "Navira Supermarkets", "Kandanda Kenya Federation"
    — and every form hinted at a `co.ke` address and a KRA PIN. The market
    setting existed; the demo data and the field catalogue never asked it.
 
@@ -27,7 +27,7 @@ const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..');
-const KENYAN = /Kenya|Kenyan|Nairobi|Naivas|Kabras|Nandi|Wilmar|Nampak|Statpack|Kevian|Orbit|Kapa|Krones|CFAO|Siginon|Sendy|Lori|Wasoko|Ramogi|Muranga|Copia|Scanad|Ogilvy Kenya|Aleph|Givaudan East|Britam|Bowmans|Nyanza|Mt\. Kenya|Westlands|Coast|\bKES\b|Otieno|Wanjiku/;
+const KENYAN = /Kenya|Kenyan|Nairobi|Navira|Kalimo|Nandi|Wilvar|Namvik|Statveck|Kevaro|Orbit|Kapa|Krovik|COFA|Sigoran|Senda|Lori|Wamoko|Ramogi|Muranga|Copia|Scavad|Olvera Kenya|Aleph|Gavardin East|Brivam|Bowmans|Nyanza|Mt\. Kenya|Westlands|Coast|\bKES\b|Otieno|Wanjiku/;
 
 function boot() {
   const dom = new JSDOM('<!doctype html><html><body></body></html>',
@@ -82,7 +82,7 @@ describe('f147 — a sample portfolio per market, the same shape either way', ()
   test('the Kenyan portfolio is untouched', () => {
     win.jxSet('kenya');
     const cs = win.sampleContracts();
-    assert.equal(cs[0].counterparty, 'Kabras Sugar (West Kenya Ltd)');
+    assert.equal(cs[0].counterparty, 'Kalimo Sugar (Western Lakes Ltd)');
     assert.equal(cs[0].value, 48000000);
     assert.equal(cs[0].signatory, 'A. Otieno, Director');
     assert.match(cs[0].comments[0].text, /stays Kenyan/);

@@ -107,10 +107,10 @@ describe('f1326 round 21: a contract made from a company standard', () => {
 
   test('R21-2a after the first signature the form\'s answers are frozen with the wording', async () => {
     const tid = await publishedTemplate(W.admin, { name: 'Frozen form R21', category: 'procurement' });
-    const made = await W.admin.json(`/api/templates/${tid}/contracts`, { method: 'POST', body: { folder: 'proc', counterparty: 'Kabras Sugar' } });
+    const made = await W.admin.json(`/api/templates/${tid}/contracts`, { method: 'POST', body: { folder: 'proc', counterparty: 'Kalimo Sugar' } });
     const c = made.contract;
     /* one party has signed (planted, as the signing route leaves it) */
-    await H.plantContract(h, null, { ...c, templateForm: { ...c.templateForm, values: { ...c.templateForm.values, buyer_name: 'Kabras Sugar Ltd' } },
+    await H.plantContract(h, null, { ...c, templateForm: { ...c.templateForm, values: { ...c.templateForm.values, buyer_name: 'Kalimo Sugar Ltd' } },
       signatures: [{ name: 'Wanjiru Otieno', party: 'counterparty', at: new Date().toISOString(), method: 'link' }] });
     const now = await W.admin.json('/api/contracts/' + c.id);
     const stored = now.contract || now;
@@ -121,7 +121,7 @@ describe('f1326 round 21: a contract made from a company standard', () => {
 
   test('R21-2b once one party has signed, the other side\'s form on their link takes no more answers', async () => {
     const tid = await publishedTemplate(W.admin, { name: 'Their form R21', category: 'procurement' });
-    const made = await W.admin.json(`/api/templates/${tid}/contracts`, { method: 'POST', body: { folder: 'proc', counterparty: 'Kabras Sugar', value: 100000 } });
+    const made = await W.admin.json(`/api/templates/${tid}/contracts`, { method: 'POST', body: { folder: 'proc', counterparty: 'Kalimo Sugar', value: 100000 } });
     const id = made.contract.id;
     await H.nameASigner(W.admin, id, { name: 'Grace Njeri', email: 'grace@client.co.ke' });
     const full = await W.admin.json('/api/contracts/' + id); delete full._v;
@@ -130,7 +130,7 @@ describe('f1326 round 21: a contract made from a company standard', () => {
         contract: { id: full.id, name: full.name, counterparty: '', value: 0, valueType: 'none', fields: {}, templateForm: full.templateForm,
           branding: full.branding, redlineText: full.redlineText, format: 'rich' } },
       channel: 'email', recipient: { name: 'Grace Njeri', email: 'grace@client.co.ke' }, expiryDays: 30 } });
-    const ok = await W.admin.raw(`/api/shares/${share.token}/template-values`, { method: 'POST', body: { values: { buyer_name: 'Kabras Sugar Ltd' } } });
+    const ok = await W.admin.raw(`/api/shares/${share.token}/template-values`, { method: 'POST', body: { values: { buyer_name: 'Kalimo Sugar Ltd' } } });
     assert.equal(ok.status, 200, 'before anyone signs, their answers save');
     const stored = await W.admin.json('/api/contracts/' + id); delete stored._v;
     await H.plantContract(h, null, { ...stored, signatures: [{ name: 'Amina Otieno', party: 'internal', at: new Date().toISOString(), method: 'session-authenticated' }] });
@@ -145,7 +145,7 @@ describe('f1326 round 21: a contract made from a company standard', () => {
     let uid; try { const r = d.prepare("SELECT json FROM settings WHERE key='uid'").get(); uid = Number(r && JSON.parse(r.json)) || 100; } finally { d.close(); }
     const taken = 'MK-' + (uid + 1);
     await H.plantContract(h, null, { ...H.fixtureContract(taken, 'An earlier contract R21', 'Nandi Dairy', H.FOLDER_A, 0, 'Draft', '') });
-    const made = await W.admin.json(`/api/templates/${tid}/contracts`, { method: 'POST', body: { folder: 'proc', counterparty: 'Kabras Sugar' } });
+    const made = await W.admin.json(`/api/templates/${tid}/contracts`, { method: 'POST', body: { folder: 'proc', counterparty: 'Kalimo Sugar' } });
     assert.notEqual(made.contract.id, taken, 'the new contract takes a free number');
     const earlier = await W.admin.json('/api/contracts/' + taken);
     assert.equal((earlier.contract || earlier).name, 'An earlier contract R21', 'the earlier contract is untouched');

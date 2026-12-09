@@ -35,7 +35,7 @@ const SUMMARY = 'ROUND-ONE-SUMMARY-payment-terms-moved-to-net-45';
 const PAYLOAD = c => ({ kind: 'hati-share', org: 'Highland Corporate Ltd', contract: c });
 
 function contractFixture(){
-  return { id: 'MK-N1', name: 'Warehousing Services Agreement', counterparty: 'Brut Africa Ltd',
+  return { id: 'MK-N1', name: 'Warehousing Services Agreement', counterparty: 'Brava Africa Ltd',
     folder: 'proc', template: 'WH', status: 'Under Review', format: 'text',
     redlineText: 'Article 1 Payment\n\nPayable within thirty (30) days.',
     fields: {}, metadata: {}, signatures: [], obligations: [], rounds: [], versions: [],

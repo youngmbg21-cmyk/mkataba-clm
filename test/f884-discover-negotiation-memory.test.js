@@ -36,11 +36,11 @@ const ASK = change({ id: 'NOW', status: 'pending', newText: 'within ninety (90) 
 
 describe('f884 (1) one round with this party is enough', () => {
   test('1a their settled round is said, and its wording is what worked before', () => {
-    const now = contract('MK-NOW', 'Siginon Group', [ASK]);
-    const W = win([now, contract('MK-OLD', 'Siginon Group', [change({ id: 'A', status: 'accepted', newText: 'within sixty (60) days', at: '2026-03-01T00:00:00.000Z' })])]);
+    const now = contract('MK-NOW', 'Sigoran Group', [ASK]);
+    const W = win([now, contract('MK-OLD', 'Sigoran Group', [change({ id: 'A', status: 'accepted', newText: 'within sixty (60) days', at: '2026-03-01T00:00:00.000Z' })])]);
     const M = W.precedentMemoryOf(now, ASK);
     assert.ok(M && M.line, JSON.stringify(M));
-    assert.match(M.line, /Siginon Group/);
+    assert.match(M.line, /Sigoran Group/);
     assert.equal(M.withThem, true);
     assert.equal(M.wording.text, 'within sixty (60) days');
     assert.equal(M.wording.ref, 'MK-OLD');
@@ -70,8 +70,8 @@ describe('f884 (3) only their pending ask', () => {
   test('3a our ask, or a settled one, has no memory', () => {
     const ours = change({ id: 'O', status: 'pending', side: 'owner' });
     const done = change({ id: 'D', status: 'accepted' });
-    const now = contract('MK-NOW', 'Siginon Group', [ours, done]);
-    const W = win([now, contract('MK-OLD', 'Siginon Group', [change({ id: 'A', status: 'accepted' })])]);
+    const now = contract('MK-NOW', 'Sigoran Group', [ours, done]);
+    const W = win([now, contract('MK-OLD', 'Sigoran Group', [change({ id: 'A', status: 'accepted' })])]);
     assert.equal(W.precedentMemoryOf(now, ours), null);
     assert.equal(W.precedentMemoryOf(now, done), null);
     assert.equal(W.precedentMemoryOf(now, Object.assign({}, ASK, { superseded: true })), null, 'a superseded ask has no memory');

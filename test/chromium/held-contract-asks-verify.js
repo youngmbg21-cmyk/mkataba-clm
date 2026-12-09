@@ -6,7 +6,7 @@
 
    Measured: once a contract's page was brought up on Home's desk, every
    question typed after it went to that one contract's reading — "show me
-   drafts", "contracts expiring in the next 90 days", "show me the Carrefour
+   drafts", "contracts expiring in the next 90 days", "show me the Carrevale
    contracts", "negotiations", "open MK-105" all answered "I wasn't able to
    finish that" instead of the Board's own free answer. And from a list's
    Jambo box, "show me drafts" opened "What should we draft?".
@@ -25,7 +25,7 @@ const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const DAY = 864e5;
 const BOOK = Array.from({ length: 30 }, (_, i) => {
-  const c = fixtureContract('MK-' + (101 + i), 'Agreement ' + i, ['Carrefour Kenya', 'Naivas Supermarkets', 'Twiga Foods'][i % 3],
+  const c = fixtureContract('MK-' + (101 + i), 'Agreement ' + i, ['Carrevale Kenya', 'Navira Supermarkets', 'Ngiri Foods'][i % 3],
     ['proc', 'sales', 'mfg'][i % 3], (i + 5) * 1e6, ['Signed', 'Under Review', 'Draft'][i % 3]);
   c.expiry = new Date(Date.now() + (20 + i * 25) * DAY).toISOString().slice(0, 10);
   return c;

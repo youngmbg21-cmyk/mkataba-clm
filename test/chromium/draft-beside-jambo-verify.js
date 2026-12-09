@@ -101,7 +101,7 @@ const ID = 'MK-DBJ1';
        example ("Full registered name") moved to the box's hover (its title), so the box is found there */
     const CP = '#na-root input:is([placeholder="Full registered name"], [title="Full registered name"])';
     await waitFor(page, s => !!document.querySelector(s), 6000, CP);
-    await page.fill(CP, 'Brookside Dairy Ltd');
+    await page.fill(CP, 'Brookvale Dairy Ltd');
     await page.evaluate(() => { const s = document.querySelector('#na-root select[data-na-stream], #na-root select'); const o = s && [...s.options].find(x => x.value);
       if (o){ s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); } });
     const n0 = await page.evaluate(() => state.contracts.length);
@@ -109,7 +109,7 @@ const ID = 'MK-DBJ1';
     await page.click('#na-create');
     const made = await waitFor(page, n => !document.getElementById('na-root') && state.contracts.length > n
       ? { view: state.view, page: (document.getElementById('dk-page') || {}).textContent } : null, 12000, n0);
-    check('3 Create lands on the new contract on Home, not back on Settings', !!made && made.view === 'dashboard' && /Brookside Dairy Ltd/.test(made.page || ''), JSON.stringify(made));
+    check('3 Create lands on the new contract on Home, not back on Settings', !!made && made.view === 'dashboard' && /Brookvale Dairy Ltd/.test(made.page || ''), JSON.stringify(made));
 
     console.log('\n4 · Jambo\'s own two rows');
     const ask = async q => {

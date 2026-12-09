@@ -56,20 +56,20 @@ const MK2_MONTH = monthSpan(1);
    contract whose start defaulted to the day it was signed, and one that starts
    and ends inside a single month so its whole value lands in one column. */
 const CONTRACTS = [
-  { id: 'MK-1', name: 'Roofing — Block A', counterparty: 'Naivas', folder: 'proc', status: 'Signed',
+  { id: 'MK-1', name: 'Roofing — Block A', counterparty: 'Navira', folder: 'proc', status: 'Signed',
     value: 6000000, valueType: 'standard', expiry: day(150), signedAt: day(-3), audit: [],
     metadata: { category: 'works', retentionPct: 10, warrantyMonths: 12 } },
-  { id: 'MK-2', name: 'One-month fit-out', counterparty: 'Siginon', folder: 'proc', status: 'Signed',
+  { id: 'MK-2', name: 'One-month fit-out', counterparty: 'Sigoran', folder: 'proc', status: 'Signed',
     value: 4000000, valueType: 'standard', expiry: MK2_MONTH.end, audit: [],
     metadata: { category: 'works', effectiveDate: MK2_MONTH.start, warrantyMonths: 6 } },
-  { id: 'MK-3', name: 'Long refurbishment', counterparty: 'Britam', folder: 'corp', status: 'Under Review',
+  { id: 'MK-3', name: 'Long refurbishment', counterparty: 'Brivam', folder: 'corp', status: 'Under Review',
     value: 3000000, valueType: 'standard', expiry: day(300), audit: [],
     metadata: { category: 'works', effectiveDate: day(-10), retentionPct: 5 } },
   { id: 'MK-4', name: 'No dates at all', counterparty: 'Zamara', folder: 'corp', status: 'Under Review',
     value: 900000, valueType: 'standard', audit: [], metadata: { category: 'works', retentionPct: 4 } },
   { id: 'MK-5', name: 'Lost bid', counterparty: 'Kwezi', folder: 'corp', status: 'Declined',
     value: 2000000, valueType: 'standard', expiry: day(100), audit: [], metadata: { category: 'works', effectiveDate: day(5) } },
-  { id: 'MK-6', name: 'Standing supply', counterparty: 'Naivas', folder: 'proc', status: 'Signed',
+  { id: 'MK-6', name: 'Standing supply', counterparty: 'Navira', folder: 'proc', status: 'Signed',
     value: 5000000, valueType: 'standard', expiry: day(200), audit: [], metadata: { category: 'supply' } },
 ];
 

@@ -74,7 +74,7 @@ test('f226 — a capped signer cannot shrink a contract by renaming its currency
   assert.equal(mine.me.signCap, 5000000, 'ARM: this editor must actually be capped');
 
   const base = { id: 'MK-CAP', name: 'Supply agreement', status: 'Under Review',
-    counterparty: 'Kabras Sugar', value: 10000000, folder: 'commercial' };
+    counterparty: 'Kalimo Sugar', value: 10000000, folder: 'commercial' };
   delete base.metadata;                         // the shape that carried the bug
   await put(ed.client, base, 0);
   const stored = await ed.client.json('/api/contracts/MK-CAP');
@@ -113,7 +113,7 @@ test('f226 — but a currency declared for the first time is not UNDER-counted e
   await admin.json('/api/users/' + ed.user.id, { method: 'PATCH', body: { signCap: 5000000 } });
 
   await put(ed.client, { id: 'MK-USD', name: 'Licence', status: 'Under Review',
-    counterparty: 'Kabras Sugar', value: 100000, folder: 'commercial' }, 0);
+    counterparty: 'Kalimo Sugar', value: 100000, folder: 'commercial' }, 0);
   const stored = await ed.client.json('/api/contracts/MK-USD');
   assert.equal(stored.metadata, undefined, 'ARM: no stored currency');
   // 100,000 reads as 100,000 in workspace money (under the cap) but is
@@ -140,8 +140,8 @@ test('f226 — a raw save cannot rewrite the wording after the first signature',
   const SIXTY = '<h2>1. Payment</h2><p>Payable within sixty (60) days.</p>';
   /* planted: the server no longer lets a save say this (Deep Check round 5) */
   await plantContract(h, admin, { id: 'MK-FZ', name: 'Supply agreement', status: 'Under Review',
-    counterparty: 'Kabras Sugar', folder: 'commercial', redlineText: SIXTY,
-    signatures: [{ name: 'Grace Njeri', email: 'grace@kabras.example', at: new Date().toISOString(),
+    counterparty: 'Kalimo Sugar', folder: 'commercial', redlineText: SIXTY,
+    signatures: [{ name: 'Grace Njeri', email: 'grace@kalimo.example', at: new Date().toISOString(),
       method: 'email one-time code', party: 'counterparty', verified: true }],
     signerPlan: [{ id: 'r1', side: 'counterparty', name: 'Grace Njeri', signed: true },
       { id: 'r2', side: 'owner', name: 'Amina Otieno', signed: false }] });
@@ -172,12 +172,12 @@ test('f226 — the freeze is the WORDING only; the contract still works', async 
   const admin = await setup(h);
   /* planted: the server no longer lets a save say this (Deep Check round 5) */
   await plantContract(h, admin, { id: 'MK-FZ2', name: 'Supply agreement', status: 'Under Review',
-    counterparty: 'Kabras Sugar', folder: 'commercial',
+    counterparty: 'Kalimo Sugar', folder: 'commercial',
     redlineText: '<h2>1. Payment</h2><p>Sixty days.</p>', obligations: [],
     /* both sides named (Deep Check R6-3): theirs signed, ours still to sign */
-    signerPlan: [{ id: 'r1', party: 'counterparty', order: 1, name: 'Grace Njeri', email: 'grace@kabras.example', signed: true },
+    signerPlan: [{ id: 'r1', party: 'counterparty', order: 1, name: 'Grace Njeri', email: 'grace@kalimo.example', signed: true },
       { id: 'r2', party: 'internal', order: 2, name: 'Amina Otieno', email: 'admin@example.co.ke', signed: false }],
-    signatures: [{ name: 'Grace Njeri', email: 'grace@kabras.example', at: new Date().toISOString(),
+    signatures: [{ name: 'Grace Njeri', email: 'grace@kalimo.example', at: new Date().toISOString(),
       method: 'email one-time code', party: 'counterparty', verified: true }] });
   const c = await admin.json('/api/contracts/MK-FZ2');
   assert.equal(c.signatures.length, 1, 'ARM: partly signed');
@@ -208,7 +208,7 @@ test('f226 — a non-admin never receives the per-person Copilot spend', async (
 
   await admin.json('/api/settings', { method: 'PUT', body: { aiKey: 'stub-key' } });
   const aiSearch = (cl, q) => cl.raw('/api/ai/search', { method: 'POST', body: { question: q,
-    candidates: [{ id: 'MK-A1', name: 'Supply', counterparty: 'Kabras', text: 'supply agreement text' }] } });
+    candidates: [{ id: 'MK-A1', name: 'Supply', counterparty: 'Kalimo', text: 'supply agreement text' }] } });
   await aiSearch(admin, 'what supply deals do we have');
   await aiSearch(ed.client, 'which listings are live');
 
@@ -252,7 +252,7 @@ test('f226 — with APP_URL set, every scheduled mail links to the real address'
   const due = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
   /* planted: the server no longer lets a save say this (Deep Check round 5) */
   await plantContract(h, admin, { id: 'MK-ML', name: 'Supply agreement', status: 'Signed',
-    counterparty: 'Kabras Sugar', folder: 'proc', value: 100000, valueType: 'standard',
+    counterparty: 'Kalimo Sugar', folder: 'proc', value: 100000, valueType: 'standard',
     template: 'RM', signedAt: '2026-01-01', fields: {}, metadata: { currency: 'KES' },
     comments: [], signatures: [], rounds: [],
     audit: [{ at: new Date().toISOString(), user: 'Amina Otieno', action: 'Created', detail: 'seed' }],
@@ -288,7 +288,7 @@ test('f226 — one editor cannot withdraw another member\'s request', async (t) 
   const other = await member(h, admin, 'Other Editor', 'other@example.co.ke');
 
   const made = await asker.client.json('/api/intake', { method: 'POST', body: {
-    title: 'Need paper', need: 'A supply agreement with Kabras', folder: '' } });
+    title: 'Need paper', need: 'A supply agreement with Kalimo', folder: '' } });
   const id = made.request.id;
 
   /* ---- ARMED? The request is open, and this route really does mail. ---- */

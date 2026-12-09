@@ -66,8 +66,8 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.to
   const mk = (id, name, cp, folder, value, status, extra) => H.putFixture(h, W.admin, Object.assign(
     H.fixtureContract(id, name, cp, folder, value, status), { owner: { id: me.id, name: me.name } }, extra || {}));
   /* ten more parties, so the list pages; each with a main contact, so People pages too */
-  const more = ['Bidco Africa Ltd', 'Brookside Dairy Ltd', 'Capwell Industries', 'Davis & Shirtliff', 'East African Breweries',
-    'Mombasa Millers', 'Nairobi Bottlers', 'Pwani Oil Products', 'Twiga Foods', 'Unga Group'];
+  const more = ['Bredo Africa Ltd', 'Brookvale Dairy Ltd', 'Cobwell Industries', 'Dawes & Shirley', 'East Rift Breweries',
+    'Mombasa Millers', 'Nairobi Bottlers', 'Pwaniko Oil Products', 'Ngiri Foods', 'Ungana Group'];
   let n = 0;
   for (const p of more) { n++;
     await mk('MK-P' + n, 'Supply agreement ' + n, p, n % 2 ? H.FOLDER_A : H.FOLDER_B, 1000000 * n, 'Signed',

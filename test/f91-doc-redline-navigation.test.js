@@ -49,7 +49,7 @@ const BASE = [
 ].join('\n');
 
 function fixture(id, over = {}){
-  return { id, name: `Agreement ${id}`, counterparty: 'Kabras Sugar', template: 'RM',
+  return { id, name: `Agreement ${id}`, counterparty: 'Kalimo Sugar', template: 'RM',
     status: 'Under Review', folder: 'proc', fields: {}, metadata: {}, audit: [],
     rounds: [], versions: [], signatures: [], comments: [],
     redlineText: BASE, format: 'text', lastAction: '01 Jul 2026', ...over };

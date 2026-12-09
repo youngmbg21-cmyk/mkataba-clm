@@ -44,7 +44,7 @@ describe('F512 — each two-way word', () => {
 });
 
 describe('F512 — a clear question offers nothing', () => {
-  for (const q of ['contracts by value band', 'contracts by payment terms', 'contracts by stage', 'contracts by counterparty', 'Siginon contracts by stage as a pie'])
+  for (const q of ['contracts by value band', 'contracts by payment terms', 'contracts by stage', 'contracts by counterparty', 'Sigoran contracts by stage as a pie'])
     test(q, () => {
       const w = boardWorld();
       const r = ask(w, q);

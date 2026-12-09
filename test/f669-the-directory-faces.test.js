@@ -42,20 +42,20 @@ const USERS = [
   { id: 'v', name: 'Vera Reader', role: 'viewer', email: 'v@x.test', title: '' },
 ];
 const CONTRACTS = () => [
-  { id: 'MK-1', name: 'Supply agreement', counterparty: 'Naivas Ltd', counterpartyEmail: 'wanjiru@naivas.co.ke', counterpartyName: 'Wanjiru Kamau',
+  { id: 'MK-1', name: 'Supply agreement', counterparty: 'Navira Ltd', counterpartyEmail: 'wanjiru@navira.co.ke', counterpartyName: 'Wanjiru Kamau',
     folder: 'proc', status: 'Signed', owner: { id: 'a', name: 'Amina Otieno' },
-    participants: [{ id: 'p1', name: 'Peter Mwangi', email: 'peter@naivas.co.ke', role: 'negotiate', access: 'all' },
+    participants: [{ id: 'p1', name: 'Peter Mwangi', email: 'peter@navira.co.ke', role: 'negotiate', access: 'all' },
       { id: 'p2', name: 'Brian Odhiambo', email: 'b@x.test', role: 'contribute', access: 'all', memberId: 'b' }],
-    signerPlan: [{ party: 'counterparty', name: 'Wanjiru Kamau', email: 'wanjiru@naivas.co.ke' }] },
+    signerPlan: [{ party: 'counterparty', name: 'Wanjiru Kamau', email: 'wanjiru@navira.co.ke' }] },
   /* the same party in another spelling, and the same Peter as its main contact */
-  { id: 'MK-2', name: 'Framework agreement', counterparty: 'naivas  ltd', counterpartyEmail: 'peter@naivas.co.ke', folder: 'legal', status: 'Draft', participants: [] },
-  { id: 'MK-3', name: 'Connectivity', counterparty: 'Safaricom PLC', counterpartyEmail: 'susan@safaricom.co.ke', counterpartyName: 'Susan Achieng', folder: 'proc', status: 'Expired' },
+  { id: 'MK-2', name: 'Framework agreement', counterparty: 'navira  ltd', counterpartyEmail: 'peter@navira.co.ke', folder: 'legal', status: 'Draft', participants: [] },
+  { id: 'MK-3', name: 'Connectivity', counterparty: 'Savanacom PLC', counterpartyEmail: 'susan@savanacom.co.ke', counterpartyName: 'Susan Achieng', folder: 'proc', status: 'Expired' },
   /* archived: off every default list, so off the book */
   { id: 'MK-4', name: 'Old deal', counterparty: 'Ghost Ltd', counterpartyEmail: 'g@ghost.test', folder: 'proc', status: 'Signed', archived: true },
 ];
 const IMPORTED = [
   { name: 'Olof Sand', email: 'olof@nordkust.se', title: 'Ekonomichef' },
-  { name: '', email: 'wanjiru@naivas.co.ke', title: 'Chief Finance Officer' },
+  { name: '', email: 'wanjiru@navira.co.ke', title: 'Chief Finance Officer' },
 ];
 
 /* The real reading and the real page on a real DOM, over a small workspace
@@ -120,15 +120,15 @@ describe('f669 — one book, every person once', () => {
     const w = byName(book, 'Wanjiru Kamau');
     eq(w.contracts, ['MK-1']);
     eq(w.roles.slice().sort(), ['cpsign', 'negotiate']);
-    assert.equal(w.partyName, 'Naivas Ltd');
-    assert.equal(w.partyKey, 'naivas ltd');
+    assert.equal(w.partyName, 'Navira Ltd');
+    assert.equal(w.partyKey, 'navira ltd');
     assert.equal(w.title, 'Chief Finance Officer', 'the imported list lends a job title to somebody already here');
   });
 
   test('two spellings of a party are one party, so the same person on both is one card with two contracts', () => {
     const p = byName(book, 'Peter Mwangi');
     eq(p.contracts.slice().sort(), ['MK-1', 'MK-2']);
-    assert.equal(p.partyKey, 'naivas ltd');
+    assert.equal(p.partyKey, 'navira ltd');
     eq(p.streams.slice().sort(), ['legal', 'proc']);
     assert.equal(p.active, 2);
   });
@@ -192,8 +192,8 @@ describe('f669 — what the tabs and filters leave', () => {
   });
 
   test('Party narrows to that party\'s people, and the Parties panel\'s door counts the same', () => {
-    eq(sb.dirRows(book, 'all', f({ party: 'naivas ltd' })).map(p => p.name).sort(), ['Peter Mwangi', 'Wanjiru Kamau']);
-    assert.equal(sb.dirPeopleOfParty('naivas ltd').length, 2);
+    eq(sb.dirRows(book, 'all', f({ party: 'navira ltd' })).map(p => p.name).sort(), ['Peter Mwangi', 'Wanjiru Kamau']);
+    assert.equal(sb.dirPeopleOfParty('navira ltd').length, 2);
     assert.equal(sb.dirPeopleOfParty('ghost ltd').length, 0);
   });
 
@@ -204,7 +204,7 @@ describe('f669 — what the tabs and filters leave', () => {
   });
 
   test('the find box reads name, address, party and job title', () => {
-    eq(sb.dirRows(book, 'all', f({ q: 'naivas' })).map(p => p.name).sort(), ['Peter Mwangi', 'Wanjiru Kamau']);
+    eq(sb.dirRows(book, 'all', f({ q: 'navira' })).map(p => p.name).sort(), ['Peter Mwangi', 'Wanjiru Kamau']);
     eq(sb.dirRows(book, 'all', f({ q: 'ekonomi' })).map(p => p.name), ['Olof Sand']);
     eq(sb.dirRows(book, 'all', f({ q: 'v@x' })).map(p => p.name), ['Vera Reader']);
     eq(sb.dirRows(book, 'theirs', f({ q: 'amina' })), []);
@@ -213,9 +213,9 @@ describe('f669 — what the tabs and filters leave', () => {
   /* RE-POINTED (round 19): the four boxes as drawn — Side (the old tab),
      Party, Role in HaTi, Stream — and the find box */
   test('the place a refresh puts back: the side, the find box and the three filters, and nothing else', () => {
-    sb.dirPlacePut({ tab: 'theirs', q: 'na', party: 'naivas ltd', hati: 'legal', stream: 'proc', cust: 'ignored', role: 'cpsign' });
+    sb.dirPlacePut({ tab: 'theirs', q: 'na', party: 'navira ltd', hati: 'legal', stream: 'proc', cust: 'ignored', role: 'cpsign' });
     /* RE-POINTED 17 Nov 2026 (#762): the new look's own tab (nl) is part of the place a refresh puts back */
-    eq(sb.dirPlace(), { tab: 'theirs', q: 'na', party: 'naivas ltd', hati: 'legal', stream: 'proc', nl: 'all' });
+    eq(sb.dirPlace(), { tab: 'theirs', q: 'na', party: 'navira ltd', hati: 'legal', stream: 'proc', nl: 'all' });
     sb.dirPlacePut({ tab: 'nonsense', hati: 'nonsense' });
     eq(sb.dirPlace(), { tab: 'all', q: '', party: 'all', hati: 'all', stream: 'all', nl: 'all' });
   });
@@ -251,11 +251,11 @@ describe('f669 — the table, as drawn', () => {
      column — it rides the name's hover (the person's panel carries the link) */
   test('a row says who, which party, the job title, how many contracts; the side is its tab, the address its hover', () => {
     const w = card('Wanjiru Kamau');
-    assert.match(cell(w, 'party').textContent, /Naivas Ltd/);
+    assert.match(cell(w, 'party').textContent, /Navira Ltd/);
     /* RE-POINTED 28 Oct 2026 (owner): the job title is its own column */
     assert.match(cell(w, 'title').textContent, /Chief Finance Officer/);
     assert.equal(cell(w, 'contracts').textContent.trim(), '1');
-    assert.match(w.querySelector('.dir-nm-w').getAttribute('title'), /wanjiru@naivas\.co\.ke/);
+    assert.match(w.querySelector('.dir-nm-w').getAttribute('title'), /wanjiru@navira\.co\.ke/);
     assert.equal(w.querySelector('a'), null, 'no address link in the row');
     eq(sb.dirRows(sb.dirBook(), 'theirs').map(p => p.key).includes(w.getAttribute('data-dir-row')), true);
     /* the sides are the list head's tabs, on the page's own attribute */
@@ -297,7 +297,7 @@ describe('f669 — the table, as drawn', () => {
 
   test('the find box narrows the wall in place and says when nobody matches', () => {
     const { sb: s3, doc: d3 } = stage();
-    s3.dirPlacePut({ tab: 'all', q: 'safaricom' });
+    s3.dirPlacePut({ tab: 'all', q: 'savanacom' });
     s3.renderDirectory();
     assert.equal(d3.querySelectorAll('[data-dir-row]').length, 1);
     s3.dirPlacePut({ tab: 'all', q: 'zzz' });
@@ -313,9 +313,9 @@ describe('f669 — the table, as drawn', () => {
 describe('f669 — the doors go somewhere', () => {
   test('the Parties panel\'s People door lands here narrowed to that party', () => {
     const { sb, calls } = stage();
-    sb.dirOpenParty('naivas ltd');
+    sb.dirOpenParty('navira ltd');
     eq(calls.setView, ['directory']);
-    eq(sb.dirPlace(), { tab: 'all', q: '', party: 'naivas ltd', hati: 'all', stream: 'all', nl: 'all' }); /* #762: nl, the new look's tab */
+    eq(sb.dirPlace(), { tab: 'all', q: '', party: 'navira ltd', hati: 'all', stream: 'all', nl: 'all' }); /* #762: nl, the new look's tab */
   });
 
   test('a colleague\'s contracts open the Contracts page narrowed to them, by the page\'s own door', () => {

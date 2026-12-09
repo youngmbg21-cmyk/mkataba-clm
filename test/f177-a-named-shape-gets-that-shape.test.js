@@ -35,13 +35,13 @@ function seeded(){
   w.FOLDERS = { proc: { name: 'Procurement' }, dist: { name: 'Distribution' },
     corp: { name: 'Corporate' } };
   w.state = { contracts: [
-    { id:'MK-1', name:'Supply', counterparty:'Naivas', status:'Signed', folder:'proc',
+    { id:'MK-1', name:'Supply', counterparty:'Navira', status:'Signed', folder:'proc',
       value:4000000, expiry:monthsOn(3), signedAt:monthsOn(-10), audit:[] },
-    { id:'MK-2', name:'3PL', counterparty:'Siginon', status:'Under Review', folder:'dist',
+    { id:'MK-2', name:'3PL', counterparty:'Sigoran', status:'Under Review', folder:'dist',
       value:2500000, expiry:monthsOn(5), audit:[] },
-    { id:'MK-3', name:'Lease', counterparty:'Britam', status:'Draft', folder:'corp',
+    { id:'MK-3', name:'Lease', counterparty:'Brivam', status:'Draft', folder:'corp',
       value:1200000, audit:[] },
-    { id:'MK-4', name:'Old', counterparty:'Naivas', status:'Declined', folder:'proc',
+    { id:'MK-4', name:'Old', counterparty:'Navira', status:'Declined', folder:'proc',
       value:900000, audit:[] },
   ] };
   return w;
@@ -54,8 +54,8 @@ describe('f177 — the shape asked for is the shape drawn', () => {
     const r = cfgOf(w, { kind:'breakdown', group:'counterparty', measure:'value', shape:'pie' });
     assert.ok(r.config, r.error || 'no config');
     assert.equal(r.config.type, 'pie', 'the shape the reader named');
-    assert.deepEqual(Array.from(r.config.data.labels), ['Naivas', 'Siginon', 'Britam']);
-    /* MK-4 is Declined and is not part of the live portfolio, so Naivas is
+    assert.deepEqual(Array.from(r.config.data.labels), ['Navira', 'Sigoran', 'Brivam']);
+    /* MK-4 is Declined and is not part of the live portfolio, so Navira is
        4,000,000 and not 4,900,000 — the same population every other value
        chart counts. */
     assert.deepEqual(Array.from(r.config.data.datasets[0].data), [4000000, 2500000, 1200000]);
@@ -242,7 +242,7 @@ describe('f177 — the model still supplies no numbers', () => {
     const w = seeded();
     const before = cfgOf(w, { kind:'breakdown', group:'stream', measure:'count', shape:'bar' });
     assert.deepEqual(Array.from(before.config.data.datasets[0].data), [1, 1, 1]);
-    w.state.contracts.push({ id:'MK-9', name:'n', counterparty:'Naivas', status:'Draft',
+    w.state.contracts.push({ id:'MK-9', name:'n', counterparty:'Navira', status:'Draft',
       folder:'proc', value:50000, audit:[] });
     const after = cfgOf(w, { kind:'breakdown', group:'stream', measure:'count', shape:'bar' });
     assert.deepEqual(Array.from(after.config.data.datasets[0].data), [2, 1, 1]);

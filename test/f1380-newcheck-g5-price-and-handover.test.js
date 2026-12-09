@@ -28,7 +28,7 @@ const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 describe('f1380 group 5 on the server', () => {
   let h, W, adminId;
   const sentTo = to => h.mail.sent.filter(m => m.to === to || (Array.isArray(m.to) && m.to.includes(to)));
-  const plant = (id, over) => H.plantContract(h, W.admin, { ...H.fixtureContract(id, 'Cold store ' + id, 'Kabras Sugar', H.FOLDER_A, 900000, 'Signed', 'Words.'),
+  const plant = (id, over) => H.plantContract(h, W.admin, { ...H.fixtureContract(id, 'Cold store ' + id, 'Kalimo Sugar', H.FOLDER_A, 900000, 'Signed', 'Words.'),
     hash: 'x', ...over });
   const get = id => W.admin.json('/api/contracts/' + id);
   before(async () => {

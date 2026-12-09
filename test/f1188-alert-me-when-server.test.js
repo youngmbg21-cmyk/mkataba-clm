@@ -104,7 +104,7 @@ describe('f1188 (3) a new contract with a chosen answer makes one hit', () => {
     assert.equal((await mine(w.admin))[0].hits.length, 1);
   });
   test('3d a new contract whose answer was not chosen makes no hit', async () => {
-    await put(w.admin, fixtureContract('DV-22', 'Canteen Supply', 'Kenafric', 'proc', 5e6, 'Signed', WORDING['DV-01'].replace('PACKAGING SUPPLY', 'CANTEEN SUPPLY')));
+    await put(w.admin, fixtureContract('DV-22', 'Canteen Supply', 'Kenovira', 'proc', 5e6, 'Signed', WORDING['DV-01'].replace('PACKAGING SUPPLY', 'CANTEEN SUPPLY')));
     const out = await run();
     assert.equal(out.questions.alerted, 0);
     assert.equal((await mine(w.admin))[0].hits.length, 1);
@@ -165,7 +165,7 @@ describe('f1188 (6) a cap is a fact', () => {
     await w.admin.json('/api/me/watches/' + a.id, { method: 'PATCH', body: { when: { answers: ['Not capped'], folders: [] } } });
     await w.admin.json('/api/ai/config', { method: 'PUT', body: { dailyLimit: 1 } });
     h.ai.reset();
-    await put(w.admin, fixtureContract('DV-24', 'Depot Services', 'Bidco Africa', 'corp', 5e6, 'Signed', body('Depot Services', 'Bidco Africa', NONE)));
+    await put(w.admin, fixtureContract('DV-24', 'Depot Services', 'Bredo Africa', 'corp', 5e6, 'Signed', body('Depot Services', 'Bredo Africa', NONE)));
     await run();
     assert.equal(h.ai.calls.length, 0, 'nothing was read over the ceiling');
     let x = (await w.admin.json('/api/me/watches/' + a.id)).watch;

@@ -1,6 +1,6 @@
 /* Chromium verification: THE UPLOADED CONTRACT, FIXED (Young's go, 22 Sep 2026)
    ============================================================
-   A Maersk SaaS agreement uploaded as Word came back with its clauses drawn as
+   A Mervik SaaS agreement uploaded as Word came back with its clauses drawn as
    big bold headings, an X-ray whose map was grey with every concern piled at
    the foot, an obligations door onto an empty tab, and three Overview cards
    out of line. f366 proves the readings; this file proves what the owner SEES,

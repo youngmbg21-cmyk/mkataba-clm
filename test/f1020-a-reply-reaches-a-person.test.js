@@ -13,7 +13,7 @@ const path = require('node:path');
 const { startHatiWithMail, seedWorkspace } = require('./helpers');
 
 const SRV = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
-const contract = () => ({ id: 'MK-RT1', name: 'Warehousing Services Agreement', counterparty: 'Brut Africa Ltd',
+const contract = () => ({ id: 'MK-RT1', name: 'Warehousing Services Agreement', counterparty: 'Brava Africa Ltd',
   folder: 'proc', template: 'WH', status: 'Under Review', format: 'text',
   redlineText: 'Article 1 Payment\n\nPayable within thirty (30) days.',
   fields: {}, metadata: {}, signatures: [], obligations: [], rounds: [], versions: [], comments: [], audit: [], changes: [] });

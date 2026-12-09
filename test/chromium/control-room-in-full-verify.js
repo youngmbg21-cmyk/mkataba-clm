@@ -155,7 +155,7 @@ const signIn = async (page, base, email, pass) => {
        the 'why' card out. A "why" typed is answered in the panel's talk by HaTi's own reading of the rules: the person asked
        about, their card (what they see, their signing limit), no Jambo call made and no cost said; never silence */
     const callsBefore = h.ai.calls.length;
-    await page.fill('#jl-q', 'Why can\'t Restricted Legal sign the Naivas deal?'); await chipEnter(page, '#jl-q');
+    await page.fill('#jl-q', 'Why can\'t Restricted Legal sign the Navira deal?'); await chipEnter(page, '#jl-q');
     const said = await until(() => { const f = document.querySelector('#ins-panel #jl-feed'); if (!f) return null;
       const t = [...f.querySelectorAll('.jb-turn[data-jb-born="ai"]')].pop(); const m = t && t.querySelector('.ai-msg:not(.justify-end)');
       const txt = m ? m.textContent.replace(/\s+/g, ' ').trim() : '';

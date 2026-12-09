@@ -46,11 +46,11 @@ function world(contracts){
 }
 
 describe('f322 (1) the road is worked out, and it says what it read', () => {
-  const book = [{ id:'MK-1', counterparty:'Kabras Sugar Ltd', status:'Executed' }];
+  const book = [{ id:'MK-1', counterparty:'Kalimo Sugar Ltd', status:'Executed' }];
   test('1a our own template, a counterparty we know, no money — routine', () => {
     const w = world(book);
-    const r = w.intakeRoad(REQ({ title:'Renew the Kabras sugar supply',
-      need:'Same terms as last year if we can.', counterparty:'Kabras Sugar Ltd' }));
+    const r = w.intakeRoad(REQ({ title:'Renew the Kalimo sugar supply',
+      need:'Same terms as last year if we can.', counterparty:'Kalimo Sugar Ltd' }));
     assert.equal(r.k, 'routine');
     assert.ok(r.why, 'and it says why');
   });
@@ -96,10 +96,10 @@ describe('f322 (2) the reading writes nothing, and asks no route', () => {
     assert.ok(!/api\(|fetch\(|anthropic|copilot/i.test(road));
   });
   test('2b it reads the book the reader can already see, and changes nothing', () => {
-    const cs = [{ id:'MK-1', counterparty:'Kabras Sugar Ltd' }];
+    const cs = [{ id:'MK-1', counterparty:'Kalimo Sugar Ltd' }];
     const before = JSON.stringify(cs);
     const w = world(cs);
-    const r = REQ({ counterparty:'Kabras Sugar Ltd', need:'x' });
+    const r = REQ({ counterparty:'Kalimo Sugar Ltd', need:'x' });
     const snap = JSON.stringify(r);
     w.intakeRoad(r);
     assert.equal(JSON.stringify(cs), before);

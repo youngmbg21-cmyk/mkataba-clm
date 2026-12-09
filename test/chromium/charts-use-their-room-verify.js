@@ -28,7 +28,7 @@ const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const OUT = process.env.HATI_SHOT_DIR || '';
 /* a book like the owner's: one big group, long counterparty names */
-const NAMES = ['Juno Limited', 'Young Mbagaya', 'AIT Worldwide Logistics Norway AS', 'Saw Sawa LLC', 'Young Mbgaya', 'Juno LLC',
+const NAMES = ['Juno Limited', 'Young Mbagaya', 'Aerion Worldwide Logistics Norway AS', 'Saw Sawa LLC', 'Young Mbgaya', 'Juno LLC',
   'APEX LOGISTICS & WAREHOUSING KENYA LIMITED', 'Bull', 'Gulic LLC'];
 const STAGES = ['Drafting', 'In Review', 'Executed', 'Signed'];
 const BOOK = FIXTURES.slice(); let n = 0;

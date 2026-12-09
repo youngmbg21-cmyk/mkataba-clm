@@ -71,7 +71,7 @@ describe('f102 — save-as-template', () => {
     assert.equal(expiry.field_type, 'date');
 
     const all = v.blocks.map(b => b.content).join('\n');
-    assert.ok(!all.includes('Kabras Sugar'), 'the literal party name is gone from the wording');
+    assert.ok(!all.includes('Kalimo Sugar'), 'the literal party name is gone from the wording');
     assert.ok(all.includes('{{counterparty_name}}'), 'its placeholder took the seat');
     assert.ok(!all.includes('48,000,000'), 'the literal amount is gone');
 
@@ -94,7 +94,7 @@ describe('f102 — save-as-template', () => {
   test('the source contract is untouched by the copy', async () => {
     const c = await w.admin.json('/api/contracts/MK-A1');
     assert.equal(c.redlineText, TEXT_BODY);
-    assert.equal(c.counterparty, 'Kabras Sugar');
+    assert.equal(c.counterparty, 'Kalimo Sugar');
     assert.equal(c.libraryTemplateId, undefined, 'saving AS a template does not stamp provenance — only creating FROM one does');
   });
 

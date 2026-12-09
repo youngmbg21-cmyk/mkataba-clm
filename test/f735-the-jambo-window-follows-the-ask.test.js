@@ -70,8 +70,8 @@ describe('f735 (2) the health report opens only when it is asked for', () => {
   });
   test('a question about it, or a report on one contract, is answered', () => {
     for (const q of ['What does the portfolio report say about late obligations?', 'Give me an overview report of MK-12',
-      'Can you report on the health of the Naivas contract?', 'Should I report the overview of MK-12 to the board?',
-      'summarize the MK-103 inspection report', 'health report for the Naivas agreement', 'Vad säger portföljrapporten om förfallna åtaganden?'])
+      'Can you report on the health of the Navira contract?', 'Should I report the overview of MK-12 to the board?',
+      'summarize the MK-103 inspection report', 'health report for the Navira agreement', 'Vad säger portföljrapporten om förfallna åtaganden?'])
       assert.ok(!report.wants(q), 'answered: ' + q);
   });
 });
@@ -80,9 +80,9 @@ describe('f735 (3) a booking goes to the Calendar\'s Jambo from every box', () =
   test('the own-calendar questions join the bookings', () => {
     assert.ok(book.book, 'igBookAsk is read');
     for (const q of ['am I free on Tuesday afternoon?', 'what\'s on my calendar tomorrow?', 'do I have any meetings on Friday?', 'är jag ledig på fredag?',
-      'vad har jag i min kalender i morgon?', 'book a meeting with Naivas on Tuesday at 2pm'])
+      'vad har jag i min kalender i morgon?', 'book a meeting with Navira on Tuesday at 2pm'])
       assert.ok(book.book(q), 'the Calendar\'s: ' + q);
-    for (const q of ['what is due next week?', 'which meetings are in the Naivas contract?', 'is the notice window open?', 'how many contracts are free of risk?',
+    for (const q of ['what is due next week?', 'which meetings are in the Navira contract?', 'is the notice window open?', 'how many contracts are free of risk?',
       'when is the meeting obligation in MK-3 due?'])
       assert.ok(!book.book(q), 'not the Calendar\'s: ' + q);
   });

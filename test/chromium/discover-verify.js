@@ -234,7 +234,7 @@ async function fresh(page){ await page.evaluate(() => { try { if (document.query
         } finally { a.changes = keepA; b.changes = keepB; }
       });
       const div = await page.evaluate(h => { const d = document.createElement('div'); d.innerHTML = h; return d.innerText; }, m.ours || '');
-      check('7a their new ask draws the memory line under the verdict, naming Siginon', !!(m.mem && m.mem.withThem) && /Siginon/.test(div) && /data-rl-row-memory/.test(m.ours || ''), JSON.stringify({ mem: m.mem && m.mem.line, div }));
+      check('7a their new ask draws the memory line under the verdict, naming Sigoran', !!(m.mem && m.mem.withThem) && /Sigoran/.test(div) && /data-rl-row-memory/.test(m.ours || ''), JSON.stringify({ mem: m.mem && m.mem.line, div }));
       check('7b the counterparty\'s seat draws no memory', !/data-rl-row-memory/.test(m.theirs || ''));
     }
 

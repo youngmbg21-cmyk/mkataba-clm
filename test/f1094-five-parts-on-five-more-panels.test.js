@@ -53,8 +53,8 @@ test('f1094 (1) the builder quotes a row in the paper\'s serif', () => {
    late duties (or the negotiations when nothing is late) */
 test('f1094 (2a) Read down: the first decision the black button, then three things to look at, no money', () => {
   const W = world();
-  const R = { L: [{ id: 'a', counterparty: 'Safaricom' }, { id: 'b', counterparty: 'Safaricom' }], money: v => v ? 'KES 1.08B' : '', total: 1, sig: [], ending: [{ id: 'WS', name: 'Warehousing Services' }],
-    exp: () => '2026-12-31', top: { p: 'Safaricom', cs: [{ id: 'S1' }] }, share: 22, nego: [{}, {}], ours: [{}], late: 1,
+  const R = { L: [{ id: 'a', counterparty: 'Savanacom' }, { id: 'b', counterparty: 'Savanacom' }], money: v => v ? 'KES 1.08B' : '', total: 1, sig: [], ending: [{ id: 'WS', name: 'Warehousing Services' }],
+    exp: () => '2026-12-31', top: { p: 'Savanacom', cs: [{ id: 'S1' }] }, share: 22, nego: [{}, {}], ours: [{}], late: 1,
     /* RE-POINTED 1 Dec 2026 (owner-reported: the button named a contract with no decision due): the decision is R.decide,
        hmRenewalDue's reading, never simply the first to end */
     decide: { c: { id: 'WS', name: 'Warehousing Services' }, dd: '2026-12-01', d: 30 } };

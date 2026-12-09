@@ -71,7 +71,7 @@ describe('f1284 (1) then and now', () => {
     assert.equal(no.lk, 'ls_then_no_month'); assert.match(J(no.vars).list, /,/);
     assert.equal(world({ snaps: [] }).win.lessonBoard('then_now', null, {}).lk, 'ls_then_none');
     assert.equal(world({ snaps: null }).win.lessonBoard('then_now', null, {}).lk, 'ls_then_wait');
-    assert.equal(world().win.lessonBoard('then_now', null, { where: { party: 'Bidco' } }).lk, 'ls_then_where');
+    assert.equal(world().win.lessonBoard('then_now', null, { where: { party: 'Bredo' } }).lk, 'ls_then_where');
     const said = frag(world().win.lessonBoardHtml({ type: 'say', lk: 'ls_then_no_month', vars: { m: 'x', list: 'y' } }, 0, 1e9));
     assert.match(said.textContent, /"list":"y"/, 'a said message carries its months');
   });

@@ -44,7 +44,7 @@ const DRAFT = { ask: 'Each party’s liability is capped at the fees paid in the
   const staged = [
     ['LD-1', 'Courier Services', 'Kilele Logistics', V('deviation', 'liability is limited to the fees paid in the preceding three (3) months', true)],
     ['LD-2', 'Cleaning Services', 'Safi Ltd', V('deviation', 'capped at fifty per cent of the fees')],
-    ['LD-3', 'Packaging Supply', 'Kabras Sugar Ltd', V('aligned', 'twelve (12) months of fees')]];
+    ['LD-3', 'Packaging Supply', 'Kalimo Sugar Ltd', V('aligned', 'twelve (12) months of fees')]];
   for (const [id, name, cp, pb] of staged){
     /* the paper carries the words its check quoted, so the pop-up has somewhere to land (18 Nov 2026) */
     const body = 'AGREEMENT\n\n' + Array.from({ length: 14 }, (_, k) => `${k + 1}. Clause ${k + 1}\n\nThe parties agree to the terms of clause ${k + 1}, as written here.`).join('\n\n')

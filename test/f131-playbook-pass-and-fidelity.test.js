@@ -38,7 +38,7 @@ const BASE = [
 
 function contractFixture(over = {}){
   return { id: 'MK-246', name: 'WH — Young',
-    counterparty: 'Kabras Sugar', template: 'RM', status: 'Drafting',
+    counterparty: 'Kalimo Sugar', template: 'RM', status: 'Drafting',
     folder: 'proc', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
     signatures: [], comments: [], redlineText: BASE, format: 'text', ...over };
 }

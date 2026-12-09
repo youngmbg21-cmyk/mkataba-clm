@@ -29,8 +29,8 @@ const deal = (id, cp, round, changes, over = {}) => ({ id, name: id + ' — ' + 
   negotiation: { round, startedAt: ago(40), rounds: [] }, changes, ...over });
 
 const PORTFOLIO = [
-  deal('MK-1', 'Naivas', 4, [CH('Payment terms', 'rejected', 'owner'), CH('Payment terms', 'accepted', 'owner', { resolvedAt: ago(12) })]),
-  deal('MK-2', 'Naivas', 4, [CH('Payment terms', 'accepted', 'counterparty'), CH('Liability', 'rejected', 'owner')],
+  deal('MK-1', 'Navira', 4, [CH('Payment terms', 'rejected', 'owner'), CH('Payment terms', 'accepted', 'owner', { resolvedAt: ago(12) })]),
+  deal('MK-2', 'Navira', 4, [CH('Payment terms', 'accepted', 'counterparty'), CH('Liability', 'rejected', 'owner')],
     { execution: { at: ago(6) } }),
   deal('MK-3', 'Copia', 1, [CH('Governing law', 'accepted', 'owner')], { execution: { at: ago(32) } }),
   deal('MK-4', 'Copia', 1, [CH('Governing law', 'accepted', 'owner')], { execution: { at: ago(30) } }),
@@ -40,7 +40,7 @@ describe('N8 (1) — the stats behind the brief', () => {
   test('the slowest counterparty is named, with two deals before the label sticks', () => {
     const s = frictionStage(PORTFOLIO);
     const st = s.intelFrictionStats(null);
-    assert.equal(st.slowest.name, 'Naivas');
+    assert.equal(st.slowest.name, 'Navira');
     assert.equal(st.slowest.avgRounds, 4);
     assert.equal(st.deals, 4);
   });
@@ -74,7 +74,7 @@ describe('N8 (2) — the page itself (the Clause Ledger since 28 Sep 2026)', () 
     assert.ok(first && first[1] === 'Payment terms', 'the clause costing the most extra rounds is the first row: ' + (first && first[1]));
     assert.match(html, /data-igf-standards/, 'the clause panel opens Our standards');
     assert.match(html, /data-igf-open="MK-1"/, 'a refused change still open opens its contract');
-    assert.match(html, /data-igf-cp="Naivas"/, 'who contested it holds the page to that counterparty');
+    assert.match(html, /data-igf-cp="Navira"/, 'who contested it holds the page to that counterparty');
     assert.match(html, /To signature/);
   });
 
@@ -104,7 +104,7 @@ function libraryStage(over = {}) {
     canEdit: () => true, currentUser: () => ({ name: 'Amina', role: 'admin' }),
     openModal(){}, closeModal(){}, setView(){}, setActiveNav(){},
     state: { contracts: [], settings: { customTemplates: [
-      { id: 'ct1', name: 'Naivas Supply Terms', folder: 'sales', at: ago(2), source: 'paste',
+      { id: 'ct1', name: 'Navira Supply Terms', folder: 'sales', at: ago(2), source: 'paste',
         text: 'x'.repeat(400), format: 'plain' } ] }, view: 'templates' },
     tplLibAll: () => ({ canManage: true, loaded: true, list: [
       { id: 'tpl_1', name: 'Wanjiru Standard MSA', status: 'published', publishedVersion: 4,
@@ -137,8 +137,8 @@ describe('N8 (3) — the templates library page', () => {
     const s = libraryStage(); s.renderTemplatesPage();
     const html = s.document.getElementById('tpl-rows').innerHTML;
     const first = html.indexOf('Wanjiru Standard MSA');
-    assert.ok(first > -1 && first < html.indexOf('Naivas Supply Terms'), 'company before counterparty');
-    assert.ok(html.indexOf('Naivas Supply Terms') < html.indexOf('Professional Services'), 'counterparty before built-ins');
+    assert.ok(first > -1 && first < html.indexOf('Navira Supply Terms'), 'company before counterparty');
+    assert.ok(html.indexOf('Navira Supply Terms') < html.indexOf('Professional Services'), 'counterparty before built-ins');
     assert.match(html, />v4</, 'the published version is printed');
     assert.match(html, /data-tpllib-use="tpl_1"/, 'Draft a contract on the published one');
     assert.ok(!html.includes('data-tpllib-use="tpl_2"'), 'never on a draft');

@@ -141,7 +141,7 @@ describe('f1129 (3)(6)(7)(8) on the server', () => {
     h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] });
     viewer = await mkViewer('Vera Viewer', 'vera@example.co.ke');
     mia = (await W.admin.json('/api/users', { method: 'POST', body: { name: 'Mia Member', email: 'mia@example.co.ke', role: 'legal', password: 'temporary-pass-1' } })).user;
-    await put(W.admin, fixtureContract('MK-RA1', 'Managed Services', 'Equity Bank', 'proc', 100000, 'Under Review', 'MANAGED SERVICES\n\n1. Term\nThree years.'), 0);
+    await put(W.admin, fixtureContract('MK-RA1', 'Managed Services', 'Imara Bank', 'proc', 100000, 'Under Review', 'MANAGED SERVICES\n\n1. Term\nThree years.'), 0);
   });
   after(async () => { if (h) await h.stop(); });
 

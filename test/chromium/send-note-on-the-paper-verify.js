@@ -30,9 +30,9 @@ const SIZES = SHOTS ? [[1440, 780], [1536, 730], [1366, 950]] : [[1440, 780]];
 (async () => {
   const h = await startHati();
   const W = await seedWorkspace(h, { approvalRules: [] });
-  const c = Object.assign(fixtureContract(ID, 'Packaging Supply', 'Kabras Sugar Ltd', 'proc', 1200000, 'Under Review',
+  const c = Object.assign(fixtureContract(ID, 'Packaging Supply', 'Kalimo Sugar Ltd', 'proc', 1200000, 'Under Review',
     'PACKAGING SUPPLY AGREEMENT\n\n1. Supply\n\nThe Supplier supplies cartons.\n\n2. Payment\n\nInvoices are payable within 30 days.'), {
-    counterpartyEmail: 'legal@kabras.example' });
+    counterpartyEmail: 'legal@kalimo.example' });
   const put = await W.admin.json('/api/contracts/' + ID, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   try {

@@ -11,7 +11,7 @@ const { startHati, seedWorkspace, fixtureContract } = require('../helpers');
 const PAGE = process.env.PAGE || 'board';
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'analyst-exam', PAGE); fs.mkdirSync(OUT, { recursive: true });
 /* a book where count and value rank differently: Juno many small, Nordvane one huge */
-const P = [['Juno Ltd', 12, 2], ['Kevian', 9, 6], ['Bidco', 7, 14], ['Naivas', 6, 20], ['Twiga', 5, 9], ['Kenafric', 4, 30], ['Wilmar', 2, 95], ['Nordvane', 1, 185], ['Carrefour', 3, 26], ['Brookside', 3, 11]];
+const P = [['Juno Ltd', 12, 2], ['Kevaro', 9, 6], ['Bredo', 7, 14], ['Navira', 6, 20], ['Ngiri', 5, 9], ['Kenovira', 4, 30], ['Wilvar', 2, 95], ['Nordvane', 1, 185], ['Carrevale', 3, 26], ['Brookvale', 3, 11]];
 const ST = ['proc', 'sales', 'mfg', 'dist', 'mktg'], SG = ['Draft', 'Under Review', 'Signed', 'Signed', 'Signed', 'Declined'];
 const PT = ['30 days', '45 days', '60 days', '90 days'], NM = ['Packaging Film Supply', 'Cold Chain Logistics', 'Raw Sugar Supply', 'Office Lease', 'Distributor Agreement', 'Maintenance Services'];
 const BOOK = []; let k = 0;

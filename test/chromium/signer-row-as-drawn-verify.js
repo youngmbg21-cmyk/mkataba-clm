@@ -34,7 +34,7 @@ const waitFor = async (page, fn, ms = 8000, arg) => { const end = Date.now() + m
   while (Date.now() < end) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await pause(100); } return false; };
 
 const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
-const ID = 'MK-SGR1', THEM = 'Bamburi Cement PLC', OTHER = 'Siginon Group Logistics Ltd';
+const ID = 'MK-SGR1', THEM = 'Bamboro Cement PLC', OTHER = 'Sigoran Group Logistics Ltd';
 /* three people the typed word "wan" finds: two at the counterparty, one elsewhere */
 const P1 = { name: 'Wanjiru Achieng-Odhiambo', mail: 'wanjiru.achieng@bamburicement.co.ke' };
 const P2 = { name: 'Wanjala Mukhwana', mail: 'w.mukhwana@bamburicement.co.ke' };

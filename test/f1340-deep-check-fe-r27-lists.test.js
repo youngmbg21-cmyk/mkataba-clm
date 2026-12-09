@@ -29,7 +29,7 @@ const fnSrc = (src, name) => { const i = src.indexOf('function ' + name + '('); 
 let h, W;
 before(async () => {
   /* MK-A1 carries a SIGNED amendment that moves its end to 2031 and its value to 60M (FE27-4) */
-  const AM = { id: 'MK-A1-AM', name: 'Refined Sugar Supply — Amendment 1', counterparty: 'Kabras Sugar', folder: FOLDER_A, parentId: 'MK-A1',
+  const AM = { id: 'MK-A1-AM', name: 'Refined Sugar Supply — Amendment 1', counterparty: 'Kalimo Sugar', folder: FOLDER_A, parentId: 'MK-A1',
     relation: 'amendment', status: 'Signed', value: 60000000, valueSetHere: true, valueType: 'standard', expiry: '2031-12-31',
     metadata: { value: 60000000, currency: 'KES', expiryDate: '2031-12-31', effectiveDate: '2027-01-01' }, signedAt: '2027-01-01',
     comments: [], audit: [], signatures: [], obligations: [], rounds: [] };

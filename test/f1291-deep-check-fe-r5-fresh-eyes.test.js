@@ -34,7 +34,7 @@ test('R5-14 a value written "36,000,000" does not switch off the approval rule',
 
 test('R5-15 an editor without the hold grant cannot rewrite a hold', async () => {
   let [c, v] = await get(W.admin, 'MK-B2');
-  c.hold = { at: iso(), by: 'Amina Otieno', reason: 'Dispute with Naivas' };
+  c.hold = { at: iso(), by: 'Amina Otieno', reason: 'Dispute with Navira' };
   assert.equal((await put(W.admin, c, v)).status, 200, 'setup: the admin holds it');
   [c, v] = await get(W.unrestricted, 'MK-B2');
   c.hold = { at: '2020-01-01T00:00:00.000Z', by: 'Unrestricted Legal', reason: 'nothing to see' };

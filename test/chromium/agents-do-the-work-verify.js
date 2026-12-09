@@ -68,7 +68,7 @@ const answer = body => {
         author: 'Erik Lindqvist', summary: '“30” → “90”', newText: THEIRS,
         oldText: 'Invoices are payable within thirty (30) days.', createdAt: iso(-2) }] });
     await put(round);
-    const soon = fixtureContract('MK-DW2', 'Freight Services Agreement', 'Kabras Sugar', FOLDER_A, 480000, 'Under Review', DOC);
+    const soon = fixtureContract('MK-DW2', 'Freight Services Agreement', 'Kalimo Sugar', FOLDER_A, 480000, 'Under Review', DOC);
     Object.assign(soon, { owner, negotiation: { round: 1, turn: 'counterparty', turnAt: iso(-3), rounds: [] },
       changes: [{ id: 'CHG-1', clauseId: 'cl_pay', clauseLabel: '2. PAYMENT', status: 'pending', authorSide: 'owner', author: 'Amina Otieno',
         summary: '“30” → “45”', newText: 'Invoices are payable within forty-five (45) days.',
@@ -84,7 +84,7 @@ const answer = body => {
     Object.assign(ren, { owner, hash: 'x', expiry: day(40), metadata: { expiryDate: day(40), noticePeriodDays: 10 } });
     await put(ren);
     const s2 = await W.admin.json('/api/shares', { method: 'POST', body: { durable: true, channel: 'link', purpose: 'negotiate',
-      recipient: { name: 'Otieno Kabras', email: 'ops@kabras.example' },
+      recipient: { name: 'Otieno Kalimo', email: 'ops@kalimo.example' },
       payload: { v: 1, kind: 'hati-share', org: 'Highland', sharedBy: 'Amina', at: iso(0), docHash: 'h1', purpose: 'negotiate', purposeChosen: 'negotiate',
         contract: { id: 'MK-DW2', name: 'Freight', counterparty: 'X', fields: {}, redlineText: DOC, format: 'text', docText: DOC, versions: [] } } } });
     const db = (d => (d.exec('PRAGMA busy_timeout = 5000'), d))(new DatabaseSync(path.join(h.dataDir, 'hati.db')));

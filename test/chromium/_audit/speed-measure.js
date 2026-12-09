@@ -48,7 +48,7 @@ function book(){
   for (let i = 0; out.length < BOOK; i++){
     const f = JSON.parse(JSON.stringify(FIXTURES[i % FIXTURES.length]));
     f.id = 'MK-S' + String(1000 + i); f.name = f.name + ' ' + (i + 1);
-    f.counterparty = ['Kabras Sugar', 'Nandi Dairy', 'Naivas Supermarkets', 'Bidco Africa', 'Safaricom PLC', 'Twiga Foods', 'Kenya Power'][i % 7] + (i % 3 ? '' : ' Ltd');
+    f.counterparty = ['Kalimo Sugar', 'Nandi Dairy', 'Navira Supermarkets', 'Bredo Africa', 'Savanacom PLC', 'Ngiri Foods', 'Rift Power'][i % 7] + (i % 3 ? '' : ' Ltd');
     f.status = st[i % st.length];
     f.value = 1000000 * (1 + (i * 13) % 90); if (f.metadata) f.metadata.value = f.value; if (f.fields) f.fields.value = String(f.value);
     if (f.status === 'Signed' && i % 2 === 0){

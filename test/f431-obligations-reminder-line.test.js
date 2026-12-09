@@ -74,7 +74,7 @@ function stage(){
   const ob = o => Object.assign({ id: 'ob' + (++n), desc: 'Duty ' + n, due: '', recurring: 'none',
     assignee: '', status: 'open' }, o);
   win.state = { contracts: [
-    { id: 'MK-1', name: 'Supply', counterparty: 'Naivas', status: 'Signed', owner: { name: 'Former Colleague' },
+    { id: 'MK-1', name: 'Supply', counterparty: 'Navira', status: 'Signed', owner: { name: 'Former Colleague' },
       obligations: [
         ob({ due: day(12), assignee: 'Amina Otieno' }),
         ob({ due: day(-1), assignee: 'amina@example.co.ke' }),     // the same person, typed as an address
@@ -91,7 +91,7 @@ function stage(){
         ob({ due: day(-30), status: 'done', completedAt: day(-31), recurring: 'monthly' }),
       ] },
     /* our promise with nobody named, on a contract whose OWNER the mail reaches */
-    { id: 'MK-2', name: 'Lease', counterparty: 'Britam', status: 'Signed', owner: { id: 'u1', name: 'Amina Otieno' },
+    { id: 'MK-2', name: 'Lease', counterparty: 'Brivam', status: 'Signed', owner: { id: 'u1', name: 'Amina Otieno' },
       obligations: [ ob({ due: day(4) }) ] },
     { id: 'MK-3', name: 'Empty', counterparty: 'Kwezi', status: 'Signed', obligations: [] },
   ] };
@@ -144,7 +144,7 @@ describe('f431 (1b) — a member who cannot open the stream is not reminded', ()
     /* the world does not load js/core.js: its predicate, as it reads the map */
     win.canAccessFolder = (fid, u) => ((win.state.settings.folderAccess || {})[u.id] || []).includes(fid);
     win.state = { settings: { folderAccess: { u2: ['FA'] } }, contracts: [
-      { id: 'MK-9', name: 'Supply', counterparty: 'Naivas', status: 'Signed', folder: 'FB',
+      { id: 'MK-9', name: 'Supply', counterparty: 'Navira', status: 'Signed', folder: 'FB',
         obligations: [{ id: 'ob1', desc: 'Pay', due: day(5), recurring: 'none', assignee: 'Brian Kariuki', status: 'open' }] },
     ] };
     const c = win.state.contracts[0];

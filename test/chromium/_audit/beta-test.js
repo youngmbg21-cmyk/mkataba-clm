@@ -43,7 +43,7 @@ fs.mkdirSync(OUT, { recursive: true });
 /* ---------- the company the testers work in ---------- */
 const MILK_BODY = SUPPLY_BODY
   .replace('REFINED SUGAR SUPPLY AGREEMENT', 'MILK SUPPLY AGREEMENT')
-  .replace(/Kabras Sugar/g, 'Nandi Dairy')
+  .replace(/Kalimo Sugar/g, 'Nandi Dairy')
   .replace('refined sugar', 'fresh milk')
   .replace('Sugar that does not', 'Milk that does not');
 const MILK = { id: 'MK-BT1', name: 'Milk Supply Agreement', counterparty: 'Nandi Dairy' };
@@ -74,7 +74,7 @@ const PERSONAS = [
       { id: 'A1', goal: 'Sign in and get your account ready so you can start working.',
         check: () => !!(window.currentUser && currentUser()) },
       { id: 'A2', goal: 'Find out what HaTi thinks you should do first today.' },
-      { id: 'A3', goal: 'Open the Refined Sugar Supply contract with Kabras Sugar.',
+      { id: 'A3', goal: 'Open the Refined Sugar Supply contract with Kalimo Sugar.',
         check: () => typeof deskKeyNow === 'function' && deskKeyNow() === 'c:MK-A1' },
       { id: 'A4', goal: 'Find out how to upload a new contract from your computer. Get as far as the place where you would choose the file, but do NOT upload anything.' },
       { id: 'A5', goal: 'Find out which contracts end before the end of this quarter. Say their names when you are done.' },
@@ -87,7 +87,7 @@ const PERSONAS = [
         check: () => typeof deskKeyNow === 'function' && deskKeyNow() === 'c:MK-BT1' },
       { id: 'B2', goal: 'In the Milk Supply Agreement, change the payment clause so the buyer pays within 45 days instead of 30, and save that change.',
         check: () => { const c = typeof getContract === 'function' && getContract('MK-BT1'); return !!(c && /45|forty-five/i.test(JSON.stringify(c.changes || []))); } },
-      { id: 'B3', goal: 'Find the duty "Deposit payment to Kabras" and mark it as done.',
+      { id: 'B3', goal: 'Find the duty "Deposit payment to Kalimo" and mark it as done.',
         check: () => { const c = typeof getContract === 'function' && getContract('MK-A1'); const o = c && (c.obligations || []).find(x => x.id === 'ob-dep'); return !!(o && /done|met|complete/i.test(String(o.status))); } },
       { id: 'B4', goal: 'Ask Jambo which contracts need your attention this week, then open the one that is most urgent.' },
       { id: 'B5', goal: 'Send the Milk Supply Agreement to Nandi Dairy (Erik Kiprop, erik@nandi.example) so they can review your change.' },

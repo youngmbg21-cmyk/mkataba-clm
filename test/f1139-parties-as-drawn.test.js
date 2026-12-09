@@ -133,7 +133,7 @@ test('f1139 (7) initials take letters only; the Ends next name ends in "…" ins
   const C = read('js/components.js');
   const sb = {}; vm.createContext(sb);
   vm.runInContext(fnBody(C, 'nameInitials') + '\nthis.f = nameInitials;', sb);
-  assert.equal(sb.f('Bowmans (Coulson Harney LLP)'), 'BC');
+  assert.equal(sb.f('Bowmont (Coulter Harvey LLP)'), 'BC');
   assert.equal(sb.f('Saw Sawa LLC'), 'SS');
   assert.equal(sb.f('“Quoted” & Co.'), 'QC');
   assert.equal(sb.f('amina.otieno@example.co.ke'), 'AO', 'an address with no space splits at its dots');

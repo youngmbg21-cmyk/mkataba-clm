@@ -50,13 +50,13 @@ const i18n = require('../js/i18n.js');
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const book = () => ([
-  { id: 'MK-1', name: 'Warehouse Lease', counterparty: 'Siginon', status: 'Signed', value: 10e6, expiry: day(40),
+  { id: 'MK-1', name: 'Warehouse Lease', counterparty: 'Sigoran', status: 'Signed', value: 10e6, expiry: day(40),
     metadata: { category: 'supplier', paymentTerms: '30 days' }, audit: [] },
-  { id: 'MK-2', name: 'Distribution', counterparty: 'Sendy', status: 'Signed', value: 20e6, expiry: day(200),
+  { id: 'MK-2', name: 'Distribution', counterparty: 'Senda', status: 'Signed', value: 20e6, expiry: day(200),
     metadata: { category: 'customer', paymentTerms: '60 days' }, audit: [] },
-  { id: 'MK-3', name: 'Packaging', counterparty: 'Bidco', status: 'Draft', value: 5e6, audit: [] },
-  { id: 'MK-4', name: 'Retail', counterparty: 'Naivas', status: 'Under Review', value: 7e6, metadata: { category: 'customer' }, audit: [] },
-  { id: 'MK-5', name: 'Closed one', counterparty: 'Tuskys', status: 'Declined', value: 9e6, audit: [] },
+  { id: 'MK-3', name: 'Packaging', counterparty: 'Bredo', status: 'Draft', value: 5e6, audit: [] },
+  { id: 'MK-4', name: 'Retail', counterparty: 'Navira', status: 'Under Review', value: 7e6, metadata: { category: 'customer' }, audit: [] },
+  { id: 'MK-5', name: 'Closed one', counterparty: 'Tuskon', status: 'Declined', value: 9e6, audit: [] },
   { id: 'MK-6', name: 'Old Fleet', counterparty: 'Coast Motors', status: 'Signed', value: 3e6, expiry: day(-12),
     metadata: { category: 'supplier' }, audit: [] },
 ]);
@@ -148,7 +148,7 @@ describe('F447 (3) — the reader, without a model', () => {
     assert.deepEqual({ ...sb.hbParse(q) }, want);
   });
   test('two named contracts are Explorer\'s to compare, and a name two contracts share is not a guess', () => {
-    const cs = book(); cs.push({ id: 'MK-7', name: 'Packaging Two', counterparty: 'Bidco', status: 'Draft', value: 1, audit: [] });
+    const cs = book(); cs.push({ id: 'MK-7', name: 'Packaging Two', counterparty: 'Bredo', status: 'Draft', value: 1, audit: [] });
     const { sb } = world({ contracts: cs });
     assert.equal(sb.hbParse('compare MK-1 and MK-2'), null);
     assert.equal((sb.hbParse('bring up packaging') || {}).id, 'MK-3', 'an exact name wins');
@@ -182,11 +182,11 @@ describe('F447 (3) — the reader, without a model', () => {
     return w;
   }
   const bothCases = [
-    ['Show me all Siginon contracts', 'q:Show me all Siginon contracts', ['MK-1']],
-    ['contracts with Sendy', 'q:contracts with Sendy', ['MK-2']],
-    ['Siginon and Sendy', 'q:Siginon and Sendy', ['MK-1', 'MK-2']],
-    ['signed Siginon contracts', 'q:signed Siginon contracts', ['MK-1']],
-    ['Siginon drafts', 'q:Siginon drafts', []],
+    ['Show me all Sigoran contracts', 'q:Show me all Sigoran contracts', ['MK-1']],
+    ['contracts with Senda', 'q:contracts with Senda', ['MK-2']],
+    ['Sigoran and Senda', 'q:Sigoran and Senda', ['MK-1', 'MK-2']],
+    ['signed Sigoran contracts', 'q:signed Sigoran contracts', ['MK-1']],
+    ['Sigoran drafts', 'q:Sigoran drafts', []],
     ['which contracts expire this year', 'q:which contracts expire this year', null],
     ['suppliers paying later than 45 days', 'q:suppliers paying later than 45 days', []],
     ['customers paying later than 45 days', 'q:customers paying later than 45 days', ['MK-2']],
@@ -222,7 +222,7 @@ describe('F447 (3) — the reader, without a model', () => {
      format and then you can get an option to make it a list") */
   test('a list answer is a chart first; the List picture shows the rows; the choice is remembered per card', () => {
     const w = both();
-    const key = 'q:Show me all Siginon contracts';
+    const key = 'q:Show me all Sigoran contracts';
     const D = w.hbDigData(key, 'all');
     const html = w.hbDigBodyHtml(D, 'all');
     assert.match(html, /hb-chart-lead/, 'the chart leads');
@@ -237,13 +237,13 @@ describe('F447 (3) — the reader, without a model', () => {
   test('the question\'s shape picks the chart: groups by stage, months for a date, value bars or bands for money', () => {
     const w = both();
     const by = q => (w.hbDigData('q:' + q, 'all').chart || {});
-    assert.deepEqual({ ...by('contracts with Sendy') }, { mode: 'groups', by: 'status' }, 'a company: by stage');
-    assert.deepEqual({ ...by('signed Siginon contracts') }, { mode: 'groups', by: 'folder' }, 'stage fixed: by stream');
+    assert.deepEqual({ ...by('contracts with Senda') }, { mode: 'groups', by: 'status' }, 'a company: by stage');
+    assert.deepEqual({ ...by('signed Sigoran contracts') }, { mode: 'groups', by: 'folder' }, 'stage fixed: by stream');
     assert.deepEqual({ ...by('which contracts expire this year') }, { mode: 'months' });
     assert.deepEqual({ ...by('contracts between 2 million and 80 million') }, { mode: 'values' });
-    const html = w.hbChartHtml(w.hbDigData('q:contracts with Sendy', 'all'), w.state.contracts.filter(c => c.id === 'MK-2'));
-    assert.match(html, /data-hb-dig="qg:q:contracts with Sendy\u00a7status\u00a7Signed"/, 'a bar is a door one step deeper');
-    const big = w.state.contracts.concat(Array.from({ length: 20 }, (_, i) => ({ id: 'MK-B' + i, name: 'b' + i, counterparty: 'Siginon', status: 'Signed', value: (i + 1) * 1e6, audit: [] })));
+    const html = w.hbChartHtml(w.hbDigData('q:contracts with Senda', 'all'), w.state.contracts.filter(c => c.id === 'MK-2'));
+    assert.match(html, /data-hb-dig="qg:q:contracts with Senda\u00a7status\u00a7Signed"/, 'a bar is a door one step deeper');
+    const big = w.state.contracts.concat(Array.from({ length: 20 }, (_, i) => ({ id: 'MK-B' + i, name: 'b' + i, counterparty: 'Sigoran', status: 'Signed', value: (i + 1) * 1e6, audit: [] })));
     w.state.contracts = big;
     const bands = w.hbChartHtml({ key: 'q:x', chart: { pic: 'bars', split: { by: 'valueBand' } } }, big.filter(c => /^MK-B/.test(c.id)));
     assert.match(bands, /data-hb-dig="qv:/, 'a big money set split by value is bands, each a door');
@@ -285,16 +285,16 @@ describe('F447 (3) — the reader, without a model', () => {
   test('the attention question: a condition about what needs a look picks the Bubbles', () => {
     const w = both();
     const by = q => (w.hbDigData('q:' + q, 'all').chart || {}).mode;
-    assert.equal(by('Siginon contracts waiting on us'), 'attention');
+    assert.equal(by('Sigoran contracts waiting on us'), 'attention');
     assert.equal(by('contracts where nobody owns them'), 'attention');
-    assert.equal(by('contracts with Sendy'), 'groups');
+    assert.equal(by('contracts with Senda'), 'groups');
   });
   /* THE COUNT FOLLOWS THE QUESTION (Young: "the top constant 6 cards should
      also change based on the results of the latest output" → "Build it") */
   test('the six figures count the question\'s set while it is open; the book\'s own doors never recount; closing brings the whole book back', () => {
     const w = both();
     const whole = w.hbBookData('all');
-    const key = 'q:Show me all Siginon contracts';
+    const key = 'q:Show me all Sigoran contracts';
     const set = w.hbDigData(key, 'all').ids;
     w.hbS().path = [key]; w.hbSave();
     assert.equal(w.hbCountKey(), key);
@@ -310,7 +310,7 @@ describe('F447 (3) — the reader, without a model', () => {
     w.hbS().path = [key, 'c:MK-1']; w.hbSave();
     assert.equal(w.hbCountKey(), key);
     /* the book's own doors dig without recounting */
-    for (const p of [['f:live'], ['st:Signed'], ['f:live', 'qg:f:live§status§Signed'], ['cp:Siginon'], []]){
+    for (const p of [['f:live'], ['st:Signed'], ['f:live', 'qg:f:live§status§Signed'], ['cp:Sigoran'], []]){
       w.hbS().path = p; w.hbSave();
       assert.equal(w.hbCountKey(), null, JSON.stringify(p));
       assert.equal(w.hbBookData('all').figs.live.n, whole.figs.live.n, JSON.stringify(p));
@@ -318,7 +318,7 @@ describe('F447 (3) — the reader, without a model', () => {
   });
   test('the count reaches every panel and the map; what moved and the watches stay on the whole book', () => {
     const w = both();
-    const key = 'q:contracts with Sendy';
+    const key = 'q:contracts with Senda';
     const set = w.hbDigData(key, 'all').ids;
     w.hbS().path = [key]; w.hbSave();
     const P = w.hbPanelData('pay', 'all');
@@ -344,16 +344,16 @@ describe('F447 (3) — the reader, without a model', () => {
        back to them, and this product has never let that take room on a page.
        It was `Counting [All contracts]`. */
     assert.equal(w.hbCountChipHtml(), '', 'the default is never read back');
-    w.hbS().path = ['q:contracts with Sendy']; w.hbSave();
+    w.hbS().path = ['q:contracts with Senda']; w.hbSave();
     const h = w.hbCountChipHtml();
-    assert.match(h, /is-count/); assert.match(h, /Sendy/); assert.match(h, /data-hb-crumb="-1"/);
+    assert.match(h, /is-count/); assert.match(h, /Senda/); assert.match(h, /data-hb-crumb="-1"/);
     assert.doesNotMatch(h, /is-all/, 'and the "All contracts" chip is gone for good');
     w.hbS().lens = 'suppliers';
     assert.match(w.hbCountChipHtml(), /data-hb-lens="all"/, 'the side lens keeps its own chip');
   });
   test('Enter on a focused piece digs, as a press would', () => {
     const w = both();
-    const key = 'q:Show me all Siginon contracts';
+    const key = 'q:Show me all Sigoran contracts';
     w.hbS().path = [key]; w.hbS().panels = []; w.hbSave();
     const doc = w.document;
     doc.body.innerHTML = `<div id="hb-focus"><div class="hb-dig">${w.hbDigBodyHtml(w.hbDigData(key, 'all'), 'all')}</div></div>`;

@@ -98,7 +98,7 @@ const login = async (page, base, email, pass) => {
       (c.changes || []).forEach(ch => negoResolve(c, ch.id, 'accepted', { side: 'owner', by: currentUser().name }));
       c.status = 'Signed'; c.signedAt = nowISO();
       c.signatures = [{ party: 'internal', name: 'Amina Otieno', at: nowISO(), method: 'session-authenticated' },
-        { party: 'counterparty', name: 'Kabras Signatory', at: nowISO(), method: 'link' }];
+        { party: 'counterparty', name: 'Kalimo Signatory', at: nowISO(), method: 'link' }];
       c.execution = { at: nowISO(), html: c.redlineText };
       c.hash = await sha256(execHashInput ? execHashInput(c) : c.redlineText);
       c.audit.push({ at: nowISO(), user: currentUser().name, action: 'Signed', detail: 'Executed (audit simulation B)' });

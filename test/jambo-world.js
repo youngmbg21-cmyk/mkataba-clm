@@ -4,13 +4,13 @@
    ============================================================
    The navigation exam's company (test/nav-world.js) unchanged, plus the one
    thing a plain ask in test/jambo-exam.js looks for that it lacks: a private
-   note of the admin's, about calling Kabras over the deposit. */
+   note of the admin's, about calling Kalimo over the deposit. */
 const { seedNavWorld } = require('./nav-world');
 
 async function seedJamboWorld(h){
   const W = await seedNavWorld(h);
   await W.admin.json('/api/me/items', { method: 'POST', body: { kind: 'note', item: {
-    title: 'Call Kabras about the deposit', body: 'Call Kabras Sugar before Friday: the deposit payment is due and their finance team wants the invoice number.', contractId: 'MK-A1' } } });
+    title: 'Call Kalimo about the deposit', body: 'Call Kalimo Sugar before Friday: the deposit payment is due and their finance team wants the invoice number.', contractId: 'MK-A1' } } });
   return W;
 }
 

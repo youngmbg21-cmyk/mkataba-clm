@@ -24,7 +24,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { startHati, seedWorkspace, fixtureContract, FIXTURES } = require('./helpers');
 const N = require('../js/nda.js');
 
-const OURS = 'Highland Corporate Ltd', THEIRS = 'Givaudan East Africa';
+const OURS = 'Highland Corporate Ltd', THEIRS = 'Gavardin East Africa';
 const MUTUAL = ['MUTUAL NON-DISCLOSURE AGREEMENT', '',
   '1. Purpose', 'The Parties wish to explore a joint product and each Party may disclose confidential information to the other.', '',
   '5. Duration of confidentiality',

@@ -709,7 +709,7 @@ const AI_SUGGESTIONS = [
   'What is pending counterparty action?',
   'Total value of signed contracts',
   'Which contract has the highest value?',
-  'Find contracts with Naivas',
+  'Find contracts with Navira',
   'How many drafts do I have?',
   'Which contracts have open risk findings?',
   'What expires in the next 90 days?',

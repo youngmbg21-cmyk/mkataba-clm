@@ -24,7 +24,7 @@ const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '
 const MC = R('js/mobile-contract.js'), MS = R('js/mobile-screens.js'), MO = R('js/mobile.js'), NG = R('js/negotiation.js'), CT = R('js/views/contract.js');
 
 /* one signature given, status still in signing: the paper's printed terms and the value are fixed */
-const signedOnce = () => ({ id: 'MK-1', status: 'Approved', party: 'Bidco Ltd', counterparty: 'Nandi Ltd', value: 48000000,
+const signedOnce = () => ({ id: 'MK-1', status: 'Approved', party: 'Bredo Ltd', counterparty: 'Nandi Ltd', value: 48000000,
   fields: { effDate: '2026-12-01' }, signatures: [{ party: 'counterparty', name: 'Amina', at: '2026-11-29T10:00:00Z' }] });
 
 test('R29-1 the phone and the details page draw a fixed term as its answer, never a live box', () => {

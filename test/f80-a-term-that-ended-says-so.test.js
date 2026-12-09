@@ -40,7 +40,7 @@ const day = n => {
 };
 
 function contract(over = {}) {
-  return { id: 'MK-1', name: 'Raw Material Supply', counterparty: 'Kabras Sugar',
+  return { id: 'MK-1', name: 'Raw Material Supply', counterparty: 'Kalimo Sugar',
     folder: 'proc', status: 'Signed', value: 48000000, valueType: 'standard', template: 'RM',
     lastAction: '10 Jul 2026', expiry: day(-400), fields: {}, metadata: {}, audit: [],
     comments: [], signatures: [], obligations: [], rounds: [], versions: [], ...over };
@@ -181,9 +181,9 @@ describe('F80 — the portfolio figure the server sends', () => {
   test('the server takes lapsed contracts out of active value and counts them', async () => {
     h = await startHati();
     try {
-      const live = fixtureContract('MK-L', 'Live Supply', 'Kabras Sugar', FOLDER_A, 10000000, 'Signed');
+      const live = fixtureContract('MK-L', 'Live Supply', 'Kalimo Sugar', FOLDER_A, 10000000, 'Signed');
       const gone = fixtureContract('MK-G', 'Lapsed Supply', 'Nandi Dairy', FOLDER_A, 25000000, 'Signed');
-      const draft = fixtureContract('MK-D', 'Draft Supply', 'Statpack', FOLDER_A, 5000000, 'Draft');
+      const draft = fixtureContract('MK-D', 'Draft Supply', 'Statveck', FOLDER_A, 5000000, 'Draft');
       live.expiry = day(200); gone.expiry = day(-30); draft.expiry = day(-30);
       W = await seedWorkspace(h, { contracts: [live, gone, draft] });
       const stats = await W.admin.json('/api/stats');

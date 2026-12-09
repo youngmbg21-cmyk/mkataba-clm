@@ -33,14 +33,14 @@ function change(id, over = {}) {
 function negotiated() {
   const many = Array.from({ length: 70 }, (_, i) => change(`CHG-${100 + i}`, { clauseId: 'cl_bbbb2222', clauseLabel: '2. Term',
     oldText: 'This agreement runs for one year.', newText: `This agreement runs for ${i + 2} years.`, status: 'rejected',
-    author: 'Kabras Legal', authorSide: 'counterparty', resolvedBy: 'Amina Otieno', resolvedAt: '2026-09-20T09:00:00Z' }));
+    author: 'Kalimo Legal', authorSide: 'counterparty', resolvedBy: 'Amina Otieno', resolvedAt: '2026-09-20T09:00:00Z' }));
   return {
-    id: 'MK-9', name: 'Supply Agreement', counterparty: 'Kabras Sugar', template: 'RM', status: 'Under Review', folder: 'proc',
+    id: 'MK-9', name: 'Supply Agreement', counterparty: 'Kalimo Sugar', template: 'RM', status: 'Under Review', folder: 'proc',
     fields: {}, metadata: {}, audit: [], versions: [], signatures: [], comments: [], obligations: [], value: 0,
     format: 'rich', redlineText: AFTER_R1,
     negotiation: { round: 2, baselineBody: AFTER_R1,
       rounds: [{ n: 1, baselineBody: ORIGINAL, changes: [change('CHG-1', { status: 'accepted', roundN: 1,
-        resolvedBy: 'Kabras Legal', resolvedAt: '2026-09-12T10:00:00Z', why: 'Our cash flow needs it.', reply: 'Agreed.' })] }] },
+        resolvedBy: 'Kalimo Legal', resolvedAt: '2026-09-12T10:00:00Z', why: 'Our cash flow needs it.', reply: 'Agreed.' })] }] },
     changes: [
       change('CHG-2', { roundN: 2, newText: 'The buyer pays within fourteen days of invoice.', oldText: 'The buyer pays within thirty days of invoice.' }),
       change('CHG-3', { roundN: 2, clauseId: 'cl_cccc3333', clauseLabel: null, headingText: '3. Records', changeType: 'insertClause',
@@ -85,13 +85,13 @@ describe('f441 (1) the record is the whole negotiation, read raw', () => {
     assert.equal(r.count, 74);
     for (let i = 0; i < 70; i++) assert.ok(r.text.includes(`CHG-${100 + i} (round 2)`), `CHG-${100 + i} is in the record`);
     assert.match(r.text, /CHG-1 \(round 1\): proposed to change the wording by Amina Otieno \(our side, [^)]+\) on 2026-09-10\./);
-    assert.match(r.text, /Status: AGREED, on the paper now[^\n]*decided by Kabras Legal on 2026-09-12\./);
+    assert.match(r.text, /Status: AGREED, on the paper now[^\n]*decided by Kalimo Legal on 2026-09-12\./);
     assert.match(r.text, /Why it was asked: "Our cash flow needs it\."/);
     assert.match(r.text, /Said with the decision: "Agreed\."/);
     assert.match(r.text, /CHG-2[^\n]*\n\s+Status: WAITING FOR AN ANSWER, not on the paper\./);
     assert.match(r.text, /CHG-4[^\n]*\n\s+Status: REPLACED by the later proposal CHG-2, not on the paper\./);
     assert.match(r.text, /Status: REJECTED, not on the paper, decided by Amina Otieno/);
-    assert.match(r.text, /\(their side, Kabras Sugar\)/);
+    assert.match(r.text, /\(their side, Kalimo Sugar\)/);
   });
   test('a long proposed wording travels whole, never clipped', () => {
     const c = negotiated(); const { win } = world([c]);

@@ -49,10 +49,10 @@ test('f1104 (3) the job title typed is kept with the person, in the one address 
     docFormat: f => f, updateSidebarCounts(){}, renderWorkspace(){}, setView(){}, renderSignButton(){}, refreshStats(){}, API_MODE: () => true,
     contactSet: (c, p) => { got.push(p); return p; }, contactEmail: () => '', contactRoleOfPurpose: () => 'negotiator' });
   const c = { id: 'MK-S1' };
-  w.shareRememberRecipient(c, { purpose: 'negotiate', email: 'peter@safaricom.co.ke', name: 'Peter Kamau', title: 'Legal and compliance' });
+  w.shareRememberRecipient(c, { purpose: 'negotiate', email: 'peter@savanacom.co.ke', name: 'Peter Kamau', title: 'Legal and compliance' });
   assert.equal(got.length, 1);
   assert.equal(got[0].title, 'Legal and compliance');
-  w.shareRememberRecipient(c, { purpose: 'negotiate', email: 'ann@safaricom.co.ke', name: 'Ann' });
+  w.shareRememberRecipient(c, { purpose: 'negotiate', email: 'ann@savanacom.co.ke', name: 'Ann' });
   assert.equal('title' in got[1], false, 'no title typed, none written');
   const C = strip(read('js/core.js'));
   assert.equal((C.match(/shareRememberRecipient\(c, \{ purpose:payloadObj\.purpose, email, name, title:fval\('sh-title'\),/g) || []).length, 2, 'both send paths carry it');

@@ -30,7 +30,7 @@ const mon = (off, d = 15) => { const t = new Date(); const x = new Date(t.getFul
 function book(){
   const cs = [];
   const add = (id, cp, status, value, folder, o) => cs.push(Object.assign({ id, name: 'Agreement ' + id, counterparty: cp, status, value, folder, expiry: mon(10), audit: [], metadata: {} }, o || {}));
-  const cps = ['Juno AB', 'Juno AB', 'Naivas', 'Juno AB', 'Bidco', 'Naivas', 'Sendy', 'Kevian', 'Tuskys', 'Coast Motors', 'Siginon', 'Juno AB'];
+  const cps = ['Juno AB', 'Juno AB', 'Navira', 'Juno AB', 'Bredo', 'Navira', 'Senda', 'Kevaro', 'Tuskon', 'Coast Motors', 'Sigoran', 'Juno AB'];
   for (let k = 0; k < 24; k++){
     const off = -1 - (k % 20);
     add('MK-' + (100 + k), cps[k % cps.length], 'Signed', 1e6 * (1 + (k % 5)), k % 3 ? 'proc' : 'sales',
@@ -39,8 +39,8 @@ function book(){
   /* a spike: eight signed in one month two months back */
   for (let k = 0; k < 8; k++) add('MK-S' + k, 'Juno AB', 'Signed', 2e6, 'proc', { signedAt: mon(-6, 3 + k) + 'T10:00:00.000Z', _raisedAt: mon(-7, 3) + 'T10:00:00.000Z' });
   add('MK-200', 'Juno AB', 'Draft', 5e6, 'sales', { _raisedAt: mon(-2, 5) + 'T10:00:00.000Z' });
-  add('MK-201', 'Bidco', 'Under Review', 7e6, 'proc', { _raisedAt: mon(-3, 5) + 'T10:00:00.000Z' });
-  add('MK-203', 'Sendy', 'Signed', 0, 'sales');                                 /* no value, no signing date */
+  add('MK-201', 'Bredo', 'Under Review', 7e6, 'proc', { _raisedAt: mon(-3, 5) + 'T10:00:00.000Z' });
+  add('MK-203', 'Senda', 'Signed', 0, 'sales');                                 /* no value, no signing date */
   return cs;
 }
 function world(){

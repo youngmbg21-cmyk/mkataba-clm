@@ -130,10 +130,10 @@ describe('f393 (2) the server refuses what it should, and keeps what it should',
   test('2b a signature image that is not an image is refused as one, on the public route', async () => {
     const mint = await W.admin.json('/api/shares', { method: 'POST', body: {
       payload: payloadFor('MK-B2', 'Retail Supply — Coast', 'negotiate'), channel: 'link',
-      recipient: { name: 'Naivas', email: 'legal@naivas.example' }, durable: true, purpose: 'negotiate' } });
+      recipient: { name: 'Navira', email: 'legal@navira.example' }, durable: true, purpose: 'negotiate' } });
     const token = mint.token || String(mint.link || '').split('share=')[1].replace(/^t:/, '');
     const r = await h.client('guest').raw('/api/shares/' + token + '/respond', { method: 'POST', body: {
-      kind: 'hati-response', v: 1, id: 'MK-B2', action: 'sign', name: 'Guest', email: 'legal@naivas.example',
+      kind: 'hati-response', v: 1, id: 'MK-B2', action: 'sign', name: 'Guest', email: 'legal@navira.example',
       at: new Date().toISOString(), signatureImage: 'data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+' } });
     assert.equal(r.status, 400, r.text.slice(0, 160));
     assert.match(r.text, /signature image/i, 'refused for what it is, before anything else is asked');

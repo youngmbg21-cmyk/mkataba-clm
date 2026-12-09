@@ -103,7 +103,7 @@ const nextWeekWed = () => { const t = new Date(); t.setHours(12, 0, 0, 0);
   if (t.getDay() === 6) t.setDate(t.getDate() + 2); else if (t.getDay() === 0) t.setDate(t.getDate() + 1);
   t.setDate(t.getDate() - ((t.getDay() + 6) % 7) + 9);
   return Math.round((t - new Date(new Date().setHours(12, 0, 0, 0))) / 864e5); };
-const BODY_A1 = ['SUPPLY AGREEMENT', '', 'This agreement is made between Highland Corporate Ltd and Kabras Sugar.', '',
+const BODY_A1 = ['SUPPLY AGREEMENT', '', 'This agreement is made between Highland Corporate Ltd and Kalimo Sugar.', '',
   'Article 1 Payment', '', 'The total contract value is KES 48,000,000 payable within thirty days.', '',
   'Article 2 Term', '', 'This agreement expires on 2027-06-30.'].join('\n');
 const DOC_R1 = ['SOFTWARE AS A SERVICE AGREEMENT', '', '1. Scope', '', 'The Supplier shall deliver the Services described in Schedule 1.', '',
@@ -114,20 +114,20 @@ const DOC_R1 = ['SOFTWARE AS A SERVICE AGREEMENT', '', '1. Scope', '', 'The Supp
    the Board's view chooses, whatever tab it was left on */
 const QUOTE_A1 = 'The total contract value is KES 48,000,000 payable within thirty days.';
 const BOOK = [
-  { ...fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kabras Sugar', FOLDER_A, 48000000, 'Signed', BODY_A1),
+  { ...fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kalimo Sugar', FOLDER_A, 48000000, 'Signed', BODY_A1),
     obligations: [
       { id: 'ob-a1-1', desc: 'Send the monthly supply report', due: day(3), party: 'ours', status: 'open', quote: QUOTE_A1 },
       { id: 'ob-a1-2', desc: 'Deliver the first batch', due: day(-5), party: 'ours', status: 'done' },
       { id: 'ob-a1-3', desc: 'Pay the deposit', due: day(nextWeekWed()), party: 'ours', status: 'open' },
       { id: 'ob-a1-4', desc: 'Return the pallets', due: day(-2), party: 'ours', status: 'open' }] },
   fixtureContract('MK-A2', 'Raw Milk Collection', 'Nandi Dairy', FOLDER_A, 36000000, 'Under Review'),
-  fixtureContract('MK-B1', 'Modern Trade Listing', 'Naivas Supermarkets', FOLDER_B, 85000000, 'Signed'),
+  fixtureContract('MK-B1', 'Modern Trade Listing', 'Navira Supermarkets', FOLDER_B, 85000000, 'Signed'),
   /* the party's amendment and its closed agreement: Open party's number counts
      agreements (the amendment said beside them) and keeps the closed one */
-  { ...fixtureContract('MK-B1A', 'Amendment 1 to Modern Trade Listing', 'Naivas Supermarkets', FOLDER_B, 0, 'Draft'), parentId: 'MK-B1', relation: 'amendment' },
-  fixtureContract('MK-B2', 'Retail Supply — Coast', 'Naivas Supermarkets', FOLDER_B, 78000000, 'Under Review'),
-  fixtureContract('MK-B3', 'Old Listing', 'Naivas Supermarkets', FOLDER_B, 1000000, 'Declined'),
-  fixtureContract('MK-DEL', 'Spare draft to delete', 'Mumias Packaging', FOLDER_A, 1200000, 'Draft'),
+  { ...fixtureContract('MK-B1A', 'Amendment 1 to Modern Trade Listing', 'Navira Supermarkets', FOLDER_B, 0, 'Draft'), parentId: 'MK-B1', relation: 'amendment' },
+  fixtureContract('MK-B2', 'Retail Supply — Coast', 'Navira Supermarkets', FOLDER_B, 78000000, 'Under Review'),
+  fixtureContract('MK-B3', 'Old Listing', 'Navira Supermarkets', FOLDER_B, 1000000, 'Declined'),
+  fixtureContract('MK-DEL', 'Spare draft to delete', 'Mulima Packaging', FOLDER_A, 1200000, 'Draft'),
 ];
 /* THE BELL'S THREE ROOM KINDS THIS BOOK DID NOT DRAW (step 8 seeds them): a
    counterparty that said it is ready to sign, a required certificate that has
@@ -533,19 +533,19 @@ const SAYS = { paper: 'Home\'s paper', copilot: 'Home\'s paper, Jambo', fill: 't
     await door(A, 'Obligations panel, the quoted words (MK-A1)', { start: async () => { await goPage('obligations'); await OBTAB(1); await selectRow(OBROW); },
       press: () => domClick('#ins-panel [data-ob-show]'), expect: E.paper('MK-A1'), says: 'that passage on Home\'s paper' });
     /* Parties */
-    const CU = 'tr[data-cu-cust="naivas supermarkets"]';
-    const naivas = await page.evaluate(() => (typeof cuIdsOf === 'function' && typeof cuView === 'function') ? cuIdsOf(cuView(cuCustomerOf('naivas supermarkets'))).length : 0);
+    const CU = 'tr[data-cu-cust="navira supermarkets"]';
+    const navira = await page.evaluate(() => (typeof cuIdsOf === 'function' && typeof cuView === 'function') ? cuIdsOf(cuView(cuCustomerOf('navira supermarkets'))).length : 0);
     /* THE NUMBER PRESSED IS THE NUMBER READ: the party's row counts its
        agreements (three, the closed one too); the wall says the same three,
        its amendment beside them */
-    const naivasN = await page.evaluate(() => (typeof cuView === 'function') ? cuView(cuCustomerOf('naivas supermarkets')).items.length : 0);
+    const naivasN = await page.evaluate(() => (typeof cuView === 'function') ? cuView(cuCustomerOf('navira supermarkets')).items.length : 0);
     /* RE-POINTED (B1 pass 4, round 13 as drawn: the count line says the agreements, "N of M contracts", never "· 1 amendment"
        or "· K closed" after it — the amendment rides on its agreement's paper) */
     const naivasSaid = `${naivasN} of ${naivasN} contracts`;
-    const naivasName = await page.evaluate(() => (typeof cuView === 'function') ? cuView(cuCustomerOf('naivas supermarkets')).name : '');
-    const PARTY = E.party('naivas supermarkets', naivasName), PSAYS = 'Parties, ' + naivasName + ' chosen, its panel open';
+    const naivasName = await page.evaluate(() => (typeof cuView === 'function') ? cuView(cuCustomerOf('navira supermarkets')).name : '');
+    const PARTY = E.party('navira supermarkets', naivasName), PSAYS = 'Parties, ' + naivasName + ' chosen, its panel open';
     /* the panel's "All N agreements on Contracts": the Contracts place narrowed to the party, its N agreements */
-    const PCTS = L => L.view === 'dashboard' && L.face === 'paper' && !L.paper && L.place && L.only === naivas, PCSAYS = 'Contracts narrowed to ' + naivasName + ', its ' + naivasN + ' agreements';
+    const PCTS = L => L.view === 'dashboard' && L.face === 'paper' && !L.paper && L.place && L.only === navira, PCSAYS = 'Contracts narrowed to ' + naivasName + ', its ' + naivasN + ' agreements';
     void naivasSaid;
     /* RE-POINTED 16 Nov 2026 (#762): an opened party stays on its own page (the party screen) until its ‹ Parties — the
        list is reached by that way back, as a person does */
@@ -557,8 +557,8 @@ const SAYS = { paper: 'Home\'s paper', copilot: 'Home\'s paper, Jambo', fill: 't
     const cuChoose = async () => { await toParties();
       if (!(await page.evaluate(s => { const r = document.querySelector(s); return !!(r && r.classList.contains('is-sel')); }, CU))) await selectRow(CU); };
     /* RE-POINTED 19 Nov 2026: Open party is gone; the panel's last line opens all the party's agreements on Contracts */
-    await door(A, 'Parties panel, All agreements on Contracts (Naivas)', { start: cuChoose,
-      press: () => domClick('#ins-panel [data-cun-cts="naivas supermarkets"]'), expect: PCTS, says: PCSAYS });
+    await door(A, 'Parties panel, All agreements on Contracts (Navira)', { start: cuChoose,
+      press: () => domClick('#ins-panel [data-cun-cts="navira supermarkets"]'), expect: PCTS, says: PCSAYS });
     /* Requests */
     /* RE-POINTED 16 Nov 2026 (#762): Requests is ONE table (.ikn-table, tr[data-ikn-row]); a drafted request sits under
        the tab "Drafted" ([data-ikn-tab="drafted"]) */
@@ -624,7 +624,7 @@ const SAYS = { paper: 'Home\'s paper', copilot: 'Home\'s paper, Jambo', fill: 't
     await door(A, 'Obligations Open contract, narrow (MK-A1, a later one)', { start: () => goPage('obligations', () => !!document.querySelector('tr[data-obw-row="ob-a1-3"] [data-obw-open]')),
       press: () => click('tr[data-obw-row="ob-a1-3"] [data-obw-open]'), expect: E.obTab('MK-A1'), says: SAYS.obTab });
     /* narrow, no panel: a press opens the party's agreements on Contracts (the old door, kept where there is no panel) */
-    await door(A, 'Parties row, one press, narrow (Naivas)', { start: toParties, press: () => click(CU), expect: PCTS, says: PCSAYS });
+    await door(A, 'Parties row, one press, narrow (Navira)', { start: toParties, press: () => click(CU), expect: PCTS, says: PCSAYS });
     await door(A, 'Requests Open, narrow (→ MK-A2)', { start: async () => { await goPage('intake'); await domClick('[data-ik-view="all"]'); await waitFor(page, () => !!document.querySelector('[data-ik-open="MK-A2"]'), 6000); },
       press: () => click('[data-ik-open="MK-A2"]'), expect: E.paper('MK-A2'), says: SAYS.paper });
     await page.evaluate(() => insForce(null));
@@ -946,16 +946,16 @@ const SAYS = { paper: 'Home\'s paper', copilot: 'Home\'s paper, Jambo', fill: 't
     ids = await known();
     /* ONE SHEET (round 4, the owner picked "One sheet", 17 Oct 2026): the
        sentence brings the form straight to the desk — no card to press */
-    await door(D, 'a "draft an NDA with Volvo" sentence, the one sheet, Create', { start: onWall,
+    await door(D, 'a "draft an NDA with Velta" sentence, the one sheet, Create', { start: onWall,
       press: async () => { if (!(await waitFor(page, () => !!document.getElementById('igd-input'), 8000))) return false;
-        if ((await say('draft an NDA with Volvo')()) === false) return false;
+        if ((await say('draft an NDA with Velta')()) === false) return false;
         if (!(await waitFor(page, () => !!document.querySelector('#na-root.na-one'), 8000))) return false;
         return createIn(); },
-      expect: L => isNew(ids)(L) && L.cp === 'Volvo', says: NEWSAYS + ', with Volvo' });
-    await door(D, '⌘K, a contract row (Kabras)', { start: atStart,
+      expect: L => isNew(ids)(L) && L.cp === 'Velta', says: NEWSAYS + ', with Velta' });
+    await door(D, '⌘K, a contract row (Kalimo)', { start: atStart,
       press: async () => { await page.evaluate(() => openCommandPalette()); if (!(await waitFor(page, () => !!document.getElementById('cp-input'), 4000))) return false;
-        await page.type('#cp-input', 'Kabras', { delay: 10 });
-        return page.evaluate(() => { const i = commandPaletteResults('Kabras').findIndex(r => r.kind === 'contract'); const b = i >= 0 ? document.getElementById('cp-opt-' + i) : null; if (!b) return false; b.click(); return true; }); },
+        await page.type('#cp-input', 'Kalimo', { delay: 10 });
+        return page.evaluate(() => { const i = commandPaletteResults('Kalimo').findIndex(r => r.kind === 'contract'); const b = i >= 0 ? document.getElementById('cp-opt-' + i) : null; if (!b) return false; b.click(); return true; }); },
       expect: E.dossier('MK-A1'), says: SAYS.dossier });
     /* "bring up" in Jambo's box on the Board (step 8): the strip, below Today's insights */
     await door(D, 'Jambo\'s box on the Board, "bring up MK-A2"', { start: async () => { await page.evaluate(() => { setView('dashboard'); hbSetFace('board'); }); await waitFor(page, () => !!document.getElementById('igd-input'), 8000); },
@@ -1021,7 +1021,7 @@ const SAYS = { paper: 'Home\'s paper', copilot: 'Home\'s paper, Jambo', fill: 't
       ['on Before you sign (MK-A2)', () => page.evaluate(() => pdSignOpen('MK-A2')), E.signing('MK-A2'), SAYS.signing, null],
       /* RE-POINTED 16 Nov 2026 (#762): a contract's obligations open on its paper's Obligations face */
       ['on a contract\'s Obligations (MK-A1)', () => page.evaluate(() => hbOpenView('MK-A1', 'oblig')), E.obTab('MK-A1'), SAYS.obTab, null],
-      ['on a party chosen on Parties', () => page.evaluate(() => cuSelectParty('naivas supermarkets')), PARTY, PSAYS, null],
+      ['on a party chosen on Parties', () => page.evaluate(() => cuSelectParty('navira supermarkets')), PARTY, PSAYS, null],
       ['on the Negotiations list', () => go('redline'), E.ngList, 'the Negotiations list', null],
       /* the room by name (the checks' own door) and a refresh standing on it: the strip */
       ['on the room, opened by name (MK-A1)', () => page.evaluate(() => openWorkspace('MK-A1', { room: true })), E.dossier('MK-A1'), SAYS.dossier, null],
@@ -1036,7 +1036,7 @@ const SAYS = { paper: 'Home\'s paper', copilot: 'Home\'s paper, Jambo', fill: 't
 
     lap('a refresh');
     /* one photograph of the census's own measure: the door the owner asked about most */
-    await page.evaluate(() => cuOpenCustomer('naivas supermarkets')); await settle();
+    await page.evaluate(() => cuOpenCustomer('navira supermarkets')); await settle();
     await page.screenshot({ path: path.join(OUT, 'open-party-wall.png') }).catch(() => {});
   } catch (e) {
     record('the run', 'the stage ran', false, 'threw', String(e && e.stack || e).slice(0, 300), null);

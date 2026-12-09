@@ -51,7 +51,7 @@ describe('f950 (1) with the page\'s own controls the answer may press them', () 
   });
   test('controls the browser sends are cleaned: no markup, no strange keys', async () => {
     ai.reset(); ai.script(deliver({ answer: 'ok', citations: [] }));
-    await ask('find naivas', { view: 'obligations', controls: { seats: [{ seat: 'bad seat<x>', tabs: [{ k: 'a', label: 'A' }] },
+    await ask('find navira', { view: 'obligations', controls: { seats: [{ seat: 'bad seat<x>', tabs: [{ k: 'a', label: 'A' }] },
       { seat: 'ok', tabs: [{ k: 'b', label: '<script>B</script>' }] }] } });
     const sys = sysText(lastCall().body.system);
     assert.ok(!/bad seat/.test(sys) && !/<script>/.test(sys), 'a bad key is dropped, markup is stripped');

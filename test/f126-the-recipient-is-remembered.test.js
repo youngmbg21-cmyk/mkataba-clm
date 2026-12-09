@@ -45,21 +45,21 @@ const share = (over = {}) => ({ token: 't' + Math.random().toString(36).slice(2,
 describe('f126 — a share without an email does not erase the address we hold', () => {
   test('THE BUG: a copy-link share no longer shadows the contract\'s recorded address', () => {
     const w = core();
-    const c = { id: 'MK-1', counterparty: 'Kabras Sugar', counterpartyEmail: 'buyer@kabras.co.ke' };
-    const shares = [share({ recipientName: 'Kabras Sugar', channel: 'link', createdAt: '2026-07-30' })];
+    const c = { id: 'MK-1', counterparty: 'Kalimo Sugar', counterpartyEmail: 'buyer@kalimo.co.ke' };
+    const shares = [share({ recipientName: 'Kalimo Sugar', channel: 'link', createdAt: '2026-07-30' })];
     const contact = w.counterpartyContact(c, shares);
-    assert.equal(contact.email, 'buyer@kabras.co.ke',
+    assert.equal(contact.email, 'buyer@kalimo.co.ke',
       'the address the contract records answers when the newest share cannot');
-    assert.equal(contact.name, 'Kabras Sugar', 'and the newest share still says who they are');
+    assert.equal(contact.name, 'Kalimo Sugar', 'and the newest share still says who they are');
     assert.equal(contact.channel, 'link', 'including the channel they were reached on');
   });
 
   test('a WhatsApp share is the same case — phone recorded, email still known', () => {
     const w = core();
-    const c = { id: 'MK-1', counterpartyEmail: 'buyer@kabras.co.ke' };
+    const c = { id: 'MK-1', counterpartyEmail: 'buyer@kalimo.co.ke' };
     const contact = w.counterpartyContact(c,
       [share({ recipientPhone: '+254700000000', channel: 'whatsapp', createdAt: '2026-07-30' })]);
-    assert.equal(contact.email, 'buyer@kabras.co.ke');
+    assert.equal(contact.email, 'buyer@kalimo.co.ke');
     assert.equal(contact.phone, '+254700000000', 'the phone is not lost either');
   });
 
@@ -76,11 +76,11 @@ describe('f126 — a share without an email does not erase the address we hold',
 
   test('the newest EMAIL share still wins over an older one — this is not a free-for-all', () => {
     const w = core();
-    const contact = w.counterpartyContact({ id: 'MK-1', counterpartyEmail: 'old@kabras.co.ke' }, [
-      share({ recipientEmail: 'current@kabras.co.ke', channel: 'email', createdAt: '2026-07-30' }),
-      share({ recipientEmail: 'older@kabras.co.ke', channel: 'email', createdAt: '2026-07-01' }),
+    const contact = w.counterpartyContact({ id: 'MK-1', counterpartyEmail: 'old@kalimo.co.ke' }, [
+      share({ recipientEmail: 'current@kalimo.co.ke', channel: 'email', createdAt: '2026-07-30' }),
+      share({ recipientEmail: 'older@kalimo.co.ke', channel: 'email', createdAt: '2026-07-01' }),
     ]);
-    assert.equal(contact.email, 'current@kabras.co.ke');
+    assert.equal(contact.email, 'current@kalimo.co.ke');
   });
 
   test('with nothing known anywhere it still answers null — the dialog is right to open then', () => {

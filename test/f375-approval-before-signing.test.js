@@ -216,7 +216,7 @@ describe('f375 (6) the screens ask the one reading', () => {
       });
       const body = CORE.slice(CORE.indexOf('function contractReadiness(c){'));
       require('node:vm').runInContext(body.slice(0, body.indexOf('\nconst readinessBlocks')), sb, { filename: 'core-readiness' });
-      return sb.contractReadiness({ id: 'MK-9', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar', status: 'Under Review',
+      return sb.contractReadiness({ id: 'MK-9', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar', status: 'Under Review',
         value: 6000000, valueType: 'standard', template: 'RM', redlineText: 'Payment within thirty (30) days.', format: 'text',
         fields: {}, metadata: {}, audit: [], comments: [], signatures: [], obligations: [], rounds: [], versions: [], compliance: { consent: true } });
     };

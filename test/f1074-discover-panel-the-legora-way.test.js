@@ -46,7 +46,7 @@ const row = (id, party, answer, tone, quote) => ({ id, c: { id, name: id, counte
    the answers as bars; "The one to look at" as a heading, the contract named, its words quoted, its §; Open the results a
    small black button. Keep is the results' own (one door); Delete question stays here, quiet. */
 test('f1074 (1) the read chosen: badges, its question, one counted sentence, a ring and bars, the one to look at', () => {
-  const rows = [row('a', 'Equity Bank', 'Not capped', 'ruby', 'Nothing limits the liability.'), row('b', 'Siginon', '12 months', 'green', 'shall not exceed the fees'), row('c', 'Kenafric', '12 months', 'green', 'shall not exceed the fees')];
+  const rows = [row('a', 'Imara Bank', 'Not capped', 'ruby', 'Nothing limits the liability.'), row('b', 'Sigoran', '12 months', 'green', 'shall not exceed the fees'), row('c', 'Kenovira', '12 months', 'green', 'shall not exceed the fees')];
   const G = [{ k: 'g:not capped', l: 'Not capped', n: 1, c: 'ruby', ids: ['a'] }, { k: 'g:12 months', l: '12 months', n: 2, c: 'green', ids: ['b', 'c'] }];
   const P = panel({ dsnRunRows: () => rows, dsnGroups: () => G, dsnRunWhere: () => 'Procurement', AC: { asks: { k1: { rule: 'one year of fees' } } } });
   const h = P.dslReadHtml({ id: 'r1', askIds: ['k1'], n: 3, of: 5, name: 'Liability cap', q: 'Is our liability capped, and at what?', by: 'Amina' });

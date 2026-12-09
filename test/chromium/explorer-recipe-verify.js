@@ -29,7 +29,7 @@ const EXEC = process.env.CHROMIUM_BIN
 const ST = ['proc', 'sales', 'mfg', 'dist', 'mktg'], SG = ['Draft', 'Under Review', 'Signed', 'Signed', 'Declined'];
 const PT = ['30 days', '30 days', '60 days', '90 days', '45 days'], LC = ['capped', 'uncapped', 'capped', 'unclear', 'capped'], GL = ['Kenya', 'Kenya', 'England', 'Sweden', 'Kenya'];
 const BOOK = FIXTURES.concat(Array.from({ length: 40 }, (_, i) => {
-  const c = fixtureContract('MK-RC' + i, ['Packaging Film Supply', 'Cold Chain Logistics', 'Distributor Agreement', 'Office Lease'][i % 4], ['Naivas', 'Bidco', 'Kenafric', 'Twiga'][i % 4],
+  const c = fixtureContract('MK-RC' + i, ['Packaging Film Supply', 'Cold Chain Logistics', 'Distributor Agreement', 'Office Lease'][i % 4], ['Navira', 'Bredo', 'Kenovira', 'Ngiri'][i % 4],
     ST[i % 5], ((i * 37) % 90 + 5) * 1e6, SG[i % 5]);
   c.metadata = Object.assign({}, c.metadata || {}, { paymentTerms: PT[i % 5], liabilityCapped: LC[(i * 3) % 5], governingLaw: GL[(i * 7) % 5] });
   c.expiry = ['2026-12-31', '2027-03-31', '2027-09-30', '2028-06-30'][i % 4];

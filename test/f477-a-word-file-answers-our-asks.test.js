@@ -34,7 +34,7 @@ function docxOf(win, paragraphs){
 async function world(){
   const w = buildWorld({ negotiationView: true });
   const { win } = w;
-  const c = { id: 'MK-477', name: 'Word answers', counterparty: 'Kabras Sugar', template: 'RM',
+  const c = { id: 'MK-477', name: 'Word answers', counterparty: 'Kalimo Sugar', template: 'RM',
     status: 'Drafting', folder: 'proc', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
     signatures: [], comments: [], redlineText: BASE, format: 'text' };
   win.negoInit(c);

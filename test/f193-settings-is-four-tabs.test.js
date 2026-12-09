@@ -831,9 +831,9 @@ describe('f193 — clearing the samples goes by origin, and only an admin may', 
     /* Three contracts that a name-matching implementation would get wrong: a
        seeded one, a REAL one with the identical name, and a real one actually
        called "Sample agreement". */
-    await put(_W.admin, { id: 'MK-S1', name: 'Refined Sugar Supply', counterparty: 'Kabras',
+    await put(_W.admin, { id: 'MK-S1', name: 'Refined Sugar Supply', counterparty: 'Kalimo',
       folder: 'proc', status: 'Signed', value: 1, seeded: true, audit: [], signatures: [] });
-    await put(_W.admin, { id: 'MK-S2', name: 'Refined Sugar Supply', counterparty: 'Kabras',
+    await put(_W.admin, { id: 'MK-S2', name: 'Refined Sugar Supply', counterparty: 'Kalimo',
       folder: 'proc', status: 'Signed', value: 1, audit: [], signatures: [] });
     await put(_W.admin, { id: 'MK-S3', name: 'Sample agreement', counterparty: 'Anyone',
       folder: 'proc', status: 'Draft', value: 1, audit: [], signatures: [] });

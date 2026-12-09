@@ -32,8 +32,8 @@ const check = (name, pass, detail) => {
 const PRINTED = ['value', 'effDate', 'expiry', 'counterparty', 'party'];
 
 const contract = (id, signed) => ({
-  id, name: 'Raw material supply — Kabras Sugar', counterparty: 'Kabras Sugar Ltd',
-  counterpartyEmail: 'legal@kabras.example', party: 'Highland Corporate Ltd', folder: 'proc',
+  id, name: 'Raw material supply — Kalimo Sugar', counterparty: 'Kalimo Sugar Ltd',
+  counterpartyEmail: 'legal@kalimo.example', party: 'Highland Corporate Ltd', folder: 'proc',
   status: 'Under Review', value: 62000000, valueType: 'estimated', template: 'RM',
   fields: { effDate: '2026-09-24' }, expiry: '2027-10-31',
   metadata: { noticePeriodDays: 90, governingLaw: 'Kenya' },
@@ -41,7 +41,7 @@ const contract = (id, signed) => ({
   signerPlan: [
     { id: 'sg-us-1', party: 'internal', order: 1, name: 'Amina Otieno', email: 'admin@example.co.ke', role: 'Director',
       signed, ...(signed ? { signedAt: '2026-09-27T09:00:00Z' } : {}) },
-    { id: 'sg-cp-1', party: 'counterparty', order: 2, name: 'Grace Njeri', email: 'grace@kabras.example', role: 'Director', signed: false },
+    { id: 'sg-cp-1', party: 'counterparty', order: 2, name: 'Grace Njeri', email: 'grace@kalimo.example', role: 'Director', signed: false },
   ],
 });
 

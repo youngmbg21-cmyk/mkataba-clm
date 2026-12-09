@@ -1,5 +1,5 @@
 /* f370 — THE CLAUSE NUMBERS AND THE SPACES ARE THE WORD FILE'S (Young reported
-   it 23 Sep 2026, off a Maersk agreement; fix 1 of the seven he approved)
+   it 23 Sep 2026, off a Mervik agreement; fix 1 of the seven he approved)
 
    *"Image 1 is what hati pulled from the contract but the contract itself in
    image 2 shows the clauses to be not what hati transcribed."* Word showed
@@ -73,17 +73,17 @@ const mk = (bodyXml, numbering, styles) => zip([
   { name: 'word/numbering.xml', data: `<?xml version="1.0"?><w:numbering ${W}>${numbering}</w:numbering>` },
   { name: 'word/styles.xml', data: `<?xml version="1.0"?><w:styles ${W}>${styles}</w:styles>` },
 ]);
-/* The owner's own clause 3, the way the Maersk paper is laid out: two clauses
+/* The owner's own clause 3, the way the Mervik paper is laid out: two clauses
    before it so its number is 3, then 3.1 to 3.4.1. `n2` / `n3` say how the
    level-2 and level-3 paragraphs reach their numbering. */
-const MAERSK = (n2, n3) =>
+const MERVIK = (n2, n3) =>
   P('Heading1', 1, 0, R('DEFINITIONS')) + P('Heading1', 1, 0, R('SERVICES')) +
   P('Heading1', 1, 0, R('TERM AND TERMINATION')) +
   P(n2.style, n2.id, n2.lvl, R('Term of the Agreement.', '<w:b/>') + R(' This Agreement shall commence on the Effective Date and remain in force.')) +
   P(n2.style, n2.id, n2.lvl, R('Term of Service Order.', '<w:b/>') + R(' ', '<w:b/>') + R('Unless otherwise specified, the term of any agreed') + R(' ', '<w:u w:val="single"/>') + R('Service Order(s) is six (6) months.')) +
-  P('Heading2', 1, 1, R('Extension of a Service Order.', '<w:b/>') + R(' If relevant, Maersk may renew the Service Order(s).')) +
+  P('Heading2', 1, 1, R('Extension of a Service Order.', '<w:b/>') + R(' If relevant, Mervik may renew the Service Order(s).')) +
   P('Heading2', 1, 1, R('Termination for convenience')) +
-  P(n3.style, n3.id, n3.lvl, R('The Agreement.', '<w:b/>') + R(' Maersk may terminate the Agreement upon three (3) months notice.'));
+  P(n3.style, n3.id, n3.lvl, R('The Agreement.', '<w:b/>') + R(' Mervik may terminate the Agreement upon three (3) months notice.'));
 const WORD_SHOWS = ['1', '2', '3', '3.1', '3.2', '3.3', '3.4', '3.4.1'];
 /* The numbers at the front of each line of the plain text, in order. */
 const numbersOf = text => String(text || '').split('\n')
@@ -98,7 +98,7 @@ describe('f370 (1) — a list that points at another list through a list style',
     + `<w:abstractNum w:abstractNumId="11"><w:numStyleLink w:val="MaerskList"/></w:abstractNum>`
     + `<w:num w:numId="1"><w:abstractNumId w:val="10"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="11"/></w:num>`;
   const styles = HEAD(1) + HEAD(2) + HEAD(3);
-  const FILE = mk(MAERSK({ style: 'Heading2', id: 2, lvl: 1 }, { style: 'Heading3', id: 2, lvl: 2 }), numbering, styles);
+  const FILE = mk(MERVIK({ style: 'Heading2', id: 2, lvl: 1 }, { style: 'Heading3', id: 2, lvl: 2 }), numbering, styles);
 
   test('every number is the one Word shows — 3.1, 3.2, 3.3, 3.4, 3.4.1', async () => {
     const r = await D.docxExtractRich(FILE);
@@ -117,8 +117,8 @@ describe('f370 (1) — a list that points at another list through a list style',
       + `<w:abstractNum w:abstractNumId="11"><w:numStyleLink w:val="MaerskList"/></w:abstractNum>`
       + `<w:num w:numId="1"><w:abstractNumId w:val="10"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="11"/></w:num>`;
     const st = HEAD(1) + HEAD(2) + HEAD(3)
-      + `<w:style w:type="numbering" w:styleId="MaerskList"><w:name w:val="Maersk List"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>`;
-    const r = await D.docxExtractRich(mk(MAERSK({ style: 'Heading2', id: 2, lvl: 1 }, { style: 'Heading3', id: 2, lvl: 2 }), nb, st));
+      + `<w:style w:type="numbering" w:styleId="MaerskList"><w:name w:val="Mervik List"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>`;
+    const r = await D.docxExtractRich(mk(MERVIK({ style: 'Heading2', id: 2, lvl: 1 }, { style: 'Heading3', id: 2, lvl: 2 }), nb, st));
     assert.deepEqual(numbersOf(r.text), WORD_SHOWS);
   });
 });
@@ -131,7 +131,7 @@ describe('f370 (2) — a style that inherits its numbering from the style it is 
     + HEAD(3, '<w:numPr><w:ilvl w:val="2"/><w:numId w:val="1"/></w:numPr>')
     + `<w:style w:type="paragraph" w:styleId="MLevel2"><w:name w:val="M Level 2"/><w:basedOn w:val="Heading2"/></w:style>`
     + `<w:style w:type="paragraph" w:styleId="MLevel3"><w:name w:val="M Level 3"/><w:basedOn w:val="Heading3"/></w:style>`;
-  const FILE = mk(MAERSK({ style: 'MLevel2', id: null }, { style: 'MLevel3', id: null }), numbering, styles);
+  const FILE = mk(MERVIK({ style: 'MLevel2', id: null }, { style: 'MLevel3', id: null }), numbering, styles);
 
   test('every number is the one Word shows', async () => {
     const r = await D.docxExtractRich(FILE);
@@ -233,7 +233,7 @@ describe('f370 (6) — a space alone in its own bold or underlined piece is kept
   test('and the paper reads what the plain text reads', async () => {
     const w = world().win;
     const numbering = `<w:abstractNum w:abstractNumId="10">${LVLS(false)}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="10"/></w:num>`;
-    const r = await D.docxExtractRich(mk(MAERSK({ style: 'Heading2', id: 1, lvl: 1 }, { style: 'Heading3', id: 1, lvl: 2 }), numbering, HEAD(1) + HEAD(2) + HEAD(3)));
+    const r = await D.docxExtractRich(mk(MERVIK({ style: 'Heading2', id: 1, lvl: 1 }, { style: 'Heading3', id: 1, lvl: 2 }), numbering, HEAD(1) + HEAD(2) + HEAD(3)));
     const paper = w.richToText(w.sanitizeRich(r.html));
     assert.ok(/Order\. Unless/.test(paper) && /agreed Service/.test(paper), paper);
     const line = t => (String(t).split('\n').find(l => /Unless/.test(l)) || '').replace(/\s+/g, ' ');
@@ -274,7 +274,7 @@ describe('f370 (8) — what must not move', () => {
   });
   test('[wall] the text never carries a placeholder', async () => {
     const numbering = `<w:abstractNum w:abstractNumId="10">${LVLS(false)}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="10"/></w:num>`;
-    const r = await D.docxExtractRich(mk(MAERSK({ style: 'Heading2', id: 1, lvl: 1 }, { style: 'Heading3', id: 1, lvl: 2 }), numbering, HEAD(1) + HEAD(2) + HEAD(3)));
+    const r = await D.docxExtractRich(mk(MERVIK({ style: 'Heading2', id: 1, lvl: 1 }, { style: 'Heading3', id: 1, lvl: 2 }), numbering, HEAD(1) + HEAD(2) + HEAD(3)));
     assert.ok(!/\u0001/.test(r.text) && !/\u0001/.test(r.html));
   });
 });

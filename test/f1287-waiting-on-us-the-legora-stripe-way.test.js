@@ -27,7 +27,7 @@ const J = x => JSON.parse(JSON.stringify(x));
 const BOOK = [
   { id: 'N1', name: 'Packaging Film', counterparty: 'Kenpoly', status: 'Under Review' },
   { id: 'N2', name: 'Restaurant Franchise Agreement', counterparty: '', status: 'Under Review' },
-  { id: 'N3', name: 'Distribution — Western', counterparty: 'Bidco Africa', status: 'Under Review' },
+  { id: 'N3', name: 'Distribution — Western', counterparty: 'Bredo Africa', status: 'Under Review' },
 ];
 const DAYS = { N1: 6, N2: 4, N3: 23 };
 const ASKS = {
@@ -67,7 +67,7 @@ describe('f1287 (2) what waits, in the row', () => {
   test('the party or "No party on file", what the changes ask, and their FIRST waiting ask\'s § and words', () => {
     const b = world().win.lessonBoard('waiting_us');
     const r = Object.fromEntries(b.rows.map(x => [x.k, x]));
-    assert.equal(r.N3.party, 'Bidco Africa'); assert.equal(r.N3.what, '1 redline to answer');
+    assert.equal(r.N3.party, 'Bredo Africa'); assert.equal(r.N3.what, '1 redline to answer');
     assert.deepEqual(J(r.N3.ask), { sec: '§ 2', words: 'Payment within 60 days' }, 'the oldest ask, not the newest');
     assert.equal(r.N2.party, ''); assert.equal(r.N2.ask, null, 'no ask on the record: no line, nothing guessed');
     const d = frag(world().win.lessonBoardHtml(b, 0, 1e9));

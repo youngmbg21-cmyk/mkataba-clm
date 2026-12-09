@@ -21,7 +21,7 @@
 
    Every claim is GATED on the panel being on the page, so a build without the
    change REPORTS its failures rather than timing out. AT THE PARENT (0e93de1)
-   10 of 16 FAIL, MEASURED in a worktree — the head reads "SAP East Africa+1",
+   10 of 16 FAIL, MEASURED in a worktree — the head reads "Datavia East Africa+1",
    the guarantor is on the hover only, and the departures panel names the
    customer alone. The six that pass there pass on both sides by design and
    are named: the stage, the control 1f (a two-party contract's head is its

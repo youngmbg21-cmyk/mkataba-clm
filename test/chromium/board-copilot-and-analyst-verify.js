@@ -29,8 +29,8 @@ const dayIn = (months, day) => { const d = new Date(); d.setDate(1); d.setMonth(
 const SIGNED = [];
 const add = (id, signed, cp, expiry) => { const c = fixtureContract(id, 'Supply ' + id, cp, 'proc', 1e6 * (1 + SIGNED.length % 4), 'Signed'); c.signedAt = signed; c.createdAt = dayIn(-14, 1); c.audit = [{ action: 'Created', at: dayIn(-14, 1) + 'T09:00:00.000Z' }]; c.expiry = expiry; SIGNED.push(c); };
 /* a steady three a month for ten months, and one month of fourteen */
-for (let m = 1; m <= 10; m++) for (let k = 0; k < 3; k++) add(`MK-M${m}-${k}`, dayIn(-m, 3 + k), ['Bidco', 'Naivas', 'Sendy'][k], dayIn(1 + (m % 6), 15));
-for (let k = 0; k < 14; k++) add('MK-X' + k, dayIn(-11, 2 + k), k < 9 ? 'Juno AB' : 'Kevian', dayIn(2 + (k % 4), 20));
+for (let m = 1; m <= 10; m++) for (let k = 0; k < 3; k++) add(`MK-M${m}-${k}`, dayIn(-m, 3 + k), ['Bredo', 'Navira', 'Senda'][k], dayIn(1 + (m % 6), 15));
+for (let k = 0; k < 14; k++) add('MK-X' + k, dayIn(-11, 2 + k), k < 9 ? 'Juno AB' : 'Kevaro', dayIn(2 + (k % 4), 20));
 const BOOK = FIXTURES.concat(SIGNED);
 const KEY = 'q:contracts by month signed';
 const RECIPE = { which: 'all', pic: 'cols', split: { by: 'date', unit: 'm', date: 'signed' }, measure: 'count', window: { last: 12, unit: 'm' } };

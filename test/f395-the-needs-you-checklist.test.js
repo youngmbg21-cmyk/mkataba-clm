@@ -81,7 +81,7 @@ function world(){
   return win;
 }
 function contract(over){
-  return Object.assign({ id: 'MK-149', name: 'Retail Supply — Modern Trade', counterparty: 'Carrefour Kenya',
+  return Object.assign({ id: 'MK-149', name: 'Retail Supply — Modern Trade', counterparty: 'Carrevale Kenya',
     status: 'Under Review', folder: 'sales', fields: {}, metadata: {}, audit: [], changes: [] }, over || {});
 }
 /* The five sources, answering for the ONE contract they are asked about and
@@ -308,7 +308,7 @@ describe('f395 (5) — the words on each row', () => {
     assert.ok(has(win, 'insNeedWords'), 'insNeedWords is published');
     const since = new Date(Date.now() - 9 * 864e5).toISOString();
     const w = win.insNeedWords(contract(), { kind: 'quiet', urgent: true, n: 3, since });
-    assert.equal(w.title, win.i18tn('ins_need_quiet', 3, { n: 3, who: 'Carrefour Kenya' }));
+    assert.equal(w.title, win.i18tn('ins_need_quiet', 3, { n: 3, who: 'Carrevale Kenya' }));
     const days = win._insDaysWord(win._insDaysSince(since));
     assert.ok(w.sub.includes(win.i18t('ins_need_waiting', { days })), 'the line says how long, in the table\'s own number');
     assert.ok(/class="late"/.test(w.sub), 'and says it in the row\'s colour');

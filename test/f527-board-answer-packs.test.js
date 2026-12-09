@@ -26,10 +26,10 @@ const mon = (off, d = 15) => { const t = new Date(); const x = new Date(t.getFul
 function world(opts = {}){
   const cs = []; let i = 0;
   const add = o => cs.push(Object.assign({ id: 'MK-' + (100 + i), name: 'A ' + i, status: 'Signed', value: 1e6, expiry: mon(6 + (i % 9)), audit: [], metadata: {}, _raisedAt: mon(-30) }, o, { id: 'MK-' + (100 + i++) }));
-  /* Juno: read, one high risk each, 4M; Naivas: read, one low risk, 2M; Baltic: never read */
+  /* Juno: read, one high risk each, 4M; Navira: read, one low risk, 2M; Baltic: never read */
   for (let k = 0; k < 3; k++) add({ counterparty: 'Juno AB', folder: 'proc', value: 4e6, scan: { findings: [] }, _rk: 'high',
     playbook: { verdicts: [{ category: 'Payment terms', status: 'deviation' }] } });
-  for (let k = 0; k < 2; k++) add({ counterparty: 'Naivas', folder: 'sales', value: 2e6, scan: { findings: [] }, _rk: 'low',
+  for (let k = 0; k < 2; k++) add({ counterparty: 'Navira', folder: 'sales', value: 2e6, scan: { findings: [] }, _rk: 'low',
     playbook: { verdicts: [{ category: 'Payment terms', status: 'aligned' }] } });
   for (let k = 0; k < 4; k++) add({ counterparty: 'Baltic Oy', folder: 'sales', value: 1e6 });
   cs[0].metadata = { renewalType: 'auto-renew', noticePeriodDays: 60 }; cs[0].expiry = mon(3);

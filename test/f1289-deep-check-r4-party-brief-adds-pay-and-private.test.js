@@ -29,7 +29,7 @@ test('an employee\'s pay is not handed to Jambo as the value we have with them',
 test('a private stream\'s deals are not added into the party\'s figure', async () => {
   const p = await W.admin.raw('/api/private-streams/sales', { method: 'PUT', body: { on: true, ids: [String(W.users.unrestricted.id)] } });
   assert.equal(p.status, 200, p.text.slice(0, 200));
-  const r = await W.unrestricted.raw('/api/ai/party-brief', { method: 'POST', body: { name: 'Naivas Supermarkets', force: true } });
+  const r = await W.unrestricted.raw('/api/ai/party-brief', { method: 'POST', body: { name: 'Navira Supermarkets', force: true } });
   assert.equal(r.status, 200, r.text.slice(0, 200));
   const F = facts();
   assert.ok(!(F.value && F.value.KES > 0), 'the private stream\'s money was added: ' + JSON.stringify(F.value));

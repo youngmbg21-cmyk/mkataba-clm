@@ -796,7 +796,7 @@ function renderObligationsSection(c){
           <div class="ob-meta mt-1 flex items-center gap-2">
             ${o.recurring&&o.recurring!=='none'?`<span>${_obEsc(obRecurLabel(o.recurring))}</span>·`:''}
             ${''/* Ours or theirs, said on the row rather than inferred from a
-                   name. "Wanjiku Kamau" reads as a job; "Kabras Sugar" beside
+                   name. "Wanjiku Kamau" reads as a job; "Kalimo Sugar" beside
                    it would read as one too unless the row says which it is. */}
             <span class="inline-block rounded border px-1 py-px text-[9px] font-mono ${obligationIsTheirs(o)?'border-gold-500/30 bg-gold-500/10 text-gold-700':'border-brand-200 bg-brand-50 text-brand-600'}">${obligationIsTheirs(o)?'theirs':'ours'}</span>
             <span>${String(obligationOwner(o,c)).replace(/</g,'&lt;')}</span>
@@ -4447,7 +4447,7 @@ function obwFindRows(){
   const today = (typeof todayISO === 'function') ? todayISO() : _obIsoLocal(new Date());
   return obwFinds().map(x => ({ _find: true, _c: x.c, n: x.n, cid: x.c.id, desc: '', due: today, win: 'week', st: 'open', band: 'week', days: 0, _key: x.c.id + '::~finds' }));
 }
-/* "Naivas Supermarkets’ …", "Kabras Sugar’s …"; Swedish adds an s unless the
+/* "Navira Supermarkets’ …", "Kalimo Sugar’s …"; Swedish adds an s unless the
    name already ends in s, x or z. */
 function obPossessive(name){
   const n = String(name || '').trim(); if(!n) return '';

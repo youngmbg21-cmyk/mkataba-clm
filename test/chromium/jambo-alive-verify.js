@@ -117,7 +117,7 @@ const check = (name, pass, detail) => {
     const p4 = await perch();
     check('2c a wait the screen shows elsewhere wakes no perch', none(p4), JSON.stringify(p4));
     await page.evaluate(() => document.getElementById('jb-probe').remove());
-    await page.evaluate(() => toast('Sent to Naivas Supermarkets', 'ok'));
+    await page.evaluate(() => toast('Sent to Navira Supermarkets', 'ok'));
     await perchComes();
     const p5 = await perch();
     check('2e an act confirmed ("ok") wakes no perch either', none(p5), JSON.stringify(p5));

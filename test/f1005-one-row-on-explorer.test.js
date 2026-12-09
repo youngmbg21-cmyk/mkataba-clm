@@ -16,9 +16,9 @@ const { buildWorld } = require('./world');
 const ROOT = path.join(__dirname, '..');
 
 const FIX = () => [
-  { id: 'MK-1', name: 'Lease A', status: 'Signed', counterparty: 'Naivas', folder: 'proc', value: 100 },
-  { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Naivas', folder: 'proc', value: 900 },
-  { id: 'MK-3', name: 'Supply C', status: 'Draft', counterparty: 'Britam', folder: 'sales', value: 300 },
+  { id: 'MK-1', name: 'Lease A', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 100 },
+  { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 900 },
+  { id: 'MK-3', name: 'Supply C', status: 'Draft', counterparty: 'Brivam', folder: 'sales', value: 300 },
 ];
 function world(face) {
   const w = buildWorld({ intelView: true });

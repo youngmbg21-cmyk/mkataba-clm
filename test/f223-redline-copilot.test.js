@@ -60,7 +60,7 @@ const ask = (o) => ({
   createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
 });
 const deal = (changes) => ({
-  id: 'MK-R1', name: 'Supply agreement', counterparty: 'Kabras Sugar',
+  id: 'MK-R1', name: 'Supply agreement', counterparty: 'Kalimo Sugar',
   status: 'Under Review', folder: 'proc', template: 'RM',
   fields: {}, metadata: {}, obligations: [], audit: [], rounds: [], versions: [],
   signatures: [], comments: [], changes, negotiation: { round: 2 },
@@ -161,7 +161,7 @@ describe('F223 — what it will and will not answer for', () => {
 
   test('it carries what our own history says about that standard', () => {
     const past = {
-      id: 'MK-OLD', name: 'Last year', counterparty: 'Kabras Sugar', status: 'Signed', folder: 'proc',
+      id: 'MK-OLD', name: 'Last year', counterparty: 'Kalimo Sugar', status: 'Signed', folder: 'proc',
       fields: {}, metadata: {}, obligations: [], audit: [], rounds: [], versions: [],
       signatures: [], comments: [], negotiation: { round: 3 },
       changes: [
@@ -172,7 +172,7 @@ describe('F223 — what it will and will not answer for', () => {
     const c = deal([ask({ id: 'CHG-1', label: 'Payment terms', newText: 'within forty-five (45) days' })]);
     const win = world([c, past]);
     const [row] = win.redlinePlan(c);
-    assert.match(row.precedent, /Kabras Sugar/);
+    assert.match(row.precedent, /Kalimo Sugar/);
     assert.match(row.precedent, /agreed 1/);
     assert.match(row.precedent, /held 1/);
   });

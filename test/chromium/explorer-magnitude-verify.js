@@ -43,7 +43,7 @@ const EXEC = process.env.CHROMIUM_BIN
 const N = 179 - FIXTURES.length;
 const ST = ['proc', 'sales', 'mfg', 'dist', 'mktg'], SG = ['Draft', 'Under Review', 'Signed', 'Signed', 'Declined', 'Signed', 'Under Review'];
 const BOOK = FIXTURES.concat(Array.from({ length: N }, (_, i) => {
-  const c = fixtureContract('MK-M' + i, ['Packaging Film Supply', 'Cold Chain Logistics', 'Distributor Agreement', 'Office Lease'][i % 4], ['Naivas', 'Bidco', 'Kenafric', 'Twiga', 'Unilever', 'Safaricom'][i % 6],
+  const c = fixtureContract('MK-M' + i, ['Packaging Film Supply', 'Cold Chain Logistics', 'Distributor Agreement', 'Office Lease'][i % 4], ['Navira', 'Bredo', 'Kenovira', 'Ngiri', 'Univerna', 'Savanacom'][i % 6],
     ST[i % 5], ((i * 37) % 90 + 5) * 1e6, SG[(i * 3) % 7]);
   /* a quarter-end crowd: every fourth contract ends on the same day */
   c.expiry = i % 4 === 0 ? '2027-03-31' : new Date(Date.UTC(2026, 9, 1) + ((i * 97) % 1100) * 864e5).toISOString().slice(0, 10);
