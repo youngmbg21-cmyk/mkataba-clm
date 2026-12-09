@@ -51,7 +51,7 @@ describe('f189 — the server stops handing the note to the counterparty', () =>
     await W.admin.json('/api/contracts/MK-N1', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
     const r = await W.admin.json('/api/shares', { method: 'POST', body: {
       payload: PAYLOAD(c), channel: 'email', purpose: 'negotiate',
-      recipient: { name: 'Guliz Cetin', email: 'guliz@brutafrica.example' },
+      recipient: { name: 'Guliz Cetin', email: 'guliz@bravaafrica.example' },
       message: SUMMARY + '\n\n' + NOTE } });
     token = r.token || (r.link || '').split('share=')[1];
   });
@@ -84,7 +84,7 @@ describe('f189 — the server stops handing the note to the counterparty', () =>
        inbox instead. If this ever stops being true the change is a deletion
        rather than a move. */
     const ob = await W.admin.json('/api/outbox');
-    const mail = (ob.items || []).find(m => String(m.to_addr) === 'guliz@brutafrica.example');
+    const mail = (ob.items || []).find(m => String(m.to_addr) === 'guliz@bravaafrica.example');
     assert.ok(mail, 'the counterparty was written to');
     /* RE-POINTED 19 Oct 2026 to the owner's pick "The letter" (round 11 as
        drawn): the note is the letter's own words, straight under "Hello
@@ -108,7 +108,7 @@ describe('f189 — the server stops handing the note to the counterparty', () =>
     const list = await W.admin.json('/api/contracts/MK-N1/shares');
     const row = (list.shares || list.items || []).find(x => x.token === token);
     assert.ok(row, 'the owner can still see the link');
-    assert.equal(row.recipientEmail, 'guliz@brutafrica.example', 'and who it went to');
+    assert.equal(row.recipientEmail, 'guliz@bravaafrica.example', 'and who it went to');
     const ob = await W.admin.json('/api/outbox');
     assert.ok((ob.items || []).some(m => String(m.body || '').includes(NOTE)),
       'and the words they typed are readable on our own side');

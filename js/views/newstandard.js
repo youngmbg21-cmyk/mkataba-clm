@@ -341,7 +341,7 @@ async function nsReadFile(file, say) {
 }
 /* The document's OWN title, never a guess: its first heading, else a short
    first line — cut after the kind of document where a party's name follows
-   ("…Agreement for nShift's …" is the SaaS Agreement). A title set in
+   ("…Agreement for nFrakt's …" is the SaaS Agreement). A title set in
    capitals is written as a name is. Failing all of it, the file's name. */
 const NS_DOC_NOUN = /\b(agreement|contract|terms(?: and conditions)?|conditions|deed|addendum|order|policy|schedule|letter|memorandum|licen[cs]e|lease|charter|mandate|undertaking)\b/i;
 function nsTitleCase(s) {

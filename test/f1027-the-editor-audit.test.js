@@ -35,12 +35,12 @@ const CE = strip(read('js/views/clauseeditor.js'));
 const CSS = strip(read('js/views/negotiation-css.js'));
 const I18N = read('js/i18n.js');
 
-const PAPER = body => '<h1>SERVICES</h1><h2>1. Services</h2><p>AIT shall provide services.</p>'
+const PAPER = body => '<h1>SERVICES</h1><h2>1. Services</h2><p>AWL shall provide services.</p>'
   + '<h2>2. Pricing and Payment</h2>' + body
   + '<h2>3. Governing Law</h2><p>This Agreement is governed by the laws of Norway. Disputes go to the courts of Oslo.</p>'
   + '<h2>4. Notices</h2><p>Notices are sent by post.</p>';
-const LIMBS = '<p>The Customer shall pay all rates and charges.</p><p>AIT may adjust pricing, provided that:</p>'
-  + '<p>(a) AIT gives the Customer reasonable evidence;</p><p>(b) any adjustment shall not exceed ten (10) per cent.</p>'
+const LIMBS = '<p>The Customer shall pay all rates and charges.</p><p>AWL may adjust pricing, provided that:</p>'
+  + '<p>(a) AWL gives the Customer reasonable evidence;</p><p>(b) any adjustment shall not exceed ten (10) per cent.</p>'
   + '<p>Payment shall be due within thirty (30) days.</p>';
 
 function stage(body = LIMBS){
@@ -159,14 +159,14 @@ describe('f1027 (2) a box nobody touched is not a draft', () => {
     const p = stage();
     const cl = p.by(/Pricing and Payment/);
     p.win.rlOpenClauseEditor(p.c, cl.clauseId, { typing: true });
-    const limb = p.doc.createElement('p'); limb.className = 'rl-hang hati-lv-1'; limb.textContent = '(c) AIT gives thirty (30) days notice.';
+    const limb = p.doc.createElement('p'); limb.className = 'rl-hang hati-lv-1'; limb.textContent = '(c) AWL gives thirty (30) days notice.';
     p.box().insertBefore(limb, p.box().lastElementChild);
     p.box().dispatchEvent(new p.win.Event('input', { bubbles: true }));
     assert.equal(p.save().disabled, false, 'Save wakes as the words go in');
     await p.press();
     assert.equal(p.c.changes.length, 1);
     assert.doesNotMatch(p.c.changes[0].bodyHtml, /hati-lv-|rl-hang/, 'the record states no step the reader never set');
-    assert.match(p.c.changes[0].bodyHtml, /<p>\(c\) AIT gives thirty \(30\) days notice\.<\/p>/);
+    assert.match(p.c.changes[0].bodyHtml, /<p>\(c\) AWL gives thirty \(30\) days notice\.<\/p>/);
     p.win.rlCloseClauseEditor();
     p.win.rlOpenClauseEditor(p.c, cl.clauseId, { typing: true, fromRow: true, changeId: p.c.changes[0].id });
     p.blur();

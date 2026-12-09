@@ -31,7 +31,7 @@ function upload(over = {}){
     value: 500000, valueType: 'estimated', status: 'Under Review', template: null, source: 'upload',
     expiry: null, hash: null, signedAt: null, compliance: {}, fields: {}, scan: null, signatures: [],
     rounds: [], audit: [], changes: [], obligations: [], comments: [],
-    upload: { fileName: 'AIT.docx', mime: DOCX, size: 41000, extractedText: TEXT, textSource: 'docx' },
+    upload: { fileName: 'AWL.docx', mime: DOCX, size: 41000, extractedText: TEXT, textSource: 'docx' },
     ...over };
 }
 
@@ -54,7 +54,7 @@ test('f906 (1) uploadDocBody draws no header block — not on a text-only upload
 test('f906 (2) the file strip STAYS, with both acts, and the reading caption stays', () => {
   const w = stage();
   const html = w.win.uploadDocBody(upload());
-  assert.match(html, /AIT\.docx/, 'the file is named on the strip');
+  assert.match(html, /AWL\.docx/, 'the file is named on the strip');
   assert.match(html, /data-reread/, 'Re-read document');
   assert.match(html, /Download original|Ladda ner/i, 'Download original');
   assert.match(html, /Text read out of the Word file|Text uppl/i, 'the caption that says the wording was read out of the file');

@@ -22,7 +22,7 @@ const NAMES = [['E-commerce Distribution Agreement', 'Copiva Global'], ['Digital
   /* RE-POINTED 22 Nov 2026 (P-30 review): the drawn rows are shorter (about 67px against 84px), so at 1366×950 twelve no
      longer scroll the head past its sticking point (the sheet could move only 145px, the table still 11px down); six more
      keep the list long enough on every screen — what is asked is unchanged */
-  ['Fuel Supply', 'Viva Fuel Kenya'], ['IT Support', 'Savanacom PLC'], ['Cleaning Services', 'Saw Sawa LLC'], ['Office Lease', 'Hass Properties'], ['Courier Services', 'Swift Couriers'], ['Bottling Line Service', 'Krovik']];
+  ['Fuel Supply', 'Vumo Fuel Kenya'], ['IT Support', 'Savanacom PLC'], ['Cleaning Services', 'Saw Sawa LLC'], ['Office Lease', 'Hass Properties'], ['Courier Services', 'Swift Couriers'], ['Bottling Line Service', 'Krovik']];
 
 (async () => {
   const h = await startHati();

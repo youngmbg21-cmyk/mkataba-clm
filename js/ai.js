@@ -4237,7 +4237,7 @@ const aiAsksTheReader = t => /\?/.test(t)
 
 /* ---------- A QUESTION IS NOT WORDING, AND THE "I" WAS NEVER NEEDED ----------
    (owner-reported 26 Aug 2026, second time in the same family: a whole
-   paragraph ending "The question is: does Young want to allow AIT easier
+   paragraph ending "The question is: does Young want to allow AWL easier
    assignment rights?" was filed into the clause.)
 
    The conjunction above — a question mark AND the model naming itself — was

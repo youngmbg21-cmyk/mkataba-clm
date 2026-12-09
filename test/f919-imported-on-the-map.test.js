@@ -37,7 +37,7 @@ const FIX = () => [
   { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 200, source: 'upload', migration: { importedAt: '2026-10-01', batch: 'b1' } },
   { id: 'MK-3', name: 'Supply C', status: 'Under Review', counterparty: 'Brivam', folder: 'sales', value: 300, source: 'upload' },
   { id: 'MK-4', name: 'Supply D', status: 'Draft', counterparty: 'Brivam', folder: 'sales', value: 400, templateId: 't1' },
-  { id: 'MK-5', name: 'NDA E', status: 'Draft', counterparty: 'Zamara', folder: 'proc', value: 0 },
+  { id: 'MK-5', name: 'NDA E', status: 'Draft', counterparty: 'Zavara', folder: 'proc', value: 0 },
   { id: 'MK-6', name: 'NDA F', status: 'Draft', counterparty: 'Kwezi', folder: 'sales', value: 50 },
 ];
 function world(cs) {

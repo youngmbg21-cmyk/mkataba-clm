@@ -24,7 +24,7 @@ function world(){
   return { win, c };
 }
 const RENEW = { desc: 'Review renewal options at least 3 months before expiry', quote: 'The parties shall review renewal options no later than three (3) months before expiry of the Initial Term.', clause: '15.2', party: 'both', kind: 'event' };
-const INSURE = { desc: 'Maintain goods-in-custody insurance', quote: 'AIT shall maintain goods-in-custody insurance.', clause: '11.1', party: 'them', kind: 'standing', doc: true };
+const INSURE = { desc: 'Maintain goods-in-custody insurance', quote: 'AWL shall maintain goods-in-custody insurance.', clause: '11.1', party: 'them', kind: 'standing', doc: true };
 
 test('f1188 (1) the date is worked out from the contract\'s own end date, and says how; none guessed', () => {
   const { win, c } = world();

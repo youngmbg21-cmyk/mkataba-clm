@@ -25,7 +25,7 @@ const SERVER = fs.readFileSync(path.join(ROOT, 'server/server.js'), 'utf8');
 const J = x => JSON.parse(JSON.stringify(x));
 
 const BOOK = [
-  { id: 'N1', name: 'Packaging Film', counterparty: 'Kenpoly', status: 'Under Review' },
+  { id: 'N1', name: 'Packaging Film', counterparty: 'Kenplex', status: 'Under Review' },
   { id: 'N2', name: 'Restaurant Franchise Agreement', counterparty: '', status: 'Under Review' },
   { id: 'N3', name: 'Distribution — Western', counterparty: 'Bredo Africa', status: 'Under Review' },
 ];

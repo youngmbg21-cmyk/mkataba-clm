@@ -39,7 +39,7 @@ const SRV = R('server/server.js');
 function stage({ paper = 'MK-382', history = [] } = {}){
   const contracts = [
     { id: 'MK-382', contractNo: 'MK-382', name: 'Freight Forwarding Agreement', status: 'Under Review', counterparty: 'Aerion Worldwide Logistics Norway AS' },
-    { id: 'MK-380', contractNo: 'MK-380', name: 'Warehousing & Cold-Chain Agreement', status: 'Under Review', counterparty: 'Verizon' },
+    { id: 'MK-380', contractNo: 'MK-380', name: 'Warehousing & Cold-Chain Agreement', status: 'Under Review', counterparty: 'Verilon' },
     { id: 'MK-381', contractNo: 'MK-381', name: 'Supply', status: 'Signed', counterparty: 'Nordkust Industri AB' }];
   const ctx = { intel: { paper: paper ? { id: paper } : null, history: history.slice() } };
   Object.assign(ctx, {

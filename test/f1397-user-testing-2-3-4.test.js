@@ -138,9 +138,9 @@ describe('f1397 #19 a price rise on notice', () => {
   const PR = require('../js/pricerise.js');
   const read = t => PR.priceRiseRead({ text: t, fields: {}, metadata: {} });
   test('"may increase its prices on thirty (30) days\' notice" is read, its notice kept, no dated duty made', () => {
-    const r = read("7.2 AIT may increase its prices on thirty (30) days' written notice to the Customer.");
+    const r = read("7.2 AWL may increase its prices on thirty (30) days' written notice to the Customer.");
     assert.equal(r.kind, 'notice'); assert.equal(r.noticeDays, 30); assert.equal(r.sec, '7.2'); assert.equal(r.effective, null);
-    assert.deepEqual(PR.priceRiseProposals({ text: "AIT may increase its prices on 30 days' notice.", fields: {}, metadata: {}, obligations: [] }).length, 0);
+    assert.deepEqual(PR.priceRiseProposals({ text: "AWL may increase its prices on 30 days' notice.", fields: {}, metadata: {}, obligations: [] }).length, 0);
   });
   test('"by giving the Customer 30 days notice" too; a delivery address on notice is no price', () => {
     assert.equal(read('The Supplier may revise the Charges by giving the Customer 30 days notice.').kind, 'notice');
@@ -152,7 +152,7 @@ describe('f1397 #19 a price rise on notice', () => {
     after(async () => { await h.stop(); await ai.stop(); });
     test('the read\'s prompt names the clause before the contract text', async () => {
       ai.reset(); ai.script([{ type: 'tool_use', id: 'tu', name: 'break_down', input: { head: 'h', sub: 's', regions: [], points: [] } }]);
-      await W.admin.raw('/api/ai/breakdown', { method: 'POST', body: { text: "1. Supply\n7.2 AIT may increase its prices on thirty (30) days' written notice to the Customer.\n8. Law" } });
+      await W.admin.raw('/api/ai/breakdown', { method: 'POST', body: { text: "1. Supply\n7.2 AWL may increase its prices on thirty (30) days' written notice to the Customer.\n8. Law" } });
       const sent = JSON.stringify(ai.calls[0] && ai.calls[0].body);
       assert.match(sent, /HaTi READ THIS OFF THE PAPER[\s\S]{0,200}§7\.2[\s\S]{0,300}a price rise one side may make on 30 days' notice/);
       assert.ok(sent.indexOf('HaTi READ THIS OFF THE PAPER') < sent.indexOf('CONTRACT:'), 'said before the contract text');
@@ -165,10 +165,10 @@ describe('f1397 #13 which party is us', () => {
   const W = new Function('window', 'state', PT.slice(PT.indexOf('const PAPER_ROLE_SUPPLIER'), PT.indexOf('Object.assign(window, {\n  PAY_STD_FALLBACK')) + '; return { paperPartiesOf, sideOfTheirRole, ourNamesKnown };');
   test('the paper\'s opening names the parties and their roles', () => {
     const K = W({}, {});
-    const P = K.paperPartiesOf({ text: 'RAW MATERIAL SUPPLY AGREEMENT\nThis Agreement is made on 1 March 2025 between GULIZ LLC, a company incorporated in Turkey (the "Buyer") and SAINT-GOBAIN BYGGEVARER AS, of Oslo (the "Supplier"). WHEREAS' });
-    assert.deepEqual(P.map(p => p.name + ':' + p.role).join('|'), 'GULIZ LLC:Buyer|SAINT-GOBAIN BYGGEVARER AS:Supplier');
-    const Q = K.paperPartiesOf({ text: 'FRAMEWORK AGREEMENT\nBETWEEN:\n1. Mervik A/S, a company registered in Denmark ("Customer")\n2. nShift AB, Stockholm ("Provider")\nWHEREAS the parties' });
-    assert.deepEqual(Q.map(p => p.name).join('|'), 'Mervik A/S|nShift AB');
+    const P = K.paperPartiesOf({ text: 'RAW MATERIAL SUPPLY AGREEMENT\nThis Agreement is made on 1 March 2025 between GULIZ LLC, a company incorporated in Turkey (the "Buyer") and SAINT-GORVIN BYGGEVARER AS, of Oslo (the "Supplier"). WHEREAS' });
+    assert.deepEqual(P.map(p => p.name + ':' + p.role).join('|'), 'GULIZ LLC:Buyer|SAINT-GORVIN BYGGEVARER AS:Supplier');
+    const Q = K.paperPartiesOf({ text: 'FRAMEWORK AGREEMENT\nBETWEEN:\n1. Mervik A/S, a company registered in Denmark ("Customer")\n2. nFrakt AB, Stockholm ("Provider")\nWHEREAS the parties' });
+    assert.deepEqual(Q.map(p => p.name).join('|'), 'Mervik A/S|nFrakt AB');
   });
   test('their role says who pays whom', () => {
     const K = W({}, {});
@@ -190,10 +190,10 @@ describe('f1397 #13 which party is us', () => {
     const TFS = R('js/templateform.js'), wi = TFS.indexOf('function whoIsUsSet('), writerSrc = TFS.slice(wi, TFS.indexOf('\n}\n', wi) + 2);
     const writer = (parties, side, log, save) => new Function('paperPartiesOf', 'sideOfTheirRole', 'todayStr', 'logAudit', 'persist', writerSrc + '\nreturn whoIsUsSet;')(parties, side, () => 'today', log, save);
     const set = new Function('window', 'getContract', 'mayActOn', 'toast', '_pdT', 'pdGlanceRepaint', 'renderIntelDock',
-      fn('pd2WhoIsUsSet') + '\nreturn pd2WhoIsUsSet;')({ whoIsUsSet: writer(() => [{ name: 'GULIZ LLC', role: 'Buyer' }, { name: 'SAINT-GOBAIN AS', role: 'Supplier' }],
+      fn('pd2WhoIsUsSet') + '\nreturn pd2WhoIsUsSet;')({ whoIsUsSet: writer(() => [{ name: 'GULIZ LLC', role: 'Buyer' }, { name: 'SAINT-GORVIN AS', role: 'Supplier' }],
       r => /supplier/i.test(r) ? 'supplier' : /buyer/i.test(r) ? 'customer' : '', (x, a, d) => said.push(d), () => said.push('saved')) }, () => c, () => true, () => {}, k => k, () => {}, () => {});
     assert.equal(set('MK-514', 0), true);
-    assert.deepEqual({ party: c.party, cp: c.counterparty, cat: c.metadata.category }, { party: 'GULIZ LLC', cp: 'SAINT-GOBAIN AS', cat: 'supplier' });
+    assert.deepEqual({ party: c.party, cp: c.counterparty, cat: c.metadata.category }, { party: 'GULIZ LLC', cp: 'SAINT-GORVIN AS', cat: 'supplier' });
     assert.ok(said.includes('saved') && said.some(x => /GULIZ LLC/.test(String(x))), 'saved, with a trail line');
     const v = { id: 'MK-9', metadata: {} };
     const viewer = new Function('window', 'getContract', 'mayActOn', 'toast', '_pdT', 'pdGlanceRepaint', 'renderIntelDock',

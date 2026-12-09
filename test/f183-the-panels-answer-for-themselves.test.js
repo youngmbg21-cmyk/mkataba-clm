@@ -65,7 +65,7 @@ const CONTRACTS = [
   { id: 'MK-3', name: 'Long refurbishment', counterparty: 'Brivam', folder: 'corp', status: 'Under Review',
     value: 3000000, valueType: 'standard', expiry: day(300), audit: [],
     metadata: { category: 'works', effectiveDate: day(-10), retentionPct: 5 } },
-  { id: 'MK-4', name: 'No dates at all', counterparty: 'Zamara', folder: 'corp', status: 'Under Review',
+  { id: 'MK-4', name: 'No dates at all', counterparty: 'Zavara', folder: 'corp', status: 'Under Review',
     value: 900000, valueType: 'standard', audit: [], metadata: { category: 'works', retentionPct: 4 } },
   { id: 'MK-5', name: 'Lost bid', counterparty: 'Kwezi', folder: 'corp', status: 'Declined',
     value: 2000000, valueType: 'standard', expiry: day(100), audit: [], metadata: { category: 'works', effectiveDate: day(5) } },

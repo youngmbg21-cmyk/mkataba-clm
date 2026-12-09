@@ -69,7 +69,7 @@ const check = (name, pass, detail) => {
           value: 5000000, expiry: day(14), metadata: { category: 'works', effectiveDate: day(2), warrantyMonths: 6 } }),
         mk({ id: 'MK-P3', name: 'Long refurbishment', counterparty: 'Brivam', status: 'Under Review',
           value: 3000000, expiry: day(320), metadata: { category: 'works', effectiveDate: day(-15), retentionPct: 5 } }),
-        mk({ id: 'MK-P4', name: 'No dates at all', counterparty: 'Zamara', status: 'Under Review',
+        mk({ id: 'MK-P4', name: 'No dates at all', counterparty: 'Zavara', status: 'Under Review',
           value: 800000, metadata: { category: 'works', retentionPct: 4 } }),
         mk({ id: 'MK-P5', name: 'Lost bid', counterparty: 'Kwezi', status: 'Declined',
           value: 2000000, expiry: day(90), metadata: { category: 'works', effectiveDate: day(3) } }),

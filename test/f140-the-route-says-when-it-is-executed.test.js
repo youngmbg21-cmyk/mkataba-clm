@@ -69,11 +69,11 @@ const mk280 = (over = {}) => ({
   folder: 'corp', fields: {}, audit: [], comments: [], rounds: [], versions: [],
   signerPlan: [
     routeRow({ order: 1, name: 'Young Mbagaya', email: 'youngmbg21@gmail.com', signed: true, at: 't1' }),
-    routeRow({ order: 2, name: 'Young Mbagaya', email: 'young.mbagaya@saint-gobain.com', signed: true, at: 't2' }),
+    routeRow({ order: 2, name: 'Young Mbagaya', email: 'young.mbagaya@saint-gorvin.com', signed: true, at: 't2' }),
   ],
   signatures: [
     inAppSig({ name: 'Young Mbagaya', email: 'youngmbg21@gmail.com', at: 't1' }),
-    inAppSig({ name: 'Young Mbagaya', email: 'young.mbagaya@saint-gobain.com', at: 't2' }),
+    inAppSig({ name: 'Young Mbagaya', email: 'young.mbagaya@saint-gorvin.com', at: 't2' }),
   ], ...over });
 
 describe('f140 — the reported contract, end to end', () => {
@@ -173,18 +173,18 @@ describe('f140 — the server agrees, and the parties get their contract', () =>
     hash: SEAL, signedAt: '02 Aug 2026, 16:08 EAT',
     signerPlan: [
       { id: 'sg_1', party: 'internal', name: 'Young Mbagaya', email: 'youngmbg21@gmail.com', order: 1, signed: true, at: 't1' },
-      { id: 'sg_2', party: 'internal', name: 'Young Mbagaya', email: 'young.mbagaya@saint-gobain.com', order: 2, signed: true, at: 't2' },
+      { id: 'sg_2', party: 'internal', name: 'Young Mbagaya', email: 'young.mbagaya@saint-gorvin.com', order: 2, signed: true, at: 't2' },
     ],
     signatures: [
       { party: 'internal-planned', name: 'Young Mbagaya', email: 'youngmbg21@gmail.com', at: '2026-08-02T15:51:00Z', form: 'typed' },
-      { party: 'internal-planned', name: 'Young Mbagaya', email: 'young.mbagaya@saint-gobain.com', at: '2026-08-02T16:08:00Z', form: 'typed' },
+      { party: 'internal-planned', name: 'Young Mbagaya', email: 'young.mbagaya@saint-gorvin.com', at: '2026-08-02T16:08:00Z', form: 'typed' },
     ],
     execution: { at: '2026-08-02T16:08:01Z', textHash: 'f'.repeat(64),
       html: '<h2>MUTUAL NON-DISCLOSURE AGREEMENT</h2><p>The Parties wish to explore a business relationship.</p>' },
   });
   const RECIPIENTS = [
     { name: 'Young Mbagaya', email: 'youngmbg21@gmail.com', role: '', party: 'internal' },
-    { name: 'Young Mbagaya', email: 'young.mbagaya@saint-gobain.com', role: '', party: 'internal' },
+    { name: 'Young Mbagaya', email: 'young.mbagaya@saint-gorvin.com', role: '', party: 'internal' },
   ];
 
   let h, W;

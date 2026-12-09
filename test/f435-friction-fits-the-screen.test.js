@@ -63,8 +63,8 @@ const book = () => [
   deal('MK-1', 'Navira', 4, [CH('Payment Terms', 'rejected', 'owner'), CH('Liability', 'accepted', 'owner')]),
   deal('MK-2', 'Navira', 3, [CH('Payment Terms', 'accepted', 'counterparty'), CH('Liability', 'rejected', 'owner')],
     { status: 'Signed', execution: { at: ago(10) } }),
-  deal('MK-3', 'Copia', 1, [CH('Governing Law', 'accepted', 'owner')], { status: 'Signed', execution: { at: ago(30) } }),
-  deal('MK-4', 'Copia', 1, [CH('Governing Law', 'rejected', 'counterparty')], { status: 'Signed', execution: { at: ago(25) } }),
+  deal('MK-3', 'Copiva', 1, [CH('Governing Law', 'accepted', 'owner')], { status: 'Signed', execution: { at: ago(30) } }),
+  deal('MK-4', 'Copiva', 1, [CH('Governing Law', 'rejected', 'counterparty')], { status: 'Signed', execution: { at: ago(25) } }),
 ];
 function stage(contracts) {
   return loadViews(['js/clausemodel.js', 'js/views/intelligence.js'], {

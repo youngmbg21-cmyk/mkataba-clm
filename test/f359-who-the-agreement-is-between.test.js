@@ -66,7 +66,7 @@ const world = () => buildWorld({ contractView: true, metadata: true }).win;
 const plainContract = () => ({
   id: 'MK-396', name: 'Warehousing and Transportation Services',
   party: 'Young', counterparty: 'Aerion Worldwide Logistics Norway AS',
-  counterpartyEmail: 'k.hansen@aitworldwide.no', status: 'Under Review',
+  counterpartyEmail: 'k.hansen@aerionworldwide.no', status: 'Under Review',
 });
 
 /* The same contract with a guarantor named. */
@@ -75,7 +75,7 @@ const threeParty = () => {
   c.parties = [
     { id: 'py_us', name: 'Young', role: 'the Customer', side: 'ours' },
     { id: 'py_prov', name: 'Aerion Worldwide Logistics Norway AS', role: 'the Provider',
-      side: 'theirs', involvement: 'negotiate', email: 'k.hansen@aitworldwide.no' },
+      side: 'theirs', involvement: 'negotiate', email: 'k.hansen@aerionworldwide.no' },
     { id: 'py_guar', name: 'Aerion Worldwide Logistics AS', role: 'the Guarantor',
       side: 'theirs', involvement: 'sign' },
   ];
@@ -91,7 +91,7 @@ describe('f359 (1) — one reading, and a record on file answers what it always 
     assert.equal(rows[0].name, 'Young', 'our entity on THIS agreement, not the workspace');
     assert.equal(rows[1].side, 'theirs');
     assert.equal(rows[1].name, 'Aerion Worldwide Logistics Norway AS');
-    assert.equal(rows[1].email, 'k.hansen@aitworldwide.no', 'the address comes with it');
+    assert.equal(rows[1].email, 'k.hansen@aerionworldwide.no', 'the address comes with it');
     assert.equal(rows[1].involvement, 'negotiate', 'the one outside party negotiates');
   });
 
@@ -132,7 +132,7 @@ describe('f359 (1) — one reading, and a record on file answers what it always 
     const c = plainContract();
     const before = JSON.stringify(c);
     w.contractParties(c); w.partiesTheirs(c); w.partiesMulti(c);
-    w.partiesLead(c); w.partiesMatch(c, 'ait'); w.partyOurs(c);
+    w.partiesLead(c); w.partiesMatch(c, 'aer'); w.partyOurs(c);
     assert.equal(JSON.stringify(c), before, 'READING MUST NOT WRITE');
   });
 });

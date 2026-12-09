@@ -73,17 +73,17 @@ const check = (name, pass, detail) => {
     await until(() => !!document.getElementById('cal-week'));
     await page.click('#cal-new');
     await until(() => !!document.getElementById('cal-ev-title'));
-    await page.fill('#cal-ev-title', 'Prep the AIT renewal call');
+    await page.fill('#cal-ev-title', 'Prep the AWL renewal call');
     /* HaTi dresses a date box with its own picker (datePickDress), so the
        value is set the way that picker sets it */
     await page.evaluate(day => { for (const [id, v] of [['cal-ev-date', day], ['cal-ev-start', '10:00'], ['cal-ev-end', '11:00']]){
       const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } }, D.day);
     await page.click('#cal-ev-save');
-    const stored = await until(() => (mineList('event') || []).find(e => e.title === 'Prep the AIT renewal call') || null);
+    const stored = await until(() => (mineList('event') || []).find(e => e.title === 'Prep the AWL renewal call') || null);
     /* RE-POINTED 23 Nov 2026 (P-14: the Week is one table): the event is a row of its own, its act opening it
        (data-cal-mine), its badge "Mine", its hour said under its title */
     const blk = await until(id => { const b = document.querySelector(`#cal-week tr.cls-r.is-mine [data-cal-mine="${id}"]`); const r = b && b.closest('tr');
-      return r && /10:00/.test(r.textContent) && /Prep the AIT renewal call/.test(r.textContent) ? { text: r.textContent.replace(/\s+/g, ' ').trim() } : null; }, stored && stored.id);
+      return r && /10:00/.test(r.textContent) && /Prep the AWL renewal call/.test(r.textContent) ? { text: r.textContent.replace(/\s+/g, ' ').trim() } : null; }, stored && stored.id);
     check('2. + New event stores it in my calendar and the Week draws it at its hour', !!stored && stored.start === '10:00' && !!blk, JSON.stringify({ stored: !!stored, blk }));
     await page.screenshot({ path: path.join(OUT, '1-week.png') });
     const theirs = await W.unrestricted.json('/api/me/items');
@@ -97,7 +97,7 @@ const check = (name, pass, detail) => {
     /* RE-POINTED 23 Nov 2026 (P-14: a day press chooses, the panel follows) */
     await page.click(`#cal-grid .cls-d[data-cal-pick="${D.day}"] .cls-n`);
     const chosen = await until(day => { const d = document.querySelector(`#cal-grid .cls-d[data-cal-pick="${day}"]`); const p = document.getElementById('cal-plan');
-      return d && d.classList.contains('is-chosen') && calView() === 'month' && p && /Prep the AIT renewal call/.test(p.textContent) ? true : null; }, D.day);
+      return d && d.classList.contains('is-chosen') && calView() === 'month' && p && /Prep the AWL renewal call/.test(p.textContent) ? true : null; }, D.day);
     check('3. a day in the Month is chosen and the panel says its dates, my event among them', !!chosen);
     await page.click('[data-cal-view="week"]');
     await until(() => calView() === 'week' && !!document.getElementById('cal-week'));

@@ -36,7 +36,7 @@ function fnSrc(src, name){
 }
 
 const RICH = '<h1>SERVICES</h1>'
-  + '<h2>1. Services</h2><p>AIT shall provide warehousing services.</p>'
+  + '<h2>1. Services</h2><p>AWL shall provide warehousing services.</p>'
   + '<h2>2. Pricing</h2><p>The Customer shall pay the rates in the schedule.</p>'
   + '<h2>3. Payment</h2><p>Invoices fall due within thirty (30) days.</p>'
   + '<h2>4. Liability</h2><p>Each party is liable for direct loss only.</p>'
@@ -80,7 +80,7 @@ async function stage(build, owed, o = {}){
 /* five of ours not sent, one of theirs waiting, one of ours sent, one settled (accepted) */
 async function mixed(win, c, cl){
   const own = (re, words) => win.negoEditClause(c, cl(re).clauseId, '<p>' + words + '</p>', { side: 'owner', author: 'Young' });
-  await own(/Services/, 'AIT shall provide warehousing and transport services.');
+  await own(/Services/, 'AWL shall provide warehousing and transport services.');
   await own(/Pricing/, 'The Customer shall pay the rates in the schedule, reviewed yearly.');
   await own(/Liability/, 'Each party is liable for direct loss only, capped at the annual fees.');
   await own(/Notices/, 'Notices are sent by post or email.');

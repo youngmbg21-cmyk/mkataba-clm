@@ -640,7 +640,7 @@ const CA_DRAFT_ANALYSIS = /^\s*(?:please\s+|snälla\s+|vänligen\s+)?(?:draft|cr
    contracts report") is no ask for a new paper: the thing asked for is the review, the report, the summary — read by
    the Board, never New agreement ("build" joined the draft verbs on 3 Dec 2026, f1421). Read like CA_DRAFT_ANALYSIS:
    the verb, then that piece of work as the THING asked for, at the end or before "for/of/on" — an agreement asked
-   for something about a review ("an NDA with Deloitte for the contracts audit") stays a draft */
+   for something about a review ("an NDA with Dellwick for the contracts audit") stays a draft */
 const CA_DRAFT_ABOUT = /^\s*(?:please\s+|snälla\s+|vänligen\s+)?(?:draft|create|write|prepare|make|build|start|set up|draw up|skriv|skapa|upprätta|förbered|gör|ta fram|bygg)\s+(?:me\s+|us\s+|mig\s+|oss\s+)?(?:an?\s+|the\s+|our\s+|my\s+|en\s+|ett\s+|vår\s+|min\s+)?(?:[\p{L}-]+\s+){0,2}?(?:(?:agreements?|contracts?|ndas?|leases?|portfolio)\s+(?:review|report|summary|overview|dashboard|analysis|breakdown|audit|health[\s-]*check|story)s?|avtals(?:genomgång|rapport|översikt|sammanfattning|analys)\p{L}*)(?=\s*(?:[.!?]|$)|\s+(?:for|of|on|this|next|för|om|denna|nästa)\b(?!.*\b(?:with|med)\b))/iu;
 function caIsDraftAsk(q){
   const t = String(q || '');
@@ -909,7 +909,7 @@ function caDraftWith(sentence){
   /* "with the Kenya Revenue Authority": the sentence's article is grammar, a name's own "The" is kept */
   who = who.replace(/^the\s+(?=\S)/, '');
   if (CA_DRAFT_TERM_WORD.test(who)) return '';
-  /* typed all in small letters, a name is given its capitals; typed with its own ("VIKA", "de Beers") it keeps them */
+  /* typed all in small letters, a name is given its capitals; typed with its own ("MOBO", "de Beers") it keeps them */
   if (who === who.toLowerCase()) who = who.replace(/(^|[\s-])(\p{L})/gu, (_, p, ch) => p + ch.toUpperCase());
   return who;
 }

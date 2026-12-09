@@ -30,8 +30,8 @@ function load(win, book){
 const V = (n, bad) => Array.from({ length: n }, (_, i) => ({ category: i === 0 && bad ? 'Liability cap' : 'C' + i, status: i === 0 && bad ? bad : 'aligned' }));
 const BOOK = [
   { id: 'A', counterparty: 'CleanCo', name: 'Cleaning', playbook: { verdicts: V(12) }, s: { ok: true, complete: true, dev: 0, miss: 0 }, kind: 'rule' },
-  { id: 'B', counterparty: 'Budbee', name: 'Courier', playbook: { verdicts: V(9) }, s: { ok: true, complete: true, dev: 0, miss: 0 }, kind: 'sa' },
-  { id: 'C', counterparty: 'AIT', playbook: { verdicts: V(9, 'deviation') }, s: { ok: false, complete: true, dev: 1, miss: 0 }, kind: 'rule' },
+  { id: 'B', counterparty: 'Budlee', name: 'Courier', playbook: { verdicts: V(9) }, s: { ok: true, complete: true, dev: 0, miss: 0 }, kind: 'sa' },
+  { id: 'C', counterparty: 'AWL', playbook: { verdicts: V(9, 'deviation') }, s: { ok: false, complete: true, dev: 1, miss: 0 }, kind: 'rule' },
   { id: 'D', counterparty: 'Juno', playbook: null, s: null, kind: 'rule' },
   { id: 'E', counterparty: 'Nordic', playbook: { verdicts: V(9) }, s: { ok: true, complete: true, dev: 0, miss: 0 }, risk: 'A hidden price clause', kind: 'rule' },
   { id: 'F', counterparty: 'Half', playbook: { verdicts: V(9) }, s: { ok: true, complete: false, dev: 0, miss: 0 }, kind: 'rule' },

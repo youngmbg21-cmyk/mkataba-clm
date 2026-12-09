@@ -16,7 +16,7 @@ function r6Contracts(){
   const it = fixtureContract('MK-IT', 'Parcel Delivery SaaS', 'Parcelway Logistics Ltd', 'corp', 2400000, 'Under Review');
   const nda = fixtureContract('MK-NDA', 'Mutual NDA', 'Navira Supermarkets', 'corp', 0, 'Signed');
   Object.assign(nda, { signedAt: iso(-300), nda: { confirmed: true }, signatures: [{ party: 'first', name: 'Amina Otieno', at: iso(-300) }, { party: 'counterparty', name: 'Navira', at: iso(-300) }] });
-  const old = [['MK-X1', 'Packaging Supply 2024', 'Kenpoly', 'proc', 18000000, -700], ['MK-X2', 'Distributor Agreement — Rift', 'Rift Traders', 'sales', 14000000, -500], ['MK-X3', 'Audit Engagement 2025', 'KPMG Kenya', 'corp', 10000000, -330]]
+  const old = [['MK-X1', 'Packaging Supply 2024', 'Kenplex', 'proc', 18000000, -700], ['MK-X2', 'Distributor Agreement — Rift', 'Rift Traders', 'sales', 14000000, -500], ['MK-X3', 'Audit Engagement 2025', 'KVMG Kenya', 'corp', 10000000, -330]]
     .map(([id, name, cp, f, v, at]) => Object.assign(fixtureContract(id, name, cp, f, v, 'Signed'), { archived: true, signedAt: iso(at), expiry: day(at + 365),
       signatures: [{ party: 'first', name: 'Amina Otieno', at: iso(at) }, { party: 'counterparty', name: cp, at: iso(at) }] }));
   /* the files an import brought in, as drawn on Import: one with no end date read, one with no readable text, two filed */

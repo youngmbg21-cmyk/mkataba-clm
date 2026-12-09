@@ -38,7 +38,7 @@ const FIX = () => [
   { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 200, expiry: day(90) },
   { id: 'MK-3', name: 'Supply C', status: 'Draft', counterparty: 'Brivam', folder: 'sales', value: 300, expiry: day(200) },
   { id: 'MK-4', name: 'Supply D', status: 'Under Review', counterparty: 'Brivam', folder: 'sales', value: 400, expiry: day(400) },
-  { id: 'MK-5', name: 'NDA E', status: 'Signed', counterparty: 'Zamara', folder: 'proc', value: 0, expiry: day(500) },
+  { id: 'MK-5', name: 'NDA E', status: 'Signed', counterparty: 'Zavara', folder: 'proc', value: 0, expiry: day(500) },
 ];
 function world() {
   const w = buildWorld({ intelView: true });

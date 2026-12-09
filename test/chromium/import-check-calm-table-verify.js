@@ -35,10 +35,10 @@ const check = (name, pass, detail) => {
 };
 const shot = async (page, name) => { if (!OUT) return; try { await page.screenshot({ path: path.join(OUT, name + '.png') }); } catch (_) {} };
 
-const NSK = `NON-DISCLOSURE AGREEMENT
+const NKV = `NON-DISCLOSURE AGREEMENT
 
 This Agreement is effective the [ ] day of [ ] 2019 (the “Effective Date”) between:
-(1) NKV Europe Limited, registered number 2223191 whose registered office is at Belmont Place, Belmont Road, Maidenhead, Berkshire SL6 6TB, UK, (“NSK”)
+(1) NKV Europe Limited, registered number 9047316 whose registered office is at Harbour House, Quay Street, Northport NP1 2AB, UK, (“NKV”)
 and
 (2) [Supplier name], registered number [company reg. no.] whose registered office is at [insert address] (“[Insert name]”)
 each party referred to as a “Party” and the parties jointly referred to as the “Parties”.
@@ -52,7 +52,7 @@ A. The Parties intend to enter into discussions relating to the Purpose which wi
 `;
 const body = (title, party, extra) => `${title}\n\n1. Parties. This Agreement is made between Highland Corporate Ltd and ${party}.\n\n2. Scope. The parties agree to the terms set out below.\n\n${extra || ''}4. Law. This Agreement is governed by the laws of Kenya.\n`;
 const FILES = {
-  '5-NSK-Confidentiality-Agreement-for-Suppliers.txt': NSK,
+  '5-NKV-Confidentiality-Agreement-for-Suppliers.txt': NKV,
   'Cleaning_services_scan.txt': body('CLEANING SERVICES AGREEMENT', 'Safi Cleaners Ltd', '3. Term. It runs from 1 May 2024. The fee is KES 1,250,000 for the term ending 30 April 2027.\n\n'),
   'Supply_Mwangi_2023.txt': body('SUPPLY AGREEMENT', 'Mwangi Metals Ltd', '3. Term. The value is KES 2,200,000. This Agreement ends on 31 December 2026.\n\n'),
 };
@@ -91,9 +91,9 @@ const FILES = {
     await page.click('#cf-ok').catch(() => {});
     await until(n => { const M = migState(); return M.queue.length === n && !M.running; }, paths.length, 60000);
     await page.evaluate(async () => { try { await flushSaves(); } catch (_) {} renderMigration(); });
-    const nsk = await until(() => { const c = migContracts().find(x => /NSK/.test((x.upload || {}).fileName || '')); return c ? c.id : null; }, null, 6000);
-    check('0 the NSK NDA was brought in and waits for a check', !!nsk && await page.evaluate(id => !!(getContract(id).migration || {}).needsReview, nsk), String(nsk));
-    if (!nsk) throw new Error('no NSK file');
+    const nsk = await until(() => { const c = migContracts().find(x => /NKV/.test((x.upload || {}).fileName || '')); return c ? c.id : null; }, null, 6000);
+    check('0 the NKV NDA was brought in and waits for a check', !!nsk && await page.evaluate(id => !!(getContract(id).migration || {}).needsReview, nsk), String(nsk));
+    if (!nsk) throw new Error('no NKV file');
     await page.evaluate(id => migCheckOpen(id), nsk);
     const on = await until(id => migCheckId() === id && document.getElementById('mig-ck-facts') && document.querySelector('#mig-ck-doc .mig-ck-text') ? true : null, nsk, 8000);
     check('0b the check opens on it, its words beside its facts', !!on);

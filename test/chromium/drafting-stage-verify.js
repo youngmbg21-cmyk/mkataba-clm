@@ -39,7 +39,7 @@ const BOOK = [
   fixtureContract('MK-B2', 'Retail Supply — Coast', 'Navira Supermarkets', FOLDER_B, 78000000, 'Under Review'),
   fixtureContract('MK-C1', 'Co-Packing — Juno', 'Juno Limited', FOLDER_B, 40000000, 'Under Review'),
   fixtureContract('MK-C2', 'Packaging Supply', 'Juno Limited', FOLDER_A, 12000000, 'Under Review'),
-  fixtureContract('MK-C3', 'Warehousing — AIT', 'Aerion Worldwide', FOLDER_B, 2500000, 'Under Review'),
+  fixtureContract('MK-C3', 'Warehousing — AWL', 'Aerion Worldwide', FOLDER_B, 2500000, 'Under Review'),
   fixtureContract('MK-C4', 'Equipment Lease', 'Juno Limited', FOLDER_A, 9000000, 'Under Review'),
 ];
 

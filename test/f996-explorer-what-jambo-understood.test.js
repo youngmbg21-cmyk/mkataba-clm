@@ -24,8 +24,8 @@ const FIX = () => [
   { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Navira', folder: 'proc', value: 900 },
   { id: 'MK-3', name: 'Supply C', status: 'Draft', counterparty: 'Brivam', folder: 'sales', value: 300 },
   { id: 'MK-4', name: 'Supply D', status: 'Under Review', counterparty: 'Brivam', folder: 'sales', value: 400 },
-  { id: 'MK-5', name: 'Supply E', status: 'Signed', counterparty: 'Zamara', folder: 'mfg', value: 50 },
-  { id: 'MK-6', name: 'Supply F', status: 'Draft', counterparty: 'Zamara', folder: 'mfg', value: 60 },
+  { id: 'MK-5', name: 'Supply E', status: 'Signed', counterparty: 'Zavara', folder: 'mfg', value: 50 },
+  { id: 'MK-6', name: 'Supply F', status: 'Draft', counterparty: 'Zavara', folder: 'mfg', value: 60 },
   { id: 'MK-7', name: 'Lease G', status: 'Signed', counterparty: 'Ngiri', folder: 'lease', value: 20 },
 ];
 function world() {

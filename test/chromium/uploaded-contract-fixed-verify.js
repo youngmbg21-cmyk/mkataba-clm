@@ -79,7 +79,7 @@ const BODY =
     if (input) {
       await input.setInputFiles(file);
       await page.waitForTimeout(3500);
-      await page.fill('#up-cp', 'nShift Group A/S').catch(() => {});
+      await page.fill('#up-cp', 'nFrakt Group A/S').catch(() => {});
       /* No arrival reading: this file drives the X-ray from facts it stages. */
       await page.evaluate(() => { const t = document.querySelector('#up-triage'); if (t && t.checked) t.click(); });
       const go = await page.$('#up-go');

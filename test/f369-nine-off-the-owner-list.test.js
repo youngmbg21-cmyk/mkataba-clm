@@ -56,20 +56,20 @@ describe('f369 (2) our party has an email, and there is no City', () => {
   };
   test('our row carries the contract owner\'s address', () => {
     const { win } = world();
-    const c = { id: 'MK-1', counterparty: 'nShift', party: 'Highland', owner: { id: 'u-1', name: 'Young Mbagaya' } };
+    const c = { id: 'MK-1', counterparty: 'nFrakt', party: 'Highland', owner: { id: 'u-1', name: 'Young Mbagaya' } };
     const us = win.contractParties(c)[0];
     assert.equal(us.email, 'young@highland.co');
   });
   test('an owner nobody knows is an honest blank, never a guess', () => {
     const { win } = world();
-    const c = { id: 'MK-1', counterparty: 'nShift', owner: { id: 'u-9', name: 'Somebody' } };
+    const c = { id: 'MK-1', counterparty: 'nFrakt', owner: { id: 'u-9', name: 'Somebody' } };
     assert.equal(win.contractParties(c)[0].email, '');
   });
   test('a stored row that has one keeps its own', () => {
     const { win } = world();
     const c = { id: 'MK-1', owner: { id: 'u-1' }, parties: [
       { id: 'py_us', side: 'ours', name: 'Highland', email: 'legal@highland.co' },
-      { id: 'py_t', side: 'theirs', name: 'nShift' }] };
+      { id: 'py_t', side: 'theirs', name: 'nFrakt' }] };
     assert.equal(win.contractParties(c)[0].email, 'legal@highland.co');
   });
   test('the party form asks no town, and the row prints none', () => {
@@ -96,7 +96,7 @@ describe('f369 (3) "Who else" fills itself with who edited and approved', () => 
   };
   const c = () => ({ id: 'MK-2', folder: 'proc',
     changes: [{ id: 'CHG-1', author: 'Amina Otieno', authorSide: 'owner' },
-              { id: 'CHG-2', author: 'nShift Legal', authorSide: 'counterparty' }],
+              { id: 'CHG-2', author: 'nFrakt Legal', authorSide: 'counterparty' }],
     negotiation: { rounds: [{ changes: [{ id: 'CHG-0', author: 'Young Mbagaya', authorSide: 'owner' }] }] },
     audit: [{ action: 'Edited', user: 'Lars Berg' }, { action: 'Edited', user: 'System' }],
     approvalChain: [{ status: 'approved', by: 'Amina Otieno' }, { status: 'pending', by: '' }] });
@@ -107,7 +107,7 @@ describe('f369 (3) "Who else" fills itself with who edited and approved', () => 
     assert.deepEqual(byName['Amina Otieno'], ['approve', 'contribute']);
     assert.deepEqual(byName['Young Mbagaya'], ['contribute']);
     assert.deepEqual(byName['Lars Berg'], ['contribute']);
-    assert.ok(!byName['nShift Legal'], 'the other side is not a colleague');
+    assert.ok(!byName['nFrakt Legal'], 'the other side is not a colleague');
     assert.ok(!byName.System, 'and System is nobody');
     assert.equal(auto.find(a => a.name === 'Amina Otieno').email, 'amina@highland.co');
   });
@@ -228,7 +228,7 @@ describe('f369 (6) Plain English reads any clause, one at a time', () => {
   ];
   const tu = input => [{ type: 'tool_use', id: 'tu', name: 'clause_readings', input }];
   const put = id => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { baseVersion: 0, contract: {
-    id, name: 'SaaS', counterparty: 'nShift', folder: 'proc', status: 'Draft', redlineText: '<p>x</p>',
+    id, name: 'SaaS', counterparty: 'nFrakt', folder: 'proc', status: 'Draft', redlineText: '<p>x</p>',
     fields: {}, obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });
   before(async () => {
     ai = await startScriptedAi();

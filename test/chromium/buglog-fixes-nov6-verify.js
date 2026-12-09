@@ -23,7 +23,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.to
   const h = await startHati();
   const cs = W.r7Contracts();
   /* an obligation named by title only, three days late (home-morning's seed had the same shape) */
-  const late = fixtureContract('MK-LATE', 'Pallet Supply', 'Kenpoly', 'proc', 900000, 'Signed');
+  const late = fixtureContract('MK-LATE', 'Pallet Supply', 'Kenplex', 'proc', 900000, 'Signed');
   late.obligations = [{ id: 'o1', title: 'Return the pallets', due: day(-3), owner: 'us', assignee: 'admin@example.co.ke' }];
   /* a party with a long name, for the old look's panel */
   const long = fixtureContract('MK-LONG', 'Warehouse Services Agreement', 'The East Rift Breweries Distribution and Logistics Company Limited', 'proc', 5200000, 'Under Review');

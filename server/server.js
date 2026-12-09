@@ -6627,7 +6627,7 @@ const PW_COMMON = new Set(['password', 'passw0rd', 'p@ssw0rd', 'p@ssword', 'pass
   'master', 'shadow', 'superman', 'batman', 'trustno1', 'whatever', 'starwars', 'computer', 'michelle', 'jennifer', 'charlie', 'abc123',
   'abcd1234', 'abcdefgh', 'admin', 'administrator', 'changeme', 'default', 'secret', 'login', 'access', 'hello', 'freedom', 'flower',
   'mustang', 'jordan', 'hunter', 'ranger', 'buster', 'soccer', 'hockey', 'killer', 'pepper', 'summer', 'winter', 'spring', 'autumn',
-  'internet', 'samsung', 'google', 'microsoft', 'apple', 'nairobi', 'kenya', 'stockholm', 'sweden', 'sverige', 'hati', 'hatiapp', 'mkataba',
+  'internet', 'sanmora', 'google', 'microsoft', 'apple', 'nairobi', 'kenya', 'stockholm', 'sweden', 'sverige', 'hati', 'hatiapp', 'mkataba',
   'contract', 'contracts', 'company', 'business', 'office', 'password123', 'qwerty123', 'qazwsxedc', 'zaq12wsx', '1q2w3e4r', '1qaz2wsx',
   'q1w2e3r4', 'aa123456', 'a1b2c3d4', 'temp1234', 'test1234', 'testtest', 'guest', 'user', 'lösenord', 'losenord', 'nenosiri', 'siri']);
 function pwRun(t) {
@@ -13814,7 +13814,7 @@ app.post('/api/ai/obligations', auth, editor, rlAiDeep, aiFeature('obligations')
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const { text, ours, theirs } = req.body || {};
   if (!text || typeof text !== 'string') return res.status(400).json({ error: 'text is required' });
-  const side = (typeof ours === 'string' && ours.trim()) ? `\n\n"Us" is ${ours.trim().slice(0, 120)}${typeof theirs === 'string' && theirs.trim() ? '; "them" is ' + theirs.trim().slice(0, 120) : ''}. A contract often gives a party a SHORT NAME near its start (for example "AIT", "the Supplier", "the Customer") and uses it from then on: that short name IS the same party, so a duty on it is that party's, and is said as us or them, never unsure.` : '';
+  const side = (typeof ours === 'string' && ours.trim()) ? `\n\n"Us" is ${ours.trim().slice(0, 120)}${typeof theirs === 'string' && theirs.trim() ? '; "them" is ' + theirs.trim().slice(0, 120) : ''}. A contract often gives a party a SHORT NAME near its start (for example "AWL", "the Supplier", "the Customer") and uses it from then on: that short name IS the same party, so a duty on it is that party's, and is said as us or them, never unsure.` : '';
   const tool = {
     name: 'list_obligations',
     description: 'List the ongoing obligations the contract places on either party.',
@@ -14125,7 +14125,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
       }, required: ['title', 'stake', 'status'] } },
     }, required: ['regions'] } };
   const mine = side === 'theirs' ? 'the other party' : 'our side (the party using this system)';
-  /* WHAT HaTi READ OFF THE PAPER ITSELF IS HANDED OVER AS A FACT (user testing, 2 Dec 2026, #19: AIT's right to raise
+  /* WHAT HaTi READ OFF THE PAPER ITSELF IS HANDED OVER AS A FACT (user testing, 2 Dec 2026, #19: AWL's right to raise
      prices on 30 days' notice was left out of a long contract's read): a price rise the paper allows (js/pricerise.js,
      no model) is named, so the read cannot pass it by — weighed from our side like every other point */
   let priceFact = '';

@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const { startHatiWithMail, seedWorkspace } = require('./helpers');
 
 const contract = () => ({ id: 'MK-TG1', name: 'Warehousing Services Agreement', counterparty: 'Brava Africa Ltd',
-  counterpartyName: 'Guliz Cetin', counterpartyEmail: 'guliz@brutafrica.example',
+  counterpartyName: 'Guliz Cetin', counterpartyEmail: 'guliz@bravaafrica.example',
   folder: 'proc', template: 'WH', status: 'Under Review', format: 'text',
   redlineText: 'Article 1 Payment\n\nPayable within thirty (30) days.',
   fields: {}, metadata: {}, signatures: [], obligations: [], rounds: [], versions: [], comments: [], audit: [], changes: [] });
@@ -30,7 +30,7 @@ describe('f1021 — a reply to a tag reaches the colleague who tagged them', () 
     const r = await W.admin.json('/api/contracts/MK-TG1/mention', { method: 'POST', body: {
       people: [{ name: 'Guliz Cetin' }], noteId: 'tg-n1', note: 'Could you look at Article 1?', replyTo: 'someone@elsewhere.example' } });
     assert.equal((r.told || []).length, 1, JSON.stringify(r).slice(0, 300));
-    const m = h.mail.sent.find(x => /guliz@brutafrica/.test(String(x.to)));
+    const m = h.mail.sent.find(x => /guliz@bravaafrica/.test(String(x.to)));
     assert.ok(m, 'the email went');
     assert.deepEqual(m.body.reply_to, ['admin@example.co.ke'], 'the tagger, never an address from the body');
   });

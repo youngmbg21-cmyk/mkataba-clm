@@ -191,7 +191,7 @@ function tplFormRichText(html) {
 }
 const tplFormBlockText = b => (tplFormRich(b) ? tplFormRichText(b.content) : String((b && b.content) || ''));
 /* ---- A WORD IN THE WORDING, NEVER IN THE MARKUP ----
-   Turning "nShift Group A/S" into a blank is a literal replacement, and in a
+   Turning "nFrakt Group A/S" into a blank is a literal replacement, and in a
    rich block it must only ever touch the TEXT between tags — never a class
    name or an attribute. The text is stored escaped, so the needle is escaped
    the same way. A phrase split across two inline tags is not found, and is not

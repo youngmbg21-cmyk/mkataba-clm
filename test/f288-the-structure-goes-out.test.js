@@ -34,7 +34,7 @@ test('f288 — the structure goes out as well as in', async t => {
   /* ---------- (1) A HANGING INDENT IS THREE THINGS ---------- */
 
   await t.test('a marker in a gutter goes out as a REAL hanging indent', () => {
-    const x = xmlOf('<p class="rl-hang"><span class="rl-marker">2.1\t</span>AIT shall provide.</p>');
+    const x = xmlOf('<p class="rl-hang"><span class="rl-marker">2.1\t</span>AWL shall provide.</p>');
     assert.match(x, /<w:ind w:left="720" w:hanging="720"\/>/,
       'the marker starts at the margin and the wording hangs one step in');
     assert.match(x, /<w:tab w:val="left" w:pos="720"\/>/,
@@ -43,14 +43,14 @@ test('f288 — the structure goes out as well as in', async t => {
   });
 
   await t.test('a line both hanging and tight writes spacing BEFORE the indent (Word\'s order)', () => {
-    const x = xmlOf('<p class="rl-hang hati-tight"><span class="rl-marker">2.1\t</span>AIT shall provide.</p>');
+    const x = xmlOf('<p class="rl-hang hati-tight"><span class="rl-marker">2.1\t</span>AWL shall provide.</p>');
     const sp = x.indexOf('<w:spacing w:after="0"/>'), ind = x.indexOf('<w:ind w:left="720" w:hanging="720"/>');
     assert.ok(sp > 0 && ind > 0, 'both are written: ' + x.slice(0, 400));
     assert.ok(sp < ind, 'w:spacing comes before w:ind, as CT_PPrBase orders them');
   });
 
   await t.test('THE TAB SURVIVES, which is what reaches the stop', () => {
-    const x = xmlOf('<p class="rl-hang"><span class="rl-marker">2.1\t</span>AIT shall provide.</p>');
+    const x = xmlOf('<p class="rl-hang"><span class="rl-marker">2.1\t</span>AWL shall provide.</p>');
     assert.match(x, /<w:t xml:space="preserve">2\.1<\/w:t><w:tab\/>/,
       'THE REPORTED CRUX: written as a space the wording sits against the number');
   });
@@ -125,7 +125,7 @@ test('f288 — the structure goes out as well as in', async t => {
        THROUGH THE REAL READER. A source check cannot make this claim; only the
        loop can. */
     const body = '<h1>2.\tServices</h1>'
-      + '<p>2.1\tAIT shall provide the Services.</p>'
+      + '<p>2.1\tAWL shall provide the Services.</p>'
       + '<p class="hati-lv-1">(a)\tthe General Conditions; and</p>'
       + '<p class="hati-tight">Effective Date</p>'
       + '<p class="hati-pb"><br></p>'

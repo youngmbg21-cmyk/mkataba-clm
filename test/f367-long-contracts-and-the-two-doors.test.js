@@ -186,7 +186,7 @@ describe('f367 (2) driven: any clause of a 200-clause contract is read, one at a
     h = await startHati({ ANTHROPIC_BASE_URL: ai.base });
     W = await seedWorkspace(h, { contracts: [] });
     for (const id of ['MK-F367-1', 'MK-F367-2']) await W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { baseVersion: 0, contract: {
-      id, name: 'Software as a Service Agreement', counterparty: 'nShift', folder: FOLDER_A, status: 'Under Review',
+      id, name: 'Software as a Service Agreement', counterparty: 'nFrakt', folder: FOLDER_A, status: 'Under Review',
       format: 'rich', redlineText: '<h1>SaaS</h1><h2>1. Clause 1</h2><p>Words.</p>',
       fields: {}, obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [], searchText: 'saas' } } });
   });

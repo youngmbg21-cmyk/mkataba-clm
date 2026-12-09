@@ -63,7 +63,7 @@ function book(){
     fixtureContract('MK-R1', 'Milk Collection', 'Nandi Dairy', FOLDER_A, 4000000, 'Under Review'),
     fixtureContract('MK-R2', 'Retail Supply — Coast', 'Navira Supermarkets', FOLDER_B, 5000000, 'Under Review'),
     owned('MK-S1', 'Raw Materials Supply', 'Juno Limited', FOLDER_A, 45),
-    owned('MK-S2', 'Packaging Supply', 'Samsung', FOLDER_A, 51),
+    owned('MK-S2', 'Packaging Supply', 'Sanmora', FOLDER_A, 51),
     owned('MK-S3', 'Modern Trade Listing', 'Navira Supermarkets', FOLDER_B, 57),
     owned('MK-S4', 'Logistics Services', 'Mervik', FOLDER_B, 63),
   ];

@@ -25,7 +25,7 @@ function world(){
   return { win, c };
 }
 const RENEW = { desc: 'Review renewal options at least 3 months before expiry', quote: 'The parties shall review renewal options no later than three (3) months before expiry.', clause: '15.2', party: 'both', kind: 'event' };
-const INSURE = { desc: 'Maintain goods-in-custody insurance', quote: 'AIT shall maintain goods-in-custody insurance.', clause: '11.1', party: 'them', kind: 'standing', doc: true };
+const INSURE = { desc: 'Maintain goods-in-custody insurance', quote: 'AWL shall maintain goods-in-custody insurance.', clause: '11.1', party: 'them', kind: 'standing', doc: true };
 const PAY = { desc: 'Pay each invoice within 30 days', quote: 'The Customer shall pay each invoice within thirty days.', clause: '7.3', party: 'us', kind: 'dated' };
 
 test('f1191 (1) who watches: most of the other contracts, never a Viewer, else the owner', () => {

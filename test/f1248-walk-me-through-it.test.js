@@ -116,7 +116,7 @@ const BOOK = [
   { id: 'R3', name: 'Review three', status: 'Under Review', value: 50e6, folder: 'proc', counterparty: 'Bredo' },
   { id: 'S1', name: 'Signed one', status: 'Signed', value: 24e6, folder: 'mktg', counterparty: 'Scavad', expiry: '2099-03-01' },
   { id: 'S2', name: 'Signed two', status: 'Signed', value: 30e6, folder: 'mktg', counterparty: 'Saw Sawa' },
-  { id: 'S3', name: 'Signed three', status: 'Signed', value: 28e6, folder: 'mktg', counterparty: 'Royal Media' },
+  { id: 'S3', name: 'Signed three', status: 'Signed', value: 28e6, folder: 'mktg', counterparty: 'Regal Media' },
   { id: 'S4', name: 'Signed four', status: 'Signed', value: 40e6, folder: 'proc', counterparty: 'Kalimo', currency: 'XXX' },
   { id: 'S5', name: 'Signed five', status: 'Signed', value: 30e6, folder: 'proc', counterparty: 'Kalimo' },
   { id: 'S6', name: 'Signed six', status: 'Signed', value: 30e6, folder: 'proc', counterparty: 'Ngiri' },

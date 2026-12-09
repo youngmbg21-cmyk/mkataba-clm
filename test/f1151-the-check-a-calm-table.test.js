@@ -48,7 +48,7 @@ test('f1151 (4) the parties the paper names: ours out, a blank never a name', ()
   const take = ['MIG_CK_NAME_RE', 'migCkPartyCands'].map(n => { const i = MIG.indexOf((n === 'MIG_CK_NAME_RE' ? '\nconst ' : '\nfunction ') + n); assert.ok(i >= 0, n); const rest = MIG.slice(i + 1); const m = /\n(?:function|const|let) /.exec(rest.slice(5)); return rest.slice(0, m ? m.index + 5 : rest.length); }).join('\n');
   const ctx = { FIRST_PARTY:'Highland Corporate Ltd', contractParty:() => '' };
   vm.createContext(ctx); vm.runInContext(take + '\nthis.read = migCkPartyCands;', ctx);
-  const nsk = 'NON-DISCLOSURE AGREEMENT\n\nThis Agreement is effective the [ ] day of [ ] 2019 between:\n(1) NKV Europe Limited, registered number 2223191 whose office\nand\n(2) [Supplier name], registered number [company reg. no.]\n';
+  const nsk = 'NON-DISCLOSURE AGREEMENT\n\nThis Agreement is effective the [ ] day of [ ] 2019 between:\n(1) NKV Europe Limited, registered number 9047316 whose office\nand\n(2) [Supplier name], registered number [company reg. no.]\n';
   const a = ctx.read(nsk, {});
   assert.equal(a.list.map(x => x.name).join('|'), 'NKV Europe Limited'); assert.equal(a.blanks.map(x => x.q).join('|'), '[Supplier name]');
   assert.equal(nsk.slice(a.list[0].at.s, a.list[0].at.e), 'NKV Europe Limited');

@@ -125,7 +125,7 @@ test('f1139 (6) the review\'s differences: one chip rule, the dash, no foot, the
   assert.match(CSS, /html\.lg-new \.cun-badge\{[^}]*border-radius:6px[^}]*font-size:var\(--t-label\)/);
 });
 
-/* (7) INITIALS ARE LETTERS, AND THE "…" ENDS THE LINE (P-25 review, 22 Nov 2026), red at the parent: "Bowmans (Coulson
+/* (7) INITIALS ARE LETTERS, AND THE "…" ENDS THE LINE (P-25 review, 22 Nov 2026), red at the parent: "Bowmont (Coulson
    Harney LLP)" drew "B(" — one helper now takes the first letter of each word (nameInitials, js/components.js), read by
    Parties (row, worklist, panel, contacts) and People (rows, panel, avatars); the Ends next name is an inline box flush
    right, its lines left-aligned inside, so its two-line clamp ends in "…" inside the box, never cut off */

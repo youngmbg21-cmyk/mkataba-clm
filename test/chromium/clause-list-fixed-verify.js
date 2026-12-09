@@ -55,7 +55,7 @@ const BODY = '<h1>LOGISTICS SERVICES AGREEMENT</h1>'
   + '<h2>4. Liability</h2><p>' + long('The Provider’s liability shall not exceed the fees paid in the three (3) months before the claim.', 6) + '</p>'
   + '<h2>5. Confidentiality and Data</h2><p>' + long('Each party shall keep the other party’s confidential information secret for the term of this agreement.', 6) + '</p>'
   + '<h2>6. Governing Law and Disputes</h2><p>' + long('This agreement is governed by the laws of Norway and disputes are referred to arbitration in Oslo.', 6) + '</p>';
-const deal = () => ({ id: ID, contractNo: ID, name: 'AIT Logistics Services', counterparty: 'Aerion Worldwide Logistics Norway AS', folder: 'proc',
+const deal = () => ({ id: ID, contractNo: ID, name: 'AWL Logistics Services', counterparty: 'Aerion Worldwide Logistics Norway AS', folder: 'proc',
   value: 42000000, valueType: 'standard', status: 'Under Review', template: '', format: 'rich', redlineText: BODY,
   lastAction: '14 Oct 2026', expiry: '2029-09-30', hash: null, signedAt: null,
   fields: {}, metadata: { value: 42000000, currency: 'KES' }, comments: [], signatures: [], obligations: [], rounds: [], changes: [],

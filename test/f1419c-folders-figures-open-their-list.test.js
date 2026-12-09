@@ -26,7 +26,7 @@ function landing(contracts, needs){
   const press = k => { win.regState().only = null; fig(k).dispatchEvent(new win.MouseEvent('click', { bubbles: true })); const o = win.regState().only; return o ? o.ids.slice().sort() : []; };
   return { win, fig, press };
 }
-const inFolder = { id: 'MK-1', name: 'Fuel Supply', status: 'Under Review', counterparty: 'Ramco', folder: 'proc', expiry: day(40), metadata: {} };
+const inFolder = { id: 'MK-1', name: 'Fuel Supply', status: 'Under Review', counterparty: 'Ramzo', folder: 'proc', expiry: day(40), metadata: {} };
 const noFolder = { id: 'MK-2', name: 'Loose Lease', status: 'Under Review', counterparty: 'Delta', folder: 'nowhere', expiry: day(50), metadata: {} };
 const signedIn = { id: 'MK-3', name: 'Office Lease', status: 'Signed', counterparty: 'Delta', folder: 'proc', expiry: day(30), metadata: {}, signatures: [{ party: 'us' }, { party: 'them' }] };
 const signedOut = { id: 'MK-4', name: 'Yard Lease', status: 'Signed', counterparty: 'Delta', folder: 'nowhere', expiry: day(60), metadata: {}, signatures: [{ party: 'us' }, { party: 'them' }] };

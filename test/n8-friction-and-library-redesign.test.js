@@ -32,8 +32,8 @@ const PORTFOLIO = [
   deal('MK-1', 'Navira', 4, [CH('Payment terms', 'rejected', 'owner'), CH('Payment terms', 'accepted', 'owner', { resolvedAt: ago(12) })]),
   deal('MK-2', 'Navira', 4, [CH('Payment terms', 'accepted', 'counterparty'), CH('Liability', 'rejected', 'owner')],
     { execution: { at: ago(6) } }),
-  deal('MK-3', 'Copia', 1, [CH('Governing law', 'accepted', 'owner')], { execution: { at: ago(32) } }),
-  deal('MK-4', 'Copia', 1, [CH('Governing law', 'accepted', 'owner')], { execution: { at: ago(30) } }),
+  deal('MK-3', 'Copiva', 1, [CH('Governing law', 'accepted', 'owner')], { execution: { at: ago(32) } }),
+  deal('MK-4', 'Copiva', 1, [CH('Governing law', 'accepted', 'owner')], { execution: { at: ago(30) } }),
 ];
 
 describe('N8 (1) — the stats behind the brief', () => {
@@ -237,7 +237,7 @@ describe('N8 (4) — the report prints clause names in ONE style', () => {
   const SHOUTY = [
     deal('MK-A', 'Juno', 3, [CH('SPECIFICATIONS, QUALITY & INSPECTION', 'rejected', 'owner')]),
     deal('MK-B', 'Juno', 2, [CH('SPECIFICATIONS, QUALITY & INSPECTION', 'accepted', 'owner')]),
-    deal('MK-C', 'Copia', 2, [CH('Delivery Information', 'accepted', 'owner')]),
+    deal('MK-C', 'Copiva', 2, [CH('Delivery Information', 'accepted', 'owner')]),
   ];
 
   /* RE-POINTED 12 Nov 2026 (owner picked "As on the paper": a clause is named as its heading prints it, not in Title Case) */
@@ -257,7 +257,7 @@ describe('N8 (4) — the report prints clause names in ONE style', () => {
     const mixed = [
       deal('MK-A', 'Juno', 3, [CH('PAYMENT TERMS', 'rejected', 'owner')]),
       deal('MK-B', 'Juno', 2, [CH('Payment terms', 'accepted', 'owner')]),
-      deal('MK-C', 'Copia', 2, [CH('payment terms', 'accepted', 'owner')]),
+      deal('MK-C', 'Copiva', 2, [CH('payment terms', 'accepted', 'owner')]),
     ];
     const st = casedStage(mixed).intelFrictionStats(null);
     const pay = st.clauses.filter(c => /payment/i.test(c.label));

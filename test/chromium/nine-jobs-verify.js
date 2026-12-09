@@ -37,7 +37,7 @@ const BODY = '<h1>SOFTWARE AS A SERVICE AGREEMENT</h1>'
   fs.mkdirSync(OUT, { recursive: true });
   const h = await startHati();
   const W = await seedWorkspace(h);
-  const base = { counterparty: 'nShift Group A/S', party: 'Highland Corporate Ltd', folder: 'proc',
+  const base = { counterparty: 'nFrakt Group A/S', party: 'Highland Corporate Ltd', folder: 'proc',
     fields: {}, comments: [], rounds: [], versions: [], signatures: [], compliance: {}, obligations: [] };
   await W.admin.json('/api/contracts/MK-N1', { method: 'PUT', body: { baseVersion: 0, contract: {
     ...base, id: 'MK-N1', name: 'SaaS agreement', status: 'Under Review', format: 'rich', redlineText: BODY,

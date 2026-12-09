@@ -2340,7 +2340,7 @@ function agPanelTitle(it){
    ends in s takes the mark alone ("Brightwater Foods’"). Swedish (second pass,
    both books fill the same holes): "Saras", "Nordvik Logistiks", a name that
    already ends in s, x or z as it is ("Jonas"), an abbreviation with a colon
-   ("Kettle & Co:s", "VIKA:s"). */
+   ("Kettle & Co:s", "MOBO:s"). */
 const AG_POSS_ABBR = /(?:^|\s)(?:\p{Lu}{2,}|Co|Inc|Ltd|Corp|Oy|GmbH|plc|AB|AS)$/u;
 function agPoss(name){
   const n = String(name || '').trim(); if (!n) return '';

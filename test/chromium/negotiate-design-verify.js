@@ -223,7 +223,7 @@ const openNego = async (page, id) => {
       c.format = 'rich';
       c.redlineText = '<h1>Supply Agreement</h1>'
         + '<h2>Independent Contractor</h2>'
-        + '<p>AIT shall act as an independent contractor and shall be solely responsible '
+        + '<p>AWL shall act as an independent contractor and shall be solely responsible '
         + 'for the management, supervision and performance of its employees and agents.</p>'
         + '<h2>Limitation of Liability</h2>'
         + '<p>Neither party shall be liable to the other for any indirect, incidental or '

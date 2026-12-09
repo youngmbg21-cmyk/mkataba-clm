@@ -169,7 +169,7 @@ describe('f679 (3) a sentence answers with the New agreement card', () => {
     const { ctx } = caStage();
     assert.equal(ctx.caDraftWith('draft an NDA with Velta'), 'Velta');
     assert.equal(ctx.caDraftWith('draft an NDA with velta cars for the spring promotion'), 'Velta Cars');
-    assert.equal(ctx.caDraftWith('Draft a supply agreement with VIKA starting in May.'), 'VIKA');
+    assert.equal(ctx.caDraftWith('Draft a supply agreement with MOBO starting in May.'), 'MOBO');
     assert.equal(ctx.caDraftWith('skriv ett NDA med Velta om mässan'), 'Velta');
     assert.equal(ctx.caDraftWith('draft an NDA'), '', 'none named: none guessed');
     assert.equal(ctx.caDraftWith('draft an agreement with us'), '');

@@ -125,7 +125,7 @@ function samplePortfolio(market){
     // — Procurement & Raw Materials —
     mk('Refined Sugar Supply — Confectionery Line','Nordisk Socker AB',3400000,'Signed','RM','09 Jul 2026','2027-07-31'),
     mk('Raw Milk Collection — Skåne Co-ops','Skånemjölk Ekonomisk Förening',2600000,'Signed','RM','03 Jul 2026','2027-06-30'),
-    mk('Crude Rapeseed Oil Supply','Akvo Sverige AB',6800000,'Under Review','RM','16 Jul 2026','2027-03-31'),
+    mk('Crude Rapeseed Oil Supply','Akra Sverige AB',6800000,'Under Review','RM','16 Jul 2026','2027-03-31'),
     mk('PET Bottle & Preform Supply','Plastverket Norden AB',1600000,'Under Review','PK','15 Jul 2026','2027-01-31'),
     mk('Corrugated Carton Supply','Billerudsnäs Sverige AB',1050000,'Draft','PK','18 Jul 2026',null),
     // — Manufacturing & Production —
@@ -143,7 +143,7 @@ function samplePortfolio(market){
     // — Sales & Route-to-Market —
     mk('Regional Distributor — Skåne','Sydlagret AB',3700000,'Signed','DA','04 Jul 2026','2027-06-30'),
     mk('Regional Distributor — Norrland','Norrlands Grosshandel AB',3150000,'Under Review','DA','14 Jul 2026',null),
-    mk('Modern Trade Listing & Supply','IKO Sverige AB',6100000,'Signed','RL','02 Jul 2026','2027-06-30'),
+    mk('Modern Trade Listing & Supply','Ivra Sverige AB',6100000,'Signed','RL','02 Jul 2026','2027-06-30'),
     mk('Retail Supply — Modern Trade','Kopa Sverige AB',5600000,'Under Review','RL','16 Jul 2026','2027-03-31'),
     mk('E-commerce Distribution Agreement','Matvik i Sverige AB',860000,'Draft','DA','17 Jul 2026',null),
     // — Marketing & Brand —

@@ -13,7 +13,7 @@ before(async () => {
   h = await startHati();
   W = await seedWorkspace(h, { approvalRules: [] });
   const adminId = (await W.admin.json('/api/bootstrap')).me.id;
-  const c = fixtureContract('MK-NM1', 'Fuel%20Supply%20Agreement', 'Viva Fuel Kenya', FOLDER_B, 50000000, 'Under Review', 'Words.');
+  const c = fixtureContract('MK-NM1', 'Fuel%20Supply%20Agreement', 'Vumo Fuel Kenya', FOLDER_B, 50000000, 'Under Review', 'Words.');
   c.owner = { id: adminId, name: 'Amina Otieno' };
   await W.admin.json('/api/contracts/MK-NM1', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
   await W.admin.json('/api/settings', { method: 'PUT', body: { approvalRules: [{ id: 'r10', order: 1, name: 'Over 10 M',

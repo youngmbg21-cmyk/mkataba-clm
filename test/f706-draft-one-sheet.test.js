@@ -83,7 +83,7 @@ describe('f706 (1) which sentences start a draft', () => {
     for (const q of ['build our quarterly contract review', 'build me a contract summary', 'prepare an agreement overview for the board', 'bygg vår avtalsgenomgång'])
       assert.equal(ctx.caIsDraftAsk(q), false, q);
     for (const q of ['build a supply agreement with Velta', 'draft a contract review agreement with Acme', 'draft a consulting agreement with Acme for our contract review project',
-      'draft an NDA with Deloitte for the contracts audit', 'NDA with KPMG for a portfolio review', 'sekretessavtal med KPMG för avtalsgenomgången',
+      'draft an NDA with Dellwick for the contracts audit', 'NDA with KVMG for a portfolio review', 'sekretessavtal med KVMG för avtalsgenomgången',
       'draft a contract review services agreement with Baker', 'draft a portfolio review NDA with Acme', 'draft a contract review deal with Acme',
       'draft a lease review addendum with Brivam', 'draft an NDA update with Acme', 'draft a status update agreement with Acme'])
       assert.equal(ctx.caIsDraftAsk(q), true, 'control: ' + q);

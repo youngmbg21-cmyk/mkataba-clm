@@ -37,8 +37,8 @@ const check = (name, pass, detail) => {
   const me = (await W.admin.json('/api/bootstrap')).me;
   const mk = (id, name, cp, folder, value, status, extra) => H.putFixture(h, W.admin, Object.assign(
     H.fixtureContract(id, name, cp, folder, value, status), { owner: { id: me.id, name: me.name } }, extra || {}));
-  await mk('MK-OR1', 'Supply agreement', 'Orbit Logistics Ltd', H.FOLDER_A, 9000000000, 'Signed');
-  await mk('MK-OR2', 'Warehouse lease', 'Orbit Logistics Ltd', H.FOLDER_A, 12000000, 'Signed');
+  await mk('MK-OR1', 'Supply agreement', 'Orbis Logistics Ltd', H.FOLDER_A, 9000000000, 'Signed');
+  await mk('MK-OR2', 'Warehouse lease', 'Orbis Logistics Ltd', H.FOLDER_A, 12000000, 'Signed');
   await mk('MK-TW1', 'Service agreement', 'Tana Water Ltd', H.FOLDER_A, 3000000, 'Signed');
 
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
@@ -71,7 +71,7 @@ const check = (name, pass, detail) => {
          list starts straight under the tabs */
       check('1c no sentence over the list', L.say === '', JSON.stringify(L));
       await shot('pc-1-parties-1440x780.png');
-      await page.click('#cu-tbody [data-cu-cust="orbit logistics ltd"]');
+      await page.click('#cu-tbody [data-cu-cust="orbis logistics ltd"]');
       await page.waitForTimeout(400);
       const S = await page.evaluate(() => ({ view: state.view, list: !!document.querySelector('.cun-page[data-cu-screen="list"] #cu-tbody'), party: !!document.querySelector('.cun-page[data-cu-screen="party"]') }));
       check('1e a second press on the chosen row stays on the list', S.view === 'customers' && S.list && !S.party, JSON.stringify(S));
@@ -100,7 +100,7 @@ const check = (name, pass, detail) => {
       await until(() => !!document.getElementById('pc-name'));
       await page.fill('#pc-name', 'Ruth Kamau');
       await page.fill('#pc-title', 'Head of procurement');
-      await page.fill('#pc-email', 'ruth@orbit.co.ke');
+      await page.fill('#pc-email', 'ruth@orbis.co.ke');
       await page.fill('#pc-phone', '+254 700 123 456');
       /* RE-POINTED 19 Nov 2026 (the one edit pop-up, two steps): Next › shows the agreements to tick */
       await page.click('#pc-form [data-pc-next]');
@@ -115,7 +115,7 @@ const check = (name, pass, detail) => {
       let srv = [];
       for (const t0 = Date.now(); Date.now() - t0 < 12000; ) {
         srv = [];
-        for (const id of ['MK-OR1', 'MK-OR2']) { const c = await W.admin.json('/api/contracts/' + id); const p = (c.participants || []).find(x => x.email === 'ruth@orbit.co.ke'); srv.push(p ? id + ':' + p.title + '|' + p.phone : id + ':none'); }
+        for (const id of ['MK-OR1', 'MK-OR2']) { const c = await W.admin.json('/api/contracts/' + id); const p = (c.participants || []).find(x => x.email === 'ruth@orbis.co.ke'); srv.push(p ? id + ':' + p.title + '|' + p.phone : id + ':none'); }
         if (srv.every(x => !/:none$/.test(x))) break;
         await page.waitForTimeout(300);
       }

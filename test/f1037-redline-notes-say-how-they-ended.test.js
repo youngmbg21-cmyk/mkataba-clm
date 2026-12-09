@@ -41,8 +41,8 @@ function fnSrc(src, name){
 }
 
 const RICH = '<h1>SERVICES</h1>'
-  + '<h2>1. Services</h2><p>AIT shall provide warehousing services.</p>'
-  + '<h2>2. Pricing</h2><p>AIT may revise pricing by providing thirty days written notice.</p>'
+  + '<h2>1. Services</h2><p>AWL shall provide warehousing services.</p>'
+  + '<h2>2. Pricing</h2><p>AWL may revise pricing by providing thirty days written notice.</p>'
   + '<h2>3. Liability</h2><p>Each party is liable for direct loss only, never for lost goods.</p>'
   + '<h2>4. Notices</h2><p>Notices are sent by post only, to the registered office.</p>';
 
@@ -58,7 +58,7 @@ async function stage(o = {}){
   win.toast = () => {};
   const c = supplyContract({ redlineText: RICH });
   c.risks = { marked: [
-    { title: 'AIT can raise prices on notice', quote: 'AIT may revise pricing by providing thirty days written notice.' },
+    { title: 'AWL can raise prices on notice', quote: 'AWL may revise pricing by providing thirty days written notice.' },
     { title: 'Lost goods are never covered', quote: 'never for lost goods' },
     { title: 'Notices by post only', quote: 'Notices are sent by post only' }] };
   win.negoInit(c);
@@ -66,7 +66,7 @@ async function stage(o = {}){
   win.getContract = id => (id === c.id ? c : null);
   if (o.viewer) win.canEdit = () => false;
   const cl = re => win.negoClauseList(c).find(x => re.test(String(x.heading || x.headingText || '') + ' ' + x.text));
-  const ours = await win.negoEditClause(c, cl(/Pricing/).clauseId, '<p>AIT may adjust pricing to reflect a verified increase in external costs, capped at ten per cent a year.</p>', { side: 'owner', author: 'Young' });
+  const ours = await win.negoEditClause(c, cl(/Pricing/).clauseId, '<p>AWL may adjust pricing to reflect a verified increase in external costs, capped at ten per cent a year.</p>', { side: 'owner', author: 'Young' });
   /* the paper's own module-level names the new readers lean on */
   win.eval(`var _pdE = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     var _pdT = (k, v) => (typeof i18t === 'function') ? i18t(k, v) : k;
@@ -92,7 +92,7 @@ describe('f1037 (1) a note our redline answers', () => {
     assert.ok(n, 'the pricing note is beside the paper');
     assert.equal(n.tone, 'red');
     assert.equal(n.state, S.win.i18t('pd2_rn_unsent'));
-    assert.match(n.quote, /^AIT may adjust pricing to reflect a verified increase/, "the words our redline brings");
+    assert.match(n.quote, /^AWL may adjust pricing to reflect a verified increase/, "the words our redline brings");
     assert.ok(n.quote.length <= 72, "cut at a word, with …");
     assert.equal(n.acts, '', 'no link: the note already stands by its change');
     assert.ok(n.hit && n.hit.el && n.hit.el.matches('section[data-clause]'), 'stands by a clause');
@@ -191,7 +191,7 @@ describe('f1037 (6) the painter and the doors', () => {
 
 describe('f1037 (7) our standards beside the redlined paper', () => {
   const V = c => { c.playbook = { verdicts: [
-    { category: 'Price changes', status: 'deviation', quote: 'AIT may revise pricing by providing thirty days written notice.', position: 'Prices fixed for a year' },
+    { category: 'Price changes', status: 'deviation', quote: 'AWL may revise pricing by providing thirty days written notice.', position: 'Prices fixed for a year' },
     { category: 'Notices', status: 'deviation', quote: 'Notices are sent by post only', position: 'Email too' },
     { category: 'Liability cap', status: 'deviation', quote: 'never for lost goods', position: 'Goods covered' },
     { category: 'Data protection', status: 'missing', position: 'A data clause' },

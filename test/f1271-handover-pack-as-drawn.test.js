@@ -26,7 +26,7 @@ function load(win){
     + '\nObject.assign(this, { caCmdHandRead, caCmdHandHtml, caCmdHandText });', ctx);
   return ctx;
 }
-const C = { id: 'MK-412', name: 'Warehousing agreement', counterparty: 'AIT', status: 'Signed', signedAt: '20 Nov 2026', owner: { name: 'Young M' },
+const C = { id: 'MK-412', name: 'Warehousing agreement', counterparty: 'AWL', status: 'Signed', signedAt: '20 Nov 2026', owner: { name: 'Young M' },
   participants: [{ side: 'counterparty', name: 'Per Olsson' }, { side: 'ours', name: 'Erik Lund' }],
   effectiveDate: '2026-12-01', expiry: '2029-12-01', fields: { noticeDays: 90 },
   obligations: [{ desc: 'Report stock levels', party: 'theirs', recurrence: 'Every Monday', due: '2026-12-07', clauseLabel: '§ 4.5', status: 'open' },
@@ -44,11 +44,11 @@ describe('f1271 (1) the pack, read off the record', () => {
   test('the card as drawn: head, We · They rows, dates, contacts, To with + add, Print or save as PDF, Send to N, the source', () => {
     const ctx = load({ obligationIsTheirs: o => o.party === 'theirs' });
     const h = ctx.caCmdHandHtml(C, ctx.caCmdHandRead(C), [{ id: 'u2', name: 'Sara Ek' }, { id: 'u3', name: 'Johan Lind' }]);
-    assert.match(h, /<p><b>Handover for MK-412 · signed 20 Nov 2026<\/b> · AIT<\/p>/);
+    assert.match(h, /<p><b>Handover for MK-412 · signed 20 Nov 2026<\/b> · AWL<\/p>/);
     assert.match(h, /is-steel ca-ho-side">We<\/span><span class="ca-cmd-g"><b>Send the monthly forecast<\/b><small>by 5 Dec 2026 · § 4\.2<\/small>/);
     assert.match(h, /is-violet ca-ho-side">They</);
     assert.match(h, /starts 1 Dec 2026 · ends 1 Dec 2029 · notice by 2 Sept? 2029 \(90 days\)/);
-    assert.match(h, /AIT: Per Olsson · Ours: Young M, Erik Lund/);
+    assert.match(h, /AWL: Per Olsson · Ours: Young M, Erik Lund/);
     assert.match(h, /Sara Ek<button type="button" class="ca-ho-x" data-ca-ho-drop="0"/);
     assert.match(h, /data-ca-ho-add>\+ add</);
     assert.match(h, /data-ca-cmd-go="ho-print"[^>]*>Print or save as PDF</);

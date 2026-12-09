@@ -1,7 +1,7 @@
 'use strict';
 /* f1193 — JAMBO KNOWS THE PAPER'S SHORT NAMES, AND THE DUTIES CAN BE READ AGAIN (owner, 23 Nov 2026: "But the sentence is
-   straight forward that AIT shall provide. Where is the ambiguity?" → "build both and merge").
-   (1) The reading tells Jambo that a short name the paper gives a party ("AIT") is that party, said as us or them.
+   straight forward that AWL shall provide. Where is the ambiguity?" → "build both and merge").
+   (1) The reading tells Jambo that a short name the paper gives a party ("AWL") is that party, said as us or them.
    (2) "Read the duties again" on the Duties page: ONE reading of the duties alone; the found list is replaced, what was
        added or skipped stays, the page lands on To decide.
    (3) A failure is said and the old list kept; never the basic scan in its place.
@@ -13,13 +13,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { buildWorld } = require('./world');
 const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const OLD = { desc: 'Provide written quotation before performing services', quote: 'Where no agreed rate exists, AIT shall provide a written quotation before performing the requested service.', party: 'unsure' };
+const OLD = { desc: 'Provide written quotation before performing services', quote: 'Where no agreed rate exists, AWL shall provide a written quotation before performing the requested service.', party: 'unsure' };
 const OLD2 = { desc: 'Pay each invoice within 30 days', quote: 'The Customer shall pay each invoice within thirty days.', party: 'us', clause: '7.3' };
 const NEW = { desc: 'Provide written quotation before performing services', quote: OLD.quote, party: 'them', clause: '7.2', kind: 'event' };
 function world(answer){
   const { win } = buildWorld({ obligations: true, triage: true });
   win.state = win.state || {}; win.state.contracts = [];
-  const text = 'This Agreement is between Delta LLC and Adaptive IT AS ("AIT"). ' + 'AIT shall provide a written quotation. '.repeat(20);
+  const text = 'This Agreement is between Delta LLC and Adaptive IT AS ("AWL"). ' + 'AWL shall provide a written quotation. '.repeat(20);
   const c = { id: 'MK-9', name: 'Supply', counterparty: 'Adaptive IT AS', status: 'Signed', obligations: [], audit: [], fields: {},
     body: text, triage: { at: '2026-11-01T00:00:00Z', steps: { oblig: { ok: true, found: [OLD, OLD2] } } } };
   win.state.contracts.push(c); win.state.aiConfigured = true;
@@ -34,7 +34,7 @@ function world(answer){
 test('f1193 (1) Jambo is told the paper\'s short name is the same party', () => {
   const s = R('server/server.js');
   const i = s.indexOf("app.post('/api/ai/obligations'"), f = s.slice(i, i + 4000);
-  assert.match(f, /SHORT NAME near its start \(for example "AIT", "the Supplier", "the Customer"\)/);
+  assert.match(f, /SHORT NAME near its start \(for example "AWL", "the Supplier", "the Customer"\)/);
   assert.match(f, /that short name IS the same party, so a duty on it is that party's, and is said as us or them, never unsure/);
 });
 test('f1193 (2) read again: one reading, the found list replaced, decisions kept, lands on To decide', async () => {

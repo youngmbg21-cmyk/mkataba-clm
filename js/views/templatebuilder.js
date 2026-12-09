@@ -783,7 +783,7 @@ const TB_MONEY_RE = /(?:[€$£]\s?|\b(?:USD|EUR|GBP|SEK|KES|DKK|NOK|CHF|ZAR|UGX
 const TB_DATE_RE = /\b\d{1,2}(?:st|nd|rd|th)?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}\b/g;
 const tbTextBlocks = () => _tb.blocks.map((b, i) => i).filter(i => ['heading', 'fixed_text', 'field_group'].includes(_tb.blocks[i].blockType));
 /* How many places a set of words would change — measured by DOING it on a
-   copy, longest first, so "nShift Group A/S" and "nShift" are not counted
+   copy, longest first, so "nFrakt Group A/S" and "nFrakt" are not counted
    twice where one sits inside the other. */
 function tbPlaces(needles) {
   const list = Array.from(new Set((needles || []).filter(Boolean))).sort((a, b) => b.length - a.length);

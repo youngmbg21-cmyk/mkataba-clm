@@ -10,7 +10,7 @@ const { startHati, seedWorkspace, fixtureContract, pageFn } = require('../helper
 const EXEC = process.env.CHROMIUM_BIN || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const until = async (p, fn, a, ms = 15000) => { try { await p.waitForFunction(fn, a, { timeout: ms }); return true; } catch (_) { return false; } };
 let fails = 0; const check = (n, ok, m) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${m ? ' — ' + (typeof m === 'string' ? m : JSON.stringify(m)) : ''}`); if (!ok) fails++; };
-const HTML = '<h1>SOFTWARE AS A SERVICE AGREEMENT</h1><p>This Agreement is made between Mervik A/S ("Mervik") and nShift Group A/S ("Supplier").</p>'
+const HTML = '<h1>SOFTWARE AS A SERVICE AGREEMENT</h1><p>This Agreement is made between Mervik A/S ("Mervik") and nFrakt Group A/S ("Supplier").</p>'
   + '<h1>1 SCOPE</h1><p>1.1 <b>Scope.</b> The Agreement sets out the terms and conditions for the delivery of Services to Mervik or any of its Affiliates.</p>'
   + '<h1>2 CHARGES</h1><p>2.1 <b>Price changes.</b> Supplier may revise pricing by providing thirty (30) days\' written notice to Mervik at any time during the term.</p>'
   + '<h1>3 GOVERNING LAW</h1><p>3.1 <b>Law.</b> This Agreement is governed by the laws of Denmark and the parties submit to the exclusive jurisdiction of its courts.</p>';
@@ -20,7 +20,7 @@ const PB = { verdicts: [
   { category: 'Data protection', status: 'missing', position: 'A data processing clause' }] };
 (async () => {
   const h = await startHati();
-  const mk = (id, name) => Object.assign(fixtureContract(id, name, 'nShift Group A/S', 'proc', 600000, 'Under Review', 'x'),
+  const mk = (id, name) => Object.assign(fixtureContract(id, name, 'nFrakt Group A/S', 'proc', 600000, 'Under Review', 'x'),
     { redlineText: HTML, format: 'rich', template: null, source: 'upload', fields: {}, playbook: PB, upload: { name: id + '.docx', extractedText: HTML.replace(/<[^>]+>/g, ' '), uploadedAt: new Date().toISOString() } });
   await seedWorkspace(h, { contracts: [mk('MK-610', 'Software as a Service'), mk('MK-611', 'Software as a Service two')] });
   const b = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
