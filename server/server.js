@@ -7051,16 +7051,51 @@ const totpOk = (secret, code) => {
   return [step - 1, step, step + 1].some(st => safeEq(totpCode(secret, st), c));
 };
 /* An unused recovery code, consumed on success — single-use is the whole
-   point of a recovery code, or a leaked one is a permanent second key. */
+   point of a recovery code, or a leaked one is a permanent second key.
+   LONGER, SALTED, SLOW TO GUESS (S4, secrets audit, 9 Dec 2026): a new set is ten codes of sixteen letters (80 bits,
+   shown in fours), kept as scrypt fingerprints under one random salt per set — {v:2, salt, hashes}. A set made before
+   this (a bare list of plain SHA-256 fingerprints of eight letters) still works, code by code, until the person makes
+   a new set; GET /api/me/totp says recoveryOld so the page can ask them to. */
+const RECOVERY_LEN = 16;
+const recoveryNorm = code => String(code || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+const recoveryHash = (norm, salt) => crypto.scryptSync(norm, salt, 32).toString('hex');
+function recoveryMint() {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const codes = Array.from({ length: 10 }, () => b32encode(crypto.randomBytes(10)));
+  const stored = JSON.stringify({ v: 2, salt, hashes: codes.map(cd => recoveryHash(cd, salt)) });
+  return { stored, recovery: codes.map(cd => cd.match(/.{4}/g).join('-')) };
+}
+const recoveryRead = u => {
+  let r; try { r = JSON.parse(u.totp_recovery || '[]'); } catch (_) { hatiQuiet('server:recoveryRead', _); r = []; }
+  if (Array.isArray(r)) return { v: 1, hashes: r.filter(hh => typeof hh === 'string') };
+  if (r && r.v === 2 && typeof r.salt === 'string' && Array.isArray(r.hashes)) return { v: 2, salt: r.salt, hashes: r.hashes.filter(hh => typeof hh === 'string') };
+  return { v: 1, hashes: [] };
+};
 function totpSpendRecovery(u, code) {
-  let hashes; try { hashes = JSON.parse(u.totp_recovery || '[]') || []; } catch (_) { hatiQuiet('server:totpSpendRecovery', _); hashes = []; }
-  const want = sha(String(code || '').trim().toUpperCase());
-  const hit = hashes.find(hh => typeof hh === 'string' && hh.length === want.length && safeEq(hh, want));
+  const set = recoveryRead(u);
+  if (!set.hashes.length) return false;
+  let want;
+  if (set.v === 2) {
+    const norm = recoveryNorm(code);
+    if (norm.length !== RECOVERY_LEN) return false;
+    want = recoveryHash(norm, set.salt);
+  } else want = sha(String(code || '').trim().toUpperCase());
+  const hit = set.hashes.find(hh => hh.length === want.length && safeEq(hh, want));
   if (!hit) return false;
+  const left = set.hashes.filter(hh => hh !== hit);
   db.prepare('UPDATE users SET totp_recovery=? WHERE id=?')
-    .run(JSON.stringify(hashes.filter(hh => hh !== hit)), u.id);
+    .run(JSON.stringify(set.v === 2 ? { v: 2, salt: set.salt, hashes: left } : left), u.id);
   return true;
 }
+/* A PERSON'S OWN GUESS LIMIT (S4): the sign-in bucket is keyed by address, so a guesser who moves address kept
+   guessing one person's codes. Ten wrong codes in fifteen minutes — at sign-in, turning two-step off or making new
+   codes, counted together — shut that person's code door for the rest of the window; a right code costs nothing. */
+const TOTP_FAIL_MAX = 10, TOTP_FAIL_WIN = 15 * 60 * 1000;
+const totpFailKey = uid => 'totpu:' + String(uid);
+const totpLocked = uid => rlCount(totpFailKey(uid), TOTP_FAIL_WIN, Date.now()) >= TOTP_FAIL_MAX;
+const totpFail = uid => rlRecord(totpFailKey(uid), TOTP_FAIL_WIN);
+const totpLockedSay = res => { res.setHeader('Retry-After', Math.ceil(TOTP_FAIL_WIN / 1000));
+  return res.status(429).json({ error: 'Too many wrong codes — please wait a quarter of an hour and try again', kind: 'rateLimit', retryAfter: Math.ceil(TOTP_FAIL_WIN / 1000) }); };
 /* IN THE DATABASE, NOT IN MEMORY (security round 2, Rule 7, 7 Dec 2026): a ticket minted just before a deploy or a
    restart still works for its five minutes, and is still spent once. Kept only as its SHA-256 fingerprint, like a
    session's reset token — the ticket itself is never stored; spent and lapsed ones are deleted. */
@@ -7101,8 +7136,9 @@ app.post('/api/login/totp', rlAuth, (req, res) => {
   if (!t) return res.status(401).json({ error: 'Sign in again — the code window has closed' });
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(t.uid);
   if (!u || !u.totp_secret) { totpTicketDrop(ticket); return res.status(401).json({ error: 'Sign in again' }); }
+  if (totpLocked(u.id)) return totpLockedSay(res);
   const ok = totpOk(totpSecretOf(u), code) || totpSpendRecovery(u, code);
-  if (!ok) { rlNoteAuthFailure(req); return res.status(401).json({ error: 'That code is not right' }); }
+  if (!ok) { rlNoteAuthFailure(req); totpFail(u.id); return res.status(401).json({ error: 'That code is not right' }); }
   totpTicketDrop(ticket);   // single-use, spent on success
   createSession(res, req, u.id);
   res.json({ ok: true, me: publicUser(u) });
@@ -7124,9 +7160,9 @@ app.post('/api/me/totp/verify', auth, (req, res) => {
   if (!pending) return res.status(400).json({ error: 'Start again — there is nothing to confirm' });
   if (!totpOk(pending, (req.body || {}).code))
     return res.status(400).json({ error: 'That code is not right — check the app and try again' });
-  const recovery = Array.from({ length: 10 }, () => b32encode(crypto.randomBytes(5)));
+  const { stored, recovery } = recoveryMint();
   db.prepare('UPDATE users SET totp_secret=?, totp_pending=NULL, totp_recovery=? WHERE id=?')
-    .run(secretSeal(pending, TOTP_SECRET_CTX(req.user.id)), JSON.stringify(recovery.map(cd => sha(cd))), req.user.id);
+    .run(secretSeal(pending, TOTP_SECRET_CTX(req.user.id)), stored, req.user.id);
   res.json({ ok: true, recovery });
 });
 app.post('/api/me/totp/disable', auth, (req, res) => {
@@ -7134,9 +7170,10 @@ app.post('/api/me/totp/disable', auth, (req, res) => {
   /* required of this person (#13): it stays on — the lock is not theirs to take off */
   if (srvTwoStepOwed({ ...req.user, totp_secret: null }))
     return res.status(403).json({ error: req.user.role === 'admin' ? 'Every admin uses two-step sign-in, so it stays on.' : 'Your company asks everyone to use two-step sign-in, so it stays on.', twoStepRequired: true });
+  if (totpLocked(req.user.id)) return totpLockedSay(res);
   const code = (req.body || {}).code;
   const ok = totpOk(totpSecretOf(req.user), code) || totpSpendRecovery(req.user, code);
-  if (!ok) return res.status(403).json({ error: 'A current code — or an unused recovery code — is needed to turn this off' });
+  if (!ok) { totpFail(req.user.id); return res.status(403).json({ error: 'A current code — or an unused recovery code — is needed to turn this off' }); }
   db.prepare('UPDATE users SET totp_secret=NULL, totp_pending=NULL, totp_recovery=NULL WHERE id=?').run(req.user.id);
   res.json({ ok: true });
 });
@@ -7148,17 +7185,18 @@ app.post('/api/me/totp/disable', auth, (req, res) => {
    DISABLE keeps: an open session alone must not mint a second key. The old
    codes stop working the moment the new ones are written; the new ones are
    shown once and only their hashes are kept. */
-const totpRecoveryLeft = u => { try { return (JSON.parse(u.totp_recovery || '[]') || []).length; } catch (_) { hatiQuiet('server:totpRecoveryLeft', _); return 0; } };
 app.get('/api/me/totp', auth, (req, res) => {
-  res.json({ on: !!req.user.totp_secret, recoveryLeft: req.user.totp_secret ? totpRecoveryLeft(req.user) : null });
+  const set = req.user.totp_secret ? recoveryRead(req.user) : null;
+  res.json({ on: !!req.user.totp_secret, recoveryLeft: set ? set.hashes.length : null, recoveryOld: !!(set && set.v === 1 && set.hashes.length) });
 });
 app.post('/api/me/totp/recovery', auth, (req, res) => {
   if (!req.user.totp_secret) return res.status(400).json({ error: 'Two-step sign-in is not on' });
+  if (totpLocked(req.user.id)) return totpLockedSay(res);
   const code = (req.body || {}).code;
   const ok = totpOk(totpSecretOf(req.user), code) || totpSpendRecovery(req.user, code);
-  if (!ok) return res.status(403).json({ error: 'A current code — or an unused recovery code — is needed to make new ones' });
-  const recovery = Array.from({ length: 10 }, () => b32encode(crypto.randomBytes(5)));
-  db.prepare('UPDATE users SET totp_recovery=? WHERE id=?').run(JSON.stringify(recovery.map(cd => sha(cd))), req.user.id);
+  if (!ok) { totpFail(req.user.id); return res.status(403).json({ error: 'A current code — or an unused recovery code — is needed to make new ones' }); }
+  const { stored, recovery } = recoveryMint();
+  db.prepare('UPDATE users SET totp_recovery=? WHERE id=?').run(stored, req.user.id);
   res.json({ ok: true, recovery });
 });
 // E8-T3: active sessions list + revoke (the signed-in user's own sessions). A session is named by the first 8 of its

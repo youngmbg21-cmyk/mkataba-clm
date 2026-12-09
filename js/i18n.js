@@ -24250,6 +24250,8 @@ const STRINGS = {
     st_you_codes_new_msg: 'Type a code from your authenticator app (or an unused recovery code). The old codes stop working at once.',
     st_you_codes_new_go: 'Make new codes',
     st_you_codes_done: 'Ten new recovery codes — the old ones no longer work',
+    /* S4 (secrets audit, 9 Dec 2026): codes made before the longer kind still work until a new set is made */
+    st_you_codes_old: '{left} — an older, shorter kind. Make new codes to replace them.',
     st_you_password: 'Change your password',
     st_you_password_sub: 'Your current password, then the new one twice.',
     st_you_password_words: 'password sign in login change',
@@ -54233,6 +54235,7 @@ const STRINGS = {
     st_you_codes_new_msg: 'Skriv en kod från din autentiseringsapp (eller en oanvänd reservkod). De gamla koderna slutar gälla direkt.',
     st_you_codes_new_go: 'Skapa nya koder',
     st_you_codes_done: 'Tio nya reservkoder — de gamla gäller inte längre',
+    st_you_codes_old: '{left} — en äldre, kortare sort. Gör nya koder för att ersätta dem.',
     st_you_password: 'Byt ditt lösenord',
     st_you_password_sub: 'Ditt nuvarande lösenord, sedan det nya två gånger.',
     st_you_password_words: 'lösenord inloggning logga in byt',

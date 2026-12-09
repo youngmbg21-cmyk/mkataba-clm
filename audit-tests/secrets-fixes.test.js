@@ -315,3 +315,72 @@ describe('S1 — what an older HaTi kept in the outbox is written out on start, 
     try { assert.doesNotMatch(h3.log(), /\[outbox\] S1:/); } finally { h3.proc.kill('SIGKILL'); await new Promise(r => h3.proc.on('exit', r)); await h3.ai.stop(); }
   });
 });
+
+/* ---------- S4: recovery codes — longer, salted, single use, a person's own guess limit; the old kind still works ---------- */
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const b32dec = s => { let bits = 0, val = 0; const out = [];
+  for (const ch of String(s).toUpperCase().replace(/[^A-Z2-7]/g, '')) { val = (val << 5) | B32.indexOf(ch); bits += 5;
+    if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } } return Buffer.from(out); };
+const totpNow = secret => { const msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const hm = crypto.createHmac('sha1', b32dec(secret)).update(msg).digest(); const o = hm[hm.length - 1] & 0xf;
+  return String((((hm[o] & 0x7f) << 24) | (hm[o + 1] << 16) | (hm[o + 2] << 8) | hm[o + 3]) % 1e6).padStart(6, '0'); };
+
+describe('S4 — two-step recovery codes', () => {
+  let h, W, secret, codes;
+  before(async () => { h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] });
+    secret = (await W.unrestricted.json('/api/me/totp/start', { method: 'POST', body: {} })).secret;
+    codes = (await W.unrestricted.json('/api/me/totp/verify', { method: 'POST', body: { code: totpNow(secret) } })).recovery; });
+  after(() => h && h.stop());
+  const signInWith = async code => { const c = h.client('s4-' + crypto.randomBytes(3).toString('hex'));
+    const r = await c.json('/api/login', { method: 'POST', body: { email: 'everything@example.co.ke', password: 'their-own-pass-9' } });
+    return c.raw('/api/login/totp', { method: 'POST', body: { ticket: r.ticket, code } }); };
+
+  test('a new code works once — typed with or without its dashes, in small letters too — and never again', async () => {
+    assert.equal((await signInWith(codes[0].toLowerCase())).status, 200);
+    assert.equal((await signInWith(codes[0])).status, 401, 'spent');
+    assert.equal((await signInWith(codes[1].replace(/-/g, ''))).status, 200);
+    const me = await W.unrestricted.json('/api/me/totp');
+    assert.equal(me.recoveryLeft, 8); assert.equal(me.recoveryOld, false, 'a new set is not the old kind');
+  });
+
+  test('a set of the OLD kind (plain fingerprints of 8 letters) still works, once each, until a new set is made — and the page is told', async () => {
+    const old = ['ABCDEFGH', 'JKLMNPQR', 'STUVWXYZ'];
+    withDb(h.dataDir, d => d.prepare("UPDATE users SET totp_recovery=? WHERE email='everything@example.co.ke'")
+      .run(JSON.stringify(old.map(cd => crypto.createHash('sha256').update(cd).digest('hex')))));
+    let me = await W.unrestricted.json('/api/me/totp');
+    assert.equal(me.recoveryLeft, 3); assert.equal(me.recoveryOld, true, 'the codes line asks for a new set');
+    assert.equal((await signInWith(old[0])).status, 200, 'an old code still signs in');
+    assert.equal((await signInWith(old[0])).status, 401, 'and only once');
+    const fresh = await W.unrestricted.json('/api/me/totp/recovery', { method: 'POST', body: { code: old[1] } });
+    assert.equal(fresh.recovery.length, 10);
+    assert.equal((await signInWith(old[2])).status, 401, 'the old set stops the moment a new one is made');
+    me = await W.unrestricted.json('/api/me/totp');
+    assert.equal(me.recoveryOld, false); assert.equal(me.recoveryLeft, 10);
+    codes = fresh.recovery;
+  });
+
+  test('ten wrong codes shut THIS person\'s code door for the window, whatever address they come from; a right code then waits too; another person is untouched', async () => {
+    /* a quarter of an hour on: the three spent codes tried above have left the window */
+    withDb(h.dataDir, d => d.prepare("DELETE FROM rate_hits WHERE key LIKE 'totpu:%'").run());
+    for (let i = 0; i < 10; i++) {
+      const r = await W.unrestricted.raw('/api/me/totp/recovery', { method: 'POST', body: { code: 'WRONG-CODE-' + i } });
+      assert.equal(r.status, 403);
+    }
+    const shut = await W.unrestricted.raw('/api/me/totp/recovery', { method: 'POST', body: { code: codes[0] } });
+    assert.equal(shut.status, 429, 'the right code waits once ten wrong ones were tried');
+    assert.equal((await W.unrestricted.raw('/api/me/totp/disable', { method: 'POST', body: { code: totpNow(secret) } })).status, 429, 'turning it off waits too');
+    assert.equal((await signInWith(codes[0])).status, 429, 'a sign-in from a fresh client (a new address) waits too');
+    const left = (await W.unrestricted.json('/api/me/totp')).recoveryLeft;
+    assert.equal(left, 10, 'nothing was spent while the door was shut');
+    /* another person's door stays open */
+    const s2 = (await W.restricted.json('/api/me/totp/start', { method: 'POST', body: {} })).secret;
+    assert.equal((await W.restricted.raw('/api/me/totp/verify', { method: 'POST', body: { code: totpNow(s2) } })).status, 200);
+  });
+
+  test('the server source keeps the codes only as scrypt fingerprints and checks the person\'s own limit on every code door', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+    const reg = src.slice(src.indexOf("app.post('/api/login/totp'"), src.indexOf('// E8-T3: active sessions list'));
+    assert.equal((reg.match(/totpLocked\(/g) || []).length, 3, 'sign-in, turn off and new codes each ask the limit');
+    assert.equal(/sha\(cd\)/.test(reg), false, 'no new set is kept as a plain SHA-256');
+  });
+});

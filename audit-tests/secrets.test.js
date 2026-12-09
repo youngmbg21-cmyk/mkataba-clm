@@ -222,15 +222,20 @@ describe('E11 secrets audit — what reaches a browser, what the database and th
     assert.equal(h.log().includes(tok), true, 'the plain link token is no longer in the log — flip to FIXED');
   });
 
-  test('GAP (Low): two-step recovery codes are 40-bit codes kept as a plain fast SHA-256 with no salt — a copy of the database can find them by brute force', async () => {
+  test('FIXED (was GAP (Low): two-step recovery codes were 40-bit codes kept as a plain fast SHA-256 with no salt — a copy of the database could find them by brute force)', async () => {
     const code = totp(tsSecret);
     const v = await W.unrestricted.json('/api/me/totp/verify', { method: 'POST', body: { code } });
     assert.equal(v.recovery.length, 10);
-    assert.ok(v.recovery.every(c => /^[A-Z2-7]{8}$/.test(c)), 'each code is 8 base-32 characters = 40 bits');
+    assert.ok(v.recovery.every(c => /^[A-Z2-7]{4}(-[A-Z2-7]{4}){3}$/.test(c)), 'each code is 16 base-32 characters = 80 bits');
     const stored = withDb(h.dataDir, d => JSON.parse(d.prepare("SELECT totp_recovery FROM users WHERE email='everything@example.co.ke'").get().totp_recovery));
     const fast = c => crypto.createHash('sha256').update(c).digest('hex');
-    assert.equal(stored.includes(fast(v.recovery[0])), true, 'recovery codes are no longer an unsalted SHA-256 — flip to FIXED');
-    assert.equal(fileHolds(rawDb(h.dataDir), v.recovery[0]), false, 'the codes themselves are not stored');
+    assert.equal(stored.v, 2, 'stored as the salted kind');
+    assert.ok(/^[0-9a-f]{32}$/.test(stored.salt), 'a random salt per set');
+    const plain = v.recovery[0].replace(/-/g, '');
+    assert.equal(JSON.stringify(stored).includes(fast(plain)), false, 'no unsalted SHA-256 of a code is stored');
+    assert.equal(JSON.stringify(stored).includes(fast(v.recovery[0])), false, 'no unsalted SHA-256 of a code is stored');
+    assert.equal(stored.hashes.includes(crypto.scryptSync(plain, stored.salt, 32).toString('hex')), true, 'the fingerprint is scrypt under the salt');
+    assert.equal(fileHolds(rawDb(h.dataDir), v.recovery[0]) || fileHolds(rawDb(h.dataDir), plain), false, 'the codes themselves are not stored');
   });
 });
 

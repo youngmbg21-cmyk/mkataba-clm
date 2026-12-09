@@ -3045,6 +3045,8 @@ async function stYouLoad(){
       api('me/totp').catch((err)=> { globalThis.hatiQuiet?.('views/settings:stYouLoad (2)', err); return null; })]);
     if(ss&&Array.isArray(ss.sessions)){ _stYouFacts.devices=ss.sessions.length; _stYouFacts.sessions=ss.sessions; }
     if(ts&&typeof ts.recoveryLeft==='number') _stYouFacts.codes=ts.recoveryLeft;
+    /* S4: codes of the older, shorter kind still work until a new set is made — the codes line says so */
+    _stYouFacts.codesOld=!!(ts&&ts.recoveryOld);
     _stYouFacts.loaded=true;
     /* the section redrawn where it stands — a form open in one of its rows
        stays open (stYouCardRepaint keeps it) */
@@ -3054,7 +3056,8 @@ async function stYouLoad(){
 }
 function stCodesLeftText(){
   const n=_stYouFacts.codes;
-  return n==null?i18t('st_you_codes_unknown'):i18tn('st_you_codes_left',n,{n});
+  const left=n==null?i18t('st_you_codes_unknown'):i18tn('st_you_codes_left',n,{n});
+  return (_stYouFacts.codesOld&&n)?i18t('st_you_codes_old',{left}):left;
 }
 const stLangName=()=>{ const id=(typeof langId==='function')?langId():''; const L=(typeof LANGUAGES!=='undefined'?LANGUAGES:[]).find(l=>l.id===id); return (L&&(L.name||L.label))||id; };
 const stOpensWord=()=>i18t('st_opens_'+((typeof contractOpensOn==='function')?contractOpensOn():'jambo'));
@@ -3740,7 +3743,7 @@ async function stCodesNew(){
   let r=null;
   try{ r=await api('me/totp/recovery','POST',{ code:String(code).trim() }); }
   catch(e){ toast((e&&e.message)||i18t('ts_failed'),'err'); return; }
-  _stYouFacts.codes=(r&&Array.isArray(r.recovery))?r.recovery.length:null;
+  _stYouFacts.codes=(r&&Array.isArray(r.recovery))?r.recovery.length:null; _stYouFacts.codesOld=false;
   openModal(`<div style="padding:24px">
     <h3 style="margin:0 0 6px;font-size:var(--t-card);font-weight:var(--w-title);font-family:var(--font-heading)">${esc(i18t('ts_recovery_title'))}</h3>
     <p class="st-note" style="margin:0 0 10px">${esc(i18t('ts_recovery_msg'))}</p>
