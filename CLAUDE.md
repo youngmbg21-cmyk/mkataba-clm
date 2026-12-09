@@ -93,8 +93,8 @@ For a DESIGN QUESTION (an exact instruction is just built): ONE part of a page p
 - BEFORE A ROUND MERGES the owner gets a side-by-side, drawn against built, every part ticked or named, with pictures at their three screens; the merge waits for their yes.
 - **EVERY REPORT SAYS, IN BOLD, WHERE IT WAS NOT BUILT AS DRAWN, AND WHY** (owner, 28 Nov 2026): any part left out, cut down or done another way is named in bold in the summary, its reason beside it — never "built" for what only partly is; nothing left = said so.
 
-## HOW EVERY BUILD OR FIX REPORT LOOKS (owner, 9 Dec 2026)
-SHORT, plain English, no paths or code names, only what the owner needs. One sentence of what this was, then only the lights with lines: **🟢 Done** · **🟡 Still to do** · **🔴 Failed** · **🔵 Your decision** (a question with its choices). Must-says sit inside, one line each: not built as drawn (bold), "Also fixed", who was checked, the Shortcut check.
+## HOW EVERY REPORT LOOKS — BUILDS, FIXES, DEEP CHECKS, PROGRESS (owner, 9 Dec 2026)
+EVERY meaningful output during the work (end of a build or fix, a Deep Check round, a progress update, a check's result) is SHORT, plain English, no paths or code names, only what the owner needs. One sentence of what this was, then only the lights with lines: **🟢 Done** · **🟡 Still to do** · **🔴 Failed** · **🔵 Your decision** (a question with its choices). Deep Check: 🟢 checked and sound, 🔴 each finding (R-number, one line), 🔵 "fix round N?". Must-says sit inside, one line each: not built as drawn (bold), "Also fixed", who was checked, the Shortcut check. A plain question gets a plain answer; design rounds keep their options table and end in 🔵.
 **LAST LINE, ON ITS OWN**: `⚠️ ACTION NEEDED — MERGE: reply "merge it"` (what goes live), or `✅ Merged — nothing waiting`. Example: MAP-HISTORY.
 
 ## Bug Fix Rules
