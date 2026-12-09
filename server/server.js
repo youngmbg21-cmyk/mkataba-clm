@@ -32186,7 +32186,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS home_gifts (
 /* a KEPT CHART is given by its name too (kind 'view', 11 Oct 2026, the
    board as drawn): its key, its title and how it is drawn travel in spec —
    never a figure; the colleague's own Home counts it over what they may see */
-try { db.exec("ALTER TABLE home_gifts ADD COLUMN spec TEXT NOT NULL DEFAULT ''"); } catch (_){ hatiQuiet('server:load (16)', _);}
+addColumnIfMissing('home_gifts', 'spec', "TEXT NOT NULL DEFAULT ''");   // asked first: every restart logged a false "failed" (9 Dec 2026)
 function homeGiftSpec(b){
   const v = b && typeof b === 'object' ? b : null;
   const key = v && typeof v.key === 'string' ? v.key.trim().slice(0, 200) : '';
@@ -37126,10 +37126,12 @@ const ADVICE_TOKEN_CTX = 'advice-track';
 function linkSealsMove() {
   if (!SECRET_KEYS.older.length) return 0;
   let moved = 0;
-  for (const [table, col, ctx] of [['shares', 'token_sealed', SHARE_TOKEN_CTX], ['intake_requests', 'track_sealed', TRACK_TOKEN_CTX],
-    ['advice_requests', 'token_sealed', ADVICE_TOKEN_CTX]]) {
-    for (const r of db.prepare(`SELECT rowid AS rid, ${col} AS v FROM ${table} WHERE ${col} IS NOT NULL`).all()) {
+  /* S1 (9 Dec 2026): an outbox email's sealed copy (kept only while email is off) follows the key too — its context is its row */
+  for (const [table, col, ctxOf] of [['shares', 'token_sealed', () => SHARE_TOKEN_CTX], ['intake_requests', 'track_sealed', () => TRACK_TOKEN_CTX],
+    ['advice_requests', 'token_sealed', () => ADVICE_TOKEN_CTX], ['outbox', 'reveal_sealed', r => OUTBOX_REVEAL_CTX(r.id)]]) {
+    for (const r of db.prepare(`SELECT rowid AS rid, ${table === 'outbox' ? 'id, ' : ''}${col} AS v FROM ${table} WHERE ${col} IS NOT NULL`).all()) {
       if (!secretIsSealed(r.v)) continue;
+      const ctx = ctxOf(r);
       const o = secretOpenBytes(Buffer.from(r.v.slice(SECRET_PREFIX.length), 'base64'), ctx);
       if (!o) { secretRefused(ctx, 'it does not open with this server\'s key'); continue; }
       if (!o.old) continue;

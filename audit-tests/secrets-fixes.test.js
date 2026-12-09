@@ -678,3 +678,93 @@ describe('S8 — webhooks and the Jambo key set by a former admin', () => {
     h = { stop: async () => { for (const x of [h2.dataDir, h2.dataDir + '-key']) { try { fs.rmSync(x, { recursive: true, force: true }); } catch (_) {} } } };
   });
 });
+
+/* ---------- ROTATION: every sealed secret follows a key change; with the wrong key or none, each is refused ---------- */
+describe('Rotation — the master key changed: old key kept for one start, new key used; the wrong key or none refuses each secret', () => {
+  const OLD = crypto.randomBytes(32).toString('hex'), NEW = crypto.randomBytes(32).toString('hex'), WRONG = crypto.randomBytes(32).toString('hex');
+  const AIK = 'sk-ant-ROT-' + crypto.randomBytes(10).toString('hex'), MLK = 're_ROTmail' + crypto.randomBytes(10).toString('hex');
+  const MARK = 'ROT-FILE-' + crypto.randomBytes(6).toString('hex');
+  const dataUrl = 'data:text/plain;base64,' + Buffer.from(MARK).toString('base64');
+  let dir, ts, fileId, obId, hookId;
+  const kill = async h => { h.proc.kill('SIGKILL'); await new Promise(r => h.proc.on('exit', r)); await h.ai.stop(); };
+  const signIn = async (h, email, password) => { const c = h.client(email + Math.random()); await c.json('/api/login', { method: 'POST', body: { email, password } }); return c; };
+  const sealed = () => withDb(dir, d => ({
+    ai: d.prepare("SELECT json FROM settings WHERE key='aiKey'").get().json, mail: d.prepare("SELECT json FROM settings WHERE key='mailKey'").get().json,
+    push: JSON.parse(d.prepare("SELECT json FROM settings WHERE key='pushVapid'").get().json).priv, hook: d.prepare('SELECT secret FROM webhooks WHERE id=?').get(hookId).secret,
+    totp: d.prepare("SELECT totp_secret FROM users WHERE email='everything@example.co.ke'").get().totp_secret,
+    file: Buffer.from(d.prepare('SELECT data FROM files WHERE id=?').get(fileId).data).toString('base64'),
+    outbox: d.prepare('SELECT reveal_sealed FROM outbox WHERE id=?').get(obId).reveal_sealed }));
+  /* what each secret does, read through the app — true where it works */
+  const works = async h => {
+    const admin = await signIn(h, 'admin@example.co.ke', 'adminpassword1');
+    const cfg = await admin.json('/api/ai/config'), ob = await admin.json('/api/outbox');
+    const c = h.client('rot-ts' + Math.random());
+    const t = await c.json('/api/login', { method: 'POST', body: { email: 'everything@example.co.ke', password: 'their-own-pass-9' } });
+    const code = await c.raw('/api/login/totp', { method: 'POST', body: { ticket: t.ticket, code: totpNow(ts) } });
+    const f = await admin.raw('/api/files/' + fileId);
+    const fileOk = f.status === 200 && JSON.parse(f.text).dataUrl === dataUrl;
+    const show = await admin.raw('/api/outbox/' + obId + '/reveal', { method: 'POST', body: {} });
+    const push = await admin.raw('/api/push/key');
+    /* the webhook: an event, then its last status says whether its secret opened to sign */
+    await admin.json('/api/intake', { method: 'POST', body: { title: 'Rotation ' + Math.random(), need: 'fires the hook', folder: H.FOLDER_A } });
+    const hook = await until(async () => { const w = ((await admin.json('/api/webhooks')).webhooks || []).find(x => x.id === hookId); return w && w.lastAt && /\S/.test(w.lastStatus) ? w : null; });
+    withDb(dir, d => d.prepare('UPDATE webhooks SET last_at=NULL, last_status=NULL, active=1, fails=0 WHERE id=?').run(hookId));
+    return { ai: cfg.source === 'settings', mail: ob.mail.source === 'settings', twoStep: code.status === 200, file: fileOk, outbox: show.status === 200,
+      push: push.status === 200, webhook: !!hook && !/signing secret/.test(hook.lastStatus) };
+  };
+  const ALL = { ai: true, mail: true, twoStep: true, file: true, outbox: true, push: true, webhook: true };
+  const NONE = { ai: false, mail: false, twoStep: false, file: false, outbox: false, push: false, webhook: false };
+
+  before(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-rot-'));
+    const h = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: OLD });
+    const W = await H.seedWorkspace(h, { approvalRules: [] });
+    /* email is off first, so the forgotten-password mail keeps a SEALED copy (S1) */
+    await h.client('forgot').json('/api/password/reset-request', { method: 'POST', body: { email: 'restricted@example.co.ke' } });
+    obId = ((await W.admin.json('/api/outbox')).items || []).find(i => i.revealable).id;
+    await W.admin.json('/api/ai/config', { method: 'PUT', body: { key: AIK } });
+    await W.admin.json('/api/mail/config', { method: 'PUT', body: { key: MLK } });
+    hookId = (await W.admin.json('/api/webhooks', { method: 'POST', body: { url: 'https://192.0.2.1/rot-hook', events: ['intake.requested'] } })).webhook.id;
+    ts = (await W.unrestricted.json('/api/me/totp/start', { method: 'POST', body: {} })).secret;
+    await W.unrestricted.json('/api/me/totp/verify', { method: 'POST', body: { code: totpNow(ts) } });
+    fileId = (await W.admin.json('/api/files', { method: 'POST', body: { name: 'rot.txt', mime: 'text/plain', dataUrl } })).id;
+    await W.admin.json('/api/push/key');
+    await kill(h);
+  });
+  after(() => { for (const x of [dir, dir + '-key']) { try { fs.rmSync(x, { recursive: true, force: true }); } catch (_) {} } });
+
+  test('under the key that sealed them, all seven work: AI key, mail key, webhook secret, two-step secret, a stored file, an outbox link, the phone-alert key', async () => {
+    const h = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: OLD });
+    try { assert.deepEqual(await works(h), ALL); } finally { await kill(h); }
+  });
+
+  test('WRONG key: each is refused — none is used, none is replaced behind anyone\'s back, and the sealed values are left as they were', async () => {
+    const before = sealed();
+    const h = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: WRONG });
+    try {
+      assert.deepEqual(await works(h), NONE);
+      assert.match(h.log(), /refused settings:aiKey: it does not open with this server's key/);
+    } finally { await kill(h); }
+    const after = sealed();
+    assert.deepEqual(Object.keys(before).filter(k => before[k] !== after[k]), [], 'a sealed value was changed by a server that could not open it');
+  });
+
+  test('MISSING key, live: the server does not start at all (S2); missing locally is a key of its own, so each is refused the same way', async () => {
+    const got = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: '', NODE_ENV: 'production' }).then(async h => { await h.stop(); return null; }, e => e);
+    assert.ok(got); assert.match(String(got.message), /HATI_SECRET_KEY is not set, so it stops here/);
+    const h = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: '' });
+    try { assert.deepEqual(await works(h), NONE); } finally { await kill(h); try { fs.rmSync(dir + '-key', { recursive: true, force: true }); } catch (_) {} }
+  });
+
+  test('NEW key with the OLD kept as HATI_SECRET_KEY_PREVIOUS for one start: everything is moved to the new key and works; then the NEW key alone opens all seven', async () => {
+    const before = sealed();
+    const h = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: NEW, HATI_SECRET_KEY_PREVIOUS: OLD });
+    try { assert.deepEqual(await works(h), ALL); } finally { await kill(h); }
+    const after = sealed();
+    assert.deepEqual(Object.keys(before).filter(k => before[k] === after[k]), [], 'a sealed value was not moved to the new key');
+    const h2 = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: NEW });
+    try { assert.deepEqual(await works(h2), ALL, 'the old key is no longer needed'); } finally { await kill(h2); }
+    const h3 = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: OLD });
+    try { assert.deepEqual(await works(h3), NONE, 'and the OLD key alone opens nothing now'); } finally { await kill(h3); }
+  });
+});
