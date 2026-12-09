@@ -469,3 +469,92 @@ describe('S5 and S6 — "do not store" on every answer that can carry a secret; 
     assert.deepEqual(rows, { shares: 0, track: 0 }, 'a link is keyed by its plain token');
   });
 });
+
+/* ---------- S2: the master key — live needs the host's key; local keeps a file in a folder of its own; moving, proved on a copy ---------- */
+describe('S2 — the master key', () => {
+  const AIK = 'sk-ant-S2-' + crypto.randomBytes(12).toString('hex');
+  const refused = env => H.startHati(env).then(async h => { await h.stop(); return null; }, e => e);
+  const adminOf = async h => { const a = h.client('admin'); await a.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } }); return a; };
+  const kill = async h => { h.proc.kill('SIGKILL'); await new Promise(r => h.proc.on('exit', r)); await h.ai.stop(); };
+  const rm = d => { for (const x of [d, d + '-key']) { try { fs.rmSync(x, { recursive: true, force: true }); } catch (_) {} } };
+
+  test('live without HATI_SECRET_KEY refuses to start, in plain words — production, HTTPS on, or behind a proxy', async () => {
+    for (const env of [{ NODE_ENV: 'production' }, { HTTPS: 'true' }, { TRUST_PROXY: '1' }, { TRUST_PROXY: 'true' }]) {
+      const got = await refused({ HATI_SECRET_KEY: '', ...env });
+      assert.ok(got, 'the server started live without the key: ' + JSON.stringify(env));
+      assert.match(String(got.message), /HATI_SECRET_KEY is not set, so it stops here\. Set HATI_SECRET_KEY in the host's secret settings/);
+      assert.match(String(got.message), /keep a copy in your password manager/);
+    }
+  });
+
+  test('moving a deployment that relies on the key file, PROVED ON A COPY: the copy refuses live without the key and names the file; with the file\'s key as HATI_SECRET_KEY everything opens; then the file can go', async () => {
+    /* the "old deployment": a key file INSIDE the data folder, as an older HaTi made it, with a sealed AI key */
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-s2-'));
+    try {
+      const h0 = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: '', HATI_SECRET_KEY_FILE: path.join(dir, 'hati-secret.key') });
+      await H.seedWorkspace(h0, { approvalRules: [] });
+      await (await adminOf(h0)).json('/api/ai/config', { method: 'PUT', body: { key: AIK } });
+      await kill(h0);
+      const keyInFile = fs.readFileSync(path.join(dir, 'hati-secret.key'), 'utf8').trim();
+      /* the COPY the move is proved on */
+      const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-s2copy-'));
+      try {
+        fs.cpSync(dir, copy, { recursive: true });
+        const got = await refused({ HATI_DATA: copy, HATI_SECRET_KEY: '', NODE_ENV: 'production' });
+        assert.ok(got, 'the copy started live without the key');
+        assert.match(String(got.message), /This server has a key file at .*hati-secret\.key: put that file's contents into HATI_SECRET_KEY/);
+        const h1 = await H.startHati({ HATI_DATA: copy, HATI_SECRET_KEY: keyInFile, NODE_ENV: 'production' });
+        try {
+          const a = await adminOf(h1);
+          assert.equal((await a.json('/api/ai/config')).source, 'settings', 'the sealed AI key opens under HATI_SECRET_KEY');
+        } finally { await kill(h1); }
+        fs.rmSync(path.join(copy, 'hati-secret.key'));
+        const h2 = await H.startHati({ HATI_DATA: copy, HATI_SECRET_KEY: keyInFile, NODE_ENV: 'production' });
+        try {
+          const a = await adminOf(h2);
+          assert.equal((await a.json('/api/ai/config')).source, 'settings', 'with the file deleted it still opens');
+          assert.equal(holds(rawDb(copy), AIK), false, 'and the AI key is not in plain in the database');
+        } finally { await kill(h2); }
+        /* the other way the message offers: a NEW key with the old file left in place for one start */
+        fs.rmSync(copy, { recursive: true, force: true }); fs.cpSync(dir, copy, { recursive: true });
+        const fresh = crypto.randomBytes(32).toString('hex');
+        const h3 = await H.startHati({ HATI_DATA: copy, HATI_SECRET_KEY: fresh, NODE_ENV: 'production' });
+        try {
+          assert.match(h3.log(), /the old key file .* is read only to move what it sealed/);
+          assert.equal((await (await adminOf(h3)).json('/api/ai/config')).source, 'settings');
+        } finally { await kill(h3); }
+        fs.rmSync(path.join(copy, 'hati-secret.key'));
+        const h4 = await H.startHati({ HATI_DATA: copy, HATI_SECRET_KEY: fresh, NODE_ENV: 'production' });
+        try { assert.equal((await (await adminOf(h4)).json('/api/ai/config')).source, 'settings', 'moved to the new key: the file is no longer needed'); }
+        finally { await kill(h4); }
+      } finally { rm(copy); }
+      assert.ok(fs.existsSync(path.join(dir, 'hati-secret.key')), 'the original was never touched');
+    } finally { rm(dir); }
+  });
+
+  test('local mode: a key file an older HaTi made inside the data folder is moved to a folder of its own on start, with a warning, and everything still opens', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-s2l-'));
+    try {
+      const h0 = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: '', HATI_SECRET_KEY_FILE: path.join(dir, 'hati-secret.key') });
+      await H.seedWorkspace(h0, { approvalRules: [] });
+      await (await adminOf(h0)).json('/api/ai/config', { method: 'PUT', body: { key: AIK } });
+      await kill(h0);
+      const h1 = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: '' });
+      try {
+        assert.match(h1.log(), /the key file was moved out of the data folder to /);
+        assert.equal(fs.existsSync(path.join(dir, 'hati-secret.key')), false, 'gone from the data folder');
+        const moved = path.join(dir + '-key', 'hati-secret.key');
+        assert.ok(fs.existsSync(moved)); assert.equal(fs.statSync(moved).mode & 0o777, 0o600);
+        assert.equal((await (await adminOf(h1)).json('/api/ai/config')).source, 'settings', 'the sealed AI key still opens');
+      } finally { await kill(h1); }
+    } finally { rm(dir); }
+  });
+
+  test('local mode: a key file named INSIDE the data or backup folder is used, but the server warns', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-s2w-'));
+    try {
+      const h1 = await H.startHati({ HATI_DATA: dir, HATI_SECRET_KEY: '', HATI_SECRET_KEY_FILE: path.join(dir, 'backups', 'k', 'hati-secret.key') });
+      try { assert.match(h1.log(), /WARNING: that file is inside the data or backup folder/); } finally { await kill(h1); }
+    } finally { rm(dir); }
+  });
+});

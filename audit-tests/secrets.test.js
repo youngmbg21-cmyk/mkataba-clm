@@ -330,16 +330,22 @@ describe('E11 secrets audit — links, the Mapper token and the page\'s own code
     } finally { await h.stop(); }
   });
 
-  test('GAP (Medium): with HATI_SECRET_KEY unset — even in production — the master key is kept as a file in the SAME folder as the database and its backups, so one copy of that disk opens every sealed secret', async () => {
-    const h = await H.startHati({ HATI_SECRET_KEY: '', NODE_ENV: 'production' });
+  test('FIXED (was GAP (Medium): with HATI_SECRET_KEY unset — even in production — the master key was kept as a file in the SAME folder as the database and its backups, so one copy of that disk opened every sealed secret)', async () => {
+    /* live: the server refuses to start without the host's key, and says what to do */
+    const got = await H.startHati({ HATI_SECRET_KEY: '', NODE_ENV: 'production' }).then(async h => { await h.stop(); return null; }, e => e);
+    assert.ok(got, 'the server started in production without HATI_SECRET_KEY');
+    assert.match(String(got.message), /HATI_SECRET_KEY is not set, so it stops here/);
+    /* local: a key file still, but in a folder of its own — never beside the database and its backups */
+    const h = await H.startHati({ HATI_SECRET_KEY: '' });
     try {
       const W = await H.seedWorkspace(h, { approvalRules: [] });
       const b = await W.admin.json('/api/backups', { method: 'POST', body: {} });
       assert.ok(b.backup && b.backup.file, 'a backup was taken');
       const names = fs.readdirSync(h.dataDir);
-      assert.ok(names.includes('hati-secret.key') && names.includes('hati.db') && names.includes('backups'),
-        'the key file no longer sits beside the database and its backups — flip to FIXED');
-      assert.match(h.log(), /HATI_SECRET_KEY is not set/, 'it is only warned about, the server runs');
+      assert.ok(names.includes('hati.db') && names.includes('backups'), 'the data folder was read');
+      assert.equal(names.includes('hati-secret.key'), false, 'the key file sits beside the database and its backups');
+      assert.ok(fs.existsSync(path.join(h.dataDir + '-key', 'hati-secret.key')), 'it is in a folder of its own');
+      assert.match(h.log(), /HATI_SECRET_KEY is not set \(local mode\)/, 'and the server warns');
     } finally { await h.stop(); }
   });
 

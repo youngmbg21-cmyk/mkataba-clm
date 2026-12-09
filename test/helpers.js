@@ -437,6 +437,8 @@ async function startHati(env = {}) {
       await ai.stop();
       await new Promise(r => proc.on('exit', r));
       try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch (_) {}
+      /* a server started without HATI_SECRET_KEY keeps its key file in a folder of its own beside the data (S2) */
+      try { fs.rmSync(dataDir + '-key', { recursive: true, force: true }); } catch (_) {}
     },
   };
 }

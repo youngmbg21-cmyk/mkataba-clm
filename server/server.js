@@ -175,26 +175,57 @@ const SECRET_PREFIX = 'enc:v1:';
 const SECRET_FILE_MAGIC = Buffer.from('HSE1', 'latin1');
 const secretKeyFrom = raw => Buffer.from(crypto.hkdfSync('sha256', Buffer.from(String(raw), 'utf8'),
   Buffer.from('hati-secret-store', 'utf8'), Buffer.from('aes-256-gcm v1', 'utf8'), 32));
+const HTTPS_ON = () => process.env.HTTPS === 'true'
+  || process.env.TRUST_PROXY === 'true'
+  || /^[1-9]\d*$/.test(String(process.env.TRUST_PROXY || '').trim());
 const SECRET_KEYS = (() => {
   const stop = name => { console.error(`[secrets] ${name} must be at least ${SECRET_MIN_CHARS} characters long — HaTi will not seal its secrets with a weak key. Set a long random value (for example: openssl rand -hex 32).`); process.exit(1); };
   const env = String(process.env.HATI_SECRET_KEY || '').trim();
   const prev = String(process.env.HATI_SECRET_KEY_PREVIOUS || '').trim();
   if (env && env.length < SECRET_MIN_CHARS) stop('HATI_SECRET_KEY');
   if (prev && prev.length < SECRET_MIN_CHARS) stop('HATI_SECRET_KEY_PREVIOUS');
-  const file = process.env.HATI_SECRET_KEY_FILE || path.join(DATA_DIR, 'hati-secret.key');
-  const readFile = () => { try { return fs.readFileSync(file, 'utf8').trim(); } catch (_) { hatiQuiet('server:readFile', _); return ''; } };
-  let fileRaw = readFile();
+  /* S2 (secrets audit, 9 Dec 2026). LIVE, THE KEY COMES FROM THE HOST OR THE SERVER DOES NOT START: with
+     NODE_ENV=production or HTTPS on, a key file on the same disk as the database and its backups meant one copy of
+     that disk opened every sealed secret, so HATI_SECRET_KEY is required there (a key file made by an older HaTi is
+     still read to move what it sealed, never used alone). LOCAL, A KEY FILE IN A FOLDER OF ITS OWN: beside the data
+     folder, never inside it or the backups (<HATI_DATA>-key/hati-secret.key, or HATI_SECRET_KEY_FILE); a file an older
+     HaTi made inside the data folder is moved there on start, and the server warns. */
+  const live = process.env.NODE_ENV === 'production' || HTTPS_ON();
+  const legacy = path.join(DATA_DIR, 'hati-secret.key');
+  const file = process.env.HATI_SECRET_KEY_FILE || path.join(path.dirname(path.resolve(DATA_DIR)), path.basename(path.resolve(DATA_DIR)) + '-key', 'hati-secret.key');
+  const readAt = f => { try { return fs.readFileSync(f, 'utf8').trim(); } catch (_) { hatiQuiet('server:readFile', _); return ''; } };
+  const readFile = () => readAt(file);
+  if (live && !env) {
+    const old = [file, legacy].find(f => readAt(f));
+    console.error('[secrets] HaTi is running live (NODE_ENV=production or HTTPS is on) and HATI_SECRET_KEY is not set, so it stops here.'
+      + ' Set HATI_SECRET_KEY in the host\'s secret settings (on Render: Environment, a secret variable) to a long random value of at least '
+      + SECRET_MIN_CHARS + ' characters (for example: openssl rand -hex 32), keep a copy in your password manager, and start again.'
+      + (old ? ' This server has a key file at ' + old + ': put that file\'s contents into HATI_SECRET_KEY (or set a new value and leave the file in place for that one start, so everything is moved over), then delete the file.' : ''));
+    process.exit(1);
+  }
+  const inside = (f, dir) => { const r = path.relative(path.resolve(dir), path.resolve(f)); return !!r && !r.startsWith('..') && !path.isAbsolute(r); };
+  const backupDir = process.env.HATI_BACKUP_DIR || path.join(DATA_DIR, 'backups');
+  if (!env && path.resolve(file) !== path.resolve(legacy) && !readFile() && readAt(legacy)) {
+    try { fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 }); fs.copyFileSync(legacy, file, fs.constants.COPYFILE_EXCL); fs.chmodSync(file, 0o600);
+      if (readFile() === readAt(legacy)) { fs.rmSync(legacy); console.warn('[secrets] the key file was moved out of the data folder to ' + file + ' (a folder of its own, apart from the database and its backups).'); }
+    } catch (_) { hatiQuiet('server:load (key move)', _); console.warn('[secrets] the key file in the data folder could not be moved to ' + file + '; it is read where it is.'); }
+  }
+  const fromLegacy = !readFile() && readAt(legacy);
+  const fileAt = fromLegacy ? legacy : file;
+  let fileRaw = readAt(fileAt);
   if (!env && !fileRaw) {
+    try { fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 }); } catch (_) { hatiQuiet('server:load (key dir)', _); }
     try { fs.writeFileSync(file, crypto.randomBytes(32).toString('hex') + '\n', { mode: 0o600, flag: 'wx' }); } catch (_) { hatiQuiet('server:load (4)', _); /* made by a second start at the same moment: read below */ }
     fileRaw = readFile();
     if (!fileRaw) { console.error('[secrets] HATI_SECRET_KEY is not set and the key file ' + file + ' could not be made — HaTi will not keep secrets in plain text, so it stops here.'); process.exit(1); }
   }
-  if (fileRaw && fileRaw.length < SECRET_MIN_CHARS) stop('The key in ' + file);
-  if (fileRaw) { try { if (fs.statSync(file).mode & 0o077) fs.chmodSync(file, 0o600); } catch (_) { hatiQuiet('server:load (5)', _); /* a read-only mount: said below */ } }
-  if (!env) console.warn('[secrets] HATI_SECRET_KEY is not set: secrets and files are sealed with the key file ' + file
-    + ' (outside the database, readable by this server only). Move that key into the host\'s secret store as HATI_SECRET_KEY;'
-    + ' on the next start everything is moved over and the file may be deleted.');
-  else if (fileRaw) console.warn('[secrets] HATI_SECRET_KEY is set; the old key file ' + file + ' is read only to move what it sealed. Delete it once this start has finished.');
+  if (fileRaw && fileRaw.length < SECRET_MIN_CHARS) stop('The key in ' + fileAt);
+  if (fileRaw) { try { if (fs.statSync(fileAt).mode & 0o077) fs.chmodSync(fileAt, 0o600); } catch (_) { hatiQuiet('server:load (5)', _); /* a read-only mount: said below */ } }
+  if (!env) console.warn('[secrets] HATI_SECRET_KEY is not set (local mode): secrets and files are sealed with the key file ' + fileAt
+    + ' (outside the database, readable by this server only). Before going live, move that key into the host\'s secret store as HATI_SECRET_KEY;'
+    + ' on the next start everything is moved over and the file may be deleted.'
+    + ((inside(fileAt, DATA_DIR) || inside(fileAt, backupDir)) ? ' WARNING: that file is inside the data or backup folder, so a copy of that folder opens every sealed secret — keep it in a folder of its own.' : ''));
+  else if (fileRaw) console.warn('[secrets] HATI_SECRET_KEY is set; the old key file ' + fileAt + ' is read only to move what it sealed. Delete it once this start has finished.');
   const older = [prev, env ? fileRaw : ''].filter(Boolean).map(secretKeyFrom);
   return { current: secretKeyFrom(env || fileRaw), older, source: env ? 'env' : 'file' };
 })();
@@ -4888,9 +4919,7 @@ app.set('trust proxy', TRUST_HOPS);    // trusted-hop count, so req.ip cannot be
 // E8-T2: hand-rolled security headers (no new deps). Secure cookies + HSTS
 // only when told we're behind TLS (HTTPS=true or TRUST_PROXY set), so local
 // http development still works.
-const HTTPS_ON = () => process.env.HTTPS === 'true'
-  || process.env.TRUST_PROXY === 'true'
-  || /^[1-9]\d*$/.test(String(process.env.TRUST_PROXY || '').trim());
+/* HTTPS_ON is defined beside the master key (S2), which asks it before anything else starts */
 
 // E9-FIX4: force HTTPS when we know we're behind TLS. Honours x-forwarded-proto
 // (the app runs behind a proxy). No-op when HTTPS_ON() is false, so local http
