@@ -4581,7 +4581,9 @@ const BODY_SHAPES = {
   'POST /api/webhooks': { url: 'str', events: 'arr' },
   /* the stored job queue (Rules 14 and 15): Try again on a failed job takes nothing but the job named in the address */
   'POST /api/jobs/:id/retry': {},
-  'POST /api/outbox/:id/reveal': {},   // S1: an Admin's Show link — nothing is read from the body
+  'POST /api/outbox/:id/reveal': {},
+  'POST /api/webhooks/:id/confirm': {},
+  'POST /api/webhooks/:id/secret': {},   // S1: an Admin's Show link — nothing is read from the body
   'DELETE /api/webhooks/:id': {},
   'PUT /api/org/branding': { companyName: 'str', registrationNumber: 'str', address: 'str', designId: 'str', structureId: 'str', logoPosition: 'str',
     accentColor: 'str', accentSource: 'str', logoUrl: 'text', logoBlackUrl: 'text', defaultFooterText: 'str', streamLooks: 'obj', pageMarks: 'obj', palette: 'obj|arr' },
@@ -4621,7 +4623,7 @@ const BODY_SHAPES = {
   /* ---- Jambo ---- */
   'PUT /api/ai/allowance': { open: 'bool', budget: 'num|str', docs: 'num|str', close: 'bool', reset: 'bool' },
   'POST /api/ai/allowance/document': { count: 'num' },
-  'PUT /api/ai/config': { key: 'str', model: 'str', modelFast: 'str', modelDeep: 'str', clear: 'bool', rateLight: 'num|str', rateDeep: 'num|str', rateOcr: 'num|str',
+  'PUT /api/ai/config': { key: 'str', model: 'str', modelFast: 'str', modelDeep: 'str', clear: 'bool', confirmKey: 'bool', rateLight: 'num|str', rateDeep: 'num|str', rateOcr: 'num|str',
     dailyLimit: 'num|str', maxChars: 'num|str', docChars: 'num|str', maxContracts: 'num|str', dailySpendLimit: 'num|str', estimateConfirmAt: 'num|str',
     ocrMaxPages: 'num|str', thoroughExtract: 'bool', renewalPrep: 'bool', renewalPrepMax: 'num|str', navigate: 'bool', rates: 'obj', logDays: 'num|str' },
   'POST /api/ai/search': { question: 'str', candidates: 'arr' },
@@ -7377,7 +7379,7 @@ app.get('/api/bootstrap', auth, (req, res) => {
     rlUid: Number(getSetting('rlUid')) || 0,
     settings,
     count: db.prepare(`SELECT COUNT(*) n FROM contracts ${whereOf(f.sql)}`).get(...f.args).n,
-    aiConfigured: !!(getSetting('aiKey') || process.env.ANTHROPIC_API_KEY),
+    aiConfigured: !!(aiStoredKey() || process.env.ANTHROPIC_API_KEY),
     /* nothing leaves before Jambo has read it (owner, 2 Dec 2026): the browser asks the same before a door opens */
     readGate: READ_GATE_ON(),
     // M-6: reminder-sweep health, admins only — so "reminders stopped" is
@@ -11507,7 +11509,10 @@ app.put('/api/settings/templates', auth, templateManager, passwordCurrent, (req,
    to the browser). The graph endpoint proxies to Claude and returns which
    contracts to show and how to group them. No key → the client falls back
    to its built-in interpreter. */
-const aiKey = () => getSetting('aiKey') || process.env.ANTHROPIC_API_KEY || '';
+/* S8: a key saved by an admin who has since been removed or lost admin is PAUSED — kept, not used — until an admin
+   confirms or replaces it (srvSetByPause); the server's own key, if any, answers meanwhile */
+const aiStoredKey = () => (getSetting('aiKeyPaused') ? '' : getSetting('aiKey')) || '';
+const aiKey = () => aiStoredKey() || process.env.ANTHROPIC_API_KEY || '';
 /* The provider origin, so an air-gapped deployment can point at a proxy — and
    so the test suite can point at a local recorder and assert on the prompt HaTi
    actually assembled without ever calling (or paying) Anthropic. Defaults to
@@ -11844,7 +11849,9 @@ app.get('/api/ai/config', auth, (req, res) => {
   const k = aiKey();
   res.json({
     configured: !!k,
-    source: getSetting('aiKey') ? 'settings' : (process.env.ANTHROPIC_API_KEY ? 'env' : null),
+    source: aiStoredKey() ? 'settings' : (process.env.ANTHROPIC_API_KEY ? 'env' : null),
+    /* S8: a saved key paused because the admin who saved it left — said to admins only, with who and why */
+    paused: req.user.role === 'admin' && getSetting('aiKey') ? setByPausedOf(getSetting('aiKeyPaused')) : null,
     /* WHETHER THE SERVER'S OWN ENVIRONMENT HOLDS A KEY, as a boolean and never
        the key (owner-reported 21 Sep 2026). `source` above already says so
        whenever nothing is stored in settings; what it cannot say is that a
@@ -11989,12 +11996,19 @@ app.put('/api/ai/config', auth, admin, (req, res) => {
   const { key, model, modelFast, modelDeep, clear,
     rateLight, rateDeep, rateOcr, dailyLimit, maxChars, docChars, maxContracts,
     dailySpendLimit, estimateConfirmAt, ocrMaxPages, thoroughExtract, renewalPrep, renewalPrepMax, navigate, rates, logDays } = req.body || {};
-  if (clear) { setSetting('aiKey', ''); return res.json({ ok: true, configured: !!process.env.ANTHROPIC_API_KEY }); }
+  if (clear) { setSetting('aiKey', ''); setSetting('aiKeyBy', null); setSetting('aiKeyPaused', null); return res.json({ ok: true, configured: !!process.env.ANTHROPIC_API_KEY }); }
+  /* S8: CONFIRM the paused key — it answers again, with the confirming admin as its setter */
+  if ((req.body || {}).confirmKey === true) {
+    if (!getSetting('aiKey') || !getSetting('aiKeyPaused')) return res.status(409).json({ error: 'There is no paused Jambo key to confirm.' });
+    setSetting('aiKeyPaused', null); setSetting('aiKeyBy', { id: String(req.user.id), at: now() });
+    acctRecord(req.user, req.user, 'setconfirmed', 'the Jambo key a former admin saved');
+    return res.json({ ok: true, configured: true });
+  }
   /* A key is one word starting "sk-ant-" (27 Sep 2026): a browser-filled
      login password must never be stored as the Copilot key. */
   if (typeof key === 'string' && key.trim() && !/^sk-ant-\S{4,}$/.test(key.trim()))
     return res.status(400).json({ error: 'That does not look like a Jambo key. A key starts with “sk-ant-”.' });
-  if (typeof key === 'string' && key.trim()) setSetting('aiKey', key.trim());
+  if (typeof key === 'string' && key.trim()) { setSetting('aiKey', key.trim()); setSetting('aiKeyBy', { id: String(req.user.id), at: now() }); setSetting('aiKeyPaused', null); }
   // Validate every supplied model string before storing; a blank clears that
   // override, a malformed value is rejected with a clear message.
   const bad = [];
@@ -16753,8 +16767,38 @@ async function webhookDeliver(job) {
 /* Fire-and-forget by design: a customer's dead endpoint must never slow, fail
    or roll back the act that triggered it. */
 const webhookQueue = (kind, factsFn) => { Promise.resolve().then(() => webhookFire(kind, factsFn)).catch(() => {}); };
+/* ---- WHAT A FORMER ADMIN SET IS PAUSED, THEN CONFIRMED OR REPLACED (S8, secrets audit, 9 Dec 2026; the owner: "When an
+   admin is removed or downgraded, pause the webhooks and AI key they set") ----
+   Who set each is kept by ACCOUNT, never by name: webhooks.created_by_id, the AI key's setting aiKeyBy. When that
+   person is removed (srvMemberRemove: Remove and Erase alike) or stops being an admin (PATCH /api/users/:id), every
+   live webhook they set is switched off with the reason (paused_why) and the AI key they saved is paused (aiKeyPaused:
+   stored, not used — Jambo falls back to the server's own key, if any). One history line says so. The admins then see
+   each on Settings, "set by a former admin", and CONFIRM it (it takes the confirming admin as its setter) or REPLACE it
+   (a webhook's signing secret in place, POST /api/webhooks/:id/secret; a new AI key). A webhook made before this kept
+   only a name: it is matched to an account on start when exactly one account carries that name. */
+addColumnIfMissing('webhooks', 'created_by_id', 'TEXT');
+addColumnIfMissing('webhooks', 'paused_why', 'TEXT');
+try {
+  for (const w of db.prepare("SELECT id, created_by FROM webhooks WHERE created_by_id IS NULL AND COALESCE(created_by,'') <> ''").all()) {
+    const us = db.prepare('SELECT id FROM users WHERE name=?').all(String(w.created_by));
+    if (us.length === 1) db.prepare('UPDATE webhooks SET created_by_id=? WHERE id=?').run(String(us[0].id), w.id);
+  }
+} catch (e) { srvFailLog('matching webhooks to who made them', e); }
+const setByPausedOf = raw => { if (!raw) return null; let p = raw; if (typeof raw === 'string') { try { p = JSON.parse(raw); } catch (_) { hatiQuiet('server:setByPausedOf', _); return null; } }
+  return p && typeof p === 'object' ? { name: String(p.name || ''), why: p.why === 'downgraded' ? 'downgraded' : 'removed', at: String(p.at || '') } : null; };
+function srvSetByPause(target, why, by) {
+  if (!target || !target.id) return { hooks: 0, aiKey: false };
+  const note = JSON.stringify({ id: String(target.id), name: String(target.name || target.email || ''), why, at: now() });
+  const hooks = db.prepare('UPDATE webhooks SET active=0, paused_why=? WHERE created_by_id=? AND active=1').run(note, String(target.id)).changes;
+  const kb = getSetting('aiKeyBy');
+  const aiKey = !!(kb && String(kb.id || '') === String(target.id) && getSetting('aiKey') && !getSetting('aiKeyPaused'));
+  if (aiKey) setSetting('aiKeyPaused', JSON.parse(note));
+  if (hooks || aiKey) acctRecord(by, target, 'setpaused', [hooks ? `${hooks} webhook${hooks === 1 ? '' : 's'}` : '', aiKey ? 'the Jambo key' : ''].filter(Boolean).join(' and ')
+    + ` paused: ${why === 'downgraded' ? 'no longer an admin' : 'removed'}`);
+  return { hooks, aiKey };
+}
 const webhookPublic = r => ({ id: r.id, url: r.url, events: (() => { try { return JSON.parse(r.events || '[]'); } catch (_) { hatiQuiet('server:webhookPublic', _); return []; } })(),
-  active: !!r.active, createdAt: r.created_at, createdBy: r.created_by || '',
+  active: !!r.active, createdAt: r.created_at, createdBy: r.created_by || '', paused: setByPausedOf(r.paused_why),
   lastAt: r.last_at || null, lastOk: r.last_ok == null ? null : !!r.last_ok, lastStatus: r.last_status || '', fails: r.fails || 0 });
 app.get('/api/webhooks', auth, admin, (req, res) => {
   res.json({ webhooks: db.prepare('SELECT * FROM webhooks ORDER BY created_at DESC').all().map(webhookPublic),
@@ -16772,10 +16816,31 @@ app.post('/api/webhooks', auth, admin, rlHookAdd, (req, res) => {
   const events = Array.isArray(b.events) ? b.events.filter(e => WEBHOOK_EVENTS.includes(e)) : [];
   if (!events.length) return res.status(400).json({ error: 'Name at least one event to send' });
   const id = 'wh_' + rid(6), secret = rid(24);
-  db.prepare('INSERT INTO webhooks (id,url,secret,events,active,created_by,created_at) VALUES (?,?,?,?,1,?,?)')
-    .run(id, String(b.url), secretSeal(secret, WEBHOOK_SECRET_CTX(id)), JSON.stringify(events), req.user.name || '', now());
+  db.prepare('INSERT INTO webhooks (id,url,secret,events,active,created_by,created_by_id,created_at) VALUES (?,?,?,?,1,?,?,?)')
+    .run(id, String(b.url), secretSeal(secret, WEBHOOK_SECRET_CTX(id)), JSON.stringify(events), req.user.name || '', String(req.user.id), now());
   // the secret is shown ONCE, here, and never returned by any other route
   res.json({ ok: true, secret, webhook: webhookPublic(db.prepare('SELECT * FROM webhooks WHERE id=?').get(id)) });
+});
+/* S8: CONFIRM — the webhook a former admin set goes live again, with the confirming admin as its setter */
+app.post('/api/webhooks/:id/confirm', auth, admin, (req, res) => {
+  const r = db.prepare('SELECT * FROM webhooks WHERE id=?').get(req.params.id);
+  if (!r) return res.status(404).json({ error: 'Not found' });
+  if (!r.paused_why) return res.status(409).json({ error: 'That webhook is not waiting to be confirmed.' });
+  db.prepare('UPDATE webhooks SET active=1, fails=0, paused_why=NULL, created_by=?, created_by_id=? WHERE id=?').run(req.user.name || '', String(req.user.id), r.id);
+  acctRecord(req.user, req.user, 'setconfirmed', 'a webhook a former admin set, to ' + (() => { try { return new URL(r.url).host; } catch (_) { hatiQuiet('server:webhookConfirm', _); return 'an address'; } })());
+  res.json({ ok: true, webhook: webhookPublic(db.prepare('SELECT * FROM webhooks WHERE id=?').get(r.id)) });
+});
+/* S8: REPLACE THE SIGNING SECRET IN PLACE — same address, same events, a new secret shown once; the old one stops
+   signing at once. A paused webhook is taken over by the admin who replaces it. */
+app.post('/api/webhooks/:id/secret', auth, admin, (req, res) => {
+  const r = db.prepare('SELECT * FROM webhooks WHERE id=?').get(req.params.id);
+  if (!r) return res.status(404).json({ error: 'Not found' });
+  const secret = rid(24);
+  db.prepare('UPDATE webhooks SET secret=?, created_by=?, created_by_id=?, paused_why=NULL, active=CASE WHEN paused_why IS NOT NULL THEN 1 ELSE active END, fails=CASE WHEN paused_why IS NOT NULL THEN 0 ELSE fails END WHERE id=?')
+    .run(secretSeal(secret, WEBHOOK_SECRET_CTX(r.id)), req.user.name || '', String(req.user.id), r.id);
+  acctRecord(req.user, req.user, 'hooksecret', 'to ' + (() => { try { return new URL(r.url).host; } catch (_) { hatiQuiet('server:webhookSecret', _); return 'an address'; } })());
+  // the new secret is shown ONCE, here, as when the webhook was made
+  res.json({ ok: true, secret, webhook: webhookPublic(db.prepare('SELECT * FROM webhooks WHERE id=?').get(r.id)) });
 });
 app.delete('/api/webhooks/:id', auth, admin, (req, res) => {
   const r = db.prepare('SELECT id FROM webhooks WHERE id=?').get(req.params.id);
@@ -22136,6 +22201,10 @@ ACCT_KINDS.invite = 'Invitation sent again';
 ACCT_KINDS.grants = 'Grants changed';
 ACCT_KINDS.streams = 'Streams changed';
 ACCT_KINDS.twostep = 'Two-step sign-in cleared';
+/* S8 (secrets audit, 9 Dec 2026): what a former admin set, paused and then confirmed; a webhook's secret replaced */
+ACCT_KINDS.setpaused = 'Paused what a former admin set';
+ACCT_KINDS.setconfirmed = 'Confirmed what a former admin set';
+ACCT_KINDS.hooksecret = 'Webhook signing secret replaced';
 const acLast = () => { const r = db.prepare(`SELECT at, by_name FROM account_acts WHERE kind='accesscheck' ORDER BY id DESC LIMIT 1`).get();
   return r ? { at: r.at, by: String(r.by_name || '') } : null; };
 app.get('/api/access-check', auth, admin, (req, res) => { res.json({ last: acLast() }); });
@@ -26184,6 +26253,7 @@ app.patch('/api/users/:id', auth, (req, res) => {
     if (hasRole && b.role !== target.role) {
       db.prepare('UPDATE users SET role=?, role_by=? WHERE id=?').run(b.role, String(req.user.name || req.user.email || ''), req.params.id);
       acctRecord(req.user, target, 'role', `${srvRolePlain(target.role)} to ${srvRolePlain(b.role)}`);
+      if (target.role === 'admin' && b.role !== 'admin') srvSetByPause(target, 'downgraded', req.user);   // S8
     }
     if (hasRole && b.role === 'viewer' && target.role !== 'viewer') handedOn = srvViewerHandOn(target, req.user);
     if (hasClear2) db.prepare('UPDATE users SET totp_secret=NULL, totp_pending=NULL, totp_recovery=NULL WHERE id=?').run(req.params.id);
@@ -26353,6 +26423,7 @@ app.delete('/api/users/:id', auth, admin, (req, res) => {
    held handed on (srvViewerHandOn), the row, their sessions and reset links gone. Called inside the caller's txn. */
 function srvMemberRemove(target, by) {
   const handedOn = srvViewerHandOn(target, by, { removed: true });
+  srvSetByPause(target, 'removed', by);   // S8: what they set is paused until an admin confirms or replaces it
   db.prepare('DELETE FROM users WHERE id=?').run(String(target.id));
   db.prepare('DELETE FROM sessions WHERE user_id=?').run(String(target.id));
   srvRetireResetLinks(target.id);

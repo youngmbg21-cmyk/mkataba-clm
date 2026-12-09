@@ -558,3 +558,123 @@ describe('S2 — the master key', () => {
     } finally { rm(dir); }
   });
 });
+
+/* ---------- S8: what a removed or downgraded admin set is paused; an admin confirms or replaces it ---------- */
+describe('S8 — webhooks and the Jambo key set by a former admin', () => {
+  let h, W, gone;
+  const AIK = 'sk-ant-S8-' + crypto.randomBytes(12).toString('hex');
+  before(async () => { h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] }); });
+  after(() => h && h.stop());
+  const member = async (name, email, role) => {
+    const made = await W.admin.json('/api/users', { method: 'POST', body: { name, email, role, password: 'temporary-pass-1' } });
+    const c = h.client(email);
+    await c.json('/api/login', { method: 'POST', body: { email, password: 'temporary-pass-1' } });
+    await c.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'their-own-pass-9' } });
+    return { c, id: made.user.id };
+  };
+  const hookOf = async id => ((await W.admin.json('/api/webhooks')).webhooks || []).find(w => w.id === id);
+  const trail = () => withDb(h.dataDir, d => d.prepare("SELECT kind, by_name, user_name, detail FROM account_acts WHERE kind IN ('setpaused','setconfirmed','hooksecret') ORDER BY id").all());
+
+  test('removed: the webhooks and key they set are paused, said once in the history; another admin\'s webhook is untouched; Jambo falls back to the server\'s key', async () => {
+    const a2 = await member('Removed Admin', 'removed-admin@example.co.ke', 'admin');
+    await a2.c.json('/api/ai/config', { method: 'PUT', body: { key: AIK } });
+    const theirs = (await a2.c.json('/api/webhooks', { method: 'POST', body: { url: 'https://192.0.2.1/s8-a', events: ['intake.requested'] } })).webhook;
+    const ours = (await W.admin.json('/api/webhooks', { method: 'POST', body: { url: 'https://192.0.2.1/s8-b', events: ['intake.requested'] } })).webhook;
+    assert.equal((await W.admin.json('/api/ai/config')).source, 'settings');
+    gone = a2.c;
+    assert.equal((await W.admin.raw('/api/users/' + a2.id, { method: 'DELETE', body: {} })).status, 200);
+    const t = await hookOf(theirs.id), o = await hookOf(ours.id);
+    assert.equal(t.active, false); assert.deepEqual({ name: t.paused.name, why: t.paused.why }, { name: 'Removed Admin', why: 'removed' });
+    assert.equal(o.active, true); assert.equal(o.paused, null, 'another admin\'s webhook is not touched');
+    const cfg = await W.admin.json('/api/ai/config');
+    assert.equal(cfg.source, 'env', 'the paused key is not used; the server\'s own key answers');
+    assert.equal(cfg.paused.why, 'removed');
+    const lines = trail().filter(l => l.kind === 'setpaused');
+    assert.equal(lines.length, 1); assert.match(lines[0].detail, /1 webhook and the Jambo key paused: removed/);
+  });
+
+  test('a paused webhook sends nothing: an event fired while it waits is not delivered to it', async () => {
+    const all = (await W.admin.json('/api/webhooks')).webhooks || [];
+    const paused = all.find(w => w.paused), live = all.find(w => w.active);
+    const count = id => withDb(h.dataDir, d => d.prepare("SELECT COUNT(*) n FROM jobs WHERE lane=?").get('webhook:' + id).n);
+    const before = { paused: count(paused.id), live: count(live.id) };
+    await W.restricted.json('/api/intake', { method: 'POST', body: { title: 'S8 event', need: 'fires intake.requested', folder: H.FOLDER_A } });
+    assert.ok(await until(() => count(live.id) > before.live), 'the live webhook got the event (so the check below looked at a real event)');
+    assert.equal(count(paused.id), before.paused, 'no delivery was queued for the paused webhook');
+  });
+
+  test('WHO MUST NOT: signed out, a Viewer, an Editor and the removed admin\'s old session cannot confirm, replace or read either; the paused key is never sent to anyone', async () => {
+    const paused = ((await W.admin.json('/api/webhooks')).webhooks || []).find(w => w.paused);
+    const viewer = await member('Vera Viewer', 'vera-s8@example.co.ke', 'viewer');
+    const callers = { 'signed out': h.client('s8-anon'), Viewer: viewer.c, Editor: W.unrestricted, 'the removed admin\'s old session': gone };
+    for (const [who, c] of Object.entries(callers)) {
+      for (const [m, u, b] of [['POST', '/api/webhooks/' + paused.id + '/confirm', {}], ['POST', '/api/webhooks/' + paused.id + '/secret', {}], ['GET', '/api/webhooks', null], ['PUT', '/api/ai/config', { confirmKey: true }]]) {
+        const r = await c.raw(u, { method: m, ...(b ? { body: b } : {}) });
+        assert.ok(r.status === 401 || r.status === 403, who + ' ' + m + ' ' + u.replace(/wh_\w+/, ':id') + ' answered ' + r.status);
+      }
+      if (who === 'Viewer' || who === 'Editor') { const cfg = await c.json('/api/ai/config'); assert.equal(cfg.paused, null, who + ' is told about the paused key'); }
+    }
+    assert.equal(holds(Buffer.from(JSON.stringify(await W.admin.json('/api/ai/config'))), AIK), false, 'the key is never in an answer');
+  });
+
+  test('confirm: an admin confirms the webhook and the key; each goes live with that admin as its setter, and is written in the history', async () => {
+    const paused = ((await W.admin.json('/api/webhooks')).webhooks || []).find(w => w.paused);
+    const r = await W.admin.json('/api/webhooks/' + paused.id + '/confirm', { method: 'POST', body: {} });
+    assert.equal(r.webhook.active, true); assert.equal(r.webhook.paused, null);
+    assert.equal((await W.admin.raw('/api/webhooks/' + paused.id + '/confirm', { method: 'POST', body: {} })).status, 409, 'confirming twice is refused');
+    assert.equal((await W.admin.json('/api/ai/config', { method: 'PUT', body: { confirmKey: true } })).ok, true);
+    const cfg = await W.admin.json('/api/ai/config');
+    assert.equal(cfg.source, 'settings'); assert.equal(cfg.paused, null);
+    assert.equal(withDb(h.dataDir, d => d.prepare('SELECT created_by_id FROM webhooks WHERE id=?').get(paused.id).created_by_id),
+      withDb(h.dataDir, d => d.prepare("SELECT id FROM users WHERE email='admin@example.co.ke'").get().id), 'the confirming admin is now its setter');
+    assert.equal(trail().filter(l => l.kind === 'setconfirmed').length, 2);
+  });
+
+  test('downgraded: an admin made an Editor has what they set paused too; replacing the webhook\'s secret in place takes it over, and the old secret stops signing', async () => {
+    const a3 = await member('Down Graded', 'down-graded@example.co.ke', 'admin');
+    const hook = (await a3.c.json('/api/webhooks', { method: 'POST', body: { url: 'https://192.0.2.1/s8-c', events: ['intake.requested'] } }));
+    await a3.c.json('/api/ai/config', { method: 'PUT', body: { key: AIK } });
+    assert.equal((await W.admin.raw('/api/users/' + a3.id, { method: 'PATCH', body: { role: 'legal' } })).status, 200);
+    let w = await hookOf(hook.webhook.id);
+    assert.equal(w.active, false); assert.equal(w.paused.why, 'downgraded');
+    assert.equal((await W.admin.json('/api/ai/config')).paused.why, 'downgraded');
+    const oldSealed = withDb(h.dataDir, d => d.prepare('SELECT secret FROM webhooks WHERE id=?').get(hook.webhook.id).secret);
+    const rep = await W.admin.json('/api/webhooks/' + hook.webhook.id + '/secret', { method: 'POST', body: {} });
+    assert.ok(rep.secret && rep.secret !== hook.secret, 'a new secret, shown once');
+    assert.equal(rep.webhook.active, true); assert.equal(rep.webhook.url, 'https://192.0.2.1/s8-c'); assert.deepEqual(rep.webhook.events, ['intake.requested']);
+    const nowSealed = withDb(h.dataDir, d => d.prepare('SELECT secret FROM webhooks WHERE id=?').get(hook.webhook.id).secret);
+    assert.notEqual(nowSealed, oldSealed);
+    assert.equal(holds(rawDb(h.dataDir), rep.secret), false, 'the new secret is sealed, not in plain');
+    assert.equal(holds(Buffer.from(JSON.stringify(await W.admin.json('/api/webhooks'))), rep.secret), false, 'and never read back');
+    /* a live webhook's secret can be replaced in place too */
+    const again = await W.admin.json('/api/webhooks/' + hook.webhook.id + '/secret', { method: 'POST', body: {} });
+    assert.notEqual(again.secret, rep.secret);
+    /* replace the key: a new key from an admin clears the pause */
+    await W.admin.json('/api/ai/config', { method: 'PUT', body: { key: 'sk-ant-S8-new-' + crypto.randomBytes(8).toString('hex') } });
+    const cfg = await W.admin.json('/api/ai/config');
+    assert.equal(cfg.paused, null); assert.equal(cfg.source, 'settings');
+    assert.ok(trail().some(l => l.kind === 'hooksecret'));
+    /* the downgraded person, now an Editor, cannot undo it */
+    assert.equal((await a3.c.raw('/api/webhooks/' + hook.webhook.id + '/confirm', { method: 'POST', body: {} })).status, 403);
+  });
+
+  test('a webhook from before kept only a name: it is matched to that account on start, so removing that admin pauses it', async () => {
+    const a4 = await member('Old Hook Maker', 'old-hook@example.co.ke', 'admin');
+    const hook = (await a4.c.json('/api/webhooks', { method: 'POST', body: { url: 'https://192.0.2.1/s8-d', events: ['intake.requested'] } })).webhook;
+    /* as an older HaTi left it: the name only */
+    withDb(h.dataDir, d => d.prepare('UPDATE webhooks SET created_by_id=NULL WHERE id=?').run(hook.id));
+    const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+    assert.match(src, /SELECT id, created_by FROM webhooks WHERE created_by_id IS NULL/, 'the start-up match is there');
+    /* the match runs on start: restart on the same data */
+    h.proc.kill('SIGKILL'); await new Promise(r => h.proc.on('exit', r)); await h.ai.stop();
+    const h2 = await H.startHati({ HATI_DATA: h.dataDir });
+    try {
+      const adm = h2.client('admin2'); await adm.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } });
+      assert.equal(withDb(h.dataDir, d => d.prepare('SELECT created_by_id FROM webhooks WHERE id=?').get(hook.id).created_by_id), a4.id);
+      assert.equal((await adm.raw('/api/users/' + a4.id, { method: 'DELETE', body: {} })).status, 200);
+      const w = ((await adm.json('/api/webhooks')).webhooks || []).find(x => x.id === hook.id);
+      assert.equal(w.active, false); assert.equal(w.paused.name, 'Old Hook Maker');
+    } finally { h2.proc.kill('SIGKILL'); await new Promise(r => h2.proc.on('exit', r)); await h2.ai.stop(); }
+    h = { stop: async () => { for (const x of [h2.dataDir, h2.dataDir + '-key']) { try { fs.rmSync(x, { recursive: true, force: true }); } catch (_) {} } } };
+  });
+});

@@ -296,7 +296,9 @@ describe('E11 secrets audit — sessions end when they should', () => {
     } finally { await h2.stop(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
   });
 
-  test('OWNER RULING: a webhook and the AI key an admin set keep working after that admin is removed (they belong to the company, not the person)', async () => {
+  /* REPLACED BY THE OWNER'S RULING OF 9 Dec 2026 (S8: "When an admin is removed or downgraded, pause the webhooks and AI key
+     they set"). It pinned the old reading — "they keep working after that admin is removed". */
+  test('OWNER RULING (S8, 9 Dec 2026; was: they keep working): a webhook and the AI key an admin set are PAUSED when that admin is removed, until another admin confirms or replaces them', async () => {
     const a2 = await addMember(h, W.admin, { name: 'Leaving Admin', email: 'leaving@example.co.ke', role: 'admin' });
     await a2.client.json('/api/ai/config', { method: 'PUT', body: { key: AI_KEY } });
     const hook = await a2.client.json('/api/webhooks', { method: 'POST', body: { url: 'https://192.0.2.1/leaver-hook', events: ['intake.requested'] } });
@@ -304,8 +306,10 @@ describe('E11 secrets audit — sessions end when they should', () => {
     assert.ok(r.status < 300, 'removed (' + r.status + ')');
     const list = await W.admin.json('/api/webhooks');
     const still = (list.webhooks || list.items || list).find(w => w.id === hook.webhook.id);
-    assert.ok(still && still.active !== false, 'the leaver\'s webhook is still on (its secret still signs) — if this changes, the owner ruled');
-    assert.equal((await W.admin.json('/api/ai/config')).source, 'settings', 'the key the leaver typed is still the one in use');
+    assert.ok(still && still.active === false && still.paused && still.paused.why === 'removed', 'the leaver\'s webhook is paused, and says why');
+    const cfg = await W.admin.json('/api/ai/config');
+    assert.notEqual(cfg.source, 'settings', 'the key the leaver typed is no longer the one in use');
+    assert.ok(cfg.paused && cfg.paused.name === 'Leaving Admin', 'the admins are told whose key waits');
   });
 });
 
