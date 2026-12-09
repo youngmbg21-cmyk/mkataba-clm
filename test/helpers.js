@@ -213,7 +213,7 @@ function startMailStub({ mode = 'ok', status = 422, message = 'The from address 
       if (state.mode === 'hang') return;   /* the provider takes the call and never answers (Rule 16) */
       sent.push({ url: req.url, to: (body.to || [])[0] || null, from: body.from || null,
         subject: body.subject || '', text: body.text || '',
-        attachments: body.attachments || [], body });
+        attachments: body.attachments || [], body, headers: req.headers });
       if (state.mode === 'refuse') {
         res.writeHead(state.status, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({ name: 'validation_error', message: state.message,

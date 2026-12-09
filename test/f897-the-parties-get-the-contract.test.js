@@ -31,14 +31,14 @@ const { loadViews, STUB_TEMPLATES, STUB_FOLDERS } = require('./dom');
 /* ---------- a Resend stand-in that records every payload ---------- */
 function startResendStub() {
   const mails = [];
-  let failNext = 0;
+  let failNext = 0, failStatus = 500;
   const server = http.createServer((req, res) => {
     let raw = '';
     req.on('data', d => { raw += d; });
     req.on('end', () => {
       let body = {}; try { body = JSON.parse(raw); } catch (_) {}
       mails.push(body);
-      if (failNext > 0) { failNext--; res.writeHead(500, { 'Content-Type': 'application/json' });
+      if (failNext > 0) { failNext--; res.writeHead(failStatus, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({ message: 'stubbed provider refusal' })); }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ id: 'em_stub' }));
@@ -47,7 +47,7 @@ function startResendStub() {
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({
     base: 'http://127.0.0.1:' + server.address().port,
     mails,
-    failNextRequests(n) { failNext = n; },
+    failNextRequests(n, status = 500) { failNext = n; failStatus = status; },
     reset() { mails.length = 0; failNext = 0; },
     stop() { return new Promise(r => server.close(r)); },
   })));
@@ -178,7 +178,8 @@ describe('the fully-executed email carries the contract itself', () => {
 
   test('a provider refusal reads as FAILED with the reason, not as "sent"', async () => {
     resend.reset();
-    resend.failNextRequests(2);
+    /* RE-POINTED (W7, 9 Dec 2026): a 500 is now a passing failure HaTi keeps and tries again; a REFUSAL is a 4xx */
+    resend.failNextRequests(2, 422);
     const r = await distribute('MK-X1');
     assert.ok(r.recipients.every(x => x.status === 'failed'), 'both refusals are called failures');
     assert.match(r.recipients[0].detail || '', /refused|rejected|Resend/i, 'and the reason travels to the panel');
@@ -412,7 +413,7 @@ describe('a signing share addressed to a route signer is auto-bound to their row
         { id: 'S0', order: 2, party: 'internal', name: 'Amina Otieno', email: 'admin@example.co.ke', signed: false }] };
     await W.admin.json('/api/contracts/MK-R8', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
     resend.reset();
-    resend.failNextRequests(1);
+    resend.failNextRequests(1, 422);   // RE-POINTED (W7): a refusal is a 4xx; a 500 is kept and tried again
     const r = await share('MK-R8', 'erik@n.se');
     assert.equal(r.emailSent, false, 'the provider refused it and the response says so');
     let mine = (await W.admin.json('/api/contracts/MK-R8/shares')).shares.find(s => s.signerId === 'S1');

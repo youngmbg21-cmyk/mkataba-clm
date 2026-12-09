@@ -33,7 +33,7 @@ after(async () => { if (h) await h.stop(); });
    service (Authentication-Results dmarc=pass); the members these tests send as are listed, and each email carries its
    own Message-ID, as a real one does (W1: an email with none is now known by its contents, filed once) */
 const TRUSTED = ['novalues@example.co.ke', 'restricted@example.co.ke', 'everything@example.co.ke'];
-const mailroom = async (body) => W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, ...body, plainKey: true, verifiedSenders: TRUSTED } } });
+const mailroom = async (body) => W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, ...body, plainKey: true, verifiedSenders: TRUSTED, authServId: 'mx.example' } } });
 let seq = 0;
 const arrive = async from => {
   const dom = (String(from).match(/@([^>\s]+)/) || [])[1] || '';

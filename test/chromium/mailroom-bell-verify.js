@@ -37,7 +37,7 @@ const KEY = 'k'.repeat(32);
   const h = await startHati();
   const W = await seedWorkspace(h, { approvalRules: [] });
   /* W2 (9 Dec 2026): the sender is theirs only when VERIFIED — listed as trusted, and passed by the email service */
-  await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, plainKey: true, verifiedSenders: ['everything@example.co.ke'] } } });
+  await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, plainKey: true, verifiedSenders: ['everything@example.co.ke'], authServId: 'mx.example' } } });
   const sent = await h.client('mail').raw('/api/mailroom', { method: 'POST', headers: { 'x-hati-mailroom-key': KEY },
     body: { from: 'Unrestricted Legal <everything@example.co.ke>', subject: 'Supply agreement from Kabras',
       headers: [{ name: 'Authentication-Results', value: 'mx.example; spf=pass; dkim=pass; dmarc=pass header.from=example.co.ke' }],
