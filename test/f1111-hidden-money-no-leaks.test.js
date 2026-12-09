@@ -34,9 +34,9 @@ test('f1111 (2) typing a contract\'s amount finds nothing for them; an admin sti
   const ids = j => (j.hits || []).map(x => x.id || x.contractId);
   assert.ok(ids(await W.admin.json('/api/search?q=85000000')).includes('MK-B1'), 'an admin finds a contract by its amount');
   assert.ok(!ids(await W.novalues.json('/api/search?q=85000000')).includes('MK-B1'), 'search confirmed the hidden figure');
-  assert.ok(ids(await W.novalues.json('/api/search?q=Naivas')).includes('MK-B1'), 'their search by name still works');
+  assert.ok(ids(await W.novalues.json('/api/search?q=Navira')).includes('MK-B1'), 'their search by name still works');
 
   assert.ok(ids(await W.admin.json('/api/hati-search?q=85000000')).includes('MK-B1'), 'an admin finds it in the one search');
   assert.ok(!ids(await W.novalues.json('/api/hati-search?q=85000000')).includes('MK-B1'), 'the one search confirmed the hidden figure');
-  assert.ok(ids(await W.novalues.json('/api/hati-search?q=Naivas')).includes('MK-B1'), 'the one search by name still works');
+  assert.ok(ids(await W.novalues.json('/api/hati-search?q=Navira')).includes('MK-B1'), 'the one search by name still works');
 });

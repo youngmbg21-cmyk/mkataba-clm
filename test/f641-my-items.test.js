@@ -94,14 +94,14 @@ describe('f641 (5) Copilot\'s plan is checked, block by block', () => {
   test('a day and time the person named is kept as asked — outside hours or on a weekend — but never double-booked', () => {
     const o = { from: '2026-10-19', to: '2026-10-25', hs: 8, he: 17, events: [{ date: '2026-10-20', start: '13:00', end: '14:30', title: 'Board pack' }, { date: '2026-10-23', start: '', end: '', title: 'Travel' }] };
     const out = ctx.check([
-      { date: '2026-10-21', start: '07:00', end: '08:00', title: 'Early call with Naivas', asked: true },
+      { date: '2026-10-21', start: '07:00', end: '08:00', title: 'Early call with Navira', asked: true },
       { date: '2026-10-24', start: '10:00', end: '11:00', title: 'Saturday review', asked: true },
       { date: '2026-10-20', start: '14:00', end: '15:00', title: 'Over the board pack', asked: true },
       { date: '2026-10-23', start: '10:00', end: '11:00', title: 'On the travel day', asked: true },
       { date: '2026-10-30', start: '10:00', end: '11:00', title: 'Past the window', asked: true },
       { date: '2026-10-22', start: '18:00', end: '19:00', title: 'Late, not asked' },
     ], o);
-    assert.equal(out.blocks.map(b => b.title + (b.asked ? ' (asked)' : '')).join(' | '), 'Early call with Naivas (asked) | Saturday review (asked)');
+    assert.equal(out.blocks.map(b => b.title + (b.asked ? ' (asked)' : '')).join(' | '), 'Early call with Navira (asked) | Saturday review (asked)');
     assert.deepEqual(plain(out.left.map(l => l.why)), ['clash', 'busy', 'window', 'hours']);
     assert.equal(out.blocks[0].asked, true);
     assert.ok(!('asked' in ctx.check([{ date: '2026-10-19', start: '10:00', end: '11:00', title: 'Plain' }], o).blocks[0]), 'only a named time carries asked');

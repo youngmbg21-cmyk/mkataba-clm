@@ -219,13 +219,13 @@ describe('f739 (4) the suggestion read off the parties clause', () => {
     assert.equal(sb.cuAddrAfterName(' Limited, having its registered office at Mombasa Road, Nairobi 00100; hereinafter'), 'Mombasa Road, Nairobi 00100');
   });
   test('the party\'s own address row first, then the wording; nothing invented where neither says', () => {
-    const { sb: s2 } = stage({ contracts: [C('MK-1', 'Supply', 'Kabras Sugar Ltd', 'proc', 1, 'Signed', { text: 'This agreement is made between Highland Ltd of P.O. Box 1, Nairobi and Kabras Sugar Ltd of P.O. Box 30, Kisumu, Kenya (the "Supplier").' })] });
-    const w = s2.partyCitySuggest('kabras sugar ltd');
+    const { sb: s2 } = stage({ contracts: [C('MK-1', 'Supply', 'Kalimo Sugar Ltd', 'proc', 1, 'Signed', { text: 'This agreement is made between Highland Ltd of P.O. Box 1, Nairobi and Kalimo Sugar Ltd of P.O. Box 30, Kisumu, Kenya (the "Supplier").' })] });
+    const w = s2.partyCitySuggest('kalimo sugar ltd');
     assert.equal(w.city, 'Kisumu'); assert.equal(w.ref, 'MK-1'); assert.match(w.addr, /P\.O\. Box 30, Kisumu, Kenya/);
-    const { sb: s3 } = stage({ contracts: [C('MK-2', 'Supply', 'Kabras Sugar Ltd', 'proc', 1, 'Signed', { parties: [{ side: 'theirs', name: 'Kabras Sugar Ltd', address: 'Kakamega Road, Mumias, Kenya' }], text: 'Kabras Sugar Ltd of Kisumu' })] });
-    assert.equal(s3.partyCitySuggest('kabras sugar ltd').city, 'Mumias');
-    const { sb: s4 } = stage({ contracts: [C('MK-3', 'Supply', 'Kabras Sugar Ltd', 'proc', 1, 'Signed', { text: 'Kabras Sugar Ltd shall deliver.' })] });
-    assert.equal(s4.partyCitySuggest('kabras sugar ltd'), null);
+    const { sb: s3 } = stage({ contracts: [C('MK-2', 'Supply', 'Kalimo Sugar Ltd', 'proc', 1, 'Signed', { parties: [{ side: 'theirs', name: 'Kalimo Sugar Ltd', address: 'Kakamega Road, Mulima, Kenya' }], text: 'Kalimo Sugar Ltd of Kisumu' })] });
+    assert.equal(s3.partyCitySuggest('kalimo sugar ltd').city, 'Mulima');
+    const { sb: s4 } = stage({ contracts: [C('MK-3', 'Supply', 'Kalimo Sugar Ltd', 'proc', 1, 'Signed', { text: 'Kalimo Sugar Ltd shall deliver.' })] });
+    assert.equal(s4.partyCitySuggest('kalimo sugar ltd'), null);
   });
   test('the suggestion fills the box only on its press; Save is the one writer, never the reading', () => {
     const src = read('js/views/customers.js');

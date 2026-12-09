@@ -34,7 +34,7 @@ function world(opts = {}){
   const cs = []; let i = 0;
   const add = o => cs.push(Object.assign({ id: 'MK-' + (100 + i), name: 'A ' + i, status: 'Signed', value: 1e6, expiry: mon(6 + (i % 9)), audit: [], metadata: {}, _raisedAt: mon(-30) }, o, { id: 'MK-' + (100 + i++) }));
   for (let k = 0; k < 3; k++) add({ counterparty: 'Juno AB', folder: 'proc', value: 4e6, scan: { findings: [] }, _rk: 'high' });
-  for (let k = 0; k < 2; k++) add({ counterparty: 'Naivas', folder: 'sales', value: 2e6, scan: { findings: [] }, _rk: 'low' });
+  for (let k = 0; k < 2; k++) add({ counterparty: 'Navira', folder: 'sales', value: 2e6, scan: { findings: [] }, _rk: 'low' });
   for (let k = 0; k < 4; k++) add({ counterparty: 'Baltic Oy', folder: 'sales', value: 1e6 });
   const w = buildWorld({ intelView: true }).win;
   w.state = { contracts: cs, settings: {}, view: 'dashboard' };

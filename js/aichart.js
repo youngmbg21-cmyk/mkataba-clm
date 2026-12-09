@@ -422,7 +422,7 @@ const AI_SERIES = {
 const aiSeriesSlug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
 
 /* The DYNAMIC half: one series per counterparty that actually has contracts, so
-   "chart Nordfrakt against Siginon" is answerable with real keys rather than an
+   "chart Nordfrakt against Sigoran" is answerable with real keys rather than an
    invented one. Recomputed on every prompt build, because the portfolio moves. */
 function aiDynamicSeries(){
   const by = new Map();
@@ -1185,7 +1185,7 @@ emphasis reaches the reader; an answer without them reads flat and unfinished.
 The register wanted (an answer should read like this):
   "**Five contracts** lapse inside 30 days — {!three are still in Draft}, so
    they will expire unsigned unless someone moves. Your largest exposure,
-   **Naivas (KES 163M)**, is {+signed and current}. {~Two of the five are
+   **Navira (KES 163M)**, is {+signed and current}. {~Two of the five are
    renewals of standard paper.}"`;
 
 if (typeof window !== 'undefined') Object.assign(window, {

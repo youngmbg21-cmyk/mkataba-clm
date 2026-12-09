@@ -3,7 +3,7 @@
    how jambo knows"; "Both, build it now"; the plan: docs/PLAN-jambo-instructor.md)
 
    (1) THE WHOLE SENTENCE IS READ: "I'm new", "teach me", "show me around", "jag är ny" turn teaching on; "I know my way
-       now" turns it off; a sentence with work in it ("I'm new to this NDA with Volvo", "new agreement") is not his.
+       now" turns it off; a sentence with work in it ("I'm new to this NDA with Velta", "new agreement") is not his.
    (2) THE TURN IS FREE AND FITS THE PERSON: HaTi's own words, then first steps as chips that open Handbook chapters
        that exist; a Viewer is offered reading, an admin also the team; the words in both books.
    (3) THE SERVER KEEPS THE ANSWER: PUT /api/me/prefs takes teach 'on' | 'off' | null, refuses anything else, and the
@@ -34,7 +34,7 @@ describe('f1189 (1) the whole sentence is read', () => {
       assert.equal(T.teachRead(q), 'off', q);
   });
   test('a sentence with work in it is not his', () => {
-    for (const q of ["I'm new to this NDA with Volvo", 'new agreement', 'new contract with Volvo', 'teach me about the liability cap in MK-3',
+    for (const q of ["I'm new to this NDA with Velta", 'new agreement', 'new contract with Velta', 'teach me about the liability cap in MK-3',
       'show me the board', 'how do I upload a contract', 'where do I start the signing for MK-4', ''])
       assert.equal(T.teachRead(q), null, q);
   });

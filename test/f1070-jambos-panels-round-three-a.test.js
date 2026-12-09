@@ -26,7 +26,7 @@ const region = (src, start, end) => { const i = src.indexOf(start); assert.ok(i 
 
 test('f1070 (1) the builder draws a tag, a ring and a page\'s own middle', () => {
   const W = buildWorld().win; const d = W.document.createElement('div');
-  d.innerHTML = W.jamboOverviewHtml({ title: 'Siginon Group', ring: 25, tag: { text: 'All signed', tone: 'green' }, glance: [{ n: 1, l: 'a' }], mid: '<i class="f1070-mid"></i>', midLabel: 'Where the money is' }, 'f1070');
+  d.innerHTML = W.jamboOverviewHtml({ title: 'Sigoran Group', ring: 25, tag: { text: 'All signed', tone: 'green' }, glance: [{ n: 1, l: 'a' }], mid: '<i class="f1070-mid"></i>', midLabel: 'Where the money is' }, 'f1070');
   assert.equal(d.querySelector('.jov5-tag.is-green').textContent, 'All signed');
   assert.equal(d.querySelector('.jov5-ring b').textContent, '25%');
   assert.match(d.querySelector('.jov5-rf').getAttribute('style'), /stroke-dashoffset:160\.2/, 'a quarter of the ring drawn');

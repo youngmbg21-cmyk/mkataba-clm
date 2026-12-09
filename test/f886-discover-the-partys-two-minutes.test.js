@@ -23,9 +23,9 @@ after(async () => { if (h) await h.stop(); });
 const Q = n => '/api/parties/brief?name=' + encodeURIComponent(n);
 
 describe('f886 (1) the party\'s facts, counted free', () => {
-  test('1a Siginon Group: two agreements, both live, the value in its currency, no call', async () => {
+  test('1a Sigoran Group: two agreements, both live, the value in its currency, no call', async () => {
     h.ai.reset();
-    const r = await w.admin.json(Q('Siginon Group'));
+    const r = await w.admin.json(Q('Sigoran Group'));
     assert.equal(h.ai.calls.length, 0);
     assert.equal(r.facts.agreements, 2);
     assert.equal(r.facts.live, 2);
@@ -38,7 +38,7 @@ describe('f886 (1) the party\'s facts, counted free', () => {
 describe('f886 (2) the brief: one call, kept, figures checked', () => {
   test('2a written from the facts, one call; the figure not in them is said', async () => {
     h.ai.reset();
-    const r = await w.admin.json('/api/ai/party-brief', { method: 'POST', body: { name: 'Siginon Group' } });
+    const r = await w.admin.json('/api/ai/party-brief', { method: 'POST', body: { name: 'Sigoran Group' } });
     assert.equal(r.calls, 1);
     assert.equal(h.ai.calls.length, 1);
     assert.match(r.brief.text, /2 agreements/);
@@ -47,20 +47,20 @@ describe('f886 (2) the brief: one call, kept, figures checked', () => {
   });
   test('2b kept: asked again it is free, and the page reads it', async () => {
     h.ai.reset();
-    const r = await w.admin.json('/api/ai/party-brief', { method: 'POST', body: { name: 'Siginon Group' } });
+    const r = await w.admin.json('/api/ai/party-brief', { method: 'POST', body: { name: 'Sigoran Group' } });
     assert.equal(r.calls, 0);
     assert.equal(h.ai.calls.length, 0);
-    assert.match((await w.admin.json(Q('Siginon Group'))).brief.text, /2 agreements/);
+    assert.match((await w.admin.json(Q('Sigoran Group'))).brief.text, /2 agreements/);
   });
 });
 
 describe('f886 (3) the walls', () => {
   test('3a a reader who may not see values gets none', async () => {
-    const r = await w.novalues.json(Q('Siginon Group'));
+    const r = await w.novalues.json(Q('Sigoran Group'));
     assert.equal(r.facts.value, null);
   });
   test('3b a party wholly outside the reader\'s streams is not found', async () => {
-    const r = await w.restricted.raw(Q('Safaricom'));
+    const r = await w.restricted.raw(Q('Savanacom'));
     assert.equal(r.status, 404);
   });
   test('3c a viewer may not ask for the brief', async () => {
@@ -68,6 +68,6 @@ describe('f886 (3) the walls', () => {
     const v = h.client('vv@example.co.ke');
     await v.json('/api/login', { method: 'POST', body: { email: 'vv@example.co.ke', password: 'temporary-pass-1' } });
     await v.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'their-own-pass-9' } });
-    assert.equal((await v.raw('/api/ai/party-brief', { method: 'POST', body: { name: 'Siginon Group' } })).status, 403);
+    assert.equal((await v.raw('/api/ai/party-brief', { method: 'POST', body: { name: 'Sigoran Group' } })).status, 403);
   });
 });

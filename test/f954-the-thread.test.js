@@ -77,7 +77,7 @@ test('3 · the server records every press; its batches share the record; Stop ma
   const h = await startHati();
   try {
     /* the first twenty in stream B — the restricted person (stream A only) must count none of them read */
-    const cs = ids(30).map((id, i) => fixtureContract(id, 'Supply Agreement', 'Kabras Sugar', i < 20 ? FOLDER_B : FOLDER_A, 1000000, 'Signed',
+    const cs = ids(30).map((id, i) => fixtureContract(id, 'Supply Agreement', 'Kalimo Sugar', i < 20 ? FOLDER_B : FOLDER_A, 1000000, 'Signed',
       'SUPPLY AGREEMENT\n\n9. Termination\nEither party may end this agreement on thirty days\' written notice to the other.'));
     const W = await seedWorkspace(h, { contracts: cs });
     const Q = 'How much notice does each side need to end the contract?';
@@ -152,7 +152,7 @@ test('4 · the Reads page is on every list a page must be on', () => {
 test('5 · stream: the questions, an answer per contract as it is read, then the same body', async () => {
   const h = await startHati();
   try {
-    const cs = ids(6).map(id => fixtureContract(id, 'Supply Agreement', 'Kabras Sugar', FOLDER_A, 1000000, 'Signed',
+    const cs = ids(6).map(id => fixtureContract(id, 'Supply Agreement', 'Kalimo Sugar', FOLDER_A, 1000000, 'Signed',
       'SUPPLY AGREEMENT\n\n9. Termination\nEither party may end this agreement on thirty days\' written notice to the other.'));
     const W = await seedWorkspace(h, { contracts: cs });
     const Q = 'How much notice does each side need to end the contract?';

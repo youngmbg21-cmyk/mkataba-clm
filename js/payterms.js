@@ -413,7 +413,7 @@ function payOverStandard(){
 
 /* ---- WHICH PARTY IS US, ASKED, NEVER GUESSED (owner's pick "Jambo asks on upload", 2 Dec 2026; user testing #13: every
    upload said "did not know who pays whom") ----
-   paperPartiesOf: the parties the paper's own opening names ("between GULIZ LLC (the "Buyer") and SAINT-GOBAIN AS (the
+   paperPartiesOf: the parties the paper's own opening names ("between GULIZ LLC (the "Buyer") and SAINT-GORVIN AS (the
    "Supplier")", or a "BETWEEN:" block of numbered parties), each with the role the paper gives it — read off the words,
    no model; at most four. ourNamesKnown: every name this book already holds as OUR company on a contract (c.party) and
    the workspace's own — remembered without a new store. sideOfTheirRole: the other party's role read as Who pays whom
@@ -428,7 +428,7 @@ function paperPartiesOf(c){
   const head = String(text || '').slice(0, 4000);
   const roleOf = s => { const m = /\(\s*(?:hereinafter\s+)?(?:(?:referred\s+to|called|known)\s+as\s+)?(?:the\s+)?[“"'‘]?([A-Za-z][A-Za-z ]{1,24}?)[”"'’]?\s*\)/i.exec(s); return m ? m[1].trim() : ''; };
   /* A PARTY'S NAME IS ITS NAME, NEVER ITS ADDRESS (user testing, 2 Dec 2026: "Which one is you?" offered part of
-     Maersk's street address and "nShift [address] [address]"): the name ends at its company form (A/S, AB, Ltd …)
+     Mervik's street address and "nFrakt [address] [address]"): the name ends at its company form (A/S, AB, Ltd …)
      where one stands, else at the end of its own line or the first comma; what still reads as an address (a street
      number, a postcode) is no name and is left out */
   const FORM = /\b(?:A\/S|ApS|AB(?:\s*\(publ\))?|ASA|AS|Oyj|Oy|GmbH|AG|SAS|SARL|S\.A\.|SA|B\.V\.|BV|N\.V\.|NV|Ltd\.?|Limited|L\.L\.C\.|LLC|LLP|Inc\.?|Incorporated|Corp\.?|Corporation|PLC|plc|Pty(?:\s+Ltd\.?)?|Sp\.\s?z\s?o\.o\.)(?=$|[\s,;:.)(“"'])/;

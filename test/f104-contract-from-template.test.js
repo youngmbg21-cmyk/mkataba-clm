@@ -170,16 +170,16 @@ describe('f104 — contract from template', () => {
 
     // a valid value saves; an invalid one is named and NOT saved
     const r1 = await w.admin.raw(`/api/shares/${made.token}/template-values`, { method: 'POST', body: {
-      values: { client_name: 'Brut Africa Ltd', client_email: 'not-an-email', payment_terms: '90 days' } } });
+      values: { client_name: 'Brava Africa Ltd', client_email: 'not-an-email', payment_terms: '90 days' } } });
     assert.equal(r1.status, 200);
-    assert.equal(r1.json.values.client_name, 'Brut Africa Ltd');
+    assert.equal(r1.json.values.client_name, 'Brava Africa Ltd');
     assert.equal(r1.json.values.client_email, undefined);
     assert.match(r1.json.problems.client_email, /valid email/);
     assert.match(r1.json.problems.payment_terms, /approved options/, 'a guided field refuses an invented option');
 
     // a closed tab loses nothing: a fresh GET of the link carries the values
     const back = await w.admin.json('/api/shares/' + made.token);
-    assert.equal(back.payload.contract.templateForm.values.client_name, 'Brut Africa Ltd');
+    assert.equal(back.payload.contract.templateForm.values.client_name, 'Brava Africa Ltd');
 
     // fixed wording is untouchable through this route by construction:
     // only values are read, and unknown keys never invent a field

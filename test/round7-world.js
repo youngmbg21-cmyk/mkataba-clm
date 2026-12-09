@@ -71,7 +71,7 @@ async function R7_IN_PAGE(){
   c.desk = { leadId: me.id, leadName: me.name, byId: me.id, by: me.name, contributors: [{ id: 'u-wanjiru', name: 'Wanjiru Kamau' }] };
   try { await persist(c); } catch (_){ /* the page keeps it */ }
   /* Jambo's lessons, as drawn: three phrases nobody could place this month */
-  for (const text of ['the Naivas file', 'money page', 'who signs']){ try { await api('jambo/unplaced', 'POST', { text }); } catch (_){ /* the panel says none */ } }
+  for (const text of ['the Navira file', 'money page', 'who signs']){ try { await api('jambo/unplaced', 'POST', { text }); } catch (_){ /* the panel says none */ } }
   return true;
 }
 module.exports = { r7Contracts, seedRound7, R7_IN_PAGE, R6_IN_PAGE: R6.R6_IN_PAGE, iso, day };

@@ -25,7 +25,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startHatiWithMail, startAiStub, seedWorkspace, fixtureContract, FOLDER_A, FOLDER_B, plantContract } = require('./helpers');
 
-const REAL = 'Exclusive Distribution — Carrefour Kenya', PARTY = 'Carrefour Kenya';
+const REAL = 'Exclusive Distribution — Carrevale Kenya', PARTY = 'Carrevale Kenya';
 const soon = n => { const t = new Date(); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
 const utcToday = () => new Date().toISOString().slice(0, 10);
 let h, W, ai, U, N;
@@ -35,7 +35,7 @@ before(async () => {
   W = await seedWorkspace(h, { approvalRules: [], contracts: [
     { ...fixtureContract('FAL-1', REAL, PARTY, FOLDER_B, 9e8, 'Under Review'), owner: null },
     { ...fixtureContract('FAL-1A', 'Amendment 1 to ' + REAL, PARTY, FOLDER_B, 0, 'Draft'), parentId: 'FAL-1', relation: 'amendment' },
-    fixtureContract('OTH-1', 'Shelf placement — Quickmart', 'Quickmart', FOLDER_A, 2e6, 'Signed'),
+    fixtureContract('OTH-1', 'Shelf placement — Swiftmart', 'Swiftmart', FOLDER_A, 2e6, 'Signed'),
   ] });
   U = W.users.unrestricted; N = W.users.novalues;
   const c = await W.admin.json('/api/contracts/FAL-1'); const v = c._v; delete c._v;
@@ -78,10 +78,10 @@ describe('f704 (3) every answer', () => {
     const row = r.json.rows.find(x => x.id === 'FAL-1');
     assert.deepEqual(row, { id: 'FAL-1', name: 'Project Falcon', counterparty: '', folder: FOLDER_B, status: 'Under Review', _codeNamed: true, _light: true });
     assert.equal(r.json.rows.find(x => x.id === 'FAL-1A').name, 'Project Falcon', 'what is filed under it too');
-    assert.equal(r.json.rows.find(x => x.id === 'OTH-1').name, 'Shelf placement — Quickmart', 'everything else as it was');
+    assert.equal(r.json.rows.find(x => x.id === 'OTH-1').name, 'Shelf placement — Swiftmart', 'everything else as it was');
   });
   test('search, the changes feed, the activity feed', async () => {
-    for (const path of ['/api/search?q=Carrefour', '/api/search?q=Exclusive', '/api/contracts/changed', '/api/activity']) {
+    for (const path of ['/api/search?q=Carrevale', '/api/search?q=Exclusive', '/api/contracts/changed', '/api/activity']) {
       const r = await W.admin.raw(path);
       assert.equal(r.status, 200, path);
       assert.deepEqual(leaks(r.text), [], path);
@@ -132,7 +132,7 @@ describe('f704 (4) what is not an answer', () => {
 describe('f704 (5) Jambo', () => {
   test('what reaches the model about it is the stand-in', async () => {
     ai.reset();
-    await W.admin.raw('/api/ai/graph', { method: 'POST', body: { query: 'which deals end soon', contracts: [{ id: 'FAL-1', name: REAL, counterparty: PARTY }, { id: 'OTH-1', name: 'Shelf placement — Quickmart' }] } });
+    await W.admin.raw('/api/ai/graph', { method: 'POST', body: { query: 'which deals end soon', contracts: [{ id: 'FAL-1', name: REAL, counterparty: PARTY }, { id: 'OTH-1', name: 'Shelf placement — Swiftmart' }] } });
     const sent = ai.allPayloadText();
     assert.ok(sent.length > 0, 'the model was asked');
     assert.deepEqual(leaks(sent), []);

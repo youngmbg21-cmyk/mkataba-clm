@@ -31,7 +31,7 @@ const VIEWS = ['js/views/home.js'];
 /* A contract the CUSTOMER put in. */
 let seq = 0;
 const mine = (over = {}) => ({
-  id: 'MK-N3-' + (++seq), name: 'Supply Agreement', counterparty: 'Mumias Traders Ltd',
+  id: 'MK-N3-' + (++seq), name: 'Supply Agreement', counterparty: 'Mulima Traders Ltd',
   value: 100000, status: 'Draft', valueType: 'estimated', folder: 'proc',
   lastAction: '01 Aug 2026', scan: null, audit: [], signatures: [], ...over,
 });

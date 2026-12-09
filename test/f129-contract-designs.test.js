@@ -42,7 +42,7 @@ describe('f129 — the design catalogue and renderers (pure)', () => {
   test('every design renders a header carrying the company name — escaped, not trusted', () => {
     for (const id of IDS) {
       const b = branding.normalizeDesignBranding({ designId: id, companyName: 'Juhudi <script>alert(1)</script> Foods' });
-      const h = branding.docDesignHeaderHtml(b, { counterparty: 'Kabras Sugar Ltd' });
+      const h = branding.docDesignHeaderHtml(b, { counterparty: 'Kalimo Sugar Ltd' });
       assert.ok(h.includes(`data-doc-design="${id}"`), id + ' announces itself');
       assert.ok(h.includes('Juhudi &lt;script&gt;'), id + ' escapes the company name');
       assert.ok(!h.includes('<script>'), id + ' lets no markup through');
@@ -62,8 +62,8 @@ describe('f129 — the design catalogue and renderers (pure)', () => {
 
   test('compact executive opens with the facts the contract actually states — and no box when it states none', () => {
     const b = branding.normalizeDesignBranding({ designId: 'compact-executive', companyName: 'J' });
-    const with_ = branding.docDesignHeaderHtml(b, { counterparty: 'Kabras Sugar Ltd', expiry: '2027-06-30' });
-    assert.ok(with_.includes('Kabras Sugar Ltd') && with_.includes('2027-06-30'));
+    const with_ = branding.docDesignHeaderHtml(b, { counterparty: 'Kalimo Sugar Ltd', expiry: '2027-06-30' });
+    assert.ok(with_.includes('Kalimo Sugar Ltd') && with_.includes('2027-06-30'));
     const without = branding.docDesignHeaderHtml(b, {});
     assert.ok(!without.includes('Counterparty'), 'an empty glance box does not render');
   });
@@ -162,7 +162,7 @@ describe('f129 — the design catalogue and renderers (pure)', () => {
   test('the cover page for a raw upload names the document and admits the layout below is untouched', () => {
     const b = branding.normalizeDesignBranding({ designId: 'classic-letterhead', companyName: 'Juhudi Foods Ltd' });
     const cover = branding.docDesignCoverPageHtml(b, { name: 'Warehousing Agreement', id: 'MK-140',
-      counterparty: 'Siginon Group', status: 'Under Review', upload: { fileName: 'warehousing.pdf' } });
+      counterparty: 'Sigoran Group', status: 'Under Review', upload: { fileName: 'warehousing.pdf' } });
     assert.ok(cover.includes('Warehousing Agreement'));
     assert.ok(cover.includes('warehousing.pdf'));
     assert.ok(cover.includes('page-break-after:always'), 'the original starts on its own page');

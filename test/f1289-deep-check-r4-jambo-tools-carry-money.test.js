@@ -41,7 +41,7 @@ test('a · compare_contracts the same', async () => {
 test('b · Jambo\'s search finds nothing by the hidden amount and prints none', async () => {
   const byFig = await tool(W.novalues, 'search_contracts', { query: '78000000' });
   assert.ok(!/MK-B2/.test(byFig), 'Jambo\'s search confirmed the hidden figure: ' + byFig.slice(0, 200));
-  const byName = await tool(W.novalues, 'search_contracts', { query: 'Naivas' });
+  const byName = await tool(W.novalues, 'search_contracts', { query: 'Navira' });
   assert.match(byName, /MK-B1/, 'control: a search by name finds it');
   assert.doesNotMatch(byName, FIG, 'the snippet printed the amount');
 });

@@ -158,7 +158,7 @@ const txt = (page, sel) => page.evaluate(s => { const e = document.querySelector
     const up = await until(page, () => !!document.querySelector('.cun-page[data-cu-screen="list"] #cu-tbody [data-cu-cust]') && !document.querySelector('[data-cun-tab="folders"]'), null, 12000);
     const say = await txt(page, '.cun-page .cun-say');
     await shot('4a-parties');
-    await page.evaluate(() => { const r = [...document.querySelectorAll('#cu-tbody [data-cu-cust]')].find(x => /Naivas/.test(x.innerText)); if (r) r.click(); });
+    await page.evaluate(() => { const r = [...document.querySelectorAll('#cu-tbody [data-cu-cust]')].find(x => /Navira/.test(x.innerText)); if (r) r.click(); });
     /* RE-POINTED (P-25, owner's pick 20 Nov 2026: Parties the Legora + Stripe way): the agreements' group is gone — all
        of them on Contracts is the panel's black button (.jov5-go[data-cun-cts], "Open on Contracts") */
     const panel = await until(page, () => !!document.querySelector('#ins-panel .jov5-go[data-cun-cts]'), null, 10000);

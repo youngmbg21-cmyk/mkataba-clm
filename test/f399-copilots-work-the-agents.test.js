@@ -171,13 +171,13 @@ async function staged(){
     changes: [{ id: 'CHG-9', status: 'pending', authorSide: 'counterparty', clauseId: 'cl_x', clauseLabel: '3. Payment',
       summary: '“30” → “90”', newText: 'Payment within ninety (90) days.', createdAt: iso(-3) }] });
   /* A late promise of theirs, and one we already chased last week. */
-  const late = supplyContract({ id: 'MK-SUP-3', counterparty: 'Kabras Sugar', status: 'Signed', counterpartyEmail: 'ops@kabras.example',
+  const late = supplyContract({ id: 'MK-SUP-3', counterparty: 'Kalimo Sugar', status: 'Signed', counterpartyEmail: 'ops@kalimo.example',
     obligations: [{ id: 'ob1', desc: 'Deliver the Q3 stock report', due: day(-6), party: 'theirs' },
                   { id: 'ob2', desc: 'Send the insurance certificate', due: day(-20), party: 'theirs', chasedAt: day(-2), chasedBy: 'Young Mbagaya', chaseMailedAt: day(-2) }] });   /* its letter left: the route stamps both (Deep Check R17-2) */
   /* Paper HaTi read and nobody acknowledged; and one read and already seen. */
-  const paper = supplyContract({ id: 'MK-SUP-4', counterparty: 'PwC Kenya',
+  const paper = supplyContract({ id: 'MK-SUP-4', counterparty: 'Prixa Kenya',
     triage: { at: iso(-2), by: 'Young Mbagaya', steps: { playbook: { ok: true, dev: 2, miss: 1, cats: ['Payment'] }, oblig: { ok: true, found: [{ desc: 'x' }] } } } });
-  const seen = supplyContract({ id: 'MK-SUP-5', counterparty: 'SAP East Africa',
+  const seen = supplyContract({ id: 'MK-SUP-5', counterparty: 'Datavia East Africa',
     triage: { at: iso(-4), by: 'Young Mbagaya', seenAt: iso(-1), steps: { playbook: { ok: true, dev: 0, miss: 0 } } } });
   /* An import batch with two to check and one that could not be read, and a
      batch everybody has already checked. */
@@ -275,7 +275,7 @@ describe('f399 (4) — the readings', () => {
   test('4j putting the letter away takes the contract off Renewals — no renewal row stands in its place', async () => {
     const { buildWorld, supplyContract } = require('./world');
     const { win } = buildWorld({ negotiationView: true, copilotRead: true, desk: true, agents: true, notice: true });
-    const c = supplyContract({ id: 'MK-N1', status: 'Signed', counterparty: 'Naivas Supermarkets',
+    const c = supplyContract({ id: 'MK-N1', status: 'Signed', counterparty: 'Navira Supermarkets',
       audit: [{ at: '2024-01-01T00:00:00.000Z', user: 'x', action: 'Created' }],
       expiry: day(40), metadata: { expiryDate: day(40), noticePeriodDays: 30, renewalType: 'auto-renew' } });
     win.state.contracts = [c];
@@ -392,7 +392,7 @@ describe('f399 (6) — the cards and panels are as full as the drawing, off the 
   test('6c a notice\'s panel carries THE LETTER — noticeDraft\'s own text, written from the record', () => {
     const { buildWorld, supplyContract } = require('./world');
     const { win } = buildWorld({ negotiationView: true, copilotRead: true, desk: true, agents: true, notice: true });
-    const c = supplyContract({ id: 'MK-N2', status: 'Signed', counterparty: 'Naivas Supermarkets',
+    const c = supplyContract({ id: 'MK-N2', status: 'Signed', counterparty: 'Navira Supermarkets',
       audit: [{ at: '2024-01-01T00:00:00.000Z', user: 'x', action: 'Created' }],
       expiry: day(40), metadata: { expiryDate: day(40), noticePeriodDays: 30, renewalType: 'auto-renew' } });
     win.state.contracts = [c];
@@ -405,13 +405,13 @@ describe('f399 (6) — the cards and panels are as full as the drawing, off the 
     assert.match(body, /class="ag-letter"/, 'the letter is on the panel');
     assert.ok(body.includes(esc(d.text.split('\n')[0])), 'and it is the draft\'s own words, not a second composition');
     assert.match(body, /Why this notice/, 'with why');
-    assert.match(body, /renews by itself unless Naivas Supermarkets has your notice/, 'said from the record');
+    assert.match(body, /renews by itself unless Navira Supermarkets has your notice/, 'said from the record');
   });
   test('6d a chase\'s panel carries THE MESSAGE — the chase route\'s own keys, facts and language rule', async () => {
     const { win } = await staged();
     const L = win.agentsData(win.state.contracts).agents.late.ready[0];
     const m = win.agChaseMail(L.c, L.ob);
-    assert.equal(m.to, 'ops@kabras.example');
+    assert.equal(m.to, 'ops@kalimo.example');
     assert.equal(m.subject, 'A reminder about Deliver the Q3 stock report');
     assert.ok(m.body.startsWith('Hello,'), 'the route\'s greeting');
     /* RE-POINTED 18 Oct 2026 (round 23's gaps: "Look on a chase shows the
@@ -480,7 +480,7 @@ describe('f399 (6) — the cards and panels are as full as the drawing, off the 
   test('6f a renewal\'s panel carries how it went and Copilot\'s stored memo — never a new call', async () => {
     const { win, supplyContract } = world();
     const me = win.currentUser();
-    const c = supplyContract({ id: 'MK-R9', status: 'Signed', counterparty: 'Krones East Africa', owner: { id: me.id, name: me.name },
+    const c = supplyContract({ id: 'MK-R9', status: 'Signed', counterparty: 'Krovik East Africa', owner: { id: me.id, name: me.name },
       expiry: day(64), metadata: { expiryDate: day(64), noticePeriodDays: 30 },
       obligations: [
         { id: 'a', desc: 'Service visit Q1', due: day(-60), party: 'theirs', status: 'done', completedAt: day(-61) },

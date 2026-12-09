@@ -30,11 +30,11 @@ const check = (name, pass, detail) => {
 const iso = d => { const t = new Date(); t.setDate(t.getDate() + d); return t.toISOString().slice(0, 10); };
 const ob = (id, desc, d, party) => ({ id, desc, due: iso(d), party, status: 'open' });
 const CONTRACTS = [
-  { ...H.fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kabras Sugar', H.FOLDER_A, 48000000, 'Signed', H.FIXTURE_BODY_A1),
+  { ...H.fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kalimo Sugar', H.FOLDER_A, 48000000, 'Signed', H.FIXTURE_BODY_A1),
     obligations: [ob('o1', 'Deliver monthly report', -3, 'theirs'), ob('o2', 'Pay invoice within 30 days', 5, 'ours')] },
   H.fixtureContract('MK-A2', 'Raw Milk Collection', 'Nandi Dairy', H.FOLDER_A, 36000000, 'Under Review'),
   H.fixtureContract('MK-A4', 'Cold Chain Logistics', 'Mitchell Cotts', H.FOLDER_A, 27500000, 'Under Review'),
-  H.fixtureContract('MK-B2', 'Retail Supply', 'Naivas', H.FOLDER_B, 78000000, 'Under Review'),
+  H.fixtureContract('MK-B2', 'Retail Supply', 'Navira', H.FOLDER_B, 78000000, 'Under Review'),
 ];
 const wait = async (page, fn, arg, ms = 5000) => {
   try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (_) { return false; }
@@ -135,7 +135,7 @@ const wait = async (page, fn, arg, ms = 5000) => {
     const head = sel ? await page.evaluate(() => {
       const p = document.getElementById('ins-panel');
       /* RE-POINTED 17 Nov 2026 (#762): the chosen approval's panel is Jambo's Five panel (apnLeadFiveHtml): its head names
-         the party and the reference ("Before you decide · Naivas · MK-B2"), draws no initials and no doors, and carries no
+         the party and the reference ("Before you decide · Navira · MK-B2"), draws no initials and no doors, and carries no
          button — Approve and Decline stand on the chosen ROW (one press away, never a second Decide door) */
       const tr = document.querySelector(`.apn-table tr[data-ap-row="${p.getAttribute('data-ins-id')}"]`);
       const c = getContract(p.getAttribute('data-ins-id')) || {};

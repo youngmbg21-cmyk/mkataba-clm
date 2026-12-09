@@ -102,7 +102,7 @@ describe('f534 (3) the words', () => {
     const w = world({ key: true });
     let calls = 0, prompt = '';
     w.copilotAsk = async (msgs) => { calls++; prompt = msgs[0].content;
-      return { answer: 'LEAD: Rounds rose this year. Signing took 40 days at the peak.\nC1: The highest month was 3 rounds. It was 777 rounds once.\nC2: The slowest month took 40 days.\nC3: Nothing was redlined.\nC4: Kevian Kenya Ltd took 1.9 rounds on average.' }; };
+      return { answer: 'LEAD: Rounds rose this year. Signing took 40 days at the peak.\nC1: The highest month was 3 rounds. It was 777 rounds once.\nC2: The slowest month took 40 days.\nC3: Nothing was redlined.\nC4: Kevaro Kenya Ltd took 1.9 rounds on average.' }; };
     const said = w.hbAsk('build me a story of our negotiation friction over the last year');
     assert.match(textOf(said), /a story in 4 chapters, over the last 12 months, is on the board/);
     assert.match(textOf(said), /Chapters counted by HaTi · Jambo writes the words/);
@@ -151,9 +151,9 @@ describe('f534 (4) Dig deeper on a story', () => {
       assert.equal(route, 'board/analyst');
       bodies.push(J(body));
       if (body.steps.length === 0) return { step: { name: 'calculate', input: { why: 'Is the rise in rounds one counterparty?', which: { all: true }, recipe: { split: { by: 'counterparty' }, measure: 'rounds' } } } };
-      return { step: { name: 'finish', input: { summary: 'Kevian Kenya Ltd carries the friction. It took 999 rounds.', cards: [], next: [],
-        chapters: [{ step: 1, title: 'Who drove it', text: 'Kevian Kenya Ltd took 1.9 rounds on average.' }, { step: 7, title: 'no such step', text: 'x' }],
-        watch: [{ text: 'Kevian Kenya Ltd renews soon.', step: 1 }], aside: [{ idea: 'Bigger contracts take more rounds', why: 'Only a weak link.' }] } } };
+      return { step: { name: 'finish', input: { summary: 'Kevaro Kenya Ltd carries the friction. It took 999 rounds.', cards: [], next: [],
+        chapters: [{ step: 1, title: 'Who drove it', text: 'Kevaro Kenya Ltd took 1.9 rounds on average.' }, { step: 7, title: 'no such step', text: 'x' }],
+        watch: [{ text: 'Kevaro Kenya Ltd renews soon.', step: 1 }], aside: [{ idea: 'Bigger contracts take more rounds', why: 'Only a weak link.' }] } } };
     };
     w.hbDig('sy:friction', false);
     const run = await w.hbStoryDeeper('friction');
@@ -168,7 +168,7 @@ describe('f534 (4) Dig deeper on a story', () => {
     assert.equal(D && D.kind, 'list', 'a deeper chapter is a card, counted again');
     const html = textOf(w.hbStoryHtml(w.hbDigData('sy:friction', 'all'), 'all'));
     assert.match(html, /5 of 5 · deeper Who drove it/);
-    assert.match(html, /What to watch Kevian Kenya Ltd renews soon\. Open the \d+/);
+    assert.match(html, /What to watch Kevaro Kenya Ltd renews soon\. Open the \d+/);
     assert.match(html, /Ideas set aside Bigger contracts take more rounds\s*: Only a weak link\./);
     assert.match(html, /How HaTi worked this out · 1 step/);
   });
@@ -256,8 +256,8 @@ describe('f534 (8) the other seven topics (Young, 6 Oct 2026: "Build the other s
     ['tell me the story of our obligations this quarter', 'obligations'],
     ['berättelse om våra åtaganden', 'obligations'],
     ['build our quarterly contract review', 'quarter'],
-    ['brief me on Kevian Kenya before the renewal meeting', 'party~Kevian%20Kenya%20Ltd'],
-    ['a story about Kevian', 'party~Kevian%20Kenya%20Ltd'],
+    ['brief me on Kevaro Kenya before the renewal meeting', 'party~Kevaro%20Kenya%20Ltd'],
+    ['a story about Kevaro', 'party~Kevaro%20Kenya%20Ltd'],
     ['story of how Procurement did this quarter', 'stream~proc'],
   ];
   for (const [q, sid] of cases) test(q, () => { const A = world().hbAskReadingOf(q); assert.equal(A && A.kind, 'story', q); assert.equal(A.story, sid); });
@@ -268,16 +268,16 @@ describe('f534 (8) the other seven topics (Young, 6 Oct 2026: "Build the other s
   });
   test('every one of the ten opens with four chapters, each a door; the one-name stories count only their own', () => {
     const w = world();
-    for (const sid of ['pipeline', 'risk', 'payterms', 'obligations', 'quarter', 'party~Kevian%20Kenya%20Ltd', 'stream~proc']){
+    for (const sid of ['pipeline', 'risk', 'payterms', 'obligations', 'quarter', 'party~Kevaro%20Kenya%20Ltd', 'stream~proc']){
       const D = w.hbDigData('sy:' + sid, 'all');
       assert.equal(D && D.kind, 'story', sid);
       const S = w.hbStoryData(sid, 'all'); assert.equal(S.chapters.length, 4, sid);
       S.chapters.filter(k => k.chart).forEach(k => assert.equal((w.hbDigData('sy:' + sid + '.' + k.id, 'all') || {}).kind, 'list', sid + '.' + k.id));
       assert.ok(textOf(w.hbStoryHtml(D, 'all')).length > 50, sid + ' draws');
     }
-    const P = w.hbStoryData('party~Kevian%20Kenya%20Ltd', 'all');
-    assert.equal(P.title, 'Kevian Kenya Ltd');
-    assert.ok(P.cs.every(c => c.counterparty === 'Kevian Kenya Ltd'), 'only their contracts');
+    const P = w.hbStoryData('party~Kevaro%20Kenya%20Ltd', 'all');
+    assert.equal(P.title, 'Kevaro Kenya Ltd');
+    assert.ok(P.cs.every(c => c.counterparty === 'Kevaro Kenya Ltd'), 'only their contracts');
     const T = w.hbStoryData('stream~proc', 'all');
     assert.equal(T.title, 'Procurement & Raw Materials');
     assert.ok(T.cs.every(c => c.folder === 'proc'), 'only the stream\'s contracts');
@@ -296,10 +296,10 @@ describe('f534 (8) the other seven topics (Young, 6 Oct 2026: "Build the other s
   test('a one-name story is given with its name in the pid, and opens again on the colleague\'s Home', async () => {
     const w = world({ key: true });
     let body = null; w.api = async (r, m, b) => { body = J(b); return { gift: { id: 'g1', pid: b.pid } }; }; w.toast = () => {};
-    await w.hbGive('sy:party~Kevian%20Kenya%20Ltd', 'u2', '');
-    assert.deepEqual([body.kind, body.pid], ['sy_party', 'sy:party~Kevian%20Kenya%20Ltd']);
-    const h = w.hbStoryGiftHtml({ id: 'g2', kind: 'sy_party', pid: 'sy:party~Kevian%20Kenya%20Ltd', fromName: 'Amina' });
-    assert.match(h, /data-hb-dig="sy:party~Kevian%20Kenya%20Ltd"/); assert.match(textOf(h), /Story · Kevian Kenya Ltd/);
+    await w.hbGive('sy:party~Kevaro%20Kenya%20Ltd', 'u2', '');
+    assert.deepEqual([body.kind, body.pid], ['sy_party', 'sy:party~Kevaro%20Kenya%20Ltd']);
+    const h = w.hbStoryGiftHtml({ id: 'g2', kind: 'sy_party', pid: 'sy:party~Kevaro%20Kenya%20Ltd', fromName: 'Amina' });
+    assert.match(h, /data-hb-dig="sy:party~Kevaro%20Kenya%20Ltd"/); assert.match(textOf(h), /Story · Kevaro Kenya Ltd/);
     assert.equal(w.hbStoryGiftHtml({ id: 'g3', kind: 'sy_risk', pid: 'sy:party~X' }), '', 'a pid that does not match its kind is refused');
   });
   test('the server keeps a story\'s name in the pid, and knows the ten kinds', () => {

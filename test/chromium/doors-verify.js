@@ -27,7 +27,7 @@ const doorsOf = page => page.evaluate(() => { const n = document.querySelector('
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const h = await startHati();
-  await seedWorkspace(h, { contracts: [fixtureContract('MK-902', 'Supply Agreement', 'Kabras Sugar', 'proc', 4000000, 'Under Review', BODY)], approvalRules: [] });
+  await seedWorkspace(h, { contracts: [fixtureContract('MK-902', 'Supply Agreement', 'Kalimo Sugar', 'proc', 4000000, 'Under Review', BODY)], approvalRules: [] });
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const SCREENS = [['laptop-a', 1440, 780], ['laptop-b', 1536, 730], ['ipad', 1366, 950]];
   try {

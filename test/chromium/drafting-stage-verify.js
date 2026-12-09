@@ -33,13 +33,13 @@ const { startHatiWithMail, seedWorkspace, fixtureContract } = require('../helper
    and cheap enough to stage. */
 const FOLDER_A = 'proc', FOLDER_B = 'sales';
 const BOOK = [
-  { ...fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kabras Sugar', FOLDER_A, 48000000, 'Signed'),
-    counterpartyEmail: 'procurement@kabras.co.ke' },
+  { ...fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kalimo Sugar', FOLDER_A, 48000000, 'Signed'),
+    counterpartyEmail: 'procurement@kalimo.co.ke' },
   fixtureContract('MK-A2', 'Raw Milk Collection', 'Nandi Dairy', FOLDER_A, 36000000, 'Under Review'),
-  fixtureContract('MK-B2', 'Retail Supply — Coast', 'Naivas Supermarkets', FOLDER_B, 78000000, 'Under Review'),
+  fixtureContract('MK-B2', 'Retail Supply — Coast', 'Navira Supermarkets', FOLDER_B, 78000000, 'Under Review'),
   fixtureContract('MK-C1', 'Co-Packing — Juno', 'Juno Limited', FOLDER_B, 40000000, 'Under Review'),
   fixtureContract('MK-C2', 'Packaging Supply', 'Juno Limited', FOLDER_A, 12000000, 'Under Review'),
-  fixtureContract('MK-C3', 'Warehousing — AIT', 'AIT Worldwide', FOLDER_B, 2500000, 'Under Review'),
+  fixtureContract('MK-C3', 'Warehousing — AWL', 'Aerion Worldwide', FOLDER_B, 2500000, 'Under Review'),
   fixtureContract('MK-C4', 'Equipment Lease', 'Juno Limited', FOLDER_A, 9000000, 'Under Review'),
 ];
 

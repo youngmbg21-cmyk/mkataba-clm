@@ -45,7 +45,7 @@ test('1 · one set of parts: a mark per state, words with their grey line, a chi
   assert.equal(sb.listChipHtml('steel', 'A & <B>'), '<span class="ls-chip" style="background:var(--st-steel-bg);color:var(--st-steel-fg)" title="A &amp; &lt;B&gt;">A &amp; &lt;B&gt;</span>');
   for (const key of ['proc', 'sales', 'dist', 'mktg', 'corp', 'mfg', 'legal', 'hr', 'x1', 'x2', 'x3']) assert.ok(!['green', 'ruby'].includes(sb.listStreamTone(key)), key);
   assert.notEqual(sb.listStreamTone('proc'), sb.listStreamTone('sales'), 'two house streams side by side never share a tone');
-  for (const n of ['Amina Otieno', 'Grace Wanjiru', 'Kabras Sugar', 'X', '']) assert.ok(!['amber', 'ruby'].includes(sb.listAvatarTone(n)), n);
+  for (const n of ['Amina Otieno', 'Grace Wanjiru', 'Kalimo Sugar', 'X', '']) assert.ok(!['amber', 'ruby'].includes(sb.listAvatarTone(n)), n);
 });
 
 test('2 · Our standards as a traffic light, RAW: no check is never clean, the worst news leads, na counts in neither', () => {

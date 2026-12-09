@@ -31,7 +31,7 @@ after(async () => { await h.stop(); });
 
 test('FE17-1 our promises never mail an admin the private stream does not name (held note, nobody-owns note)', async () => {
   h.mail.reset();
-  await plantContract(h, null, { ...fixtureContract('MK-FE1', 'Zanzibar Secret Supply', 'Kabras Sugar', FOLDER_B, 900000, 'Signed', DOC), hash: 'x',
+  await plantContract(h, null, { ...fixtureContract('MK-FE1', 'Zanzibar Secret Supply', 'Kalimo Sugar', FOLDER_B, 900000, 'Signed', DOC), hash: 'x',
     obligations: [
       { id: 'a1', desc: 'Pay the Zanzibar deposit', party: 'ours', due: day(-1), status: 'open' },
       { id: 'a2', desc: 'Ship the first Zanzibar batch', party: 'ours', due: day(3), status: 'open' },
@@ -47,8 +47,8 @@ test('FE17-1 our promises never mail an admin the private stream does not name (
 test('FE17-2 a deal on hold sends no duty reminder — ours, nor the colleague watching theirs', async () => {
   h.mail.reset();
   const owner = W.users.unrestricted;
-  await plantContract(h, null, { ...fixtureContract('MK-FE2', 'Disputed Mombasa Haulage', 'Kabras Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
-    owner: { id: owner.id, name: owner.name }, counterpartyEmail: 'ops@kabras.example',
+  await plantContract(h, null, { ...fixtureContract('MK-FE2', 'Disputed Mombasa Haulage', 'Kalimo Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
+    owner: { id: owner.id, name: owner.name }, counterpartyEmail: 'ops@kalimo.example',
     hold: { at: new Date().toISOString(), by: 'Amina Otieno', why: 'In dispute' },
     obligations: [
       { id: 'b1', desc: 'Pay the Mombasa deposit', party: 'ours', due: day(7), status: 'open' },
@@ -66,8 +66,8 @@ test('FE17-3 the late-promises note says the first chase\'s day in words, never 
   h.mail.reset();
   const owner = W.users.unrestricted;
   const first = day(-10);
-  await plantContract(h, null, { ...fixtureContract('MK-FE3', 'Nakuru Stock Reporting', 'Kabras Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
-    owner: { id: owner.id, name: owner.name }, counterpartyEmail: 'ops@kabras.example',
+  await plantContract(h, null, { ...fixtureContract('MK-FE3', 'Nakuru Stock Reporting', 'Kalimo Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
+    owner: { id: owner.id, name: owner.name }, counterpartyEmail: 'ops@kalimo.example',
     obligations: [{ id: 'c1', desc: 'Send the Nakuru certificate', party: 'theirs', due: day(-20), status: 'open', chasedAt: first, chasedBy: 'Amina', chaseMailedAt: first }] });
   const out = await W.admin.json('/api/agents/late/run', { method: 'POST', body: {} });
   const m = sent().find(x => x.to === owner.email && /Nakuru/.test(x.text));

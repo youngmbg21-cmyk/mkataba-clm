@@ -166,7 +166,7 @@ describe('f656 (C) a part too long to be one clause is cut at its own numbers', 
 describe('f656 (D) the route reads a long clause in pieces', () => {
   let h, ai, W;
   const put = id => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { baseVersion: 0, contract: {
-    id, name: 'Certificate', counterparty: 'Sanergy', folder: FOLDER_A, status: 'Under Review',
+    id, name: 'Certificate', counterparty: 'Sanerva', folder: FOLDER_A, status: 'Under Review',
     redlineText: '<p>x</p>', fields: {}, obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });
   const sentence = k => `Sentence ${k} says the holders of the Series A Preferred Stock shall receive dividends before any other class of stock.`;
   const longText = chars => { let t = '', k = 0; while (t.length < chars) t += sentence(k++) + ' '; return t.trim(); };

@@ -65,7 +65,7 @@ const DIGIT_KEYS = ['certificate_of_incorporation_number', 'kra_pin', 'company_t
    the server's doing, which is exactly what the scan rule is. */
 const detection = () => ({
   blocks: [
-    { order_index: 0, block_type: 'heading', content: 'BRUT AFRICA LIMITED — ACCOUNT OPENING FORM' },
+    { order_index: 0, block_type: 'heading', content: 'BRAVA AFRICA LIMITED — ACCOUNT OPENING FORM' },
     { order_index: 1, block_type: 'field_group', content: PDF_FIELDS.slice(0, 8).map(([k, l]) => `${l}: {{${k}}}`).join('\n') },
     { order_index: 2, block_type: 'fixed_text', content: 'Article 1. Application. (boilerplate)' },
     { order_index: 3, block_type: 'signature_block', content: 'Customer director' },

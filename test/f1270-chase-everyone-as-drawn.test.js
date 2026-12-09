@@ -31,7 +31,7 @@ const ago = d => new Date(Date.now() - d * 864e5).toISOString();
 const day = d => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
 const BOOK = [
   { id: 'A', counterparty: 'Juno LLC', participants: [{ side: 'counterparty', name: 'Ann Lee' }], negotiation: { turnAt: ago(12) }, move: { k: 'them' } },
-  { id: 'B', counterparty: 'AIT', negotiation: { turnAt: ago(2) }, move: { k: 'them', why: 'handover' } },
+  { id: 'B', counterparty: 'AWL', negotiation: { turnAt: ago(2) }, move: { k: 'them', why: 'handover' } },
   { id: 'C', counterparty: 'CleanCo', ap: { required: true, ok: false, next: { ruleId: 'r1', approver: 'Maria Holm' } }, askedAt: ago(9) },
   { id: 'D', counterparty: 'Mine', ap: { required: true, ok: false, next: { ruleId: 'r2', approver: { kind: 'member', id: 'u1', name: 'Young M' } } }, mine: true },
   /* the admin MAY stand in on a Legal step, but it is Legal's to answer: the admin chases it (owner, 28 Nov 2026: "go") */
@@ -59,7 +59,7 @@ describe('f1270 (1) who owes you something, off the record', () => {
     assert.equal((h.match(/data-ca-ch="\d+" checked>/g) || []).length, 3);
     assert.equal((h.match(/<textarea class="ca-ch-say"/g) || []).length, 1, 'only a duty\'s reminder is typed');
     assert.match(h, /HaTi's own reminder: their link to the agreement, sent again to Juno LLC/);
-    assert.match(h, /HaTi's own reminder: the signing link, sent again to AIT/);
+    assert.match(h, /HaTi's own reminder: the signing link, sent again to AWL/);
     assert.match(h, /HaTi's own approval reminder, by email to Maria Holm/);
     assert.match(h, /data-ca-ch-go>Send 3 reminders</);
     assert.match(h, /Read from: replies, signatures, approvals and duties/);

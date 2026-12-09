@@ -27,9 +27,9 @@ function book(){
   return [
     { id: 'MK-345', contractNo: 'MK-345', name: 'Master Services Agreement', counterparty: 'Nordfrakt AB', status: 'Draft', value: 5e6, folder: 'proc' },
     { id: 'MK-346', contractNo: 'MK-346', name: 'NDA Nordfrakt', counterparty: 'Nordfrakt AB', status: 'Signed', value: 0, expiry: mon(6), folder: 'proc' },
-    { id: 'MK-1', contractNo: 'MK-1', name: 'Warehouse Lease', counterparty: 'Siginon', status: 'Signed', value: 10e6, expiry: mon(2), folder: 'proc', _hasBrief: true },
-    { id: 'MK-0377', contractNo: 'MK-0377', name: 'Packaging', counterparty: 'Bidco', status: 'Draft', value: 5e6, folder: 'proc' },
-    { id: 'MK-4', contractNo: 'MK-4', name: 'Retail', counterparty: 'Naivas', status: 'Under Review', value: 7e6, expiry: mon(14), folder: 'sales' },
+    { id: 'MK-1', contractNo: 'MK-1', name: 'Warehouse Lease', counterparty: 'Sigoran', status: 'Signed', value: 10e6, expiry: mon(2), folder: 'proc', _hasBrief: true },
+    { id: 'MK-0377', contractNo: 'MK-0377', name: 'Packaging', counterparty: 'Bredo', status: 'Draft', value: 5e6, folder: 'proc' },
+    { id: 'MK-4', contractNo: 'MK-4', name: 'Retail', counterparty: 'Navira', status: 'Under Review', value: 7e6, expiry: mon(14), folder: 'sales' },
     /* a code-named deal reaches an outsider as its code name alone (cnStub) */
     { id: 'MK-9', contractNo: 'MK-9', name: 'Project Falcon', counterparty: '', status: 'Signed', folder: 'sales', _codeNamed: true },
   ].map(c => ({ audit: [], metadata: {}, ...c }));
@@ -146,7 +146,7 @@ describe('f811 (B) a contract named any way, and what is asked of it', () => {
     assert.deepEqual(JSON.parse(JSON.stringify(calls.filter(c => c[0] === 'strip'))), [['strip', 'MK-345', 'ov']]);
   });
   test('B5 a party with one contract is that contract; a party with several is the Contracts place narrowed', () => {
-    assert.equal(U(w, 'take me to the siginon contract').cid, 'MK-1');
+    assert.equal(U(w, 'take me to the sigoran contract').cid, 'MK-1');
     const a = U(w, 'nordfrakt contracts'); assert.equal(a.place, 'contracts'); assert.equal(a.narrow.n, 2); assert.equal(a.narrow.party, true);
     assert.equal(U(w, 'take me to the nordfrakt contract').kind, 'cpick', 'two close ones: which did you mean');
   });

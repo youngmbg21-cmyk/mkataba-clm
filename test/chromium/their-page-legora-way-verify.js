@@ -50,7 +50,7 @@ const until = async (page, fn, arg, ms = 8000) => { const t0 = Date.now(); for (
     const cur = await W.admin.json('/api/contracts/' + id); delete cur._v;
     check((cur.changes || []).length >= 2, '0  the two changes are on the stored record', (cur.changes || []).length);
     const r = await W.admin.json('/api/shares', { method: 'POST', body: { payload: { kind: 'hati-share', purpose: 'negotiate', org: 'Highland Corporate', sharedBy: 'Amina Odhiambo', contract: cur },
-      recipient: { name: 'Naivas Supermarkets', email: 'legal@naivas.example' }, channel: 'link', purpose: 'negotiate' } });
+      recipient: { name: 'Navira Supermarkets', email: 'legal@navira.example' }, channel: 'link', purpose: 'negotiate' } });
     const token = r.token || (r.link || '').split('share=')[1];
     check(!!token, '0  a negotiation link is minted');
 

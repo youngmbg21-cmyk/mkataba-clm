@@ -88,7 +88,7 @@ function stage(over = {}) {
     openModal() {}, closeModal() {}, setView() {}, setActiveNav() {},
     DLG_W: { s: '400px', m: '520px', l: '640px', xl: '760px' },
     state: { contracts, settings: { customTemplates: [
-      { id: 'ct1', name: 'Naivas Supply Terms', folder: 'sales', at: ago(2), source: 'paste',
+      { id: 'ct1', name: 'Navira Supply Terms', folder: 'sales', at: ago(2), source: 'paste',
         text: 'x'.repeat(400), format: 'plain' } ] }, view: 'templates' },
     tplLibAll: () => ({ canManage: true, loaded: true, list: [
       { id: 'tpl_1', name: 'Wanjiru Standard MSA', status: 'published', publishedVersion: 4,

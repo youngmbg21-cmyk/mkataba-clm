@@ -170,7 +170,7 @@ describe('F9b — the server holds the signed door and the version-file lifecycl
   });
 
   test('an executed contract rejects ANY change to its upload — the Word version ledger included', async () => {
-    const c = fixtureContract('MK-W1', 'Executed With Word History', 'Nampak Kenya', FOLDER_A, 1800000, 'Signed');
+    const c = fixtureContract('MK-W1', 'Executed With Word History', 'Namvik Kenya', FOLDER_A, 1800000, 'Signed');
     c.source='upload';
     c.upload=uploadBlock();
     c.execution={ at:new Date().toISOString(), by:'Amina Otieno' };
@@ -199,7 +199,7 @@ describe('F9b — the server holds the signed door and the version-file lifecycl
     } });
     assert.equal(up.status, 200);
     const fileId = up.json.id;
-    const c = fixtureContract('MK-W2', 'Live With Word Round', 'Nampak Kenya', FOLDER_A, 1800000, 'Under Review');
+    const c = fixtureContract('MK-W2', 'Live With Word Round', 'Namvik Kenya', FOLDER_A, 1800000, 'Under Review');
     c.source='upload';
     c.upload={ ...uploadBlock(), versions:[{ n:2, roundN:1, fileName:'returned-v2.docx', size:8, fileHash:'xyz', fileId }] };
     c.documents=[{ fileId, name:'returned-v2.docx', kind:'word-version' }];

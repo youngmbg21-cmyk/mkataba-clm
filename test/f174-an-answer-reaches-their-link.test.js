@@ -27,14 +27,14 @@ const assert = require('node:assert/strict');
 const { buildWorld } = require('./world');
 
 const BODY =
-  '<h1>Warehousing Agreement</h1><p>Between Wanjiru Catering Ltd and Samsung.</p>'
+  '<h1>Warehousing Agreement</h1><p>Between Wanjiru Catering Ltd and Sanmora.</p>'
   + '<h2>1. Definitions</h2><p>In this Agreement, Goods means the stored consignment.</p>'
   + '<h2>2. Scope of services</h2><p>The Provider shall store the Customer\'s Goods.</p>';
 
 const ME = { id: 'u_me', name: 'Young Mbagaya', role: 'admin', email: 'young@w.co.ke' };
 
 const contract = () => ({ id: 'MK-333', name: 'WH (Draft)',
-  counterparty: 'Samsung', status: 'Under Review', folder: 'proc',
+  counterparty: 'Sanmora', status: 'Under Review', folder: 'proc',
   fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [],
   value: 900000, redlineText: BODY, format: 'rich' });
 
@@ -60,7 +60,7 @@ async function bench(){
   const cl = win.negoClauseList(c).find(x => /Definitions/i.test(x.headingText));
   const theirs = await win.negoEditClause(c, cl.clauseId,
     '<p>In this Agreement, Goods means any consignment tendered.</p>',
-    { side: 'counterparty', author: 'Amina · Samsung' });
+    { side: 'counterparty', author: 'Amina · Sanmora' });
   win.state = Object.assign({}, win.state,
     { contracts: [c], activeId: c.id, view: 'redline', settings: {} });
   win.getContract = id => (String(id) === String(c.id) ? c : null);

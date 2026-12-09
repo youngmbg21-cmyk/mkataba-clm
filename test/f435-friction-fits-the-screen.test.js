@@ -60,11 +60,11 @@ const deal = (id, cp, round, changes, over = {}) => ({ id, name: id + ' agreemen
   status: 'Under Review', negotiation: { round, startedAt: ago(40), rounds: [] }, changes, ...over });
 /* A small book with every door live: signed deals, a round-1 signing, open refusals. */
 const book = () => [
-  deal('MK-1', 'Naivas', 4, [CH('Payment Terms', 'rejected', 'owner'), CH('Liability', 'accepted', 'owner')]),
-  deal('MK-2', 'Naivas', 3, [CH('Payment Terms', 'accepted', 'counterparty'), CH('Liability', 'rejected', 'owner')],
+  deal('MK-1', 'Navira', 4, [CH('Payment Terms', 'rejected', 'owner'), CH('Liability', 'accepted', 'owner')]),
+  deal('MK-2', 'Navira', 3, [CH('Payment Terms', 'accepted', 'counterparty'), CH('Liability', 'rejected', 'owner')],
     { status: 'Signed', execution: { at: ago(10) } }),
-  deal('MK-3', 'Copia', 1, [CH('Governing Law', 'accepted', 'owner')], { status: 'Signed', execution: { at: ago(30) } }),
-  deal('MK-4', 'Copia', 1, [CH('Governing Law', 'rejected', 'counterparty')], { status: 'Signed', execution: { at: ago(25) } }),
+  deal('MK-3', 'Copiva', 1, [CH('Governing Law', 'accepted', 'owner')], { status: 'Signed', execution: { at: ago(30) } }),
+  deal('MK-4', 'Copiva', 1, [CH('Governing Law', 'rejected', 'counterparty')], { status: 'Signed', execution: { at: ago(25) } }),
 ];
 function stage(contracts) {
   return loadViews(['js/clausemodel.js', 'js/views/intelligence.js'], {
@@ -142,7 +142,7 @@ describe('f435 (2) — six figures, the grammar\'s tile, the same doors', () => 
     assert.match(ledgerCss(), /#ig-friction button\.igx-fig\.on\{/, 'the lit tile is dressed, scoped to this tab');
   });
   test('a zero is still no door', () => {
-    const html = stage([deal('MK-9', 'Naivas', 2, [CH('Payment Terms', 'accepted', 'owner')])]).intelFrictionHtml();
+    const html = stage([deal('MK-9', 'Navira', 2, [CH('Payment Terms', 'accepted', 'owner')])]).intelFrictionHtml();
     assert.match(html, /<div class="igx-fig" data-igf-fig="open"/);
     assert.match(html, /<div class="igx-fig" data-igf-fig="round1"/);
   });
@@ -182,7 +182,7 @@ describe('f435 (3) — one row, two cards of one height, the long parts scroll i
       assert.ok(re.exec(det) && re.exec(det).index < sc, name + ' is above the scroller, fixed');
     const inside = det.slice(sc);
     assert.ok(/data-igf-open="MK-1"/.test(inside), 'refused and still open scrolls');
-    assert.ok(/data-igf-cp="Naivas"/.test(inside), 'and so does who contested it');
+    assert.ok(/data-igf-cp="Navira"/.test(inside), 'and so does who contested it');
     assert.ok(inside.indexOf('data-igf-open=') < inside.indexOf('data-igf-cp='), 'refused and still open first, as the picked picture draws it');
   });
   test('the other two panels scroll their lists too', () => {

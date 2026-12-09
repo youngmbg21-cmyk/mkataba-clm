@@ -51,7 +51,7 @@ function book(){
   for (let i = 0; out.length < N; i++){
     const f = JSON.parse(JSON.stringify(FIXTURES[i % FIXTURES.length]));
     f.id = 'MK-G' + String(1000 + i); f.name = f.name + ' ' + (i + 1);
-    f.counterparty = ['Kabras Sugar', 'Nandi Dairy', 'Naivas Supermarkets', 'Bidco Africa', 'Safaricom PLC', 'Twiga Foods', 'Kenya Power'][i % 7] + (i % 3 ? '' : ' Ltd');
+    f.counterparty = ['Kalimo Sugar', 'Nandi Dairy', 'Navira Supermarkets', 'Bredo Africa', 'Savanacom PLC', 'Ngiri Foods', 'Rift Power'][i % 7] + (i % 3 ? '' : ' Ltd');
     f.status = st[i % st.length];
     const d = new Date(); d.setDate(d.getDate() + ((i * 37) % 900) - 200);
     f.expiry = d.toISOString().slice(0, 10);
@@ -316,7 +316,7 @@ async function keepsPlace(page, scr, name, view){
 (async () => {
   const h = await startHati({ HATI_AGENTS_AUTO: 'off' });
   const W = await seedWorkspace(h, { contracts: book() });
-  for (let i = 0; i < 6; i++) await W.admin.json('/api/intake', { method: 'POST', body: { title: 'A supply agreement for depot ' + (i + 1), need: 'We need a supply agreement for the new depot, about KES 4M a year.', counterparty: 'Twiga Foods' } }).catch(() => {});
+  for (let i = 0; i < 6; i++) await W.admin.json('/api/intake', { method: 'POST', body: { title: 'A supply agreement for depot ' + (i + 1), need: 'We need a supply agreement for the new depot, about KES 4M a year.', counterparty: 'Ngiri Foods' } }).catch(() => {});
   for (let i = 0; i < 6; i++) await W.admin.json('/api/me/items', { method: 'POST', body: { kind: 'note', item: { title: 'Check the renewal ' + (i + 1), body: 'Look at the notice period before it renews.', contractId: 'MK-A1' } } }).catch(() => {});
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const all = [];

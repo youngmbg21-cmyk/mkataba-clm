@@ -50,15 +50,15 @@ const inDays = n => { const d = new Date(Date.now() + n * 864e5); return d.toISO
 function world(o){
   const w = buildWorld({ intakeView: true, registerView: true });
   const win = w.win;
-  /* Naivas is in the book, so a request with them reads as routine (intakeRoad) */
-  win.state = Object.assign(win.state || {}, { contracts: [{ id: 'MK-B1', name: 'Modern Trade Listing', counterparty: 'Naivas', folder: 'sales', status: 'Signed' }], settings: {}, view: 'intake' });
+  /* Navira is in the book, so a request with them reads as routine (intakeRoad) */
+  win.state = Object.assign(win.state || {}, { contracts: [{ id: 'MK-B1', name: 'Modern Trade Listing', counterparty: 'Navira', folder: 'sales', status: 'Signed' }], settings: {}, view: 'intake' });
   win.currentUser = () => ({ id: 'u1', name: 'Amina Otieno', role: 'admin' });
   win.canEdit = () => !(o && o.asker);
   win.FOLDERS = { sales: { id: 'sales', name: 'Sales' }, proc: { id: 'proc', name: 'Procurement' } };
   win.visibleFolders = () => Object.values(win.FOLDERS);
   if (win.insForce) win.insForce(true);
   win._intakeState.list = (o && o.list) || [
-    { id: 'REQ-1042', title: 'Mutual NDA with Naivas', need: 'Naivas want a two-month pilot. They asked for a mutual NDA first.', counterparty: 'Naivas', folder: 'sales', status: 'open', createdAt: at(1),
+    { id: 'REQ-1042', title: 'Mutual NDA with Navira', need: 'Navira want a two-month pilot. They asked for a mutual NDA first.', counterparty: 'Navira', folder: 'sales', status: 'open', createdAt: at(1),
       by: { id: 'u9', name: 'Wanjiru Kamau' }, assignee: { id: 'u1', name: 'Amina Otieno' }, lane: 'NDA', files: [{ id: 'f1', name: 'pilot-brief.pdf', size: 240000 }] },
     { id: 'REQ-1039', title: 'Reseller agreement for Uganda', need: 'A reseller in Kampala.', folder: 'sales', status: 'open', createdAt: at(4), by: { id: 'u8', name: 'Achieng Odhiambo' } },
     { id: 'REQ-1037', title: 'Event venue booking', need: 'The hotel sent their own contract.', folder: 'proc', status: 'open', createdAt: at(3), by: { id: 'u7', name: 'Brian Ochieng' },
@@ -162,7 +162,7 @@ describe('f797 (4) the request in Jambo\'s panel', () => {
     const { d } = open();
     const p = d.getElementById('ins-panel');
     assert.equal(txt(p.querySelector('.ik-need h3')), 'What Wanjiru asked for');
-    assert.equal(txt(p.querySelector('.ik-ask-q')), '“Naivas want a two-month pilot. They asked for a mutual NDA first.”');
+    assert.equal(txt(p.querySelector('.ik-ask-q')), '“Navira want a two-month pilot. They asked for a mutual NDA first.”');
     const rows = [...p.querySelectorAll('.jl-rows.ik-rows > div')].map(r => [txt(r.querySelector('dt')), txt(r.querySelector('dd'))]);
     assert.deepEqual(rows.map(r => r[0]), ['Counterparty', 'Stream', 'How it is handled', 'With', 'Asked']);
     /* re-pointed 19 Oct 2026 (second check): the drawing's words, "our own template, nothing unusual asked" */
@@ -194,15 +194,15 @@ describe('f797 (5) the counterparty\'s NDA today, read from the book', () => {
   test('5a none: "no NDA with them today"; in force: "an NDA in force, until …"; the name is the door to their contracts', () => {
     const x = world();
     x.win.cuKeyOf = n => String(n).toLowerCase();
-    x.win.cuCustomerOf = k => k === 'naivas' ? { key: k, items: [{ id: 'MK-1' }] } : null;
+    x.win.cuCustomerOf = k => k === 'navira' ? { key: k, items: [{ id: 'MK-1' }] } : null;
     let st = { state: 'none', n: 0 };
     x.win.cuNdaOf = () => st;
-    assert.equal(x.win.ikCpNdaWords('Naivas'), 'no NDA with them today');
+    assert.equal(x.win.ikCpNdaWords('Navira'), 'no NDA with them today');
     st = { state: 'inforce', ends: '2028-06-30', forGood: false };
-    assert.match(x.win.ikCpNdaWords('Naivas'), /^an NDA in force, until /);
+    assert.match(x.win.ikCpNdaWords('Navira'), /^an NDA in force, until /);
     st = { state: 'none' };
-    const html = x.win.ikCpHtml({ counterparty: 'Naivas' });
-    assert.match(html, /<button type="button" class="ik-cp-go" data-ik-cp="naivas"[^>]*>Naivas<\/button> <span class="ik-cp-nda">· no NDA with them today<\/span>/);
+    const html = x.win.ikCpHtml({ counterparty: 'Navira' });
+    assert.match(html, /<button type="button" class="ik-cp-go" data-ik-cp="navira"[^>]*>Navira<\/button> <span class="ik-cp-nda">· no NDA with them today<\/span>/);
     assert.doesNotMatch(x.win.ikCpHtml({ counterparty: 'Nobody Known' }), /<button/, 'a name the book has never seen is said plainly');
   });
   test('5b the reading is Parties\' own (cuNdaOf), and the door is Open party, landed on', () => {
@@ -249,7 +249,7 @@ describe('f797 (6) the paper that fits, read without AI; Start the draft chooses
     const x = withRank(world());
     const calls = [];
     x.win.openNewAgreement = o => calls.push(o);
-    x.win.intakePrefillOf = () => ({ counterparty: 'Naivas' });
+    x.win.intakePrefillOf = () => ({ counterparty: 'Navira' });
     const before = x.w.log.api.length;
     await x.win.intakeDraft('REQ-1042');
     assert.equal(calls.length, 1);

@@ -18,7 +18,7 @@ let h, W;
 before(async () => {
   h = await startHati(); W = await seedWorkspace(h);
   const c = await W.admin.json('/api/contracts/MK-B2');
-  c.metadata = { ...c.metadata, templateFields: { value: '78000000', party: 'Naivas' }, sourceSpans: { value: 'a total price of KES 78,000,000 payable monthly' } };
+  c.metadata = { ...c.metadata, templateFields: { value: '78000000', party: 'Navira' }, sourceSpans: { value: 'a total price of KES 78,000,000 payable monthly' } };
   const r = await W.admin.raw('/api/contracts/MK-B2', { method: 'PUT', body: { contract: c, baseVersion: c._v } });
   assert.equal(r.status, 200, r.text.slice(0, 200));
 });
@@ -34,8 +34,8 @@ test('metadata.sourceSpans.value (the phrase the amount was read from) is stripp
   assert.equal((r.metadata.sourceSpans || {}).value, undefined, 'the amount\'s source phrase reached them: ' + JSON.stringify(r.metadata.sourceSpans));
 });
 test('a request\'s stated value does not reach an editor without money', async () => {
-  const made = await W.admin.json('/api/intake', { method: 'POST', body: { title: 'Coast listing', need: 'A supply deal', counterparty: 'Naivas',
-    folder: 'sales', answers: { party: 'Naivas Supermarkets', value: '91000000' } } });
+  const made = await W.admin.json('/api/intake', { method: 'POST', body: { title: 'Coast listing', need: 'A supply deal', counterparty: 'Navira',
+    folder: 'sales', answers: { party: 'Navira Supermarkets', value: '91000000' } } });
   assert.ok(made && (made.id || made.request), 'control: request filed ' + JSON.stringify(made).slice(0, 160));
   /* RE-POINTED 2 Dec 2026 (owner's ruling "Asker, handler, admins"; f1415): the editor sees it once it is handed to them */
   const rq = made.request || made;

@@ -42,7 +42,7 @@ const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 function contract(over = {}){
   return { id: 'MK-950', name: 'Raw Material Supply — Coast',
-    counterparty: 'Naivas Supermarkets', template: 'RM', status: 'Under Review',
+    counterparty: 'Navira Supermarkets', template: 'RM', status: 'Under Review',
     folder: 'proc', value: 78000000, valueType: 'standard', fields: {}, metadata: {},
     audit: [], rounds: [], versions: [], signatures: [], comments: [],
     compliance: { consent: false },

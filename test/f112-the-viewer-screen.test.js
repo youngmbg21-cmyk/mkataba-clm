@@ -25,7 +25,7 @@ const VIEW_PAYLOAD = {
   kind: 'hati-share', purpose: 'view', viewOnly: true, org: 'Highland Corporate Ltd',
   asOf: '2026-07-30T09:00:00.000Z', round: 2,
   contract: {
-    id: 'MK-V1', name: 'Warehousing Services Agreement', counterparty: 'Brut Africa Ltd',
+    id: 'MK-V1', name: 'Warehousing Services Agreement', counterparty: 'Brava Africa Ltd',
     format: 'text', redlineText: 'Article 1 Payment\n\nPayable within thirty (30) days.',
     changes: [{ id: 'CHG-001', clauseId: 'cl-1', clauseLabel: 'Article 1 Payment',
       changeType: 'modify', status: 'pending',

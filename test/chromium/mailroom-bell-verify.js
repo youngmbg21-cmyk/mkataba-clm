@@ -39,9 +39,9 @@ const KEY = 'k'.repeat(32);
   /* W2 (9 Dec 2026): the sender is theirs only when VERIFIED — listed as trusted, and passed by the email service */
   await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, plainKey: true, verifiedSenders: ['everything@example.co.ke'], authServId: 'mx.example' } } });
   const sent = await h.client('mail').raw('/api/mailroom', { method: 'POST', headers: { 'x-hati-mailroom-key': KEY },
-    body: { from: 'Unrestricted Legal <everything@example.co.ke>', subject: 'Supply agreement from Kabras',
+    body: { from: 'Unrestricted Legal <everything@example.co.ke>', subject: 'Supply agreement from Kalimo',
       headers: [{ name: 'Authentication-Results', value: 'mx.example; spf=pass; dkim=pass; dmarc=pass header.from=example.co.ke' }],
-      attachments: [{ filename: 'Kabras supply.pdf', contentType: 'application/pdf', content: Buffer.from('%PDF-1.4 test').toString('base64') }] } });
+      attachments: [{ filename: 'Kalimo supply.pdf', contentType: 'application/pdf', content: Buffer.from('%PDF-1.4 test').toString('base64') }] } });
   const ID = sent.json && sent.json.ids && sent.json.ids[0];
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const errors = [];

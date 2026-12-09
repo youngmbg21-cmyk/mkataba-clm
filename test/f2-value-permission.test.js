@@ -47,7 +47,7 @@ describe('F2 — a no-values user receives no monetary amounts', () => {
   });
 
   test('search results carry no amounts', async () => {
-    const r = await W.novalues.raw('/api/search?q=Naivas');
+    const r = await W.novalues.raw('/api/search?q=Navira');
     assert.equal(r.status, 200);
     assert.ok(r.json.hits.length >= 1, 'search itself still works');
     assert.deepEqual(leaks(r.text), []);
@@ -122,8 +122,8 @@ describe('F2 — an admin sees values everywhere, unchanged', () => {
 
 describe('F2 — AI prompt assembly omits value figures', () => {
   const portfolio = () => [
-    { id: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar', value: 48000000, valueType: 'standard', text: 'sugar' },
-    { id: 'MK-B1', name: 'Modern Trade Listing', counterparty: 'Naivas Supermarkets', value: 85000000, valueType: 'standard', text: 'listing' },
+    { id: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar', value: 48000000, valueType: 'standard', text: 'sugar' },
+    { id: 'MK-B1', name: 'Modern Trade Listing', counterparty: 'Navira Supermarkets', value: 85000000, valueType: 'standard', text: 'listing' },
   ];
 
   test('graph: no amount reaches the model', async () => {
@@ -131,7 +131,7 @@ describe('F2 — AI prompt assembly omits value figures', () => {
     await W.novalues.json('/api/ai/graph', { method: 'POST', body: { query: 'highest value deals', contracts: portfolio() } });
     assert.equal(h.ai.calls.length, 1);
     assert.deepEqual(leaks(h.ai.lastPayloadText()), [], 'an amount reached the AI prompt');
-    assert.ok(h.ai.lastPayloadText().includes('Naivas'), 'the contracts themselves are still in the prompt');
+    assert.ok(h.ai.lastPayloadText().includes('Navira'), 'the contracts themselves are still in the prompt');
   });
 
   test('semantic search: no amount reaches the model', async () => {
@@ -202,7 +202,7 @@ describe('F2 — folder scope and value masking compose', () => {
     const r = await W.restricted.raw('/api/contracts?limit=200');
     assert.equal(r.json.total, 2);
     assert.deepEqual(leaks(r.text), []);
-    assert.ok(!r.text.includes('Naivas'));
+    assert.ok(!r.text.includes('Navira'));
     /* the whole-list file asks "take a copy" since the owner's ruling (8 Dec 2026, audit-tests/rule2-owner-rulings.test.js): the
        grant is given first, so this still checks what it was written for — the stream walls and the money columns */
     await W.admin.json('/api/users/' + W.users.restricted.id, { method: 'PATCH', body: { takeCopy: true } });

@@ -150,7 +150,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
     seed.signerPlan = [
       { id: 'sg_boss', party: 'internal', name: 'Amina Otieno', email: 'admin@example.co.ke',
         memberId: W.admin_id || 'u_admin', order: 1, signed: false },
-      { id: 'sg_them', party: 'counterparty', name: 'Kabras Signatory', email: 'p@kabras.co.ke', order: 2, signed: false },
+      { id: 'sg_them', party: 'counterparty', name: 'Kalimo Signatory', email: 'p@kalimo.co.ke', order: 2, signed: false },
     ];
     await put(admin, 'MK-A2', seed, cur.version);
 
@@ -246,19 +246,19 @@ const clone = o => JSON.parse(JSON.stringify(o));
     c.signatures = [];
     c.signerPlan = [
       { id: 'sg_us2', party: 'internal', name: 'Amina Otieno', email: 'admin@example.co.ke', order: 1, signed: true },
-      { id: 'sg_cp', party: 'counterparty', name: 'Kabras Signatory', email: 'p@kabras.co.ke', order: 2, signed: false }];
+      { id: 'sg_cp', party: 'counterparty', name: 'Kalimo Signatory', email: 'p@kalimo.co.ke', order: 2, signed: false }];
     c.signatures = [{ party: 'internal', name: 'Amina Otieno', at: new Date().toISOString(), method: 'session-authenticated' }];
     await put(admin, 'MK-A2', c, cur.version);
 
     const sh = await admin.json('/api/shares', { method: 'POST', body: {
       payload: { kind: 'hati-share', purpose: 'sign', org: 'Highland', sharedBy: 'Amina Otieno',
         contract: { id: 'MK-A2', name: 'Raw Milk Collection', counterparty: 'Nandi Dairy' } },
-      purpose: 'sign', recipient: { name: 'Kabras Signatory', email: 'p@kabras.co.ke' }, channel: 'link' } });
+      purpose: 'sign', recipient: { name: 'Kalimo Signatory', email: 'p@kalimo.co.ke' }, channel: 'link' } });
     const tok = sh.token || (sh.link || '').split('share=')[1];
 
     const resp = await fetch(`${h.base}/api/shares/${tok}/respond`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ kind: 'hati-response', action: 'sign', name: 'Kabras Signatory',
+      body: JSON.stringify({ kind: 'hati-response', action: 'sign', name: 'Kalimo Signatory',
         at: '2020-01-01T00:00:00.000Z' }) });
     const body = await resp.text();
     const fin = await get(admin, 'MK-A2');

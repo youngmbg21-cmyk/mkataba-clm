@@ -61,9 +61,9 @@ const ok = (n, c, d) => { c ? pass++ : fail++; console.log((c ? '  ok   ' : '  F
 const DAY = 86400000, ago = d => new Date(Date.now() - d * DAY).toISOString();
 const CONTRACTS = [
   H.fixtureContract('MK-JA1', 'Raw milk supply', 'Nandi Dairy', H.FOLDER_A, 12e6, 'Signed'),
-  H.fixtureContract('MK-JA2', 'Cold chain logistics', 'Siginon Group', H.FOLDER_A, 8e6, 'Under Review'),
-  H.fixtureContract('MK-JA3', 'Office lease', 'Britam Properties', H.FOLDER_B, 4e6, 'Signed'),
-  H.fixtureContract('MK-JA4', 'Packaging services', 'Nampak Kenya', H.FOLDER_B, 3e6, 'Draft'),
+  H.fixtureContract('MK-JA2', 'Cold chain logistics', 'Sigoran Group', H.FOLDER_A, 8e6, 'Under Review'),
+  H.fixtureContract('MK-JA3', 'Office lease', 'Brivam Properties', H.FOLDER_B, 4e6, 'Signed'),
+  H.fixtureContract('MK-JA4', 'Packaging services', 'Namvik Kenya', H.FOLDER_B, 3e6, 'Draft'),
   H.fixtureContract('MK-JA5', 'Mutual NDA', 'Juno Ltd', H.FOLDER_A, 0, 'Signed'),
 ];
 /* History for the rebuild (section 17): a file imported 10 days ago and checked

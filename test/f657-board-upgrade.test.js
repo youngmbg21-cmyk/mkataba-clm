@@ -38,17 +38,17 @@ const mon = (off, d = 15) => { const t = new Date(); const x = new Date(t.getFul
 function book(){
   const cs = [];
   const add = (id, cp, status, value, folder, o) => cs.push(Object.assign({ id, name: 'Agreement ' + id, counterparty: cp, status, value, folder, kind: id.charCodeAt(4) % 2 ? 'Supply' : 'Lease', expiry: mon(10), audit: [], metadata: {} }, o || {}));
-  const cps = ['Juno AB', 'Juno AB', 'Naivas', 'Juno AB', 'Bidco', 'Naivas', 'Sendy', 'Kevian', 'Tuskys', 'Coast Motors', 'Siginon', 'Juno AB'];
+  const cps = ['Juno AB', 'Juno AB', 'Navira', 'Juno AB', 'Bredo', 'Navira', 'Senda', 'Kevaro', 'Tuskon', 'Coast Motors', 'Sigoran', 'Juno AB'];
   for (let k = 0; k < 24; k++){
     const off = -1 - (k % 20);
     add('MK-' + (100 + k), cps[k % cps.length], 'Signed', 1e6 * (1 + (k % 5)), k % 3 ? 'proc' : 'sales',
       { signedAt: mon(off, 10) + 'T10:00:00.000Z', _raisedAt: mon(off - 1, 5) + 'T10:00:00.000Z', expiry: k % 4 ? mon(14 - (k % 9)) : mon(-2) });
   }
   add('MK-200', 'Juno AB', 'Draft', 5e6, 'sales', { _raisedAt: mon(-2, 5) + 'T10:00:00.000Z' });
-  add('MK-201', 'Bidco', 'Under Review', 7e6, 'proc', { _raisedAt: mon(-3, 5) + 'T10:00:00.000Z' });
-  add('MK-202', 'Naivas', 'Draft', 2e6, 'proc', { _raisedAt: mon(-4, 5) + 'T10:00:00.000Z' });
-  add('MK-204', 'Kevian', 'Declined', 1e6, 'proc', { _raisedAt: mon(-4, 5) + 'T10:00:00.000Z' });
-  add('MK-203', 'Sendy', 'Signed', 3e6, 'sales');                               /* executed, no signing date */
+  add('MK-201', 'Bredo', 'Under Review', 7e6, 'proc', { _raisedAt: mon(-3, 5) + 'T10:00:00.000Z' });
+  add('MK-202', 'Navira', 'Draft', 2e6, 'proc', { _raisedAt: mon(-4, 5) + 'T10:00:00.000Z' });
+  add('MK-204', 'Kevaro', 'Declined', 1e6, 'proc', { _raisedAt: mon(-4, 5) + 'T10:00:00.000Z' });
+  add('MK-203', 'Senda', 'Signed', 3e6, 'sales');                               /* executed, no signing date */
   return cs;
 }
 function world(){
@@ -129,7 +129,7 @@ describe('f657 (G3) labels never collide or get cut silently', () => {
   test('a name too long for its room ends in "…"; one that fits is left alone', () => {
     const w = world();
     assert.equal(w._hbFitText('Juno', 100, 12), 'Juno');
-    const cut = w._hbFitText('Kenya Power and Lighting Company Limited', 80, 12);
+    const cut = w._hbFitText('Rift Power and Lighting Company Limited', 80, 12);
     assert.match(cut, /…$/); assert.ok(w._hbTextW(cut, 12) <= 80 + 12, 'fits its room');
     assert.ok(w._hbEvery(['Jan', 'Feb', 'Mar'], 10, 12, 1) > 1, 'labels wider than their slot skip so they never touch');
   });
@@ -334,8 +334,8 @@ describe('f657 (G9) copy as image, copy table', () => {
 describe('f657 (G10) one value, said plainly', () => {
   test('a single bar becomes its number, named, with the views that would draw more', () => {
     const w = world();
-    const { D, P, cs } = card(w, { split: { by: 'folder' }, pic: 'bars' }, 'Siginon contracts');
-    assert.ok(cs.length >= 1 && cs.every(c => c.counterparty === 'Siginon'));
+    const { D, P, cs } = card(w, { split: { by: 'folder' }, pic: 'bars' }, 'Sigoran contracts');
+    assert.ok(cs.length >= 1 && cs.every(c => c.counterparty === 'Sigoran'));
     const html = w.hbChartHtml(D, cs, false);
     if (P.split && new Set(cs.map(c => c.folder)).size === 1){
       assert.match(html, /class="hb-small"/);

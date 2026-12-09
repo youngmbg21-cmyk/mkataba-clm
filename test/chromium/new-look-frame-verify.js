@@ -28,7 +28,7 @@ const EXEC = process.env.CHROMIUM_BIN || (fs.existsSync('/opt/pw-browsers/chromi
 let fails = 0;
 const check = (name, ok, more) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${more ? ' — ' + (typeof more === 'string' ? more : JSON.stringify(more)) : ''}`); if (!ok) fails++; };
 const until = async (page, fn, arg, ms = 15000) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (_) { return false; } };
-const BODY = 'SUPPLY AGREEMENT\n\n1. Parties\nThis agreement is made between Highland Corporate Ltd and Kabras Sugar.\n\n3. Payment\nPayment is due within thirty days of invoice.';
+const BODY = 'SUPPLY AGREEMENT\n\n1. Parties\nThis agreement is made between Highland Corporate Ltd and Kalimo Sugar.\n\n3. Payment\nPayment is due within thirty days of invoice.';
 
 /* the frame as the page draws it: the panel that holds Jambo's box, and the page's white sheet beside it */
 const FRAME = () => {
@@ -53,7 +53,7 @@ const FRAME = () => {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const h = await startHati();
-  const a = fixtureContract('MK-902', 'Supply Agreement', 'Kabras Sugar', 'proc', 4000000, 'Under Review', BODY);
+  const a = fixtureContract('MK-902', 'Supply Agreement', 'Kalimo Sugar', 'proc', 4000000, 'Under Review', BODY);
   const b = fixtureContract('MK-903', 'Raw Milk Collection', 'Nandi Dairy', 'proc', 36000000, 'Signed', BODY);
   await seedWorkspace(h, { contracts: [a, b], approvalRules: [] });
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });

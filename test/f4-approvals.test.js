@@ -32,9 +32,9 @@ function contract(id, name, counterparty, value, createdBy) {
 }
 
 const CONTRACTS = [
-  contract('MK-1', 'Big Sugar Deal', 'Kabras Sugar', 40000000, 'Amina Otieno'),
+  contract('MK-1', 'Big Sugar Deal', 'Kalimo Sugar', 40000000, 'Amina Otieno'),
   contract('MK-2', 'Big Milk Deal', 'Nandi Dairy', 30000000, 'Wanjiku Kamau'),
-  contract('MK-3', 'Small Carton Order', 'Statpack', 100000, 'Wanjiku Kamau'),
+  contract('MK-3', 'Small Carton Order', 'Statveck', 100000, 'Wanjiku Kamau'),
 ];
 
 function render(user, { money = true, contracts = CONTRACTS } = {}) {

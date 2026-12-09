@@ -38,12 +38,12 @@ const { buildWorld } = require('./world');
 const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const live = id => ({ negotiation: { rounds: [{ n: 1 }] }, changes: [{ id: 'ch-' + id, clauseId: 'c1', by: 'us' }] });
 const BOOK = [
-  { id: 'MK-1', name: 'Supply', counterparty: 'Naivas', status: 'Signed', folder: 'sales', lastAction: '2026-10-02', metadata: {} },
+  { id: 'MK-1', name: 'Supply', counterparty: 'Navira', status: 'Signed', folder: 'sales', lastAction: '2026-10-02', metadata: {} },
   { id: 'MK-2', name: 'Listing', counterparty: 'Juno', status: 'Draft', folder: 'proc', lastAction: '2026-10-03', metadata: {} },
   { id: 'MK-3', name: 'Services', counterparty: 'Acme', status: 'Under Review', folder: 'sales', lastAction: '2026-10-04', metadata: {}, ...live('MK-3') },
-  { id: 'MK-4', name: 'Haulage', counterparty: 'Bidco', status: 'Draft', folder: 'proc', lastAction: '2026-10-05', metadata: {}, ...live('MK-4') },
+  { id: 'MK-4', name: 'Haulage', counterparty: 'Bredo', status: 'Draft', folder: 'proc', lastAction: '2026-10-05', metadata: {}, ...live('MK-4') },
   /* a negotiation record on a signed deal is not live (negoIsLive's own rule) */
-  { id: 'MK-5', name: 'Lease', counterparty: 'Twiga', status: 'Signed', folder: 'sales', lastAction: '2026-10-06', metadata: {}, ...live('MK-5') },
+  { id: 'MK-5', name: 'Lease', counterparty: 'Ngiri', status: 'Signed', folder: 'sales', lastAction: '2026-10-06', metadata: {}, ...live('MK-5') },
 ];
 const world = (show = 'list') => {
   /* the Negotiations view's file stands beside the register: negoIsLive is its reading */
@@ -142,8 +142,8 @@ describe('f693 (2) the Stage box on the place', () => {
 const iso4 = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const monthStart = off => { const n = new Date(); n.setHours(0, 0, 0, 0); return iso4(new Date(n.getFullYear(), n.getMonth() + off, 1)); };
 const QUICK_BOOK = () => BOOK.map(c => ({ ...c, expiry: monthStart(18) })).concat([
-  { id: 'MK-6', name: 'Old lease', counterparty: 'Twiga', status: 'Signed', folder: 'sales', lastAction: '2026-10-01', metadata: {}, expiry: monthStart(-4) },
-  { id: 'MK-7', name: 'Haulage', counterparty: 'Bidco', status: 'Signed', folder: 'proc', lastAction: '2026-10-05', metadata: {}, expiry: monthStart(18),
+  { id: 'MK-6', name: 'Old lease', counterparty: 'Ngiri', status: 'Signed', folder: 'sales', lastAction: '2026-10-01', metadata: {}, expiry: monthStart(-4) },
+  { id: 'MK-7', name: 'Haulage', counterparty: 'Bredo', status: 'Signed', folder: 'proc', lastAction: '2026-10-05', metadata: {}, expiry: monthStart(18),
     obligations: [{ id: 'o1', desc: 'Send the certificate', party: 'theirs', due: monthStart(-2), status: 'open' }] },
 ]);
 const quickWorld = () => {

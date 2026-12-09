@@ -274,8 +274,8 @@ describe('f413 (3) — late promises: prepared, told, never sent by itself', () 
     owner = W.users.unrestricted;
     /* planted: the server no longer lets a save say this (Deep Check round 5) */
     await plantContract(h, W.admin, {
-      ...fixtureContract('MK-LC-1', 'Stock reporting', 'Kabras Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
-      counterpartyEmail: 'ops@kabras.example', owner: { id: owner.id, name: owner.name },
+      ...fixtureContract('MK-LC-1', 'Stock reporting', 'Kalimo Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
+      counterpartyEmail: 'ops@kalimo.example', owner: { id: owner.id, name: owner.name },
       obligations: [
         { id: 'o1', desc: 'Deliver the Q3 stock report', party: 'theirs', due: day(-5), status: 'open' },
         { id: 'o2', desc: 'Send the insurance certificate', party: 'theirs', due: day(-20), status: 'open', chasedAt: day(-10), chasedBy: 'Amina', chaseMailedAt: day(-10) },   /* its first letter left (R9-15) */
@@ -293,7 +293,7 @@ describe('f413 (3) — late promises: prepared, told, never sent by itself', () 
     assert.equal(out.told, 1);
     assert.equal(out.skipped.earlierStep, 1, 'a step held by the one before it is not chased');
     const box = await outbox(W);
-    assert.equal(box.filter(m => (m.to_addr || m.to) === 'ops@kabras.example').length, 0, 'NOTHING went to the other side');
+    assert.equal(box.filter(m => (m.to_addr || m.to) === 'ops@kalimo.example').length, 0, 'NOTHING went to the other side');
     const mine = box.filter(m => /chase\(s\) ready for you/.test(m.subject));
     assert.equal(mine.length, 1);
     assert.match(mine[0].body, /Deliver the Q3 stock report — \d+ days late\. The first chase is ready\./);
@@ -304,7 +304,7 @@ describe('f413 (3) — late promises: prepared, told, never sent by itself', () 
   test('3b the firmer chase is a person\'s press, in its own words', async () => {
     const r = await W.admin.json('/api/contracts/MK-LC-1/chase', { method: 'POST', body: { obligationId: 'o2', firm: true } });
     assert.equal(r.ok, true);
-    const m = (await outbox(W)).find(x => (x.to_addr || x.to) === 'ops@kabras.example');
+    const m = (await outbox(W)).find(x => (x.to_addr || x.to) === 'ops@kalimo.example');
     assert.match(m.subject, /^Second reminder: Send the insurance certificate/);
     /* Re-pointed on the merge (28 Sep 2026): the chase letter writes its days
        in words in the reader's language ("21 September 2026"), not ISO. */
@@ -343,8 +343,8 @@ describe('f413 (3o) — our promises: the person who owes it is reminded', () =>
     owner = W.users.unrestricted;
     /* planted: the server no longer lets a save say this (Deep Check round 5) */
     await plantContract(h, W.admin, {
-      ...fixtureContract('MK-OP-1', 'Cold store services', 'Kabras Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
-      counterpartyEmail: 'ops@kabras.example', owner: { id: owner.id, name: owner.name },
+      ...fixtureContract('MK-OP-1', 'Cold store services', 'Kalimo Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
+      counterpartyEmail: 'ops@kalimo.example', owner: { id: owner.id, name: owner.name },
       obligations: [
         { id: 'p7', desc: 'Pay the deposit', party: 'ours', due: day(7), status: 'open' },
         { id: 'p0', desc: 'Send the site plan', due: day(0), status: 'open' },
@@ -367,7 +367,7 @@ describe('f413 (3o) — our promises: the person who owes it is reminded', () =>
     assert.ok(!box.some(m => /File the audit/.test(m.subject + (m.body || ''))), 'day four: nobody is written to');
     assert.ok(!box.some(m => /Already done/.test(m.subject)), 'a promise kept is not reminded');
     assert.ok(!box.some(m => /Their report/.test(m.subject)), 'their side is not this agent\'s');
-    assert.equal(box.filter(m => to(m) === 'ops@kabras.example').length, 0, 'NOTHING went to the other side');
+    assert.equal(box.filter(m => to(m) === 'ops@kalimo.example').length, 0, 'NOTHING went to the other side');
   });
   test('3o-b a second run tells nobody twice, and the run is on the log', async () => {
     const again = await W.admin.json('/api/agents/ours/run', { method: 'POST', body: {} });
@@ -378,7 +378,7 @@ describe('f413 (3o) — our promises: the person who owes it is reminded', () =>
   test('3o-c switched off, it reminds nobody — the sweep does not quietly do it instead', async () => {
     /* planted: the server no longer lets a save say this (Deep Check round 5) */
     await plantContract(h, W.admin, {
-      ...fixtureContract('MK-OP-2', 'Loading bay', 'Kabras Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
+      ...fixtureContract('MK-OP-2', 'Loading bay', 'Kalimo Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
       owner: { id: owner.id, name: owner.name },
       obligations: [{ id: 'q7', desc: 'Pay the bay rent', party: 'ours', due: day(7), status: 'open' }] });
     await W.admin.json('/api/agents/ours/settings', { method: 'PUT', body: { on: false } });

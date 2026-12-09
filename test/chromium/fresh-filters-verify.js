@@ -58,14 +58,14 @@ function book(){
     { expiry: iso(days), owner: { name: 'Amina Otieno' },
       metadata: { value: 1000000, currency: 'KES', expiryDate: iso(days), noticePeriodDays: 30 } });
   return [
-    fixtureContract('MK-D1', 'Draft Sugar Supply', 'Kabras Sugar', FOLDER_A, 2000000, 'Draft'),
-    fixtureContract('MK-D2', 'Draft Retail Listing', 'Carrefour Kenya', FOLDER_B, 3000000, 'Draft'),
+    fixtureContract('MK-D1', 'Draft Sugar Supply', 'Kalimo Sugar', FOLDER_A, 2000000, 'Draft'),
+    fixtureContract('MK-D2', 'Draft Retail Listing', 'Carrevale Kenya', FOLDER_B, 3000000, 'Draft'),
     fixtureContract('MK-R1', 'Milk Collection', 'Nandi Dairy', FOLDER_A, 4000000, 'Under Review'),
-    fixtureContract('MK-R2', 'Retail Supply — Coast', 'Naivas Supermarkets', FOLDER_B, 5000000, 'Under Review'),
+    fixtureContract('MK-R2', 'Retail Supply — Coast', 'Navira Supermarkets', FOLDER_B, 5000000, 'Under Review'),
     owned('MK-S1', 'Raw Materials Supply', 'Juno Limited', FOLDER_A, 45),
-    owned('MK-S2', 'Packaging Supply', 'Samsung', FOLDER_A, 51),
-    owned('MK-S3', 'Modern Trade Listing', 'Naivas Supermarkets', FOLDER_B, 57),
-    owned('MK-S4', 'Logistics Services', 'Maersk', FOLDER_B, 63),
+    owned('MK-S2', 'Packaging Supply', 'Sanmora', FOLDER_A, 51),
+    owned('MK-S3', 'Modern Trade Listing', 'Navira Supermarkets', FOLDER_B, 57),
+    owned('MK-S4', 'Logistics Services', 'Mervik', FOLDER_B, 63),
   ];
 }
 
@@ -202,11 +202,11 @@ function book(){
        the one way a stage is picked in the new look (it lands on that stage's list) */
     if (hasSigned) await openStage('live');
     await page.waitForTimeout(900);
-    await page.fill('[data-lh-seat="contracts"] input[data-lh-q]', 'Naiv');
+    await page.fill('[data-lh-seat="contracts"] input[data-lh-q]', 'Navi');
     await page.waitForTimeout(700);
     const c2 = await onContracts();
     check('C2 typed while Contracts is on screen, the search keeps the stage chosen there (control)',
-      c2.stage === 'live' && c2.query === 'Naiv' && c2.rows.join(',') === 'MK-S3',
+      c2.stage === 'live' && c2.query === 'Navi' && c2.rows.join(',') === 'MK-S3',
       `stage ${c2.stage} · query "${c2.query}" · ${c2.rows.join(', ') || 'nothing'}`);
 
     /* ================ D. THE PHONE'S TILE ================================= */

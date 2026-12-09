@@ -21,7 +21,7 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 /* a contract the way the fixtures make one, at any value and currency */
 function money(id, value, folder, extra) {
   return Object.assign({
-    id, name: 'Money ' + id, counterparty: 'Kabras Sugar', folder: folder || 'proc', value, valueType: 'standard',
+    id, name: 'Money ' + id, counterparty: 'Kalimo Sugar', folder: folder || 'proc', value, valueType: 'standard',
     status: 'Under Review', template: 'RM', lastAction: '10 Jul 2026', expiry: '2030-06-30', hash: null, signedAt: null,
     fields: { value: String(value) }, metadata: { value, currency: 'KES' },
     comments: [], audit: [{ at: new Date().toISOString(), user: 'System', action: 'Created', detail: 'fixture' }],

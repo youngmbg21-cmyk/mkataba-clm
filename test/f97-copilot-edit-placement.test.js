@@ -264,7 +264,7 @@ const RICH = [
 
 function contractFixture(){
   return { id: 'MK-960', name: 'Supply and Services Agreement',
-    counterparty: 'Naivas Supermarkets', template: 'RM', status: 'Under Review',
+    counterparty: 'Navira Supermarkets', template: 'RM', status: 'Under Review',
     folder: 'proc', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
     signatures: [], comments: [], redlineText: RICH, format: 'rich' };
 }
@@ -524,7 +524,7 @@ const FLAT = ['<p>The Supplier shall deliver the goods to the named warehouse.</
 async function spanPage(opts = {}){
   const w = buildWorld({ negotiationView: true });
   const { win } = w;
-  const c = { id: 'MK-980', name: 'Flat Supply Agreement', counterparty: 'Naivas Supermarkets',
+  const c = { id: 'MK-980', name: 'Flat Supply Agreement', counterparty: 'Navira Supermarkets',
     template: 'RM', status: 'Under Review', folder: 'proc', fields: {}, metadata: {}, audit: [],
     rounds: [], versions: [], signatures: [], comments: [], redlineText: FLAT, format: 'rich' };
   const panel = { cards: [], said: [] };

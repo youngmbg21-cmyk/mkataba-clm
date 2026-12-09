@@ -39,13 +39,13 @@ const FILES = ['js/obligations.js', 'js/desknight.js', 'js/views/home.js'];
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const book = () => ([
-  { id: 'MK-1', name: 'Warehouse', counterparty: 'Siginon', status: 'Signed', value: 10e6, expiry: day(40),
+  { id: 'MK-1', name: 'Warehouse', counterparty: 'Sigoran', status: 'Signed', value: 10e6, expiry: day(40),
     metadata: { expiryDate: day(40), noticePeriodDays: 30 }, audit: [] },
-  { id: 'MK-2', name: 'Distribution', counterparty: 'Sendy', status: 'Signed', value: 20e6, expiry: day(200),
+  { id: 'MK-2', name: 'Distribution', counterparty: 'Senda', status: 'Signed', value: 20e6, expiry: day(200),
     metadata: { expiryDate: day(200), noticePeriodDays: 30 }, audit: [] },
-  { id: 'MK-3', name: 'Packaging', counterparty: 'Bidco', status: 'Draft', value: 5e6, audit: [] },
-  { id: 'MK-4', name: 'Retail', counterparty: 'Naivas', status: 'Under Review', value: 7e6, audit: [] },
-  { id: 'MK-5', name: 'Closed one', counterparty: 'Tuskys', status: 'Declined', value: 9e6, audit: [] },
+  { id: 'MK-3', name: 'Packaging', counterparty: 'Bredo', status: 'Draft', value: 5e6, audit: [] },
+  { id: 'MK-4', name: 'Retail', counterparty: 'Navira', status: 'Under Review', value: 7e6, audit: [] },
+  { id: 'MK-5', name: 'Closed one', counterparty: 'Tuskon', status: 'Declined', value: 9e6, audit: [] },
 ]);
 /* THE REAL owner check, lifted out of core.js (this stage does not load it):
    the decisions card asks it of every renewal since 27 Sep 2026, and a

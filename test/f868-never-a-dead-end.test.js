@@ -40,7 +40,7 @@ describe('f868 (1) an empty reply is asked once more', () => {
   test('no words and no tool → the model is asked to deliver, and its answer is the answer', async () => {
     ai.reset();
     ai.script([{ type: 'text', text: '' }], deliver({ answer: 'KES 48,000,000.', citations: [{ id: 'MK-A1' }] }));
-    const r = await ask(W.admin, 'how much is the Kabras deal worth');
+    const r = await ask(W.admin, 'how much is the Kalimo deal worth');
     assert.equal(r.answer, 'KES 48,000,000.');
     assert.equal(r.empty, undefined);
     const nudge = JSON.stringify(ai.calls[1].body.messages.slice(-1));
@@ -70,7 +70,7 @@ describe('f868 (2) the last step delivers; no answer says why and offers the way
     assert.doesNotMatch(r.answer, /wasn.t able to finish|couldn.t finish/);
     ai.reset();
     ai.script([{ type: 'text', text: '' }], [{ type: 'text', text: '' }]);
-    const s = await ask(W.restricted, 'Naivas listing retail');
+    const s = await ask(W.restricted, 'Navira listing retail');
     assert.deepEqual(mentionsFolderB(JSON.stringify(s)), [], 'the way on stays inside the reader\'s walls');
   });
   test('the stream says the same', async () => {
@@ -86,10 +86,10 @@ describe('f868 (2) the last step delivers; no answer says why and offers the way
 describe('f868 (3) "which did you mean?"', () => {
   test('two to four choices, each a door the reader may stand at', async () => {
     ai.reset();
-    ai.script(deliver({ answer: 'Which Naivas contract?', choices: [
+    ai.script(deliver({ answer: 'Which Navira contract?', choices: [
       { label: 'Modern Trade Listing', door: { kind: 'contract', contractId: 'MK-B1' } },
       { label: 'Retail Supply — Coast', door: { kind: 'contract', contractId: 'MK-B2' } }] }));
-    const r = await ask(W.admin, 'the Naivas one');
+    const r = await ask(W.admin, 'the Navira one');
     assert.deepEqual(r.choices.map(c => c.door.contractId), ['MK-B1', 'MK-B2']);
   });
   test('a choice the reader cannot open is dropped, and one left is no question', async () => {
@@ -133,7 +133,7 @@ describe('f868 (5) the quote opens its clause; markup typed into an answer is re
   test('a plain question is answered where it was asked; a quote that is not in the contract opens nothing', async () => {
     ai.reset();
     ai.script(deliver({ answer: 'Thirty days.', citations: [{ id: 'MK-A1', quote: 'The total contract value is KES 48,000,000 payable within thirty days.' }] }));
-    assert.equal((await ask(W.admin, 'how fast do we pay Kabras')).goto, null);
+    assert.equal((await ask(W.admin, 'how fast do we pay Kalimo')).goto, null);
     ai.reset();
     ai.script(deliver({ answer: 'There.', citations: [{ id: 'MK-A1', quote: 'Words this contract never had in it at all, anywhere.' }] }));
     assert.equal((await ask(W.admin, 'show me the bit about penalties')).goto, null);
@@ -158,14 +158,14 @@ describe('f868 (5) the quote opens its clause; markup typed into an answer is re
 });
 
 describe('f868 (6) a contract named and not asked about opens', () => {
-  test('"opne MK-A1" and "the kabras suger deal" open the one contract the answer rests on; a question does not', async () => {
-    for (const q of ['opne MK-A1', 'the kabras suger deal']){
+  test('"opne MK-A1" and "the kalimo suger deal" open the one contract the answer rests on; a question does not', async () => {
+    for (const q of ['opne MK-A1', 'the kalimo suger deal']){
       ai.reset(); ai.script(deliver({ answer: 'MK-A1 · Refined Sugar Supply.', citations: [{ id: 'MK-A1' }] }));
       const r = await ask(W.admin, q);
       assert.deepEqual(r.goto && r.goto.door, { kind: 'contract', contractId: 'MK-A1', tab: 'open' }, q);
     }
     ai.reset(); ai.script(deliver({ answer: 'Signed.', citations: [{ id: 'MK-A1' }] }));
-    assert.equal((await ask(W.admin, 'what stage is the kabras deal at')).goto, null);
+    assert.equal((await ask(W.admin, 'what stage is the kalimo deal at')).goto, null);
     ai.reset(); ai.script(deliver({ answer: 'Here.', citations: [{ id: 'MK-A1' }] }));
     assert.equal((await ask(W.admin, 'the coffee thing')).goto, null, 'a contract the words do not name is not opened');
   });
@@ -174,13 +174,13 @@ describe('f868 (6) a contract named and not asked about opens', () => {
 describe('f868 (7) a question asked back in plain words comes back with its choices', () => {
   test('"which did you mean?" typed as text is asked once more, through deliver_answer', async () => {
     ai.reset();
-    ai.script([{ type: 'text', text: 'Which Naivas contract did you mean?' }],
-      deliver({ answer: 'Which Naivas contract?', choices: [{ label: 'Modern Trade Listing', door: { kind: 'contract', contractId: 'MK-B1' } }, { label: 'Retail Supply — Coast', door: { kind: 'contract', contractId: 'MK-B2' } }] }));
-    const r = await ask(W.admin, 'the Naivas one');
+    ai.script([{ type: 'text', text: 'Which Navira contract did you mean?' }],
+      deliver({ answer: 'Which Navira contract?', choices: [{ label: 'Modern Trade Listing', door: { kind: 'contract', contractId: 'MK-B1' } }, { label: 'Retail Supply — Coast', door: { kind: 'contract', contractId: 'MK-B2' } }] }));
+    const r = await ask(W.admin, 'the Navira one');
     assert.equal(r.choices.length, 2);
     assert.match(JSON.stringify(ai.calls[1].body.messages.slice(-1)), /2-4 choices/);
     ai.reset(); ai.script([{ type: 'text', text: 'It is worth KES 48,000,000.' }]);
-    assert.equal((await ask(W.admin, 'how much is the Kabras deal worth')).answer, 'It is worth KES 48,000,000.', 'a plain answer stands, no second call');
+    assert.equal((await ask(W.admin, 'how much is the Kalimo deal worth')).answer, 'It is worth KES 48,000,000.', 'a plain answer stands, no second call');
     assert.equal(ai.calls.length, 1);
   });
 });

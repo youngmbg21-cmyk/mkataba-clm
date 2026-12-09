@@ -13,10 +13,10 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startHati, seedWorkspace, fixtureContract, FOLDER_A, FOLDER_B } = require('./helpers');
 
-const BODY = ['DISTRIBUTION AGREEMENT', '', 'This agreement is made between Highland Corporate Ltd and Carrefour Kenya.', '', '1 Law', '',
+const BODY = ['DISTRIBUTION AGREEMENT', '', 'This agreement is made between Highland Corporate Ltd and Carrevale Kenya.', '', '1 Law', '',
   'This agreement is governed by the laws of Kenya and any dispute goes to the courts of Nairobi.', '', '2 Notice', '',
   'Either side may end it on thirty days notice in writing to the other side at its address.'].join('\n');
-const REAL = 'Exclusive Distribution — Carrefour Kenya', PARTY = 'Carrefour Kenya';
+const REAL = 'Exclusive Distribution — Carrevale Kenya', PARTY = 'Carrevale Kenya';
 const RISK = 'LEASE\n\n1 Liability\n\nNothing in this lease limits the liability of the tenant for any loss whatsoever arising.\n';
 let h, W;
 before(async () => {
@@ -24,7 +24,7 @@ before(async () => {
   W = await seedWorkspace(h, { approvalRules: [], contracts: [
     { ...fixtureContract('FAL-1', REAL, PARTY, FOLDER_B, 9e8, 'Under Review', BODY), owner: null },
     fixtureContract('RSK-1', 'Risky Lease — Acme', 'Acme', FOLDER_A, 1e6, 'Under Review', RISK),
-    fixtureContract('OTH-1', 'Shelf placement — Quickmart', 'Quickmart', FOLDER_A, 2e6, 'Signed', BODY.replace(/Carrefour Kenya/g, 'Quickmart')),
+    fixtureContract('OTH-1', 'Shelf placement — Swiftmart', 'Swiftmart', FOLDER_A, 2e6, 'Signed', BODY.replace(/Carrevale Kenya/g, 'Swiftmart')),
   ] });
   const c = await W.admin.json('/api/contracts/FAL-1'); const v = c._v; delete c._v;
   c.owner = { id: W.users.unrestricted.id, name: W.users.unrestricted.name };

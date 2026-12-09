@@ -40,7 +40,7 @@ const BASE = [
 
 function contractFixture(over = {}){
   return { id: 'MK-238', name: 'Raw Material Supply Agreement',
-    counterparty: 'Kabras Sugar', template: 'RM', status: 'Under Review',
+    counterparty: 'Kalimo Sugar', template: 'RM', status: 'Under Review',
     folder: 'proc', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
     signatures: [], comments: [], redlineText: BASE, format: 'text', ...over };
 }
@@ -55,7 +55,7 @@ async function page(){
      (decidable) and the owner's own (sendable) — the two card shapes whose
      verbs the window must not offer. */
   await win.negoFileProposal(c, win.negoBaseText(c).replace('thirty (30) days', 'sixty (60) days'),
-    { side: 'counterparty', author: 'Erik Lindqvist · Kabras Sugar' });
+    { side: 'counterparty', author: 'Erik Lindqvist · Kalimo Sugar' });
   const term = win.negoClauseList(c).find(x => /TERMINATION/i.test(x.headingText || ''));
   await win.negoEditClause(c, term.clauseId,
     '<p>3. Either party may terminate by giving not less than ninety (90) days written notice.</p>',

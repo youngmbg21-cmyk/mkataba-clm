@@ -122,10 +122,10 @@ const check = (name, pass, detail) => {
         id, name, counterparty: cp, folder: 'proc', value: 1000000, status: 'Signed',
         expiry: exp, metadata: meta || { expiryDate: exp },
         rounds: [], audit: [], changes: [], obligations: [], scan: null });
-      state.contracts.push(mk('CAL1', 'Freight & Distribution — EAC', 'Lori Systems', d.many));
+      state.contracts.push(mk('CAL1', 'Freight & Distribution — EAC', 'Loriva Systems', d.many));
       state.contracts.push(mk('CAL2', 'PET Bottle & Preform Supply', 'Alpha Packaging', d.many));
       state.contracts.push(mk('CAL3', 'Cold-Chain Storage', 'Africa Logistics', d.many));
-      state.contracts.push(mk('CAL4', 'Marketing Retainer', 'Ogilvy EA', d.one));
+      state.contracts.push(mk('CAL4', 'Marketing Retainer', 'Olvera EA', d.one));
       state.contracts.push(mk('CAL5', 'Raw Milk Collection', 'Nandi Dairy', d.twice,
         { expiryDate: d.twice, noticePeriodDays: 0 }));
       /* THE PANEL'S OWN ROW — see the note on `soon` above. Nothing in the grid

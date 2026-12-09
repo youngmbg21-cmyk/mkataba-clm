@@ -25,7 +25,7 @@ const tick = () => new Promise(r => setTimeout(r, 1));
 
 function world(){
   const w = buildWorld({ intelView: true }).win;
-  const cps = ['Juno Logistics Ltd', 'Juno Fresh AB', 'Naivas', 'Bidco'];
+  const cps = ['Juno Logistics Ltd', 'Juno Fresh AB', 'Navira', 'Bredo'];
   const cs = Array.from({ length: 16 }, (_, k) => ({ id: 'MK-' + (100 + k), name: 'A' + k, counterparty: cps[k % 4], status: k % 3 ? 'Signed' : 'Draft', value: 1e6 * (1 + k % 5),
     folder: k % 2 ? 'proc' : 'sales', expiry: mon(1 + k % 8), signedAt: k % 3 ? mon(-1 - k % 6, 10) : null, audit: [], metadata: {} }));
   w.state = { contracts: cs, settings: {}, view: 'dashboard' };
@@ -87,7 +87,7 @@ describe('F501 (B) — a press applies exactly that recipe, and can be undone', 
 });
 
 describe('F501 (C) — a clear question offers none', () => {
-  for (const q of ['contracts signed by month', 'contracts by stream', 'Naivas contracts by stage', 'value bands of contracts by value bands']) test(JSON.stringify(q), () => {
+  for (const q of ['contracts signed by month', 'contracts by stream', 'Navira contracts by stage', 'value bands of contracts by value bands']) test(JSON.stringify(q), () => {
     const w = world(); w.hbAsk(q);
     assert.equal(w.hbTakeMeta().choices, undefined);
   });

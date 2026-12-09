@@ -22,7 +22,7 @@ function listWorld(contracts){
   return win;
 }
 const text = h => String(h).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-const closed = { id: 'MK-7', name: 'Packaging Materials', status: 'Declined', counterparty: 'Ramco', folder: 'proc', expiry: day(90), metadata: {} };
+const closed = { id: 'MK-7', name: 'Packaging Materials', status: 'Declined', counterparty: 'Ramzo', folder: 'proc', expiry: day(90), metadata: {} };
 const shelved = { id: 'MK-8', name: 'Old Lease', status: 'Signed', archived: true, counterparty: 'Delta', folder: 'proc', expiry: day(200), metadata: {} };
 const ended = { id: 'MK-9', name: 'Office Lease', status: 'Signed', counterparty: 'Delta', folder: 'proc', expiry: day(-30), metadata: {}, signatures: [{ party: 'us' }] };
 

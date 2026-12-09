@@ -34,7 +34,7 @@ before(async () => {
   h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] });
   ann = await mkViewer('Ann Approver', 'ann@example.co.ke');
   bob = await mkViewer('Bob Bystander', 'bob@example.co.ke');
-  const c = fixtureContract('MK-AP1', 'Managed Services', 'Equity Bank', 'proc', 145000000, 'Under Review',
+  const c = fixtureContract('MK-AP1', 'Managed Services', 'Imara Bank', 'proc', 145000000, 'Under Review',
     'MANAGED SERVICES\n\n1. Liability\nNothing in this Agreement limits the Supplier\'s liability arising from the Services.\n\n2. Term\nThis Agreement ends on 31 January 2028.');
   await W.admin.json('/api/contracts/MK-AP1', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
   await W.admin.json('/api/settings', { method: 'PUT', body: { approvalRules: [{ id: 'r1', order: 1, name: 'Finance check',

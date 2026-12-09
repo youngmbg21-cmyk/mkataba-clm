@@ -29,19 +29,19 @@ const check = (name, pass, detail) => {
   if (!pass) failures++;
 };
 const ID = 'MK-EA1';
-const DOC = 'WAREHOUSING AND TRANSPORTATION SERVICES\n\n1. Services\nAIT shall provide warehousing and transportation services to the Customer.\n'
+const DOC = 'WAREHOUSING AND TRANSPORTATION SERVICES\n\n1. Services\nAWL shall provide warehousing and transportation services to the Customer.\n'
   + '2. Term and Termination\nThis Agreement runs for three years.\n'
   + '3. Pricing and Payment\nThe Customer shall pay all rates and charges specified in the applicable rate schedules and appendices to this Agreement.\n'
-  + 'AIT may adjust pricing if there are significant increases in external costs.\n'
-  + 'AIT may also revise pricing by providing thirty (30) days’ written notice.\n'
+  + 'AWL may adjust pricing if there are significant increases in external costs.\n'
+  + 'AWL may also revise pricing by providing thirty (30) days’ written notice.\n'
   + 'Payment shall be due within thirty (30) calendar days from the invoice date.\n'
   + '4. Liability\nEach party is liable for direct loss only.\n5. Governing Law\nThis Agreement is governed by the laws of Norway.';
 const NEW = t => t
   .replace('if there are significant increases in external costs.',
-    'to reflect a verified increase in external costs, provided that:\n(a) AIT gives the Customer reasonable supporting evidence of the increase;\n'
+    'to reflect a verified increase in external costs, provided that:\n(a) AWL gives the Customer reasonable supporting evidence of the increase;\n'
     + '(b) any such adjustment shall not exceed the percentage increase in the underlying cost, and shall not exceed ten (10) per cent of the affected charge in any twelve (12) month period; and')
-  .replace('AIT may also revise pricing by providing thirty (30) days’ written notice.',
-    '(c) AIT gives the Customer not less than thirty (30) days’ written notice before the adjustment takes effect.');
+  .replace('AWL may also revise pricing by providing thirty (30) days’ written notice.',
+    '(c) AWL gives the Customer not less than thirty (30) days’ written notice before the adjustment takes effect.');
 
 (async () => {
   const h = await startHati({}, { HATI_AGENTS_AUTO: 'off' });
@@ -50,7 +50,7 @@ const NEW = t => t
   const errors = [];
   try {
     const me = (await W.admin.json('/api/bootstrap')).me;
-    const c0 = fixtureContract(ID, 'Warehousing and Transportation Services', 'AIT Worldwide Logistics Norway AS', FOLDER_A, 900000, 'Under Review', DOC);
+    const c0 = fixtureContract(ID, 'Warehousing and Transportation Services', 'Aerion Worldwide Logistics Norway AS', FOLDER_A, 900000, 'Under Review', DOC);
     Object.assign(c0, { owner: { id: me.id, name: me.name }, negotiation: { round: 1, turn: 'owner', turnAt: new Date().toISOString(), rounds: [] } });
     await W.admin.json('/api/contracts/' + ID, { method: 'PUT', body: { contract: c0, baseVersion: 0 } });
     const page = await (await browser.newContext({ viewport: { width: 1536, height: 730 } })).newPage();

@@ -41,12 +41,12 @@ const SRV = read('server/server.js');
 /* the provider's answer: text blocks, each with the pages it cited */
 const cite = (url, title) => ({ type: 'web_search_result_location', url, title, cited_text: 'x' });
 const ANSWER = [
-  { type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: { query: 'Naivas Supermarkets' } },
+  { type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: { query: 'Navira Supermarkets' } },
   { type: 'web_search_tool_result', tool_use_id: 'srv_1', content: [] },
-  { type: 'server_tool_use', id: 'srv_2', name: 'web_search', input: { query: 'Naivas news' } },
+  { type: 'server_tool_use', id: 'srv_2', name: 'web_search', input: { query: 'Navira news' } },
   { type: 'web_search_tool_result', tool_use_id: 'srv_2', content: [] },
-  { type: 'text', text: 'FACT: Naivas runs a chain of supermarkets across Kenya.', citations: [cite('https://www.naivas.co.ke/about', 'About Naivas')] },
-  { type: 'text', text: '\nFACT: It was founded in 1990 in Nakuru.', citations: [cite('https://en.wikipedia.org/wiki/Naivas', 'Naivas - Wikipedia'), cite('https://www.naivas.co.ke/about', 'About Naivas')] },
+  { type: 'text', text: 'FACT: Navira runs a chain of supermarkets across Kenya.', citations: [cite('https://www.navira.co.ke/about', 'About Navira')] },
+  { type: 'text', text: '\nFACT: It was founded in 1990 in Nakuru.', citations: [cite('https://en.wikipedia.org/wiki/Navira', 'Navira - Wikipedia'), cite('https://www.navira.co.ke/about', 'About Navira')] },
   { type: 'text', text: '\nFACT: It is the biggest retailer in the region.\nMISSING: how many people it employs' },
 ];
 
@@ -67,13 +67,13 @@ describe('f864 (1) the server\'s one door', () => {
     assert.ok(route.indexOf('!prVisibleKeys(req.user).has(key)) return res.status(404)') > 0
       && route.indexOf('!prVisibleKeys(req.user).has(key)) return res.status(404)') < route.indexOf('anthropicMessages('));
     ai.reset();
-    assert.equal((await look(W.restricted, { name: 'Naivas Supermarkets' })).status, 404, 'folder B is not theirs');
+    assert.equal((await look(W.restricted, { name: 'Navira Supermarkets' })).status, 404, 'folder B is not theirs');
     assert.equal((await look(W.admin, { name: 'Nobody Holdings' })).status, 404, 'not a party in the book');
     assert.equal(ai.calls.length, 0);
   });
   test('1b the provider gets the web search tool, capped, and is told this is not a credit check', async () => {
     ai.reset(); ai.script({ content: ANSWER });
-    const r = await look(W.admin, { name: 'Naivas Supermarkets', lang: 'en' });
+    const r = await look(W.admin, { name: 'Navira Supermarkets', lang: 'en' });
     assert.equal(r.status, 200, r.text);
     assert.equal(ai.calls.length, 1);
     const b = ai.calls[0].body;
@@ -83,16 +83,16 @@ describe('f864 (1) the server\'s one door', () => {
     assert.match(b.system, /NOT a credit check/);
     assert.match(b.system, /GONE THROUGH, NEVER AROUND/, 'the governance rule rides with it');
     assert.match(b.system, /Never guess/);
-    assert.equal(b.messages[0].content, 'The company: Naivas Supermarkets', 'only the name leaves HaTi');
+    assert.equal(b.messages[0].content, 'The company: Navira Supermarkets', 'only the name leaves HaTi');
   });
 });
 
 describe('f864 (2) every fact carries its source; kept on the party\'s record', () => {
   test('2a only cited lines are facts; the uncited is counted; missing is said; searches counted', async () => {
     const r = await W.admin.json('/api/party-records', {});
-    const web = r.records['naivas supermarkets'].web;
-    assert.deepEqual(web.facts.map(f => f.text), ['Naivas runs a chain of supermarkets across Kenya.', 'It was founded in 1990 in Nakuru.']);
-    assert.deepEqual(web.facts[1].sources.map(s => s.url), ['https://en.wikipedia.org/wiki/Naivas', 'https://www.naivas.co.ke/about']);
+    const web = r.records['navira supermarkets'].web;
+    assert.deepEqual(web.facts.map(f => f.text), ['Navira runs a chain of supermarkets across Kenya.', 'It was founded in 1990 in Nakuru.']);
+    assert.deepEqual(web.facts[1].sources.map(s => s.url), ['https://en.wikipedia.org/wiki/Navira', 'https://www.navira.co.ke/about']);
     assert.equal(web.uncited, 1, '"the biggest retailer" had no source, so it is not shown');
     assert.equal(web.missing, 'how many people it employs');
     assert.equal(web.searches, 2);
@@ -100,16 +100,16 @@ describe('f864 (2) every fact carries its source; kept on the party\'s record', 
     assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(web.at));
   });
   test('2b a reader who may not know of them does not get it', async () => {
-    assert.ok((await W.admin.json('/api/party-records', {})).records['naivas supermarkets'].web, 'kept for a reader who may know of them');
+    assert.ok((await W.admin.json('/api/party-records', {})).records['navira supermarkets'].web, 'kept for a reader who may know of them');
     const r = await W.restricted.json('/api/party-records', {});
-    assert.ok(!r.records['naivas supermarkets']);
+    assert.ok(!r.records['navira supermarkets']);
   });
   test('2c asked again within 30 days: what was kept, no call; `again` searches afresh', async () => {
     ai.reset();
-    const k = await look(W.unrestricted, { name: 'naivas  supermarkets' });
+    const k = await look(W.unrestricted, { name: 'navira  supermarkets' });
     assert.equal(k.status, 200); assert.equal(k.json.kept, true); assert.equal(ai.calls.length, 0, 'no call, no cost');
     ai.script({ content: [{ type: 'text', text: 'MISSING: nothing I could tell apart' }] });
-    const a = await look(W.unrestricted, { name: 'Naivas Supermarkets', again: true });
+    const a = await look(W.unrestricted, { name: 'Navira Supermarkets', again: true });
     assert.equal(a.json.kept, false); assert.equal(ai.calls.length, 1);
     assert.deepEqual(plain(a.json.lookup.facts), [], 'nothing found is said, never guessed');
   });

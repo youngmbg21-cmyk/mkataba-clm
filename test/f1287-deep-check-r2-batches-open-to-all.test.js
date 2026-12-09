@@ -17,7 +17,7 @@ before(async () => {
   viewer = h.client('viewer@example.co.ke');
   await viewer.json('/api/login', { method: 'POST', body: { email: 'viewer@example.co.ke', password: 'temporary-pass-1' } });
   await viewer.raw('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'their-own-pass-9' } });
-  const b = await W.unrestricted.raw('/api/batches', { method: 'POST', body: { id: 'b1', rows: [{ file: 'Naivas secret listing.pdf', id: 'MK-B9' }] } });
+  const b = await W.unrestricted.raw('/api/batches', { method: 'POST', body: { id: 'b1', rows: [{ file: 'Navira secret listing.pdf', id: 'MK-B9' }] } });
   assert.equal(b.status, 200, b.text);
 });
 after(async () => { await h.stop(); });
@@ -31,7 +31,7 @@ test('control: the starter reads their own interrupted import', async () => {
 
 test('a Viewer does not read another person\'s import batch', async () => {
   const r = await viewer.raw('/api/batches/unfinished');
-  assert.doesNotMatch(r.text, /Naivas secret listing/, 'a Viewer reads a colleague\'s import: ' + r.text.slice(0, 200));
+  assert.doesNotMatch(r.text, /Navira secret listing/, 'a Viewer reads a colleague\'s import: ' + r.text.slice(0, 200));
 });
 
 test('another editor neither changes nor deletes someone else\'s batch', async () => {

@@ -39,8 +39,8 @@ describe('F688 (1) — the Board card reads the brief as it is stored', () => {
   });
   test('a stored brief gives the card its first sentence; no brief gives none', () => {
     const line = vm.runInNewContext('(' + grab(TRI, 'triageBriefLine') + ')');
-    const stored = { data: { overview: 'A two-year courier services agreement between Mkataba Ltd and Sendy, paid monthly. Renews unless notice is given.' } };
-    assert.equal(line(stored), 'A two-year courier services agreement between Mkataba Ltd and Sendy, paid monthly.');
+    const stored = { data: { overview: 'A two-year courier services agreement between Mkataba Ltd and Senda, paid monthly. Renews unless notice is given.' } };
+    assert.equal(line(stored), 'A two-year courier services agreement between Mkataba Ltd and Senda, paid monthly.');
     assert.equal(line({ summary: 'the old shape' }), '');
   });
 });
@@ -49,7 +49,7 @@ describe('F688 (3) — History\'s "Ours" keeps our own people\'s entries', () =>
   const ROOM = read('js/views/contract.js');
   function run(f, audit, users){
     const nego = [
-      { at: '2026-10-02T09:00:00Z', kind: 'proposed', side: 'counterparty', text: '#CHG-001 proposed by Sendy', ch: { id: 'CHG-001' } },
+      { at: '2026-10-02T09:00:00Z', kind: 'proposed', side: 'counterparty', text: '#CHG-001 proposed by Senda', ch: { id: 'CHG-001' } },
       { at: '2026-10-03T09:00:00Z', kind: 'proposed', side: 'owner', text: '#CHG-002 proposed by Jane Wanjiru', ch: { id: 'CHG-002' } }
     ];
     const ctx = {
@@ -65,8 +65,8 @@ describe('F688 (3) — History\'s "Ours" keeps our own people\'s entries', () =>
   }
   const audit = [
     { at: '2026-10-01T08:00:00Z', user: 'Jane Wanjiru', action: 'Uploaded', detail: 'Courier Services Agreement.docx' },
-    { at: '2026-10-02T09:00:00Z', user: 'Jane Wanjiru', action: 'Recorded', detail: '#CHG-001 proposed by Sendy' },
-    { at: '2026-10-04T08:00:00Z', user: 'HaTi', action: 'Signature', detail: 'Peter Otieno for Sendy signed via share link' }
+    { at: '2026-10-02T09:00:00Z', user: 'Jane Wanjiru', action: 'Recorded', detail: '#CHG-001 proposed by Senda' },
+    { at: '2026-10-04T08:00:00Z', user: 'HaTi', action: 'Signature', detail: 'Peter Otieno for Senda signed via share link' }
   ];
   const users = [{ id: 'u1', name: 'Jane Wanjiru' }];
   test('with no filter every entry shows, as before', () => {

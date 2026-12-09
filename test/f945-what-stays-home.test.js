@@ -19,7 +19,7 @@ const BODY = ['SUPPLY AGREEMENT', '1. SUPPLY', '1. The Supplier shall deliver th
 describe('f945 (1) the Word file a send attaches carries nothing the link leaves behind', () => {
   test('a draft kept back is in the full file and out of the sent one; the one shared list is the payload\'s', async () => {
     const { win } = buildPortal();
-    const c = { id: 'MK-945', name: 'Supply Agreement', counterparty: 'Kabras Sugar', status: 'Draft', folder: 'proc',
+    const c = { id: 'MK-945', name: 'Supply Agreement', counterparty: 'Kalimo Sugar', status: 'Draft', folder: 'proc',
       redlineText: BODY, format: 'text', fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [] };
     win.state = Object.assign({}, win.state, { contracts: [c], activeId: c.id });
     win.getContract = id => (id === c.id ? c : null);

@@ -254,12 +254,12 @@ describe('f305 phase 4 — list_portfolio speaks the graph\'s fourteen keys thro
     assert.deepEqual(new Set(Object.keys(lp.input_schema.properties.where.properties)), keys, 'the browser\'s tool offers the same set');
   });
   test('the server applies it: counterparty, status, and folder scope still narrows first', async () => {
-    const { result: l } = await tool(W.admin, 'list_portfolio', { where: { counterparty: 'naivas' } });
+    const { result: l } = await tool(W.admin, 'list_portfolio', { where: { counterparty: 'navira' } });
     assert.deepEqual(l.contracts.map(r => r.id).sort(), ['MK-B1', 'MK-B2']);
     assert.equal(l.total, 2);
     const { result: s } = await tool(W.admin, 'list_portfolio', { where: { status: ['Signed'] } });
     assert.deepEqual(s.contracts.map(r => r.id).sort(), ['MK-A1', 'MK-B1']);
-    const { result: r } = await tool(W.restricted, 'list_portfolio', { where: { counterparty: 'naivas' } });
+    const { result: r } = await tool(W.restricted, 'list_portfolio', { where: { counterparty: 'navira' } });
     assert.equal(r.total, 0, 'a reader scoped to folder A sees none of folder B, whatever the filter says');
     const { result: none } = await tool(W.admin, 'list_portfolio', { where: { move: 'you' } });
     assert.equal(none.total, 0, 'no negotiation is live in the fixtures — an honest zero');
@@ -276,14 +276,14 @@ describe('f305 phase 4 — list_portfolio speaks the graph\'s fourteen keys thro
     const w = buildWorld({ intelView: true });
     const win = w.win;
     win.state = { contracts: [
-      { id: 'MK-1', name: 'a', counterparty: 'Naivas', folder: 'proc', status: 'Signed', value: 5, audit: [], obligations: [] },
-      { id: 'MK-2', name: 'b', counterparty: 'Kabras', folder: 'proc', status: 'Draft', value: 5, audit: [], obligations: [] },
+      { id: 'MK-1', name: 'a', counterparty: 'Navira', folder: 'proc', status: 'Signed', value: 5, audit: [], obligations: [] },
+      { id: 'MK-2', name: 'b', counterparty: 'Kalimo', folder: 'proc', status: 'Draft', value: 5, audit: [], obligations: [] },
     ], settings: {} };
     win.getContract = id => win.state.contracts.find(x => x.id === id) || null;
     win.FOLDERS = win.FOLDERS || { proc: { id: 'proc', name: 'Procurement' } };
     win.cKind = win.cKind || (() => 'Supply');
     win.jxCurrency = win.jxCurrency || (() => 'KES');
-    assert.deepEqual(win.graphWhereIds({ counterparty: 'naiv' }), ['MK-1']);
+    assert.deepEqual(win.graphWhereIds({ counterparty: 'navi' }), ['MK-1']);
     assert.deepEqual(win.graphWhereIds({ folder: 'Procurement', status: 'Signed' }), ['MK-1'], 'a folder NAME resolves through the browser\'s own lookup');
     assert.deepEqual(win.graphWhereIds({ status: 'Draft' }), ['MK-2']);
     assert.equal(win.graphWhereIds({}), null);
@@ -319,16 +319,16 @@ describe('f305 phase 5 — offset reaches past the cap; the cap stays', () => {
    PHASE 6 — SEARCH
    ============================================================ */
 describe('f305 phase 6 — search: a bounded limit, scope before the cap, the true count', () => {
-  test('the admin finds both Naivas contracts; limit 1 cuts the list and says so', async () => {
-    const { result: all } = await tool(W.admin, 'search_contracts', { query: 'Naivas' });
+  test('the admin finds both Navira contracts; limit 1 cuts the list and says so', async () => {
+    const { result: all } = await tool(W.admin, 'search_contracts', { query: 'Navira' });
     assert.equal(all.total, 2);
     assert.equal(all.results.length, 2);
     assert.equal(all.truncated, false);
-    const { result: one } = await tool(W.admin, 'search_contracts', { query: 'Naivas', limit: 1 });
+    const { result: one } = await tool(W.admin, 'search_contracts', { query: 'Navira', limit: 1 });
     assert.equal(one.shown, 1); assert.equal(one.total, 2); assert.equal(one.truncated, true);
   });
   test('a reader scoped to folder A gets an honest zero for a folder-B party — scope applied before the count', async () => {
-    const { result: r } = await tool(W.restricted, 'search_contracts', { query: 'Naivas' });
+    const { result: r } = await tool(W.restricted, 'search_contracts', { query: 'Navira' });
     assert.equal(r.total, 0); assert.deepEqual(r.results, []);
   });
   test('the limit is bounded and the FTS query is paged, not sliced once', () => {
@@ -337,9 +337,9 @@ describe('f305 phase 6 — search: a bounded limit, scope before the cap, the tr
     assert.match(SERVER, /while \(more && scanned < COPILOT_SEARCH_SCAN\)/);
   });
   test('the browser\'s search says the same, and the conversation window deepened to fourteen turns', () => {
-    const cs = [1, 2, 3].map(i => ({ id: 'MK-' + i, name: 'Naivas deal ' + i, counterparty: 'Naivas', status: 'Signed', value: 1, audit: [] }));
+    const cs = [1, 2, 3].map(i => ({ id: 'MK-' + i, name: 'Navira deal ' + i, counterparty: 'Navira', status: 'Signed', value: 1, audit: [] }));
     const win = brain(cs);
-    const r = win._localToolRun('search_contracts', { query: 'Naivas', limit: 2 });
+    const r = win._localToolRun('search_contracts', { query: 'Navira', limit: 2 });
     assert.equal(r.total, 3); assert.equal(r.shown, 2); assert.equal(r.truncated, true);
     assert.match(AI, /\.filter\(m=>m\.content\)\.slice\(-AI_CHAT_TURNS\);/);
     assert.match(AI, /const AI_CHAT_TURNS=14;/);
@@ -387,7 +387,7 @@ describe('f305 phase 8 — get_obligations and get_contract_history, read-only, 
         { id: 'o3', desc: 'Sign the schedule', status: 'done', completedAt: '2026-08-01T00:00:00.000Z', completedBy: 'Amina' } ],
       audit: [
         { at: '2026-08-01T10:00:00.000Z', user: 'Amina Otieno', action: 'Updated', detail: 'Value set to 48,000,000' },
-        { at: '2026-08-02T10:00:00.000Z', user: 'Amina Otieno', action: 'Shared', detail: 'Sent to procurement@kabras.co.ke' } ] });
+        { at: '2026-08-02T10:00:00.000Z', user: 'Amina Otieno', action: 'Shared', detail: 'Sent to procurement@kalimo.co.ke' } ] });
   });
   test('server: one contract\'s obligations, banded, with the chain\'s hold and the amount', async () => {
     const { result: r } = await tool(W.admin, 'get_obligations', { id: 'MK-A1' });
@@ -395,7 +395,7 @@ describe('f305 phase 8 — get_obligations and get_contract_history, read-only, 
     assert.equal(JSON.stringify(r.byBand), JSON.stringify({ overdue: 1, waiting: 1, done: 1 }));
     assert.equal(r.obligations[0].id, 'o1'); assert.equal(r.obligations[0].state, 'overdue'); assert.equal(r.obligations[0].amount, 500);
     assert.equal(r.obligations[1].id, 'o2'); assert.equal(r.obligations[1].band, 'waiting'); assert.equal(r.obligations[1].heldBehind, 'o1');
-    assert.equal(r.obligations[1].whose, 'theirs'); assert.equal(r.obligations[1].owner, 'Kabras Sugar');
+    assert.equal(r.obligations[1].whose, 'theirs'); assert.equal(r.obligations[1].owner, 'Kalimo Sugar');
     assert.equal(r.obligations[2].completedBy, 'Amina Otieno', 'the completion in the name of who saved it (Deep Check R17-7)');
   });
   test('server: across the book, filtered by state and side; the money wall; folder scope', async () => {
@@ -426,12 +426,12 @@ describe('f305 phase 8 — get_obligations and get_contract_history, read-only, 
     assert.equal(JSON.stringify(after.obligations), JSON.stringify(before.obligations));
   });
   test('browser: the same readings borrowed from js/obligations.js; never on the counterparty\'s page', () => {
-    const c = { id: 'MK-1', name: 'a', counterparty: 'Kabras', status: 'Signed', value: 1,
+    const c = { id: 'MK-1', name: 'a', counterparty: 'Kalimo', status: 'Signed', value: 1,
       obligations: [{ id: 'o1', desc: 'Deliver', due: past, status: 'open', amount: 5 }, { id: 'o2', desc: 'Pay', due: future, status: 'open', party: 'theirs', after: 'o1' }],
       audit: [{ at: '2026-08-01T10:00:00.000Z', user: 'A', action: 'Updated', detail: 'Value set to 5' }, { at: '2026-08-02T10:00:00.000Z', user: 'A', action: 'Shared', detail: 'Sent' }] };
     const win = brain([c], { daysUntil: iso => Math.ceil((Date.parse(iso + 'T00:00:00') - Date.now()) / 86400000) });
     const r = win._localToolRun('get_obligations', { id: 'MK-1' });
-    assert.equal(r.total, 2); assert.equal(r.obligations[0].state, 'overdue'); assert.equal(r.obligations[1].band, 'waiting'); assert.equal(r.obligations[1].owner, 'Kabras');
+    assert.equal(r.total, 2); assert.equal(r.obligations[0].state, 'overdue'); assert.equal(r.obligations[1].band, 'waiting'); assert.equal(r.obligations[1].owner, 'Kalimo');
     assert.equal(r.obligations[0].amount, 5);
     win.canViewValues = () => false;
     assert.ok(!('amount' in win._localToolRun('get_obligations', { id: 'MK-1' }).obligations[0]));

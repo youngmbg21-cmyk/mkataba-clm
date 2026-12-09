@@ -106,7 +106,7 @@ describe('f1329 round 22: a drafted request names a real contract the editor may
   });
 
   test('R22-7b a contract in a stream the editor cannot open is refused', async () => {
-    await H.plantContract(h, W.admin, H.fixtureContract('MK-R22-B', 'Stream B draft R22', 'Naivas Supermarkets', H.FOLDER_B, 0, 'Draft', ''));
+    await H.plantContract(h, W.admin, H.fixtureContract('MK-R22-B', 'Stream B draft R22', 'Navira Supermarkets', H.FOLDER_B, 0, 'Draft', ''));
     const r = await W.restricted.json('/api/intake', { method: 'POST', body: { title: 'Other stream R22', need: 'x' } });
     const res = await W.restricted.raw('/api/intake/' + r.request.id, { method: 'PATCH', body: { status: 'drafted', contractId: 'MK-R22-B' } });
     assert.ok(res.status >= 400, 'refused (got ' + res.status + ')');

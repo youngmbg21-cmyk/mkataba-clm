@@ -67,7 +67,7 @@ const deliver = (id, answer, citations) => ({ content: [{ type: 'tool_use', id, 
        ran a list into one line; "the question field in copilot does not allow
        for wrap text".) A portfolio question answered through the graph route,
        whose sentence was printed as escaped plain text. */
-    ai.script(deliver('tu_md', '**Two contracts renew soon.** The Kabras supply deal renews on 30 Sep and the Nandi milk deal on 12 Oct.\n\n- Kabras: give notice by 1 Sep\n- Nandi: no notice clause', []));
+    ai.script(deliver('tu_md', '**Two contracts renew soon.** The Kalimo supply deal renews on 30 Sep and the Nandi milk deal on 12 Oct.\n\n- Kalimo: give notice by 1 Sep\n- Nandi: no notice clause', []));
     await page.fill('#igd-input', 'Which contracts renew soon?');
     await page.press('#igd-input', 'Enter');
     await settled();
@@ -88,7 +88,7 @@ const deliver = (id, answer, citations) => ({ content: [{ type: 'tool_use', id, 
     const box = await page.evaluate(() => {
       const t = document.getElementById('igd-input');
       const h0 = t.getBoundingClientRect().height;
-      t.value = 'What does clause IV.2 mean for us if the goods are lost in transit, and what should we ask Verizon to change before we sign?';
+      t.value = 'What does clause IV.2 mean for us if the goods are lost in transit, and what should we ask Verilon to change before we sign?';
       if (window.chatFieldGrow) chatFieldGrow(t);
       /* RE-POINTED 20 Oct 2026 (owner picked "Two-row card"): the send sits inside the CARD, on its own row under the words, at the card's right end */
       const r = t.getBoundingClientRect(), go = document.getElementById('igd-go').getBoundingClientRect();

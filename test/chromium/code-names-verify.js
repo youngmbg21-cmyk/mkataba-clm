@@ -31,13 +31,13 @@ const check = (name, pass, detail) => {
   if (!pass) failures++;
 };
 const shot = async (page, name) => { if (!OUT) return; try { await page.screenshot({ path: path.join(OUT, name + '.png') }); } catch (_) {} };
-const REAL = 'Exclusive Distribution — Carrefour Kenya', PARTY = 'Carrefour Kenya';
+const REAL = 'Exclusive Distribution — Carrevale Kenya', PARTY = 'Carrevale Kenya';
 
 (async () => {
   const h = await H.startHati();
   const W = await H.seedWorkspace(h, { approvalRules: [], contracts: [
     H.fixtureContract('FAL-1', REAL, PARTY, H.FOLDER_B, 9e8, 'Under Review'),
-    H.fixtureContract('OTH-1', 'Shelf placement — Quickmart', 'Quickmart', H.FOLDER_B, 2e6, 'Signed'),
+    H.fixtureContract('OTH-1', 'Shelf placement — Swiftmart', 'Swiftmart', H.FOLDER_B, 2e6, 'Signed'),
   ] });
   const U = W.users.unrestricted, N = W.users.novalues;
   { const c = await W.admin.json('/api/contracts/FAL-1'); const v = c._v; delete c._v; c.owner = { id: U.id, name: U.name };

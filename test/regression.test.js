@@ -181,7 +181,7 @@ describe('workspace basics', () => {
     assert.equal(r.status, 409);
   });
   test('a new contract can still be created and read back', async () => {
-    const c = fixtureContract('MK-A9', 'New Packaging Supply', 'Statpack', FOLDER_A, 1400000, 'Draft');
+    const c = fixtureContract('MK-A9', 'New Packaging Supply', 'Statveck', FOLDER_A, 1400000, 'Draft');
     await W.unrestricted.json('/api/contracts/MK-A9', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
     const back = await W.unrestricted.json('/api/contracts/MK-A9');
     assert.equal(back.name, 'New Packaging Supply');

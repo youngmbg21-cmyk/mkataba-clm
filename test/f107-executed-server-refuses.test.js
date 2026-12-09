@@ -54,7 +54,7 @@ describe('f107 — the server refuses to rewrite a sealed record', () => {
   async function sealed(){
     const id = 'MK-X' + (++n);
     const contract = {
-      id, name: 'Executed Fixture ' + n, counterparty: 'Kabras Sugar',
+      id, name: 'Executed Fixture ' + n, counterparty: 'Kalimo Sugar',
       folder: 'proc', value: 48000000, valueType: 'standard', template: 'RM',
       status: 'Signed', hash: 'a'.repeat(64), signedAt: '2026-07-30',
       execution: { at: new Date().toISOString(), textHash: 'b'.repeat(64),

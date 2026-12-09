@@ -62,8 +62,8 @@ let h, W;
 const REAL = 'Raw Milk Collection';
 before(async () => {
   h = await startHatiWithMail();
-  const parent = { ...fixtureContract('MK-P1', 'Packaging Supply', 'Kapa Packaging', FOLDER_A, 1000, 'Signed'), expiry: day(-30), signedAt: day(-400) };
-  const kid = { ...fixtureContract('MK-P2', 'Packaging Supply — Amendment 1', 'Kapa Packaging', FOLDER_A, 0, 'Signed'),
+  const parent = { ...fixtureContract('MK-P1', 'Packaging Supply', 'Kanu Packaging', FOLDER_A, 1000, 'Signed'), expiry: day(-30), signedAt: day(-400) };
+  const kid = { ...fixtureContract('MK-P2', 'Packaging Supply — Amendment 1', 'Kanu Packaging', FOLDER_A, 0, 'Signed'),
     parentId: 'MK-P1', relation: 'amendment', expiry: day(200), metadata: { currency: 'KES', expiryDate: day(200) }, signedAt: day(-40) };
   W = await seedWorkspace(h, { contracts: FIXTURES.concat([parent, kid]), approvalRules: [] });
   const cn = await W.admin.raw('/api/contracts/MK-A2/code-name', { method: 'PUT', body: { code: 'Project Falcon', ids: [] } });
@@ -72,7 +72,7 @@ before(async () => {
 after(async () => { if (h) await h.stop(); });
 
 test('R27-2 the party\'s facts read the agreement as amended, and count its amendments with it', async () => {
-  const r = await W.admin.json('/api/parties/brief?name=' + encodeURIComponent('Kapa Packaging'));
+  const r = await W.admin.json('/api/parties/brief?name=' + encodeURIComponent('Kanu Packaging'));
   assert.ok(r && r.facts, JSON.stringify(r).slice(0, 200));
   assert.equal(r.facts.agreements, 1, 'the amendment is counted as an agreement of its own (the Parties row says 1)');
   assert.equal(r.facts.live, 1, 'the agreement its signed amendment carries on is counted as ended');

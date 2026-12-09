@@ -89,9 +89,9 @@ describe('F100a — the address the dialog collected is kept', () => {
 
   test('THE FIX: a first share records where this contract goes', () => {
     const win = core();
-    const c = { id: 'MK-1', counterparty: 'Kabras Sugar' };
-    assert.equal(win.shareRememberRecipient(c, { email: 'erik@kabras.co.ke', name: 'Erik' }), true);
-    assert.equal(c.counterpartyEmail, 'erik@kabras.co.ke');
+    const c = { id: 'MK-1', counterparty: 'Kalimo Sugar' };
+    assert.equal(win.shareRememberRecipient(c, { email: 'erik@kalimo.co.ke', name: 'Erik' }), true);
+    assert.equal(c.counterpartyEmail, 'erik@kalimo.co.ke');
     assert.equal(c.counterpartyName, 'Erik');
   });
 
@@ -101,19 +101,19 @@ describe('F100a — the address the dialog collected is kept', () => {
        page's own shares section, so on the workbench it is empty, and the
        contract carried no address either. */
     const win = core();
-    const c = { id: 'MK-1', counterparty: 'Kabras Sugar' };
+    const c = { id: 'MK-1', counterparty: 'Kalimo Sugar' };
     assert.equal(win.counterpartyContact(c, []), null, 'this is the state that re-opened the dialog');
-    win.shareRememberRecipient(c, { email: 'erik@kabras.co.ke', name: 'Erik' });
+    win.shareRememberRecipient(c, { email: 'erik@kalimo.co.ke', name: 'Erik' });
     const contact = win.counterpartyContact(c, []);
-    assert.ok(contact && contact.email === 'erik@kabras.co.ke',
+    assert.ok(contact && contact.email === 'erik@kalimo.co.ke',
       'with an address on record the send has somewhere to go, and asks nothing');
   });
 
   test('the first recipient wins — a later one-off does not redirect the round', () => {
     const win = core();
-    const c = { id: 'MK-1', counterpartyEmail: 'erik@kabras.co.ke' };
+    const c = { id: 'MK-1', counterpartyEmail: 'erik@kalimo.co.ke' };
     assert.equal(win.shareRememberRecipient(c, { email: 'counsel@firm.co.ke' }), false);
-    assert.equal(c.counterpartyEmail, 'erik@kabras.co.ke',
+    assert.equal(c.counterpartyEmail, 'erik@kalimo.co.ke',
       'a copy to counsel must not silently become where the next round goes');
   });
 
@@ -122,7 +122,7 @@ describe('F100a — the address the dialog collected is kept', () => {
        being argued with. */
     const win = core();
     const c = { id: 'MK-1' };
-    assert.equal(win.shareRememberRecipient(c, { purpose: 'sign', email: 'director@kabras.co.ke' }), false);
+    assert.equal(win.shareRememberRecipient(c, { purpose: 'sign', email: 'director@kalimo.co.ke' }), false);
     assert.equal(c.counterpartyEmail, undefined);
   });
 
@@ -930,7 +930,7 @@ describe('F100g — a card\'s Send sends that card, and only that card', () => {
     win.copilotAvailable = () => false;
     const post = { reshared: 0, modals: 0, shareOpts: null };
     win.openShareModal = (_c, o) => { post.modals++; post.shareOpts = o || null; };
-    win.counterpartyContact = () => ({ name: 'Erik', email: 'erik@kabras.co.ke', channel: 'email' });
+    win.counterpartyContact = () => ({ name: 'Erik', email: 'erik@kalimo.co.ke', channel: 'email' });
     win.reshareToLastRecipient = async () => { post.reshared++; return { delivered: true }; };
     win.cachedShares = () => [];
     const c = supplyContract();

@@ -53,7 +53,7 @@ const isoIn = d => { const x = new Date(TODAY.getTime()); x.setDate(x.getDate() 
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
 function fixture(id, over = {}){
-  return { id, name: `Agreement ${id}`, counterparty: 'Kabras Sugar', template: 'RM',
+  return { id, name: `Agreement ${id}`, counterparty: 'Kalimo Sugar', template: 'RM',
     status: 'Under Review', folder: 'proc', fields: {}, metadata: {}, audit: [],
     rounds: [], versions: [], signatures: [], comments: [], value: 1200000,
     lastAction: '01 Jul 2026', ...over };
@@ -129,14 +129,14 @@ describe('f387 (1) the panel file, and what it may and may not do', () => {
 /* ============================================================ */
 describe('f387 (2) the Contracts list in the inspector’s shape', () => {
   const list = () => [
-    fixture('MK-1', { name: 'Digital & Influencer Campaign', counterparty: 'Aleph Group', owner: { id: 'u1', name: 'Amina Otieno' },
+    fixture('MK-1', { name: 'Digital & Influencer Campaign', counterparty: 'Alef Group', owner: { id: 'u1', name: 'Amina Otieno' },
       expiry: isoIn(45), audit: [
         { at: '2026-09-01T09:00:00.000Z', action: 'Created', detail: 'from a template', user: 'Amina' },
         { at: '2026-09-20T09:00:00.000Z', action: 'Edited', detail: 'the value', user: 'Amina' },
         { at: '2026-09-22T09:00:00.000Z', action: 'Shared', detail: 'with Aleph', user: 'Amina' },
         { at: '2026-09-24T09:00:00.000Z', action: 'Playbook', detail: 'checked', user: 'Amina' }] }),
-    fixture('MK-2', { counterparty: 'Wasoko', expiry: isoIn(400) }),
-    fixture('MK-3', { counterparty: 'Nampak', expiry: isoIn(-10), status: 'Signed' }),
+    fixture('MK-2', { counterparty: 'Wamoko', expiry: isoIn(400) }),
+    fixture('MK-3', { counterparty: 'Namvik', expiry: isoIn(-10), status: 'Signed' }),
   ];
 
   test('2a four columns — the reference, the counterparty over the agreement, the stage, the value', () => {
@@ -157,7 +157,7 @@ describe('f387 (2) the Contracts list in the inspector’s shape', () => {
     assert.equal(sel.getAttribute('data-row'), 'MK-1');
     assert.equal(sel.getAttribute('aria-current'), 'true');
     assert.equal(b.$('#ins-panel').getAttribute('data-ins-id'), 'MK-1');
-    assert.match(b.$('#ins-panel .ins-cp').textContent, /Aleph Group/);
+    assert.match(b.$('#ins-panel .ins-cp').textContent, /Alef Group/);
     /* RE-POINTED 18 Oct 2026 (Jambo's panel, round 14 as drawn: "MK-0382 ·
        Master services agreement"): the agreement's name is the eyebrow's, beside
        the reference, no longer a sub line under the party */
@@ -294,9 +294,9 @@ describe('f387 (3) the Negotiations list in the inspector’s shape', () => {
     clauseLabel: '2. Payment terms', summary: 'Sixty days, not thirty', kind: 'edit', author: side === 'owner' ? 'Us' : 'Them',
     seq: c.changes.length + 1, createdAt: created }); };
   const nw = () => {
-    const a = fixture('MK-7', { counterparty: 'Aleph Group', changes: [], negotiation: { round: 2, turn: 'owner' } });
+    const a = fixture('MK-7', { counterparty: 'Alef Group', changes: [], negotiation: { round: 2, turn: 'owner' } });
     pend(a, 'CHG-1', 'counterparty', new Date(Date.now() - 20 * 864e5).toISOString());
-    const b = fixture('MK-8', { counterparty: 'Wasoko', changes: [], negotiation: { round: 1, turn: 'owner' } });
+    const b = fixture('MK-8', { counterparty: 'Wamoko', changes: [], negotiation: { round: 1, turn: 'owner' } });
     pend(b, 'CHG-2', 'counterparty', new Date(Date.now() - 1 * 864e5).toISOString());
     return [a, b];
   };
@@ -379,7 +379,7 @@ describe('f387 (3) the Negotiations list in the inspector’s shape', () => {
 describe('f387 (4) the floor under all three options, on the full table', () => {
   const book = () => [
     fixture('MK-1', { name: 'Media Buying — TV & Radio', expiry: isoIn(30) }),
-    fixture('MK-2', { counterparty: 'SAP East Africa', expiry: isoIn(200) }),
+    fixture('MK-2', { counterparty: 'Datavia East Africa', expiry: isoIn(200) }),
   ];
   test('4a a name prints "&", never "&amp;amp;"', () => {
     const b = world(book(), { ins: false });

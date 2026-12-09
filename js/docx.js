@@ -295,7 +295,7 @@ function docxTopBlocks(body){
    from a firm's own template states its numbering ONCE, in the style, and
    writes nothing on each paragraph. */
 /* ---- A STYLE INHERITS FROM THE STYLE IT IS BASED ON (Young reported it 23
-   Sep 2026, off a Maersk agreement) ----
+   Sep 2026, off a Mervik agreement) ----
    *"Image 1 is what hati pulled from the contract but the contract itself in
    image 2 shows the clauses to be not what hati transcribed."* 3.1 and 3.2
    arrived with no number, 3.3 as "3.1", 3.4 as "3.2", 3.4.1 with none.
@@ -459,7 +459,7 @@ function docxNumbering(xml, stylesXml){
     const a = (body.match(/<w:abstractNumId\b[^>]*w:val="(\d+)"/) || [])[1];
     if(a != null) out.num[m[1]] = { abs: a, over: docxLevels(body), start: docxStartOverrides(body) };
   }
-  /* ---- A LIST CAN BE ANOTHER LIST (23 Sep 2026, the Maersk report) ----
+  /* ---- A LIST CAN BE ANOTHER LIST (23 Sep 2026, the Mervik report) ----
      An abstract definition carrying `w:numStyleLink` has NO levels of its own:
      it says "number me exactly as the list style X does", and the definition
      that really holds the levels carries `w:styleLink` X. Word follows the
@@ -1124,7 +1124,7 @@ function docxXmlToRich(xml, parts){
       }
     }
     /* ---- A HEADING STYLE IS NOT ALWAYS A HEADING (Young reported it 22 Sep
-       2026, off a Maersk SaaS agreement) ----
+       2026, off a Mervik SaaS agreement) ----
        Lawyers' templates regularly number their CLAUSES with Word's own
        "Heading 2" / "Heading 3" styles, because that is how Word numbers
        them, and write the whole clause in that paragraph — a bold run-in

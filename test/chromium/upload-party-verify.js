@@ -158,7 +158,7 @@ const check = (name, pass, detail) => {
     check('C7c the text-only wording is set at the sheet\'s own size, no longer a pixel smaller',
       !!c7 && c7.wordingPx === c7.sheetPx, c7 ? `wording ${c7.wordingPx} · sheet ${c7.sheetPx}` : '');
     check('C7d what stands above the first line of the agreement is the strip and the caption, nothing else',
-      !!c7 && Array.isArray(c7.above) && c7.above.length === 2 && /AIT|3rd_Party/.test(c7.above[0]) && /read out/.test(c7.above[1]) && c7.head === false,
+      !!c7 && Array.isArray(c7.above) && c7.above.length === 2 && /AWL|3rd_Party/.test(c7.above[0]) && /read out/.test(c7.above[1]) && c7.head === false,
       c7 ? JSON.stringify(c7.above) : '');
     /* THE COUNTERPARTY'S PAGE, on a real link: signers named on the record so
        a link can be issued (the product's own wall), the payload built by the
@@ -272,12 +272,12 @@ const check = (name, pass, detail) => {
        the whole cause. */
     for (const mw of ['720px', '560px', '480px']) {
       await page.evaluate(w => {
-        const meta = { counterparty: 'AIT Worldwide Logistics Norway AS',
+        const meta = { counterparty: 'Aerion Worldwide Logistics Norway AS',
           contractType: 'Warehousing and Transportation Services Agreement',
           value: 2500000, expiryDate: '2026-12-31',
-          sourceSpans: { counterparty: 'AIT Worldwide Logistics Norway AS', value: 'SEK 2,500,000' },
+          sourceSpans: { counterparty: 'Aerion Worldwide Logistics Norway AS', value: 'SEK 2,500,000' },
           confidence: {} };
-        openModal(uploadConfirmHtml({ file: { name: 'AIT.docx' }, textSource: 'docx', upload: {} }, meta),
+        openModal(uploadConfirmHtml({ file: { name: 'AWL.docx' }, textSource: 'docx', upload: {} }, meta),
           { maxWidth: w });
       }, mw);
       await page.waitForTimeout(400);

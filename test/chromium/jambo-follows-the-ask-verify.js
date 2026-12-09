@@ -7,7 +7,7 @@
      1. the Calendar's Jambo answers a question in words: no Add, nothing added,
         even with "Just do it"
      2. a plan keeps a named time and says, for each block left out, why
-     3. "book a meeting with Naivas on Tuesday at 2pm" typed in the main box on
+     3. "book a meeting with Navira on Tuesday at 2pm" typed in the main box on
         the Board opens the Calendar and its Jambo is asked the same words
      4. the same from the Counter's box
      5. a question that only mentions a template is answered as any question;
@@ -106,15 +106,15 @@ const check = (name, pass, detail) => {
       while (t.getDay() === 0 || t.getDay() === 6) t.setDate(t.getDate() + 1);
       return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; });
     await page.evaluate(d => { window.__asked.length = 0; window.__planNext = { kind: 'plan', say: 'Booked as you asked; one idea did not fit.', dropped: 2,
-      blocks: [{ date: d, start: '07:30', end: '08:00', title: 'Call with Naivas', why: 'The time you named.', asked: true }],
+      blocks: [{ date: d, start: '07:30', end: '08:00', title: 'Call with Navira', why: 'The time you named.', asked: true }],
       left: [{ title: 'Read the Nordkust draft', why: 'clash' }, { title: 'Sunday prep', why: 'weekend' }] }; }, day);
-    await calAsk('book a call with Naivas tomorrow at 7:30');
+    await calAsk('book a call with Navira tomorrow at 7:30');
     const plan = await until(() => { const b = document.getElementById('cal-plan-body'); const p = b && b.querySelector('.cal-prop'); const left = b && b.querySelectorAll('.cal-plan-left li');
       return p && left && left.length ? { prop: p.textContent.replace(/\s+/g, ' ').trim(), left: [...left].map(x => x.textContent.trim()), head: b.querySelector('.cal-plan-left .cal-plan-read').textContent.trim() } : null; });
-    check('2a the named time is offered as asked, with Add', !!plan && /Call with Naivas/.test(plan.prop) && /07:30/.test(plan.prop) && /Add/.test(plan.prop), plan && plan.prop);
+    check('2a the named time is offered as asked, with Add', !!plan && /Call with Navira/.test(plan.prop) && /07:30/.test(plan.prop) && /Add/.test(plan.prop), plan && plan.prop);
     check('2b each block left out is named with its reason', !!plan && plan.head === 'Left out:' && /Read the Nordkust draft — it sits on top of something already in your calendar/.test(plan.left[0]) && /Sunday prep — it falls on a weekend/.test(plan.left[1]), plan && JSON.stringify(plan.left));
     const sent = (await asked()).find(a => a.p === 'ai/plan');
-    check('2c the words go to Jambo as typed', !!sent && sent.ask === 'book a call with Naivas tomorrow at 7:30', sent && sent.ask);
+    check('2c the words go to Jambo as typed', !!sent && sent.ask === 'book a call with Navira tomorrow at 7:30', sent && sent.ask);
     const fit = [];
     for (const [w, hgt] of SCREENS){ await page.setViewportSize({ width: w, height: hgt }); await page.waitForTimeout(250);
       fit.push(await page.evaluate(() => { const p = document.getElementById('cal-plan'), r = p.getBoundingClientRect();
@@ -131,12 +131,12 @@ const check = (name, pass, detail) => {
     check('3 · on the Board, the main box up', !!box);
     /* RE-PINNED 28 Oct 2026 ("Door above the box": every word typed in the panel's box is the brain's but a page's one
        name): the Board's booking hand-off is a free reader, so it is asked as a chip asks; Home's box (4) keeps it first */
-    await page.evaluate(w => intelAsk(w), 'book a meeting with Naivas on Tuesday at 2pm');
+    await page.evaluate(w => intelAsk(w), 'book a meeting with Navira on Tuesday at 2pm');
     const went = await until(() => calOnScreen() && window.__asked.some(a => a.p === 'ai/plan') ? window.__asked.slice() : null, null, 10000);
-    check('3a the Calendar opens and its Jambo is asked the same words', !!went && went.some(a => a.p === 'ai/plan' && a.ask === 'book a meeting with Naivas on Tuesday at 2pm'), JSON.stringify(went || await asked()));
+    check('3a the Calendar opens and its Jambo is asked the same words', !!went && went.some(a => a.p === 'ai/plan' && a.ask === 'book a meeting with Navira on Tuesday at 2pm'), JSON.stringify(went || await asked()));
     check('3b and the contract map is not asked', !!went && !went.some(a => a.p === 'ai/graph'));
     const you = await page.evaluate(() => (document.querySelector('#cal-plan .cal-plan-you') || {}).textContent || '');
-    check('3c the Calendar\'s panel shows the words it was given', you.trim() === 'book a meeting with Naivas on Tuesday at 2pm', you);
+    check('3c the Calendar\'s panel shows the words it was given', you.trim() === 'book a meeting with Navira on Tuesday at 2pm', you);
     await page.screenshot({ path: path.join(OUT, '3-handed-over-1440x780.png') });
 
     /* 4 RETIRED (owner, 10 Nov 2026: "Home page should be removed / deleted"): the Counter's box went with Home */

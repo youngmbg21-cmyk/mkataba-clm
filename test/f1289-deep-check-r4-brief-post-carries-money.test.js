@@ -7,7 +7,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startHati, startScriptedAi, seedWorkspace } = require('./helpers');
 
-const TEXT = ('This agreement is made between Highland Corporate Ltd and Naivas Supermarkets for the listing of '
+const TEXT = ('This agreement is made between Highland Corporate Ltd and Navira Supermarkets for the listing of '
   + 'products in modern trade outlets across the named counties, with service levels set out below. ').repeat(3);
 const BRIEF = { overview: 'A listing deal.', term: { start: '1 Sep 2026', end: '31 Aug 2028', notice: '60 days' },
   money: { value: 'KES 1,200,000 per year', paymentTerms: '30 days from invoice' }, watchouts: [], unusual: [] };

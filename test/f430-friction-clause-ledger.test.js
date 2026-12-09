@@ -53,12 +53,12 @@ const deal = (id, cp, round, changes, over = {}) => ({ id, name: id + ' agreemen
 
 /* THE FIXTURE, AND EVERY FIGURE WORKED OUT BY HAND.
    Five negotiations (A–E) and one contract with none (F).
-     A MK-1 Naivas r4 · Payment terms: ours REFUSED (open), ours accepted;
+     A MK-1 Navira r4 · Payment terms: ours REFUSED (open), ours accepted;
                        Liability: theirs refused but WITHDRAWN.
-     B MK-2 Naivas r3 signed, two rounds on file · Payment terms: theirs accepted;
+     B MK-2 Navira r3 signed, two rounds on file · Payment terms: theirs accepted;
                        Liability: ours REFUSED (open).
-     C MK-3 Copia r1 signed · Governing law: ours accepted.
-     D MK-4 Copia r1 signed · Governing law: theirs REFUSED (open).
+     C MK-3 Copiva r1 signed · Governing law: ours accepted.
+     D MK-4 Copiva r1 signed · Governing law: theirs REFUSED (open).
      E MK-5 Juno  r2 · a refusal on a change that names no clause (open).
    Clauses contested: Payment terms {A,B}, Liability {A,B}, Governing law {C,D}.
    Extra rounds: PT and Liability (4+3)/2 − (1+1+2)/3 = +2.17; Governing law
@@ -67,14 +67,14 @@ const deal = (id, cp, round, changes, over = {}) => ({ id, name: id + ' agreemen
    no named clause — outside the listed clauses. */
 function book() {
   return [
-    deal('MK-1', 'Naivas', 4, [CH('Payment Terms', 'rejected', 'owner'), CH('Payment Terms', 'accepted', 'owner'),
+    deal('MK-1', 'Navira', 4, [CH('Payment Terms', 'rejected', 'owner'), CH('Payment Terms', 'accepted', 'owner'),
       CH('Liability', 'rejected', 'counterparty', { withdrawn: true })]),
-    deal('MK-2', 'Naivas', 3, [CH('Payment Terms', 'accepted', 'counterparty'), CH('Liability', 'rejected', 'owner')],
+    deal('MK-2', 'Navira', 3, [CH('Payment Terms', 'accepted', 'counterparty'), CH('Liability', 'rejected', 'owner')],
       { status: 'Signed', execution: { at: ago(10) } }),
-    deal('MK-3', 'Copia', 1, [CH('Governing Law', 'accepted', 'owner')], { status: 'Signed', execution: { at: ago(30) } }),
-    deal('MK-4', 'Copia', 1, [CH('Governing Law', 'rejected', 'counterparty')], { status: 'Signed', execution: { at: ago(25) } }),
+    deal('MK-3', 'Copiva', 1, [CH('Governing Law', 'accepted', 'owner')], { status: 'Signed', execution: { at: ago(30) } }),
+    deal('MK-4', 'Copiva', 1, [CH('Governing Law', 'rejected', 'counterparty')], { status: 'Signed', execution: { at: ago(25) } }),
     deal('MK-5', 'Juno', 2, [CH('', 'rejected', 'counterparty')]),
-    { id: 'MK-6', name: 'Quiet lease', counterparty: 'Copia', status: 'Draft' },
+    { id: 'MK-6', name: 'Quiet lease', counterparty: 'Copiva', status: 'Draft' },
   ].map(c => { if (c.id === 'MK-2') c.negotiation.rounds = [{ n: 1, changes: [] }, { n: 2, changes: [] }]; return c; });
 }
 let walks = [];
@@ -135,7 +135,7 @@ describe('f430 (2) — a strip of six figures, doors only where a list stands be
     eqJ([...led.round1Ids].sort(), ['MK-3', 'MK-4'], 'and the round-1 door the two');
   });
   test('a zero is not a door', () => {
-    const quiet = [deal('MK-9', 'Naivas', 2, [CH('Payment Terms', 'accepted', 'owner')])];
+    const quiet = [deal('MK-9', 'Navira', 2, [CH('Payment Terms', 'accepted', 'owner')])];
     const html = stage(quiet).intelFrictionHtml();
     for (const k of ['tosign', 'round1', 'open'])
       assert.ok(!new RegExp('data-igf-fig="' + k + '"[^>]*data-igf-go').test(html), k + ' has nothing behind it and is no door');
@@ -162,7 +162,7 @@ describe('f430 (3) — one list, three readings, a details panel beside it', () 
     setLens(s, 'cps');
     let html = s.intelFrictionHtml();
     assert.match(html, /data-igf-list="cps"/);
-    eqJ([...html.matchAll(/<tr data-igf-row="([^"]+)"/g)].map(m => m[1]), ['Naivas', 'Copia'],
+    eqJ([...html.matchAll(/<tr data-igf-row="([^"]+)"/g)].map(m => m[1]), ['Navira', 'Copiva'],
       'the counterparties with two or more negotiations, slowest first');
     assert.match(html, /1 more counterparty has one negotiation\./, 'the one left out is counted and said');
     setLens(s, 'wait');
@@ -182,7 +182,7 @@ describe('f430 (3) — one list, three readings, a details panel beside it', () 
     assert.match(html, /Our asks[\s\S]*?<b>50%<\/b> accepted/, 'our asks on it: one of two accepted');
     assert.match(html, /Their asks[\s\S]*?<b>100%<\/b> accepted/, 'theirs: one of one');
     assert.match(html, /Whole book \(50% ours, 25% theirs\)/, 'the ruler is the whole book\'s own figure');
-    assert.match(html, /data-igf-cp="Naivas"[\s\S]*?2 of 2/, 'who contested it holds the page to them');
+    assert.match(html, /data-igf-cp="Navira"[\s\S]*?2 of 2/, 'who contested it holds the page to them');
     assert.match(html, /data-igf-open="MK-1"[\s\S]*?1 open/, 'what is refused and open on it opens that negotiation');
     assert.match(html, /data-igf-standards/, 'the one door to act: Our standards');
   });
@@ -196,10 +196,10 @@ describe('f430 (3) — one list, three readings, a details panel beside it', () 
   });
   test('the counterparty panel carries "Hold the page to …", and the waiting panel opens the negotiation', () => {
     const s = stage(book());
-    setLens(s, 'cps', { cps: 'Copia' });
+    setLens(s, 'cps', { cps: 'Copiva' });
     let html = s.intelFrictionHtml();
-    assert.match(html, /<h3 class="igf-led-dname">Copia<\/h3>/);
-    assert.match(html, /class="ui-link igf-led-door" data-igf-cp="Copia"/, 'the door holds the page to them');
+    assert.match(html, /<h3 class="igf-led-dname">Copiva<\/h3>/);
+    assert.match(html, /class="ui-link igf-led-door" data-igf-cp="Copiva"/, 'the door holds the page to them');
     assert.match(html, /2 signed · 0 open/);
     setLens(s, 'wait', { wait: 'MK-2' });
     html = s.intelFrictionHtml();
@@ -208,11 +208,11 @@ describe('f430 (3) — one list, three readings, a details panel beside it', () 
   });
   test('a counterparty already held draws no door onto itself', () => {
     const s = stage(book());
-    s.intel.frictionFilter = { counterparty: 'Copia' };
-    setLens(s, 'cps', { cps: 'Copia' });
+    s.intel.frictionFilter = { counterparty: 'Copiva' };
+    setLens(s, 'cps', { cps: 'Copiva' });
     const html = s.intelFrictionHtml();
     /* GATED: an absence proves nothing on a page that draws no panel at all. */
-    assert.match(html, /<h3 class="igf-led-dname">Copia<\/h3>/, 'the panel is drawn for them');
+    assert.match(html, /<h3 class="igf-led-dname">Copiva<\/h3>/, 'the panel is drawn for them');
     assert.ok(!/class="ui-link igf-led-door" data-igf-cp=/.test(html), 'the page is already held to them');
   });
 });
@@ -240,7 +240,7 @@ describe('f430 (4) — the new readings are plain counts, in the data function',
   test('who contested it, per counterparty, out of their own negotiations', () => {
     const { led } = ledgerOf(stage(book()));
     const gl = led.clauses.find(c => c.label === 'Governing Law');
-    eqJ(gl.by.map(p => [p.name, p.n, p.of]), [['Copia', 2, 2]]);
+    eqJ(gl.by.map(p => [p.name, p.n, p.of]), [['Copiva', 2, 2]]);
   });
   test('the waiting list is named in full, not capped at twelve like the prompt\'s list', () => {
     const many = Array.from({ length: 14 }, (_, i) => deal('MK-' + (100 + i), 'Party ' + i, 2, [CH('Payment Terms', 'rejected', 'owner')]));

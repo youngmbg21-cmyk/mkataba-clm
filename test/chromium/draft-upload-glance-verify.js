@@ -10,11 +10,11 @@
      2  the chip answers with the Draft card; Open the form opens the ONE form
         (no two-door menu), Create grey with its reason (RE-POINTED 24 Oct
         2026: the chip opens the one sheet itself, no card)
-     3  "draft an NDA with Volvo" brings the one form straight to the desk as
+     3  "draft an NDA with Velta" brings the one form straight to the desk as
         one sheet (round 4, the owner picked "One sheet", 17 Oct 2026 — the
-        New agreement card is retired): what was read (With: Volvo) is its
+        New agreement card is retired): what was read (With: Velta) is its
         first section, the closest paper offered and nothing picked; a pick
-        brings its questions with Volvo in the box; Create greys while no
+        brings its questions with Velta in the box; Create greys while no
         stream is chosen in step 3; Create lands on the new paper with Fill
         in beside it
      4  a Word file dropped on the drop area goes through the upload's own path
@@ -80,9 +80,9 @@ const pastFirstWords = async page => {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const h = await startHati({ HATI_AGENTS_AUTO: 'off' });
-  const W = await seedWorkspace(h, { contracts: [fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kabras Sugar', FOLDER_A, 48000000, 'Under Review'),
+  const W = await seedWorkspace(h, { contracts: [fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kalimo Sugar', FOLDER_A, 48000000, 'Under Review'),
     /* signed outside HaTi and imported: no signatures rows, no signer plan */
-    fixtureContract('MK-A9', 'Bottle Supply (executed)', 'Kabras Sugar', FOLDER_A, 1200000, 'Signed')], approvalRules: [] });
+    fixtureContract('MK-A9', 'Bottle Supply (executed)', 'Kalimo Sugar', FOLDER_A, 1200000, 'Signed')], approvalRules: [] });
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 780 } });
   await ctx.addInitScript(WATCH);
@@ -171,17 +171,17 @@ const pastFirstWords = async page => {
 
     /* ===== 3. A SENTENCE ===== */
     await wall();
-    await say('draft an NDA with Volvo');
+    await say('draft an NDA with Velta');
     const nac = await waitFor(page, () => !!document.querySelector('#na-root.na-one #na-words'), 8000);
     /* RE-POINTED 24 Oct 2026 (one door, the Legora way; the owner's "Pick it
        when clear"): the NDA is clearly the closest, so it is picked, and the
-       sentence's Volvo stands in its counterparty box with the words quoted */
+       sentence's Velta stands in its counterparty box with the words quoted */
     await waitFor(page, () => !!document.querySelector('#na-root.is-picked #na-form input[id$="-counterparty"]'), 8000);
     const rows = await page.evaluate(() => { const w = document.getElementById('na-words'), said = [...document.querySelectorAll('#ig-dock .ca-dr-said')].pop();
       return { words: (document.getElementById('dr-say') || {}).value || '', said: said ? said.innerText : '', card: (document.getElementById('na-card-name') || {}).textContent || '',
         withV: (document.querySelector('#na-form input[id$="-counterparty"]') || {}).value || '' }; });
-    check('3a the sentence brings the one sheet to the desk with the words kept in its ask; Jambo says it in a line', nac && /draft an NDA with Volvo/.test(rows.words) && /opened a new agreement on the desk/.test(rows.said), rows);
-    check('3b With is the counterparty the sentence named', rows.withV === 'Volvo', rows.withV);
+    check('3a the sentence brings the one sheet to the desk with the words kept in its ask; Jambo says it in a line', nac && /draft an NDA with Velta/.test(rows.words) && /opened a new agreement on the desk/.test(rows.said), rows);
+    check('3b With is the counterparty the sentence named', rows.withV === 'Velta', rows.withV);
     check('3b2 the closest paper is picked, being clearly the closest, and Jambo says so', /NDA/.test(rows.card) && /I picked our NDA/.test(rows.said), rows);
     await shoot('3-the-one-sheet');
     const f1 = await page.evaluate(() => ({ lit: (document.getElementById('na-card-name') || {}).textContent || '',
@@ -189,7 +189,7 @@ const pastFirstWords = async page => {
       create: !document.getElementById('na-create').disabled, why: document.getElementById('na-create').title,
       stream: (naStreamBox(document.getElementById('na-form')) || {}).value,
       pressed: document.querySelectorAll('#na-file-seg [aria-pressed="true"]').length, jb: ((document.getElementById('na-jb-why') || {}).textContent || '').trim() }));
-    check('3c the paper picked brings its questions, Volvo already in its box', !!f1.lit && f1.cp === 'Volvo', f1);
+    check('3c the paper picked brings its questions, Velta already in its box', !!f1.lit && f1.cp === 'Velta', f1);
     /* RE-POINTED 1 Dec 2026 (#1177, owner: "jambo should already be highlighting or recommending which folder"; the one
        reading draftStreamFor — the words, the party's last, the paper's own, the only one): a stream READ for the person
        stands chosen, ONE pressed, with Jambo's badge and why beside it (#na-jb-why), and Create wakes; nothing read, none
@@ -211,24 +211,24 @@ const pastFirstWords = async page => {
        flow, Round I: "The draft opens straight in Fill-in, showing only the missing blanks"; roomHomeLand → roomArrivesInFill
        → pdFillGo, REVERSES 20 Oct's "Fill in only on the reader's press"); (2) JAMBO READS IT BY HIMSELF AS IT ARRIVES
        (owner's decision 5, Round A: READ_ON_ARRIVAL, contractArrived → readOnce; the plan is an extra, so no Plan tab
-       first). The claim: Create lands on the new paper with Volvo, in the stream chosen, Fill in open on its paper (a
+       first). The claim: Create lands on the new paper with Velta, in the stream chosen, Fill in open on its paper (a
        NDA owes details), never the Plan tab; and the one read starts by itself and lands, nobody pressing Read. */
     const made = await waitFor(page, ids => { const p = intel.paper && intel.paper.id; if (!p || ids.includes(p)) return false;
       return typeof pd2FillOn === 'function' && pd2FillOn(p); }, 15000, before);
     const nv = await page.evaluate(() => { const c = getContract(intel.paper.id); return { id: c.id, cp: c.counterparty, folder: c.folder, view: state.view, room: window._seen.room, left: detailsOf(c).left,
       fill: typeof pd2FillOn === 'function' && pd2FillOn(c.id), tab: (typeof pdTab === 'function') ? pdTab() : null }; });
-    check('3f Create lands on the new paper with Volvo, in the stream chosen — Fill in open on its paper, never the Plan tab', made && nv.left > 0 && nv.fill && nv.tab !== 'plan' && nv.cp === 'Volvo' && nv.folder === 'mktg' && nv.view === 'dashboard' && !nv.room, nv);
+    check('3f Create lands on the new paper with Velta, in the stream chosen — Fill in open on its paper, never the Plan tab', made && nv.left > 0 && nv.fill && nv.tab !== 'plan' && nv.cp === 'Velta' && nv.folder === 'mktg' && nv.view === 'dashboard' && !nv.room, nv);
     const selfRead = await waitFor(page, id => { const c = getContract(id); return !!c && !(typeof readOnceBusy === 'function' && readOnceBusy(c)) && !!(c.triage && c.triage.at); }, 30000, nv.id);
     check('3f2 and Jambo reads it by himself as it arrives — the one read lands with nobody pressing Read', selfRead, { id: nv.id, read: selfRead });
 
     /* the Swedish sentence the card offers drafts too */
     await page.evaluate(() => langSet('sv')); await wall();
-    await say('skriv ett NDA med Volvo');
+    await say('skriv ett NDA med Velta');
     const sv = await waitFor(page, () => !!document.querySelector('#na-root.na-one #na-words'), 8000);
-    /* RE-POINTED 24 Oct 2026: the NDA is picked, Volvo in its counterparty box */
+    /* RE-POINTED 24 Oct 2026: the NDA is picked, Velta in its counterparty box */
     await waitFor(page, () => !!(document.querySelector('#na-root.is-picked #na-form input[id$="-counterparty"]') || {}).value, 8000);
     const svWith = await page.evaluate(() => (document.querySelector('#na-root.is-picked #na-form input[id$="-counterparty"]') || {}).value || '');
-    check('3g "skriv ett NDA med Volvo" brings the form too, Med: Volvo', sv && svWith === 'Volvo', svWith);
+    check('3g "skriv ett NDA med Velta" brings the form too, Med: Velta', sv && svWith === 'Velta', svWith);
     await page.evaluate(() => closeModal()); await pause(300);
     await page.evaluate(() => langSet('en'));
 

@@ -51,7 +51,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n);
 const inReview = n => Array.from({ length: n }, (_, i) => ({
   id: 'MK-' + (i + 1), name: 'Review ' + (i + 1), counterparty: 'Party ' + (i + 1),
   status: 'Under Review', value: 1e6, lastAction: day(-(10 + i * 7)), audit: [] }));
-const signedOne = () => ({ id: 'MK-S', name: 'Signed one', counterparty: 'Siginon', status: 'Signed',
+const signedOne = () => ({ id: 'MK-S', name: 'Signed one', counterparty: 'Sigoran', status: 'Signed',
   value: 5e6, expiry: day(300), metadata: { expiryDate: day(300) }, audit: [] });
 /* ---- THE CARD'S STAGE SINCE 27 SEP 2026: renewal decisions the READER owns ----
    The one source of the five a node stage can answer without a negotiation.

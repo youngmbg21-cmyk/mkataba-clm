@@ -96,7 +96,7 @@ describe('f843 (3) the walls', () => {
     const r = await w.restricted.json('/api/ai/column', { method: 'POST', body: { question: 'Which law governs it?', ids: ['MK-A2', 'MK-B1'], force: true } });
     assert.deepEqual(r.failed.map(f => [f.id, f.why]), [['MK-B1', 'notFound']]);
     assert.ok(!r.answers['MK-B1']);
-    assert.ok(!/Naivas|Modern Trade/.test(h.ai.allPayloadText()), 'no folder-B wording reached the model');
+    assert.ok(!/Navira|Modern Trade/.test(h.ai.allPayloadText()), 'no folder-B wording reached the model');
   });
   /* RE-POINTED 28 Oct 2026 (THE THREAD): the ceiling is 100 a press */
   test('3c more than 100 is cut to 100, and said', async () => {

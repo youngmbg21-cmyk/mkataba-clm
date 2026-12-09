@@ -70,7 +70,7 @@ const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
     const pdf = n => { const head = Buffer.from('%PDF-1.4\n'), tail = Buffer.from('\n%%EOF\n'), body = Buffer.alloc(240000 - head.length - tail.length, 0x20);
       return { name: n, mime: 'application/pdf', dataUrl: 'data:application/pdf;base64,' + Buffer.concat([head, body, tail]).toString('base64') }; };
     const ask = async (c, body) => (await c.json('/api/intake', { method: 'POST', body })).request;
-    const r1 = await ask(wan, { title: 'Mutual NDA with Naivas Supermarkets', need: 'Naivas want to start a two-month pilot in November and will share their shelf data with us. They asked for a mutual NDA first. Can we use our standard one?', counterparty: 'Naivas Supermarkets', folder: 'sales', files: [pdf('pilot-brief.pdf')] });
+    const r1 = await ask(wan, { title: 'Mutual NDA with Navira Supermarkets', need: 'Navira want to start a two-month pilot in November and will share their shelf data with us. They asked for a mutual NDA first. Can we use our standard one?', counterparty: 'Navira Supermarkets', folder: 'sales', files: [pdf('pilot-brief.pdf')] });
     const r2 = await ask(ach, { title: 'Reseller agreement for Uganda', need: 'A reseller in Kampala wants to carry our range; they expect about KES 2,000,000 a year.', folder: 'sales' });
     const r3 = await ask(bri, { title: 'Event venue booking, March kick-off', need: 'The hotel sent their own contract for the venue. Please read it before we sign.', folder: 'proc', files: [pdf('venue-contract.pdf'), pdf('floor-plan.pdf')] });
     const r4 = await ask(bri, { title: 'Transport for the milk routes', need: 'We need a haulage agreement for the three milk routes from Nandi.', counterparty: 'Nandi Dairy', folder: 'proc' });
@@ -99,7 +99,7 @@ const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
     const note = item => admin.json('/api/me/items', { method: 'POST', body: { kind: 'note', item } });
     await note({ title: 'Delivery window moved', body: 'A week.', contractId: 'MK-B1', reviewBy: day(-5), reviewedAt: ago(5) });
     await note({ title: 'Their counsel prefers Ugandan law', body: 'We hold Kenya.', contractId: 'MK-B2' });
-    await note({ title: 'Is the Kabras price index right', body: 'Clause 4.', contractId: 'MK-A1', reviewBy: day(3) });
+    await note({ title: 'Is the Kalimo price index right', body: 'Clause 4.', contractId: 'MK-A1', reviewBy: day(3) });
     await note({ title: 'The NDA must cover shelf data', body: 'Shelf data too.', reviewBy: day(1) });
     await note({ title: "Check Nandi Dairy's insurance broker", body: 'Check the broker before we accept a higher cap in clause 7.', contractId: 'MK-A2', reviewBy: day(0) });
 
@@ -189,7 +189,7 @@ const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
     /* RE-POINTED (P-32, owner's pick 20 Nov 2026: Requests the Legora + Stripe way) */
     /* the row's Status badge says who holds it — "With you" for the reader */
     check('2a no word in his head; the panel names the request; the row says who holds it ("With you")', !!P && !P.word
-      && /^Mutual NDA with Naivas Supermarkets/.test(P.head || '') && P.stands.startsWith('With you'), P && JSON.stringify({ head: P.head, stands: P.stands, me: me.name }));
+      && /^Mutual NDA with Navira Supermarkets/.test(P.head || '') && P.stands.startsWith('With you'), P && JSON.stringify({ head: P.head, stands: P.stands, me: me.name }));
     /* KEPT AS IT WAS PROMISED (question for the owner, R2-Q4): the lane that sent the request to the reader */
     /* RE-POINTED 21 Nov 2026 (P-32, as drawn): the lane is a row read from the ask, "Came by NDA" */
     check('2a+ the panel says the lane that sent it ("Came by NDA")', !!P && P.rows['Came by'] === 'NDA', P && JSON.stringify(P.rows));
@@ -206,8 +206,8 @@ const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
     /* RE-POINTED 21 Nov 2026 (P-32, as drawn): label rows Party · NDA · Paper that fits · Came by · Stream · File */
     /* RE-POINTED 3 Dec 2026 (owner's picks, round 3 and the target process, 2 Dec 2026: targets "2 · 5 · 3 days";
        intakeReadiness, intakeTargets): "Details known" (k of 7, what is missing) and "Turnaround" stand after Paper that fits */
-    check('2c her words whole; Party · NDA · Paper that fits · Details known · Turnaround · Came by · Stream · File read from the ask, the one file by name', !!P && /^Naivas want/.test(P.quote || '') && /standard one\?$/.test(P.quote || '')
-      && JSON.stringify(Object.keys(P.rows)) === '["Party","NDA","Paper that fits","Details known","Turnaround","Came by","Stream","File"]' && P.rows.Party === 'Naivas Supermarkets' && /pilot-brief\.pdf/.test(P.rows.File || '')
+    check('2c her words whole; Party · NDA · Paper that fits · Details known · Turnaround · Came by · Stream · File read from the ask, the one file by name', !!P && /^Navira want/.test(P.quote || '') && /standard one\?$/.test(P.quote || '')
+      && JSON.stringify(Object.keys(P.rows)) === '["Party","NDA","Paper that fits","Details known","Turnaround","Came by","Stream","File"]' && P.rows.Party === 'Navira Supermarkets' && /pilot-brief\.pdf/.test(P.rows.File || '')
       && /^\d+ of 7\b/.test(P.rows['Details known'] || '') && /\b5 days\b/.test(P.rows.Turnaround || ''), P && JSON.stringify({ quote: (P.quote || '').slice(0, 40), rows: P.rows }));
     /* KEPT AS IT WAS PROMISED (question for the owner): "no NDA with them today" beside the party, and who added each attachment */
     /* RE-POINTED 21 Nov 2026 (P-32, as drawn): NDA "none with them today" (amber), who added the file on the file's own line */
@@ -258,7 +258,7 @@ const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
     await press(`.ikn-table [data-ikn-row="${r1.id}"]`);
     await until(id => document.querySelector('#ins-panel.is-jambo') && document.querySelector('#ins-panel').getAttribute('data-ins-id') === id ? true : null, r1.id);
     await press('#ins-panel [data-ik-cp], #ins-panel [data-ikn-cp]');
-    const C = await until(() => { const el = document.querySelector('.is-landed, .is-landed-held'); return el && /Naivas/.test(document.body.innerText) && (state.view !== 'intake') ? { view: state.view, lit: el.className } : null; });
+    const C = await until(() => { const el = document.querySelector('.is-landed, .is-landed-held'); return el && /Navira/.test(document.body.innerText) && (state.view !== 'intake') ? { view: state.view, lit: el.className } : null; });
     check('4 the counterparty\'s name lands on their contracts', !!C, JSON.stringify(C));
 
     /* RETIRED 17 Nov 2026 (#762, owner's ruling 3: Requests as round 6 drew it): 5 "a finger on + Filter opens HaTi's

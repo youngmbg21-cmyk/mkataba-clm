@@ -81,9 +81,9 @@ ask('what needs me', { page: 'board' });
 section('contract');
 ask('open MK-A1', { page: 'paper', cid: 'MK-A1' });
 ask('take me to MK-B1', { page: 'paper', cid: 'MK-B1' });
-ask('open the Kabras supply deal', { page: 'paper', cid: 'MK-A1' });
+ask('open the Kalimo supply deal', { page: 'paper', cid: 'MK-A1' });
 ask('the refined sugar supply', { page: 'paper', cid: 'MK-A1' });
-ask('open the Kabras Sugar contract', { page: 'paper', cid: 'MK-A1' });
+ask('open the Kalimo Sugar contract', { page: 'paper', cid: 'MK-A1' });
 ask('take me to the Westlands lease', { page: 'paper', cid: 'MK-D2' });
 ask('open the office lease', { page: 'paper', cid: 'MK-D2' });
 ask('open the NDA with Brightwater', { page: 'paper', cid: 'MK-D1' });
@@ -93,10 +93,10 @@ ask('take me to the Nandi Dairy contract', { page: 'paper', cid: 'MK-A2' });
 ask('open the warehousing contract with Juno', { page: 'paper', cid: 'MK-C1' });
 ask('the cold chain haulage draft', { page: 'paper', cid: 'MK-C2' });
 ask('the brand campaign', { page: 'paper', cid: 'MK-E1' });
-ask('redlines on the Naivas coast supply', { page: 'paper', cid: 'MK-B2', pane: 'redlines' });
+ask('redlines on the Navira coast supply', { page: 'paper', cid: 'MK-B2', pane: 'redlines' });
 ask('negotiate the coast supply', { page: 'paper', cid: 'MK-B2', pane: 'redlines' });
 ask('the history of MK-B1', { page: 'paper', cid: 'MK-B1', pane: 'hist' });
-ask('show me the history of the Kabras deal', { page: 'paper', cid: 'MK-A1', pane: 'hist' });
+ask('show me the history of the Kalimo deal', { page: 'paper', cid: 'MK-A1', pane: 'hist' });
 ask('obligations of the warehousing contract', { page: 'paper', cid: 'MK-C1', pane: 'oblig' });
 ask('the duties in MK-A1', { page: 'paper', cid: 'MK-A1', pane: 'oblig' });
 ask('fill in the details of the brand campaign', { page: 'paper', cid: 'MK-E1', pane: 'fill' });
@@ -107,37 +107,37 @@ ask('send the brand campaign to them', { page: 'paper', cid: 'MK-E1', pane: 'sen
 ask('share MK-C2', { page: 'paper', cid: 'MK-C2', pane: 'send' });
 ask('the brief for MK-A1', { page: 'paper', cid: 'MK-A1', pane: 'brief' });
 ask('read me the brief of the Westlands lease', { page: 'paper', cid: 'MK-D2', pane: 'brief' });
-ask('clauses of the Kabras deal', { page: 'paper', cid: 'MK-A1', pane: 'clauses' });
-ask('amend the Kabras supply agreement', { page: 'paper', cid: 'MK-A1', pane: 'amend' });
+ask('clauses of the Kalimo deal', { page: 'paper', cid: 'MK-A1', pane: 'clauses' });
+ask('amend the Kalimo supply agreement', { page: 'paper', cid: 'MK-A1', pane: 'amend' });
 ask('the dossier of MK-D1', { page: 'paper', cid: 'MK-D1', pane: 'dossier' });
 
 /* ---------- 3 · A CLAUSE OF A CONTRACT ---------- */
 section('clause');
-ask('clause 7 of the Kabras supply deal', { page: 'paper', cid: 'MK-A1', clause: '7' });
+ask('clause 7 of the Kalimo supply deal', { page: 'paper', cid: 'MK-A1', clause: '7' });
 ask('take me to clause 3 of MK-A1', { page: 'paper', cid: 'MK-A1', clause: '3' });
-ask('the payment clause in the Kabras contract', { page: 'paper', cid: 'MK-A1', clause: '3' });
+ask('the payment clause in the Kalimo contract', { page: 'paper', cid: 'MK-A1', clause: '3' });
 ask('show me the liability clause of MK-A1', { page: 'paper', cid: 'MK-A1', clause: '7' });
 ask('the confidentiality clause of the sugar supply', { page: 'paper', cid: 'MK-A1', clause: '5' });
 ask('governing law in MK-A1', { page: 'paper', cid: 'MK-A1', clause: '8' });
 ask('section 6 of the refined sugar supply', { page: 'paper', cid: 'MK-A1', clause: '6' });
 ask('clause 4 in MK-A1', { page: 'paper', cid: 'MK-A1', clause: '4' });
-ask('the term clause of the Kabras deal', { page: 'paper', cid: 'MK-A1', clause: '4' });
+ask('the term clause of the Kalimo deal', { page: 'paper', cid: 'MK-A1', clause: '4' });
 ask('where does MK-A1 talk about rejection', { page: 'paper', cid: 'MK-A1', clause: '6' });
-ask('go to clause 2 of the Kabras agreement', { page: 'paper', cid: 'MK-A1', clause: '2' });
+ask('go to clause 2 of the Kalimo agreement', { page: 'paper', cid: 'MK-A1', clause: '2' });
 ask('clause 1 of MK-A1', { page: 'paper', cid: 'MK-A1', clause: '1' });
 
 /* ---------- 4 · A PARTY'S FOLDER ---------- */
 section('party');
 ask("Juno's folder", { page: 'parties', party: 'juno logistics' });
 ask('open Juno Logistics', { page: 'parties', party: 'juno logistics' });
-ask('take me to the Kabras Sugar folder', { page: 'parties', party: 'kabras sugar' });
-ask('the Naivas folder', { page: 'parties', party: 'naivas supermarkets' });
+ask('take me to the Kalimo Sugar folder', { page: 'parties', party: 'kalimo sugar' });
+ask('the Navira folder', { page: 'parties', party: 'navira supermarkets' });
 ask("Brightwater's folder", { page: 'parties', party: 'brightwater foods' });
 /* a party with one contract may open that contract (the older rule: "bring up <one name>" is its strip) */
 ask('show me Nandi Dairy', [{ page: 'parties', party: 'nandi dairy' }, { page: 'paper', cid: 'MK-A2' }]);
 ask('the Pixel Agency folder', { page: 'parties', party: 'pixel agency' });
 ask('Westlands Towers', [{ page: 'parties', party: 'westlands towers' }, { page: 'paper', cid: 'MK-D2' }]);
-ask("open Naivas's folder", { page: 'parties', party: 'naivas supermarkets' });
+ask("open Navira's folder", { page: 'parties', party: 'navira supermarkets' });
 ask('take me to Juno', { page: 'parties', party: 'juno logistics' });
 
 /* ---------- 5 · CONTRACTS, NARROWED ---------- */
@@ -152,7 +152,7 @@ ask('signed contracts', { page: 'contracts', filters: { stage: 'signed' } });
 ask('drafts', { page: 'contracts', filters: { stage: 'draft' } });
 ask('show me the drafts in Distribution', { page: 'contracts', filters: { stage: 'draft', stream: 'dist' } });
 ask('contracts under review', { page: 'contracts', filters: { stage: 'review' } });
-ask('contracts with Naivas', { page: 'contracts', filters: { party: 'naivas supermarkets' } });
+ask('contracts with Navira', { page: 'contracts', filters: { party: 'navira supermarkets' } });
 ask('all our contracts with Juno', { page: 'contracts', filters: { party: 'juno logistics' } });
 ask('contracts ending this year', { page: 'contracts', filters: { ending: 'year' } });
 ask('signed contracts in Sales', { page: 'contracts', filters: { stage: 'signed', stream: 'sales' } });
@@ -184,9 +184,9 @@ section('compare');
 /* the contract in front (MK-Z9) has one version so far: its own screen says so */
 ask('show me the differences in the original contract compared to the current approved contract?', { page: 'paper', cid: 'MK-Z9', pane: 'compare-one' });
 ask('show me the differences in MK-A1 compared to the original', { page: 'paper', cid: 'MK-A1', pane: 'compare' });
-ask('what changed in the Kabras supply deal since the original?', { page: 'paper', cid: 'MK-A1', pane: 'compare' });
+ask('what changed in the Kalimo supply deal since the original?', { page: 'paper', cid: 'MK-A1', pane: 'compare' });
 ask('compare MK-A1 with its original version', { page: 'paper', cid: 'MK-A1', pane: 'compare' });
-ask('differences between the original and the current Kabras contract', { page: 'paper', cid: 'MK-A1', pane: 'compare' });
+ask('differences between the original and the current Kalimo contract', { page: 'paper', cid: 'MK-A1', pane: 'compare' });
 ask('the refined sugar supply: current versus original', { page: 'paper', cid: 'MK-A1', pane: 'compare' });
 ask('jämför MK-A1 med originalet', { page: 'paper', cid: 'MK-A1', pane: 'compare' });
 ask('vad har ändrats i MK-A1 sedan originalet?', { page: 'paper', cid: 'MK-A1', pane: 'compare' });
@@ -226,7 +226,7 @@ ask('our lease template', { page: 'templates', item: 'lease' });
 
 /* ---------- 9 · OBLIGATIONS, REQUESTS, PEOPLE ---------- */
 section('obligations, requests, people');
-ask('the deposit payment to Kabras', { page: 'obligations', item: 'ob-dep' });
+ask('the deposit payment to Kalimo', { page: 'obligations', item: 'ob-dep' });
 ask('the quarterly stock count', { page: 'obligations', item: 'ob-count' });
 ask('duties due this week', { page: 'obligations', filters: { window: 'week' } });
 ask('the request for a distributor NDA', { page: 'requests', item: 'NDA for a new distributor' });
@@ -246,7 +246,7 @@ ask('take me to the calendar', { page: 'calendar' }, { box: 'list' });
 ask('open MK-B1', { page: 'paper', cid: 'MK-B1' }, { box: 'list' });
 ask("Juno's folder", { page: 'parties', party: 'juno logistics' }, { box: 'list' });
 ask('take me to the board', { page: 'board' }, { box: 'settings' });
-ask('open the Kabras supply deal', { page: 'paper', cid: 'MK-A1' }, { box: 'settings' });
+ask('open the Kalimo supply deal', { page: 'paper', cid: 'MK-A1' }, { box: 'settings' });
 ask('take me to obligations', { page: 'obligations' }, { box: 'calendar' });
 ask('open MK-C1', { page: 'paper', cid: 'MK-C1' }, { box: 'calendar' });
 ask('take me to MK-B2', { page: 'paper', cid: 'MK-B2' }, { box: 'editor' });
@@ -266,7 +266,7 @@ ask('take me to obligations', { page: 'obligations' }, { box: 'board' });
 
 /* ---------- 12 · WHICH DID YOU MEAN, IT DOES NOT EXIST, IT IS WALLED ---------- */
 section('which / none / walled');
-ask('open the Naivas contract', { reply: 'which' });
+ask('open the Navira contract', { reply: 'which' });
 ask('the Juno contract', { reply: 'which' });
 ask('open the Tesla contract', { reply: 'none' });
 ask('take me to clause 12 of MK-A1', { reply: 'none' });

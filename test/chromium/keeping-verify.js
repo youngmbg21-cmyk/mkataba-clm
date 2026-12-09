@@ -45,7 +45,7 @@ const K = (id, name, end, over = {}) => ({ ...H.fixtureContract(id, name, 'Rift 
   const W = await H.seedWorkspace(h, { approvalRules: [], contracts: [
     K('KP-1', 'Distributor Agreement — Nyanza', yearsAgo(12)),
     K('KP-6', 'Cold-chain storage', yearsAgo(11)),
-    K('KP-2', 'Shelf placement — Quickmart', yearsAgo(3)),
+    K('KP-2', 'Shelf placement — Swiftmart', yearsAgo(3)),
     K('KP-3', 'Settlement Agreement — Rift Valley', yearsAgo(12), { hold: HOLD }),
   ] });
   /* this quarter's access review is done: its ask is not what this check reads */

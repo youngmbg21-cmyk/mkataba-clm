@@ -6,7 +6,7 @@
    (1) "1 Start from · the three closest on our paper": the ranking's best
        three, always — the ones sharing a word first, then the next by shelf.
    (2) Jambo's line as drawn: "I've opened a new agreement on the desk with
-       what I read: an NDA, with Volvo Cars. The closest of our paper is our
+       what I read: an NDA, with Velta Cars. The closest of our paper is our
        Mutual NDA; you pick. Nothing is created until you press Create." — the
        agreement read from the words (caDraftWhatOf), no line in front of it.
    (3) The sheet: Create draft and Cancel only ("Skip the questions" not on
@@ -58,29 +58,29 @@ const cands = [{ id: 'S1', kind: 'lib', name: 'Mutual NDA', blurb: 'Company NDA.
 describe('f750 (1) the three closest, always', () => {
   const ctx = caStage();
   test('1a the ones sharing a word first, then the next by shelf', () => {
-    assert.deepEqual(ctx.caDraftRank('NDA with Volvo Cars for a pilot', cands, null).map(c => c.id), ['S1', 'M1', 'S2']);
+    assert.deepEqual(ctx.caDraftRank('NDA with Velta Cars for a pilot', cands, null).map(c => c.id), ['S1', 'M1', 'S2']);
   });
   test('1b a sentence sharing no word still offers three, by shelf — nothing picked', () => {
-    assert.deepEqual(ctx.caDraftRank('a pilot with Volvo', cands, null).map(c => c.id), ['S1', 'S2', 'M1']);
-    assert.equal(ctx.caDraftBest({ sentence: 'a pilot with Volvo', options: ctx.caDraftRank('a pilot with Volvo', cands, null) }), null, 'no best where nothing shares a word');
+    assert.deepEqual(ctx.caDraftRank('a pilot with Velta', cands, null).map(c => c.id), ['S1', 'S2', 'M1']);
+    assert.equal(ctx.caDraftBest({ sentence: 'a pilot with Velta', options: ctx.caDraftRank('a pilot with Velta', cands, null) }), null, 'no best where nothing shares a word');
   });
 });
 
 describe('f750 (2) Jambo\'s line, as drawn', () => {
   test('2a what the words name, with its article in English, as typed in Svenska', () => {
     const en = caStage('en');
-    assert.equal(en.caDraftWhatOf('NDA with Volvo Cars for a pilot'), 'an NDA');
+    assert.equal(en.caDraftWhatOf('NDA with Velta Cars for a pilot'), 'an NDA');
     assert.equal(en.caDraftWhatOf('draft a supply agreement with Nordvik Logistik'), 'a supply agreement');
-    assert.equal(en.caDraftWhatOf('new lease with Britam Properties'), 'a new lease');
-    assert.equal(en.caDraftWhatOf('please write an agreement with Volvo'), 'an agreement');
+    assert.equal(en.caDraftWhatOf('new lease with Brivam Properties'), 'a new lease');
+    assert.equal(en.caDraftWhatOf('please write an agreement with Velta'), 'an agreement');
     assert.equal(en.caDraftWhatOf('NDA'), '', 'no "with": nothing read');
-    assert.equal(caStage('sv').caDraftWhatOf('sekretessavtal med Volvo'), 'sekretessavtal');
+    assert.equal(caStage('sv').caDraftWhatOf('sekretessavtal med Velta'), 'sekretessavtal');
   });
   test('2b the line: what was read, with whom, "our" paper, nothing created until Create', () => {
     const ctx = caStage();
-    const a = { kind: 'draft', sentence: 'NDA with Volvo Cars for a pilot', state: 'opened', options: ctx.caDraftRank('NDA with Volvo Cars for a pilot', cands, null), prefill: {} };
+    const a = { kind: 'draft', sentence: 'NDA with Velta Cars for a pilot', state: 'opened', options: ctx.caDraftRank('NDA with Velta Cars for a pilot', cands, null), prefill: {} };
     /* RE-POINTED (pass 2, 18 Oct 2026): the party and the paper in bold, as drawn */
-    assert.match(ctx.caDraftCardHtml(a, 0), /<p class="ca-say">I’ve opened a new agreement on the desk with what I read: an NDA, with <b>Volvo Cars<\/b>\. The closest of our paper is our <b>Mutual NDA<\/b>; you pick\. Nothing is created until you press Create\.<\/p>/);
+    assert.match(ctx.caDraftCardHtml(a, 0), /<p class="ca-say">I’ve opened a new agreement on the desk with what I read: an NDA, with <b>Velta Cars<\/b>\. The closest of our paper is our <b>Mutual NDA<\/b>; you pick\. Nothing is created until you press Create\.<\/p>/);
   });
   test('2c no line in front of it; its doors back stand down while the sheet is up', () => {
     /* RE-POINTED 20 Oct 2026: a send that opens the send screen ("send the above

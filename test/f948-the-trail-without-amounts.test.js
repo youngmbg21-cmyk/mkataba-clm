@@ -32,7 +32,7 @@ describe('f948 (2) on the server', () => {
   const ID = 'MK-948';
   before(async () => {
     h = await startHati();
-    const c = fixtureContract(ID, 'Packaging Supply', 'Kabras Sugar', FOLDER_A, 5000000, 'Under Review');
+    const c = fixtureContract(ID, 'Packaging Supply', 'Kalimo Sugar', FOLDER_A, 5000000, 'Under Review');
     c.audit = c.audit.concat(LINES.map((detail, i) => ({ at: new Date(Date.now() - (3 - i) * 60000).toISOString(), user: 'Amina Otieno', action: 'Approved', detail })));
     W = await seedWorkspace(h, { contracts: FIXTURES.concat([c]), approvalRules: [] });
   });
@@ -58,7 +58,7 @@ describe('f948 (2) on the server', () => {
     const seen = await W.novalues.json('/api/contracts/' + ID);
     const before = (await W.admin.json('/api/contracts/' + ID)).audit.length;
     await W.novalues.json('/api/contracts/' + ID, { method: 'PUT', body: {
-      contract: { ...seen, counterparty: 'Kabras Sugar Company' }, baseVersion: seen._v } });
+      contract: { ...seen, counterparty: 'Kalimo Sugar Company' }, baseVersion: seen._v } });
     const after = (await W.admin.json('/api/contracts/' + ID)).audit;
     for (const l of LINES) assert.equal(after.filter(a => a.detail === l).length, 1, 'stored once, as written: ' + l);
     assert.equal(after.filter(a => a.user === 'Amina Otieno').length, 3, 'no masked copy was added');

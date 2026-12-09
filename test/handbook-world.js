@@ -46,8 +46,8 @@ function handbookContracts(){
   /* UNUSUAL FOR YOU (5.5.8): one more services agreement that caps liability, so the one that does not (DV-04) stands
      apart from three of its kind */
   const dv10 = discoverContracts().find(c => c.id === 'DV-10');
-  const more = Object.assign({}, dv10, { id: 'DV-12', name: 'Services Agreement (Field Support)', counterparty: 'Kenya Power',
-    redlineText: String(dv10.redlineText || '').replace(/Jumia Kenya/g, 'Kenya Power') });
+  const more = Object.assign({}, dv10, { id: 'DV-12', name: 'Services Agreement (Field Support)', counterparty: 'Rift Power',
+    redlineText: String(dv10.redlineText || '').replace(/Zuria Kenya/g, 'Rift Power') });
   /* the Discover exam's worded contracts, less the one with no wording (it shares a name with MK-Z9) */
   return cs.concat(discoverContracts().filter(c => c.id !== 'DV-11'), [more, nd, out]);
 }

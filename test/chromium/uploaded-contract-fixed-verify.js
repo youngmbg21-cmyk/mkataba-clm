@@ -1,6 +1,6 @@
 /* Chromium verification: THE UPLOADED CONTRACT, FIXED (Young's go, 22 Sep 2026)
    ============================================================
-   A Maersk SaaS agreement uploaded as Word came back with its clauses drawn as
+   A Mervik SaaS agreement uploaded as Word came back with its clauses drawn as
    big bold headings, an X-ray whose map was grey with every concern piled at
    the foot, an obligations door onto an empty tab, and three Overview cards
    out of line. f366 proves the readings; this file proves what the owner SEES,
@@ -79,7 +79,7 @@ const BODY =
     if (input) {
       await input.setInputFiles(file);
       await page.waitForTimeout(3500);
-      await page.fill('#up-cp', 'nShift Group A/S').catch(() => {});
+      await page.fill('#up-cp', 'nFrakt Group A/S').catch(() => {});
       /* No arrival reading: this file drives the X-ray from facts it stages. */
       await page.evaluate(() => { const t = document.querySelector('#up-triage'); if (t && t.checked) t.click(); });
       const go = await page.$('#up-go');

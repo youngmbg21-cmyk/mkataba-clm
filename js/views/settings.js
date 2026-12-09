@@ -4367,7 +4367,7 @@ function stJbBoxAsk(q,opts){
   if(opts&&opts.typed&&typeof caAiFirst==='function'&&caAiFirst()&&typeof aiAskWords==='function'){ Promise.resolve(stJbAskJambo(q,{ controls:true })).catch(err => globalThis.hatiQuiet?.('views/settings:stJbBoxAsk (1)', err)); return; }
   if(typeof caAskAnywhere==='function'&&caAskAnywhere(q,{ box:'settings', say:line=>stJbSayLine(q,line) })) return;
   /* AI FIRST (Jambo works like Copilot, stage 3): the finder sure of ONE setting goes there as it says so;
-     words that are no setting at all ("what law governs the Kabras contract") are Jambo's to answer, here */
+     words that are no setting at all ("what law governs the Kalimo contract") are Jambo's to answer, here */
   let hits=[]; try{ hits=stFind(q); }catch(_){ globalThis.hatiQuiet?.('views/settings:stJbBoxAsk (2)', _); hits=[]; }
   /* a question about the company's RULES ("why can't Legal sign…") keeps its cost-first press (stJbAsk's why) */
   const rules=/\b(why|can'?t|cannot|allowed|may|limits?|rules?|approv\w*|access|permission\w*|sign\w*|review\w*|varför|får|gräns\w*|regel\w*|godkän\w*|behörighet\w*)\b/i.test(q);

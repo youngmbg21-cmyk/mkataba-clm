@@ -38,7 +38,7 @@ const ob = (over = {}) => ({ id: 'ob_1', desc: 'Quarterly volume report', due: d
   recurring: 'quarterly', assignee: 'Wanjiku Kamau', status: 'open', quote: '', ...over });
 
 function contract(over = {}) {
-  return { id: 'MK-1', name: 'Raw Material Supply', counterparty: 'Kabras Sugar',
+  return { id: 'MK-1', name: 'Raw Material Supply', counterparty: 'Kalimo Sugar',
     folder: 'proc', status: 'Under Review', value: 4800000, valueType: 'standard',
     template: 'RM', expiry: day(300), fields: {}, metadata: {}, audit: [], comments: [],
     signatures: [], obligations: [ob()], rounds: [], versions: [], ...over };
@@ -82,7 +82,7 @@ describe('F83 — an obligation knows which side owes it', () => {
   test('the owner is a colleague on our side and the company on theirs', () => {
     const w = world(), c = contract();
     assert.equal(w.obligationOwner(ob(), c), 'Wanjiku Kamau');
-    assert.equal(w.obligationOwner(ob({ party: 'theirs' }), c), 'Kabras Sugar');
+    assert.equal(w.obligationOwner(ob({ party: 'theirs' }), c), 'Kalimo Sugar');
   });
 
   test('and says "unassigned" rather than nothing when nobody has it', () => {
@@ -122,7 +122,7 @@ describe('F83 — the workspace panel', () => {
   test('each row says whose it is', () => {
     const html = render({ contracts: [contract({ obligations: [ob({ party: 'theirs' })] })] });
     assert.match(html, /theirs/i);
-    assert.match(html, /Kabras Sugar/, 'a "theirs" row named nobody at all');
+    assert.match(html, /Kalimo Sugar/, 'a "theirs" row named nobody at all');
   });
 
   test('and an ours row names the colleague, not the counterparty', () => {
@@ -163,7 +163,7 @@ describe('F83 — completing one is a verb, not an inline handler', () => {
   test('the trail records the side that owed it', () => {
     const w = world([], { contracts: [contract({ obligations: [ob({ party: 'theirs' })] })] });
     w.toggleObligationById('MK-1', 'ob_1');
-    assert.match(w._audit.map(a => a.detail).join(' '), /Kabras Sugar/);
+    assert.match(w._audit.map(a => a.detail).join(' '), /Kalimo Sugar/);
   });
 });
 

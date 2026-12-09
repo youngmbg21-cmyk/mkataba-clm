@@ -43,7 +43,7 @@ const DOC = ['RAW MATERIAL SUPPLY AGREEMENT', '', '1. Supply', '', 'The Supplier
   '2. Price', '', 'Invoices fall due within 45 days of receipt.', '', '3. Governing Law', '', 'This Agreement is governed by the laws of Sweden.'].join('\n');
 const CONTRACTS = [
   H.fixtureContract('MK-L1', 'Raw Material Supply Agreement', 'Nandi Dairy', H.FOLDER_A, 800000, 'Under Review', DOC),
-  H.fixtureContract('MK-L2', 'Office lease', 'Britam Properties', H.FOLDER_B, 4e6, 'Signed'),
+  H.fixtureContract('MK-L2', 'Office lease', 'Brivam Properties', H.FOLDER_B, 4e6, 'Signed'),
 ];
 CONTRACTS[1].metadata = { ...(CONTRACTS[1].metadata || {}), expiryDate: day(40) };
 

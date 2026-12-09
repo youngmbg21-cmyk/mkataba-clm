@@ -16,7 +16,7 @@ let fails = 0;
 const check = (name, ok, more) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${more ? ' — ' + (typeof more === 'string' ? more : JSON.stringify(more)) : ''}`); if (!ok) fails++; };
 const until = async (page, fn, arg, ms = 15000) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (_) { return false; } };
 const BODY = p => `SUPPLY AGREEMENT\n\nThis Supply Agreement is made between Highland Corporate Ltd and ${p}.\n\n9. Termination\nEither party may end this agreement on thirty days' written notice to the other.`;
-const book = n => Array.from({ length: n }, (_, i) => fixtureContract(`HC-${3001 + i}`, 'Supply Agreement', ['Kabras Sugar', 'Nandi Dairy', 'Juno Logistics'][i % 3], 'proc', 12000000, 'Signed', BODY('Kabras Sugar')));
+const book = n => Array.from({ length: n }, (_, i) => fixtureContract(`HC-${3001 + i}`, 'Supply Agreement', ['Kalimo Sugar', 'Nandi Dairy', 'Juno Logistics'][i % 3], 'proc', 12000000, 'Signed', BODY('Kalimo Sugar')));
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });

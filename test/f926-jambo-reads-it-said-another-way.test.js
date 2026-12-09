@@ -117,13 +117,13 @@ describe('f926 (6) asked to show, the passage the answer stands in', () => {
   test('no quote, but the answer\'s words stand in one passage: that passage opens', async () => {
     ai.reset();
     ai.script(deliver({ answer: 'It expires on 2027-06-30.', citations: [{ id: 'MK-A1' }] }));
-    const r = await chat(W.admin, 'when does the Kabras deal end, show me');
+    const r = await chat(W.admin, 'when does the Kalimo deal end, show me');
     assert.equal(r.goto && r.goto.door && r.goto.door.head, 'Article 2 Term');
   });
   test('the same answer to a plain question is answered where it was asked', async () => {
     ai.reset();
     ai.script(deliver({ answer: 'It expires on 2027-06-30.', citations: [{ id: 'MK-A1' }] }));
-    assert.equal((await chat(W.admin, 'when does the Kabras deal end')).goto || null, null);
+    assert.equal((await chat(W.admin, 'when does the Kalimo deal end')).goto || null, null);
   });
   test('"whats …" without its apostrophe is a question too: a quoted answer is not a trip', async () => {
     ai.reset();
@@ -144,7 +144,7 @@ describe('f926 (9) one ask, one turn', () => {
 /* ---- the free reader, run as the page runs it (js/navmap.js over the one search's words) ---- */
 function navStage({ admin = true } = {}){
   const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const contracts = [{ id: 'MK-A1', contractNo: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar', status: 'Signed', folder: 'proc' },
+  const contracts = [{ id: 'MK-A1', contractNo: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar', status: 'Signed', folder: 'proc' },
     { id: 'MK-D2', contractNo: 'MK-D2', name: 'Office Lease — Westlands', counterparty: 'Westlands Towers', status: 'Signed', folder: 'corp' },
     { id: 'MK-C2', contractNo: 'MK-C2', name: 'Cold Chain Haulage', counterparty: 'Juno Logistics', status: 'Draft', folder: 'dist' }];
   const ctx = { state: { contracts, view: 'dashboard', settings: {} }, getUsers: () => [{ id: 'u1', name: 'Amina Otieno' }, { id: 'u2', name: 'Grace Wanjiru' }],
@@ -191,7 +191,7 @@ describe('f926 (7) the free reader reads it said another way', () => {
     assert.equal(N.navRead('make an amendment to the Westlands lease'), null);
   });
   test('a clause of the party\'s one contract, the party misspelt', () => {
-    const a = N.navRead('clause 7 of kabbras');
+    const a = N.navRead('clause 7 of kallimo');
     assert.deepEqual([a.nav.cid, a.nav.num], ['MK-A1', '7']);
   });
   test('adding a user is the team page for an admin, walled for anyone else', () => {
@@ -199,7 +199,7 @@ describe('f926 (7) the free reader reads it said another way', () => {
     assert.equal(navStage({ admin: false }).navRead('add a new user').kind, 'navsay');
   });
   test('all of a party\'s paperwork is their folder', () => {
-    assert.deepEqual(JSON.parse(JSON.stringify(N.navRead('Kabras Sugar, all their paperwork').nav)).k, 'party');
+    assert.deepEqual(JSON.parse(JSON.stringify(N.navRead('Kalimo Sugar, all their paperwork').nav)).k, 'party');
   });
   test('a number nobody here can see is said so, never a trip', () => {
     assert.deepEqual(JSON.parse(JSON.stringify(N.navRead('open MK-Q7'))), { kind: 'navsay', text: 'nav_no_contract' });
@@ -221,7 +221,7 @@ describe('f926 (8) a plain question answered in words stays an answer', () => {
   test('a trip to the contract it is about is dropped; its card stays', async () => {
     ai.reset();
     ai.script(deliver({ answer: 'It ends on 2027-06-30.', goto: { door: { kind: 'contract', contractId: 'MK-A1' } } }));
-    const r = await chat(W.admin, 'när löper Kabras-avtalet ut');
+    const r = await chat(W.admin, 'när löper Kalimo-avtalet ut');
     assert.equal(r.goto || null, null);
     assert.ok((r.cards || []).some(c => c.id === 'MK-A1') || (r.citations || []).some(c => c.id === 'MK-A1'), JSON.stringify(r).slice(0, 300));
   });
@@ -236,7 +236,7 @@ describe('f926 (8) a plain question answered in words stays an answer', () => {
     assert.equal((await chat(W.admin, 'the draft')).goto || null, null);
     ai.reset();
     ai.script(deliver({ answer: 'Opening a new one.', goto: { task: 'draft' } }));
-    assert.equal(((await chat(W.admin, 'a new supply agreement with Volvo')).goto || {}).task, 'draft');
+    assert.equal(((await chat(W.admin, 'a new supply agreement with Velta')).goto || {}).task, 'draft');
   });
   test('a trip to our paper opens the template his answer names', async () => {
     ai.reset();
@@ -247,7 +247,7 @@ describe('f926 (8) a plain question answered in words stays an answer', () => {
     ai.reset();
     ai.script(deliver({ answer: 'Article 3.', goto: { door: { kind: 'contract', contractId: 'MK-A1', tab: 'clauses' } },
       citations: [{ id: 'MK-A1', quote: 'Each party shall keep the terms of this agreement confidential.' }] }));
-    const r = await chat(W.admin, 'show me the secrecy part of the Kabras deal');
+    const r = await chat(W.admin, 'show me the secrecy part of the Kalimo deal');
     assert.deepEqual([r.goto.door.kind, r.goto.door.num], ['clause', '3']);
   });
   test('the nudge is said as HaTi\'s, not as the person\'s words', async () => {

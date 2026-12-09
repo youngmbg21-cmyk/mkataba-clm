@@ -15,8 +15,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { startHati, startScriptedAi, seedWorkspace, fixtureContract, FOLDER_A, FOLDER_B } = require('./helpers');
 
-const REAL = 'Exclusive Distribution — Carrefour Kenya', PARTY = 'Carrefour Kenya';
-const BODY = 'EXCLUSIVE DISTRIBUTION AGREEMENT\n\nThe distributor shall carry the falconry range in every Carrefour Kenya store.';
+const REAL = 'Exclusive Distribution — Carrevale Kenya', PARTY = 'Carrevale Kenya';
+const BODY = 'EXCLUSIVE DISTRIBUTION AGREEMENT\n\nThe distributor shall carry the falconry range in every Carrevale Kenya store.';
 const deliver = input => [{ type: 'tool_use', id: 'tu_d', name: 'deliver_answer', input }];
 const toolCall = (name, input) => [{ type: 'tool_use', id: 'tu_t', name, input }];
 let h, W, ai;
@@ -25,7 +25,7 @@ before(async () => {
   h = await startHati({ ANTHROPIC_API_KEY: 'sk-stub', ANTHROPIC_BASE_URL: ai.base });
   W = await seedWorkspace(h, { approvalRules: [], contracts: [
     fixtureContract('FAL-1', REAL, PARTY, FOLDER_B, 9e8, 'Under Review', BODY),
-    fixtureContract('OTH-1', 'Shelf placement — Quickmart', 'Quickmart', FOLDER_A, 2e6, 'Signed', 'SHELF PLACEMENT\n\nThe falconry range sits at eye level.'),
+    fixtureContract('OTH-1', 'Shelf placement — Swiftmart', 'Swiftmart', FOLDER_A, 2e6, 'Signed', 'SHELF PLACEMENT\n\nThe falconry range sits at eye level.'),
   ] });
   const U = W.users.unrestricted;
   const c = await W.admin.json('/api/contracts/FAL-1'); const v = c._v; delete c._v;
@@ -52,7 +52,7 @@ describe('f940 (1) Jambo\'s older search leaves a confidential deal out', () => 
     const shown = lastToolResult(ai.calls[1]);
     assert.ok(shown, 'the model was shown the search');
     assert.match(shown, /OTH-1/, 'the ordinary deal is found');
-    for (const x of [REAL, PARTY, 'FAL-1', 'Carrefour']) assert.ok(!shown.includes(x), `"${x}" stays behind the wall`);
+    for (const x of [REAL, PARTY, 'FAL-1', 'Carrevale']) assert.ok(!shown.includes(x), `"${x}" stays behind the wall`);
   });
   test('somebody on the list still finds it', async () => {
     ai.reset();

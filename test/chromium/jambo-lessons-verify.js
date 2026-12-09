@@ -75,7 +75,7 @@ const WORDS = 'renewals coming up';
     check('4 the taught words typed again move to Obligations at once, with no Jambo call', moved && h.ai.calls.length === c0, { view: await page.evaluate(() => state.view), calls: h.ai.calls.length - c0 });
 
     /* ---- 5 the owner's three screens ---- */
-    await page.evaluate(async () => { await api('jambo/unplaced', 'POST', { text: 'who owns the kenya power deal and when does it end', page: 'register', ref: 'MK-B2', next: 'directory' }); });
+    await page.evaluate(async () => { await api('jambo/unplaced', 'POST', { text: 'who owns the rift power deal and when does it end', page: 'register', ref: 'MK-B2', next: 'directory' }); });
     for (const [w, ht] of [[1440, 780], [1536, 730], [1366, 950]]){
       await page.setViewportSize({ width: w, height: ht });
       await until(() => { if (!document.getElementById('set-page')) { setView('team'); return false; } if (settingsTab() !== 'company') { settingsGoTab('company'); return false; } return true; }, null, 15000);

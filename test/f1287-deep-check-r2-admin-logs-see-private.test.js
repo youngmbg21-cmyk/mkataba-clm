@@ -32,11 +32,11 @@ test('control: the admin the stream does not name cannot open the contract', asy
 test('the outbox does not show that admin mail about the private contract (red before the fix)', async () => {
   const r = await W.admin.raw('/api/outbox');
   assert.equal(r.status, 200);
-  assert.doesNotMatch(r.text, /Retail Supply|Naivas|MK-B2/, 'the outbox shows the private contract to an admin it does not name');
+  assert.doesNotMatch(r.text, /Retail Supply|Navira|MK-B2/, 'the outbox shows the private contract to an admin it does not name');
 });
 
 test('Jambo\'s question log does not show that admin the private contract (red before the fix)', async () => {
   const r = await W.admin.raw('/api/ai/log');
   assert.equal(r.status, 200);
-  assert.doesNotMatch(r.text, /Retail Supply|Naivas|MK-B2/, 'the question log shows the private contract to an admin it does not name');
+  assert.doesNotMatch(r.text, /Retail Supply|Navira|MK-B2/, 'the question log shows the private contract to an admin it does not name');
 });

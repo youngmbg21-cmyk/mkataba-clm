@@ -1792,7 +1792,7 @@ function hbBoardHelloHtml(){
     const parts = r => { try { return (typeof ndParts === 'function') ? ndParts(r) : {}; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:parts (2)', _); return {}; } };
     /* the paper's words as drawn: "§ 2 · “The lease ends on 11 October 2026”" (cn2QuoteOf, the one reading the rows use) */
     const quote = r => { try { const Q = typeof window.cn2QuoteOf === 'function' ? cn2QuoteOf(r).filter(q => q.w) : []; return Q.length ? [Q[0].sec, '\u201c' + Q[0].w + '\u201d'].filter(Boolean).join(' \u00b7 ') : ''; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:quote', _); return ''; } };
-    /* THE LAST ROW IS NEVER CUT (review of the merged pages, 22 Nov 2026: at 1536×730 "Arrival check: Brut Africa Ltd"
+    /* THE LAST ROW IS NEVER CUT (review of the merged pages, 22 Nov 2026: at 1536×730 "Arrival check: Brava Africa Ltd"
        stood half under the links line): as many pieces as fit whole above the panel's foot (hbHelloFitN), and where some
        do not, a last row says how many more — a cap is said, never a silent trim — and opens them on the Board */
     const allP = B ? B.jambo : [], fit = hbHelloFitN(allP.length), more = allP.length - fit;
@@ -7273,7 +7273,7 @@ const HB_STORIES = ['friction', 'renewals', 'spend', 'pipeline', 'risk', 'payter
 const HB_STORY_ARG = ['party', 'stream'];
 const HB_STORY_STEPS = 15, HB_STORY_KEEP = 6, HB_STORY_SHEET_MAX = 6000, HB_STORY_CH_SHEET = 1400, HB_STORY_BARS = 6;
 const HB_STORY_WORD = /\b(?:story|stories|storyline|narrative|berättelse\w*)\b/;
-/* "brief me on Kevian before the renewal meeting" asks for one counterparty's story */
+/* "brief me on Kevaro before the renewal meeting" asks for one counterparty's story */
 const HB_STORY_BRIEF = /\b(?:brief me on|briefing on|brief on|ge mig en genomgång av)\b/;
 const HB_STORY_RE = {
   /* by its own name; never "board pack", which names cards ("rename this card to Board pack") */
@@ -7307,7 +7307,7 @@ function hbStoryTitle(sid){
   return i18t('hb_sy_' + topic);
 }
 /* the counterparty or stream a question names: the whole name, or the name
-   without its company ending ("Kevian Kenya" for "Kevian Kenya Ltd") */
+   without its company ending ("Kevaro Kenya" for "Kevaro Kenya Ltd") */
 const HB_STORY_SUFFIX = /\s+(?:ltd|limited|plc|inc|llc|ab|oy|as|gmbh|co|company|kenya ltd)\.?$/i;
 function _hbStoryNameIn(t, names){
   let best = null;
@@ -8870,7 +8870,7 @@ function hbFollowUpRead(qRaw){
   const s = hbS(); const D = hbDigData(key, s.lens), P0 = hbPlan(D);
   const R = hbRecipeRead(q);
   let cq = []; try { cq = (typeof igConditions === 'function') ? igConditions(R ? R.condText : q) : []; } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbFollowUpRead', _); cq = []; }
-  /* "only Juno", "show these for Naivas": the open chart's contracts, narrowed */
+  /* "only Juno", "show these for Navira": the open chart's contracts, narrowed */
   if (cq.length && (narrow || refer)){
     const nk = 'qn:' + key + HB_KEY_SEP + cq.map(x => x.hit || x.label).join(' ');
     return hbDigData(nk, s.lens) ? { key, narrow: nk } : null;
@@ -10343,7 +10343,7 @@ function hbCommandAsk(qRaw){
      reader thought it could add */
   /* …and a STORY the Board reads ("build our quarterly contract review") is its own drawing */
   if (hbBrainVerb(t)) return !!(A && A.road === 'free' && (A.kind === 'follow' || A.kind === 'story')) || (HB_THIS_RE.test(t) && hbOpenCardKey() != null);
-  /* a plain phrase the Board reads whole ("top 10", "By counterparty", "1M to 5M", "only Naivas") is an ask to draw */
+  /* a plain phrase the Board reads whole ("top 10", "By counterparty", "1M to 5M", "only Navira") is an ask to draw */
   return hbDrawsSomething(A);
 }
 /* THE FLAT KINDS: a reading that only SAYS a line (an answer pack) draws nothing — never the answer to a question or a
@@ -10370,7 +10370,7 @@ function hbDrawAsk(qRaw, onFace){
    The verb used to decide: "show" drew and said one line, "tell" said words and drew nothing, and only a plain
    question got both. Now the SUBJECT decides: a subject the Board can draw is drawn and then explained by the
    brain (igAskThenExplain); the verb only sets how deep the words go. A change to what is already drawn ("sort by
-   value", "make it monthly", "only Naivas", "undo") is still said in one line, and so is a plain command ("show me
+   value", "make it monthly", "only Navira", "undo") is still said in one line, and so is a plain command ("show me
    the drafts": the owner's answer, "Show stays free", 25 Oct 2026). "More", "go on", "why" carry on
    from the last answer (hbMoreAsk), and the next questions sit under the words (nextKey). */
 const HB_TELL_RE = /^\s*(?:(?:please|can you|could you|would you|jambo[,:]?|snälla|kan du)\s+)*(?:tell (?:me|us)|explain|describe|walk (?:me|us) through|talk (?:me|us) through|take (?:me|us) through|give (?:me|us) (?:an? )?(?:overview|summary|breakdown|rundown|picture) (?:of|on)|summari[sz]e|break down|go deeper (?:on|into)|dig deeper (?:on|into)|berätta(?: för mig)?|förklara|beskriv|sammanfatta)(?:\s+(?:a (?:bit|little) |lite )?(?:more|mer))?(?:\s+(?:about|on|of|regarding|om))?\s+(.+?)\s*[.!?]*\s*$/iu;
@@ -10395,7 +10395,7 @@ const HB_TWEAK_RE = /^\s*(?:please\s+|can you\s+|could you\s+)?(?:sort|rank|filt
 function hbExplainsDrawn(qRaw, A){
   const t = String(qRaw || '').trim();
   if (!t || !hbDrawsSomething(A)) return false;
-  /* a change to what is drawn ("make it monthly", "sort by value", "only Naivas"): one line, asked first because
+  /* a change to what is drawn ("make it monthly", "sort by value", "only Navira"): one line, asked first because
      "make" is also a word that asks for words */
   if (HB_TWEAK_RE.test(t)) return false;
   /* a question, or a "tell me…" sentence, the Board drew: always explained */

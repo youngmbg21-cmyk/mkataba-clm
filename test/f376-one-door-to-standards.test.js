@@ -106,8 +106,8 @@ describe('f376 (1) a template keeps the document it was copied from', () => {
 
   test('a blank is replaced in the WORDS of a rich block, never in its markup', () => {
     if (!has('tplFormRichReplace')) return assert.fail('no replacement');
-    const html = '<p class="hati-lv-1">nShift Group A/S &amp; nShift</p><span class="hati-toc-n">nShift</span>';
-    const r = TF.tplFormRichReplace(html, 'nShift', '{{supplier}}');
+    const html = '<p class="hati-lv-1">nFrakt Group A/S &amp; nFrakt</p><span class="hati-toc-n">nFrakt</span>';
+    const r = TF.tplFormRichReplace(html, 'nFrakt', '{{supplier}}');
     assert.equal(r.n, 3);
     assert.equal(r.html, '<p class="hati-lv-1">{{supplier}} Group A/S &amp; {{supplier}}</p><span class="hati-toc-n">{{supplier}}</span>');
     assert.equal(TF.tplFormRichReplace('<p class="hati-lv-1">x</p>', 'hati-lv-1', 'Y').n, 0, 'a class name is never wording');
@@ -355,7 +355,7 @@ describe('f376 (3) a document is COPIED, never re-typed', () => {
 
   test('the name is the DOCUMENT’S OWN title, cut where a party’s name follows — never a guess', () => {
     const win = page(['js/richdoc.js', 'js/templateform.js', 'js/views/newstandard.js']);
-    assert.equal(win.nsDocTitle('<p>CONFIDENTIAL</p><p>Software as a Service Agreement for nShift’s multi-carrier Parcel Management Solution</p>', 'SaaS.docx'),
+    assert.equal(win.nsDocTitle('<p>CONFIDENTIAL</p><p>Software as a Service Agreement for nFrakt’s multi-carrier Parcel Management Solution</p>', 'SaaS.docx'),
       'Software as a Service Agreement', 'the owner’s own file: the cover word is not a title, and the party is cut off');
     assert.equal(win.nsDocTitle('<p>1 SCOPE</p><p>The Supplier shall supply.</p>', 'Carrier_terms.docx'), 'Carrier terms', 'no title in the wording: the file’s name');
   });
@@ -426,7 +426,7 @@ describe('f376 (4) Copilot’s first move, one per start', () => {
 
   test('FROM A TEMPLATE: the likely blanks arrive UNTICKED (decision 3), and a fact Copilot did not answer is COUNTED and said', async () => {
     const win = builderPage({
-      blocks: [['heading', 'Parties'], ['field_group', 'This Agreement is made between Highland Corporate Ltd and nShift Group A/S of [address], on 1 March 2026.']],
+      blocks: [['heading', 'Parties'], ['field_group', 'This Agreement is made between Highland Corporate Ltd and nFrakt Group A/S of [address], on 1 March 2026.']],
       ai: body => ({ items: body.candidates.filter(c => /address/.test(c.text)).map(c => ({ id: c.id, kind: 'blank', label: 'Address', type: 'text' })) }),
     });
     await win.openTemplateBuilder('tpl_1', 'tv_1', { start: { kind: 'template', from: 'upload', facts: { heads: 1, numbers: 0, tables: 0 }, same: true } });
@@ -580,17 +580,17 @@ describe('f376 (6) from one of our contracts — the check, and every deal detai
   test('the card names what was taken out, and "Put back" restores the words through the one writer and drops the field with its last marker', async () => {
     const win = builderPage({ blocks: [['heading', 'Parties'], ['field_group', 'This agreement is made between Highland Corporate Ltd and {{counterparty_name}}.']],
       fields: ['counterparty_name'], template: { category: 'procurement', folder: 'proc' }, globals: { FOLDERS: { proc: { name: 'Procurement' } } } });
-    await win.openTemplateBuilder('tpl_1', 'tv_1', { start: { kind: 'contract', contractId: 'MK-A1', contractName: 'Refined Sugar Supply', counterparty: 'Kabras Sugar',
-      taken: [{ key: 'counterparty_name', label: 'Counterparty name', value: 'Kabras Sugar', places: 1 }], negotiated: [] } });
+    await win.openTemplateBuilder('tpl_1', 'tv_1', { start: { kind: 'contract', contractId: 'MK-A1', contractName: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar',
+      taken: [{ key: 'counterparty_name', label: 'Counterparty name', value: 'Kalimo Sugar', places: 1 }], negotiated: [] } });
     const lane = () => win.document.getElementById('tb-lane').textContent.replace(/\s+/g, ' ');
     assert.match(lane(), /MK-A1/);
-    assert.match(lane(), /Kabras Sugar → Counterparty name/);
+    assert.match(lane(), /Kalimo Sugar → Counterparty name/);
     assert.ok(win.document.querySelector('[data-tb-putback="counterparty_name"]'), 'with its Put back');
     const missing = win.tbMissingStandards(win.tbCoverage()).map(r => r.category);
     assert.equal(new Set(missing).size, missing.length, 'the missing standards once each');
     win.tbPutBack('counterparty_name');
     const body = win.__run('_tb.blocks[1].content');
-    assert.match(body, /between Highland Corporate Ltd and Kabras Sugar\./, 'the words the paper used are back');
+    assert.match(body, /between Highland Corporate Ltd and Kalimo Sugar\./, 'the words the paper used are back');
     assert.equal(win.__run('_tb.fields.length'), 0, 'and the blank has gone with its last marker');
     assert.ok(!win.document.querySelector('[data-tb-putback="counterparty_name"]'), 'the card no longer offers it');
   });
@@ -606,18 +606,18 @@ describe('f376 (7) Copilot is asked SMALL questions — and only what it was ask
     ai.script({ content: [{ type: 'tool_use', id: 'tu1', name: 'label_candidates', input: {
       category: 'lease',
       items: [
-        { id: 'c1', kind: 'blank', label: 'Supplier’s name ' + 'x'.repeat(200), type: 'party', variants: ['nShift', 'ab', 7] },
+        { id: 'c1', kind: 'blank', label: 'Supplier’s name ' + 'x'.repeat(200), type: 'party', variants: ['nFrakt', 'ab', 7] },
         { id: 'c2', kind: 'note', why: 'an instruction to whoever drafts' },
         { id: 'c9', kind: 'blank', label: 'invented' },
         { id: 'c3', kind: 'delete' },
       ] } }] });
     const r = await w.admin.json('/api/ai/blanks', { method: 'POST', body: { title: 'SaaS', company: 'Highland Corporate Ltd', candidates: [
-      { id: 'c1', text: 'nShift Group A/S', context: 'between Maersk and nShift Group A/S' },
+      { id: 'c1', text: 'nFrakt Group A/S', context: 'between Mervik and nFrakt Group A/S' },
       { id: 'c2', text: '[Modify this section as necessary.]', context: '' },
       { id: 'c3', text: '1 March 2026', context: '' }] } });
     assert.deepEqual(r.items.map(x => x.id + ':' + x.kind), ['c1:blank', 'c2:note'], 'only asked ids, only the three kinds');
     assert.ok(r.items[0].label.length <= 60, 'a label is bounded');
-    assert.deepEqual(r.items[0].variants, ['nShift'], 'a variant is a real string of three letters or more');
+    assert.deepEqual(r.items[0].variants, ['nFrakt'], 'a variant is a real string of three letters or more');
     assert.equal(r.category, null, 'a category off the list is not an answer');
     assert.equal(r.asked, 3);
     const sent = JSON.stringify(ai.calls[ai.calls.length - 1].body);

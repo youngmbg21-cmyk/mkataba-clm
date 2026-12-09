@@ -39,9 +39,9 @@ const QY = q ? T.getUTCFullYear() : T.getUTCFullYear() - 1, QQ = q ? q - 1 : 3;
 const qDay = n => new Date(Date.UTC(QY, QQ * 3, 1 + n)).toISOString();
 const act = (n, user, action) => ({ at: qDay(n), user, action, detail: '' });
 const CONTRACTS = [
-  { ...H.fixtureContract('TR-A', 'Refined Sugar Supply', 'Kabras Sugar', H.FOLDER_A, 48e6, 'Signed'),
+  { ...H.fixtureContract('TR-A', 'Refined Sugar Supply', 'Kalimo Sugar', H.FOLDER_A, 48e6, 'Signed'),
     audit: [act(3, 'Amina Otieno', 'Sent'), act(40, 'Grace Wanjiru', 'Signed')] },
-  { ...H.fixtureContract('TR-B', 'Route-to-market distribution', 'Naivas Supermarkets', H.FOLDER_B, 12e6, 'Signed'),
+  { ...H.fixtureContract('TR-B', 'Route-to-market distribution', 'Navira Supermarkets', H.FOLDER_B, 12e6, 'Signed'),
     audit: [act(60, 'Peter Kariuki', 'Approved')] },
 ];
 

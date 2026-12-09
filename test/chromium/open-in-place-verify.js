@@ -39,7 +39,7 @@ const shot = async (page, name) => { if (!OUT) return; try { await page.screensh
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const CONTRACTS = [
   H.fixtureContract('MK-OP1', 'Raw milk supply', 'Nandi Dairy', H.FOLDER_A, 12e6, 'Signed'),
-  H.fixtureContract('MK-OP2', 'Office lease', 'Britam Properties', H.FOLDER_B, 4e6, 'Signed'),
+  H.fixtureContract('MK-OP2', 'Office lease', 'Brivam Properties', H.FOLDER_B, 4e6, 'Signed'),
 ];
 CONTRACTS[1].metadata = { ...(CONTRACTS[1].metadata || {}), expiryDate: day(40) };
 

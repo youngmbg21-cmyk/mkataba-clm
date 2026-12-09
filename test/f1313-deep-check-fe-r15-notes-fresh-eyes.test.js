@@ -49,10 +49,10 @@ describe('f1313 — Deep Check round 15, fresh eyes', () => {
   const notesFor = x => x.events.filter(e => e.event === 'notes' && e.data && e.data.c === CID);
   before(async () => {
     h = await H.startHatiWithMail({ HATI_AGENTS_AUTO: 'off' });
-    const c = H.fixtureContract(CID, 'Warehousing Services Agreement', 'Brut Africa Ltd', 'sales', 1000, 'Under Review');
-    Object.assign(c, { counterpartyName: 'Guliz Cetin', counterpartyEmail: 'guliz@brutafrica.example',
+    const c = H.fixtureContract(CID, 'Warehousing Services Agreement', 'Brava Africa Ltd', 'sales', 1000, 'Under Review');
+    Object.assign(c, { counterpartyName: 'Guliz Cetin', counterpartyEmail: 'guliz@bravaafrica.example',
       parties: [{ id: 'py_us', name: 'Highland Corporate Ltd', side: 'ours' },
-        { id: 'pa', name: 'Brut Africa Ltd', side: 'theirs', email: 'guliz@brutafrica.example' },
+        { id: 'pa', name: 'Brava Africa Ltd', side: 'theirs', email: 'guliz@bravaafrica.example' },
         { id: 'pb', name: 'Kilimo Logistics', side: 'theirs' }],
       signerPlan: [{ id: 'sg-b', party: 'counterparty', partyId: 'pb', name: 'Otieno Kilimo', email: 'otieno@kilimo.example' }],
       thread: [{ id: 'fe-in', side: 'owner', visibility: 'internal', who: 'Amina Otieno', at: new Date().toISOString(), text: 'Our walk-away is ninety days.' }] });
@@ -72,7 +72,7 @@ describe('f1313 — Deep Check round 15, fresh eyes', () => {
     assert.equal(p.status, 200, JSON.stringify(p.json));
     const s = await A.json('/api/shares', { method: 'POST', body: {
       payload: { kind: 'hati-share', org: 'Highland Corporate Ltd', contract: { id: CID, name: 'Warehousing Services Agreement' } }, channel: 'link', purpose: 'negotiate',
-      recipient: { name: 'Guliz Cetin', email: 'guliz@brutafrica.example' } } });
+      recipient: { name: 'Guliz Cetin', email: 'guliz@bravaafrica.example' } } });
     token = s.token;
     assert.ok(token, JSON.stringify(s));
   });

@@ -210,7 +210,7 @@ describe('f840 (2) Home\'s panel', () => {
 });
 
 function fixture(id, over = {}){
-  return { id, name: `Agreement ${id}`, counterparty: 'Kabras Sugar', template: 'RM', status: 'Under Review', folder: 'proc',
+  return { id, name: `Agreement ${id}`, counterparty: 'Kalimo Sugar', template: 'RM', status: 'Under Review', folder: 'proc',
     fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [], value: 1200000, lastAction: '01 Jul 2026', ...over };
 }
 
@@ -218,7 +218,7 @@ describe('f840 (3) the panel beside a list', () => {
   test('3a a question keeps the row held and turns the panel to the conversation; ‹ Overview turns it back', () => {
     const w = buildWorld({ registerView: true });
     const { win } = w;
-    const list = [fixture('MK-1', { counterparty: 'Aleph Group' }), fixture('MK-2', { counterparty: 'Wasoko' })];
+    const list = [fixture('MK-1', { counterparty: 'Alef Group' }), fixture('MK-2', { counterparty: 'Wamoko' })];
     win.state = Object.assign({}, win.state, { contracts: list, activeId: null, view: 'register' });
     win.getContract = id => list.find(c => c.id === id) || null;
     if (typeof win.contractOwnerName !== 'function') win.contractOwnerName = c => (c && c.owner && c.owner.name) || '';

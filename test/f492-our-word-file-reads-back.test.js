@@ -9,7 +9,7 @@
        page, so "1. The Supplier shall supply…" came back as "The Supplier
        shall supply…" — clause 1 without its 1.;
      · the signature lines under the last clause ("For Highland Corporate
-       Ltd", "For Kabras Sugar") came back as WORDING of that last clause;
+       Ltd", "For Kalimo Sugar") came back as WORDING of that last clause;
      · on a contract with no front matter of its own, the label HaTi draws at
        the top of the paper (the contract's name, the template line) came back
        as two brand-new clauses.
@@ -54,7 +54,7 @@ function stage(){
   return p;
 }
 function contract(win, over){
-  const c = Object.assign({ id: 'MK-492', name: 'Supply Agreement', counterparty: 'Kabras Sugar',
+  const c = Object.assign({ id: 'MK-492', name: 'Supply Agreement', counterparty: 'Kalimo Sugar',
     status: 'Draft', folder: 'proc', value: 4800000, fields: { effDate: '2026-08-01' }, metadata: {},
     audit: [], rounds: [], versions: [], signatures: [], comments: [] }, over || {});
   win.state = Object.assign({}, win.state, { contracts: [c], activeId: c.id });
@@ -68,7 +68,7 @@ const R = t => `<w:r><w:t xml:space="preserve">${t}</w:t></w:r>`;
 /* Received paper: automatically numbered, real heading styles — f257's file. */
 const UPLOAD_DOCX = mkDocx(
   styledPara('Title', null, 0, 'SUPPLY AGREEMENT')
-  + para('This Agreement is made between Highland and Naivas.')
+  + para('This Agreement is made between Highland and Navira.')
   + styledPara('Heading1', 1, 0, 'Definitions')
   + para('In this Agreement the following words have the meanings given.')
   + styledPara('Heading1', 1, 0, 'Term and Termination')
@@ -94,7 +94,7 @@ const TEXT_BODY = [
   '2. All invoices are payable within thirty (30) days from the date of issue.',
 ].join('\n');
 /* Lists HaTi drew itself, nested, numbered and bulleted. */
-const LIST_BODY = '<h1>Services Agreement</h1><p>This agreement is made between Highland and Naivas.</p>'
+const LIST_BODY = '<h1>Services Agreement</h1><p>This agreement is made between Highland and Navira.</p>'
   + '<h2>1. Services</h2><ol><li>The Supplier delivers the goods.<ol><li>On time.</li><li>In full.</li></ol></li>'
   + '<li>The Supplier issues the invoice.</li></ol>'
   + '<h2>2. Records</h2><ul><li>Records are kept for six years.<ul><li>Copies on request.</li></ul></li></ul>'
@@ -160,9 +160,9 @@ describe('f492 (1) — the file we write reads back as the record, clause for cl
       /* THE SIGNATURE BLOCK IS IN NO CLAUSE. The paper ends with a ruled line
          per party; the last clause must not carry them as its wording. */
       const last = back[back.length - 1];
-      assert.doesNotMatch(last.text, /\bFor (?:Highland|Kabras|Naivas)/,
+      assert.doesNotMatch(last.text, /\bFor (?:Highland|Kalimo|Navira)/,
         `${fx.name}: the signature lines are not wording of the last clause`);
-      assert.doesNotMatch(read.text, /^\s*For (?:Highland|Kabras)/m,
+      assert.doesNotMatch(read.text, /^\s*For (?:Highland|Kalimo)/m,
         `${fx.name}: and they are not wording anywhere`);
     }
   });
@@ -174,7 +174,7 @@ describe('f492 (1) — the file we write reads back as the record, clause for cl
       const out = win.wordTrackedFile(c, { side: 'owner' });
       const rich = await win.docxExtractRich(out.bytes);
       sameClauses(win, c, rich.text, fx.name + ' (upload reader)');
-      assert.doesNotMatch(rich.html, /For (?:Highland|Kabras)/, `${fx.name}: no signature line in the body`);
+      assert.doesNotMatch(rich.html, /For (?:Highland|Kalimo)/, `${fx.name}: no signature line in the body`);
     }
   });
 
@@ -236,7 +236,7 @@ describe('f492 (3) — how the file says it, in Word\'s own terms', () => {
     const sign = xml.match(/<w:p><w:pPr><w:pStyle w:val="HatiPaperSign"\/>[\s\S]*?<\/w:p>/g) || [];
     assert.equal(sign.length, 2, 'one ruled line per party');
     assert.match(sign[0], /For Highland Corporate Ltd/);
-    assert.match(sign[1], /For Kabras Sugar/);
+    assert.match(sign[1], /For Kalimo Sugar/);
     assert.ok(xml.lastIndexOf('HatiPaperSign') > xml.lastIndexOf('Governing Law'), 'under the last clause');
   });
 

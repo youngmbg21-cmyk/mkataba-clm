@@ -18,7 +18,7 @@ const ids = n => Array.from({ length: n }, (_, i) => 'NW-' + String(i + 1).padSt
 test('f1055 (1) a read remembers where it was asked and how many were chosen; a folder the reader cannot see is never named', async () => {
   const h = await startHati();
   try {
-    const cs = ids(6).map((id, i) => fixtureContract(id, 'Supply Agreement', 'Kabras Sugar', i < 3 ? FOLDER_A : FOLDER_B, 1000000, 'Signed',
+    const cs = ids(6).map((id, i) => fixtureContract(id, 'Supply Agreement', 'Kalimo Sugar', i < 3 ? FOLDER_A : FOLDER_B, 1000000, 'Signed',
       'SUPPLY AGREEMENT\n\n9. Termination\nEither party may end this agreement on thirty days\' written notice to the other.'));
     const W = await seedWorkspace(h, { contracts: cs });
     const Q = 'How much notice does each side need to end the contract?';

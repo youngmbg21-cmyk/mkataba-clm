@@ -23,11 +23,11 @@ const mon = (off, d = 15) => { const t = new Date(); const x = new Date(t.getFul
    signings that get a little faster */
 function bookContracts(){
   const cs = [
-    { id: 'MK-1', name: 'Warehouse Lease', counterparty: 'Siginon', status: 'Signed', value: 10e6, expiry: mon(2), folder: 'proc', metadata: { category: 'supplier', paymentTerms: '30 days' } },
-    { id: 'MK-2', name: 'Distribution', counterparty: 'Sendy', status: 'Signed', value: 20e6, expiry: mon(7), folder: 'sales', metadata: { category: 'customer', paymentTerms: '60 days' } },
-    { id: 'MK-3', name: 'Packaging', counterparty: 'Bidco', status: 'Draft', value: 5e6, folder: 'proc' },
-    { id: 'MK-4', name: 'Retail', counterparty: 'Naivas', status: 'Under Review', value: 7e6, expiry: mon(14), folder: 'sales', metadata: { category: 'customer' } },
-    { id: 'MK-5', name: 'Closed one', counterparty: 'Tuskys', status: 'Declined', value: 9e6 },
+    { id: 'MK-1', name: 'Warehouse Lease', counterparty: 'Sigoran', status: 'Signed', value: 10e6, expiry: mon(2), folder: 'proc', metadata: { category: 'supplier', paymentTerms: '30 days' } },
+    { id: 'MK-2', name: 'Distribution', counterparty: 'Senda', status: 'Signed', value: 20e6, expiry: mon(7), folder: 'sales', metadata: { category: 'customer', paymentTerms: '60 days' } },
+    { id: 'MK-3', name: 'Packaging', counterparty: 'Bredo', status: 'Draft', value: 5e6, folder: 'proc' },
+    { id: 'MK-4', name: 'Retail', counterparty: 'Navira', status: 'Under Review', value: 7e6, expiry: mon(14), folder: 'sales', metadata: { category: 'customer' } },
+    { id: 'MK-5', name: 'Closed one', counterparty: 'Tuskon', status: 'Declined', value: 9e6 },
     { id: 'MK-6', name: 'Old Fleet', counterparty: 'Coast Motors', status: 'Signed', value: 3e6, expiry: mon(-1), metadata: { category: 'supplier' } },
     { id: 'MK-7', name: 'Freight', counterparty: 'Juno Logistics Ltd', status: 'Signed', value: 12e6, expiry: mon(3), folder: 'proc', owner: { name: 'Amina' } },
     { id: 'MK-8', name: 'Fresh supply', counterparty: 'Juno Fresh AB', status: 'Under Review', value: 4e6, expiry: mon(3), folder: 'proc' },
@@ -37,7 +37,7 @@ function bookContracts(){
     const off = k - 8;
     for (let j = 0; j < 3; j++){
       const days = 40 - 2 * k + j - 1, signed = mon(off, 10 + j), raised = new Date(Date.parse(signed + 'T00:00:00') - days * 864e5);
-      cs.push({ id: 'MK-S' + k + j, name: 'Signed ' + k + j, counterparty: 'Kevian Kenya Ltd', status: 'Signed', value: 1e6 * (k + 1), expiry: mon(off + 12, 10 + j),
+      cs.push({ id: 'MK-S' + k + j, name: 'Signed ' + k + j, counterparty: 'Kevaro Kenya Ltd', status: 'Signed', value: 1e6 * (k + 1), expiry: mon(off + 12, 10 + j),
         signedAt: signed, _raisedAt: raised.toISOString(), folder: 'proc', negotiation: { rounds: Array.from({ length: 1 + (k % 3) }, () => ({})) } });
     }
   }

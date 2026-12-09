@@ -28,7 +28,7 @@ const AI = fs.readFileSync(path.join(ROOT, 'js/ai.js'), 'utf8');
 const LESSON = fs.readFileSync(path.join(ROOT, 'js/lesson.js'), 'utf8');
 
 const FACTS = { contract: id => (['MK-B2', 'mk-b2', 'Retail Supply — Coast'].includes(id) ? { id: 'MK-B2', name: 'Retail Supply — Coast' } : null),
-  contracts: [{ id: 'MK-B2', name: 'Retail Supply — Coast' }, { id: 'MK-A1', name: 'Refined Sugar Supply' }], parties: ['Naivas Supermarkets', 'Bidco Africa'] };
+  contracts: [{ id: 'MK-B2', name: 'Retail Supply — Coast' }, { id: 'MK-A1', name: 'Refined Sugar Supply' }], parties: ['Navira Supermarkets', 'Bredo Africa'] };
 const step = (say, what, more) => ({ say, show: Object.assign({ what }, more || {}) });
 
 describe('f1248 (1) the plan is checked, and a refusal says what exists', () => {
@@ -49,7 +49,7 @@ describe('f1248 (1) the plan is checked, and a refusal says what exists', () => 
     assert.match(W.walkPlanClean({ title: 't', steps: [step('a', 'pie_of_money'), step('b', 'stages')] }, FACTS).error, /not a drawing\. The drawings are: stages/);
     assert.match(W.walkPlanClean({ title: 't', steps: [step('a', 'highlight', { names: ['x'] }), step('b', 'stages')] }, FACTS).error, /first step must draw/);
     assert.match(W.walkPlanClean({ title: 't', steps: [step('a', 'stages'), step('b', 'highlight', { names: ['Pending'] })] }, FACTS).error, /It names: draft/);
-    assert.match(W.walkPlanClean({ title: 't', steps: [step('a', 'parties'), step('b', 'highlight', { names: ['Acme'] })] }, FACTS).error, /Some that are: Naivas Supermarkets/);
+    assert.match(W.walkPlanClean({ title: 't', steps: [step('a', 'parties'), step('b', 'highlight', { names: ['Acme'] })] }, FACTS).error, /Some that are: Navira Supermarkets/);
     assert.match(W.walkPlanClean({ title: 't', steps: [step('a', 'ending_months'), step('b', 'highlight', { names: ['Dec'] })] }, FACTS).error, /YYYY-MM/);
     assert.ok(W.walkPlanClean({ title: 't', steps: [step('a', 'ending_months'), step('b', 'highlight', { names: ['2027-01'] })] }, FACTS).plan);
     assert.match(W.walkPlanClean({ title: 't', steps: [step('a', 'stages'), step('b', 'reveal', { upto: 2 })] }, FACTS).error, /not a blocks drawing/);
@@ -67,7 +67,7 @@ describe('f1248 (1) the plan is checked, and a refusal says what exists', () => 
 describe('f1248 (2) only a lesson about one\'s data is one', () => {
   for (const q of ['Walk me through my renewals', 'walk me through my contracts', 'Teach me where our money is', 'explain this negotiation step by step', 'take me through my duties this month', 'gå igenom mina avtal'])
     test('a lesson: ' + q, () => assert.equal(W.walkAsked(q), true));
-  for (const q of ['walk me through sending a contract', 'walk me through how to sign this', 'why is the Naivas value high?', 'change the payment days to 500', 'what ends this quarter?', 'teach me', "I'm new"])
+  for (const q of ['walk me through sending a contract', 'walk me through how to sign this', 'why is the Navira value high?', 'change the payment days to 500', 'what ends this quarter?', 'teach me', "I'm new"])
     test('not a lesson: ' + q, () => assert.equal(W.walkAsked(q), false));
 });
 
@@ -110,17 +110,17 @@ describe('f1248 (4) the AI never writes a drawn number', () => {
 /* js/lesson.js in a small world: HaTi's own readers stubbed with the Board's shapes */
 /* the book: Draft 1 (6M), In review 3 (145M), Signed 6 (182M), one Declined; mktg holds 7 of them */
 const BOOK = [
-  { id: 'D1', name: 'Draft one', status: 'Draft', value: 6e6, folder: 'mktg', counterparty: 'Naivas' },
-  { id: 'R1', name: 'Review one', status: 'Under Review', value: 45e6, folder: 'mktg', counterparty: 'naivas ' },
-  { id: 'R2', name: 'Review two', status: 'Under Review', value: 50e6, folder: 'mktg', counterparty: 'Bidco' },
-  { id: 'R3', name: 'Review three', status: 'Under Review', value: 50e6, folder: 'proc', counterparty: 'Bidco' },
-  { id: 'S1', name: 'Signed one', status: 'Signed', value: 24e6, folder: 'mktg', counterparty: 'Scanad', expiry: '2099-03-01' },
+  { id: 'D1', name: 'Draft one', status: 'Draft', value: 6e6, folder: 'mktg', counterparty: 'Navira' },
+  { id: 'R1', name: 'Review one', status: 'Under Review', value: 45e6, folder: 'mktg', counterparty: 'navira ' },
+  { id: 'R2', name: 'Review two', status: 'Under Review', value: 50e6, folder: 'mktg', counterparty: 'Bredo' },
+  { id: 'R3', name: 'Review three', status: 'Under Review', value: 50e6, folder: 'proc', counterparty: 'Bredo' },
+  { id: 'S1', name: 'Signed one', status: 'Signed', value: 24e6, folder: 'mktg', counterparty: 'Scavad', expiry: '2099-03-01' },
   { id: 'S2', name: 'Signed two', status: 'Signed', value: 30e6, folder: 'mktg', counterparty: 'Saw Sawa' },
-  { id: 'S3', name: 'Signed three', status: 'Signed', value: 28e6, folder: 'mktg', counterparty: 'Royal Media' },
-  { id: 'S4', name: 'Signed four', status: 'Signed', value: 40e6, folder: 'proc', counterparty: 'Kabras', currency: 'XXX' },
-  { id: 'S5', name: 'Signed five', status: 'Signed', value: 30e6, folder: 'proc', counterparty: 'Kabras' },
-  { id: 'S6', name: 'Signed six', status: 'Signed', value: 30e6, folder: 'proc', counterparty: 'Twiga' },
-  { id: 'X1', name: 'Declined one', status: 'Declined', value: 9e6, folder: 'mktg', counterparty: 'Naivas' },
+  { id: 'S3', name: 'Signed three', status: 'Signed', value: 28e6, folder: 'mktg', counterparty: 'Regal Media' },
+  { id: 'S4', name: 'Signed four', status: 'Signed', value: 40e6, folder: 'proc', counterparty: 'Kalimo', currency: 'XXX' },
+  { id: 'S5', name: 'Signed five', status: 'Signed', value: 30e6, folder: 'proc', counterparty: 'Kalimo' },
+  { id: 'S6', name: 'Signed six', status: 'Signed', value: 30e6, folder: 'proc', counterparty: 'Ngiri' },
+  { id: 'X1', name: 'Declined one', status: 'Declined', value: 9e6, folder: 'mktg', counterparty: 'Navira' },
 ];
 function lessonWorld(o){
   const win = {};
@@ -217,7 +217,7 @@ describe('f1248 (7) every drawing is a table; bold is bold', () => {
 /* (8)–(13) THE RESULTS MUST BE PERFECT (owner, 27 Nov 2026: a lesson "for the marketing folder" drew the whole book —
    94 · 50 · 48 — under "You have 7 contracts in Marketing & Brand"; "where else might we have issues? The results must
    be perfect for the user"). AT THE PARENT (c61cdaf) none of where, period, contracts, lessonCheck or lessonSettle exists. */
-const FACTS2 = { contract: () => null, contracts: [], parties: ['Naivas', 'Bidco', 'Kabras'], streams: [{ id: 'mktg', name: 'Marketing & Brand' }, { id: 'proc', name: 'proc' }] };
+const FACTS2 = { contract: () => null, contracts: [], parties: ['Navira', 'Bredo', 'Kalimo'], streams: [{ id: 'mktg', name: 'Marketing & Brand' }, { id: 'proc', name: 'proc' }] };
 const live = (w) => BOOK.filter(c => c.status !== 'Declined' && (!w.stream || c.folder === w.stream) && (!w.party || c.counterparty.trim().toLowerCase() === w.party.toLowerCase()) && (!w.stage || c.status === w.stage));
 describe('f1248 (8) a drawing counts exactly what the step is about, and says so in its head', () => {
   test('the owner\'s lesson: stages for the Marketing folder count Marketing only, and the head names it', () => {
@@ -235,11 +235,11 @@ describe('f1248 (8) a drawing counts exactly what the step is about, and says so
   });
   test('a counterparty is matched as the Customers page matches it (case and spaces), a stage exactly', () => {
     const ctx = lessonWorld({});
-    assert.equal(ctx.lessonBoard('contracts', null, { what: 'contracts', where: { party: 'NAIVAS' } }).rows.length, 2);
+    assert.equal(ctx.lessonBoard('contracts', null, { what: 'contracts', where: { party: 'NAVIRA' } }).rows.length, 2);
     const signedMk = ctx.lessonBoard('contracts', null, { what: 'contracts', where: { stream: 'mktg', stage: 'Signed' } });
     assert.deepEqual(J(signedMk.rows.map(r => r.k)).sort(), ['S1', 'S2', 'S3']);
     const parties = ctx.lessonBoard('parties', null, { what: 'parties' });
-    assert.equal(parties.items.find(x => x.k === 'naivas').n, 2, '"Naivas" and "naivas " are one party, as on the Customers page');
+    assert.equal(parties.items.find(x => x.k === 'navira').n, 2, '"Navira" and "navira " are one party, as on the Customers page');
   });
   test('nothing in the narrowing is said, never drawn as the whole book', () => {
     const b = lessonWorld({}).lessonBoard('risk', null, { what: 'risk', where: { party: 'Nobody' } });
@@ -256,7 +256,7 @@ describe('f1248 (8) a drawing counts exactly what the step is about, and says so
     assert.ok(r.plan, r.error);
     assert.deepEqual(J(r.plan.steps.map(x => x.show.where || null)), [{ stream: 'mktg' }, { stage: 'Signed' }, null]);
     assert.match(W.walkPlanClean({ title: 'T', where: { stream: 'Legal' }, steps: [step('a', 'stages'), step('b', 'risk')] }, FACTS2).error, /"Legal" is not a value stream.*mktg \(Marketing & Brand\)/);
-    assert.match(W.walkPlanClean({ title: 'T', steps: [step('a', 'stages', { where: { party: 'Acme' } }), step('b', 'risk')] }, FACTS2).error, /not a counterparty.*Naivas/);
+    assert.match(W.walkPlanClean({ title: 'T', steps: [step('a', 'stages', { where: { party: 'Acme' } }), step('b', 'risk')] }, FACTS2).error, /not a counterparty.*Navira/);
     assert.match(W.walkPlanClean({ title: 'T', steps: [step('a', 'pay_days', { where: { stream: 'mktg' } }), step('b', 'risk')] }, FACTS2).error, /cannot be narrowed/);
     assert.match(W.walkPlanClean({ title: 'T', steps: [step('a', 'risk', { period: { from: '2027-01', to: '2027-02' } }), step('b', 'stages')] }, FACTS2).error, /no months to choose/);
     assert.match(W.walkPlanClean({ title: 'T', steps: [step('a', 'ending_months', { period: { from: '2027-01', to: '2029-12' } }), step('b', 'stages')] }, FACTS2).error, /at most 24 months/);
@@ -344,21 +344,21 @@ describe('f1248 (12) the other readings tell the truth', () => {
    counts exactly the contracts a plain filter of the book finds. */
 describe('f1248 (13) the question bank', () => {
   const lessons = ['Walk me through my contracts', 'walk me through the status of our contracts but for the marketing folder', 'Walk me through my renewals for next quarter',
-    'take me through our duties this month', 'talk me through the negotiation with Naivas', 'run me through my approvals', 'teach me where our money is',
+    'take me through our duties this month', 'talk me through the negotiation with Navira', 'run me through my approvals', 'teach me where our money is',
     'explain our book step by step', 'give me a tour of my portfolio', 'step by step, my risks please',
     'walk me through this contract', 'walk me through the changes on this agreement', 'explain this negotiation step by step', 'walk me through what needs me',
-    'walk me through our signed contracts with Bidco', 'walk me through my contracts ending next year', 'walk us through the procurement stream', 'teach me my Board figures',
-    'gå igenom mina avtal', 'gå igenom våra förnyelser', 'förklara våra risker steg för steg', 'lär mig var pengarna finns', 'take us through our approvals', 'walk me through my duties for Kabras'];
+    'walk me through our signed contracts with Bredo', 'walk me through my contracts ending next year', 'walk us through the procurement stream', 'teach me my Board figures',
+    'gå igenom mina avtal', 'gå igenom våra förnyelser', 'förklara våra risker steg för steg', 'lär mig var pengarna finns', 'take us through our approvals', 'walk me through my duties for Kalimo'];
   const notLessons = ['walk me through sending a contract', 'walk me through how to sign this', 'walk me through adding a colleague', 'walk me through uploading a file',
-    'teach me how to set up approvals', 'why is the Naivas value high?', 'change the payment days to 500', 'what ends this quarter?', 'open contracts', 'renewals',
+    'teach me how to set up approvals', 'why is the Navira value high?', 'change the payment days to 500', 'what ends this quarter?', 'open contracts', 'renewals',
     'show me the marketing folder', 'how many contracts do we have', 'teach me', "I'm new", 'hur skickar jag ett avtal', 'gå till inställningar',
     /* the Board's own chart questions: drawn on the Board's page, never a lesson (owner, 27 Nov 2026) */
     'explain my renewals', 'break down my contracts by stream', 'show value by stream', 'compare our streams by value', 'explain why our value is high', 'bryt ner mina avtal per värdeström', 'förklara våra risker'];
   for (const q of lessons) test('reaches Jambo as a lesson: ' + q, () => assert.equal(W.walkAsked(q), true));
   for (const q of notLessons) test('not a lesson: ' + q, () => assert.equal(W.walkAsked(q), false));
   const ctx = lessonWorld({});
-  const wheres = [{}, { stream: 'mktg' }, { stream: 'proc' }, { party: 'Naivas' }, { party: 'Bidco' }, { party: 'Kabras' }, { stage: 'Signed' }, { stage: 'Under Review' },
-    { stream: 'mktg', stage: 'Signed' }, { stream: 'proc', stage: 'Under Review' }, { stream: 'mktg', party: 'Naivas' }, { party: 'Kabras', stage: 'Signed' }];
+  const wheres = [{}, { stream: 'mktg' }, { stream: 'proc' }, { party: 'Navira' }, { party: 'Bredo' }, { party: 'Kalimo' }, { stage: 'Signed' }, { stage: 'Under Review' },
+    { stream: 'mktg', stage: 'Signed' }, { stream: 'proc', stage: 'Under Review' }, { stream: 'mktg', party: 'Navira' }, { party: 'Kalimo', stage: 'Signed' }];
   for (const w of wheres) test('counts exactly the narrowed book: ' + JSON.stringify(w), () => {
     const want = live(w);
     const st = ctx.lessonBoard('stages', null, { what: 'stages', where: Object.keys(w).length ? w : null });
@@ -383,18 +383,18 @@ describe('f1248 (14) one decider: show me → the Board, walk me through → a l
     'show me the pipeline', 'show me our KPIs', 'show me the key figures', 'show me our exposure', 'show me risks by stream',
     'show me duties due this month', 'show me our top 5 counterparties', 'show me the biggest contracts', 'display value per stream',
     'show the split of contracts by type', 'show me the distribution by stage', 'can you show me value by quarter', 'please show me the renewals',
-    'show me our payment days', 'show me days to sign', 'top 10 suppliers by value', 'compare Naivas and Bidco by value', 'what is the share of value by stream',
+    'show me our payment days', 'show me days to sign', 'top 10 suppliers by value', 'compare Navira and Bredo by value', 'what is the share of value by stream',
     'show me contract value by month', 'show me expiring contracts by month', 'show me obligations by side', 'show me value for the marketing folder by stage',
     'chart contracts ending next year', 'show me a timeline of renewals', 'show me the trend of signed contracts', 'show me contracts per counterparty',
     'visa värde per värdeström', 'visa mig våra förnyelser', 'visa fördelning per motpart', 'jämför våra värdeströmmar', 'visa nyckeltal', 'rita avtal per månad',
     'visa mig våra största avtal', 'bryt ner mina avtal per värdeström'];
   const lesson = ['walk me through my contracts', 'walk me through value by counterparty', 'gå igenom mina avtal', 'take me through our duties this month',
     'walk me through my renewals for next quarter', 'teach me where our money is', 'step by step, my risks please', 'walk me through the status of our contracts',
-    'talk me through the negotiation with Naivas', 'walk me through contracts by stage for Marketing & Brand', 'run me through my approvals', 'give me a tour of my portfolio'];
+    'talk me through the negotiation with Navira', 'walk me through contracts by stage for Marketing & Brand', 'run me through my approvals', 'give me a tour of my portfolio'];
   const page = ['show me signed contracts', 'show me all imports', 'show me MK-BP2', 'show me the guide', 'show me overdue contracts', 'show me drafts',
     'show me negotiations', 'show me the risk lens', 'explain my renewals', 'teach me', 'walk me through sending a contract', 'walk me through the settings page',
     'how do I show value by stream?', 'where is the chart of renewals?', 'show me the marketing folder', 'open contracts', 'renewals', 'how many contracts do we have',
-    'why is the Naivas value high?', 'change the payment days to 500', 'show me the settings', 'show me the handbook', 'hur gör jag ett diagram?', 'show me this page',
+    'why is the Navira value high?', 'change the payment days to 500', 'show me the settings', 'show me the handbook', 'hur gör jag ett diagram?', 'show me this page',
     'show me the Board', 'what ends this quarter?', "I'm new", 'gå till inställningar', 'visa mig handboken', 'show me MK-B2 by value', 'show me the risk lens by stream'];
   for (const q of board) test('the Board draws it: ' + q, () => assert.equal(W.askRouteOf(q), 'board'));
   for (const q of lesson) test('a lesson in the panel: ' + q, () => assert.equal(W.askRouteOf(q), 'lesson'));

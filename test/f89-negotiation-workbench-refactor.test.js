@@ -87,7 +87,7 @@ const PLAIN = [
 
 function contractFixture(over = {}){
   return { id: 'MK-901', name: 'Supply and Services Agreement',
-    counterparty: 'Naivas Supermarkets', template: 'RM', status: 'Under Review',
+    counterparty: 'Navira Supermarkets', template: 'RM', status: 'Under Review',
     folder: 'proc', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
     signatures: [], comments: [], redlineText: RICH, format: 'rich', ...over };
 }
@@ -1332,7 +1332,7 @@ describe('F89 (16) — Send is one click, and the card says so afterwards', () =
   });
 
   test('with an address on file, Send opens no dialog', async () => {
-    const p = await page({ theirChange: false, myChange: true, email: 'erik@kabras.co.ke' });
+    const p = await page({ theirChange: false, myChange: true, email: 'erik@kalimo.co.ke' });
     openCard(p).querySelector('[data-rl-send]').click();
     await new Promise(r => setTimeout(r, 20));
     assert.equal(p.post.modals, 0, 'a secondary confirmation is exactly what this removes');
@@ -1344,7 +1344,7 @@ describe('F89 (16) — Send is one click, and the card says so afterwards', () =
        for this reader to press — Edit navigates, Sent is a label — so it
        becomes a line, and the head carries the fact. Opening it again brings
        the amber Sent back, which the next test pins. */
-    const p = await page({ theirChange: false, myChange: true, email: 'erik@kabras.co.ke' });
+    const p = await page({ theirChange: false, myChange: true, email: 'erik@kalimo.co.ke' });
     assert.match(columnSays(p), /draft/i);
     assert.ok(openCard(p).querySelector('.rl-card-verbs'),
       'a draft is open — it has verbs to press');
@@ -1402,7 +1402,7 @@ describe('F89 (16) — Send is one click, and the card says so afterwards', () =
        further out: the slot is empty, the marker is gone, and the fact is on
        the heading over the row. SAID ONCE is what all three versions were
        really protecting, and it is still what is measured. */
-    const p = await page({ theirChange: false, myChange: true, email: 'erik@kabras.co.ke' });
+    const p = await page({ theirChange: false, myChange: true, email: 'erik@kalimo.co.ke' });
     openCard(p).querySelector('[data-rl-send]').click();
     await new Promise(r => setTimeout(r, 20));
     p.win.renderRedline();
@@ -1445,7 +1445,7 @@ describe('F89 (16) — Send is one click, and the card says so afterwards', () =
     /* The whole safety argument for saying "Sent": it is read back from
        negoUnsentAsks, which measures against the hand-over timestamp. If the
        send fails, the turn does not move and nothing claims to have gone. */
-    const p = await page({ theirChange: false, myChange: true, email: 'erik@kabras.co.ke' });
+    const p = await page({ theirChange: false, myChange: true, email: 'erik@kalimo.co.ke' });
     p.win.reshareToLastRecipient = async () => { throw new Error('the network is down'); };
     openCard(p).querySelector('[data-rl-send]').click();
     await new Promise(r => setTimeout(r, 20));

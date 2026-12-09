@@ -38,10 +38,10 @@ const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString();
 const qWord = () => { const d = new Date(); return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${d.getUTCFullYear()}`; };
 
 const CONTRACTS = [
-  { ...H.fixtureContract('AR-1', 'Refined Sugar Supply', 'Kabras Sugar', H.FOLDER_A, 48e6, 'Signed'),
+  { ...H.fixtureContract('AR-1', 'Refined Sugar Supply', 'Kalimo Sugar', H.FOLDER_A, 48e6, 'Signed'),
     audit: [{ at: daysAgo(200), user: 'Restricted Legal', action: 'Sent', detail: '' }, { at: daysAgo(2), user: 'Unrestricted Legal', action: 'Edited', detail: '' }],
     signatures: [{ name: 'Unrestricted Legal', email: 'everything@example.co.ke', at: daysAgo(10), party: 'first' }] },
-  { ...H.fixtureContract('AR-2', 'Route-to-market distribution', 'Naivas Supermarkets', H.FOLDER_B, 12e6, 'Under Review'),
+  { ...H.fixtureContract('AR-2', 'Route-to-market distribution', 'Navira Supermarkets', H.FOLDER_B, 12e6, 'Under Review'),
     audit: [{ at: daysAgo(150), user: 'No Values Legal', action: 'Edited', detail: '' }] },
 ];
 

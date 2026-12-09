@@ -51,7 +51,7 @@ function world(opts){
 }
 function book(){
   const C = (id, name, extra) => Object.assign({
-    id, name, counterparty:'Bidco Africa', folder:'procurement', value:1000, valueType:'estimated',
+    id, name, counterparty:'Bredo Africa', folder:'procurement', value:1000, valueType:'estimated',
     status:'Executed', template:null, metadata:{ currency:'KES' }, obligations:[], changes:[],
     audit:[], comments:[], signatures:[], fields:{},
   }, extra || {});

@@ -73,7 +73,7 @@ describe('f935 (2) one rule: is a drawing also explained', () => {
       assert.equal(w.hbExplainsDrawn(q, DIG), false, q);
   });
   test('a change to what is drawn, a flat pack, or nothing drawn: one line', () => {
-    for (const q of ['sort by value', 'make it monthly', 'only Naivas', 'undo', 'by counterparty', 'group by stream', 'open contracts'])
+    for (const q of ['sort by value', 'make it monthly', 'only Navira', 'undo', 'by counterparty', 'group by stream', 'open contracts'])
       assert.equal(w.hbExplainsDrawn(q, DIG), false, q);
     assert.equal(w.hbExplainsDrawn('make it monthly', { road: 'free', kind: 'follow' }), false);
     assert.equal(w.hbExplainsDrawn('what is our exposure', { road: 'free', kind: 'pack' }), false);

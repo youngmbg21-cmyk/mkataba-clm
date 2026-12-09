@@ -397,8 +397,8 @@ const check = (name, ok, detail) => {
     await page.waitForTimeout(1200);
     await page.evaluate(() => {
       const base = state.contracts[0];
-      const NM = ['NDA', 'Warehousing and Transportation Services Agreement — AIT Worldwide Norway AS'];
-      const CP = ['Juno', 'Naivas Supermarkets Kenya Limited'];
+      const NM = ['NDA', 'Warehousing and Transportation Services Agreement — Aerion Worldwide Norway AS'];
+      const CP = ['Juno', 'Navira Supermarkets Kenya Limited'];
       for (let i = 0; i < 150; i++){
         const c = JSON.parse(JSON.stringify(base));
         c.id = 'MK-W' + i; c.name = NM[i < 75 ? 0 : 1]; c.counterparty = CP[i < 75 ? 0 : 1];
@@ -431,7 +431,7 @@ const check = (name, ok, detail) => {
       }
       pages.push(await page.evaluate(`(() => { const r = ${READ}; if (r) { r.rows = document.querySelectorAll('#reg-tbody tr[data-row]').length;
         r.last = ((document.querySelector('#reg-tbody tr[data-row]:last-child td') || {}).textContent || '').trim();
-        r.long = [...document.querySelectorAll('#reg-tbody tr[data-row]')].filter(x => /Naivas Supermarkets Kenya Limited/.test(x.textContent)).length; } return r; })()`));
+        r.long = [...document.querySelectorAll('#reg-tbody tr[data-row]')].filter(x => /Navira Supermarkets Kenya Limited/.test(x.textContent)).length; } return r; })()`));
     }
     /* RE-POINTED 22 Nov 2026 (P-31 review, work-first order): the list's default order puts what needs you first, so the
        long-named rows are no longer the last drawn; the claim is unchanged — the list really grows four times and, by the

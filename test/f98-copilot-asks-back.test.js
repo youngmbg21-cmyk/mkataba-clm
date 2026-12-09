@@ -283,7 +283,7 @@ describe('F98e — the panel hands the exchange to the model', () => {
     const { win } = w;
     win.promptDialog = async () => '';
     const c = { id: 'MK-980', name: 'Supply and Services Agreement',
-      counterparty: 'Naivas Supermarkets', template: 'RM', status: 'Under Review',
+      counterparty: 'Navira Supermarkets', template: 'RM', status: 'Under Review',
       folder: 'proc', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
       signatures: [], comments: [], redlineText: RICH, format: 'rich' };
 

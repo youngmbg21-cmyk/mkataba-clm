@@ -61,7 +61,7 @@ describe('f269 (1) it reads without writing — the trap this whole feature sits
      The memo must be safe to ask of anything. */
   test('a contract with no negotiation gains none by being read', () => {
     const w = W();
-    const bare = { id: 'MK-1', name: 'Draft', counterparty: 'Naivas' };
+    const bare = { id: 'MK-1', name: 'Draft', counterparty: 'Navira' };
     const m = w.negoMemo(bare);
     assert.equal(bare.negotiation, undefined, 'the memo started a negotiation');
     assert.equal(bare.changes, undefined, 'the memo created a changes array');
@@ -526,7 +526,7 @@ describe('f269 (12) send it to a colleague', () => {
      route's own source. */
 describe('f269 (13) the route', () => {
   const { startHatiWithMail, seedWorkspace } = require('./helpers.js');
-  const LINES = ['Retail Supply — Coast — Naivas Supermarkets', 'MK-B1 · Round 1', '',
+  const LINES = ['Retail Supply — Coast — Navira Supermarkets', 'MK-B1 · Round 1', '',
     'AGREED (1)', '  Clause 2 · SPECIFICATIONS — added “thirty (30) days”', '',
     'BLOCKING THE DEAL (0)', '  None'];
 

@@ -45,7 +45,7 @@ const BRAIN = read('js/brainmap.js');
 const fnOf = (src, name) => { const i = src.indexOf('function ' + name + '('); if (i < 0) return ''; return src.slice(i, src.indexOf('\n}', i) + 2); };
 
 function fixture(id, over = {}){
-  return { id, name: `Agreement ${id}`, counterparty: 'Kabras Sugar', template: 'RM', status: 'Under Review', folder: 'proc',
+  return { id, name: `Agreement ${id}`, counterparty: 'Kalimo Sugar', template: 'RM', status: 'Under Review', folder: 'proc',
     fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [], value: 1200000, lastAction: '01 Jul 2026', ...over };
 }
 function world(list){
@@ -64,7 +64,7 @@ function world(list){
 const evt = (win, type) => new win.Event(type, { bubbles: true, cancelable: true });
 
 describe('f804 (1) the list panel is dressed as Jambo\'s, once, by the one builder', () => {
-  const list = () => [fixture('MK-1', { name: 'Supply & Delivery', counterparty: 'Aleph Group' }), fixture('MK-2', { counterparty: 'Wasoko' })];
+  const list = () => [fixture('MK-1', { name: 'Supply & Delivery', counterparty: 'Alef Group' }), fixture('MK-2', { counterparty: 'Wamoko' })];
   test('1a a head with his tab, a word for what it holds, no duplicate back button, the fold, and no hint line', () => {
     const b = world(list());
     b.win.renderRegister();
@@ -102,7 +102,7 @@ describe('f804 (1) the list panel is dressed as Jambo\'s, once, by the one build
 });
 
 describe('f804 (2) nothing chosen: the page in Jambo\'s words', () => {
-  const list = () => [fixture('MK-1', { counterparty: 'Aleph Group' }), fixture('MK-2'), fixture('MK-3')];
+  const list = () => [fixture('MK-1', { counterparty: 'Alef Group' }), fixture('MK-2'), fixture('MK-3')];
   test('2a the Overview tab lets the row go: his words from the list\'s own count, "no Jambo call", no row lit', () => {
     const b = world(list());
     b.win.renderRegister();
@@ -359,7 +359,7 @@ describe('f804 (8) the ask reads the way the Counter\'s does', () => {
     return { r, got, b, toasts };
   };
   test('8a a draft from a sentence goes to the one reader (the One sheet form), never a call', () => {
-    const { r, got } = drive('draft an NDA with Kabras Sugar', { caAskAnywhere: t => /^draft /.test(t) });
+    const { r, got } = drive('draft an NDA with Kalimo Sugar', { caAskAnywhere: t => /^draft /.test(t) });
     assert.equal(r, 'go');
     assert.ok(!got.some(g => g[0] === 'model'), JSON.stringify(got));
   });
@@ -396,14 +396,14 @@ describe('f804 (8) the ask reads the way the Counter\'s does', () => {
     assert.deepEqual(A.got, [['home', 'present', null]]);
   });
   test('8b3 contracts asked to see with no place named are said in the panel, never a move to Contracts', () => {
-    const { r, got } = drive('which Kabras Sugar contracts do we have?', {
-      caUnderstand: () => ({ kind: 'go', place: 'contracts', narrow: { rest: 'x', what: 'Kabras Sugar', ids: ['MK-1'], n: 1, party: true }, here: true, state: 'ready' }),
+    const { r, got } = drive('which Kalimo Sugar contracts do we have?', {
+      caUnderstand: () => ({ kind: 'go', place: 'contracts', narrow: { rest: 'x', what: 'Kalimo Sugar', ids: ['MK-1'], n: 1, party: true }, here: true, state: 'ready' }),
       caAskAnywhere: () => { throw new Error('the one reader\'s move must not run'); } });
     assert.equal(r, 'said');
-    assert.match(got[1][2], /^Contracts with Kabras Sugar: /);
+    assert.match(got[1][2], /^Contracts with Kalimo Sugar: /);
     assert.ok(!got.some(g => g[0] === 'go' || g[0] === 'home' || g[0] === 'model'), JSON.stringify(got));
     /* a question naming a contract by a name two share: "which did you mean?" asked here */
-    const P = drive('what about the Kabras deal?', { caUnderstand: () => ({ kind: 'cpick', picks: ['MK-1'], then: 'document', state: 'ready' }),
+    const P = drive('what about the Kalimo deal?', { caUnderstand: () => ({ kind: 'cpick', picks: ['MK-1'], then: 'document', state: 'ready' }),
       caAskAnywhere: () => { throw new Error('the one reader\'s hand-off must not run'); } });
     assert.equal(P.r, 'said');
     assert.equal(P.got[1][2], 'Which contract did you mean?');

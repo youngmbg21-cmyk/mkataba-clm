@@ -23,7 +23,7 @@ const IP = '41.90.64.12';
 const UA = 'Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36';
 
 const SIGNED = {
-  id: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar', folder: 'proc',
+  id: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar', folder: 'proc',
   status: 'Signed', value: 48000000, valueType: 'standard', template: 'RM',
   hash: 'f'.repeat(64), signedAt: '10 Jul 2026, 09:00 EAT', sealVersion: 2,
   execution: { at: '2026-07-10T06:00:00.000Z', textHash: 'a'.repeat(64), html: '<p>frozen</p>',
@@ -32,7 +32,7 @@ const SIGNED = {
     { party: 'first', name: 'Amina Otieno', role: 'Admin', email: 'admin@example.co.ke',
       at: '2026-07-10T06:00:00.000Z', method: 'session-authenticated', form: 'drawn',
       imageHash: 'b'.repeat(64), ip: IP, ua: UA },
-    { party: 'counterparty', name: 'Grace Njeri', title: 'Director', email: 'grace@kabras.co.ke',
+    { party: 'counterparty', name: 'Grace Njeri', title: 'Director', email: 'grace@kalimo.co.ke',
       at: '2026-07-10T07:00:00.000Z', method: 'email one-time code', form: 'typed',
       ip: '197.232.1.9', ua: 'Mozilla/5.0 (Linux; Android 14) Chrome/141.0 Mobile Safari/537.36' },
   ],
@@ -75,7 +75,7 @@ describe('F5 — the document face', () => {
     assert.ok(html.includes('drawn signature'), 'the signature form must stay');
     assert.ok(html.includes('email one-time code'), 'the method must stay for the counterparty');
     assert.ok(html.includes('2026-07-10T06:00:00.000Z'), 'the timestamp must stay');
-    assert.ok(html.includes('grace@kabras.co.ke'));
+    assert.ok(html.includes('grace@kalimo.co.ke'));
   });
 });
 

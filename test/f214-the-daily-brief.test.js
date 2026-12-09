@@ -83,7 +83,7 @@ describe('F214 — the Daily Brief', () => {
     // duties for the RESTRICTED member: one in their stream, one in the stream they cannot see
     await put('MK-DB-RA', { obligations: [{ id: 'ob_3', desc: 'Collect the weighbridge tickets',
       due: isoDay(2), status: 'open', assignee: 'Restricted Legal' }] });
-    await put('MK-DB-RB', { folder: FOLDER_B, name: 'Naivas promo addendum',
+    await put('MK-DB-RB', { folder: FOLDER_B, name: 'Navira promo addendum',
       obligations: [{ id: 'ob_4', desc: 'Deliver the promo stock plan',
         due: isoDay(2), status: 'open', assignee: 'Restricted Legal' }] });
   });
@@ -137,7 +137,7 @@ describe('F214 — the Daily Brief', () => {
     assert.ok(r[0].text.includes('Collect the weighbridge tickets'), 'their in-stream duty is there');
     assert.ok(!r[0].text.includes('Deliver the promo stock plan'),
       'the duty in the stream they cannot open is NOT — scope is scope');
-    assert.ok(!r[0].text.includes('Naivas'), 'not even the contract\'s name leaks');
+    assert.ok(!r[0].text.includes('Navira'), 'not even the contract\'s name leaks');
   });
 
   /* ============================================================

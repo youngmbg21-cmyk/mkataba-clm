@@ -30,13 +30,13 @@ describe('F1 — a restricted user never receives folder-B data', () => {
   });
 
   test('search (FTS) returns only folder-A hits', async () => {
-    const r = await W.restricted.raw('/api/search?q=Naivas');
+    const r = await W.restricted.raw('/api/search?q=Navira');
     assert.equal(r.status, 200);
     assert.deepEqual(mentionsFolderB(r.text), [], 'folder-B contract leaked through search');
     assert.deepEqual(r.json.hits, []);
     // …and the same query as an unrestricted user does find them, so the test
     // is proving scoping rather than a broken index.
-    const u = await W.unrestricted.raw('/api/search?q=Naivas');
+    const u = await W.unrestricted.raw('/api/search?q=Navira');
     assert.ok(u.json.hits.length >= 1, 'unrestricted search should still find folder B');
   });
 
@@ -136,18 +136,18 @@ describe('F1 — a restricted user never receives folder-B data', () => {
   test('an uploaded file attached to a folder-B contract is not readable', async () => {
     // attach a real file to a folder-B contract, as an upload would
     const file = await W.admin.json('/api/files', { method: 'POST', body: {
-      name: 'naivas-listing.pdf', mime: 'application/pdf',
+      name: 'navira-listing.pdf', mime: 'application/pdf',
       dataUrl: 'data:application/pdf;base64,JVBERi0xLjQK' } });
     const cur = await W.admin.json('/api/contracts/MK-B2');
     await W.admin.json('/api/contracts/MK-B2', { method: 'PUT', body: {
-      contract: { ...cur, source: 'upload', upload: { fileId: file.id, fileName: 'naivas-listing.pdf' } },
+      contract: { ...cur, source: 'upload', upload: { fileId: file.id, fileName: 'navira-listing.pdf' } },
       baseVersion: cur._v } });
 
     const r = await W.restricted.raw('/api/files/' + file.id);
     assert.equal(r.status, 404, 'a folder-B contract\'s file must not be readable');
     // the owner side still works
-    assert.equal((await W.admin.json('/api/files/' + file.id)).name, 'naivas-listing.pdf');
-    assert.equal((await W.unrestricted.json('/api/files/' + file.id)).name, 'naivas-listing.pdf');
+    assert.equal((await W.admin.json('/api/files/' + file.id)).name, 'navira-listing.pdf');
+    assert.equal((await W.unrestricted.json('/api/files/' + file.id)).name, 'navira-listing.pdf');
   });
 
   test('a restricted user cannot share a folder-B contract', async () => {
@@ -185,10 +185,10 @@ describe('F1 — access "*" is unchanged (no regression)', () => {
 
 describe('F1 — AI prompts are assembled from scoped data only', () => {
   const everyContract = () => [
-    { id: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar', text: 'sugar terms', value: 48000000 },
+    { id: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar', text: 'sugar terms', value: 48000000 },
     { id: 'MK-A2', name: 'Raw Milk Collection', counterparty: 'Nandi Dairy', text: 'milk terms', value: 36000000 },
-    { id: 'MK-B1', name: 'Modern Trade Listing', counterparty: 'Naivas Supermarkets', text: 'listing terms', value: 85000000 },
-    { id: 'MK-B2', name: 'Retail Supply — Coast', counterparty: 'Naivas Supermarkets', text: 'retail terms', value: 78000000 },
+    { id: 'MK-B1', name: 'Modern Trade Listing', counterparty: 'Navira Supermarkets', text: 'listing terms', value: 85000000 },
+    { id: 'MK-B2', name: 'Retail Supply — Coast', counterparty: 'Navira Supermarkets', text: 'retail terms', value: 78000000 },
   ];
 
   test('graph: a portfolio-wide contract list is cut to the caller scope', async () => {
@@ -199,7 +199,7 @@ describe('F1 — AI prompts are assembled from scoped data only', () => {
     assert.equal(h.ai.calls.length, 1, 'exactly one provider call');
     assert.deepEqual(mentionsFolderB(h.ai.lastPayloadText()), [],
       'a folder-B contract reached the model prompt');
-    assert.ok(h.ai.lastPayloadText().includes('Kabras Sugar'), 'folder-A contracts should still be in the prompt');
+    assert.ok(h.ai.lastPayloadText().includes('Kalimo Sugar'), 'folder-A contracts should still be in the prompt');
   });
 
   test('semantic search: candidates are cut to the caller scope', async () => {
@@ -217,7 +217,7 @@ describe('F1 — AI prompts are assembled from scoped data only', () => {
       query: 'a new supply agreement', candidates: everyContract() } });
     assert.equal(h.ai.calls.length, 1, 'the template advisor should still call the provider');
     assert.deepEqual(mentionsFolderB(h.ai.allPayloadText()), []);
-    assert.ok(h.ai.allPayloadText().includes('Kabras Sugar'), 'folder-A candidates should survive');
+    assert.ok(h.ai.allPayloadText().includes('Kalimo Sugar'), 'folder-A candidates should survive');
   });
 
   test('Copilot: the tool loop cannot fetch or list a folder-B contract', async () => {

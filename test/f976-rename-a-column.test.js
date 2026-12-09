@@ -10,7 +10,7 @@ const { startHati, seedWorkspace, fixtureContract } = require('./helpers');
 test('f976 rename a column: the asker, the keeper or an admin; nobody else; the answers stay', async () => {
   const h = await startHati();
   try {
-    const cs = ['RN-1', 'RN-2'].map(id => fixtureContract(id, 'Supply Agreement', 'Kabras Sugar', 'proc', 1000000, 'Signed', '9. Law\nThis agreement is governed by the laws of Kenya.'));
+    const cs = ['RN-1', 'RN-2'].map(id => fixtureContract(id, 'Supply Agreement', 'Kalimo Sugar', 'proc', 1000000, 'Signed', '9. Law\nThis agreement is governed by the laws of Kenya.'));
     const W = await seedWorkspace(h, { contracts: cs });
     const r = await W.admin.json('/api/ai/column', { method: 'POST', body: { question: 'Which law governs it?', name: 'Law', ids: ['RN-1', 'RN-2'] } });
     const id = r.askId || (r.ask && r.ask.id) || ((await W.admin.json('/api/columns')).asks.find(a => a.name === 'Law') || {}).id;

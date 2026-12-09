@@ -64,7 +64,7 @@ const allBackToShelves = page => page.click('[data-tpl-sec="book"] .apn-bar [dat
 const SEED = () => {
   const ago = d => new Date(Date.now() - d * 86400000).toISOString();
   const mk = (id, tpl, days, pb) => ({
-    id, name: 'Staged ' + id, counterparty: 'Naivas', status: 'Under Review',
+    id, name: 'Staged ' + id, counterparty: 'Navira', status: 'Under Review',
     template: tpl, folder: 'proc', value: 1000000, valueType: 'estimated',
     _raisedAt: ago(days), audit: [{ action: 'Created', at: ago(days), user: 'Amina' }],
     changes: [], playbook: pb || undefined,

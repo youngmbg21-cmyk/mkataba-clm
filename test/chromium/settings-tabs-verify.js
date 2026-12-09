@@ -450,7 +450,7 @@ const signIn = async (page, base, email, pass) => {
        confirm answered yes, and then checked against the register. */
     /* Two contracts a name-matching implementation would get wrong — PLANTED (Deep Check R6, 29 Nov 2026:
        a save can no longer make a record Signed, only signing does), then put on the page's list. */
-    const sampleMk = (id, name, seeded) => ({ id, name, counterparty: 'Kabras', folder: 'proc',
+    const sampleMk = (id, name, seeded) => ({ id, name, counterparty: 'Kalimo', folder: 'proc',
       status: 'Signed', value: 1, seeded: seeded || undefined, audit: [], signatures: [] });
     const samplePair = [sampleMk('MK-D1', 'Seeded Sugar', true), sampleMk('MK-D2', 'Seeded Sugar', false)];
     for (const c of samplePair) await plantRecord(h, c);

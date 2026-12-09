@@ -36,10 +36,10 @@ let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });
 test('FE18-1 (server) nothing new is filed under an agreement on hold, even by a save that skips the page', async () => {
-  const held = { ...fixtureContract('MK-H1', 'Held Supply', 'Naivas Supermarkets', FOLDER_A, 1000, 'Signed'), hash: 'seal-h1',
+  const held = { ...fixtureContract('MK-H1', 'Held Supply', 'Navira Supermarkets', FOLDER_A, 1000, 'Signed'), hash: 'seal-h1',
     hold: { at: '2026-11-01T09:00:00Z', by: 'Admin', why: 'rebate dispute' } };
   await plantContract(h, null, held);
-  const kid = { ...fixtureContract('MK-H2', 'Amendment No. 1', 'Naivas Supermarkets', FOLDER_A, 0, 'Draft'), parentId: 'MK-H1', relation: 'amendment' };
+  const kid = { ...fixtureContract('MK-H2', 'Amendment No. 1', 'Navira Supermarkets', FOLDER_A, 0, 'Draft'), parentId: 'MK-H1', relation: 'amendment' };
   const r = await W.admin.raw('/api/contracts/MK-H2', { method: 'PUT', body: { contract: kid, baseVersion: 0 } });
   assert.equal(r.status, 409, 'an amendment filed under a held agreement was saved (status ' + r.status + ')');
   const free = { ...held, id: 'MK-H3', hold: null };

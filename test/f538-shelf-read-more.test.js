@@ -25,7 +25,7 @@ function world(){
   const cs = [];
   for (let k = 0; k < 8; k++) for (let j = 0; j < 3; j++){
     const days = 40 - 2 * k, signed = mon(k - 8, 10 + j), raised = new Date(Date.parse(signed + 'T00:00:00') - days * 864e5);
-    cs.push({ id: 'S' + k + j, name: 'Signed ' + k + j, counterparty: 'Kevian Kenya Ltd', status: 'Signed', value: 1e6, expiry: mon(k + 20),
+    cs.push({ id: 'S' + k + j, name: 'Signed ' + k + j, counterparty: 'Kevaro Kenya Ltd', status: 'Signed', value: 1e6, expiry: mon(k + 20),
       signedAt: signed, _raisedAt: raised.toISOString(), folder: 'proc', audit: [], metadata: { paymentTerms: '30 days' } });
   }
   w.state = { contracts: cs, settings: {}, view: 'dashboard' };

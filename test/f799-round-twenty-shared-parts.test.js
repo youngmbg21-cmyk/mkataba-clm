@@ -40,7 +40,7 @@ describe('f799 (1) the words a request shares with a paper', () => {
   vm.runInContext(['caDraftWords', 'caDraftScore', 'caDraftShared'].map(n => decl(CA, n)).join('\n') + '\nthis.caDraftScore=caDraftScore; this.caDraftShared=caDraftShared;', ctx);
   test('1a the same reading as the score, each word once, in the paper\'s spelling', () => {
     const nda = { name: 'NDA', blurb: 'Confidentiality for NPD & vendor onboarding.' };
-    const ask = 'Mutual NDA with Naivas\nThey asked for a mutual nda and confidentiality first.';
+    const ask = 'Mutual NDA with Navira\nThey asked for a mutual nda and confidentiality first.';
     assert.deepEqual(Array.from(ctx.caDraftShared(ask, nda)), ['NDA', 'Confidentiality']);
     assert.equal(ctx.caDraftScore(ask, nda), 2);
     assert.deepEqual(Array.from(ctx.caDraftShared('a lease for the depot', nda)), [], 'none shared is none');

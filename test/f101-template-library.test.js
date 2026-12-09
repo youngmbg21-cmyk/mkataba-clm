@@ -143,7 +143,7 @@ describe('f101 — template library foundation', () => {
 
   test('template provenance on a contract is written once and never overwritten', async () => {
     const c = {
-      id: 'MK-901', name: 'Account Opening — Kabras', counterparty: 'Kabras Sugar',
+      id: 'MK-901', name: 'Account Opening — Kalimo', counterparty: 'Kalimo Sugar',
       folder: 'proc', value: 0, valueType: 'none', status: 'Draft',
       libraryTemplateId: tplId, libraryTemplateVersionId: v1Id,
       fields: {}, comments: [], audit: [], signatures: [],

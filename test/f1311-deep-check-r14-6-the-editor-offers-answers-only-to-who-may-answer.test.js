@@ -10,7 +10,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { buildWorld, supplyContract } = require('./world');
 
-const PAPER = '<h1>SERVICES</h1><h2>1. Services</h2><p>AIT shall provide services.</p>'
+const PAPER = '<h1>SERVICES</h1><h2>1. Services</h2><p>AWL shall provide services.</p>'
   + '<h2>2. Payment</h2><p>Payment shall be due within thirty (30) days.</p>'
   + '<h2>3. Governing Law</h2><p>This Agreement is governed by the laws of Norway.</p>';
 

@@ -18,7 +18,7 @@ const IG = R('js/views/intelligence.js');
 const CODE = DESK.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const stage = over => {
-  const c = Object.assign({ id: 'MK-1', status: 'Under Review', counterparty: 'Kabras', obligations: [] }, over && over.c);
+  const c = Object.assign({ id: 'MK-1', status: 'Under Review', counterparty: 'Kalimo', obligations: [] }, over && over.c);
   const ctx = { intel: { paper: { id: 'MK-1' } }, document: undefined, window: undefined };
   Object.assign(ctx, { getContract: id => (id === c.id ? c : null), i18t: (k, v) => k + (v && v.n != null ? ':' + v.n : ''), i18tn: (k, n) => k + ':' + n, setTimeout: () => 0 }, (over && over.g) || {});
   vm.createContext(ctx); vm.runInContext(DESK.replace(/^Object\.assign\(window[\s\S]*$/m, ''), ctx);

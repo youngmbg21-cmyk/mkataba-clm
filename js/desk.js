@@ -939,7 +939,7 @@ function deskChipHtml(c, opts = {}){
    was designed from.
 
    ONLY WHERE IT IS INFORMATION. Not on the counterparty's asks — their card
-   already says "from Sarova" and their internal staffing is none of our
+   already says "from Sarema" and their internal staffing is none of our
    business. Not where the reader wrote it themselves. Not on a contract with no
    desk. A caption that appears on every card whatever it says is chrome again,
    which is the thing it was moved out of.

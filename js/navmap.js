@@ -113,7 +113,7 @@ function navPartiesIn(t){
   }
   /* a whole name beats a first word */
   const whole = hits.filter(h => h.full); if (hits.length) return (whole.length ? whole : hits).map(h => h.p);
-  /* A NAME ONE SLIP AWAY ("kabbras", "naivass"; stage 3d): a word of six letters or more one slip from the first
+  /* A NAME ONE SLIP AWAY ("kallimo", "naviras"; stage 3d): a word of six letters or more one slip from the first
      word of exactly one party's name (the one search's own measure) */
   if (typeof hsEdit !== 'function') return [];
   const said = t.trim().split(' ').filter(w => w.length >= 6);
@@ -176,11 +176,11 @@ function navRead(q, opts = {}){
   }
   /* ANSWER WHERE YOU STAND: when the screen in front reads every word (Explorer's map, the Contracts
      place) it answers there; only "take me to …" moves past it */
-  /* a new paper asked for ("draft an NDA with Volvo") is the one form's, never a trip to an old one */
+  /* a new paper asked for ("draft an NDA with Velta") is the one form's, never a trip to an old one */
   try { if (!NAV_MOVE.test(t) && typeof caIsDraftAsk === 'function' && caIsDraftAsk(raw)) return null; } catch (_){ globalThis.hatiQuiet?.('navmap:navRead (1)', _);}
   /* (an amendment asked for — "make an amendment to …" — is the amend card's, which waits for a press: caReadDoor) */
   if (/^ (draft|write|create|make|prepare|skriv|skapa|gör|upprätta) /.test(t) && !NAV_MOVE.test(t)) return null;
-  /* a yes-or-no or a why ("Can I send MK-A2 without the review?", "Why can't Legal sign the Naivas
+  /* a yes-or-no or a why ("Can I send MK-A2 without the review?", "Why can't Legal sign the Navira
      deal?") is answered where it is asked, never a trip */
   if (/^ (why|can|could|should|may|might|must|will|would|do|does|did|is|are|am|was|varför|kan|får|ska|måste|är) /.test(t) && !NAV_MOVE.test(t)) return null;
   /* "which contracts end this year?" is a question for Jambo, answered beside the Board, never a trip */
@@ -463,7 +463,7 @@ function navLeftover(rest, c){
   return navNorm(rest).trim().split(' ').filter(w => w && w.length > 1 && !NAV_OPEN_SKIP.has(w) && !own.has(w) && !NAV_NAME_SKIP.has(w) && !/^\p{L}{3,}(?:avtal|avtalet|avtalen|kontrakt|kontraktet)$/u.test(w)
     && ![...own].some(o => o.length >= 4 && (w.startsWith(o) || o.startsWith(w))));
 }
-/* A CLAUSE OF A CONTRACT: "clause 7 of the Kabras supply deal", "the payment
+/* A CLAUSE OF A CONTRACT: "clause 7 of the Kalimo supply deal", "the payment
    clause in MK-A1", "governing law in MK-A1", "where does MK-A1 talk about
    rejection", "klausul 7 i MK-A1" */
 function navReadClause(raw, t){
@@ -485,7 +485,7 @@ function navReadClause(raw, t){
   let hit = null; try { hit = (typeof caContractOf === 'function') ? caContractOf(rest) : null; } catch (_){ globalThis.hatiQuiet?.('navmap:navReadClause', _); hit = null; }
   /* one strong word of a name is enough where the sentence says it is a contract ("in the sugar contract") */
   if (!hit || hit.miss || (!hit.c && !hit.picks)) hit = navContractByName(rest, { loose: NAV_CONTRACT_WORDS.test(t) });
-  /* "clause 7 of Kabras": a party named, and its one contract (several are offered) — stage 3d */
+  /* "clause 7 of Kalimo": a party named, and its one contract (several are offered) — stage 3d */
   if (!hit){ const P = navPartiesIn(navNorm(rest)); if (P.length === 1){ const cs = navBook().filter(c => navNorm(c.counterparty).trim() === navNorm(P[0].name).trim());
     if (cs.length === 1) hit = { c: cs[0] }; else if (cs.length > 1) hit = { picks: cs }; } }
   if (!hit) return null;                                                     // no contract named: not a clause ask
@@ -535,11 +535,11 @@ function navClauseCount(c){
 const navRef = c => (typeof contractRef === 'function') ? contractRef(c) : (c && c.id);
 
 /* CONTRACTS, NARROWED: "contracts ending this quarter in Procurement", "signed
-   contracts in Sales", "drafts", "contracts with Naivas". On the Board a
+   contracts in Sales", "drafts", "contracts with Navira". On the Board a
    question about numbers stays the Board's; "take me to …" always moves. */
 function navReadContracts(raw, t, opts){
   if (/ (how long we keep|keeping|retention|bevara|gallring) /.test(t)) return null;     // a stream's Keeping, in Settings
-  /* "where do I bring in old signed contracts" asks how to DO something; "compare the two Naivas contracts" asks
+  /* "where do I bring in old signed contracts" asks how to DO something; "compare the two Navira contracts" asks
      for a comparison: neither is a list (AI first, stage 3b) */
   if (/^ (where|how) (do|can|should) (i|we) /.test(t) || / (compare|comparison|versus|vs|jämför|jämfört) /.test(t)) return null;
   const stage = navStageOf(t), stream = navStreamOf(t), ending = navEndingOf(t);
@@ -553,7 +553,7 @@ function navReadContracts(raw, t, opts){
   const party = parties.length === 1 ? parties[0] : null;
   if (!contractsWord && !(stage && stream) && !(ending && contractsWord)) return null;
   if (!stage && !stream && !ending && !party) return null;
-  /* one contract named is the contract reader's ("the Kabras supply deal"), never a list */
+  /* one contract named is the contract reader's ("the Kalimo supply deal"), never a list */
   if (!/ (contracts|agreements|deals|avtalen|drafts) /.test(t) && !stage && !ending && !streamWord) return null;
   const f = { stage, stream: stream ? stream.fid : null, ending, party: party ? party.key : null };
   const span = ending ? navEndingSpan(ending) : null;
@@ -590,8 +590,8 @@ function navReadParty(raw, t){
   /* "show me juno llc on the board": the Board's (its own reader draws the party's card), never their folder (24 Oct 2026) */
   if (NAV_HOME_FACE_WORDS.test(t)) return null;
   const P = navPartiesIn(t); if (!P.length) return null;
-  /* "everything we have with Naivas" asks for all of theirs: their folder (stage 3c) */
-  /* …and "Kabras Sugar, all their paperwork": all of a party's papers is their folder (stage 3d) */
+  /* "everything we have with Navira" asks for all of theirs: their folder (stage 3c) */
+  /* …and "Kalimo Sugar, all their paperwork": all of a party's papers is their folder (stage 3d) */
   const theirs = / (all )?(of )?(their|its) (paperwork|papers|documents|files|contracts|agreements|deals) | (deras|dess) (papper|dokument|avtal) /;
   const folder = NAV_FOLDER_WORDS.test(t) || / (everything|all) (we have|we ve got) with | allt (vi har )?med /.test(t) || theirs.test(t), lead = NAV_LEAD.test(t);
   /* only the name, or the name with a lead or "folder": never a sentence that only mentions them */
@@ -1117,7 +1117,7 @@ function navWordHits(t, name){
   let n = 0; for (const w of navWords(name)) if (t.includes(' ' + w + ' ') || t.includes(' ' + w + 's ') || (w.length > 5 && t.includes(' ' + w.slice(0, -1)))) n++;
   return n;
 }
-/* A DUTY BY ITS OWN WORDS ("the deposit payment to Kabras", "the quarterly stock count"), and the
+/* A DUTY BY ITS OWN WORDS ("the deposit payment to Kalimo", "the quarterly stock count"), and the
    week's duties ("duties due this week") — the Obligations page's own rows and filter */
 function navReadDuty(raw, t){
   if (/^ (when|what|how|why|is|does|did|who|which|när|vad|hur|varför) /.test(t) && !NAV_MOVE.test(t)) return null;   // a question about a duty is answered, never a trip
@@ -1234,7 +1234,7 @@ function navReadNone(raw, t){
 /* ---------- COMPARE A CONTRACT WITH ITS ORIGINAL (owner, 22 Oct 2026: "The screen you shared is perfect as
    the answer for comparison") ---------- */
 /* "show me the differences in the original contract compared to the current approved contract", "what changed
-   in the Kabras deal since the original", "jämför MK-A1 med originalet": the contract's own Compare versions
+   in the Kalimo deal since the original", "jämför MK-A1 med originalet": the contract's own Compare versions
    screen (openCompareModal), opened from its first version to the current wording. Read before every
    question guard: a "what changed …" is this screen's, not a chart's and not the model's. */
 const NAV_COMPARE_WORDS = / (differences?|diff|what changed|what has changed|what s changed|changes since|changed since|compared? (to|with|against)|compare|comparison|versus|vs|skillnad|skillnader|skillnaderna|vad har ändrats|ändrats sedan|jämför|jämfört med) /;
@@ -1250,7 +1250,7 @@ function navReadCompare(raw, t){
     if (!hit || hit.miss || (!hit.c && !hit.picks)) hit = navContractByName(rest, { loose: true });
     if (hit && hit.picks && hit.picks.length > 1) return navWhich(hit.picks.map(x => ({ c: x, nav: { k: 'compare', cid: x.id } })));
     c = hit && hit.c ? hit.c : null;
-    /* "the current Kabras contract": a party named, and its one contract (several are offered) */
+    /* "the current Kalimo contract": a party named, and its one contract (several are offered) */
     if (!c){
       const P = navPartiesIn(navNorm(rest));
       if (P.length === 1){

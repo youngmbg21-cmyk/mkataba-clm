@@ -53,7 +53,7 @@ describe('f1227 live notes, on the server', () => {
   before(async () => {
     h = await H.startHati({ HATI_AGENTS_AUTO: 'off' });
     /* in the stream the restricted member may NOT see (FOLDER_B), so they are out of scope */
-    const c = H.fixtureContract(CID, 'Live Notes B', 'Naivas Supermarkets', 'sales', 1000, 'Under Review');
+    const c = H.fixtureContract(CID, 'Live Notes B', 'Navira Supermarkets', 'sales', 1000, 'Under Review');
     const at = new Date().toISOString();
     c.thread = [{ id: 'lv-in', side: 'owner', visibility: 'internal', who: 'Amina', at, text: 'Our internal floor is ninety days.' },
       { id: 'lv-out', side: 'owner', visibility: 'shared', who: 'Amina', at, text: 'Could you accept sixty days?' }];
@@ -219,7 +219,7 @@ describe('f1227 (5b) no key, no read', () => {
   let h, W;
   before(async () => {
     h = await H.startHati({ HATI_AGENTS_AUTO: 'off', ANTHROPIC_API_KEY: '' });
-    const c = H.fixtureContract(CID, 'Live Notes B', 'Naivas Supermarkets', 'sales', 1000, 'Under Review');
+    const c = H.fixtureContract(CID, 'Live Notes B', 'Navira Supermarkets', 'sales', 1000, 'Under Review');
     c.thread = [{ id: 'lv-in', side: 'owner', visibility: 'internal', who: 'Amina', at: new Date().toISOString(), text: 'A word.' }];
     W = await H.seedWorkspace(h, { approvalRules: [], contracts: [c] });
   });

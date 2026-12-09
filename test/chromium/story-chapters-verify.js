@@ -32,7 +32,7 @@ const monthsAgo = (m, day) => { const d = new Date(); d.setDate(1); d.setMonth(d
 const BOOK = [];
 const CLAUSES = ['Limitation of liability', 'Payment terms', 'Indemnity'];
 for (let k = 0; k < 12; k++){
-  const c = fixtureContract('MK-' + (900 + k), 'Agreement ' + k, ['Kevian Kenya Ltd', 'Naivas', 'Juno AB'][k % 3], k % 2 ? 'proc' : 'sales', 1e6 * (k + 1), 'Signed');
+  const c = fixtureContract('MK-' + (900 + k), 'Agreement ' + k, ['Kevaro Kenya Ltd', 'Navira', 'Juno AB'][k % 3], k % 2 ? 'proc' : 'sales', 1e6 * (k + 1), 'Signed');
   const signed = monthsAgo(11 - k, 12), raised = new Date(signed); raised.setDate(raised.getDate() - (12 + 3 * k));
   c.signedAt = signed.toISOString();
   c.audit = [{ at: raised.toISOString(), user: 'System', action: 'Created', detail: 'fixture' }];
@@ -50,7 +50,7 @@ const STEPS = [
   { name: 'calculate', input: { why: 'Are the zebra leases behind it?', which: { q: 'zqx zebra leases from mars' }, recipe: { pic: 'bars', split: { by: 'counterparty' } } } },
   { name: 'calculate', input: { why: 'Who drove it?', which: { all: true }, recipe: { pic: 'bars', split: { by: 'counterparty' }, measure: 'rounds' } } },
 ];
-const FINISH = { name: 'finish', input: { summary: 'Kevian Kenya Ltd took the most rounds.', cards: [], next: [],
+const FINISH = { name: 'finish', input: { summary: 'Kevaro Kenya Ltd took the most rounds.', cards: [], next: [],
   chapters: [{ step: 1, title: 'Where it sits', text: 'One stream holds most of it.' }, { step: 2, title: 'The riskiest contracts', text: 'A few contracts carry most of the risk.' },
     { step: 3, title: 'Not the leases', text: 'The leases could not be found.' },
     { step: 4, title: 'It rose late in the year', text: 'Rounds rose toward the end.', recipe: { pic: 'cols', split: { by: 'date', unit: 'm', date: 'signed' }, measure: 'rounds' } }],
@@ -65,7 +65,7 @@ const FINISH = { name: 'finish', input: { summary: 'Kevian Kenya Ltd took the mo
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.route('**/api/ai/chat/stream', r => r.abort());
-  await page.route('**/api/ai/chat', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer: 'LEAD: Negotiations took more rounds.\nC1: Rounds rose.\nC2: Signing slowed.\nC3: Liability was redlined most.\nC4: Kevian Kenya Ltd took the most rounds.' }) }));
+  await page.route('**/api/ai/chat', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer: 'LEAD: Negotiations took more rounds.\nC1: Rounds rose.\nC2: Signing slowed.\nC3: Liability was redlined most.\nC4: Kevaro Kenya Ltd took the most rounds.' }) }));
   await page.route('**/api/board/analyst', async r => {
     const body = JSON.parse(r.request().postData() || '{}'); const n = (body.steps || []).length;
     await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ step: n < STEPS.length ? STEPS[n] : FINISH, steps: n, max: 15 }) });

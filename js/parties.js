@@ -264,7 +264,7 @@ function partiesMatch(c, q){
   return contractParties(c).some(p => _pyFold(p.name).indexOf(needle) >= 0);
 }
 
-/* "AIT Worldwide Logistics Norway AS +1" — the lead name and how many more.
+/* "Aerion Worldwide Logistics Norway AS +1" — the lead name and how many more.
    Returns `{name, more, all}`; `more` is 0 on every ordinary contract, so a
    caller drawing the count draws nothing there. */
 function partiesLead(c){
@@ -297,7 +297,7 @@ function partiesRefusal(list){
   if(theirs.some(r => !r.name)) return _pyT('py_need_name');
   /* TWO PARTIES WITH ONE NAME is a record nobody can act on: a link binds to
      a party, a decision is recorded against a party, and a signing step names
-     one. Folded, because "AIT Worldwide Logistics AS" twice with different
+     one. Folded, because "Aerion Worldwide Logistics AS" twice with different
      capitals is the same company. */
   const seen = new Set();
   for(const r of theirs){

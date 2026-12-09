@@ -22,10 +22,10 @@ const { startHati, seedWorkspace, fixtureContract, FOLDER_A, FOLDER_B } = requir
 
 const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString();
 const today = () => new Date().toISOString().slice(0, 10);
-const C1 = { ...fixtureContract('AR-1', 'Refined Sugar Supply', 'Kabras Sugar', FOLDER_A, 48e6, 'Signed'),
+const C1 = { ...fixtureContract('AR-1', 'Refined Sugar Supply', 'Kalimo Sugar', FOLDER_A, 48e6, 'Signed'),
   audit: [{ at: daysAgo(200), user: 'Restricted Legal', action: 'Sent', detail: '' }, { at: daysAgo(3), user: 'Unrestricted Legal', action: 'Edited', detail: '' }],
   signatures: [{ name: 'Unrestricted Legal', email: 'everything@example.co.ke', at: daysAgo(10), party: 'first' }] };
-const C2 = { ...fixtureContract('AR-2', 'Route-to-market distribution', 'Naivas Supermarkets', FOLDER_B, 12e6, 'Signed'),
+const C2 = { ...fixtureContract('AR-2', 'Route-to-market distribution', 'Navira Supermarkets', FOLDER_B, 12e6, 'Signed'),
   audit: [{ at: daysAgo(120), user: 'Unrestricted Legal', action: 'Approved', detail: '' }] };
 
 let h, W;

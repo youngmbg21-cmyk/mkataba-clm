@@ -13,7 +13,7 @@ const path = require('node:path');
 const { startHatiWithMail, seedWorkspace } = require('./helpers');
 
 const SRV = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
-const contract = () => ({ id: 'MK-RT1', name: 'Warehousing Services Agreement', counterparty: 'Brut Africa Ltd',
+const contract = () => ({ id: 'MK-RT1', name: 'Warehousing Services Agreement', counterparty: 'Brava Africa Ltd',
   folder: 'proc', template: 'WH', status: 'Under Review', format: 'text',
   redlineText: 'Article 1 Payment\n\nPayable within thirty (30) days.',
   fields: {}, metadata: {}, signatures: [], obligations: [], rounds: [], versions: [], comments: [], audit: [], changes: [] });
@@ -31,8 +31,8 @@ describe('f1020 — a reply to HaTi\'s email reaches the person who sent it', ()
     h.mail.sent.length = 0;
     await W.admin.json('/api/shares', { method: 'POST', body: {
       payload: { kind: 'hati-share', org: 'Highland Corporate Ltd', contract: contract() }, channel: 'email', purpose: 'negotiate',
-      recipient: { name: 'Guliz Cetin', email: 'guliz@brutafrica.example' } } });
-    const m = h.mail.sent.find(x => /guliz@brutafrica/.test(String(x.to)));
+      recipient: { name: 'Guliz Cetin', email: 'guliz@bravaafrica.example' } } });
+    const m = h.mail.sent.find(x => /guliz@bravaafrica/.test(String(x.to)));
     assert.ok(m, 'the email went');
     assert.deepEqual(m.body.reply_to, ['admin@example.co.ke']);
   });
@@ -42,8 +42,8 @@ describe('f1020 — a reply to HaTi\'s email reaches the person who sent it', ()
     await W.admin.json('/api/shares', { method: 'POST', body: {
       payload: { kind: 'hati-share', org: 'Highland Corporate Ltd', contract: contract() }, channel: 'email', purpose: 'negotiate',
       replyTo: 'someone@elsewhere.example', reply_to: ['someone@elsewhere.example'],
-      recipient: { name: 'Guliz Cetin', email: 'guliz2@brutafrica.example' } } });
-    const m = h.mail.sent.find(x => /guliz2@brutafrica/.test(String(x.to)));
+      recipient: { name: 'Guliz Cetin', email: 'guliz2@bravaafrica.example' } } });
+    const m = h.mail.sent.find(x => /guliz2@bravaafrica/.test(String(x.to)));
     assert.ok(m, 'the email went');
     assert.deepEqual(m.body.reply_to, ['admin@example.co.ke']);
   });
@@ -94,7 +94,7 @@ describe('f1020 (2) — a held counter leaves no trace on their copy', () => {
   test('the server: the held counter stays behind, and the ask it parked travels as it stood before', async () => {
     const r = await W.admin.json('/api/shares', { method: 'POST', body: {
       payload: { kind: 'hati-share', org: 'Highland Corporate Ltd', contract: withChanges() }, channel: 'link', purpose: 'negotiate',
-      recipient: { name: 'Guliz Cetin', email: 'guliz3@brutafrica.example' } } });
+      recipient: { name: 'Guliz Cetin', email: 'guliz3@bravaafrica.example' } } });
     const token = r.token || String(r.link || '').split('t:')[1];
     assert.ok(token, JSON.stringify(r).slice(0, 200));
     const t = await h.client('them').json('/api/shares/' + token);

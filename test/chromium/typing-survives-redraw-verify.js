@@ -72,9 +72,9 @@ const check = (name, pass, detail) => {
     await page.evaluate(() => { const b = document.getElementById('igd-input'); b.value = ''; b.focus(); intel.history = []; window.__asked.length = 0; });
     await page.keyboard.type('which contracts are with');
     await redraw();
-    await page.keyboard.type(' Naivas?');
+    await page.keyboard.type(' Navira?');
     await page.keyboard.press('Enter');
-    const asked = await until(() => (intel.history || []).some(m => m && m.role === 'user' && /which contracts are with Naivas\?/.test(String(m.text || m.content || ''))));
+    const asked = await until(() => (intel.history || []).some(m => m && m.role === 'user' && /which contracts are with Navira\?/.test(String(m.text || m.content || ''))));
     check('3  Enter asks the whole sentence', !!asked, JSON.stringify(await page.evaluate(() => (intel.history || []).filter(m => m.role === 'user').map(m => m.text || m.content))));
 
     /* 4 — not focused: nothing pulled into the box */

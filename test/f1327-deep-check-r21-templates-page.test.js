@@ -19,7 +19,7 @@ function made(extra) {
   const form = { templateId: 'tpl_1', templateVersionId: 'tv_1', templateName: 'Supply standard', versionNumber: 1,
     blocks: [{ orderIndex: 0, blockType: 'fixed_text', content: 'The Buyer is {{buyer_name}}.' }],
     fields: [{ fieldKey: 'buyer_name', label: 'Buyer name', fieldType: 'short_text', control: 'free', options: [], required: false }],
-    values: { buyer_name: 'Kabras Sugar Ltd' } };
+    values: { buyer_name: 'Kalimo Sugar Ltd' } };
   return { id: 'MK-201', name: 'Supply', status: 'Under Review', format: 'rich', templateForm: form, audit: [], ...extra };
 }
 
@@ -31,7 +31,7 @@ describe('f1327 round 21 on the page', () => {
     c.redlineText = w.templateFormDocHtml(c.templateForm);
     assert.equal(w.tplFormLocked(c), true, 'one party has signed: the form is locked with the wording');
     w.tplFormCommit(c, 0, 'Someone Else Ltd');
-    assert.equal(c.templateForm.values.buyer_name, 'Kabras Sugar Ltd', 'the answer the signer saw stays');
+    assert.equal(c.templateForm.values.buyer_name, 'Kalimo Sugar Ltd', 'the answer the signer saw stays');
     assert.equal(saved.length, 0, 'nothing is saved');
     assert.equal(w.tplFormPending(c), false, 'and no "Fill the document first" stands before the remaining signer');
     const sig = made({ signatures: [{ name: 'Wanjiru', party: 'counterparty' }] });

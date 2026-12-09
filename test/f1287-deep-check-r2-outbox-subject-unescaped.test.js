@@ -17,7 +17,7 @@ const EVIL = 'Fuel <img src=x onerror=alert(1)>';
 let h, W;
 before(async () => {
   h = await startHatiWithMail(); W = await seedWorkspace(h, { approvalRules: [] });
-  const c = fixtureContract('MK-X1', EVIL, 'Vivo Energy Kenya', FOLDER_A, 1000, 'Draft', 'Words.');
+  const c = fixtureContract('MK-X1', EVIL, 'Vumo Fuel Kenya', FOLDER_A, 1000, 'Draft', 'Words.');
   assert.equal((await W.unrestricted.raw('/api/contracts/MK-X1', { method: 'PUT', body: { contract: c, baseVersion: 0 } })).status, 200);
   const r = await W.unrestricted.raw('/api/contracts/MK-X1/pass', { method: 'POST', body: { memberId: String(W.users.novalues.id), note: 'look' } });
   assert.equal(r.status, 200, r.text);

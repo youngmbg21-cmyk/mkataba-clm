@@ -25,7 +25,7 @@ function bodyOf(src, name){ const i = src.indexOf('function ' + name + '('); ass
 
 function stage(opts = {}){
   const w = buildWorld({ intelView: true }); const win = w.win;
-  const c = (id, o) => Object.assign({ id, name: 'Name ' + id, counterparty: 'Naivas', status: 'Signed', value: 1000, folder: 'proc', obligations: [],
+  const c = (id, o) => Object.assign({ id, name: 'Name ' + id, counterparty: 'Navira', status: 'Signed', value: 1000, folder: 'proc', obligations: [],
     metadata: { category: 'customer', currency: 'KES' } }, o);
   win.state = { contracts: [
     c('MK-IN1', { value: 6000 }),                                                   // customer: in

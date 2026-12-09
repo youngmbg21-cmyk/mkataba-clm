@@ -18,13 +18,13 @@ const { startHati, seedWorkspace, fixtureContract, FIXTURES } = require('../help
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'owners-fifteen');
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
-const NAMES = ['Naivas Supermarkets', 'Kabras Sugar (West Kenya Ltd)', 'Ramogi Distributors Ltd', 'Wilmar East Africa Ltd',
-  'Kevian Kenya Ltd', 'Statpack Industries Ltd', 'Apex Logistics & Warehousing Ltd', 'Bullion Packaging', 'Chui Foods Ltd',
-  'Senator Transport', 'Wasoko', 'Twiga Foods', 'Bidco Africa', 'Kenafric Industries', 'Unilever Kenya', 'Safaricom PLC',
-  'Coast Motors', 'Quickmart', 'Serena Group', 'Nandi Dairy', 'Brookside Dairy', 'Mumias Sugar', 'East African Breweries',
-  'Bamburi Cement', 'Crown Paints', 'Sameer Africa', 'Kapa Oil Refineries', 'Pwani Oil', 'Menengai Oil', 'Haco Industries',
-  'Elgon Kenya', 'Del Monte Kenya', 'Mabati Rolling Mills', 'Devki Steel', 'Glacier Products', 'Highlands Water',
-  'Keroche Breweries', 'Unga Group', 'Capwell Industries', 'Melvins Tea'];
+const NAMES = ['Navira Supermarkets', 'Kalimo Sugar (Western Lakes Ltd)', 'Ramogi Distributors Ltd', 'Wilvar East Africa Ltd',
+  'Kevaro Kenya Ltd', 'Statveck Industries Ltd', 'Apex Logistics & Warehousing Ltd', 'Bullion Packaging', 'Chui Foods Ltd',
+  'Senator Transport', 'Wamoko', 'Ngiri Foods', 'Bredo Africa', 'Kenovira Industries', 'Univerna Kenya', 'Savanacom PLC',
+  'Coast Motors', 'Swiftmart', 'Selena Group', 'Nandi Dairy', 'Brookvale Dairy', 'Mulima Sugar', 'East Rift Breweries',
+  'Bamboro Cement', 'Crest Paints', 'Sabira Africa', 'Kanu Oil Refineries', 'Pwaniko Oil', 'Mengala Oil', 'Halo Industries',
+  'Elmont Kenya', 'Del Sole Kenya', 'Bativa Rolling Mills', 'Devra Steel', 'Glacio Products', 'Uplands Water',
+  'Kerovan Breweries', 'Ungana Group', 'Cobwell Industries', 'Melvane Tea'];
 const BOOK = FIXTURES.concat(NAMES.flatMap((n, i) => Array.from({ length: 1 + (i % 4) }, (_, j) =>
   fixtureContract('MK-T' + i + '-' + j, 'Supply ' + i + '-' + j, n, ['proc', 'sales'][(i + j) % 2], (i + 1) * 1e6, ['Signed', 'Draft', 'Under Review'][(i + j) % 3]))))
   /* one party typed three ways: the case and the spacing differ, the name does not */
@@ -106,8 +106,8 @@ const check = (name, pass, detail) => {
     const juno = await page.evaluate(() => IG.hubs.filter(h => /juno logistics/i.test(h.label)).map(h => ({ l: h.label, n: h.kids.length })));
     check('2a a party typed with different capitals and spacing is ONE group', juno.length === 1 && juno[0].n === 3, JSON.stringify(juno));
     check('2b printed in the spelling most of the book uses', juno.length === 1 && juno[0].l === 'Juno Logistics Ltd', JSON.stringify(juno));
-    const twoSpell = await page.evaluate(() => [graphPartyLabel('NAIVAS  supermarkets'), graphPartyLabel('Naivas Supermarket')]);
-    check('2c a different spelling stays a different name — HaTi does not guess', twoSpell[0] === 'Naivas Supermarkets' && twoSpell[1] === 'Naivas Supermarket', JSON.stringify(twoSpell));
+    const twoSpell = await page.evaluate(() => [graphPartyLabel('NAVIRA  supermarkets'), graphPartyLabel('Navira Supermarket')]);
+    check('2c a different spelling stays a different name — HaTi does not guess', twoSpell[0] === 'Navira Supermarkets' && twoSpell[1] === 'Navira Supermarket', JSON.stringify(twoSpell));
 
     /* ================= 3. ONE MENU ON A TOUCH SCREEN ======================
        Chromium has no iPad picker to draw, so what is measured is what raises

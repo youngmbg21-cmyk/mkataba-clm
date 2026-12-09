@@ -38,7 +38,7 @@ const msa = n => '<h1>MASTER SERVICES AGREEMENT</h1>' + Array.from({ length: n }
 const SENT = k => `Sentence ${k} says the holders of the Series A Preferred Stock shall be paid before any other class of stock.`;
 const words = chars => { let t = '', k = 0; while (t.length < chars) t += SENT(k++) + ' '; return t.trim(); };
 const SECTIONS = ['Dividends', 'Liquidation', 'Voting', 'Optional Conversion', 'Mandatory Conversion', 'Redemption', 'Redeemed Shares', 'Waiver', 'Notices'];
-const CERT = '<h1>CERTIFICATE OF DESIGNATION</h1><h2>SANERGY, INC.</h2><p>A Delaware corporation.</p>'
+const CERT = '<h1>CERTIFICATE OF DESIGNATION</h1><h2>SANERVA, INC.</h2><p>A Delaware corporation.</p>'
   + '<h2>COMMON STOCK</h2><p>The common stock carries one vote a share.</p>'
   + '<h2>PREFERRED STOCK</h2><p>The following rights apply to the Series A Preferred Stock.</p>'
   + SECTIONS.map((s, i) => `<p><strong>${i + 1}. ${s}.</strong></p><p>${words(i === 8 ? 30000 : 2200)}</p>`).join('')
@@ -49,7 +49,7 @@ const CERT = '<h1>CERTIFICATE OF DESIGNATION</h1><h2>SANERGY, INC.</h2><p>A Dela
   const ai = await startScriptedAi();
   const h = await startHati({ ANTHROPIC_BASE_URL: ai.base });
   const W = await seedWorkspace(h, { approvalRules: [] });
-  const base = { counterparty: 'Sanergy, Inc.', party: 'Highland Corporate Ltd', folder: 'proc', status: 'Under Review',
+  const base = { counterparty: 'Sanerva, Inc.', party: 'Highland Corporate Ltd', folder: 'proc', status: 'Under Review',
     fields: {}, comments: [], rounds: [], versions: [], signatures: [], compliance: {}, audit: [], obligations: [], format: 'rich' };
   for (const [id, body] of [['MK-LM-SMALL', msa(8)], ['MK-LM-BIG', msa(250)], ['MK-LM-CERT', CERT]])
     await W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { baseVersion: 0, contract: { ...base, id, name: id, redlineText: body } } });

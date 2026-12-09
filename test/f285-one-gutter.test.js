@@ -76,8 +76,8 @@ test('f285 — one gutter on every screen', async t => {
 
   await t.test('a marker set in BOLD hangs exactly as a plain one does', () => {
     const H = R.redlineHangHtml;
-    const plain = H('<p>2.1\tAIT shall provide the Services.</p>');
-    const bold = H('<p><strong>2.1</strong>\tAIT shall provide the Services.</p>');
+    const plain = H('<p>2.1\tAWL shall provide the Services.</p>');
+    const bold = H('<p><strong>2.1</strong>\tAWL shall provide the Services.</p>');
     assert.match(plain, /class="rl-hang"/, 'the plain number hangs');
     assert.match(bold, /class="rl-hang"/,
       'THE REPORTED FAULT: a bold number is what Word writes and what the reader stores');
@@ -97,14 +97,14 @@ test('f285 — one gutter on every screen', async t => {
        reading for paper that says nothing. `(1)` reads as a number — depth 0 —
        where a drafter regularly sets it one step in, and on Young’s own
        agreement 21 paragraphs are exactly that. */
-    const out = R.redlineHangHtml('<p class="hati-lv-1">(1)\tSAINT-GOBAIN BYGGEVARER AS</p>');
+    const out = R.redlineHangHtml('<p class="hati-lv-1">(1)\tSAINT-GORVIN BYGGEVARER AS</p>');
     assert.match(out, /class="rl-hang hati-lv-1"/, 'the gutter is added');
     assert.strictEqual((out.match(/hati-lv-/g) || []).length, 1, 'and the level is left alone');
   });
 
   await t.test('NOT ONE CHARACTER OF WORDING MOVES', () => {
     const src = '<p><strong>2.2</strong>\tThe Services are governed by:</p>'
-      + '<p>(a)\tNSAB 2015; and</p><p>(b)\tthe AIT Standard Terms.</p>';
+      + '<p>(a)\tNSAB 2015; and</p><p>(b)\tthe AWL Standard Terms.</p>';
     const out = R.redlineHangHtml(src);
     assert.strictEqual(txt(out), txt(src),
       'a class and a span around characters that were already there — nothing else');
@@ -181,10 +181,10 @@ test('f285 — one gutter on every screen', async t => {
        wording; lettered limbs beneath it. Built as the reader stores it. */
     const doc = [
       '<h1><strong>2.</strong><strong>\tServices and Applicable Terms</strong></h1>',
-      '<p><strong>2.1</strong>\tAIT shall provide the Services to the Customer.</p>',
+      '<p><strong>2.1</strong>\tAWL shall provide the Services to the Customer.</p>',
       '<p><strong>2.2</strong>\tThe Services are governed by the following conditions:</p>',
       '<p>(a)\tthe General Conditions of the Nordic Association (NSAB 2015); and</p>',
-      '<p>(b)\tthe AIT Standard Terms.</p>',
+      '<p>(b)\tthe AWL Standard Terms.</p>',
     ].join('');
     const out = R.redlineHangHtml(doc);
     assert.strictEqual((out.match(/class="rl-hang"/g) || []).length, 2, '2.1 and 2.2 hang at the first stop');

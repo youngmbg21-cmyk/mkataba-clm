@@ -53,7 +53,7 @@ function reader(chosen){
     const CU_LEGAL_TAIL = ${/const CU_LEGAL_TAIL = (\/[^\n]+\/i);/.exec(CU)[1]};
     const CU_CONTACT_ASK = ${/const CU_CONTACT_ASK = (\/[^\n]+\/i);/.exec(CU)[1]};
     const CU_CONTACT_WORD = ${/const CU_CONTACT_WORD = (\/[^\n]+\/i);/.exec(CU)[1]};
-    const BOOK = [{ name: 'Naivas Supermarkets' }, { name: 'Kabras Sugar' }];
+    const BOOK = [{ name: 'Navira Supermarkets' }, { name: 'Kalimo Sugar' }];
     function cuCustomers(){ return BOOK; }
     function cuCustomerOf(k){ return BOOK.find(r => cuKeyOf(r.name) === k) || null; }
     this.read = cuContactRead;`, sb);
@@ -61,18 +61,18 @@ function reader(chosen){
 }
 
 test('f1100 (3) one sentence fills a contact: the party, name, title, email, phone, role', () => {
-  const r = reader(null)('Add Grace Wambui, Head of Buying, grace@naivas.co.ke, +254 722 418 305, she signs for them, as the contact for Naivas Supermarkets');
+  const r = reader(null)('Add Grace Wambui, Head of Buying, grace@navira.co.ke, +254 722 418 305, she signs for them, as the contact for Navira Supermarkets');
   assert.ok(r && r.party, 'the party is read from the words');
-  assert.equal(r.party.name, 'Naivas Supermarkets');
-  assert.deepEqual(JSON.parse(JSON.stringify(r.prefill)), { name: 'Grace Wambui', title: 'Head of Buying', email: 'grace@naivas.co.ke', phone: '+254 722 418 305', role: 'cpsign' });
+  assert.equal(r.party.name, 'Navira Supermarkets');
+  assert.deepEqual(JSON.parse(JSON.stringify(r.prefill)), { name: 'Grace Wambui', title: 'Head of Buying', email: 'grace@navira.co.ke', phone: '+254 722 418 305', role: 'cpsign' });
 });
 
 test('f1100 (3b) the chosen party is used when none is named; a sentence that is not an add is left to the others', () => {
-  const r = reader('kabras sugar')('add Peter Otieno, procurement lead, peter@kabras.co.ke as a contact');
-  assert.equal(r.party.name, 'Kabras Sugar');
-  assert.equal(r.prefill.name, 'Peter Otieno'); assert.equal(r.prefill.title, 'procurement lead'); assert.equal(r.prefill.email, 'peter@kabras.co.ke');
+  const r = reader('kalimo sugar')('add Peter Otieno, procurement lead, peter@kalimo.co.ke as a contact');
+  assert.equal(r.party.name, 'Kalimo Sugar');
+  assert.equal(r.prefill.name, 'Peter Otieno'); assert.equal(r.prefill.title, 'procurement lead'); assert.equal(r.prefill.email, 'peter@kalimo.co.ke');
   assert.equal(r.prefill.role, 'negotiate', '"lead" reads as their lead');
-  assert.equal(reader(null)('Show me the contracts with Naivas'), null);
+  assert.equal(reader(null)('Show me the contracts with Navira'), null);
   assert.equal(reader(null)('add a clause about data protection'), null, 'no contact word, no address: not ours');
   const none = reader(null)('Add Mary Achieng as a contact');
   assert.ok(none && !none.party, 'no party named or chosen: Jambo asks which');

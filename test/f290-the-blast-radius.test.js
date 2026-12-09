@@ -48,19 +48,19 @@ function stage(opts = {}){
   const w = buildWorld({ intelView: true });
   const win = w.win;
   const ob = o => Object.assign({ id: 'ob_' + Math.random().toString(36).slice(2, 8), desc: 'A duty', due: '', status: 'open' }, o);
-  const c = (id, o) => Object.assign({ id, name: 'Name ' + id, counterparty: 'Naivas', status: 'Signed', value: 1000, folder: 'proc', obligations: [] }, o);
+  const c = (id, o) => Object.assign({ id, name: 'Name ' + id, counterparty: 'Navira', status: 'Signed', value: 1000, folder: 'proc', obligations: [] }, o);
   win.state = { contracts: [
     c('MK-1', { value: 9000 }),
     c('MK-2', { parentId: 'MK-1', relation: 'amendment', value: 500 }),           // family: depends on MK-1
     c('MK-2B', { parentId: 'MK-2', relation: 'annex', value: 70 }),               // grandchild: NOT a dependent of MK-1
-    c('MK-3', { counterparty: 'Britam', value: 300, obligations: [ ob({ id: 'ob_later', after: 'ob_first' }) ] }), // chain: depends on MK-4
-    c('MK-4', { counterparty: 'Britam', value: 400, obligations: [ ob({ id: 'ob_first' }) ] }),
-    c('MK-5', { counterparty: 'Britam', value: 50, obligations: [ ob({ id: 'ob_x', after: 'ob_x_gone' }) ] }), // dangling pointer: no edge
-    c('MK-6', { counterparty: '  naivas ', value: 20, parentId: 'MK-NOPE' }),   // folded party; dangling parent
-    c('MK-7', { counterparty: 'Naivas', status: 'Declined', value: 99999 }),     // dead: never counted
-    c('MK-8', { counterparty: 'Naivas', archived: { at: 'x' }, value: 99999 }),  // archived: never counted
+    c('MK-3', { counterparty: 'Brivam', value: 300, obligations: [ ob({ id: 'ob_later', after: 'ob_first' }) ] }), // chain: depends on MK-4
+    c('MK-4', { counterparty: 'Brivam', value: 400, obligations: [ ob({ id: 'ob_first' }) ] }),
+    c('MK-5', { counterparty: 'Brivam', value: 50, obligations: [ ob({ id: 'ob_x', after: 'ob_x_gone' }) ] }), // dangling pointer: no edge
+    c('MK-6', { counterparty: '  navira ', value: 20, parentId: 'MK-NOPE' }),   // folded party; dangling parent
+    c('MK-7', { counterparty: 'Navira', status: 'Declined', value: 99999 }),     // dead: never counted
+    c('MK-8', { counterparty: 'Navira', archived: { at: 'x' }, value: 99999 }),  // archived: never counted
     c('MK-9', { counterparty: 'Solo Ltd', value: 10 }),                          // one party, one contract: no party edge
-    c('MK-10', { counterparty: 'Britam', value: 0, obligations: [ ob({ id: 'ob_same_a' }), ob({ id: 'ob_same_b', after: 'ob_same_a' }) ] }), // same-contract chain: no edge
+    c('MK-10', { counterparty: 'Brivam', value: 0, obligations: [ ob({ id: 'ob_same_a' }), ob({ id: 'ob_same_b', after: 'ob_same_a' }) ] }), // same-contract chain: no edge
   ] };
   win.getContract = id => win.state.contracts.find(x => x.id === id);
   win.isMonetary = win.isMonetary || (() => true);
@@ -108,8 +108,8 @@ describe('f290 — buildGraphEdges reads the record and nothing else', () => {
     const e = stage().win.buildGraphEdges();
     const party = e.filter(x => x.kind === 'party');
     assert.ok(party.every(x => /^party:/.test(x.to)), 'a party edge must end on a hub id');
-    const naivas = party.filter(x => x.to === 'party:naivas').map(x => x.from).sort();
-    same(naivas, ['MK-1', 'MK-2', 'MK-2B', 'MK-6'], '"  naivas " is Naivas');
+    const navira = party.filter(x => x.to === 'party:navira').map(x => x.from).sort();
+    same(navira, ['MK-1', 'MK-2', 'MK-2B', 'MK-6'], '"  navira " is Navira');
     assert.ok(!party.some(x => x.from === 'MK-9'), 'one contract is not a party link');
   });
   test('a declined or archived contract is on no edge', () => {

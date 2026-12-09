@@ -55,7 +55,7 @@ function stage(over = {}) {
     currentUser: () => ({ name: 'Amina', role: 'admin' }),
     openModal() {}, closeModal() {}, setView() {}, setActiveNav() {},
     state: { contracts, settings: { customTemplates: [
-      { id: 'ct1', name: 'Naivas Supply Terms', folder: 'sales', at: ago(2), source: 'paste',
+      { id: 'ct1', name: 'Navira Supply Terms', folder: 'sales', at: ago(2), source: 'paste',
         text: 'x'.repeat(400), format: 'plain' } ] }, view: 'templates' },
     tplLibAll: () => ({ canManage: true, loaded: true, list: [
       { id: 'tpl_1', name: 'Wanjiru Standard MSA', status: 'published', publishedVersion: 4,
@@ -411,7 +411,7 @@ describe('f244 (4) — what needs somebody, worst first', () => {
 
   test("the workspace's own paper that nothing has come off is named", () => {
     const s = stage({ state: { contracts: [], settings: { customTemplates: [
-      { id: 'ct1', name: 'Naivas Supply Terms', folder: 'sales', at: ago(2), source: 'paste',
+      { id: 'ct1', name: 'Navira Supply Terms', folder: 'sales', at: ago(2), source: 'paste',
         text: 'x'.repeat(400), format: 'plain' } ] }, view: 'templates' } });
     const a = s.tplOverviewData().attention.find(x => x.id === 'ct1');
     assert.ok(a, 'counterparty paper nothing has been drafted from');
@@ -541,18 +541,18 @@ describe('f244 (7) — the two tabs work together', () => {
 
   test('pressing one lands on the table, narrowed to it — and the way back is in plain sight', () => {
     const s = stage(); s.renderTemplatesPage();
-    s.tplGoList('Naivas Supply Terms');
+    s.tplGoList('Navira Supply Terms');
     assert.equal(s.tplPageTab(), 'list');
     const rows = s.document.getElementById('tpl-rows').innerHTML;
-    assert.match(rows, /Naivas Supply Terms/);
+    assert.match(rows, /Navira Supply Terms/);
     assert.ok(!rows.includes('Wanjiru Standard MSA'), 'the table really is narrowed');
-    assert.equal(s.document.getElementById('tpl-search').value, 'Naivas Supply Terms',
+    assert.equal(s.document.getElementById('tpl-search').value, 'Navira Supply Terms',
       'the narrowing SAYS so — it is the table’s own box, and emptying it is the way back');
   });
 
   test('"see all" opens the table whole', () => {
     const s = stage(); s.renderTemplatesPage();
-    s.tplGoList('Naivas Supply Terms');
+    s.tplGoList('Navira Supply Terms');
     /* RE-POINTED 19 Sep 2026: this stepped away to the overview tab and the
        overview tab is gone. The book is the other tab, and what the check is
        about is that coming BACK opens the table whole. */

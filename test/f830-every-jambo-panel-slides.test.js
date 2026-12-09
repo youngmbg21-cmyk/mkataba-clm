@@ -244,7 +244,7 @@ describe('f830 (3) the wiring', () => {
 });
 
 describe('f830 (4) the panel beside the lists, and Import', () => {
-  const fixture = (id, over = {}) => ({ id, name: 'Agreement ' + id, counterparty: 'Kabras Sugar', template: 'RM', status: 'Under Review', folder: 'proc',
+  const fixture = (id, over = {}) => ({ id, name: 'Agreement ' + id, counterparty: 'Kalimo Sugar', template: 'RM', status: 'Under Review', folder: 'proc',
     fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [], value: 1200000, lastAction: '01 Jul 2026', ...over });
   function listWorld(){
     const w = buildWorld({ registerView: true });

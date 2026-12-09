@@ -64,7 +64,7 @@ const BRUT_FIELDS = [
 ];
 const brutDetection = () => ({
   blocks: [
-    { order_index: 0, block_type: 'heading', content: 'BRUT AFRICA LIMITED — ACCOUNT OPENING FORM' },
+    { order_index: 0, block_type: 'heading', content: 'BRAVA AFRICA LIMITED — ACCOUNT OPENING FORM' },
     { order_index: 1, block_type: 'heading', content: 'Section A — Company information' },
     { order_index: 2, block_type: 'field_group', content: BRUT_FIELDS.slice(0, 11).map(([k, l]) => `${l}: {{${k}}}`).join('\n') },
     { order_index: 3, block_type: 'heading', content: 'Section B — Contact & banking' },
@@ -165,7 +165,7 @@ describe('f105 — upload-and-convert', () => {
   test('the Brut form converts: extraction reaches the model in reading order, the draft carries typed fields', async () => {
     stubMode = 'brut';
     const r = await w.admin.json('/api/templates/upload', { method: 'POST', body: {
-      fileName: 'brut-account-opening.docx', name: 'Brut Africa — Account Opening',
+      fileName: 'brut-account-opening.docx', name: 'Brava Africa — Account Opening',
       dataUrl: dataUrl(FIX('brut-account-opening.docx')) } });
     assert.equal(r.converted, true);
     assert.equal(r.fieldsDetected, BRUT_FIELDS.length);

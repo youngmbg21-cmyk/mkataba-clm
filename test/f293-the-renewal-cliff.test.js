@@ -30,7 +30,7 @@ const qLabel = off => { const d = new Date(); const q = Math.floor(d.getMonth() 
 
 function stage(){
   const w = buildWorld({ intelView: true }); const win = w.win;
-  const c = (id, o) => Object.assign({ id, name: 'Name ' + id, counterparty: 'Naivas', status: 'Signed', value: 1000, folder: 'proc', obligations: [] }, o);
+  const c = (id, o) => Object.assign({ id, name: 'Name ' + id, counterparty: 'Navira', status: 'Signed', value: 1000, folder: 'proc', obligations: [] }, o);
   win.state = { contracts: [
     c('MK-Q0', { expiry: qMid(0) }),                                         // this quarter
     c('MK-Q1a', { expiry: qMid(1) }), c('MK-Q1b', { expiry: qMid(1) }), c('MK-Q1c', { expiry: qMid(1) }),   // next quarter — crowded

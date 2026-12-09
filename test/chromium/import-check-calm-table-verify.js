@@ -35,10 +35,10 @@ const check = (name, pass, detail) => {
 };
 const shot = async (page, name) => { if (!OUT) return; try { await page.screenshot({ path: path.join(OUT, name + '.png') }); } catch (_) {} };
 
-const NSK = `NON-DISCLOSURE AGREEMENT
+const NKV = `NON-DISCLOSURE AGREEMENT
 
 This Agreement is effective the [ ] day of [ ] 2019 (the “Effective Date”) between:
-(1) NSK Europe Limited, registered number 2223191 whose registered office is at Belmont Place, Belmont Road, Maidenhead, Berkshire SL6 6TB, UK, (“NSK”)
+(1) NKV Europe Limited, registered number 9047316 whose registered office is at Harbour House, Quay Street, Northport NP1 2AB, UK, (“NKV”)
 and
 (2) [Supplier name], registered number [company reg. no.] whose registered office is at [insert address] (“[Insert name]”)
 each party referred to as a “Party” and the parties jointly referred to as the “Parties”.
@@ -52,7 +52,7 @@ A. The Parties intend to enter into discussions relating to the Purpose which wi
 `;
 const body = (title, party, extra) => `${title}\n\n1. Parties. This Agreement is made between Highland Corporate Ltd and ${party}.\n\n2. Scope. The parties agree to the terms set out below.\n\n${extra || ''}4. Law. This Agreement is governed by the laws of Kenya.\n`;
 const FILES = {
-  '5-NSK-Confidentiality-Agreement-for-Suppliers.txt': NSK,
+  '5-NKV-Confidentiality-Agreement-for-Suppliers.txt': NKV,
   'Cleaning_services_scan.txt': body('CLEANING SERVICES AGREEMENT', 'Safi Cleaners Ltd', '3. Term. It runs from 1 May 2024. The fee is KES 1,250,000 for the term ending 30 April 2027.\n\n'),
   'Supply_Mwangi_2023.txt': body('SUPPLY AGREEMENT', 'Mwangi Metals Ltd', '3. Term. The value is KES 2,200,000. This Agreement ends on 31 December 2026.\n\n'),
 };
@@ -91,9 +91,9 @@ const FILES = {
     await page.click('#cf-ok').catch(() => {});
     await until(n => { const M = migState(); return M.queue.length === n && !M.running; }, paths.length, 60000);
     await page.evaluate(async () => { try { await flushSaves(); } catch (_) {} renderMigration(); });
-    const nsk = await until(() => { const c = migContracts().find(x => /NSK/.test((x.upload || {}).fileName || '')); return c ? c.id : null; }, null, 6000);
-    check('0 the NSK NDA was brought in and waits for a check', !!nsk && await page.evaluate(id => !!(getContract(id).migration || {}).needsReview, nsk), String(nsk));
-    if (!nsk) throw new Error('no NSK file');
+    const nsk = await until(() => { const c = migContracts().find(x => /NKV/.test((x.upload || {}).fileName || '')); return c ? c.id : null; }, null, 6000);
+    check('0 the NKV NDA was brought in and waits for a check', !!nsk && await page.evaluate(id => !!(getContract(id).migration || {}).needsReview, nsk), String(nsk));
+    if (!nsk) throw new Error('no NKV file');
     await page.evaluate(id => migCheckOpen(id), nsk);
     const on = await until(id => migCheckId() === id && document.getElementById('mig-ck-facts') && document.querySelector('#mig-ck-doc .mig-ck-text') ? true : null, nsk, 8000);
     check('0b the check opens on it, its words beside its facts', !!on);
@@ -130,7 +130,7 @@ const FILES = {
       && T.party.badge === 'To fill' && T.party.tone === 'is-amber' && T.starts.badge === 'Not sure' && T.starts.tone === 'is-violet'
       && T.ends.badge === 'To fill' && T.value.badge === 'None' && T.value.tone === 'is-gray', JSON.stringify(T && [T.title, T.party, T.starts, T.ends, T.value].map(x => x && x.badge)));
     check('2c under each value the paper\'s own words: its number, where (Heading · Opening), the words on one line', !!T && T.title.n === '1' && T.title.where === 'Heading' && /Non-disclosure agreement/.test(T.title.q)
-      && T.party.n === '2' && T.party.where === 'Opening' && /NSK Europe Limited, registered/.test(T.party.q) && T.starts.n === '3' && /effective the \[ \] day of \[ \] 2019/.test(T.starts.q)
+      && T.party.n === '2' && T.party.where === 'Opening' && /NKV Europe Limited, registered/.test(T.party.q) && T.starts.n === '3' && /effective the \[ \] day of \[ \] 2019/.test(T.starts.q)
       && [T.title, T.party, T.starts].every(x => x.oneLine), JSON.stringify(T && [T.title, T.party, T.starts]));
     check('2d what the paper does not say is said: Ends "no end date, and nothing saying it renews", Value "no sum anywhere in it"', !!T && /no end date, and nothing saying it renews/.test(T.ends.q) && /no sum anywhere in it/.test(T.value.q), JSON.stringify(T && [T.ends.q, T.value.q]));
     check('2e the Stream dropdown and "All the details…" stay', !!T && T.stream && T.more);
@@ -143,7 +143,7 @@ const FILES = {
         likely: ((tr('counterparty') || document).querySelector('.mig-ckc.is-likely') || {}).textContent || '', dashed: !!(tr('counterparty') || document).querySelector('.mig-ckc.is-dash'),
         shut: !!(tr('counterparty') && tr('counterparty').querySelector('.mig-ckr-edit[hidden] [data-mig-f="counterparty"]')) };
     });
-    check('3a Party: the name the paper gives as a chip, "Type a name…" dashed — never the blank "[Supplier name]"', A.party.join('|') === 'NSK Europe Limited|Type a name…' && A.likely === 'NSK Europe Limited' && A.dashed && A.shut, JSON.stringify(A));
+    check('3a Party: the name the paper gives as a chip, "Type a name…" dashed — never the blank "[Supplier name]"', A.party.join('|') === 'NKV Europe Limited|Type a name…' && A.likely === 'NKV Europe Limited' && A.dashed && A.shut, JSON.stringify(A));
     check('3b Ends: "Renews by itself" and "Pick a date…"; Starts: its value with Keep · Change', A.ends.join('|') === 'Renews by itself|Pick a date…' && A.starts.join('|') === 'Keep|Change', JSON.stringify(A));
     if (await press('#mig-ck-facts tr[data-mig-ff="counterparty"] .mig-ckc.is-dash', '3c Type a name… opens the row\'s box')) {
       const open = await until(() => { const b = document.querySelector('#mig-ck-facts tr[data-mig-ff="counterparty"] [data-mig-f="counterparty"]'); return b && b.offsetParent && document.activeElement === b ? true : null; }, null, 3000);
@@ -155,8 +155,8 @@ const FILES = {
     console.log('\n4 · the paper\'s marks');
     const M = await page.evaluate(() => [...document.querySelectorAll('#mig-ck-doc .mig-ck-m')].map(m => [m.getAttribute('data-mig-n') || '', m.textContent.replace(/\s+/g, ' '), [...m.classList].find(c => /^is-/.test(c))]));
     const mk = w => M.find(x => x[1] === w) || [];
-    check('4 the marks match the rows: 1 the title green, 2 NSK Europe Limited amber, 3 the start violet, the blank amber', mk('NON-DISCLOSURE AGREEMENT')[0] === '1' && mk('NON-DISCLOSURE AGREEMENT')[2] === 'is-green'
-      && mk('NSK Europe Limited')[0] === '2' && mk('NSK Europe Limited')[2] === 'is-amber' && mk('effective the [ ] day of [ ] 2019')[0] === '3' && mk('effective the [ ] day of [ ] 2019')[2] === 'is-violet'
+    check('4 the marks match the rows: 1 the title green, 2 NKV Europe Limited amber, 3 the start violet, the blank amber', mk('NON-DISCLOSURE AGREEMENT')[0] === '1' && mk('NON-DISCLOSURE AGREEMENT')[2] === 'is-green'
+      && mk('NKV Europe Limited')[0] === '2' && mk('NKV Europe Limited')[2] === 'is-amber' && mk('effective the [ ] day of [ ] 2019')[0] === '3' && mk('effective the [ ] day of [ ] 2019')[2] === 'is-violet'
       && mk('[Supplier name]')[2] === 'is-amber' && !mk('[Supplier name]')[0], JSON.stringify(M));
 
     console.log('\n5 · the panel, no cards');
@@ -168,7 +168,7 @@ const FILES = {
         money: /KES|\d{1,3}(?:,\d{3})+/.test(s.textContent), box: !!document.querySelector('#mig-side #jl-q') }; });
     check('5a a ring "4/6", "Two facts to fill.", "Then File it. Nothing is filed until you press it."', !!S && S.ring === '4/6' && S.head === 'Two facts to fill.' && S.sub === 'Then File it. Nothing is filed until you press it.', JSON.stringify(S && [S.ring, S.head, S.sub]));
     check('5b Before you file: Party and Ends amber, Starts violet, each with why', !!S && S.before.map(x => x[0] + ':' + x[1]).join() === 'Party:is-amber,Starts:is-violet,Ends:is-amber'
-      && /Only “NSK Europe Limited” and a blank “\[Supplier name\]”/.test(S.before[0][2]) && /day and month are blank/.test(S.before[1][2]) && /nothing saying it renews/.test(S.before[2][2]), JSON.stringify(S && S.before));
+      && /Only “NKV Europe Limited” and a blank “\[Supplier name\]”/.test(S.before[0][2]) && /day and month are blank/.test(S.before[1][2]) && /nothing saying it renews/.test(S.before[2][2]), JSON.stringify(S && S.before));
     check('5c This file: Brought in · Read by Jambo · Checked by you now · Filed', !!S && S.tl.length === 4 && /^Brought in \w/.test(S.tl[0][1]) && S.tl[0][0] === 'is-done' && /^Read by Jambo \w/.test(S.tl[1][1])
       && S.tl[2][1] === 'Checked by you now' && S.tl[2][0] === 'is-now' && S.tl[3][1] === 'Filed' && S.tl[3][0] === 'is-next', JSON.stringify(S && S.tl));
     check('5d Up next a calm list with soft badges; no cards; no money; Jambo\'s box at the foot', !!S && S.next >= 1 && S.cards === 0 && !S.money && S.box, JSON.stringify(S && { next: S.next, cards: S.cards, money: S.money, box: S.box }));
@@ -177,7 +177,7 @@ const FILES = {
     console.log('\n6 · a press answers the row');
     if (await press('#mig-ck-facts [data-mig-ck-pick="counterparty"]', '6a the party chip')) {
       const P = await until(() => { const tr = document.querySelector('#mig-ck-facts tr[data-mig-ff="counterparty"]'), b = tr && tr.querySelector('[data-mig-f="counterparty"]');
-        return tr && b && b.value === 'NSK Europe Limited' && tr.classList.contains('is-filled') ? { badge: (tr.querySelector('.mig-ckr-b .apn-st') || {}).textContent, ring: (document.querySelector('#mig-side .mign5-ring text') || {}).textContent } : null; }, null, 3000);
+        return tr && b && b.value === 'NKV Europe Limited' && tr.classList.contains('is-filled') ? { badge: (tr.querySelector('.mig-ckr-b .apn-st') || {}).textContent, ring: (document.querySelector('#mig-side .mign5-ring text') || {}).textContent } : null; }, null, 3000);
       check('6a the chip puts the name in the row\'s box: the row says Filled, the ring 5/6', !!P && P.badge === 'Filled' && P.ring === '5/6', JSON.stringify(P));
     }
     if (await press('#mig-ck-facts tr[data-mig-ff="expiryDate"] [data-mig-renews]', '6b Renews by itself')) {
@@ -193,7 +193,7 @@ const FILES = {
     if (await press('#page-head-acts [data-mig-file]', '6d File it')) {
       const rec = await until(async id => { try { await flushSaves(); } catch (_) {} const c = await api('contracts/' + encodeURIComponent(id));
         return c && c.migration && !c.migration.needsReview ? { cp: c.counterparty, renew: (c.metadata || {}).renewalType, eff: (c.metadata || {}).effectiveDate, conf: ((c.metadata || {}).confidence || {}).effectiveDate } : null; }, nsk, 10000);
-      check('6d File it files what the rows hold, on the server: NSK Europe Limited, renews by itself, the start confirmed', !!rec && rec.cp === 'NSK Europe Limited' && rec.renew === 'evergreen' && rec.eff === '2019-01-01' && rec.conf === 'high', JSON.stringify(rec));
+      check('6d File it files what the rows hold, on the server: NKV Europe Limited, renews by itself, the start confirmed', !!rec && rec.cp === 'NKV Europe Limited' && rec.renew === 'evergreen' && rec.eff === '2019-01-01' && rec.conf === 'high', JSON.stringify(rec));
     }
 
     console.log('\n7 · the owner\'s three screens');

@@ -29,7 +29,7 @@ const RULE = { id: 'r-spend', name: 'Value ≥ KES 5M', order: 1,
   cond: { type: 'value', op: '>=', value: 5000000 }, approver: { kind: 'role', role: 'admin' } };
 const ADMIN = { id: 'u_admin', name: 'Amina Otieno', role: 'admin' };
 const LEGAL = { id: 'u_legal', name: 'Wanjiku Kamau', role: 'legal' };
-const contract = (over = {}) => ({ id: 'MK-9', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar',
+const contract = (over = {}) => ({ id: 'MK-9', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar',
   folder: 'proc', status: 'Under Review', value: 6000000, valueType: 'standard', template: 'RM',
   redlineText: 'Payment within thirty (30) days.', format: 'text', fields: {}, metadata: {}, audit: [],
   comments: [], signatures: [], obligations: [], rounds: [], versions: [], approvalChain: null, ...over });

@@ -44,7 +44,7 @@ const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
 const CHECKED = c => Object.assign(c, { playbook: { key: 'default', label: 'Our playbook', source: 'ai', verdicts: [] } });
 const CONTRACTS = [
   CHECKED(H.fixtureContract('MK-J1', 'Raw Material Supply Agreement', 'Nandi Dairy', H.FOLDER_A, 800000, 'Under Review')),
-  CHECKED(H.fixtureContract('MK-J2', 'Office lease', 'Britam Properties', H.FOLDER_B, 4e6, 'Signed')),
+  CHECKED(H.fixtureContract('MK-J2', 'Office lease', 'Brivam Properties', H.FOLDER_B, 4e6, 'Signed')),
 ];
 
 (async () => {

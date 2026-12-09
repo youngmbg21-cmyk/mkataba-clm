@@ -2,7 +2,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    f706 — DRAFT FROM A SENTENCE, "ONE SHEET" (round 4 of the redesign: the
    owner picked "One sheet" by name and answered "Yes and yes", 17 Oct 2026)
-   (1) A sentence without a verb starts a draft too ("NDA with Volvo Cars for
+   (1) A sentence without a verb starts a draft too ("NDA with Velta Cars for
        a pilot"): it opens on one agreement's name and names who it is with.
        A question, "the …", a plural, or no "with" is never a draft.
    (2) ASKING BRINGS THE PAGE: the sentence is read WITHOUT AI (no ai/draft
@@ -70,27 +70,27 @@ function caStage({ known = [] } = {}){
 describe('f706 (1) which sentences start a draft', () => {
   const { ctx } = caStage();
   test('1a the owner\'s sentence, with no verb, starts one; so do the verbs as before', () => {
-    for (const q of ['NDA with Volvo Cars for a pilot', 'a supply agreement with Nordvik Logistik', 'Mutual NDA with Volvo', 'new lease with Britam Properties',
-      'sekretessavtal med Volvo', 'ett avtal med Volvo', 'draft an NDA with Volvo', 'skriv ett NDA med Volvo'])
+    for (const q of ['NDA with Velta Cars for a pilot', 'a supply agreement with Nordvik Logistik', 'Mutual NDA with Velta', 'new lease with Brivam Properties',
+      'sekretessavtal med Velta', 'ett avtal med Velta', 'draft an NDA with Velta', 'skriv ett NDA med Velta'])
       assert.equal(ctx.caIsDraftAsk(q), true, q);
   });
   test('1b a question, "the …", a plural, a bare name, no party: never a draft', () => {
-    for (const q of ['which NDAs with Volvo end this year', 'NDA with Volvo?', 'show the NDA with Volvo', 'the lease with Britam', 'contracts with Volvo',
-      'NDA', 'NDA for a pilot', 'NDA with a two-year term', 'vilka avtal med Volvo', 'Volvo'])
+    for (const q of ['which NDAs with Velta end this year', 'NDA with Velta?', 'show the NDA with Velta', 'the lease with Brivam', 'contracts with Velta',
+      'NDA', 'NDA for a pilot', 'NDA with a two-year term', 'vilka avtal med Velta', 'Velta'])
       assert.equal(ctx.caIsDraftAsk(q), false, q);
   });
   test('1d a contract word that only says what a piece of work is about is no draft (CA_DRAFT_ABOUT, 5 Dec 2026)', () => {
     for (const q of ['build our quarterly contract review', 'build me a contract summary', 'prepare an agreement overview for the board', 'bygg vår avtalsgenomgång'])
       assert.equal(ctx.caIsDraftAsk(q), false, q);
-    for (const q of ['build a supply agreement with Volvo', 'draft a contract review agreement with Acme', 'draft a consulting agreement with Acme for our contract review project',
-      'draft an NDA with Deloitte for the contracts audit', 'NDA with KPMG for a portfolio review', 'sekretessavtal med KPMG för avtalsgenomgången',
+    for (const q of ['build a supply agreement with Velta', 'draft a contract review agreement with Acme', 'draft a consulting agreement with Acme for our contract review project',
+      'draft an NDA with Dellwick for the contracts audit', 'NDA with KVMG for a portfolio review', 'sekretessavtal med KVMG för avtalsgenomgången',
       'draft a contract review services agreement with Baker', 'draft a portfolio review NDA with Acme', 'draft a contract review deal with Acme',
-      'draft a lease review addendum with Britam', 'draft an NDA update with Acme', 'draft a status update agreement with Acme'])
+      'draft a lease review addendum with Brivam', 'draft an NDA update with Acme', 'draft a status update agreement with Acme'])
       assert.equal(ctx.caIsDraftAsk(q), true, 'control: ' + q);
   });
   /* RE-POINTED (owner, 10 Nov 2026): the Counter's box went with Home; every box reads through caAskAnywhere */
   test('1c Jambo reads it, and the one reader sends it to the same place', () => {
-    assert.ok(ctx.caReadDraft('NDA with Volvo Cars for a pilot'), 'a draft act');
+    assert.ok(ctx.caReadDraft('NDA with Velta Cars for a pilot'), 'a draft act');
     assert.match(fnBody(CA, 'caReadDraft'), /if \(!caIsDraftAsk\(q\)\) return null;/);
     /* RE-POINTED 18 Oct 2026: every Jambo box reads through caAskAnywhere, whose hand-off to Home asks it */
     assert.ok(!/function counterAsk\(/.test(CN), 'the Counter\'s box is gone with Home');
@@ -101,7 +101,7 @@ describe('f706 (1) which sentences start a draft', () => {
 describe('f706 (2) asking brings the page, read without AI', () => {
   test('2a no ai/draft call; the one form opens with the closest offered, nothing picked, and what was read', async () => {
     const { ctx, calls } = caStage();
-    const a = ctx.caReadDraft('NDA with Volvo Cars for a pilot');
+    const a = ctx.caReadDraft('NDA with Velta Cars for a pilot');
     await ctx.caDraftRun(a);
     assert.ok(!calls.some(c => c[0] === 'api'), 'nothing is spent on reading the sentence');
     const form = calls.find(c => c[0] === 'form'); assert.ok(form, 'the form came');
@@ -115,24 +115,24 @@ describe('f706 (2) asking brings the page, read without AI', () => {
     assert.deepEqual(o.best, { kind: 'tid', id: 'NDA' });
     /* RE-POINTED (the gaps, round 4, pass 2, 18 Oct 2026): What is the kind the words ask for, written
        out ("A non-disclosure agreement"), and What it is for is read from the words ("a pilot") */
-    assert.deepEqual(o.words, { what: o.words.what, who: 'Volvo Cars', known: false, purpose: 'a pilot', facts: [] });
+    assert.deepEqual(o.words, { what: o.words.what, who: 'Velta Cars', known: false, purpose: 'a pilot', facts: [] });
     assert.notEqual(o.words.what, 'Mutual Non-Disclosure Agreement', 'never the closest paper\'s title');
-    assert.equal(o.prefill.counterparty, 'Volvo Cars'); assert.equal(o.asked, 'NDA with Volvo Cars for a pilot'); assert.equal(o.streamAsk, true);
+    assert.equal(o.prefill.counterparty, 'Velta Cars'); assert.equal(o.asked, 'NDA with Velta Cars for a pilot'); assert.equal(o.streamAsk, true);
     assert.equal(a.state, 'opened');
   });
   test('2b a party already in Parties is not marked new', async () => {
-    const { ctx, calls } = caStage({ known: ['volvo cars'] });
-    await ctx.caDraftRun(ctx.caReadDraft('NDA with Volvo Cars for a pilot'));
+    const { ctx, calls } = caStage({ known: ['velta cars'] });
+    await ctx.caDraftRun(ctx.caReadDraft('NDA with Velta Cars for a pilot'));
     assert.equal(calls.find(c => c[0] === 'form')[1].words.known, true);
   });
   test('2c the panel says it in a line — no card, the form one press away', () => {
     const { ctx } = caStage();
-    const a = { kind: 'draft', sentence: 'NDA with Volvo Cars', state: 'opened', options: ctx.caDraftRank('NDA with Volvo Cars', cands, null), prefill: {} };
+    const a = { kind: 'draft', sentence: 'NDA with Velta Cars', state: 'opened', options: ctx.caDraftRank('NDA with Velta Cars', cands, null), prefill: {} };
     const html = ctx.caDraftCardHtml(a, 0);
     assert.match(html, /class="ca-card ca-dr-said"/);
     /* RE-POINTED 18 Oct 2026 (the gaps, round 4, f750): the line as drawn — what the words name, and "our" paper */
     /* RE-POINTED (pass 2): the party and the paper in bold, as drawn */
-    assert.match(html, /opened a new agreement on the desk with what I read: an NDA, with <b>Volvo Cars<\/b>\. The closest of our paper is our <b>NDA<\/b>; you pick\. Nothing is created until you press Create\./);
+    assert.match(html, /opened a new agreement on the desk with what I read: an NDA, with <b>Velta Cars<\/b>\. The closest of our paper is our <b>NDA<\/b>; you pick\. Nothing is created until you press Create\./);
     assert.ok(!/<dl/.test(html) && !/ca-dr"/.test(html), 'the New agreement card is not drawn');
     assert.match(html, /data-ca-act="form"[^>]*>Open the form</); assert.match(html, /data-ca-act="ask"[^>]*>Change the ask</);
   });

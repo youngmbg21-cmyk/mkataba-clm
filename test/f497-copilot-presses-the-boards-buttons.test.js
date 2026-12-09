@@ -28,7 +28,7 @@ const mon = (off, d = 15) => { const t = new Date(); const x = new Date(t.getFul
 
 function book(){
   const cs = [];
-  const cps = ['Juno AB', 'Naivas', 'Juno AB', 'Bidco', 'Sendy', 'Juno AB'];
+  const cps = ['Juno AB', 'Navira', 'Juno AB', 'Bredo', 'Senda', 'Juno AB'];
   for (let k = 0; k < 18; k++) cs.push({ id: 'MK-' + (100 + k), name: 'Agreement ' + k, counterparty: cps[k % cps.length], status: k % 4 ? 'Signed' : 'Draft', value: 1e6 * (1 + k % 3),
     folder: k % 2 ? 'proc' : 'sales', expiry: mon(1 + (k % 9)), signedAt: k % 4 ? mon(-1 - (k % 10), 10) : null, audit: [], metadata: {} });
   return cs;

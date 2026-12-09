@@ -112,7 +112,7 @@ describe('F3 — the dashboard only ever contains scoped contracts', () => {
 
 describe('F3 — money KPIs are absent, not greyed out, without the right', () => {
   const sample = () => ([
-    { id: 'MK-A1', name: 'Sugar', counterparty: 'Kabras', folder: 'proc', status: 'Signed', value: 48000000, valueType: 'standard', expiry: '2027-06-30', lastAction: '10 Jul 2026', audit: [] },
+    { id: 'MK-A1', name: 'Sugar', counterparty: 'Kalimo', folder: 'proc', status: 'Signed', value: 48000000, valueType: 'standard', expiry: '2027-06-30', lastAction: '10 Jul 2026', audit: [] },
     { id: 'MK-A2', name: 'Milk', counterparty: 'Nandi', folder: 'proc', status: 'Under Review', value: 36000000, valueType: 'standard', expiry: '2026-09-30', lastAction: '10 Jul 2026', audit: [] },
   ]);
 
@@ -203,7 +203,7 @@ describe('F3 — money KPIs are absent, not greyed out, without the right', () =
    4 of 4 — are checked in the browser, where classes and boxes are real. */
 describe('F3 — the KPI ribbon holds four, and says so', () => {
   const two = () => ([
-    { id: 'MK-A1', name: 'Sugar', counterparty: 'Kabras', folder: 'proc', status: 'Signed', value: 48000000, valueType: 'standard', expiry: '2027-06-30', lastAction: '10 Jul 2026', audit: [] },
+    { id: 'MK-A1', name: 'Sugar', counterparty: 'Kalimo', folder: 'proc', status: 'Signed', value: 48000000, valueType: 'standard', expiry: '2027-06-30', lastAction: '10 Jul 2026', audit: [] },
     { id: 'MK-A2', name: 'Milk', counterparty: 'Nandi', folder: 'proc', status: 'Under Review', value: 36000000, valueType: 'standard', expiry: '2026-09-30', lastAction: '10 Jul 2026', audit: [] },
   ]);
   const sb = () => loadViews(VIEWS, { canViewValues: () => true,

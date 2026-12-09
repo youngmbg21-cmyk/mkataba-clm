@@ -41,7 +41,7 @@ const BASE = [
 
 function contractFixture(over = {}){
   return { id: 'MK-238', name: 'Raw Material Supply Agreement',
-    counterparty: 'Kabras Sugar', template: 'RM', status: 'Under Review',
+    counterparty: 'Kalimo Sugar', template: 'RM', status: 'Under Review',
     folder: 'proc', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
     signatures: [], comments: [], redlineText: BASE, format: 'text', ...over };
 }
@@ -57,7 +57,7 @@ async function page(opts = {}){
   win.negoInit(c);
   if (opts.withChange !== false){
     await win.negoFileProposal(c, win.negoBaseText(c).replace('thirty (30) days', 'sixty (60) days'),
-      { side: 'counterparty', author: 'Erik Lindqvist · Kabras Sugar' });
+      { side: 'counterparty', author: 'Erik Lindqvist · Kalimo Sugar' });
   }
   win.state = Object.assign({}, win.state, { contracts: [c], activeId: c.id, view: 'redline' });
   win.getContract = id => (id === c.id ? c : null);

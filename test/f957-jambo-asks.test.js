@@ -21,7 +21,7 @@ const BODY = rebate => `SUPPLY AGREEMENT\n\n3. Payment\nPayment is due within th
 test('1–3 · the turn costs one call and keeps nothing; the read keeps yes per contract', async () => {
   const h = await startHati();
   try {
-    const cs = ['HC-1', 'HC-2', 'HC-3'].map((id, i) => fixtureContract(id, 'Supply Agreement', 'Kabras Sugar', FOLDER_A, 1000000, 'Signed', BODY(i === 1)));
+    const cs = ['HC-1', 'HC-2', 'HC-3'].map((id, i) => fixtureContract(id, 'Supply Agreement', 'Kalimo Sugar', FOLDER_A, 1000000, 'Signed', BODY(i === 1)));
     const W = await seedWorkspace(h, { contracts: cs });
     const before = (await W.admin.json('/api/columns')).asks.length;
     h.ai.reset();

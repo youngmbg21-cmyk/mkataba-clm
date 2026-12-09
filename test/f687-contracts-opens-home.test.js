@@ -113,7 +113,7 @@ describe('f687 (1) every door onto the Contracts page lands on Home\'s Contracts
 
 describe('f687 (2) one head, one set of tabs and filters, Wall | List', () => {
   const BOOK = [
-    { id: 'MK-1', name: 'Supply', counterparty: 'Naivas', status: 'Signed', folder: 'sales', lastAction: '2026-10-02', metadata: {}, owner: { name: 'Amina Otieno' }, expiry: '2027-06-30', value: 1000 },
+    { id: 'MK-1', name: 'Supply', counterparty: 'Navira', status: 'Signed', folder: 'sales', lastAction: '2026-10-02', metadata: {}, owner: { name: 'Amina Otieno' }, expiry: '2027-06-30', value: 1000 },
     { id: 'MK-2', name: 'Listing', counterparty: 'Juno', status: 'Draft', folder: 'proc', lastAction: '2026-10-03', metadata: {} },
     { id: 'MK-3', name: 'Services', counterparty: 'Acme', status: 'Under Review', folder: 'sales', lastAction: '2026-10-04', metadata: {} },
   ];

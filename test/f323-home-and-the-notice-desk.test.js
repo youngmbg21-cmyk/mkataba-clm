@@ -119,7 +119,7 @@ describe('f323 (2) the Mailroom files, and it does not read', () => {
 
 describe('f323 (3) the letter is composed from the record, and HaTi never serves it', () => {
   const live = (o) => Object.assign({
-    id:'MK-1', name:'Modern Trade Listing', counterparty:'Naivas Supermarkets',
+    id:'MK-1', name:'Modern Trade Listing', counterparty:'Navira Supermarkets',
     /* 'Signed' because renewalInForce is what renewalWindow asks first, and
        it is the product's own reading of "this agreement is actually in
        force" — a notice on a draft is a letter about nothing. */
@@ -142,7 +142,7 @@ describe('f323 (3) the letter is composed from the record, and HaTi never serves
     const c = live();
     const d = w(c).noticeDraft(c);
     assert.equal(d.ok, true, JSON.stringify(d.why));
-    assert.match(d.text, /Naivas Supermarkets/);
+    assert.match(d.text, /Navira Supermarkets/);
     assert.match(d.text, /Modern Trade Listing/);
     assert.match(d.text, /30-day notice period/);
     /* Written the way the PAPER writes a date where the formatter is on the

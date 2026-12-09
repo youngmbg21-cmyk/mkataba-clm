@@ -41,7 +41,7 @@ describe('F459 (A) — the map asks before it draws a big bubble', () => {
       { id: 'J1', counterparty: 'Juno Logistics Ltd', folder: 'proc', status: 'Signed' },
       { id: 'J2', counterparty: 'Juno Logistics Ltd', folder: 'sales', status: 'Signed' },
       { id: 'J3', counterparty: 'Juno Logistics Ltd', folder: 'sales', status: 'Draft' },
-      { id: 'N1', counterparty: 'Naivas Supermarkets', folder: 'proc', status: 'Draft' }], settings: {} };
+      { id: 'N1', counterparty: 'Navira Supermarkets', folder: 'proc', status: 'Draft' }], settings: {} };
     w.FOLDERS = { proc: { id: 'proc', name: 'Procurement' }, sales: { id: 'sales', name: 'Sales' } };
     w.isMonetary = () => true;
     return w;
@@ -80,7 +80,7 @@ describe('F459 (A) — the map asks before it draws a big bubble', () => {
     w.igRecipeRun({ acts: look(w, 'fold all Juno contracts into one bubble') });
     assert.equal(w.intel.groupBy, 'folder');
     assert.equal((w.intel.bundles || []).length, 1);
-    w.igRecipeRun({ acts: [{ bundle: { q: 'naivas', label: 'Naivas' } }] });
+    w.igRecipeRun({ acts: [{ bundle: { q: 'navira', label: 'Navira' } }] });
     assert.equal(w.intel.bundles.length, 1, 'one contract is not a bundle — it stays a dot');
   });
   test('reset lands on the starting view, and an old place lands there once', () => {
@@ -188,7 +188,7 @@ describe('F459 (D) — today\'s insights', () => {
     /* eight past months of signings, three a month, each faster: 40 → 26 days */
     for (let k = 0; k < 8; k++) for (let j = 0; j < 3; j++){
       const days = 40 - 2 * k, signed = mon(k - 8, 10 + j), raised = new Date(Date.parse(signed + 'T00:00:00') - days * 864e5);
-      cs.push({ id: 'S' + k + j, name: 'Signed ' + k + j, counterparty: 'Kevian Kenya Ltd', status: 'Signed', value: 1e6, expiry: mon(k + 20),
+      cs.push({ id: 'S' + k + j, name: 'Signed ' + k + j, counterparty: 'Kevaro Kenya Ltd', status: 'Signed', value: 1e6, expiry: mon(k + 20),
         signedAt: signed, _raisedAt: raised.toISOString(), folder: 'proc', audit: [], metadata: { paymentTerms: '30 days' } });
     }
     w.state = { contracts: cs, settings: {}, view: 'dashboard' };

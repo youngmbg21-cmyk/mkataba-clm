@@ -36,7 +36,7 @@ const contract = (id, cp, changes) => ({ id, name: id, counterparty: cp, status:
 function stage(){
   const { win } = buildWorld({ standards: true });
   win.state = Object.assign(win.state || {}, { settings: {}, contracts: [
-    contract('MK-1', 'Kabras Sugar', [change('C1', daysAgo(30), 45)]),
+    contract('MK-1', 'Kalimo Sugar', [change('C1', daysAgo(30), 45)]),
     contract('MK-2', 'Juno Limited', [change('C2', daysAgo(20), 45), change('C3', daysAgo(10), 45)]),
     contract('MK-3', 'Delta LLC', [change('C4', daysAgo(5), 60)]) ] });
   return win;

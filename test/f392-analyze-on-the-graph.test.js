@@ -45,7 +45,7 @@ function region(src, name) {
 const BLOCK = (() => { const a = IG.indexOf('ANALYZE CONTRACT — THE PAPER IN THE GRAPH\'S COLUMN'); const b = IG.indexOf('Object.assign(window,{IG,IG_SUGGESTIONS'); return (a > 0 && b > a) ? IG.slice(a, b) : ''; })();
 
 function fixture(id, over = {}) {
-  return { id, name: `Agreement ${id}`, counterparty: 'Kabras Sugar', template: 'RM', status: 'Under Review', folder: 'proc',
+  return { id, name: `Agreement ${id}`, counterparty: 'Kalimo Sugar', template: 'RM', status: 'Under Review', folder: 'proc',
     fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [], obligations: [], value: 1200000, ...over };
 }
 function world(list) {

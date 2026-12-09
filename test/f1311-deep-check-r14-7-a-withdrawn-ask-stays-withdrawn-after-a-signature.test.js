@@ -51,7 +51,7 @@ function page(){
   const { win } = w;
   const toasts = [];
   win.toast = (m, k) => { toasts.push(String(k) + ':' + String(m)); };
-  const c = supplyContract({ redlineText: '<h2>1. Services</h2><p>AIT shall provide services.</p><h2>2. Payment</h2><p>Payment within thirty days.</p>' });
+  const c = supplyContract({ redlineText: '<h2>1. Services</h2><p>AWL shall provide services.</p><h2>2. Payment</h2><p>Payment within thirty days.</p>' });
   win.negoInit(c);
   return { win, c, toasts };
 }

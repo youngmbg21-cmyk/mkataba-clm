@@ -24,7 +24,7 @@ const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.';
   await seedWorkspace(h, { approvalRules: [], contracts: [
     Object.assign(fixtureContract('MK-S1', long, 'Nandi Dairy Cooperative Society of Kenya Limited', FOLDER_A, 100000, 'Signed', DOC), { seeded: true }),
     Object.assign(fixtureContract('MK-S2', 'Office Lease', 'Sameer Park', FOLDER_A, 50000, 'Signed', DOC), { seeded: true }),
-    fixtureContract('MK-O1', 'Our Own Supply Agreement', 'Kabras Sugar', FOLDER_A, 70000, 'Signed', DOC) ] });
+    fixtureContract('MK-O1', 'Our Own Supply Agreement', 'Kalimo Sugar', FOLDER_A, 70000, 'Signed', DOC) ] });
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const P = await (await browser.newContext({ viewport: { width: 1440, height: 780 } })).newPage();
   const errors = []; P.on('pageerror', e => errors.push(String(e && e.message || e)));

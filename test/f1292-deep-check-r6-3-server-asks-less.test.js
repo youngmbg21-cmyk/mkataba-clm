@@ -32,7 +32,7 @@ test('R6-3 our signature is refused while a change in the negotiation is still o
 
 test('R6-3 a route naming only our side is not a signing: one signature of ours does not seal the contract', async () => {
   let [c, v] = await get(W.unrestricted, 'MK-B2');
-  c.redlineText = 'Article 1\n\nNaivas lists the goods.'; c.format = 'text';
+  c.redlineText = 'Article 1\n\nNavira lists the goods.'; c.format = 'text';
   c.signerPlan = [{ id: 'us2', party: 'internal', order: 1, memberId: W.users.unrestricted.id, name: 'Unrestricted Legal', email: 'everything@example.co.ke', signed: false }];
   const r0 = await put(W.unrestricted, c, v);
   assert.equal(r0.status, 200, 'route save: ' + r0.text);
@@ -41,7 +41,7 @@ test('R6-3 a route naming only our side is not a signing: one signature of ours 
   c.signerPlan[0].signed = true; c.signerPlan[0].at = iso();
   const r = await put(W.unrestricted, c, v);
   [c] = await get(W.admin, 'MK-B2');
-  assert.notEqual(c.status, 'Signed', `sealed as executed with only our signature — Naivas never signed (route save ${r0.status}, sign ${r.status})`);
+  assert.notEqual(c.status, 'Signed', `sealed as executed with only our signature — Navira never signed (route save ${r0.status}, sign ${r.status})`);
 });
 
 test('R6-3 our signature is refused where nobody is named to sign (the page asks "Add signers" first)', async () => {

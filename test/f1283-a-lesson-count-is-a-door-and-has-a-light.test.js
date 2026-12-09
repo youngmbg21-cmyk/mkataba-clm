@@ -31,13 +31,13 @@ const J = x => JSON.parse(JSON.stringify(x));
 /* signed this month and last, raised the given days before: the dates move with the day the test runs */
 const now = new Date(), mStart = off => new Date(now.getFullYear(), now.getMonth() + off, 2, 12).getTime();
 const BOOK = [
-  { id: 'D1', name: 'Draft one', status: 'Draft', counterparty: 'Naivas', folder: 'mktg', risk: 80 },
-  { id: 'R1', name: 'Review one', status: 'Under Review', counterparty: 'Bidco', folder: 'mktg', risk: 50 },
-  { id: 'R2', name: 'Review two', status: 'Under Review', counterparty: 'Bidco', folder: 'proc', risk: 10 },
-  { id: 'S1', name: 'Signed one', status: 'Signed', counterparty: 'Scanad', folder: 'mktg', signed: mStart(0), days: 40, risk: 10 },
+  { id: 'D1', name: 'Draft one', status: 'Draft', counterparty: 'Navira', folder: 'mktg', risk: 80 },
+  { id: 'R1', name: 'Review one', status: 'Under Review', counterparty: 'Bredo', folder: 'mktg', risk: 50 },
+  { id: 'R2', name: 'Review two', status: 'Under Review', counterparty: 'Bredo', folder: 'proc', risk: 10 },
+  { id: 'S1', name: 'Signed one', status: 'Signed', counterparty: 'Scavad', folder: 'mktg', signed: mStart(0), days: 40, risk: 10 },
   { id: 'S2', name: 'Signed two', status: 'Signed', counterparty: 'Saw Sawa', folder: 'mktg', signed: mStart(0), days: 20, risk: 10 },
-  { id: 'S3', name: 'Signed three', status: 'Signed', counterparty: 'Twiga', folder: 'proc', signed: mStart(0), days: 12, risk: 10 },
-  { id: 'S4', name: 'Signed four', status: 'Signed', counterparty: 'Twiga', folder: 'proc', signed: mStart(-1), days: 10, risk: 10 },
+  { id: 'S3', name: 'Signed three', status: 'Signed', counterparty: 'Ngiri', folder: 'proc', signed: mStart(0), days: 12, risk: 10 },
+  { id: 'S4', name: 'Signed four', status: 'Signed', counterparty: 'Ngiri', folder: 'proc', signed: mStart(-1), days: 10, risk: 10 },
 ];
 function world(o){
   o = o || {};
@@ -88,7 +88,7 @@ describe('f1283 (1) a count is a door to exactly the contracts it counts', () =>
     const { win } = world();
     const bars = frag(win.lessonBoardHtml({ type: 'bars', what: 'duties_months', items: [{ k: 'late', lk: 'ls_late', n: 4 }] }, 0, 1e9));
     assert.ok(!bars.querySelector('[data-lsn-act="go"]'), 'no ids, no press');
-    const tbl = frag(win.lessonBoardHtml({ type: 'table', head: ['ls_h_agreement', 'ls_h_party'], rows: [{ k: 'S1', cells: [{ t: 'Signed one' }, { t: 'Scanad' }] }, { k: 'not-a-contract', cells: [{ t: 'A finding' }, { t: '' }] }] }, 0, 1e9));
+    const tbl = frag(win.lessonBoardHtml({ type: 'table', head: ['ls_h_agreement', 'ls_h_party'], rows: [{ k: 'S1', cells: [{ t: 'Signed one' }, { t: 'Scavad' }] }, { k: 'not-a-contract', cells: [{ t: 'A finding' }, { t: '' }] }] }, 0, 1e9));
     const rows = tbl.querySelectorAll('tbody tr');
     assert.equal(rows[0].querySelector('.lsn-row-go').textContent, 'Signed one');
     assert.equal(rows[1].querySelector('.lsn-row-go'), null);

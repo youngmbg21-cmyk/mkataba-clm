@@ -304,7 +304,7 @@ function apWorld(user, over = {}) {
     persist() {}, saveSettings() {}, renderSignButton() {}, renderAuditSection() {}, logAudit() {}, toast() {},
     state: { contracts: [], settings: { approvalRules: [RULE] } }, ...over });
 }
-const deal = (over = {}) => ({ id: 'MK-9', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar', folder: 'proc',
+const deal = (over = {}) => ({ id: 'MK-9', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar', folder: 'proc',
   status: 'Under Review', value: 6000000, valueType: 'standard', template: 'RM', redlineText: 'Payment within thirty (30) days.',
   format: 'text', fields: {}, metadata: {}, audit: [], comments: [], signatures: [], obligations: [], rounds: [], versions: [],
   approvalChain: null, ...over });

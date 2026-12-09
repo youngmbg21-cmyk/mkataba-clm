@@ -800,7 +800,7 @@ const ON_FACE = id => String(window.state && state.view) === 'dashboard' && !!(w
         shell: !!document.getElementById('cmd-search') };
     });
     if (box.boxes === 1) {
-      await page.fill('[data-lh-seat="negotiations"] input[data-lh-q]', 'Naiv').catch(() => {});
+      await page.fill('[data-lh-seat="negotiations"] input[data-lh-q]', 'Navi').catch(() => {});
       await page.waitForTimeout(400);
     }
     const typed = await page.evaluate(() => ({ nego: String((state.regNego && state.regNego.query) || ''), ct: String((state.reg && state.reg.query) || '') }));
@@ -808,7 +808,7 @@ const ON_FACE = id => String(window.state && state.view) === 'dashboard' && !!(w
     check('11 the list drew, and it draws ONE list box of its own (the list head\'s), never #reg-search beside it',
       box.drew && box.found === false && box.boxes === 1, JSON.stringify(box));
     check('11 …and what is typed there is the page\'s own query, never Contracts\'',
-      typed.nego === 'Naiv' && typed.ct !== 'Naiv', JSON.stringify(typed));
+      typed.nego === 'Navi' && typed.ct !== 'Navi', JSON.stringify(typed));
     /* RE-POINTED 29 Oct 2026 (round 1 "The Legora way", owner's yes; reverses Q1 "B — keep both boxes"): the bar's search left */
     check('11 …and the shell bar carries no box above it (round 1)',
       box.shell === false, `shell search ${box.shell}`);
@@ -831,14 +831,14 @@ const ON_FACE = id => String(window.state && state.view) === 'dashboard' && !!(w
        second box of its own (#reg-search), never two boxes disagreeing; the
        filters are "+ Filter" and its chips on one row of one dress */
     /* RE-POINTED 29 Oct 2026 (round 1): typed into the place's own box; the bar's search left */
-    await page.fill('[data-reg-home] input[data-lh-q]', 'Naiv').catch(() => {});
+    await page.fill('[data-reg-home] input[data-lh-q]', 'Navi').catch(() => {});
     await page.waitForTimeout(600);
     const cbox = await page.evaluate(() => {
       const sels = [...document.querySelectorAll('[data-lh-seat="contracts"] .lh-chips .lh-add, [data-lh-seat="contracts"] .lh-chips .lh-chip > label')];
       const g = e => e ? getComputedStyle(e).backgroundColor : null;
       const boxes = [...document.querySelectorAll('[data-reg-home] input[data-lh-q]')];
       return { found: !!document.getElementById('reg-search'), boxes: boxes.length,
-        same: boxes.length === 1 && boxes[0].value === 'Naiv' && String(regState().query || '') === 'Naiv',
+        same: boxes.length === 1 && boxes[0].value === 'Navi' && String(regState().query || '') === 'Navi',
         shell: !!document.getElementById('cmd-search'),
         neighbours: [...new Set(sels.map(g))] };
     });

@@ -174,7 +174,7 @@ function caCtx(){
 }
 test('R25-7 What\'s changed: a group over several contracts opens all of them, one contract opens it', () => {
   const ctx = caCtx();
-  const items = [{ g: 'replies', id: 'MK-1', line: 'Juno replied on MK-1', n: 2 }, { g: 'replies', id: 'MK-2', line: 'Kevian replied on MK-2', n: 1 },
+  const items = [{ g: 'replies', id: 'MK-1', line: 'Juno replied on MK-1', n: 2 }, { g: 'replies', id: 'MK-2', line: 'Kevaro replied on MK-2', n: 1 },
     { g: 'decisions', id: 'MK-3', line: 'Approved MK-3', n: 1 }];
   const html = ctx.caCmdChangedHtml(items, { at: new Date().toISOString() }, new Date().toISOString(), false, '', '', '');
   const rowOf = g => html.split('<div class="ca-cmd-row">').find(x => x.includes('ca_chg_g_' + g));
@@ -197,12 +197,12 @@ test('R25-3 the daily brief never lists a held-back step as overdue, nor the dut
   try {
     const W = await seedWorkspace(h, { approvalRules: [] });
     const DOC = 'SUPPLY AGREEMENT\n\n4. Payment\nThe Buyer shall pay the deposit and then the balance.';
-    await plantContract(h, null, { ...fixtureContract('MK-BR1', 'Kisumu Supply', 'Kabras Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
+    await plantContract(h, null, { ...fixtureContract('MK-BR1', 'Kisumu Supply', 'Kalimo Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
       obligations: [
         { id: 'k1', desc: 'Pay the Kisumu deposit', party: 'ours', due: day(-10), status: 'open', assignee: 'Unrestricted Legal' },
         { id: 'k2', desc: 'Pay the Kisumu balance', party: 'ours', due: day(-3), status: 'open', assignee: 'Unrestricted Legal', after: 'k1' },
       ] });
-    await plantContract(h, null, { ...fixtureContract('MK-BR2', 'Disputed Eldoret Haulage', 'Kabras Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
+    await plantContract(h, null, { ...fixtureContract('MK-BR2', 'Disputed Eldoret Haulage', 'Kalimo Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
       hold: { at: new Date().toISOString(), by: 'Amina Otieno', why: 'In dispute' },
       obligations: [{ id: 'e1', desc: 'Return the Eldoret trailers', party: 'ours', due: day(2), status: 'open', assignee: 'Unrestricted Legal' }] });
     h.mail.reset();

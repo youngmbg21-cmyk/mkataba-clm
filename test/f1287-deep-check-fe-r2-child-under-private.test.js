@@ -15,7 +15,7 @@ before(async () => {
 after(async () => { await h.stop(); });
 
 test('a restricted member cannot file a new contract under a private contract they cannot see', async () => {
-  const c = { ...fixtureContract('MK-X9', 'Amendment 1', 'Naivas Supermarkets', 'proc', 0, 'Draft'), parentId: 'MK-B1', relation: 'amendment' };
+  const c = { ...fixtureContract('MK-X9', 'Amendment 1', 'Navira Supermarkets', 'proc', 0, 'Draft'), parentId: 'MK-B1', relation: 'amendment' };
   const r = await W.restricted.raw('/api/contracts/MK-X9', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
   // the same request on an EXISTING contract answers 404 "does not exist, or is not one you can see"
   assert.notEqual(r.status, 200, 'saved: MK-X9 is now filed under the private MK-B1');

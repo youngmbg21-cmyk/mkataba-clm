@@ -81,8 +81,8 @@ function world(){
     { id: 'MK-1', name: 'Alpha supply', counterparty: 'Acme Ltd', folder: 'sales', status: 'Draft', lastAction: '2026-09-01', metadata: { category: 'customer' } },
     { id: 'MK-2', name: 'Beta lease', counterparty: 'Juno Ltd', folder: 'proc', status: 'Draft', lastAction: '2026-09-02', metadata: {} },
     { id: 'MK-3', name: 'Gamma services', counterparty: 'Acme Ltd', folder: 'sales', status: 'Under Review', lastAction: '2026-09-03', metadata: {} },
-    { id: 'MK-4', name: 'Delta supply', counterparty: 'Samsung', folder: 'sales', status: 'Signed', lastAction: '2026-09-04', metadata: { category: 'supplier' } },
-    { id: 'MK-5', name: 'Epsilon lease', counterparty: 'Maersk', folder: 'proc', status: 'Signed', lastAction: '2026-09-05', metadata: {} },
+    { id: 'MK-4', name: 'Delta supply', counterparty: 'Sanmora', folder: 'sales', status: 'Signed', lastAction: '2026-09-04', metadata: { category: 'supplier' } },
+    { id: 'MK-5', name: 'Epsilon lease', counterparty: 'Mervik', folder: 'proc', status: 'Signed', lastAction: '2026-09-05', metadata: {} },
     { id: 'MK-6', name: 'Zeta services', counterparty: 'Juno Ltd', folder: 'proc', status: 'Under Review', lastAction: '2026-09-06', metadata: {} },
   ];
   /* A door opens a page; this stage records where it went rather than

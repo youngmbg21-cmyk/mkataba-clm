@@ -118,10 +118,10 @@ describe('R23-3 — a quote is shown only where it stands on the paper', () => {
     assert.equal(r.verdicts[1].quote, '', 'an invented quote is dropped');
   });
   test('(c) the reading of an upload\'s details keeps only spans found in it', async () => {
-    ai.reset(); ai.script(tool('file_contract', { counterparty: 'Kabras Sugar', title: 'Supply', sourceSpans: {
-      counterparty: 'made between Highland Corporate Ltd and Kabras Sugar', title: MADE_UP } }));
+    ai.reset(); ai.script(tool('file_contract', { counterparty: 'Kalimo Sugar', title: 'Supply', sourceSpans: {
+      counterparty: 'made between Highland Corporate Ltd and Kalimo Sugar', title: MADE_UP } }));
     const r = await W.admin.json('/api/ai/extract', { method: 'POST', body: { text } });
-    assert.equal((r.sourceSpans || {}).counterparty, 'made between Highland Corporate Ltd and Kabras Sugar');
+    assert.equal((r.sourceSpans || {}).counterparty, 'made between Highland Corporate Ltd and Kalimo Sugar');
     assert.ok(!(r.sourceSpans || {}).title, 'an invented span is not shown as "found"');
   });
   test('(d) the portfolio search keeps only evidence found in its contract', async () => {
@@ -147,7 +147,7 @@ describe('R23-4 — a provider refusal is said as one, and a cut question is not
   });
   test('(b) the party brief says kind: provider', async () => {
     ai.reset(); ai.script(400);
-    const r = await W.admin.raw('/api/ai/party-brief', { method: 'POST', body: { name: 'Kabras Sugar', force: true } });
+    const r = await W.admin.raw('/api/ai/party-brief', { method: 'POST', body: { name: 'Kalimo Sugar', force: true } });
     assert.equal(r.status, 502);
     assert.equal(JSON.parse(r.text).kind, 'provider');
   });

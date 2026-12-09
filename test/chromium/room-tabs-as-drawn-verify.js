@@ -29,7 +29,7 @@ let pass = 0, fail = 0;
 const ok = (n, c, d) => { c ? pass++ : fail++; console.log((c ? '  ok   ' : '  FAIL ') + n + (d ? '  → ' + d : '')); };
 const day = off => { const t = new Date(); t.setDate(t.getDate() + off); return t.toISOString().slice(0, 10); };
 
-const SIGNED = { ...H.fixtureContract('MK-R1', 'Refined Sugar Supply', 'Kabras Sugar', H.FOLDER_A, 48000000, 'Signed', H.FIXTURE_BODY_A1),
+const SIGNED = { ...H.fixtureContract('MK-R1', 'Refined Sugar Supply', 'Kalimo Sugar', H.FOLDER_A, 48000000, 'Signed', H.FIXTURE_BODY_A1),
   expiry: day(120),
   obligations: [
     { id: 'o1', desc: 'Deliver monthly volumes report', due: day(-3), party: 'theirs', status: 'open' },

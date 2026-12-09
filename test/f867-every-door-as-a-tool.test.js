@@ -102,7 +102,7 @@ describe('f867 (3) the walls', () => {
 
 describe('f867 (4) a private note is its writer\'s door alone', () => {
   test('my own note opens; another person\'s note is no door, even for an admin', async () => {
-    const r = await W.unrestricted.json('/api/me/items', { method: 'POST', body: { kind: 'note', item: { body: 'Call Kabras about the rebate' } } });
+    const r = await W.unrestricted.json('/api/me/items', { method: 'POST', body: { kind: 'note', item: { body: 'Call Kalimo about the rebate' } } });
     const id = (r.item || r).id;
     assert.ok(id, JSON.stringify(r));
     assert.deepEqual((await gotoOf(W.unrestricted, { door: { kind: 'mynote', noteId: id } })).door, { kind: 'mynote', noteId: id });

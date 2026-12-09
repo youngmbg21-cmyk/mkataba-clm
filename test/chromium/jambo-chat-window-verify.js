@@ -43,7 +43,7 @@ const check = (name, pass, detail) => {
 const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
 const CONTRACTS = [
   H.fixtureContract('MK-W1', 'Raw Material Supply Agreement', 'Nandi Dairy', H.FOLDER_A, 800000, 'Under Review'),
-  H.fixtureContract('MK-W2', 'Office lease', 'Britam Properties', H.FOLDER_B, 4e6, 'Signed'),
+  H.fixtureContract('MK-W2', 'Office lease', 'Brivam Properties', H.FOLDER_B, 4e6, 'Signed'),
 ];
 
 (async () => {

@@ -25,7 +25,7 @@ const NAMES = ['Packaging Film Supply', 'Cold Chain Logistics', 'Distributor Agr
    seventh with none: the timeline's stretches and its no-date strip */
 const pad = n => String(n).padStart(2, '0');
 const mon = off => { const t = new Date(); const x = new Date(t.getFullYear(), t.getMonth() + off, 15); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-15'; };
-const BOOK = FIXTURES.concat(Array.from({ length: 36 }, (_, i) => Object.assign(fixtureContract('MK-FV' + i, NAMES[i % NAMES.length], ['Naivas', 'Bidco', 'Kenafric', 'Twiga'][i % 4],
+const BOOK = FIXTURES.concat(Array.from({ length: 36 }, (_, i) => Object.assign(fixtureContract('MK-FV' + i, NAMES[i % NAMES.length], ['Navira', 'Bredo', 'Kenovira', 'Ngiri'][i % 4],
   STREAMS[i % STREAMS.length], ((i * 37) % 90 + 5) * 1e6, STAGES[(i * 3 + Math.floor(i / 5)) % STAGES.length]), { expiry: i % 7 === 6 ? '' : mon((i * 5) % 24 + 1) })));
 
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'fold-every-view');

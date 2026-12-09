@@ -34,11 +34,11 @@ const bucket = off => mon(off).slice(0, 7);
 
 function book(){
   const cs = [
-    { id: 'MK-1', name: 'Warehouse Lease', counterparty: 'Siginon', status: 'Signed', value: 10e6, expiry: mon(2), folder: 'proc', metadata: { category: 'supplier', paymentTerms: '30 days' } },
-    { id: 'MK-2', name: 'Distribution', counterparty: 'Sendy', status: 'Signed', value: 20e6, expiry: mon(7), folder: 'sales', metadata: { category: 'customer', paymentTerms: '60 days' } },
-    { id: 'MK-3', name: 'Packaging', counterparty: 'Bidco', status: 'Draft', value: 5e6, folder: 'proc' },
-    { id: 'MK-4', name: 'Retail', counterparty: 'Naivas', status: 'Under Review', value: 7e6, expiry: mon(14), folder: 'sales', metadata: { category: 'customer' } },
-    { id: 'MK-5', name: 'Closed one', counterparty: 'Tuskys', status: 'Declined', value: 9e6 },
+    { id: 'MK-1', name: 'Warehouse Lease', counterparty: 'Sigoran', status: 'Signed', value: 10e6, expiry: mon(2), folder: 'proc', metadata: { category: 'supplier', paymentTerms: '30 days' } },
+    { id: 'MK-2', name: 'Distribution', counterparty: 'Senda', status: 'Signed', value: 20e6, expiry: mon(7), folder: 'sales', metadata: { category: 'customer', paymentTerms: '60 days' } },
+    { id: 'MK-3', name: 'Packaging', counterparty: 'Bredo', status: 'Draft', value: 5e6, folder: 'proc' },
+    { id: 'MK-4', name: 'Retail', counterparty: 'Navira', status: 'Under Review', value: 7e6, expiry: mon(14), folder: 'sales', metadata: { category: 'customer' } },
+    { id: 'MK-5', name: 'Closed one', counterparty: 'Tuskon', status: 'Declined', value: 9e6 },
     { id: 'MK-6', name: 'Old Fleet', counterparty: 'Coast Motors', status: 'Signed', value: 3e6, expiry: mon(-1), metadata: { category: 'supplier' } },
     { id: 'MK-7', name: 'Freight', counterparty: 'Juno Logistics Ltd', status: 'Signed', value: 12e6, expiry: mon(3), folder: 'proc', owner: { name: 'Amina' } },
     { id: 'MK-8', name: 'Fresh supply', counterparty: 'Juno Fresh AB', status: 'Under Review', value: 4e6, expiry: mon(3), folder: 'proc' },
@@ -50,7 +50,7 @@ function book(){
     const off = k - 8;
     for (let j = 0; j < 3; j++){
       const days = 40 - 2 * k + j - 1, signed = mon(off, 10 + j), raised = new Date(Date.parse(signed + 'T00:00:00') - days * 864e5);
-      cs.push({ id: 'MK-S' + k + j, name: 'Signed ' + k + j, counterparty: 'Kevian Kenya Ltd', status: 'Signed', value: 1e6 * (k + 1), expiry: mon(off + 12, 10 + j),
+      cs.push({ id: 'MK-S' + k + j, name: 'Signed ' + k + j, counterparty: 'Kevaro Kenya Ltd', status: 'Signed', value: 1e6 * (k + 1), expiry: mon(off + 12, 10 + j),
         signedAt: signed, _raisedAt: raised.toISOString(), folder: 'proc', negotiation: { rounds: Array.from({ length: 1 + (k % 3) }, () => ({})) } });
     }
   }
@@ -105,8 +105,8 @@ describe('F448 (1) — the phrase book: the picture each question must draw', ()
     ['payment terms by month', D_('m', 'signed'), 'cols', 'payDays', false, 'all'],
     ['payment terms trend', D_('m', 'signed'), 'cols', 'payDays', true, 'all'],
     ['negotiation rounds by quarter', D_('q', 'signed'), 'cols', 'rounds', false, 'all'],
-    ['Naivas contracts by stage as bars', { by: 'status' }, 'bars', 'count', false, 'Naivas'],
-    ['Siginon and Sendy by month', D_('m', 'end'), 'cols', 'count', false, 'Siginon · Sendy'],
+    ['Navira contracts by stage as bars', { by: 'status' }, 'bars', 'count', false, 'Navira'],
+    ['Sigoran and Senda by month', D_('m', 'end'), 'cols', 'count', false, 'Sigoran · Senda'],
     ['expired contracts by month', D_('m', 'end'), 'cols', 'count', false, 'expired'],
     ['contracts ending in the next 6 months by month', D_('m', 'end'), 'cols', 'count', false, 'ending in the next 6 months'],
     ['show Juno contracts as a list', null, 'list', 'count', false, 'Juno'],
@@ -376,8 +376,8 @@ describe('F448 (6) — a chart of the whole book is not a count', () => {
     }
     assert.equal(w.hbDigData('st:Signed', 'all').stage, null, 'Open these opens the counted list, never every Signed contract');
     /* a typed question still starts afresh; with no count a press starts afresh too */
-    try { w.hbDig('q:Naivas contracts', false); } catch (_){}
-    assert.deepEqual([...w.hbS().path], ['q:Naivas contracts']);
+    try { w.hbDig('q:Navira contracts', false); } catch (_){}
+    assert.deepEqual([...w.hbS().path], ['q:Navira contracts']);
     w.hbS().path = []; w.hbSave();
     try { w.hbDig('f:live', false, true); } catch (_){}
     assert.deepEqual([...w.hbS().path], ['f:live']); assert.equal(w.hbBookData('all').figs.live.n, whole);

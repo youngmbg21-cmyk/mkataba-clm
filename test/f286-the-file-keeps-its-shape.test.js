@@ -117,7 +117,7 @@ test('f286 — the file keeps its shape', async t => {
        step in, and 21 paragraphs are that shape. Read off the marker alone a
        bracketed number is a limb; read off the file it is where the drafter
        put it — and the drafter measured it. */
-    const r = await readRich(Para({ left: 1360, hang: 680 }, Run('(1)\tSaint-Gobain Byggevarer AS, a company incorporated in Norway')));
+    const r = await readRich(Para({ left: 1360, hang: 680 }, Run('(1)\tSaint-Gorvin Byggevarer AS, a company incorporated in Norway')));
     assert.match(r.html, /class="hati-lv-1"/);
     const hung = R.redlineHangHtml(r.html);
     assert.equal((hung.match(/hati-lv-/g) || []).length, 1,

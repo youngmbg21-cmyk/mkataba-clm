@@ -72,12 +72,12 @@ describe('f1265 (1) What\'s changed counts off the record, as drawn', () => {
   });
   test('the card: the lead in bold, a row a group with its count and Open, Mark all seen, the source line', () => {
     const { ctx } = load();
-    const items = [{ g: 'replies', id: 'MK-398', line: 'Juno answered' }, { g: 'replies', id: 'MK-412', line: 'AIT signed' }, { g: 'stage', id: 'MK-420', line: 'MK-420 moved to Negotiating' },
+    const items = [{ g: 'replies', id: 'MK-398', line: 'Juno answered' }, { g: 'replies', id: 'MK-412', line: 'AWL signed' }, { g: 'stage', id: 'MK-420', line: 'MK-420 moved to Negotiating' },
       { g: 'decisions', id: 'MK-401', line: 'Maria marked 2 duties done on MK-401', n: 2 }];
     const h = ctx.caCmdChangedHtml(items, { at: '2026-01-05T16:40:00Z' }, '2026-01-05T16:40:00Z');
     assert.match(h, /<p><b>5 things since [^<]+\.<\/b><\/p>/, 'every event counted, a line of two counts two');
     assert.match(h, /<b>Decisions <span class="ca-cmd-n">2<\/span><\/b>/);
-    assert.match(h, /<b>Replies <span class="ca-cmd-n">2<\/span><\/b><small>Juno answered · AIT signed<\/small>/);
+    assert.match(h, /<b>Replies <span class="ca-cmd-n">2<\/span><\/b><small>Juno answered · AWL signed<\/small>/);
     assert.match(h, /<b>Stage <span class="ca-cmd-n">1<\/span><\/b>/);
     assert.doesNotMatch(h, /Mentions|Dates moved/, 'a group with nothing is not drawn');
     /* RE-POINTED 30 Nov 2026 (Deep Check R25-7): a group over several contracts opens all of them (the Contracts list on

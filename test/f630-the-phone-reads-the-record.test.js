@@ -28,7 +28,7 @@ function stage(over = {}){
     { runScripts: 'outside-only', url: 'https://hati.test/' });
   const w = dom.window;
   const log = { toasts: [], looks: 0, leaves: [] };
-  const C = over.contract || { id: 'MK-1', name: 'Supply', counterparty: 'Naivas', status: 'Draft', obligations: [], audit: [] };
+  const C = over.contract || { id: 'MK-1', name: 'Supply', counterparty: 'Navira', status: 'Draft', obligations: [], audit: [] };
   Object.assign(w, {
     state: { activeId: C.id, contracts: [C] },
     i18t: (k, p) => k + (p ? ' ' + JSON.stringify(p) : ''),

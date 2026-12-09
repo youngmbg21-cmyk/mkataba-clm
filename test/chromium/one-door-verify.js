@@ -52,7 +52,7 @@ const SAY = "Two-year raw material supply agreement with Nandi Dairy, 45-day pay
 (async () => {
   try { fs.mkdirSync(OUT, { recursive: true }); } catch (_) {}
   const h = await H.startHati({ HATI_AGENTS_AUTO: 'off' });
-  await H.seedWorkspace(h, { contracts: [H.fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kabras Sugar', H.FOLDER_A, 48000000, 'Under Review')], approvalRules: [] });
+  await H.seedWorkspace(h, { contracts: [H.fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kalimo Sugar', H.FOLDER_A, 48000000, 'Under Review')], approvalRules: [] });
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const errors = [];
   try {

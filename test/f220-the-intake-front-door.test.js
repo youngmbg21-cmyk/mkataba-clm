@@ -100,9 +100,9 @@ describe('F220 — the front door, against a real server', () => {
 
   test('scope is scope, in both directions', async () => {
     await W.admin.json('/api/intake', { method: 'POST', body: {
-      title: 'Naivas listing paperwork', need: 'Modern trade listing, folder B.', folder: FOLDER_B } });
+      title: 'Navira listing paperwork', need: 'Modern trade listing, folder B.', folder: FOLDER_B } });
     const restricted = await W.restricted.json('/api/intake');
-    assert.ok(!restricted.requests.some(x => /Naivas/.test(x.title)),
+    assert.ok(!restricted.requests.some(x => /Navira/.test(x.title)),
       'an editor never sees a request filed in a stream they cannot open');
     const intoHidden = await W.restricted.raw('/api/intake', { method: 'POST', body: {
       title: 'Sneaking into folder B', need: 'x', folder: FOLDER_B } });

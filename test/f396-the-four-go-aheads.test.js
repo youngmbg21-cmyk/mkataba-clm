@@ -301,7 +301,7 @@ describe('f396 (4) — a renewal\'s Decide reads the contract again', () => {
     const { win } = buildWorld({ triage: true });
     const TEXT = 'The Buyer shall pay each undisputed invoice within sixty (60) days of receipt. '
       + 'The Supplier shall maintain insurance for the term. This Agreement is governed by the laws of Kenya. ';
-    const c = { id: 'MK-143', name: 'Primary Distribution', counterparty: 'Sendy Ltd', status: 'Signed', source: 'upload',
+    const c = { id: 'MK-143', name: 'Primary Distribution', counterparty: 'Senda Ltd', status: 'Signed', source: 'upload',
       folder: 'proc', owner: { id: 'u1', name: 'Wanjiru Kamau' }, audit: [], obligations: [], comments: [],
       upload: { name: 's.docx', extractedText: TEXT } };
     win.state.contracts = [c];
@@ -343,7 +343,7 @@ describe('f396 (4) — a renewal\'s Decide reads the contract again', () => {
     const { win } = buildWorld({ triage: true });
     const TEXT = 'The Buyer shall pay each undisputed invoice within sixty (60) days of receipt. '
       + 'The Supplier shall maintain insurance for the term. This Agreement is governed by the laws of Kenya. ';
-    const mk = status => ({ id: 'MK-9' + status.length, name: 'Supply', counterparty: 'Sendy Ltd', status, source: 'upload',
+    const mk = status => ({ id: 'MK-9' + status.length, name: 'Supply', counterparty: 'Senda Ltd', status, source: 'upload',
       folder: 'proc', owner: { id: 'u1', name: 'Wanjiru Kamau' }, audit: [], obligations: [], comments: [], fields: {},
       upload: { name: 's.docx', extractedText: TEXT } });
     const ran = [];

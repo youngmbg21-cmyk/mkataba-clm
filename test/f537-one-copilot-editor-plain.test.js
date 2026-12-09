@@ -42,7 +42,7 @@ function stage(files){
 const NOTES = 'Now I have the context. The contract is a Software as a Service Agreement. However, I notice the user said "The drafter has now asked".\n\n'
   + 'Let me draft a response that limits the audit.\n{"advice":"Let me draft","whyChange":"x","whatItDoes":"y","proposedText":"First draft wording."}\n\n'
   + 'Wait, I should reconsider. Let me refine:\n'
-  + '{"advice":"Worth proposing.","whyChange":"As written, Maersk can audit each scope every year, and you pay for any audit that finds a 5% overcharge.",'
+  + '{"advice":"Worth proposing.","whyChange":"As written, Mervik can audit each scope every year, and you pay for any audit that finds a 5% overcharge.",'
   + '"whatItDoes":"One audit a year in total, 30 days\' notice, and you pay only reasonable, direct audit costs.","proposedText":"The Customer may audit the Supplier once in each contract year on thirty (30) days\' written notice."}';
 
 describe('f537 (1) B1 plain words over the wording', () => {
@@ -52,7 +52,7 @@ describe('f537 (1) B1 plain words over the wording', () => {
     const r = await ai.copilotPropose({ ask: 'Rewrite.', passage: 'The Customer may audit the Supplier.' });
     assert.match(r.proposedText, /once in each contract year/);
     assert.ok(r.explain, 'the two parts came back');
-    assert.match(r.explain.why, /^As written, Maersk can audit/);
+    assert.match(r.explain.why, /^As written, Mervik can audit/);
     assert.match(r.explain.does, /^One audit a year in total/);
     assert.ok(!/Now I have|Let me|Wait/.test(JSON.stringify(r)), 'no working notes anywhere in what the editor draws from');
   });
@@ -104,11 +104,11 @@ describe('f537 (2) B2 one short title', () => {
     assert.equal(w.riskTitleOf({ src: 'scan', id: 't-law', kind: 'missing', title: 'No governing law clause' }), 'Governing law · missing');
     assert.equal(w.riskTitleOf({ src: 'brief', title: 'Audit costs · could fall on us', say: 'Long sentence.' }), 'Audit costs · could fall on us');
     /* never a cut sentence (Young, 6 Oct 2026): a long title is NAMED */
-    assert.equal(w.riskTitleOf({ src: 'brief', title: 'Maersk can audit the supplier performance including site visits', say: 'Long.' }), 'Audit · worth a look');
+    assert.equal(w.riskTitleOf({ src: 'brief', title: 'Mervik can audit the supplier performance including site visits', say: 'Long.' }), 'Audit · worth a look');
     assert.equal(w.riskTitleOf({ src: 'brief', title: 'Either party can walk away from this contract at any time', say: 'Long.' }), 'Termination · easy to end');
     assert.equal(w.riskTitleOf({ src: 'brief', title: 'Notices sent by email are only valid once confirmed in writing', say: 'Long.' }), 'Notices · by email');
     assert.equal(w.riskTitleOf({ src: 'brief', title: 'You cannot transfer or assign this contract to anyone else', say: 'Long.' }), 'Assignment · restricted');
-    for (const t of ['Maersk can audit the supplier performance including site visits', 'A long sentence about nothing a table knows at all here'])
+    for (const t of ['Mervik can audit the supplier performance including site visits', 'A long sentence about nothing a table knows at all here'])
       assert.doesNotMatch(w.riskTitleOf({ src: 'brief', title: t, say: 'x' }), /…/);
     assert.equal(w.riskTitleOf({ src: 'brief', title: 'The liability cap leaves out indirect losses only.', say: '' }), 'Liability · worth a look');
     assert.equal(w.riskTitleOf({ src: 'odd', title: 'Payment is due within ninety days of the invoice date.', say: '' }), 'Payment terms · unusual term');

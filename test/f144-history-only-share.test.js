@@ -55,7 +55,7 @@ const KEEP = {
 
 function contractWithEverything(){
   return {
-    id: 'MK-H1', name: 'Warehousing Services Agreement', counterparty: 'Brut Africa Ltd',
+    id: 'MK-H1', name: 'Warehousing Services Agreement', counterparty: 'Brava Africa Ltd',
     folder: 'proc', value: 4200000, valueType: 'standard', template: 'WH',
     status: 'Under Review', format: 'text',
     redlineText: `Article 1 Payment\n\n${SECRETS.body}`,
@@ -268,7 +268,7 @@ describe('f144 — the page a history link opens', () => {
       viewOnly: true, org: 'Highland Corporate Ltd', sharedBy: 'Wanjiru Kamau',
       at: '2026-08-01T09:00:00.000Z',
       contract: { id: 'MK-H1', name: 'Warehousing Services Agreement',
-        counterparty: 'Brut Africa Ltd',
+        counterparty: 'Brava Africa Ltd',
         changes: [{ id: 'CHG-001', clauseId: 'cl-1', clauseLabel: 'Article 1 Payment',
           changeType: 'modify', status: 'accepted', summary: 'Payment terms extended',
           newText: 'Payable within sixty (60) days.',

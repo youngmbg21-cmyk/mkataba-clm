@@ -37,7 +37,7 @@ function sandbox(pts, tab){
   vm.runInContext('const cePtsTicked = () => (_cePts ? _cePts.list.filter(p => p.on) : []);\n' + fnSrc(CE, 'cePointsHtml') + '\n' + fnSrc(CE, 'cePointsAsk'), ctx);
   return ctx;
 }
-const PTS = () => ({ list: [{ t: 'No cap on increases', q: 'AIT may adjust pricing', s: 'need', on: true },
+const PTS = () => ({ list: [{ t: 'No cap on increases', q: 'AWL may adjust pricing', s: 'need', on: true },
   { t: 'Any new tax lands on us', q: 'significant increases in external costs', s: 'need', on: false },
   { t: 'No set-off', q: 'Payments shall be made in full', s: 'look', on: true }] });
 
@@ -56,7 +56,7 @@ test('f1011 (2) the panel: one row per point, a tick box, the words quoted — a
   assert.equal((html.match(/<li class="ce-pt/g) || []).length, 3);
   assert.equal((html.match(/role="checkbox"/g) || []).length, 3, 'a tick box on every row');
   assert.equal((html.match(/aria-checked="true"/g) || []).length, 2);
-  assert.match(html, /<q class="ce-pt-q">AIT may adjust pricing<\/q>/);
+  assert.match(html, /<q class="ce-pt-q">AWL may adjust pricing<\/q>/);
   assert.doesNotMatch(html, /class="n"|lg-r|ce-pt-n/, 'no number markers (owner: "delete them")');
   assert.match(html, /<b>What to watch<\/b>/, 'the place named in bold, as drawn');
   assert.match(html, /You came from <b>What to watch<\/b> on 3 · 3 points\./, 'says the clause number and how many');
@@ -78,7 +78,7 @@ test('f1011 (4) only on the conversation tab, and nothing without points', () =>
 
 test('f1011 (5) the ticked points ride to Jambo beside the question, through the ONE ask door', () => {
   const ask = vm.runInContext('cePointsAsk()', sandbox(PTS()));
-  assert.equal(ask, 'PROMPT:\n- No cap on increases (the words: "AIT may adjust pricing")\n- No set-off (the words: "Payments shall be made in full")');
+  assert.equal(ask, 'PROMPT:\n- No cap on increases (the words: "AWL may adjust pricing")\n- No set-off (the words: "Payments shall be made in full")');
   assert.match(fnSrc(CE, 'ceAsk'), /ceTheirAsk\(\), scope \? '' : cePointsAsk\(\)\]\.filter\(Boolean\)\.join\('\\n'\)/);
   assert.match(fnSrc(CE, 'cePointsDraft'), /ceAsk\(_cetn\('ce_pts_draft_q', k, \{ n: k \}\)\)/, 'the press is a question to the same door');
   assert.doesNotMatch(fnSrc(CE, 'cePointsHtml'), /cost|call|credit/i, 'no Jambo call is said (rule 4, f975)');

@@ -32,7 +32,7 @@ function world(){
   const cs = []; let i = 0;
   const add = o => cs.push(Object.assign({ id: 'MK-' + (100 + i), name: 'A ' + i, status: 'Signed', value: 1e6, expiry: mon(6 + (i % 9)), audit: [], metadata: {}, _raisedAt: mon(-30) }, o, { id: 'MK-' + (100 + i++) }));
   for (let k = 0; k < 8; k++) add({ counterparty: 'Juno AB', folder: k % 2 ? 'proc' : 'sales', signedAt: mon(-k - 1) });
-  for (let k = 0; k < 6; k++) add({ counterparty: 'Naivas', folder: 'proc', signedAt: mon(-k - 2) });
+  for (let k = 0; k < 6; k++) add({ counterparty: 'Navira', folder: 'proc', signedAt: mon(-k - 2) });
   for (let k = 0; k < 4; k++) add({ counterparty: 'Baltic Oy', folder: 'sales', status: 'Draft', value: 5e6 });
   const w = buildWorld({ intelView: true }).win;
   w.state = { contracts: cs, settings: {}, view: 'dashboard' };
@@ -80,11 +80,11 @@ describe('F483 (1) — a follow-up changes the open chart', () => {
     w.hbAsk('as bars');
     assert.equal(w.hbS().recipe[k].pic, 'bars');
   });
-  test('"only Naivas" narrows the open chart: a card nested under it, its own contracts only', () => {
+  test('"only Navira" narrows the open chart: a card nested under it, its own contracts only', () => {
     const w = world();
     const k = open(w, 'signed contracts by stream');
     const before = planNow(w).D.n;
-    const said = text(w.hbAsk('only Naivas'));
+    const said = text(w.hbAsk('only Navira'));
     const s = w.hbS();
     assert.equal(s.path.length, 2, 'nested under the open card');
     assert.equal(s.path[0], k);
@@ -98,8 +98,8 @@ describe('F483 (1) — a follow-up changes the open chart', () => {
     open(w, 'Juno contracts by month');
     w.hbAsk('all contracts by stage');
     assert.equal(w.hbS().path.slice(-1)[0], 'q:all contracts by stage');
-    w.hbAsk('Naivas contracts by month');
-    assert.equal(w.hbS().path.slice(-1)[0], 'q:Naivas contracts by month');
+    w.hbAsk('Navira contracts by month');
+    assert.equal(w.hbS().path.slice(-1)[0], 'q:Navira contracts by month');
     assert.equal(w.hbS().path.length, 1);
   });
   test('"agreements that are past due" is a new question, not a narrowing of the open chart', () => {

@@ -20,28 +20,28 @@
 const { chromium } = require('playwright-core');
 const { startHati, seedWorkspace, fixtureContract } = require('../helpers');
 const until = async (p, fn, a, ms = 15000) => { try { await p.waitForFunction(fn, a, { timeout: ms }); return true; } catch (_) { return false; } };
-const HTML = '<h1>WAREHOUSING AND TRANSPORTATION SERVICES AGREEMENT</h1><p>This Agreement is made between AIT Worldwide Logistics Norway AS ("AIT") and the Customer.</p>'
-  + '<h2>1. Services</h2><p>AIT shall provide warehousing and transportation services as described in the schedules.</p>'
-  + '<h2>2. Pricing and Payment</h2><p>The Customer shall pay all rates and charges specified in the applicable rate schedules.</p><p>AIT may revise pricing by providing thirty (30) days\' written notice.</p>'
-  + '<h2>3. Liability</h2><p>AIT\'s liability for loss of or damage to goods is limited to two (2) SDR per kilogram.</p>'
-  + '<h2>4. Insurance</h2><p>AIT shall maintain insurance appropriate to the Services, without specifying coverage types or minimum amounts.</p>'
+const HTML = '<h1>WAREHOUSING AND TRANSPORTATION SERVICES AGREEMENT</h1><p>This Agreement is made between Aerion Worldwide Logistics Norway AS ("AWL") and the Customer.</p>'
+  + '<h2>1. Services</h2><p>AWL shall provide warehousing and transportation services as described in the schedules.</p>'
+  + '<h2>2. Pricing and Payment</h2><p>The Customer shall pay all rates and charges specified in the applicable rate schedules.</p><p>AWL may revise pricing by providing thirty (30) days\' written notice.</p>'
+  + '<h2>3. Liability</h2><p>AWL\'s liability for loss of or damage to goods is limited to two (2) SDR per kilogram.</p>'
+  + '<h2>4. Insurance</h2><p>AWL shall maintain insurance appropriate to the Services, without specifying coverage types or minimum amounts.</p>'
   + '<h2>5. Governing Law</h2><p>This Agreement is governed by the laws of Norway.</p>';
 const SCAN = { at: 'today', on: new Date().toISOString().slice(0, 10), lang: 'en', dismissed: [], findings: [
-  { id: 'f-price', sev: 'high', kind: 'risk', title: 'AIT can raise prices on its own say', quote: 'AIT may revise pricing by providing thirty (30) days\' written notice.',
-    what: 'AIT can change prices with only a notice.', why: 'Your costs could rise with no cap.', fix: 'Tie increases to verified costs and cap them.' },
+  { id: 'f-price', sev: 'high', kind: 'risk', title: 'AWL can raise prices on its own say', quote: 'AWL may revise pricing by providing thirty (30) days\' written notice.',
+    what: 'AWL can change prices with only a notice.', why: 'Your costs could rise with no cap.', fix: 'Tie increases to verified costs and cap them.' },
   { id: 'f-liab', sev: 'medium', kind: 'risk', title: 'Liability for goods is very low', quote: 'limited to two (2) SDR per kilogram',
-    what: 'AIT pays very little for lost goods.', why: 'A lost pallet could cost far more.', fix: 'Raise the limit.' },
+    what: 'AWL pays very little for lost goods.', why: 'A lost pallet could cost far more.', fix: 'Raise the limit.' },
   { id: 'f-ins', sev: 'medium', kind: 'risk', title: 'No coverage types or amounts', quote: 'without specifying coverage types or minimum amounts',
     what: 'The insurance is not defined.', why: 'You cannot check it covers a loss.', fix: 'Name the cover and the amounts.' }] };
 (async () => {
   const h = await startHati();
-  const c = fixtureContract('MK-382', 'Warehousing and Transportation Services', 'AIT Worldwide Logistics Norway AS', 'proc', 1200000, 'Under Review', 'x');
+  const c = fixtureContract('MK-382', 'Warehousing and Transportation Services', 'Aerion Worldwide Logistics Norway AS', 'proc', 1200000, 'Under Review', 'x');
   Object.assign(c, { redlineText: HTML, format: 'rich', template: null, source: 'upload', fields: {}, scan: SCAN,
     playbook: { verdicts: [
-      { category: 'Price changes', status: 'deviation', quote: 'AIT may revise pricing by providing thirty (30) days\' written notice.', position: 'Prices fixed for a year' },
+      { category: 'Price changes', status: 'deviation', quote: 'AWL may revise pricing by providing thirty (30) days\' written notice.', position: 'Prices fixed for a year' },
       { category: 'Governing law', status: 'deviation', quote: 'This Agreement is governed by the laws of Norway.', position: 'Swedish law' },
       { category: 'Data protection', status: 'missing', position: 'A data processing clause' }] },
-    upload: { name: 'AIT.docx', extractedText: HTML.replace(/<[^>]+>/g, ' '), uploadedAt: new Date().toISOString() } });
+    upload: { name: 'AWL.docx', extractedText: HTML.replace(/<[^>]+>/g, ' '), uploadedAt: new Date().toISOString() } });
   await seedWorkspace(h, { contracts: [c] });
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN || (require('node:fs').existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined), args: ['--no-sandbox'] });
   const p = await b.newPage({ viewport: { width: 1440, height: 780 } });
@@ -53,7 +53,7 @@ const SCAN = { at: 'today', on: new Date().toISOString().slice(0, 10), lang: 'en
     const c = getContract('MK-382'); if (window.ensureFull) await ensureFull(c);
     const cl = negoClauseList(c).find(x => /Pricing/.test(String(x.heading || x.headingText || '') + ' ' + x.text));
     if (!cl) return 'no clause';
-    try { await negoEditClause(c, cl.clauseId, '<p>The Customer shall pay all rates and charges specified in the applicable rate schedules.</p><p>AIT may adjust pricing to reflect a verified increase in external costs, and any such adjustment shall not exceed ten (10) per cent in any twelve (12) month period.</p>', { side: 'owner', author: 'Young' }); await persist(c); } catch (e) { return 'ERR ' + e.message; }
+    try { await negoEditClause(c, cl.clauseId, '<p>The Customer shall pay all rates and charges specified in the applicable rate schedules.</p><p>AWL may adjust pricing to reflect a verified increase in external costs, and any such adjustment shall not exceed ten (10) per cent in any twelve (12) month period.</p>', { side: 'owner', author: 'Young' }); await persist(c); } catch (e) { return 'ERR ' + e.message; }
     return (c.changes || []).length; });
   console.log('filed', filed);
   await p.evaluate(() => { setView('dashboard'); pdRedOpen('MK-382'); });

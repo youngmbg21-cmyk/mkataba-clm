@@ -28,13 +28,13 @@ const EXEC = process.env.CHROMIUM_BIN
 let pass = 0, fail = 0;
 const ok = (name, good, detail) => { good ? pass++ : fail++; console.log(`${good ? 'PASS' : 'FAIL'}  ${name}${detail != null ? ' — ' + detail : ''}`); };
 const DOC = ['WAREHOUSING AND TRANSPORTATION SERVICES AGREEMENT',
-  '1. Services and Applicable Terms', 'AIT shall provide warehousing, transportation and related logistics services to the Customer in accordance with this Agreement. These terms are incorporated by reference.',
+  '1. Services and Applicable Terms', 'AWL shall provide warehousing, transportation and related logistics services to the Customer in accordance with this Agreement. These terms are incorporated by reference.',
   '2. Term and Termination', 'This Agreement shall remain in force for an initial term of three (3) years from the Effective Date. Either party may terminate by six (6) months written notice.',
   '3. Pricing and Payment', 'Prices are set out in Appendix 1. Invoices are payable within thirty (30) days. Late payment carries interest of 8% per year.',
-  '4. Independent Contractor', 'AIT is an independent contractor.',
-  '5. Limitation of Liability', 'AIT liability is limited to the fees paid in the prior twelve months, except for gross negligence.',
+  '4. Independent Contractor', 'AWL is an independent contractor.',
+  '5. Limitation of Liability', 'AWL liability is limited to the fees paid in the prior twelve months, except for gross negligence.',
   '6. Assignment', 'Neither party may assign without consent.',
-  '7. Insurance', 'AIT shall maintain cargo insurance.',
+  '7. Insurance', 'AWL shall maintain cargo insurance.',
   '8. Entire Agreement', 'This is the entire agreement.',
   '9. Counterparts and Electronic Signatures', 'This Agreement may be signed electronically.'].join('\n');
 const SCAN = { at: 'today', on: '2026-10-05', dismissed: [], findings: [
@@ -53,8 +53,8 @@ const until = async (page, fn, arg, ms = 8000) => page.waitForFunction(fn, arg, 
     const me = (await W.admin.json('/api/bootstrap')).me;
     const owner = { id: me.id, name: me.name };
     const put = c => W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
-    await put(Object.assign(fixtureContract('MK-HP1', 'Warehousing and Transportation Services Agreement', 'AIT Worldwide Logistics Norway AS', FOLDER_A, 900000, 'Under Review', DOC), { owner, scan: SCAN }));
-    await put(Object.assign(fixtureContract('MK-HP2', 'Warehousing and Transportation Services', 'AIT Worldwide Logistics', FOLDER_A, 900000, 'Under Review', DOC),
+    await put(Object.assign(fixtureContract('MK-HP1', 'Warehousing and Transportation Services Agreement', 'Aerion Worldwide Logistics Norway AS', FOLDER_A, 900000, 'Under Review', DOC), { owner, scan: SCAN }));
+    await put(Object.assign(fixtureContract('MK-HP2', 'Warehousing and Transportation Services', 'Aerion Worldwide Logistics', FOLDER_A, 900000, 'Under Review', DOC),
       { owner, scan: SCAN, rounds: [{ n: 1, at: '2026-10-01T10:00:00Z', by: 'Amina', sent: true }] }));
 
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });

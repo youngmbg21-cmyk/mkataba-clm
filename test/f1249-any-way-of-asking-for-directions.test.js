@@ -23,7 +23,7 @@ describe('f1249 any reasonable way of asking for directions', () => {
     ['hur skapar jag ett nytt avtal', '2.1'], ['hur gör jag för att ladda upp ett avtal', '2.2'], ['hur lägger jag till en kollega', '7.1'],
     ['visa mig hur man skickar ett avtal för signering', '4.3'], ['guida mig genom att ladda upp ett avtal', '2.2']];
   for (const [q, k] of guided) test('guided steps: ' + q, () => assert.equal(T.teachGuideOf(q), k));
-  const not = ['walk me through my renewals', 'show me value by stream', 'show me', 'help me with Naivas', 'how should I handle the liability cap',
+  const not = ['walk me through my renewals', 'show me value by stream', 'show me', 'help me with Navira', 'how should I handle the liability cap',
     'what is our liability cap', 'show me signed contracts', 'walk me through MK-B2', 'how do I negotiate the indemnity clause'];
   for (const q of not) test('not directions: ' + q, () => assert.equal(T.teachGuideOf(q), null));
   test('a move stays a move', () => assert.equal(T.teachHowOf('how do I get to the calendar'), null));

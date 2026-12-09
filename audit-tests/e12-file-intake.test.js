@@ -166,7 +166,7 @@ function doorsFor(h, W, ctx) {
     } },
     contractInline: { max: 10 * 1024 * 1024, docs: true, async send(buf, name, mime) {
       const id = 'MK-E12-IN-' + (++n);
-      const c = { ...H.fixtureContract(id, 'Inline E12 ' + n, 'Kabras Sugar', H.FOLDER_A, 0, 'Draft', ''),
+      const c = { ...H.fixtureContract(id, 'Inline E12 ' + n, 'Kalimo Sugar', H.FOLDER_A, 0, 'Draft', ''),
         source: 'upload', upload: { fileName: name, mime, dataUrl: du(mime, buf), extractedText: 'x', textChars: 1 } };
       return plain(await W.admin.raw('/api/contracts/' + id, { method: 'PUT', body: { contract: c, baseVersion: 0 } }));
     } },

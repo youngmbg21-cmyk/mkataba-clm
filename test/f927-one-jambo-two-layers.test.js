@@ -24,7 +24,7 @@ const R = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 /* ---- the free reader, run as the page runs it (the stage f869 (7) uses) ---- */
 function navStage(){
-  const contracts = [{ id: 'MK-A1', contractNo: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar', status: 'Signed', folder: 'proc' },
+  const contracts = [{ id: 'MK-A1', contractNo: 'MK-A1', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar', status: 'Signed', folder: 'proc' },
     { id: 'MK-D2', contractNo: 'MK-D2', name: 'Office Lease — Westlands', counterparty: 'Westlands Towers', status: 'Signed', folder: 'corp' },
     { id: 'MK-C2', contractNo: 'MK-C2', name: 'Cold Chain Haulage', counterparty: 'Juno Logistics', status: 'Draft', folder: 'dist' },
     { id: 'MK-C1', contractNo: 'MK-C1', name: 'Warehousing', counterparty: 'Juno Logistics', status: 'Signed', folder: 'dist' }];
@@ -53,7 +53,7 @@ describe('f927 (1) the Board\'s reader: a thing named with the board is that thi
     const rest = fnOf(HB, 'hbBoardRest', { HB_BOARD_WORDS_RE: /\b(?:on|onto|to|in|på|till|i)?\s*(?:the\s+)?(?:board|dashboard|tavlan)\b/gi,
       HB_BOARD_LEAD_RE: /^(?:show|show me|put|take me|go|back|open|visa|ta mig|gå|tillbaka|me|us|please|snälla)(?:\s+(?:show|me|us|please|snälla|to|back))*$/i });
     assert.equal(rest('show me juno llc on the board'), 'show me juno llc');
-    assert.equal(rest('put the naivas contracts on the board'), 'put the naivas contracts');
+    assert.equal(rest('put the navira contracts on the board'), 'put the navira contracts');
     assert.equal(rest('back to the board'), '');
     assert.equal(rest('board'), '');
     assert.equal(rest('visa juno llc på tavlan'), 'visa juno llc');
@@ -118,9 +118,9 @@ describe('f927 (4) the screen\'s sentence carries the map and the Board, the sam
     assert.equal(a, b);
   });
   test('the Board: as it stands, and the model told to answer from it', () => {
-    const page = { view: 'dashboard', name: 'Home (the Board)', face: 'board', board: 'Your book (the six figures at the top): 10 live contracts.\nOpen card: "Naivas".' };
+    const page = { view: 'dashboard', name: 'Home (the Board)', face: 'board', board: 'Your book (the six figures at the top): 10 live contracts.\nOpen card: "Navira".' };
     const a = mineSays(page), b = serverSays(page);
-    assert.ok(a.includes('The Board as it stands:\nYour book (the six figures at the top): 10 live contracts. Open card: "Naivas".\nAnswer from these numbers when the question is about the Board. '), a);
+    assert.ok(a.includes('The Board as it stands:\nYour book (the six figures at the top): 10 live contracts. Open card: "Navira".\nAnswer from these numbers when the question is about the Board. '), a);
     assert.equal(a, b);
   });
   test('aiPageContext names the face and borrows the two readings, never counting itself', () => {
@@ -224,7 +224,7 @@ describe('f927 (9) one rule in every box (owner, 24 Oct 2026, "give all the jamb
     for (const q of ['build me a renewals dashboard', 'make a chart of renewals', 'bubble chart of value for the grumpy suppliers', 'build me a story of our negotiation friction over the last year']) assert.ok(CHART.test(q), q + ' is an ask to draw');
     for (const q of ['create a table for juno llc payment terms', 'tell me where we have the highest risk']) assert.ok(!CHART.test(q), q + ' is the brain\'s');
     for (const q of ['create a table for juno llc payment terms', 'make me a chart of renewals', 'build a quick list of the late ones', 'skapa en tabell över betalningsvillkor']) assert.ok(AN.test(q), q);
-    for (const q of ['draft an NDA with Volvo', 'create a distributor agreement with Juno']) assert.ok(!AN.test(q), q);
+    for (const q of ['draft an NDA with Velta', 'create a distributor agreement with Juno']) assert.ok(!AN.test(q), q);
   });
   test('the readers are published and asked where the words arrive', () => {
     assert.ok(/Object\.assign\(window, \{[^}]*hbCommandAsk, hbDrawAsk/.test(HB) && HB.includes('hbChartWords'));

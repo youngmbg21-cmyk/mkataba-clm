@@ -42,7 +42,7 @@ describe('F515 (A) — every offered question draws, free, on the open card', ()
 
 describe('F515 (B) — few, and only where they can be pressed', () => {
   test('nothing on an empty card', () => {
-    const w = boardWorld(); w.hbAsk('Tuskys contracts signed in 1999 by stage');
+    const w = boardWorld(); w.hbAsk('Tuskon contracts signed in 1999 by stage');
     const key = openKey(w);
     if (key && w.hbDigData(key, w.hbS().lens).n === 0) assert.deepEqual(J(w.hbNextQuestions(key)), []);
     assert.deepEqual(J(w.hbNextQuestions('q:nothing open')), [], 'a key that is not the open card offers nothing');

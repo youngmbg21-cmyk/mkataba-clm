@@ -41,7 +41,7 @@ const F = require('./clausefixtures.js');
 
 function protoContract(over = {}){
   return { id: 'MK-248', name: 'Customer Information Request',
-    counterparty: 'Brut Africa Ltd', template: 'WH', status: 'Under Review',
+    counterparty: 'Brava Africa Ltd', template: 'WH', status: 'Under Review',
     folder: 'dist', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
     signatures: [], comments: [], redlineText: F.protoRich(), format: 'rich', ...over };
 }
@@ -82,7 +82,7 @@ describe('a draft contract is untouched by the lock', () => {
     const cl = win.negoClauseList(c)[0];
     const ch = await win.negoEditClause(c, cl.clauseId,
       { newText: cl.text + ' Amended by agreement.' },
-      { side: 'counterparty', author: 'Moses Kurua · Brut Africa Ltd' });
+      { side: 'counterparty', author: 'Moses Kurua · Brava Africa Ltd' });
     assert.ok(ch, 'a draft must still accept an authored change');
     assert.equal(c.changes.length, 1);
   });
@@ -96,7 +96,7 @@ describe('a draft contract is untouched by the lock', () => {
       { side: 'owner', author: 'Wanjiru Kamau' });
     assert.ok(ins, 'a draft must still accept an insertion');
     const del = await win.negoDeleteClause(c, list[1].clauseId,
-      { side: 'counterparty', author: 'Moses Kurua · Brut Africa Ltd' });
+      { side: 'counterparty', author: 'Moses Kurua · Brava Africa Ltd' });
     assert.ok(del, 'a draft must still accept a proposed deletion');
   });
 });
@@ -167,7 +167,7 @@ describe('an executed contract files no authored change', () => {
         win.negoInit(c);
         const before = snapshot(win, c);
         const ch = await win.negoDeleteClause(c, target,
-          { side: 'counterparty', author: 'Moses Kurua · Brut Africa Ltd' });
+          { side: 'counterparty', author: 'Moses Kurua · Brava Africa Ltd' });
         assert.equal(ch, null);
         assert.equal(snapshot(win, c), before);
       });
@@ -195,7 +195,7 @@ describe('the lock does not depend on which side is asking', () => {
     const before = snapshot(win, c);
     const ch = await win.negoEditClause(c, cl.clauseId,
       { newText: 'Their late edit.' },
-      { side: 'counterparty', author: 'Moses Kurua · Brut Africa Ltd' });
+      { side: 'counterparty', author: 'Moses Kurua · Brava Africa Ltd' });
     assert.equal(ch, null);
     assert.equal(snapshot(win, c), before);
   });
@@ -217,7 +217,7 @@ describe('the lock is about new writes, not about existing history', () => {
     const cl = win.negoClauseList(c)[0];
     const ch = await win.negoEditClause(c, cl.clauseId,
       { newText: cl.text + ' As agreed in round one.' },
-      { side: 'counterparty', author: 'Moses Kurua · Brut Africa Ltd' });
+      { side: 'counterparty', author: 'Moses Kurua · Brava Africa Ltd' });
     assert.ok(ch);
     win.negoResolve(c, ch.id, 'accepted', { side: 'owner', by: 'Wanjiru Kamau' });
 

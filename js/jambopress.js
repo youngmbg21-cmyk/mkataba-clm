@@ -18,7 +18,7 @@
      and asks before anything leaves), else the contract's next step
      (caNextSteps: answer the redlines, name a signer, share → the letter on
      the send screen, never sent). Nothing acts by itself (flow rule 7).
-   · WATCHES — "tell me when Siginon replies", "warn me if any contract renews
+   · WATCHES — "tell me when Sigoran replies", "warn me if any contract renews
      within 60 days", "remind me Friday about the NDA" are read WITHOUT AI
      (watchRead); Jambo proposes the watch as a card and the person presses
      Start watching; the record is the server's (/api/me/watches, the person's

@@ -58,7 +58,7 @@ test('f1063 (2) the head: Stop alone while it reads, Ask another once stopped; t
 test('f1063 (3) the server throws a read away: only what it wrote, the walls, and a batch still with Jambo', async () => {
   const h = await startHati();
   try {
-    const cs = ids(6).map(id => fixtureContract(id, 'Supply Agreement', 'Kabras Sugar', FOLDER_A, 1000000, 'Signed',
+    const cs = ids(6).map(id => fixtureContract(id, 'Supply Agreement', 'Kalimo Sugar', FOLDER_A, 1000000, 'Signed',
       'SUPPLY AGREEMENT\n\n12. Data\nThe Supplier acts as data processor under a data processing agreement.'));
     const W = await seedWorkspace(h, { contracts: cs });
     const Q = 'Does the supplier act as a data processor?';

@@ -45,8 +45,8 @@ describe('F457 (2) — one party, one group', () => {
     const w = buildWorld({ intelView: true }).win;
     w.state = { contracts: [
       { id: 'A', counterparty: 'Juno Logistics Ltd' }, { id: 'B', counterparty: 'Juno Logistics Ltd' },
-      { id: 'C', counterparty: 'juno  logistics ltd ' }, { id: 'D', counterparty: 'Naivas Supermarkets' },
-      { id: 'E', counterparty: 'Naivas Supermarket' }, { id: 'F', counterparty: '' }], settings: {} };
+      { id: 'C', counterparty: 'juno  logistics ltd ' }, { id: 'D', counterparty: 'Navira Supermarkets' },
+      { id: 'E', counterparty: 'Navira Supermarket' }, { id: 'F', counterparty: '' }], settings: {} };
     return w;
   };
   test('capitals and spacing fold; the spelling most of the book uses is printed', () => {
@@ -57,8 +57,8 @@ describe('F457 (2) — one party, one group', () => {
   });
   test('a different spelling is a different name — HaTi does not guess two parties are one', () => {
     const w = world();
-    assert.equal(w.graphPartyLabel('Naivas Supermarket'), 'Naivas Supermarket');
-    assert.equal(w.graphPartyLabel('Naivas Supermarkets'), 'Naivas Supermarkets');
+    assert.equal(w.graphPartyLabel('Navira Supermarket'), 'Navira Supermarket');
+    assert.equal(w.graphPartyLabel('Navira Supermarkets'), 'Navira Supermarkets');
   });
   test('no name is still "No counterparty"', () => {
     const w = world();
@@ -69,8 +69,8 @@ describe('F457 (2) — one party, one group', () => {
 describe('F457 (3) — the map\'s look, asked for in words (items 4–7)', () => {
   const { buildWorld } = require('./world');
   const BOOK = [
-    { id: 'MK-101', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar', folder: 'proc', status: 'Signed', value: 48e6, metadata: {} },
-    { id: 'MK-102', name: 'Modern Trade Listing', counterparty: 'Naivas Supermarkets', folder: 'sales', status: 'Under Review', value: 85e6, metadata: {} },
+    { id: 'MK-101', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar', folder: 'proc', status: 'Signed', value: 48e6, metadata: {} },
+    { id: 'MK-102', name: 'Modern Trade Listing', counterparty: 'Navira Supermarkets', folder: 'sales', status: 'Under Review', value: 85e6, metadata: {} },
     { id: 'MK-103', name: 'Juno Freight', counterparty: 'Juno Logistics Ltd', folder: 'sales', status: 'Draft', value: 22e6, metadata: {} },
     { id: 'MK-104', name: 'Juno Fresh', counterparty: 'Juno Logistics Ltd', folder: 'proc', status: 'Signed', value: 3e6, metadata: {} },
   ];
@@ -111,7 +111,7 @@ describe('F457 (3) — the map\'s look, asked for in words (items 4–7)', () =>
     assert.equal(only.length, 1); assert.equal(only[0].names.mode, 'only'); assert.match(only[0].names.label, /Juno/);
     const hide = acts(w, 'hide the names of the drafts');
     assert.equal(hide[0].names.mode, 'hide');
-    assert.equal(acts(w, 'names only for Naivas')[0].names.mode, 'only');
+    assert.equal(acts(w, 'names only for Navira')[0].names.mode, 'only');
     assert.equal(acts(w, 'visa bara namn för Juno')[0].names.mode, 'only');
     assert.deepEqual(acts(w, 'only show names for moon phase'), [{ namesUnknown: 'moon phase' }], 'an unknown set is said, not guessed');
   });

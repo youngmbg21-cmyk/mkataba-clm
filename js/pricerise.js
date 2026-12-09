@@ -118,7 +118,7 @@ function _priceRiseReadNow(c, today){
     const p = paras[i], t = p.text;
     if (!PRICE_SUBJECT.test(t)) continue;
     const pct = PRICE_PCT.exec(t), idx = PRICE_INDEX_WORDS.test(t);
-    /* A RISE AT ONE SIDE'S WORD, ON NOTICE (user testing, 2 Dec 2026, #19: "AIT may raise its prices on thirty (30) days'
+    /* A RISE AT ONE SIDE'S WORD, ON NOTICE (user testing, 2 Dec 2026, #19: "AWL may raise its prices on thirty (30) days'
        notice" was read as nothing) — no figure and no day: kind 'notice', its notice days, never a dated duty */
     const onNotice = !pct && !idx ? PRICE_ON_NOTICE.exec(t) : null;
     if (onNotice){

@@ -22,7 +22,7 @@ const { startHati, seedWorkspace } = require('./helpers');
 /* Their own paper: Word numbers the clauses itself (f257's shape) */
 const THEIRS = mkDocx(
   styledPara('Title', null, 0, 'SUPPLY AGREEMENT')
-  + para('This Agreement is made between Highland and Naivas.')
+  + para('This Agreement is made between Highland and Navira.')
   + styledPara('Heading1', 1, 0, 'Term and Termination')
   + styledPara(null, 1, 1, 'This Agreement runs for twelve months.')
   + styledPara(null, 1, 1, 'Either party may terminate on sixty (60) days notice.')
@@ -34,7 +34,7 @@ describe('f946 (1) their own numbered file, sent back untouched, files nothing',
   test('uploaded from their Word file, returned as it was: no change is filed', async () => {
     const { win } = buildPortal();
     const up = await win.docxExtractRich(THEIRS);
-    const c = { id: 'MK-946', name: 'Supply Agreement', counterparty: 'Naivas', status: 'Draft', folder: 'proc',
+    const c = { id: 'MK-946', name: 'Supply Agreement', counterparty: 'Navira', status: 'Draft', folder: 'proc',
       source: 'upload', upload: { fileName: 'supply.docx', extractedText: up.text }, redlineText: win.sanitizeRich(up.html), format: 'rich',
       fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [] };
     win.state = Object.assign({}, win.state, { contracts: [c], activeId: c.id });

@@ -419,7 +419,7 @@ function askColDeskDrain(){
   });
 }
 function askColDeskWord(a){ return a.noWording ? _acT('ac_no_wording') : a.found ? [a.answer, a.detail].filter(Boolean).join(', ') : _acT('ac_not_found'); }
-/* the agreement, then the other side where the name does not carry it ("Supply Agreement · Kabras Sugar"), as the list's own row reads */
+/* the agreement, then the other side where the name does not carry it ("Supply Agreement · Kalimo Sugar"), as the list's own row reads */
 function askColDeskNameOf(cid){
   const c = (typeof getContract === 'function') ? getContract(cid) : null;
   if (!c) return cid;

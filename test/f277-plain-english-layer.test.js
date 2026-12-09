@@ -1328,7 +1328,7 @@ describe('f277 (14) a working text is a document', () => {
   const TEXT = [
     'SUPPLY AGREEMENT',
     '',
-    'This Agreement is made between Highland Corporate Ltd and Naivas Supermarkets.',
+    'This Agreement is made between Highland Corporate Ltd and Navira Supermarkets.',
     '',
     '1. SCOPE OF SUPPLY',
     '',
@@ -1338,7 +1338,7 @@ describe('f277 (14) a working text is a document', () => {
     '',
     '2.1 The Buyer shall pay each undisputed invoice within thirty (30) days of receipt.',
   ].join('\n');
-  const C = () => ({ id: 'MK-1', name: 'Retail Supply — Coast', counterparty: 'Naivas Supermarkets',
+  const C = () => ({ id: 'MK-1', name: 'Retail Supply — Coast', counterparty: 'Navira Supermarkets',
     redlineText: TEXT, format: 'text', changes: [], audit: [] });
 
   test('ONE READING, BOTH SURFACES — the lift is the negotiation’s own', () => {
@@ -1440,7 +1440,7 @@ describe('f277 (14) a working text is a document', () => {
       'The Agreement is amended as follows.',
       'All other terms remain in full force and effect.'].join('\n\n');
     const c = { id: 'MK-4', name: 'Amendment No. 1 — extended term',
-      counterparty: 'Naivas Supermarkets', redlineText: skeleton, format: 'text',
+      counterparty: 'Navira Supermarkets', redlineText: skeleton, format: 'text',
       changes: [], audit: [] };
     const html = win.redlineDocBody(c);
     assert.ok(/rl-paper-head/.test(html), 'the header is drawn');
@@ -1451,7 +1451,7 @@ describe('f277 (14) a working text is a document', () => {
     /* A contract whose NAME happens to appear in a recital must still get its
        header — the signal is the opening block BEING the name, not the name
        being mentioned. */
-    const c = { id: 'MK-5', name: 'Retail Supply — Coast', counterparty: 'Naivas',
+    const c = { id: 'MK-5', name: 'Retail Supply — Coast', counterparty: 'Navira',
       redlineText: ['This deed varies the Retail Supply — Coast agreement in part.',
         'The parties agree as follows.'].join('\n\n'),
       format: 'text', changes: [], audit: [] };

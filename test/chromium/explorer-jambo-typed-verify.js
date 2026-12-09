@@ -7,7 +7,7 @@
 
    Red at the parent (65bd18c): 1 (the route dropped the lens), 5c (red at 60d5200: one button, "which did you mean?"), 2 (no date-line step), 3 (the number opened the
    paper), 4 (no second ask), 5 (no two-ways buttons), 6 (the grid came with floors and size nobody asked for),
-   7 (the tag read "Naivas excluded" and "Eight contracts" was printed), 8 (the set was cleared before the follow-up),
+   7 (the tag read "Navira excluded" and "Eight contracts" was printed), 8 (the set was cleared before the follow-up),
    9 (no undo step), 5d (red at 1f23131: "top 2 folders" kept 2 contracts in each stream, no chips).
    Waits ask for the state, bounded.
 
@@ -23,7 +23,7 @@ const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const ST = ['proc', 'sales', 'mfg', 'dist', 'mktg'], SG = ['Draft', 'Under Review', 'Signed', 'Signed', 'Declined'];
 const BOOK = FIXTURES.concat(Array.from({ length: 20 }, (_, i) => {
-  const c = fixtureContract('MK-RC' + i, ['Packaging Film Supply', 'Cold Chain Logistics', 'Distributor Agreement', 'Office Lease'][i % 4], ['Naivas', 'Bidco', 'Kenafric', 'Twiga'][i % 4],
+  const c = fixtureContract('MK-RC' + i, ['Packaging Film Supply', 'Cold Chain Logistics', 'Distributor Agreement', 'Office Lease'][i % 4], ['Navira', 'Bredo', 'Kenovira', 'Ngiri'][i % 4],
     ST[i % 5], ((i * 37) % 90 + 5) * 1e6, SG[i % 5]);
   c.expiry = ['2026-12-31', '2027-03-31', '2027-09-30', '2028-06-30'][i % 4];
   c.metadata = Object.assign({}, c.metadata || {}, { category: ['supplier', 'customer', 'supplier', 'lease'][i % 4] });
@@ -49,7 +49,7 @@ const SCRIPT = (q, again) => {
   if (q === 'show me the money lens') return { note: 'x', answer: '', groupBy: 'status' };
   if (q === 'which contracts are single-sourced') return { note: 'Single-sourced', answer: 'These are the parties with no second supplier.' };
   if (q === 'switch to the grid view') return { note: 'x', answer: '', view: 'grid', floorsBy: 'status', columnsBy: 'folder', sizeBy: 'value', groupBy: 'folder' };
-  if (q === 'show Naivas only') return { note: 'Naivas excluded', answer: 'Eight contracts sit with Naivas.', where: { counterparty: ['Naivas'] } };
+  if (q === 'show Navira only') return { note: 'Navira excluded', answer: 'Eight contracts sit with Navira.', where: { counterparty: ['Navira'] } };
   if (q === 'now only the signed ones') return { note: 'x', answer: '', within: true, where: { status: ['Signed'] } };
   if (q === 'undo that') return { note: 'x', answer: '', steps: [{ do: 'undo' }] };
   /* the owner's screenshot (10 Nov 2026): the AI read "top 5 folders" as the 5 biggest IN EACH stream */
@@ -168,17 +168,17 @@ const SCRIPT = (q, again) => {
     check('6 "switch to the grid view" switches the view and adds no floors, columns or size nobody asked for', !!l6 && !l6.floors && !l6.cols && !l6.size, JSON.stringify(l6));
 
     /* ================= 7. HaTi NAMES THE SET; A COUNT IN WORDS IS CHECKED ================= */
-    await fresh(); await type('show Naivas only');
+    await fresh(); await type('show Navira only');
     const l7 = await until(() => { const l = intel.lenses.find(x => x.action === 'filter'); return l ? { label: l.label, n: l.ids.length } : null; });
     const s7 = await lastSaid();
-    check('7a the tag says what the map applied ("Naivas"), never the model\'s "Naivas excluded"', !!l7 && l7.label === 'Naivas', JSON.stringify(l7));
+    check('7a the tag says what the map applied ("Navira"), never the model\'s "Navira excluded"', !!l7 && l7.label === 'Navira', JSON.stringify(l7));
     check('7b "Eight contracts" over a different number shown is not printed', !/Eight/.test(s7), s7);
     await shot('7-honest-tag');
 
     /* ================= 8. A FOLLOW-UP NARROWS WHAT IS SHOWN ================= */
     await type('now only the signed ones');
     const l8 = await until(() => { const f = intel.lenses.filter(x => x.action === 'filter'); return f.length === 2 ? { labels: f.map(x => x.label), shown: intelActive().ids.size } : null; });
-    check('8 "now only the signed ones" narrows inside Naivas (the set was kept for it)', !!l8 && l8.shown > 0, JSON.stringify(l8));
+    check('8 "now only the signed ones" narrows inside Navira (the set was kept for it)', !!l8 && l8.shown > 0, JSON.stringify(l8));
 
     /* ================= 9. UNDO, TYPED ================= */
     await type('undo that');

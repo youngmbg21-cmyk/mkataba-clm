@@ -43,14 +43,14 @@ const tu = input => [{ type: 'tool_use', id: 'tu', name: 'clause_readings', inpu
    way a definitions clause carries one. */
 const CL = [
   { num: '1.5', heading: '1.5 Change of Control', text: '"Change of Control" means a change in who controls a party.', kind: 'clause' },
-  { num: '3.2', heading: '3.2 Termination for convenience', text: 'Maersk may terminate this Agreement for convenience on ninety (90) days notice.', kind: 'clause' },
-  { num: '3.4', heading: '3.4 Termination for Change of Control.', text: 'If the Supplier undergoes a Change of Control, Maersk may terminate this Agreement with immediate effect and without penalty.', kind: 'clause' },
+  { num: '3.2', heading: '3.2 Termination for convenience', text: 'Mervik may terminate this Agreement for convenience on ninety (90) days notice.', kind: 'clause' },
+  { num: '3.4', heading: '3.4 Termination for Change of Control.', text: 'If the Supplier undergoes a Change of Control, Mervik may terminate this Agreement with immediate effect and without penalty.', kind: 'clause' },
 ];
 
 describe('f536 (A–C) the route reads one clause, and always answers', () => {
   let h, ai, W;
   const put = id => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { baseVersion: 0, contract: {
-    id, name: 'Master Services Agreement', counterparty: 'Maersk', folder: FOLDER_A, status: 'Under Review',
+    id, name: 'Master Services Agreement', counterparty: 'Mervik', folder: FOLDER_A, status: 'Under Review',
     redlineText: '<p>x</p>', fields: {}, obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });
   before(async () => {
     ai = await startScriptedAi();
@@ -63,7 +63,7 @@ describe('f536 (A–C) the route reads one clause, and always answers', () => {
   ['3.4 Termination on Change of Control', 'Termination upon a Change of Control'].forEach((echo, n) => {
     test(`(A) THE OWNER'S REPORT: an echo reading "${echo}" lands on 3.4, the clause asked`, async () => {
       ai.reset();
-      ai.script(tu({ readings: [{ key: 'R0', heading: echo, plain: 'If the supplier changes owner, Maersk can end the deal at once.' }] }));
+      ai.script(tu({ readings: [{ key: 'R0', heading: echo, plain: 'If the supplier changes owner, Mervik can end the deal at once.' }] }));
       const out = await W.admin.json('/api/ai/readings', { method: 'POST', body: { id: 'MK-F536-A' + n, clauses: CL, only: [2] } });
       assert.equal(ai.calls.length, 1, 'Copilot was asked');
       const it = out.readings.items.find(x => x.i === 2);
@@ -86,7 +86,7 @@ describe('f536 (A–C) the route reads one clause, and always answers', () => {
 
   test('(C) a press whose clause never got an answer fails with its reason, even where other clauses were read', async () => {
     ai.reset();
-    ai.script(tu({ readings: [{ key: 'R0', heading: CL[1].heading, plain: 'Maersk can end it on 90 days notice.' }] }), () => 500, () => 500);
+    ai.script(tu({ readings: [{ key: 'R0', heading: CL[1].heading, plain: 'Mervik can end it on 90 days notice.' }] }), () => 500, () => 500);
     await W.admin.json('/api/ai/readings', { method: 'POST', body: { id: 'MK-F536-C', clauses: CL, only: [1] } });
     const r = await W.admin.raw('/api/ai/readings', { method: 'POST', body: { id: 'MK-F536-C', clauses: CL, only: [2] } });
     assert.equal(r.status, 502, 'the press failed — at the parent it came back 200 and the row said nothing of why');

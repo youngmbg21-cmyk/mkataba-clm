@@ -53,7 +53,7 @@ const check = (name, pass, detail) => {
     await page.click('#mn-new');
     const form = await until(() => { const s = document.getElementById('mn-save'); return s && document.getElementById('mn-body') ? { off: s.disabled, focus: document.activeElement && document.activeElement.id } : null; });
     check('2. + New note opens the form; Save note is grey until the note has words', !!form && form.off && form.focus === 'mn-body', JSON.stringify(form));
-    await page.type('#mn-body', 'Ask AIT whether NSAB 2015 overrides our liability cap.');
+    await page.type('#mn-body', 'Ask AWL whether NSAB 2015 overrides our liability cap.');
     const live = await until(() => { const s = document.getElementById('mn-save'); return s && !s.disabled ? true : null; });
     check('2b. and live once it has', !!live);
     await page.click('#mn-ct');

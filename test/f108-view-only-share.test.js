@@ -46,7 +46,7 @@ const SECRETS = {
 
 function contractWithSecrets(){
   return {
-    id: 'MK-V1', name: 'Warehousing Services Agreement', counterparty: 'Brut Africa Ltd',
+    id: 'MK-V1', name: 'Warehousing Services Agreement', counterparty: 'Brava Africa Ltd',
     folder: 'proc', value: 4200000, valueType: 'standard', template: 'WH',
     status: 'Under Review', format: 'text',
     redlineText: 'Article 1 Payment\n\nPayable within thirty (30) days.',

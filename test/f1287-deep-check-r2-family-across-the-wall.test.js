@@ -25,7 +25,7 @@ before(async () => {
   m.owner = { id: String(W.users.restricted.id), name: 'Restricted Legal' }; m.expiry = iso(400);   /* its own end, far off, whatever the day */
   await W.admin.json('/api/contracts/MK-A2', { method: 'PUT', body: { contract: m, baseVersion: mv } });
   /* a named colleague files a signed amendment in the PRIVATE stream under it */
-  const k = fixtureContract('MK-B3', 'Secret Amendment Zanzibar', 'Kabras Sugar', FOLDER_B, 5000, 'Signed');
+  const k = fixtureContract('MK-B3', 'Secret Amendment Zanzibar', 'Kalimo Sugar', FOLDER_B, 5000, 'Signed');
   k.parentId = 'MK-A2'; k.relation = 'amendment'; k.expiry = IN90;
   /* planted: the server no longer lets a save say this (Deep Check round 5) — the signed amendment is state;
      its one untouched save is still the named colleague's, so the cross-stream filing is still asked of the PUT */

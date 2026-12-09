@@ -506,12 +506,12 @@ const THE_SOFTER_REPLY = [
     + 'more broadly, or loosening the definition of "affiliate," or removing consent '
     + 'requirements altogether in more situations.',
   "However, from Young LLC's perspective (you act for Young LLC, the customer here), the "
-    + 'current wording is fairly balanced: it prevents the counterparty (AIT) from assigning '
+    + 'current wording is fairly balanced: it prevents the counterparty (AWL) from assigning '
     + 'to a third party without consent, but allows both parties to assign to affiliates freely.',
-  'A "softer" version that relaxes this *further* could expose Young to the risk of AIT '
+  'A "softer" version that relaxes this *further* could expose Young to the risk of AWL '
     + 'assigning its obligations to a less capable or creditworthy subcontractor. If the '
     + 'drafter is asking *you* to propose softer language, this is likely a counterparty '
-    + 'request in the negotiation. The question is: does Young want to allow AIT easier '
+    + 'request in the negotiation. The question is: does Young want to allow AWL easier '
     + 'assignment rights?',
   "If you want me to draft a softer version, please confirm whether that serves Young's "
     + 'interests, or whether you want me to flag the commercial risk first.',
@@ -542,7 +542,7 @@ describe('F135h — a reply about the drafting job is not the drafting', () => {
 
   test('a passage that ENDS by asking is the model asking', () => {
     for (const s of [
-      'Does Young want to allow AIT easier assignment rights?',
+      'Does Young want to allow AWL easier assignment rights?',
       'Would you like this made mutual?',
       'Shall I keep the cap at twelve months?',
       'The question is: which of the two do you prefer?',

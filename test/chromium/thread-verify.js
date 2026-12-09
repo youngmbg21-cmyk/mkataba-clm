@@ -52,7 +52,7 @@ const check = (name, pass, detail) => {
 
 const BODY =
   styledPara('Title', null, 0, 'WAREHOUSING SERVICES AGREEMENT') +
-  para('This Warehousing Services Agreement is made between Highland Corporate Ltd ("Customer") and Siginon Logistics Ltd ("Warehouse").') +
+  para('This Warehousing Services Agreement is made between Highland Corporate Ltd ("Customer") and Sigoran Logistics Ltd ("Warehouse").') +
   styledPara('Heading1', null, 0, 'ARTICLE VI: FEES AND PAYMENT') +
   para('VI.1 Fees.') +
   para('Customer shall pay Warehouse the storage, handling and shipping fees set out in Exhibit A (the "Fees").') +
@@ -116,7 +116,7 @@ const responder = reqBody => tool([...String(reqBody.messages[0].content).matchA
       await input.setInputFiles(file);
       await page.waitForTimeout(3500);
       await page.fill('#up-party', 'Highland Corporate Ltd').catch(() => {});
-      await page.fill('#up-cp', 'Siginon Logistics Ltd').catch(() => {});
+      await page.fill('#up-cp', 'Sigoran Logistics Ltd').catch(() => {});
       await page.evaluate(() => { const t = document.querySelector('#up-triage'); if (t && t.checked) t.click(); });
       const go = await page.$('#up-go');
       if (go) await go.click();

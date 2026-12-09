@@ -186,7 +186,7 @@ describe('Rule 2 — every /api route refuses by default unless it asks sign-in 
       for (const [m, p] of tries) {
         const res = await call(h, null, m, p);
         assert.ok(res.status === 401 || res.status === 404, `${m} ${p} → ${res.status}`);
-        assert.ok(!/Refined Sugar Supply|Kabras/.test(res.text), `${m} ${p} leaked a contract`);
+        assert.ok(!/Refined Sugar Supply|Kalimo/.test(res.text), `${m} ${p} leaked a contract`);
       }
     });
 

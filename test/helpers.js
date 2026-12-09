@@ -449,7 +449,7 @@ async function startHati(env = {}) {
      B = 'sales' — the stream they must never see */
 const FOLDER_A = 'proc';
 const FOLDER_B = 'sales';
-const B_MARKERS = ['Naivas Supermarkets', 'Modern Trade Listing', 'MK-B1', 'MK-B2'];
+const B_MARKERS = ['Navira Supermarkets', 'Modern Trade Listing', 'MK-B1', 'MK-B2'];
 
 /* `body` is optional and seeded here rather than PUT on afterwards, because a
    fixture that ships Signed can no longer be given a document body by a save —
@@ -474,8 +474,8 @@ function fixtureContract(id, name, counterparty, folder, value, status, body) {
 const FIXTURE_BODY_A1 = [
   'SUPPLY AGREEMENT',
   '',
-  'This agreement is made between Highland Corporate Ltd and Kabras Sugar,',
-  'whose email for notices is procurement@kabras.co.ke.',
+  'This agreement is made between Highland Corporate Ltd and Kalimo Sugar,',
+  'whose email for notices is procurement@kalimo.co.ke.',
   '',
   'Article 1 Payment',
   '',
@@ -491,11 +491,11 @@ const FIXTURE_BODY_A1 = [
 ].join('\n');
 
 const FIXTURES = [
-  { ...fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kabras Sugar', FOLDER_A, 48000000, 'Signed', FIXTURE_BODY_A1),
-    counterpartyEmail: 'procurement@kabras.co.ke' },
+  { ...fixtureContract('MK-A1', 'Refined Sugar Supply', 'Kalimo Sugar', FOLDER_A, 48000000, 'Signed', FIXTURE_BODY_A1),
+    counterpartyEmail: 'procurement@kalimo.co.ke' },
   fixtureContract('MK-A2', 'Raw Milk Collection', 'Nandi Dairy', FOLDER_A, 36000000, 'Under Review'),
-  fixtureContract('MK-B1', 'Modern Trade Listing', 'Naivas Supermarkets', FOLDER_B, 85000000, 'Signed'),
-  fixtureContract('MK-B2', 'Retail Supply — Coast', 'Naivas Supermarkets', FOLDER_B, 78000000, 'Under Review'),
+  fixtureContract('MK-B1', 'Modern Trade Listing', 'Navira Supermarkets', FOLDER_B, 85000000, 'Signed'),
+  fixtureContract('MK-B2', 'Retail Supply — Coast', 'Navira Supermarkets', FOLDER_B, 78000000, 'Under Review'),
 ];
 
 /* Build the standard world every acceptance test starts from:

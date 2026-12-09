@@ -449,7 +449,7 @@ function _normaliseStructure(root){
       && String(el.getAttribute('class')||'').trim()===RICH_WFIELD_CLASS) return;
     if((el.textContent||'').trim()) return;
     /* ---- A SPACE IS WORDING, WHATEVER IT IS DRESSED IN (Young reported it 23
-       Sep 2026, off a Maersk agreement: "Order.Unless", "agreedService") ----
+       Sep 2026, off a Mervik agreement: "Order.Unless", "agreedService") ----
        Word regularly puts the space between two words in a run of its own,
        bold or underlined with its neighbour. This pass removed such a piece as
        "empty" — and the space went with it, so two words were joined on the

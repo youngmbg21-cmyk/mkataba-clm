@@ -47,12 +47,12 @@ const rounds = n => Array.from({ length: n }, (_, k) => ({ n: k + 1, status: 'cl
    and three pieces of PROJECT work — retention, a defects period, one lost —
    so every one of the four project panels has something to count. */
 const BOOK = () => [
-  { id: 'MK-S1', name: 'Supply', counterparty: 'Kabras', status: 'Signed', value: 9000000, rounds: rounds(3),
+  { id: 'MK-S1', name: 'Supply', counterparty: 'Kalimo', status: 'Signed', value: 9000000, rounds: rounds(3),
     expiry: day(40), metadata: { category: 'supply', renewalType: 'auto-renew' },
     scan: { findings: [{ id: 'h1', sev: 'high' }], dismissed: [] } },
-  { id: 'MK-S2', name: 'Services', counterparty: 'Naivas', status: 'Under Review', value: 5000000, rounds: rounds(1),
+  { id: 'MK-S2', name: 'Services', counterparty: 'Navira', status: 'Under Review', value: 5000000, rounds: rounds(1),
     expiry: day(200), metadata: { category: 'services', renewalType: 'fixed' } },
-  { id: 'MK-S3', name: 'Lease', counterparty: 'Britam', status: 'Draft', value: 2000000, rounds: [],
+  { id: 'MK-S3', name: 'Lease', counterparty: 'Brivam', status: 'Draft', value: 2000000, rounds: [],
     expiry: day(300), metadata: { category: 'lease', renewalType: 'fixed' } },
   { id: 'MK-J1', name: 'Kilimani block', counterparty: 'Kilimani Homes', status: 'Signed', value: 6000000, rounds: rounds(2),
     expiry: day(-30), metadata: { category: 'works', effectiveDate: day(-200), expiryDate: day(-30),

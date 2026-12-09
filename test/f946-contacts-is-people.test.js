@@ -20,7 +20,7 @@ const R = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 function stage(){
   const contracts = [{ id: 'MK-7', contractNo: 'MK-7', name: 'Master Contracts Framework', status: 'Under Review', counterparty: 'Juno Logistics' },
-    { id: 'MK-8', contractNo: 'MK-8', name: 'Cold Chain Haulage', status: 'Signed', counterparty: 'Kabras Sugar' }];
+    { id: 'MK-8', contractNo: 'MK-8', name: 'Cold Chain Haulage', status: 'Signed', counterparty: 'Kalimo Sugar' }];
   const ctx = { intel: { paper: null, history: [] } };
   Object.assign(ctx, {
     getContract: id => contracts.find(c => c.id === id) || null, contractRef: c => c.contractNo || c.id,

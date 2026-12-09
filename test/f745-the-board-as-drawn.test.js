@@ -357,7 +357,7 @@ describe('f745 (7) Today\'s insights as drawn', () => {
     s.recipe[key] = w.hbCardClean({ pic: 'ring', measure: 'value', split: { by: 'counterparty' } });
     w.hbInsRecipeOn('cp');
     assert.equal(s.recipe[key].pic, 'ring', 'one the reader changed is theirs');
-    const rows = ['Fjällmejeriet AB', 'Hemköp Norr', 'Helio Energy AB', 'Brightwater Foods', 'Lund Pack AB', 'Sixth AB'].map((label, i) => ({ label, v: (13 - i) * 1e6, n: 3 }))
+    const rows = ['Fjällmejeriet AB', 'Hemkur Norr', 'Helio Energy AB', 'Brightwater Foods', 'Lund Pack AB', 'Sixth AB'].map((label, i) => ({ label, v: (13 - i) * 1e6, n: 3 }))
       .concat([{ rest: true, label: '8 more groups', v: 4e6, n: 8 }]);
     const html = w.hbInsPicHtml({ shape: 'cp', C: { R: { rows } } });
     const got = [...html.matchAll(/<span class="hb-ip-bn">([^<]+)<\/span><span class="hb-ip-bt"><i class="([^"]*)"[^>]*><\/i><\/span><span class="hb-ip-bv">([^<]+)<\/span>/g)].map(m => [m[1], m[2], m[3]]);

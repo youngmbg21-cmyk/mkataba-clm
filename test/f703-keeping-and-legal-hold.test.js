@@ -35,7 +35,7 @@ before(async () => {
   h = await startHati();
   W = await seedWorkspace(h, { approvalRules: [], contracts: [
     K('KP-1', 'Distributor Agreement — Nyanza', FOLDER_B, yearsAgo(12)),
-    K('KP-2', 'Shelf placement — Quickmart', FOLDER_B, yearsAgo(3)),
+    K('KP-2', 'Shelf placement — Swiftmart', FOLDER_B, yearsAgo(3)),
     K('KP-3', 'Settlement Agreement — Rift Valley', FOLDER_B, yearsAgo(12), { hold: HOLD }),
     K('KP-4', 'Open-ended licence', FOLDER_B, null),
     K('KP-5', 'Retail supply — renewed', FOLDER_B, yearsAgo(12)),

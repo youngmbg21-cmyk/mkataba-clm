@@ -27,7 +27,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.to
 /* a book big enough to page: 30 duties on one contract, three agreements of Jambo's finds, one late */
 function world(){
   const cs = [];
-  const big = fixtureContract('MK-PG', 'Supply of Packaging', 'Kenpoly', 'proc', 4200000, 'Signed');
+  const big = fixtureContract('MK-PG', 'Supply of Packaging', 'Kenplex', 'proc', 4200000, 'Signed');
   big.obligations = [{ id: 'ob_late', desc: 'Send the late stock report', due: day(-9), status: 'open', party: 'ours', recurring: 'none' }];
   for (let i = 0; i < 29; i++) big.obligations.push({ id: 'ob_' + i, desc: 'Monthly volume statement ' + (i + 1), due: day(20 + i), status: 'open', party: i % 4 === 0 ? 'theirs' : 'ours', recurring: 'none' });
   cs.push(big);

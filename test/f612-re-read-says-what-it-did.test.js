@@ -25,7 +25,7 @@ function upload(over = {}){
     value: 500000, valueType: 'estimated', status: 'Under Review', template: null, source: 'upload',
     expiry: null, hash: null, signedAt: null, compliance: {}, fields: {}, scan: null, signatures: [],
     rounds: [], audit: [], changes: [], obligations: [], comments: [], versions: [],
-    upload: { fileName: 'AIT.txt', mime: 'text/plain', size: 400, extractedText: TEXT, textSource: 'text',
+    upload: { fileName: 'AWL.txt', mime: 'text/plain', size: 400, extractedText: TEXT, textSource: 'text',
       dataUrl: 'data:text/plain;base64,' + Buffer.from(TEXT).toString('base64') },
     ...over };
 }

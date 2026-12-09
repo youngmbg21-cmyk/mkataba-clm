@@ -72,7 +72,7 @@ function loadAi(opts = {}){
 }
 
 const book = n => Array.from({ length: n }, (_, i) => ({
-  id: 'MK-' + (100 + i), name: 'Agreement ' + i, counterparty: 'Naivas', value: 1000,
+  id: 'MK-' + (100 + i), name: 'Agreement ' + i, counterparty: 'Navira', value: 1000,
   status: 'Signed' }));
 
 /* A question on the record, which is what the label is read from. */
@@ -177,9 +177,9 @@ describe('f268 (4) the label is the reader’s own question', () => {
 
   test('a short question is left exactly as asked', () => {
     const w = loadAi();
-    asked(w, 'which are with Naivas');
+    asked(w, 'which are with Navira');
     assert.match(w.aiWorklistHtml(book(3)),
-      /data-ai-worklist-label="which are with Naivas"/);
+      /data-ai-worklist-label="which are with Navira"/);
   });
 
   /* An empty label is passed through on purpose: the register's chip has its

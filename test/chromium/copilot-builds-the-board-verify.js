@@ -24,7 +24,7 @@ const EXEC = process.env.CHROMIUM_BIN
 const dayIn = (months, day) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + months); d.setDate(day);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const BOOK = []; let n = 0;
-const CPS = ['Juno AB', 'Naivas Supermarkets', 'Juno AB', 'Bidco', 'Sendy'];
+const CPS = ['Juno AB', 'Navira Supermarkets', 'Juno AB', 'Bredo', 'Senda'];
 const add = (status, o) => { const c = fixtureContract('MK-' + (600 + n), 'Agreement ' + n, CPS[n % CPS.length], n % 2 ? 'proc' : 'sales', 1e6 * (1 + (n % 4)), status); n++;
   c.expiry = dayIn(1 + (n % 11), 12); Object.assign(c, o || {}); BOOK.push(c); };
 for (let k = 0; k < 24; k++) add('Signed', { signedAt: dayIn(-1 - (k % 14), 8) + 'T10:00:00.000Z' });

@@ -51,7 +51,7 @@ const CONTRACTS = [
     obligations: [{ id: 'o1', desc: 'Pay the quarterly fee', party: 'ours', due: day(-6), status: 'open' }] }),
   mk('MK-S2', 'Fleet Servicing', 'Coast Motors', 'proc', 6000000, 'Signed', { expiry: day(-12),
     metadata: { value: 6000000, currency: 'KES', category: 'supplier', paymentTerms: '45 days' } }),
-  mk('MK-C1', 'Retail Listing West', 'Quickmart', 'sales', 30000000, 'Signed', { expiry: day(300),
+  mk('MK-C1', 'Retail Listing West', 'Swiftmart', 'sales', 30000000, 'Signed', { expiry: day(300),
     metadata: { value: 30000000, currency: 'KES', category: 'customer', paymentTerms: '60 days' } }),
   mk('MK-J1', 'Juno Licence', 'Juno Ltd', 'proc', 4000000, 'Signed', { expiry: day(200) }),
   /* ITS OWN DAY, SIXTY DAYS AFTER MK-J1's (13 Nov 2026): it used to take mk's fixed 2027-06-30 while MK-J1
@@ -59,7 +59,7 @@ const CONTRACTS = [
      ONE month, and one value is said, not drawn (hbSmallOne, G10): no columns, 15a red. Sixty days apart,
      the two always end in different months, whatever day this runs. */
   mk('MK-J2', 'Juno Retail', 'Juno Fresh AB', 'sales', 2000000, 'Draft', { expiry: day(260) }),
-  mk('MK-C2', 'Hotel Supply', 'Serena Group', 'sales', 9000000, 'Under Review',
+  mk('MK-C2', 'Hotel Supply', 'Selena Group', 'sales', 9000000, 'Under Review',
     { metadata: { value: 9000000, currency: 'KES', category: 'customer' } }),
   ...FIXTURES,
 ];
@@ -371,10 +371,10 @@ const CONTRACTS = [
     ok('13f a value range is answered free, as the Blocks sized by value, with the count in the panel', await until(page, () =>
       /^q:/.test((hbS().path || []).slice(-1)[0] || '') && !!document.querySelector('#hb-focus .hb-blocks [data-hb-dig^="qg:"]') /* RE-POINTED 11 Oct 2026: Squarified, a block is a group */ && /between 2M and 40M/.test(intel.history.slice(-2).map(m => m.text || '').join(' ')) /* RE-POINTED 24 Oct 2026: a question the Board drew is then explained by the brain (one Jambo) */ && !intel.busy));
     await page.click('[data-hb-crumb="-1"]').catch(() => {});
-    /* long partner names on short bars (the owner's "MK-R90 · AIT Worldwide Logist…", 20 Oct 2026) */
+    /* long partner names on short bars (the owner's "MK-R90 · Aerion Worldwide Logist…", 20 Oct 2026) */
     await page.evaluate(() => { const iso = d => { const t = new Date(); t.setDate(t.getDate() + d); return t.toISOString().slice(0, 10); };
       [[20, 60], [40, 85], [70, 120], [100, 150], [200, 330], [30, null], [60, null]].forEach(([a, b], i) => { if (state.contracts.some(c => c.id === 'MK-RL' + i)) return;
-        state.contracts.push({ id: 'MK-RL' + i, contractNo: 'MK-RL' + i, name: 'Freight services ' + i, counterparty: 'AIT Worldwide Logistics Kenya Limited ' + i, folder: 'proc', status: 'Signed', value: 1000000,
+        state.contracts.push({ id: 'MK-RL' + i, contractNo: 'MK-RL' + i, name: 'Freight services ' + i, counterparty: 'Aerion Worldwide Logistics Kenya Limited ' + i, folder: 'proc', status: 'Signed', value: 1000000,
           effectiveDate: iso(a), expiry: b == null ? null : iso(b), metadata: b == null ? { effectiveDate: iso(a) } : { effectiveDate: iso(a), expiryDate: iso(b) }, fields: { effDate: iso(a) }, rounds: [], audit: [], changes: [], obligations: [] }); });
       if (window.familyIndexDirty) familyIndexDirty(); });
     await ask(page, 'which contracts end in the next 12 months');

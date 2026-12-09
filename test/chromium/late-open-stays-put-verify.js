@@ -33,7 +33,7 @@ const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'late-ope
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const BOOK = FIXTURES.concat(Array.from({ length: 24 }, (_, i) =>
-  fixtureContract('MK-L' + i, 'Cold Chain Logistics', 'Bidco', 'proc', 5e6, 'Under Review')));
+  fixtureContract('MK-L' + i, 'Cold Chain Logistics', 'Bredo', 'proc', 5e6, 'Under Review')));
 const SLOW = 3000;
 
 const results = [];

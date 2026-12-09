@@ -16,7 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { startHatiWithMail, seedWorkspace, plantRecord, FOLDER_A, FOLDER_B } = require('./helpers');
 const pause = ms => new Promise(r => setTimeout(r, ms));
-const FILE_WORDS = ('This supply agreement between Highland Corporate Ltd and Kabras Sugar covers deliveries of raw sugar to the '
+const FILE_WORDS = ('This supply agreement between Highland Corporate Ltd and Kalimo Sugar covers deliveries of raw sugar to the '
   + 'Nairobi plant. Invoices are payable within thirty days of delivery. ').repeat(5);
 const OTHER_WORDS = ('These are words typed in a browser that are not the words of any file this import holds, and the '
   + 'reader must not be made to read them as the contract. ').repeat(5);
@@ -72,13 +72,13 @@ describe('FE22-2 the importer\'s reader reads an import once, its own file\'s wo
   test('the file\'s own words are read; a seed key no manifest carries never lands on the record', async () => {
     await plantRecord(h, anImport('MK-FE3'));
     const q = await W.unrestricted.json('/api/import/read', { method: 'POST', body: { items: [{ contractId: 'MK-FE3', batch: 'B-FE22',
-      text: FILE_WORDS.slice(0, 300) + '\n\n[... 100 characters omitted ...]\n\n' + FILE_WORDS.slice(400), seed: { counterparty: 'Kabras Sugar', zzRogue: 'x'.repeat(50) } }] } });
+      text: FILE_WORDS.slice(0, 300) + '\n\n[... 100 characters omitted ...]\n\n' + FILE_WORDS.slice(400), seed: { counterparty: 'Kalimo Sugar', zzRogue: 'x'.repeat(50) } }] } });
     assert.deepEqual(q.queued, ['MK-FE3']);
     let row = null;
     for (let i = 0; i < 100; i++) { const x = await W.unrestricted.raw('/api/contracts/MK-FE3'); if (x.status === 200 && x.json.migration && x.json.migration.readAt) { row = x.json; break; } await pause(80); }
     assert.ok(row, 'read');
     assert.ok(!('zzRogue' in (row.metadata || {})), 'only the manifest\'s own keys are taken from a seed');
-    assert.equal(row.metadata.counterparty, 'Kabras Sugar');
+    assert.equal(row.metadata.counterparty, 'Kalimo Sugar');
   });
 });
 

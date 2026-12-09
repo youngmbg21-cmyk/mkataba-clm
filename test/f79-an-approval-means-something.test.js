@@ -44,7 +44,7 @@ const ADMIN = { id: 'u_admin', name: 'Amina Otieno', role: 'admin' };
 const LEGAL = { id: 'u_legal', name: 'Wanjiku Kamau', role: 'legal' };
 
 function contract(over = {}) {
-  return { id: 'MK-9', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar',
+  return { id: 'MK-9', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar',
     folder: 'proc', status: 'Under Review', value: 6000000, valueType: 'standard',
     template: 'RM', redlineText: 'Payment within thirty (30) days.', format: 'text',
     fields: {}, metadata: {}, audit: [], comments: [], signatures: [], obligations: [],

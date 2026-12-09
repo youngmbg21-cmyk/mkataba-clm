@@ -11,7 +11,7 @@ const LONG = ('This retail distributor agreement between Highland Corporate Ltd 
 function answer(body) {
   const tool = (body.tool_choice && body.tool_choice.name) || '';
   const tu = input => [{ type: 'tool_use', id: 'tu_' + tool, name: tool, input }];
-  if (tool === 'file_contract') return tu({ counterparty: 'Kabras Sugar', contractType: 'Retail distributor agreement',
+  if (tool === 'file_contract') return tu({ counterparty: 'Kalimo Sugar', contractType: 'Retail distributor agreement',
     confidence: { counterparty: 'high', contractType: 'high' } });
   return tu({});
 }

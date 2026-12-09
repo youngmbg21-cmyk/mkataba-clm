@@ -7,7 +7,7 @@
      1. a question goes with today's day and weekday — the page's own day
      2. "what does the portfolio report say…?" is answered; "build me a
         portfolio health report" opens the report, no model asked
-     3. "book a meeting with Naivas on Tuesday at 2pm" opens the Calendar and
+     3. "book a meeting with Navira on Tuesday at 2pm" opens the Calendar and
         its Jambo is asked the same words; the window says where it went;
         "am I free on Friday afternoon?" goes the same way
      4. with a rewrite card open, a question is answered as a question (the
@@ -96,9 +96,9 @@ const deliver = answer => [{ type: 'tool_use', id: 'tu_w', name: 'deliver_answer
     });
     await toWindow();
     ai.reset();
-    await winAsk('book a meeting with Naivas on Tuesday at 2pm');
+    await winAsk('book a meeting with Navira on Tuesday at 2pm');
     const went = await until(() => calOnScreen() && window.__plan.length ? window.__plan.slice() : null, null, 10000);
-    check('3a the Calendar opens and its Jambo is asked the same words', !!went && went[0] === 'book a meeting with Naivas on Tuesday at 2pm', JSON.stringify(went));
+    check('3a the Calendar opens and its Jambo is asked the same words', !!went && went[0] === 'book a meeting with Navira on Tuesday at 2pm', JSON.stringify(went));
     const said3 = await lastSaid();
     const want3 = await page.evaluate(() => i18t('ig_cal_handoff'));
     check('3b the window says where it went', said3 === want3, said3);

@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { buildWorld } = require('./world');
 const F = require('./clausefixtures.js');
 
-const make = over => ({ id: 'MK-B9', name: 'Supply agreement', counterparty: 'Naivas', template: 'WH', status: 'Under Review',
+const make = over => ({ id: 'MK-B9', name: 'Supply agreement', counterparty: 'Navira', template: 'WH', status: 'Under Review',
   folder: 'dist', fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [],
   redlineText: F.protoRich(), format: 'rich', ...over });
 

@@ -25,7 +25,7 @@ describe('f1136 — the route', () => {
     W = await seedWorkspace(h, { approvalRules: [] });
     const adminId = (await W.admin.json('/api/bootstrap')).me.id;
     for (const [id, v] of [['MK-RR1', 50000000], ['MK-RR2', 1000]]) {
-      const c = fixtureContract(id, 'Fuel Supply ' + id, 'Vivo Energy Kenya', FOLDER_B, v, 'Under Review', 'Words.');
+      const c = fixtureContract(id, 'Fuel Supply ' + id, 'Vumo Fuel Kenya', FOLDER_B, v, 'Under Review', 'Words.');
       c.owner = { id: adminId, name: 'Amina Otieno' };
       await W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
     }

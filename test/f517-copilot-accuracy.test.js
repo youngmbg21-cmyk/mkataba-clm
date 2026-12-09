@@ -70,7 +70,7 @@ describe('F517 (C, D) — a run, judged', () => {
     assert.equal(r.misses.length, Math.min(30, COPILOT.length - expect));
     const bodies = ai.calls.map(c => JSON.stringify(c.body));
     assert.ok(bodies.every(b => !/MK-PRIV|MK-001/.test(b)), 'only the book\'s own contracts');
-    assert.ok(bodies.some(b => /Kevian Kenya Ltd/.test(b)), 'the book\'s contracts are what Copilot reads');
+    assert.ok(bodies.some(b => /Kevaro Kenya Ltd/.test(b)), 'the book\'s contracts are what Copilot reads');
     const a = await W.admin.json('/api/board/accuracy');
     assert.equal(a.run.result.hits, expect);
   });

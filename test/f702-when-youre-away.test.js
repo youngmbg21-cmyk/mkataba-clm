@@ -51,8 +51,8 @@ before(async () => {
   h = await startHati();
   U = null;
   W = await seedWorkspace(h, { approvalRules: [], contracts: [
-    { ...fixtureContract('MK-W1', 'Route-to-market distribution', 'Naivas Supermarkets', FOLDER_B, 3e6, 'Under Review'), owner: null },
-    { ...fixtureContract('MK-W3', 'Shelf placement', 'Quickmart', FOLDER_B, 2e6, 'Under Review'), changes: [CHG('CHG-1')] },
+    { ...fixtureContract('MK-W1', 'Route-to-market distribution', 'Navira Supermarkets', FOLDER_B, 3e6, 'Under Review'), owner: null },
+    { ...fixtureContract('MK-W3', 'Shelf placement', 'Swiftmart', FOLDER_B, 2e6, 'Under Review'), changes: [CHG('CHG-1')] },
     { ...fixtureContract('MK-W4', 'Pallet wrap supply', 'Mto Packaging', FOLDER_A, 1e6, 'Under Review') },
   ] });
   U = W.users.unrestricted; N = W.users.novalues; R = W.users.restricted;

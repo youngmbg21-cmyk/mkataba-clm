@@ -90,8 +90,8 @@ const pastFirstWords = async page => {
   check('company standard template: Skip is offered', m.skip);
 
   const before = await page.evaluate(() => window.state.contracts.length);
-  await page.fill('#ce-counterparty', 'Naivas Supermarkets Ltd');
-  await page.fill('#ce-cpemail', 'legal@naivas.co.ke');
+  await page.fill('#ce-counterparty', 'Navira Supermarkets Ltd');
+  await page.fill('#ce-cpemail', 'legal@navira.co.ke');
   /* RE-POINTED (f1120, the one edit pop-up): the parties are the first step, term and money the second (Next) */
   await page.click('#ce-form [data-ce-next]').catch(() => {});
   await page.fill('#ce-value', '2500000');
@@ -119,9 +119,9 @@ const pastFirstWords = async page => {
   });
   check('company standard template: the draft is created', made && made.n === before + 1, made ? made.id : 'none');
   check('company standard template: the counterparty lands on the contract',
-    made && made.cp === 'Naivas Supermarkets Ltd', made && made.cp);
+    made && made.cp === 'Navira Supermarkets Ltd', made && made.cp);
   check('company standard template: the email lands on the contract',
-    made && made.em === 'legal@naivas.co.ke', made && made.em);
+    made && made.em === 'legal@navira.co.ke', made && made.em);
   check('company standard template: the value lands on the contract',
     made && Number(made.val) === 2500000, made && String(made.val));
   check('company standard template: the dates land on the contract',

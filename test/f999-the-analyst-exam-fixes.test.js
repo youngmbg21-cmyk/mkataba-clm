@@ -27,9 +27,9 @@ const FIX = () => [
   { id: 'MK-2', name: 'Lease B', status: 'Signed', counterparty: 'Juno', folder: 'proc', value: 20, metadata: { category: 'supplier' } },
   { id: 'MK-3', name: 'Supply C', status: 'Draft', counterparty: 'Juno', folder: 'sales', value: 30, metadata: { category: 'customer' } },
   { id: 'MK-4', name: 'Supply D', status: 'Under Review', counterparty: 'Nordvane', folder: 'sales', value: 900, metadata: { category: 'customer' } },
-  { id: 'MK-5', name: 'Supply E', status: 'Signed', counterparty: 'Kevian', folder: 'mfg', value: 50, metadata: { category: 'supplier' } },
-  { id: 'MK-6', name: 'Supply F', status: 'Draft', counterparty: 'Kevian', folder: 'mfg', value: 60, metadata: {} },
-  { id: 'MK-7', name: 'Lease G', status: 'Signed', counterparty: 'Twiga', folder: 'lease', value: 5, metadata: {} },
+  { id: 'MK-5', name: 'Supply E', status: 'Signed', counterparty: 'Kevaro', folder: 'mfg', value: 50, metadata: { category: 'supplier' } },
+  { id: 'MK-6', name: 'Supply F', status: 'Draft', counterparty: 'Kevaro', folder: 'mfg', value: 60, metadata: {} },
+  { id: 'MK-7', name: 'Lease G', status: 'Signed', counterparty: 'Ngiri', folder: 'lease', value: 5, metadata: {} },
 ];
 function world(board) {
   const win = buildWorld({ intelView: true }).win;
@@ -75,7 +75,7 @@ test('f999 (2) a ranking by number of contracts ranks by count — red at the pa
   const t = acts(win, 'top 2 customers by number of contracts').find(a => a.top).top;
   assert.ok(t.groups && t.per === 'counterparty' && t.by === 'count', JSON.stringify(t));
   const G = win.igTopGroups(2, 'count', 'counterparty', null, 'down');
-  assert.deepEqual([...G.kept], ['Juno', 'Kevian'], 'three and two contracts lead; the one big contract does not');
+  assert.deepEqual([...G.kept], ['Juno', 'Kevaro'], 'three and two contracts lead; the one big contract does not');
   win.intelGraphApply('top 2 customers by number of contracts', { top: { n: 2, by: 'count', per: 'counterparty', groups: true }, note: 'x' });
   assert.deepEqual(shown(win), ['MK-1', 'MK-2', 'MK-3', 'MK-5', 'MK-6']);
   assert.equal(win.igTopLensNow().label, 'Top 2 parties by number of contracts');
@@ -109,7 +109,7 @@ test('f999 (5) a sentence about a group the map left out, or a count HaTi did no
   const kept = win.igMapSentenceHonest('Sales leads thanks to Nordvane. Procurement and Leasing round out the top three.', 7);
   assert.equal(kept, 'Sales leads thanks to Nordvane.');
   const w2 = world();
-  assert.equal(w2.igMapSentenceHonest('Juno and Kevian each appear 10 times. Nordvane holds one large deal.', 7), 'Nordvane holds one large deal.');
+  assert.equal(w2.igMapSentenceHonest('Juno and Kevaro each appear 10 times. Nordvane holds one large deal.', 7), 'Nordvane holds one large deal.');
   assert.equal(w2.igMapSentenceHonest('All 7 contracts are shown.', 7), 'All 7 contracts are shown.', 'a count HaTi drew stays');
 });
 
@@ -162,7 +162,7 @@ test('f999 (7) HaTi mends the drawing model\'s card from the words — red at th
 test('f999 (8) POST /api/ai/graph offers and cleans the order step, count, each and side', async () => {
   const h = await startHati();
   try {
-    const { admin: c } = await seedWorkspace(h, { contracts: [fixtureContract('MK-G1', 'Office Lease', 'Twiga', 'sales', 5e6, 'Signed')], approvalRules: [] });
+    const { admin: c } = await seedWorkspace(h, { contracts: [fixtureContract('MK-G1', 'Office Lease', 'Ngiri', 'sales', 5e6, 'Signed')], approvalRules: [] });
     h.ai.answerWith(name => name === 'render_graph' ? { note: 'x', answer: '', where: { side: 'Suppliers' }, top: { n: 3, by: 'count', per: 'counterparty', groups: true, each: { n: 2, by: 'value' } },
       steps: [{ do: 'orderGroups', by: 'count', dir: 'up' }] } : null);
     const r = await c.json('/api/ai/graph', { method: 'POST', body: { query: 'x', contracts: [{ id: 'MK-G1' }], screen: { groupBy: 'folder' } } });

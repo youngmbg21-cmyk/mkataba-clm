@@ -23,10 +23,10 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.to
   const h = await startHati();
   const cs = W.r7Contracts();
   /* an obligation named by title only, three days late (home-morning's seed had the same shape) */
-  const late = fixtureContract('MK-LATE', 'Pallet Supply', 'Kenpoly', 'proc', 900000, 'Signed');
+  const late = fixtureContract('MK-LATE', 'Pallet Supply', 'Kenplex', 'proc', 900000, 'Signed');
   late.obligations = [{ id: 'o1', title: 'Return the pallets', due: day(-3), owner: 'us', assignee: 'admin@example.co.ke' }];
   /* a party with a long name, for the old look's panel */
-  const long = fixtureContract('MK-LONG', 'Warehouse Services Agreement', 'The East African Breweries Distribution and Logistics Company Limited', 'proc', 5200000, 'Under Review');
+  const long = fixtureContract('MK-LONG', 'Warehouse Services Agreement', 'The East Rift Breweries Distribution and Logistics Company Limited', 'proc', 5200000, 'Under Review');
   await seedWorkspace(h, { contracts: cs.concat([late, long]) });
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 780 } });
@@ -46,7 +46,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.to
   await page.evaluate(() => { caGo({ kind: 'go', place: 'board', cid: null }); }); await page.waitForTimeout(800);
   await page.evaluate(() => caGo({ kind: 'go', place: 'draft', cid: null }));
   const up = await until(page, () => typeof naSheetUp === 'function' && naSheetUp() && !!document.querySelector('#na-words textarea, #na-words input, #na-q, #dr-say'), null, 10000);
-  const a2 = await page.evaluate(async () => { const q = document.querySelector('#na-words textarea, #na-words input, #na-q, #dr-say'); q.value = 'A supply agreement with Kabras'; q.dispatchEvent(new Event('input', { bubbles: true }));
+  const a2 = await page.evaluate(async () => { const q = document.querySelector('#na-words textarea, #na-words input, #na-q, #dr-say'); q.value = 'A supply agreement with Kalimo'; q.dispatchEvent(new Event('input', { bubbles: true }));
     caGo({ kind: 'go', place: 'board', cid: null }); await new Promise(x => setTimeout(x, 1000));
     const asked = !!document.getElementById('confirm-overlay'); const stillUp = naSheetUp();
     const stay = document.querySelector('#confirm-overlay [data-dlg-cancel], #confirm-overlay button'); return { asked, stillUp, words: ((document.getElementById('confirm-overlay') || {}).innerText || '').slice(0, 80) }; });

@@ -16,7 +16,7 @@
      resolved by the server, never typed); what happened is said honestly
      (sent / in the outbox / refused, with why); a real send writes a History
      line "(asked Copilot)".
-   - DRAFT: "draft a supply agreement with Bidco …" answers with what Copilot
+   - DRAFT: "draft a supply agreement with Bredo …" answers with what Copilot
      understood and the suitable starting points (see caDraft*).
    READING NEVER SPENDS: both are read here, with no model call. Anything else
    in the box goes on to Copilot exactly as before.
@@ -481,7 +481,7 @@ function caActRead(t){
     && !((m.picks || []).some(k => typeof JM_STARTS_WORK !== 'undefined' && JM_STARTS_WORK.has(k)))) ? null : m; }
   return null;
 }
-/* A COUNT SAYS WHICH (stage 3b): a short list a free reading counted ("with Naivas Supermarkets: 2") shows
+/* A COUNT SAYS WHICH (stage 3b): a short list a free reading counted ("with Navira Supermarkets: 2") shows
    those contracts under the line, as their source; a long one is its page's */
 const CA_ANSWER_IDS_MAX = 6;
 function caAnswerIds(a){
@@ -616,13 +616,13 @@ async function caCardPress(i, act, btn){
    by name alone and the card says so. */
 /* BOTH BOOKS (the overnight fix round, 15 Oct 2026): the Draft card's own
    example is a sentence Jambo reads, in English and in Svenska — "skriv ett
-   NDA med Volvo" was read as a question. The verb ends at a space or the
+   NDA med Velta" was read as a question. The verb ends at a space or the
    sentence's end (an ASCII \b does not end "gör"). */
 const CA_DRAFT_RE = /^\s*(?:please\s+|snälla\s+|vänligen\s+)?(?:draft|create|write|prepare|make|build|start|set up|draw up|skriv|bygg|skapa|upprätta|förbered|gör|ta fram|starta|utforma|sätt upp)(?=[\s.,!?:]|$)/i;
 const CA_DRAFT_NOUN = /\b(agreement|contract|nda|non-?disclosure|lease|licen[cs]e|mou|memorandum|terms|deed|order|sow|statement of work|addendum|amendment)\b|avtal|kontrakt|överenskommelse|tillägg|beställning|licens/i;
 const CA_DRAFT_OPTS = 3;
 /* A SENTENCE WITHOUT A VERB STARTS A DRAFT TOO (owner's yes on round 4, 17
-   Oct 2026: "NDA with Volvo Cars for a pilot"): it opens on one agreement's
+   Oct 2026: "NDA with Velta Cars for a pilot"): it opens on one agreement's
    name — a or an, new, mutual, one-way … allowed before it, never "the" (that
    is a question about one already here) — and names who it is with; a
    question (a "?" or a question word first) is never a draft. Up to FOUR words may describe it (3 Dec 2026, found by
@@ -640,7 +640,7 @@ const CA_DRAFT_ANALYSIS = /^\s*(?:please\s+|snälla\s+|vänligen\s+)?(?:draft|cr
    contracts report") is no ask for a new paper: the thing asked for is the review, the report, the summary — read by
    the Board, never New agreement ("build" joined the draft verbs on 3 Dec 2026, f1421). Read like CA_DRAFT_ANALYSIS:
    the verb, then that piece of work as the THING asked for, at the end or before "for/of/on" — an agreement asked
-   for something about a review ("an NDA with Deloitte for the contracts audit") stays a draft */
+   for something about a review ("an NDA with Dellwick for the contracts audit") stays a draft */
 const CA_DRAFT_ABOUT = /^\s*(?:please\s+|snälla\s+|vänligen\s+)?(?:draft|create|write|prepare|make|build|start|set up|draw up|skriv|skapa|upprätta|förbered|gör|ta fram|bygg)\s+(?:me\s+|us\s+|mig\s+|oss\s+)?(?:an?\s+|the\s+|our\s+|my\s+|en\s+|ett\s+|vår\s+|min\s+)?(?:[\p{L}-]+\s+){0,2}?(?:(?:agreements?|contracts?|ndas?|leases?|portfolio)\s+(?:review|report|summary|overview|dashboard|analysis|breakdown|audit|health[\s-]*check|story)s?|avtals(?:genomgång|rapport|översikt|sammanfattning|analys)\p{L}*)(?=\s*(?:[.!?]|$)|\s+(?:for|of|on|this|next|för|om|denna|nästa)\b(?!.*\b(?:with|med)\b))/iu;
 function caIsDraftAsk(q){
   const t = String(q || '');
@@ -766,7 +766,7 @@ function caDraftShared(sentence, cand){
    The KIND of deal the words ask for — the words before "with" or the first comma, less the verb, the agreement word
    and the words any deal has (CA_DRAFT_FILLER: services, standard, general…) — read with caDraftWords' stems and
    families. A paper is a strong match when its TITLE (its name, or its HaTi title) or its TYPE shares one of those
-   words; its use only orders the strong ones (caDraftRank). No kind words read (an "NDA with Volvo") = every paper may
+   words; its use only orders the strong ones (caDraftRank). No kind words read (an "NDA with Velta") = every paper may
    be offered, as before. */
 const CA_DRAFT_FILLER = ['service', 'servic', 'services', 'standard', 'master', 'general', 'framework', 'simple', 'basic', 'mutual', 'one-way', 'short', 'long',
   'scratch', 'nothing', 'brand', 'paper', 'draft', 'build', 'write', 'tjänst', 'tjänster', 'ramavtal', 'allmän', 'grunden', 'noll', 'helt', 'nytt', 'papper', 'bygg'];
@@ -883,7 +883,7 @@ function caDraftOneExchange(a){
    form's to ask. NOTHING IS MINTED HERE: Open the form opens the ONE form
    (openNewAgreement, never the two-door menu) with these already in it, and
    Create is still the person's press there (f270's rule). */
-/* "with Volvo", "med Volvo": the words after it, up to a mark or a word that
+/* "with Velta", "med Velta": the words after it, up to a mark or a word that
    starts the next thought ("for", "to", "about", "starting" …), or the
    sentence's end. A READING, NEVER A GUESS (the fix round, 15 Oct 2026):
    "with a two-year term", "with mutual confidentiality" and "with payment
@@ -896,7 +896,7 @@ const CA_DRAFT_NOT_PARTY = /^(?:a|an|some|any|our|their|its|no|mutual|one|two|th
 const CA_DRAFT_TERM_WORD = /(?:^|\s)(?:terms?|clauses?|confidentiality|payments?|days?|weeks?|months?|years?|liability|notice|renewal|exclusivity|warrant(?:y|ies)|indemnit(?:y|ies)|price|pricing|fees?|rates?|cap|deposit|discount|penalt(?:y|ies)|obligations?|conditions?|options?|provisions?|interest|vat|tax|villkor|klausul(?:er)?|sekretess|betalning(?:ar)?|dagar|veckor|månader|år|ansvar|uppsägning|förnyelse|pris|avgift(?:er)?|ränta|moms|skatt)(?=[\s.,!?]|$)/i;
 function caDraftWith(sentence){
   const m = CA_DRAFT_WITH.exec(String(sentence || '').trim()); if (!m) return '';
-  /* a mark ends the name: "with volvo, for a promotion" names Volvo */
+  /* a mark ends the name: "with velta, for a promotion" names Velta */
   /* a sentence's end ends the name too (user testing, 2 Dec 2026: a request's title and words read together gave
      "Kalahari Lime AB. Kalahari Lime AB") — never the stop of a short form like "Co." or "Inc." */
   let who = m[1].split(/(?<!(?:^|\s)(?:Co|Inc|Corp|Bros|St|Mr|Mrs|Ms|Dr|No|Nr))[.!?]\s+/i)[0].split(/[,;:()\[\]]/)[0].replace(/^["“'‘]+|["”'’.!?]+$/g, '').replace(/\s+/g, ' ').trim().slice(0, CA_DRAFT_WITH_MAX);
@@ -909,12 +909,12 @@ function caDraftWith(sentence){
   /* "with the Kenya Revenue Authority": the sentence's article is grammar, a name's own "The" is kept */
   who = who.replace(/^the\s+(?=\S)/, '');
   if (CA_DRAFT_TERM_WORD.test(who)) return '';
-  /* typed all in small letters, a name is given its capitals; typed with its own ("IKEA", "de Beers") it keeps them */
+  /* typed all in small letters, a name is given its capitals; typed with its own ("MOBO", "de Beers") it keeps them */
   if (who === who.toLowerCase()) who = who.replace(/(^|[\s-])(\p{L})/gu, (_, p, ch) => p + ch.toUpperCase());
   return who;
 }
 /* WHAT THE SENTENCE ASKS FOR, IN ITS OWN WORDS (the gaps, round 4: "with what
-   I read: an NDA, with Volvo Cars"): the words before "with", the verb and a
+   I read: an NDA, with Velta Cars"): the words before "with", the verb and a
    "please" left off — read, never guessed; too long to be a name of an
    agreement, nothing. English gives it its article ("an NDA", "a supply
    agreement"); the other book takes the words as they were typed. */
@@ -951,7 +951,7 @@ function caDraftKindOf(sentence){
   const t = caDraftWhatOf(sentence) || raw;
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
-/* WHAT IT IS FOR, READ FROM THE WORDS (the gaps, round 4): "… with Volvo Cars
+/* WHAT IT IS FOR, READ FROM THE WORDS (the gaps, round 4): "… with Velta Cars
    for a pilot" — the words after the party's "for", read as "with" is read,
    never guessed: a term ("for two years", "for 30 days") is no purpose, and a
    sentence that does not say is "Not read yet" */
@@ -1121,7 +1121,7 @@ function caDraftCardHtml(a, i){
   if (a.state === 'opened'){
     /* as drawn: what was read — the agreement the words name, and with whom */
     const what = caDraftWhatOf(a.sentence);
-    /* AS DRAWN, THE PARTY AND THE PAPER IN BOLD ("with **Volvo Cars** … our
+    /* AS DRAWN, THE PARTY AND THE PAPER IN BOLD ("with **Velta Cars** … our
        **Mutual NDA**"): marked before the line is escaped, made bold after */
     const bo = t => '\u0001' + t + '\u0002';
     const read = what && who ? _caT('ca_dr_opened_what_with', { what, who: bo(who) }) : what ? _caT('ca_dr_opened_what', { what })
@@ -4719,10 +4719,10 @@ function caLeavesFor(q, box){
   if (!u || u.kind !== 'go' || u.missing || u.narrowOff || u.here || caIsCardWord(u.place)) return null;
   let t = String(q || ''); try { t = caRefFix(t); } catch (_){ globalThis.hatiQuiet?.('copilotacts:caLeavesFor (2)', _);}
   /* A DUTY NAMED BY ITS WORDS IS A SURE PLACE too (beta test, 1 Dec 2026: "mark the deposit payment to
-     Kabras done", asked in the clause editor, was read as about the clause on screen). The nav reader found the one
+     Kalimo done", asked in the clause editor, was read as about the clause on screen). The nav reader found the one
      duty; the trip lands on its row, its Done ready, and presses nothing. */
   /* …but only when the words ask to ACT on it or go to it ("mark … done", "open the deposit duty"): "change the deposit
-     payment to Kabras to 30 days" is an edit of the clause, and stays (reviewer, 1 Dec 2026) */
+     payment to Kalimo to 30 days" is an edit of the clause, and stays (reviewer, 1 Dec 2026) */
   if (u.place === 'nav' && u.nav && u.nav.k === 'duty' && (CA_GO_LEAD.test(t) || /\b(mark|tick|close|complete|finish)\b[\s\S]*\b(done|paid|complete|completed|finished|met)\b|\b(markera|bocka)\b[\s\S]*\b(klar|klart|betald|gjord)\b/i.test(t))) return u;
   return (CA_GO_LEAD.test(t) || /#?\b[A-Za-z]{2,4}-[A-Za-z0-9]*\d/.test(t)) ? u : null;
 }
@@ -4902,7 +4902,7 @@ function caAskAnywhere(text, opts = {}){
       && typeof state !== 'undefined' && state && state.view === 'dashboard'){ intelAsk(t); return true; }
     return false;
   }
-  /* "ADD GRACE WAMBUI, HEAD OF BUYING, … AS THE CONTACT FOR NAIVAS" (owner, 19 Nov 2026): the one contact sheet opens
+  /* "ADD GRACE WAMBUI, HEAD OF BUYING, … AS THE CONTACT FOR NAVIRA" (owner, 19 Nov 2026): the one contact sheet opens
      filled in from the words (cuContactAsk, js/views/customers.js); nothing is saved until the person presses Add */
   if (typeof cuContactAsk === 'function'){ let pc = false; try { pc = cuContactAsk(t, opts.say); } catch (_){ pc = false; } if (pc) return pc; }
   /* "I'M NEW" (owner, 23 Nov 2026; js/teach.js) is the conversation's, ahead of every reader below that could

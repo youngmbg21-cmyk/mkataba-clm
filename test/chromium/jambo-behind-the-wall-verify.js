@@ -37,7 +37,7 @@ const until = async (page, fn, arg, ms = 8000) => {
   try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (_) { return false; }
 };
 
-const B3 = { ...fixtureContract('MK-B3', 'Uploaded Listing Terms', 'Carrefour Kenya', 'sales', 5000000, 'Under Review',
+const B3 = { ...fixtureContract('MK-B3', 'Uploaded Listing Terms', 'Carrevale Kenya', 'sales', 5000000, 'Under Review',
   'LISTING TERMS\n\n1. Payment\n\nPayment is due within thirty days of invoice.\n\n2. Term\n\nThis agreement runs for one year.'), template: null };
 
 (async () => {

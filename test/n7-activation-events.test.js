@@ -35,7 +35,7 @@ describe('N7 — the funnel fills from real transitions only', () => {
   });
 
   test('a new contract logs "added" once — and a re-save does not log it again', async () => {
-    const c = fixtureContract('MK-N7-1', 'Outdoor Catering Services', 'Sarova Hotels', FOLDER_A, 900000, 'Draft');
+    const c = fixtureContract('MK-N7-1', 'Outdoor Catering Services', 'Sarema Hotels', FOLDER_A, 900000, 'Draft');
     await put(W.admin, c, 0);
     await put(W.admin, { ...c, name: 'Outdoor Catering Services (rev)' }, 1);
     const r = await funnel();

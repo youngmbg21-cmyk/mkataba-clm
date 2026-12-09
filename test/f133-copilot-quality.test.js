@@ -119,7 +119,7 @@ describe('F-B first, unconfigured — no playbook means saying so, not improvisi
 const DOC_B2 = [
   'RETAIL SUPPLY AGREEMENT',
   '',
-  'This agreement is made between Highland Corporate Ltd and Naivas Supermarkets.',
+  'This agreement is made between Highland Corporate Ltd and Navira Supermarkets.',
   '',
   'Article 1 Listing',
   '',
@@ -163,7 +163,7 @@ describe('F-B configured — the review the product already knows how to do, fro
        asserted "the document travelled" by matching a fact from the metadata.
        It matches the document now. */
     assert.match(prompt, /payable within thirty days/, 'and the contract document itself');
-    assert.doesNotMatch(prompt, /Kabras Sugar {2}MK-A1|MK-A1 {2}/,
+    assert.doesNotMatch(prompt, /Kalimo Sugar {2}MK-A1|MK-A1 {2}/,
       'the search bundle does not: a standards check reads the wording, not the record');
 
     const d = lastToolResult(ai.calls[2]);
@@ -195,7 +195,7 @@ describe('F-B configured — the review the product already knows how to do, fro
       reviewResult([{ category: 'Listing fees', status: 'aligned' }]),
       deliver({ answer: 'ok', citations: [] }),
     );
-    await ask(W.admin, 'does the Naivas contract match the playbook?');
+    await ask(W.admin, 'does the Navira contract match the playbook?');
     const d = lastToolResult(ai.calls[2]);
     assert.equal(d.playbook, 'Modern trade',
       'the custom type naming the value stream must beat the built-in that also matches it');

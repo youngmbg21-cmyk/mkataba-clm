@@ -167,45 +167,45 @@ describe('f679 (2) the wall\'s two ways in are Jambo\'s words, in both books', (
 describe('f679 (3) a sentence answers with the New agreement card', () => {
   test('3a With is the counterparty the sentence names — a reading, no model', () => {
     const { ctx } = caStage();
-    assert.equal(ctx.caDraftWith('draft an NDA with Volvo'), 'Volvo');
-    assert.equal(ctx.caDraftWith('draft an NDA with volvo cars for the spring promotion'), 'Volvo Cars');
-    assert.equal(ctx.caDraftWith('Draft a supply agreement with IKEA starting in May.'), 'IKEA');
-    assert.equal(ctx.caDraftWith('skriv ett NDA med Volvo om mässan'), 'Volvo');
+    assert.equal(ctx.caDraftWith('draft an NDA with Velta'), 'Velta');
+    assert.equal(ctx.caDraftWith('draft an NDA with velta cars for the spring promotion'), 'Velta Cars');
+    assert.equal(ctx.caDraftWith('Draft a supply agreement with MOBO starting in May.'), 'MOBO');
+    assert.equal(ctx.caDraftWith('skriv ett NDA med Velta om mässan'), 'Velta');
     assert.equal(ctx.caDraftWith('draft an NDA'), '', 'none named: none guessed');
     assert.equal(ctx.caDraftWith('draft an agreement with us'), '');
     /* a reading, never a guess: words of the terms name no party */
     assert.equal(ctx.caDraftWith('draft an NDA with a two-year term'), '');
     assert.equal(ctx.caDraftWith('draft an NDA with mutual confidentiality'), '');
     assert.equal(ctx.caDraftWith('draft a contract with payment terms of 30 days'), '');
-    assert.equal(ctx.caDraftWith('draft an NDA with volvo, for a co-branded promotion'), 'Volvo', 'a mark ends the name');
-    assert.equal(ctx.caDraftWith('draft a supply agreement with Kabras Sugar to cover 12 months'), 'Kabras Sugar');
+    assert.equal(ctx.caDraftWith('draft an NDA with velta, for a co-branded promotion'), 'Velta', 'a mark ends the name');
+    assert.equal(ctx.caDraftWith('draft a supply agreement with Kalimo Sugar to cover 12 months'), 'Kalimo Sugar');
     assert.equal(ctx.caDraftWith('draft a lease with the Kenya Revenue Authority'), 'Kenya Revenue Authority');
     assert.equal(ctx.caDraftWith('skriv ett NDA med ett tvåårigt villkor'), '');
   });
   test('3a2 the card\'s own example drafts, in both books; the model\'s party first', () => {
     const { ctx } = caStage(); ctx.draftCandidates = () => [];
-    for (const t of ['draft an NDA with Volvo', 'skriv ett NDA med Volvo', 'gör ett avtal med Saab', 'upprätta ett sekretessavtal med Ericsson']){
+    for (const t of ['draft an NDA with Velta', 'skriv ett NDA med Velta', 'gör ett avtal med Sabo', 'upprätta ett sekretessavtal med Eriksund']){
       const a = ctx.caReadDraft(t); assert.ok(a && a.kind === 'draft', t + ' is a draft');
     }
-    assert.equal(ctx.caReadDraft('what does the NDA with Volvo say'), null, 'a question stays a question');
+    assert.equal(ctx.caReadDraft('what does the NDA with Velta say'), null, 'a question stays a question');
     for (const lang of ['en', 'sv']){
       const ex = /[“”]([^“”]+)[“”]/.exec(BOOKS[lang].ca_dr_says);
       assert.ok(ex && ctx.caReadDraft(ex[1]), `the card's example "${ex && ex[1]}" is read as a draft (${lang})`);
     }
-    assert.equal(ctx.caDraftWho({ sentence: 'draft an NDA with volvo for the stand', prefill: { counterparty: 'Volvo Car Corporation' } }), 'Volvo Car Corporation');
-    assert.equal(ctx.caDraftWho({ sentence: 'draft an NDA with Volvo', prefill: {} }), 'Volvo');
+    assert.equal(ctx.caDraftWho({ sentence: 'draft an NDA with velta for the stand', prefill: { counterparty: 'Velta Car Corporation' } }), 'Velta Car Corporation');
+    assert.equal(ctx.caDraftWho({ sentence: 'draft an NDA with Velta', prefill: {} }), 'Velta');
   });
   const cands = [{ id: 'NDA', kind: 'builtin', name: 'NDA', blurb: 'Mutual confidentiality.', fields: [{ key: 'counterparty' }, { key: 'purpose' }] },
     { id: 'RM', kind: 'builtin', name: 'Raw Material Supply', blurb: 'Commodity supply.', fields: [{ key: 'counterparty' }] }];
   test('3b the card: What · From · With · Stream, not created yet, two acts', () => {
     const { ctx } = caStage();
-    const a = { kind: 'draft', sentence: 'draft an NDA with Volvo', state: 'ready', options: ctx.caDraftRank('draft an NDA with Volvo', cands, null), prefill: {}, ai: false };
+    const a = { kind: 'draft', sentence: 'draft an NDA with Velta', state: 'ready', options: ctx.caDraftRank('draft an NDA with Velta', cands, null), prefill: {}, ai: false };
     const html = ctx.caDraftCardHtml(a, 3);
     assert.match(html, /New agreement/); assert.match(html, /Not created yet/);
     for (const k of ['What', 'From', 'With', 'Stream']) assert.match(html, new RegExp('<dt>' + k + '</dt>'));
     assert.match(html, /<dt>What<\/dt><dd>Mutual Non-Disclosure Agreement<\/dd>/, 'What: the agreement the paper makes, as the demo');
     assert.match(html, /<dt>From<\/dt><dd>NDA · A HaTi template<\/dd>/, 'From: the paper it starts from, and its shelf');
-    assert.match(html, /<dd>Volvo<\/dd>/);
+    assert.match(html, /<dd>Velta<\/dd>/);
     assert.match(html, /Asked in the form/);
     assert.match(html, /data-ca-act="form" data-ca-turn="3"/); assert.match(html, /data-ca-act="ask" data-ca-turn="3"/);
     assert.match(html, /matched it by the names/, 'with no model, it says how it matched');
@@ -224,22 +224,22 @@ describe('f679 (3) a sentence answers with the New agreement card', () => {
      first section. f706 pins the sheet itself. */
   test('3d the one form opens with the closest paper offered, nothing picked, and the counterparty in it', () => {
     const { ctx, calls } = caStage();
-    const a = { kind: 'draft', sentence: 'draft an NDA with Volvo', state: 'ready', options: ctx.caDraftRank('draft an NDA with Volvo', cands, null), prefill: { purpose: 'A promotion', ignored: 'x' }, ai: false };
+    const a = { kind: 'draft', sentence: 'draft an NDA with Velta', state: 'ready', options: ctx.caDraftRank('draft an NDA with Velta', cands, null), prefill: { purpose: 'A promotion', ignored: 'x' }, ai: false };
     ctx.caDraftForm(a);
     const best = { kind: 'tid', id: 'NDA' };
     /* jamboFill (28 Nov 2026, "one press fills the form"): false here, because only a person's asking press
        (fillNow) sets Jambo filling the gaps; opening the form never does */
     /* RE-POINTED 24 Oct 2026 (owner: "Pick it when clear"): the NDA is clearly the closest, so it is picked;
        the free reader's facts ride with the words (none in this sentence), the tab unnamed */
-    assert.deepEqual(J(calls), [['form', { pick: best, prefill: { purpose: 'A promotion', counterparty: 'Volvo' }, asked: 'draft an NDA with Volvo', streamAsk: true, paper: '', jamboFill: false,
-      closest: J(a.options).map(o => ({ kind: o.kind === 'builtin' ? 'tid' : o.kind, id: o.id })), best, words: { what: J(calls)[0][1].words.what, who: 'Volvo', known: false, purpose: '', facts: [] } }]]);
+    assert.deepEqual(J(calls), [['form', { pick: best, prefill: { purpose: 'A promotion', counterparty: 'Velta' }, asked: 'draft an NDA with Velta', streamAsk: true, paper: '', jamboFill: false,
+      closest: J(a.options).map(o => ({ kind: o.kind === 'builtin' ? 'tid' : o.kind, id: o.id })), best, words: { what: J(calls)[0][1].words.what, who: 'Velta', known: false, purpose: '', facts: [] } }]]);
     /* RE-POINTED (the gaps, round 4, 18 Oct 2026): What is the KIND the words ask for
        ("A non-disclosure agreement"), not the closest paper's title, and What it is for
        is read from the words where they say it ("… for a pilot"; here they do not) */
     assert.ok(J(calls)[0][1].words.what, 'What is the kind the words ask for');
     calls.length = 0;
-    ctx.caDraftForm({ sentence: 'draft a lease with Mumias', options: [], prefill: {} });
-    assert.deepEqual(J(calls), [['form', { pick: null, prefill: { counterparty: 'Mumias' }, asked: 'draft a lease with Mumias', streamAsk: true, paper: '', jamboFill: false, closest: [], best: null, words: { what: 'A lease', who: 'Mumias', known: false, purpose: '', facts: [] } }]], 'no paper named: the counterparty waits for the pick');
+    ctx.caDraftForm({ sentence: 'draft a lease with Mulima', options: [], prefill: {} });
+    assert.deepEqual(J(calls), [['form', { pick: null, prefill: { counterparty: 'Mulima' }, asked: 'draft a lease with Mulima', streamAsk: true, paper: '', jamboFill: false, closest: [], best: null, words: { what: 'A lease', who: 'Mulima', known: false, purpose: '', facts: [] } }]], 'no paper named: the counterparty waits for the pick');
   });
   test('3e the one form greys Create until a stream is in its box, and says where the answers came from', () => {
     const light = WZ.slice(WZ.indexOf('const light=()=>'), WZ.indexOf('const dress=host=>'));

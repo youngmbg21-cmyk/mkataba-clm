@@ -47,7 +47,7 @@ test('R24-2 a read\'s record is its starter\'s: another person neither writes in
   const h = await startHati();
   try {
     const ids = n => Array.from({ length: n }, (_, i) => 'CY-' + String(i + 1).padStart(2, '0'));
-    const cs = ids(6).map(id => fixtureContract(id, 'Supply Agreement', 'Kabras Sugar', FOLDER_A, 1000000, 'Signed',
+    const cs = ids(6).map(id => fixtureContract(id, 'Supply Agreement', 'Kalimo Sugar', FOLDER_A, 1000000, 'Signed',
       'SUPPLY AGREEMENT\n\n12. Data\nThe Supplier acts as data processor under a data processing agreement.'));
     const W = await seedWorkspace(h, { contracts: cs, approvalRules: [] });
     const Q = 'Does the supplier act as a data processor?', RUN = 'cr_aaaaaaaaaaaaaaaa';

@@ -33,7 +33,7 @@ describe('f731 (1) a signed or declined contract asks nobody\'s approval', () =>
   const RULE = { id: 'r-spend', name: 'Value ≥ KES 5M', order: 1,
     cond: { type: 'value', op: '>=', value: 5000000 }, approver: { kind: 'role', role: 'admin' } };
   const ADMIN = { id: 'u_admin', name: 'Amina Otieno', role: 'admin' };
-  const contract = (over = {}) => ({ id: 'MK-9', name: 'Refined Sugar Supply', counterparty: 'Kabras Sugar',
+  const contract = (over = {}) => ({ id: 'MK-9', name: 'Refined Sugar Supply', counterparty: 'Kalimo Sugar',
     folder: 'proc', status: 'Under Review', value: 6000000, valueType: 'standard', template: 'RM',
     redlineText: 'Payment within thirty (30) days.', format: 'text', fields: {}, metadata: {}, audit: [],
     comments: [], signatures: [], obligations: [], rounds: [], versions: [], approvalChain: null, ...over });
@@ -146,7 +146,7 @@ describe('f731 (7) a reminder names only somebody the server would mail', () => 
      days ahead keeps a reminder to name */
   const ahead = (() => { const d = new Date(); d.setDate(d.getDate() + 3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
   const o = { id: 'o1', desc: 'Pay the deposit', due: ahead, status: 'open', party: 'ours', assignee: 'Wanjiku Kamau' };
-  const c = { id: 'MK-1', folder: 'proc', counterparty: 'Kabras', obligations: [o], owner: { id: 'u2', name: 'Amina Otieno' } };
+  const c = { id: 'MK-1', folder: 'proc', counterparty: 'Kalimo', obligations: [o], owner: { id: 'u2', name: 'Amina Otieno' } };
   const line = w => w.obligationReminderLine(o, c).replace(/<[^>]+>/g, '');
   test('the assignee who cannot open the stream is passed over for the owner; nobody, and it says so', () => {
     assert.match(line(mk(() => true)), /Wanjiku/, 'both can open: the assignee');

@@ -13,7 +13,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startHati, seedWorkspace } = require('./helpers');
 
-const mk = (id, name) => ({ id, name, counterparty: 'Brut Africa Ltd', folder: 'proc', value: 100000, valueType: 'standard',
+const mk = (id, name) => ({ id, name, counterparty: 'Brava Africa Ltd', folder: 'proc', value: 100000, valueType: 'standard',
   status: 'Under Review', format: 'text', redlineText: 'Article 1 Payment\n\nPayable within thirty (30) days.',
   fields: {}, metadata: {}, signatures: [], obligations: [], rounds: [], versions: [], changes: [] });
 

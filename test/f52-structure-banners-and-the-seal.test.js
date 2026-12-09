@@ -160,7 +160,7 @@ describe('structure is read from the wording, not from the line breaks', () => {
   /* The structured PDF reader emits one line per line of the PAGE. */
   const WRAPPED = [
     'WAREHOUSING & DISTRIBUTION SERVICES AGREEMENT',
-    'THIS AGREEMENT is made between Siginon Group ("the Company") and Rafiki Consumer Brands Ltd, a',
+    'THIS AGREEMENT is made between Sigoran Group ("the Company") and Rafiki Consumer Brands Ltd, a',
     'company incorporated in the Republic of Kenya ("the Counterparty"). By signing below the Counterparty',
     'accepts the terms set out in this document.',
     '1. Services',
@@ -173,7 +173,7 @@ describe('structure is read from the wording, not from the line breaks', () => {
 
   test('a sentence that wrapped across three lines is one paragraph', () => {
     const html = rich(WRAPPED);
-    assert.match(html, /<p>THIS AGREEMENT is made between Siginon Group[^<]*accepts the terms set out in this document\.<\/p>/,
+    assert.match(html, /<p>THIS AGREEMENT is made between Sigoran Group[^<]*accepts the terms set out in this document\.<\/p>/,
       'three lines of a page are not three paragraphs of a contract');
   });
 
@@ -195,7 +195,7 @@ describe('structure is read from the wording, not from the line breaks', () => {
 
   test('every word survives — this rearranges blocks, it does not edit', () => {
     const html = rich(WRAPPED);
-    for (const phrase of ['Siginon Group', 'Rafiki Consumer Brands Ltd', '1,200 pallet positions',
+    for (const phrase of ['Sigoran Group', 'Rafiki Consumer Brands Ltd', '1,200 pallet positions',
       'KES 1,500,000', 'ambient handling'])
       assert.ok(html.includes(phrase), 'lost: ' + phrase);
   });

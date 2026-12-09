@@ -16,7 +16,7 @@ const paths = (o, p = '', out = new Set()) => {
 test('nothing buildSharePayload puts on a copy is dropped by the server allow-list', async () => {
   const { win } = buildPortal();
   const BODY = ['SUPPLY AGREEMENT', '1. SUPPLY', '1. The Supplier shall deliver the goods monthly.', '2. PAY', '2. Pay in thirty days.'].join('\n');
-  const c = { id: 'MK-E1', name: 'Supply', counterparty: 'Kabras', status: 'Under Review', folder: 'proc', template: 'X',
+  const c = { id: 'MK-E1', name: 'Supply', counterparty: 'Kalimo', status: 'Under Review', folder: 'proc', template: 'X',
     redlineText: BODY, format: 'text', fields: { a: 1 }, metadata: {}, audit: [], versions: [], comments: [], value: 5, valueType: 'standard',
     fills: { f1: 'x' }, contractNo: 'C-1', source: 'upload',
     signatures: [{ party: 'first', name: 'Amina', title: 'CEO', at: '2026-11-01', form: 'drawn', email: 'a@x', image: 'data:x' }],

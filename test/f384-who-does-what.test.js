@@ -66,7 +66,7 @@ const fn = (w, name) => (typeof w.win[name] === 'function' ? w.win[name] : null)
 
 const PAGE = `
   <h1>WAREHOUSING SERVICES AGREEMENT</h1>
-  <p>This Warehousing Services Agreement is made between Highland Corporate Ltd ("Customer") and Siginon Logistics Ltd ("Warehouse").</p>
+  <p>This Warehousing Services Agreement is made between Highland Corporate Ltd ("Customer") and Sigoran Logistics Ltd ("Warehouse").</p>
   <h2>ARTICLE VI: FEES AND PAYMENT</h2>
   <p>VI.1 Fees.</p>
   <p>Customer shall pay Warehouse the storage, handling and shipping fees set out in Exhibit A (the "Fees").</p>
@@ -91,7 +91,7 @@ const PAGE = `
   <h2>ARTICLE XVI: GOVERNING LAW</h2>
   <p>This Agreement is governed by the laws of Kenya.</p>`;
 const CONTRACT = (over = {}) => ({ id: 'MK-384', name: 'WAREHOUSING SERVICES AGREEMENT',
-  party: 'Highland Corporate Ltd', counterparty: 'Siginon Logistics Ltd', status: 'Under Review',
+  party: 'Highland Corporate Ltd', counterparty: 'Sigoran Logistics Ltd', status: 'Under Review',
   fields: {}, metadata: {}, audit: [], signatures: [], obligations: [], ...over });
 function painted(w, c) {
   const doc = w.win.document;
@@ -211,7 +211,7 @@ describe('f384 (3) who: both, then the tab, then the name on the paper, else unc
     const w = stage();
     const pn = fn(w, 'xrPartyNames');
     assert.ok(pn, 'xrPartyNames is published');
-    const n = pn(CONTRACT(), 'This Agreement is made between Highland Corporate Ltd ("Customer") and Siginon Logistics Ltd ("Warehouse").');
+    const n = pn(CONTRACT(), 'This Agreement is made between Highland Corporate Ltd ("Customer") and Sigoran Logistics Ltd ("Warehouse").');
     assert.ok(n.ours.includes('customer') && n.ours.includes('highland corporate ltd'), JSON.stringify(n));
     assert.ok(n.theirs.includes('warehouse') && !n.theirs.includes('customer'), 'one side’s bracket is never read as the other’s');
   });
