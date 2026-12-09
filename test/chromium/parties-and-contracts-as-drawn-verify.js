@@ -133,9 +133,9 @@ const check = (name, pass, detail) => {
         return { chip: chip.textContent.replace(/\s+/g, ' ').trim(), x: !!chip.querySelector('[data-dirn-party-clear]') || !!document.querySelector('[data-dirn-party-clear]'),
           add: !!document.querySelector('[data-dirn-add]'), cols: [...document.querySelectorAll('.dirn-page thead th')].map(t => t.textContent.trim()), rows }; }, null, 10000);
       /* RE-POINTED (P-26, owner's pick 20 Nov 2026: People the Legora + Stripe way): an outside person's row says their
-         party under the name (dirnRowHtml's sub line), no longer the job title — Ruth's row names Orbit */
+         party under the name (dirnRowHtml's sub line), no longer the job title — Ruth's row names Orbis */
       check('4a People narrowed to the party: a chip with ×, Add contact, no Phone column, Ruth with her party under her name',
-        !!D && /Orbit/.test(D.chip) && /×/.test(D.chip) && D.x && D.add && !D.cols.includes('Phone') && D.rows.some(r => /Ruth Kamau/.test(r) && /Orbit/.test(r)), JSON.stringify(D));
+        !!D && /Orbis/.test(D.chip) && /×/.test(D.chip) && D.x && D.add && !D.cols.includes('Phone') && D.rows.some(r => /Ruth Kamau/.test(r) && /Orbis/.test(r)), JSON.stringify(D));
       await shot('pc-4-people-1440x780.png');
     });
 
