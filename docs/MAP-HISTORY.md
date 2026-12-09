@@ -42701,3 +42701,15 @@ The owner: "Yes, trim the rules file". Size before 109488 bytes, after 95726 byt
 - NEEDS YOU FOLDS: the minimise arrow (`ndFoldArrowHtml`, `data-nd-fold`; old look `ndFoldBtnHtml`), kept in `hbS().ndFold`, every door opens it (`ndShow`). LAND ON THE BOARD (`_landBoard`): `cn2Greet` · pills · Live; green Draft pill (`hbDraftBtnHtml`).
 - `HB_FACES` Board · Workspace (`paper`) · Calendar · Explorer (`hbRender`); `hbDigData`; `hbAskReadingOf`, `hbBoardApply`, `hbFactCheck` (server `numbersOutside`); `ndBoardHtml`, `hbBookHtml`; `hbAnalyticAsk`, `igBoardTalkAsk`, `hbResMend`. DOSSIER tabs (`copilot`) · Clauses · Redlines (`PD_TABS_SHOWN`); `dossierOf`; `pdTabCount`; chips `caNextSteps`. A word opens a door (`CA_PLACES`, `caGo`); a sentence → the form (`caIsDraftAsk`); hidden Board unpainted (`hbPaintBoard`, `hbSetFace`); `hbSheetGo`.
 - THE BOARD'S REMOTE: the word "Charts" on a pale green pill, first on the Board's links line, on the Overview only, never while his conversation shows (`jamboWaysHere` 'hbremote', `jamboRemoteBtnHtml`); no chart list on an empty box (`hbAskPopRows('')` null); it turns Jambo's panel into every hidden chart (`hbRemoteHtml`), a press brings one under Needs you and lands, again puts it away (`hbRemotePress`, `hbRemoteFollow`); eight at most.
+
+## HOW EVERY BUILD OR FIX REPORT LOOKS (owner, 9 Dec 2026)
+The owner's words: "I need a better designed output rule when I get outputs from Claude when it comes to builds and fixes. … It absolutely needs to be in plain English. It has to be in categories of results and in traffic lights showing what is done, what is yet to be done, what failed and what decisions are needed from me. Also where a push or merge is required, it needs to be very clear so I do not miss it. Finally, share what I need to know so the less and focused the better."
+Why the existing must-says fold in rather than stand apart: Bug Fix Rule 5 (plain summary), "list every bug fixed beyond the request", Who must not?, the Shortcut check's bold report and "not built as drawn, in bold" each asked for its own paragraph, and reports grew long. They now sit as single lines inside the four lights. Rule 5 is untouched; this is its shape.
+Example shown to the owner (the Calendar filter work):
+
+> The Calendar's top box now filters the list instead of asking Jambo.
+> **🟢 Done** — Typing in the Calendar's top box narrows the list as you type · Jambo's box at the foot asks Jambo · Also fixed: the Week view's "Show them" link stopped working after a redraw · Checked: a Viewer sees the filter but no work buttons · Shortcut check: no shortcuts found.
+> **🟡 Still to do** — Nothing.
+> **🔴 Failed** — Nothing.
+> **🔵 Your decision** — Nothing.
+> ⚠️ ACTION NEEDED — PUSH & MERGE: reply "yes, merge" to send the Calendar filter live.

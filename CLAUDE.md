@@ -93,6 +93,10 @@ For a DESIGN QUESTION (an exact instruction is just built): ONE part of a page p
 - BEFORE A ROUND MERGES the owner gets a side-by-side, drawn against built, every part ticked or named, with pictures at their three screens; the merge waits for their yes.
 - **EVERY REPORT SAYS, IN BOLD, WHERE IT WAS NOT BUILT AS DRAWN, AND WHY** (owner, 28 Nov 2026): any part left out, cut down or done another way is named in bold in the summary, its reason beside it — never "built" for what only partly is; nothing left = said so.
 
+## HOW EVERY BUILD OR FIX REPORT LOOKS (owner, 9 Dec 2026)
+The end-of-work report is SHORT, plain English, no file paths or code names, and only what the owner needs. Order, a heading only where it has lines: one sentence of what this was · **🟢 Done** · **🟡 Still to do** · **🔴 Failed** · **🔵 Your decision** (each a question with its choices). The must-says go INSIDE these groups, one line each: not built as drawn (🟡 or 🔵, in bold), bugs fixed beyond the request (🟢 "Also fixed"), who was checked (Who must not?), the Shortcut check's result.
+**THE LAST LINE, ALWAYS, ON ITS OWN**: `⚠️ ACTION NEEDED — PUSH & MERGE: reply "yes, merge"` (saying what goes), or `✅ Nothing to push — all merged` / `Nothing to push yet`. Never buried mid-report. Example and story: MAP-HISTORY.
+
 ## Bug Fix Rules
 
 1. DUPLICATION WARNING: This app draws the same UI in several places. Never assume a fix in one place fixes them all.
