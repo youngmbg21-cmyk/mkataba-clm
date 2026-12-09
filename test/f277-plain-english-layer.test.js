@@ -1750,7 +1750,7 @@ describe('f277 (20) Part D', () => {
 
   test('D-2b the seal card is furniture: its words never reach a row', () => {
     sheet(win, '<h2>4. Governing Law</h2><p>Kenyan law applies.</p>'
-      + '<div class="seal-in"><div>Executed &amp; Sealed</div><div>youngmbg21@example.com · SHA-256 abc123</div></div>');
+      + '<div class="seal-in"><div>Executed &amp; Sealed</div><div>owner.signer@example.com · SHA-256 abc123</div></div>');
     const rows = win.docReadClauses(C);
     assert.equal(rows.length, 1);
     assert.equal(rows[0].text, 'Kenyan law applies.', 'the last clause stops at the card');

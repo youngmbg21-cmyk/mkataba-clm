@@ -10,7 +10,7 @@ let h, W;
 before(async () => { ({ h, W } = await world()); });
 after(async () => { await h.stop(); });
 
-for (const [label, recipient] of [['their private address', { name: 'Grace Njeri', email: 'grace.home@gmail.com' }], ['no address', { name: 'Grace Njeri' }]]) {
+for (const [label, recipient] of [['their private address', { name: 'Grace Njeri', email: 'grace.home@example.net' }], ['no address', { name: 'Grace Njeri' }]]) {
   test('fe-r7 unbound link (' + label + '): their signature before our signatory signs is refused', async () => {
     const id = 'MK-R7U' + (recipient.email ? 'A' : 'B');
     await make(W, id, [ours(W, { order: 1 }), grace({ order: 2 })]);

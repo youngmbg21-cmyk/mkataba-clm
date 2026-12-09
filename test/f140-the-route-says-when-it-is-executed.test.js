@@ -68,11 +68,11 @@ const mk280 = (over = {}) => ({
   status: 'Signed', hash: '453dd87505eafc17c3f2c1614af3aa774fb2a79e6703b247984097d01397fee7',
   folder: 'corp', fields: {}, audit: [], comments: [], rounds: [], versions: [],
   signerPlan: [
-    routeRow({ order: 1, name: 'Young Mbagaya', email: 'youngmbg21@gmail.com', signed: true, at: 't1' }),
+    routeRow({ order: 1, name: 'Young Mbagaya', email: 'owner.signer@example.com', signed: true, at: 't1' }),
     routeRow({ order: 2, name: 'Young Mbagaya', email: 'young.mbagaya@saint-gobain.com', signed: true, at: 't2' }),
   ],
   signatures: [
-    inAppSig({ name: 'Young Mbagaya', email: 'youngmbg21@gmail.com', at: 't1' }),
+    inAppSig({ name: 'Young Mbagaya', email: 'owner.signer@example.com', at: 't1' }),
     inAppSig({ name: 'Young Mbagaya', email: 'young.mbagaya@saint-gobain.com', at: 't2' }),
   ], ...over });
 
@@ -172,18 +172,18 @@ describe('f140 — the server agrees, and the parties get their contract', () =>
     ...fixtureContract('MK-280', 'Mutual Non-Disclosure Agreement', 'Sofi', FOLDER_A, 1000000, 'Signed'),
     hash: SEAL, signedAt: '02 Aug 2026, 16:08 EAT',
     signerPlan: [
-      { id: 'sg_1', party: 'internal', name: 'Young Mbagaya', email: 'youngmbg21@gmail.com', order: 1, signed: true, at: 't1' },
+      { id: 'sg_1', party: 'internal', name: 'Young Mbagaya', email: 'owner.signer@example.com', order: 1, signed: true, at: 't1' },
       { id: 'sg_2', party: 'internal', name: 'Young Mbagaya', email: 'young.mbagaya@saint-gobain.com', order: 2, signed: true, at: 't2' },
     ],
     signatures: [
-      { party: 'internal-planned', name: 'Young Mbagaya', email: 'youngmbg21@gmail.com', at: '2026-08-02T15:51:00Z', form: 'typed' },
+      { party: 'internal-planned', name: 'Young Mbagaya', email: 'owner.signer@example.com', at: '2026-08-02T15:51:00Z', form: 'typed' },
       { party: 'internal-planned', name: 'Young Mbagaya', email: 'young.mbagaya@saint-gobain.com', at: '2026-08-02T16:08:00Z', form: 'typed' },
     ],
     execution: { at: '2026-08-02T16:08:01Z', textHash: 'f'.repeat(64),
       html: '<h2>MUTUAL NON-DISCLOSURE AGREEMENT</h2><p>The Parties wish to explore a business relationship.</p>' },
   });
   const RECIPIENTS = [
-    { name: 'Young Mbagaya', email: 'youngmbg21@gmail.com', role: '', party: 'internal' },
+    { name: 'Young Mbagaya', email: 'owner.signer@example.com', role: '', party: 'internal' },
     { name: 'Young Mbagaya', email: 'young.mbagaya@saint-gobain.com', role: '', party: 'internal' },
   ];
 

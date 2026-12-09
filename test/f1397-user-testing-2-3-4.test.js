@@ -45,7 +45,7 @@ describe('f1397 #2 #6 #7 the Add member and password boxes', () => {
 
 describe('f1397 #4 a password easy to guess is refused', () => {
   const rule = new Function(SRV.slice(SRV.indexOf('const PW_MIN = 8;'), SRV.indexOf("app.post('/api/setup'")) + '\nreturn srvPasswordProblem;')();
-  const who = { email: 'young.mbagaya@yahoo.com', name: 'Young Mbagaya' };
+  const who = { email: 'young.mbagaya@example.org', name: 'Young Mbagaya' };
   for (const p of ['12345678', 'password', 'Password1!', 'qwerty12', 'abcdefgh', 'aaaaaaaa', '87654321', 'young.mbagaya', 'short'])
     test(`"${p}" is refused`, () => assert.ok(rule(p, who)));
   for (const p of ['temporary-pass-1', 'correct horse battery', 'Tusker-Kiwi-2026'])

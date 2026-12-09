@@ -37,8 +37,8 @@ function core(over = {}) {
 
 /* The reported shape: one earlier share to a gmail address, and a route naming
    the CFO at a different one. */
-const GMAIL = 'juno.contracts@gmail.com';
-const YAHOO = 'cfo.juno@yahoo.com';
+const GMAIL = 'juno.contracts@example.net';
+const YAHOO = 'cfo.juno@example.org';
 const share = (over = {}) => ({ token: 't1', recipientName: 'Juno Contracts',
   recipientEmail: GMAIL, recipientPhone: null, channel: 'email',
   createdAt: '2026-08-01T08:00:00.000Z', state: 'opened', ...over });
