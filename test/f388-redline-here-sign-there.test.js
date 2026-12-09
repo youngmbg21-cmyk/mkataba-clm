@@ -316,7 +316,10 @@ describe('f388 (7) the server is the wall', () => {
   test('7d the file is read, not trusted: it has to be a Word document, and it may not carry a blank', async () => {
     let r = await act(W.admin, 'RL-001', hand({ file: { filename: 'x.docx', content: Buffer.from('not a zip at all').toString('base64') } }));
     assert.equal(r.status, 400, r.text);
-    assert.match(r.json.error, /not a Word document/);
+    /* 9 Dec 2026: every handed-over file meets the one file gate first, so a file that is no Word document is refused by
+       the gate, in its words (it read the file's bytes, not its name), before any reader opens it */
+    assert.match(r.json.error, /named or typed as a Word file \(\.docx\), but its bytes are/);
+    assert.equal(r.json.fileRefused, true);
     r = await act(W.admin, 'RL-001', hand({ file: { filename: 'x.docx', content: docx([...AGREED, '3. Liability. The cap is [Insert amount].']) } }));
     assert.equal(r.status, 409, r.text);
     assert.deepEqual(r.json.blanks, ['[Insert amount]']);

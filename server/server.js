@@ -16428,17 +16428,24 @@ function webhookPost(url, body, headers) {
     let u; try { u = new URL(url); } catch (_) { hatiQuiet('server:webhookPost', _); return resolve({ ok: false, status: 'bad url' }); }
     let settled = false;
     const finish = r => { if (!settled) { settled = true; resolve(r); } };
+    /* an address typed as an IPv6 literal is looked up without its brackets (new URL keeps them) */
+    const host = String(u.hostname || '').replace(/^\[|\]$/g, '');
     let req;
     try {
       req = require('node:https').request({
-        protocol: u.protocol, hostname: u.hostname, port: u.port || 443,
+        protocol: u.protocol, hostname: host, port: u.port || 443,
         path: u.pathname + u.search, method: 'POST', headers,
-        lookup: webhookGuardedLookup, servername: u.hostname,
+        lookup: webhookGuardedLookup, ...(IP_LITERAL(host) ? {} : { servername: host }),
       }, res => {
         let seen = 0;
-        res.on('data', chunk => { seen += chunk.length; if (seen > 8192) res.destroy(); });
-        res.on('end', () => finish({ ok: res.statusCode >= 200 && res.statusCode < 300, status: 'HTTP ' + res.statusCode }));
+        const answer = () => finish({ ok: res.statusCode >= 200 && res.statusCode < 300, status: 'HTTP ' + res.statusCode });
+        /* AN ANSWER PAST THE CAP IS STILL AN ANSWER (9 Dec 2026): destroying the reply fires neither 'end' nor 'error',
+           and the timeout went with the socket — the delivery never settled and held its address's lane until a restart.
+           The status line already came; it is the answer, settled before the rest is dropped. */
+        res.on('data', chunk => { seen += chunk.length; if (seen > 8192) { answer(); res.destroy(); } });
+        res.on('end', answer);
         res.on('error', () => finish({ ok: false, status: 'HTTP ' + res.statusCode }));
+        res.on('close', () => finish({ ok: false, status: 'HTTP ' + res.statusCode + ', the answer was cut off' }));
       });
     } catch (e) { return finish({ ok: false, status: 'not delivered (reference ' + srvFailLog('a webhook delivery', e) + ')' }); }
     req.setTimeout(WEBHOOK_TIMEOUT_MS, () => { req.destroy(new Error('timed out')); });
@@ -23668,8 +23675,11 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
   let hoScan = null;
   if (act === 'hand' && b.file && typeof b.file.content === 'string' && b.file.content) {
     let hb = null; try { hb = Buffer.from(b.file.content.replace(/\s+/g, ''), 'base64'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (1)', _); hb = null; }
-    let isWord = false; try { isWord = !!(hb && tplZipEntry(hb, 'word/document.xml')); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (2)', _); isWord = false; }
-    if (isWord) {
+    /* EVERY FILE THROUGH THE GATE, before anything is opened (9 Dec 2026): it unpacked word/document.xml first to decide
+       whether to ask the gate at all, and a check of the first bytes instead let a Word file with anything in front of it
+       past the gate — the reader below finds a zip from its END, whatever the file starts with. The gate refuses a file
+       that is no Word document in its own words. */
+    if (hb && hb.length) {
       const g = await fileGate(hb, { name: clean(b.file.filename).slice(0, 120), mime: HO_DOCX_MIME, allow: FILE_KINDS_WORD, max: FILE_MAX_BYTES });
       if (!g.ok) return res.status(g.status).json({ error: g.error, fileRefused: true });
       hoScan = g.scan;
@@ -26653,9 +26663,16 @@ function historyCheckNow(chain) {
    outside the database file, so a whole file replaced or a chain re-made can be compared against what was sent. Each
    send is written in the protections' log ('anchored' or 'anchor-failed'). Nothing is sent while the switch is off. */
 const ANCHOR_BLOCKED_SAY = 'Blocked – needs owner: which outside place?';
-/* https only — the anchor leaves the server — save a place on this same machine (http://localhost, a test's receiver) */
+/* THE ONE ADDRESS RULE (fix of 9 Dec 2026): the anchor leaves the server, so it is held to the webhooks' own rule —
+   https only, no name or address on this machine or a private network (webhookUrlRefusal), and at send time the
+   address the name resolves to is checked on the socket used (webhookPost → webhookGuardedLookup). It took plain
+   http to this same machine, and fetch followed a name to wherever it pointed, which let a host setting reach the
+   server's own private routes. A test's receiver is a fake network at the function boundary, never a local address. */
 const anchorUrl = () => { const u = String(process.env.HATI_ANCHOR_URL || '').trim();
-  return /^https:\/\/[^\s/]/i.test(u) || /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(u) ? u : ''; };
+  return u && !webhookUrlRefusal(u) ? u : ''; };
+/* a place set but refused is SAID at start, with why — the admin's panel shows the anchor off, the host's log says why */
+{ const set = String(process.env.HATI_ANCHOR_URL || '').trim(), no = set ? webhookUrlRefusal(set) : null;
+  if (no) console.error(`[HaTi] HATI_ANCHOR_URL is set but refused, so the outside anchor stays OFF: ${no}.`); }
 async function anchorSend(why) {
   const url = anchorUrl();
   if (!url || !INTEGRITY_KEY) return null;
@@ -26663,8 +26680,8 @@ async function anchorSend(why) {
   const body = { v: 1, at: new Date().toISOString(), why: String(why || ''), chainSeq: h.seq, chainHead: h.row_hash };
   body.mac = integMac(JSON.stringify([body.v, body.at, body.why, body.chainSeq, body.chainHead]));
   try {
-    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
-    if (!r.ok) throw new Error('the outside place answered ' + r.status);
+    const r = await webhookPost(url, JSON.stringify(body), { 'content-type': 'application/json' });
+    if (!r.ok) throw new Error('the outside place did not take it: ' + r.status);
     txn0(() => integrityEvent('anchored', { chainSeq: h.seq, chainHead: h.row_hash, why: body.why }));
     return true;
   } catch (e) {
@@ -38863,6 +38880,12 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
   if (!isZip && !isPdf)
     return res.status(400).json({ error: 'That is not a Word (.docx) or PDF file — the converter reads those two kinds' });
 
+  /* E12: the one gate — macros, script in a PDF, a name that says another kind, a zip inside, and the virus scan —
+     before the file is unpacked, kept or the model is asked anything (9 Dec 2026: it ran after tplDocxStructure and
+     tplPdfInspect had already unpacked the file, so a file the gate refuses was opened first) */
+  const gate = await fileGate(bytes, { name: clean(b.fileName).slice(0, 200), mime: m[1], allow: FILE_KINDS_PAPER, max: TPL_UPLOAD_MAX });
+  if (!gate.ok) return res.status(gate.status).json({ error: gate.error, fileRefused: true });
+  res.setHeader('X-HaTi-File-Scan', gate.scan.state);
   let structure = null, pdf = null;
   if (isPdf) {
     pdf = tplPdfInspect(bytes);
@@ -38873,11 +38896,6 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
     if (!structure) return res.status(400).json({ error: 'The file has a zip wrapper but no Word document inside (word/document.xml is missing)' });
     if (!structure.length) return res.status(400).json({ error: 'No readable text found in the document' });
   }
-  /* E12: the one gate — macros, script in a PDF, a name that says another kind, and the virus scan — before the file
-     is kept or the model is asked anything */
-  const gate = await fileGate(bytes, { name: clean(b.fileName).slice(0, 200), mime: m[1], allow: FILE_KINDS_PAPER, max: TPL_UPLOAD_MAX });
-  if (!gate.ok) return res.status(gate.status).json({ error: gate.error, fileRefused: true });
-  res.setHeader('X-HaTi-File-Scan', gate.scan.state);
   const key = aiKey();
   if (!key) return res.status(409).json({ error: 'The converter needs Jambo engine — an admin adds the Anthropic API key under Team & Settings', needsKey: true });
 

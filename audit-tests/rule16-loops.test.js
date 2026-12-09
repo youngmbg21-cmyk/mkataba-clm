@@ -104,7 +104,18 @@ describe('Rule 16 — loops over data the server is given', () => {
     assert.ok(big.length < 400 * 1024, 'the file is small: ' + big.length + ' bytes');
     const r = await stallWhile(h, () => W.admin.raw('/api/templates/upload', { method: 'POST', body: { dataUrl: DOCX + big.toString('base64'), fileName: 'bomb.docx' } }));
     assert.equal(r.out.status, 400, r.out.status + ' ' + r.out.text.slice(0, 120));
-    assert.match(r.out.text, /unpacks to more than HaTi will read/);
+    /* 9 Dec 2026: the one file gate now looks BEFORE the template reader unpacks anything, so a zip bomb is refused by the
+       gate from the zip's own list (fileZipInspect), in its own plain words, without being opened at all */
+    assert.match(r.out.text, /a zip part that swells far past its packed size \(a zip bomb\)/);
+    assert.equal(JSON.parse(r.out.text).fileRefused, true, 'refused by the gate, before the reader');
+    assert.ok(await alive());
+    /* and a file the gate lets through (it swells about 55 times, under its limit) that still unpacks past the reader's
+       own ceiling is refused by the reader, in its plain words: the ceiling still holds behind the gate */
+    const parts = []; for (let i = 0; i < 1280; i++) parts.push(require('node:crypto').randomBytes(1024), Buffer.alloc(63 * 1024));
+    const wide = makeZip([{ name: '[Content_Types].xml', data: Buffer.from('<Types/>') }, { name: 'word/document.xml', data: Buffer.concat(parts) }]);
+    const r2 = await stallWhile(h, () => W.admin.raw('/api/templates/upload', { method: 'POST', body: { dataUrl: DOCX + wide.toString('base64'), fileName: 'wide.docx' } }));
+    assert.equal(r2.out.status, 400, r2.out.status + ' ' + r2.out.text.slice(0, 160));
+    assert.match(r2.out.text, /unpacks to more than HaTi will read/);
     assert.ok(await alive());
     const bare = []; SERVER.split('\n').forEach((l, i) => { if (/inflate(Raw)?Sync\(/.test(l) && !/maxOutputLength/.test(l)) bare.push(i + 1); });
     assert.deepEqual(bare, [], 'every unpack call has an output limit; without: lines ' + bare.join(', '));
