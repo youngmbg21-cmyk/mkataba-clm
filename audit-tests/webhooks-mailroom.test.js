@@ -606,30 +606,28 @@ describe('Webhooks (outbound) — SSRF, the secret, retries and lanes', () => {
     } finally { await h2.stop(); }
   });
 
-  test('3.1 SSRF BY A NAME (DNS points at this machine): registered as a name, refused at send time — the local listener sees NO connection', async (t) => {
-    let name = null;
-    for (const n of ['vm', 'runsc', 'ip6-localhost', 'ip6-loopback']) {
-      const a = await dns.promises.lookup(n, { all: true }).catch(() => []);
-      if (a.length && a.every(x => x.address === '127.0.0.1' || x.address === '::1')) { name = n; break; }
-    }
-    if (!name) { t.skip('no name on this machine resolves only to loopback'); return; }
+  test('3.1 SSRF BY A NAME (DNS points at this machine; FIXED was "skipped where no such name exists"): registered as a name, refused at send time — a REAL local listener sees NO connection; the name comes from the fake DNS, so this never skips', async () => {
     let hits = 0;
-    const srv = net.createServer(s => { hits++; s.destroy(); });
+    const srv = net.createServer(s0 => { hits++; s0.destroy(); });
     await new Promise(r => srv.listen(0, '127.0.0.1', r));
     const port = srv.address().port;
+    const flog = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hati-fn-')), 'net.log');
+    const hf = await H.startHati({ NODE_OPTIONS: ((process.env.NODE_OPTIONS || '') + ' --require ' + JSON.stringify(path.join(__dirname, 'fake-net.js'))).trim(), FAKE_NET_LOG: flog,
+      FAKE_NET_DNS: JSON.stringify({ 'here.hati-test.example': ['127.0.0.1'] }), FAKE_NET_HOSTS: JSON.stringify({ 'here.hati-test.example': { real: true } }) });
     try {
-      const hook = await W.admin.json('/api/webhooks', { method: 'POST', body: { url: `https://${name}:${port}/hook`, events: ['intake.requested'] } });
+      const Wf = await H.seedWorkspace(hf, { approvalRules: [] });
+      const hook = await Wf.admin.json('/api/webhooks', { method: 'POST', body: { url: `https://here.hati-test.example:${port}/hook`, events: ['intake.requested'] } });
       assert.ok(hook.webhook, 'a name is accepted at registration (it is judged when it is resolved): ' + JSON.stringify(hook));
-      await W.unrestricted.json('/api/intake', { method: 'POST', body: { title: 'SSRF name', need: 'Fire the webhook.' } });
+      await Wf.unrestricted.json('/api/intake', { method: 'POST', body: { title: 'SSRF name', need: 'Fire the webhook.' } });
       const done = await until(async () => {
-        const w = (await W.admin.json('/api/webhooks')).webhooks.find(x => x.id === hook.webhook.id);
+        const w = (await Wf.admin.json('/api/webhooks')).webhooks.find(x => x.id === hook.webhook.id);
         return w && w.lastAt ? w : null;
       }, 20000);
       assert.ok(done, 'a delivery was tried');
       assert.equal(done.lastOk, false);
       assert.equal(hits, 0, 'nothing reached the local port');
-      await W.admin.raw('/api/webhooks/' + hook.webhook.id, { method: 'DELETE' });
-    } finally { srv.close(); }
+      assert.ok(fs.readFileSync(flog, 'utf8').includes('"lookup":"here.hati-test.example"'), 'the guard asked for the name and was answered this machine — and refused it');
+    } finally { srv.close(); await hf.stop(); }
   });
 
   test('3.2 THE SECRET: shown once at creation, never listed; the address cannot be changed in place (a new address = a new row and a new secret)', async () => {
@@ -690,6 +688,123 @@ describe('Webhooks (outbound) — SSRF, the secret, retries and lanes', () => {
     const typed = [...SERVER_SRC.matchAll(/fetch\(\s*(req\.body|b\.url|url\b)/g)]
       .filter(m => !/const url = anchorUrl\(\);/.test(SERVER_SRC.slice(Math.max(0, m.index - 900), m.index)));
     assert.deepEqual(typed.map(m => m.index), [], 'no route fetches a URL a person typed');
+  });
+});
+
+/* ═══ THE READ-ONLY ITEMS, NOW RUN (fix round, 9 Dec 2026): a fake network at the function boundary (audit-tests/fake-net.js,
+   loaded into the test server only) — the server's own address guard is never loosened, nor switched by any setting ═══ */
+describe('Webhooks and secrets — proved by running, through a fake network the guard still judges', () => {
+  const FAKE = path.join(__dirname, 'fake-net.js');
+  const PUBLIC = '93.184.216.34';   // a public address the guard lets through; no socket is ever opened to it
+  let h, W, dir, LOG, TSE;
+  before(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-fakenet-'));
+    LOG = path.join(dir, 'net.log'); TSE = path.join(dir, 'tse.log');
+    h = await H.startHati({
+      NODE_OPTIONS: ((process.env.NODE_OPTIONS || '') + ' --require ' + JSON.stringify(FAKE)).trim(),
+      FAKE_NET_LOG: LOG, FAKE_NET_TSE: TSE, HATI_JOB_RETRY_MS: '100', MAPPER_TOKEN: 'pulse-token-for-the-fake-net-0000000001',
+      FAKE_NET_DNS: JSON.stringify({
+        'hook-a.hati-test.example': [PUBLIC], 'fast.hati-test.example': [PUBLIC], 'slow.hati-test.example': [PUBLIC],
+        'rebind.hati-test.example': [[PUBLIC], ['127.0.0.1']],            // public when checked once, this machine on the next lookup
+        'mixed.hati-test.example': [PUBLIC, '10.0.0.7'],                  // one private answer among public ones
+        'meta.hati-test.example': ['169.254.169.254'], 'v6.hati-test.example': ['::1'], 'loop.hati-test.example': ['127.0.0.1'],
+      }),
+      FAKE_NET_HOSTS: JSON.stringify({ 'slow.hati-test.example': { delayMs: 15000 } }),
+    });
+    W = await H.seedWorkspace(h, { approvalRules: [] });
+  });
+  after(async () => { await h.stop(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* gone */ } });
+  const delivered = host => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : []).filter(x => x.host === host && !x.lookup);
+  const hookAt = async (host, events = ['intake.requested']) => {
+    const r = await W.admin.json('/api/webhooks', { method: 'POST', body: { url: `https://${host}/in`, events } });
+    assert.ok(r.webhook, JSON.stringify(r)); return r; };
+  const fire = title => W.unrestricted.json('/api/intake', { method: 'POST', body: { title, need: 'Fire the webhooks.' } });
+  const drop = id => W.admin.raw('/api/webhooks/' + id, { method: 'DELETE' });
+  const lastOf = async id => { const w = (await W.admin.json('/api/webhooks')).webhooks.find(x => x.id === id); return w && w.lastAt ? w : null; };
+
+  test('3.2 THE SIGNATURE, CHECKED AS A RECEIVER WOULD (was code-read): HMAC-SHA256 of "timestamp.body" with the secret shown once, hex, after "sha256=" — the documented method matches; a changed body or stamp does not', async () => {
+    const a = await hookAt('hook-a.hati-test.example');
+    try {
+      const t0 = Date.now();
+      await fire('Signed delivery');
+      assert.ok(await until(() => delivered('hook-a.hati-test.example').length >= 1, 20000), 'delivered through the fake network');
+      const [d] = delivered('hook-a.hati-test.example');
+      assert.equal(d.address, PUBLIC, 'the guard approved the address it was given');
+      const hd = Object.fromEntries(Object.entries(d.headers).map(([k, v]) => [k.toLowerCase(), String(v)]));
+      const at = hd['x-hati-timestamp'];
+      const want = 'sha256=' + crypto.createHmac('sha256', a.secret).update(at + '.' + d.body).digest('hex');
+      assert.equal(hd['x-hati-signature'], want, 'the documented method gives the signature that was sent');
+      assert.ok(Math.abs(Date.parse(at) - t0) < 60000, 'the time stamp is now');
+      assert.match(hd['x-hati-delivery'], /^dl_/); assert.equal(JSON.parse(d.body).delivery, hd['x-hati-delivery'], 'the id is inside what is signed');
+      const forged = 'sha256=' + crypto.createHmac('sha256', a.secret).update(at + '.' + d.body.replace('intake.requested', 'contract.signed')).digest('hex');
+      assert.notEqual(hd['x-hati-signature'], forged, 'a changed body does not verify');
+      assert.notEqual(hd['x-hati-signature'], 'sha256=' + crypto.createHmac('sha256', a.secret).update('2020-01-01T00:00:00.000Z.' + d.body).digest('hex'), 'nor a changed stamp');
+    } finally { await drop(a.webhook.id); }
+  });
+
+  test('3.3 A SLOW ADDRESS HOLDS NOBODY UP (was code-read): an address that never answers is cut at 4 s; the fast address, fired by the same event, is delivered on time', async () => {
+    const slow = await hookAt('slow.hati-test.example'), fast = await hookAt('fast.hati-test.example');
+    try {
+      const t0 = Date.now();
+      await fire('Slow and fast');
+      assert.ok(await until(() => delivered('fast.hati-test.example').length >= 1, 10000), 'the fast address was delivered');
+      const [d] = delivered('fast.hati-test.example');
+      assert.ok(d.answeredAt - t0 < 2500, 'on time, not behind the slow one: ' + (d.answeredAt - t0) + ' ms');
+      const s = await until(() => lastOf(slow.webhook.id), 12000);
+      assert.ok(s, 'the slow one was given up on');
+      assert.equal(s.lastOk, false); assert.match(s.lastStatus, /not delivered/);
+      assert.equal(delivered('slow.hati-test.example').length, 0, 'nothing from the slow address counted as delivered');
+    } finally { await drop(slow.webhook.id); await drop(fast.webhook.id); }
+  });
+
+  test('3.1 SSRF BY A NAME, NEVER SKIPPED (was skipped when no local name existed): names that point at this machine, a private network, the cloud metadata address, or rebind after the first check — accepted as names, refused on the socket, nothing delivered', async () => {
+    for (const host of ['loop.hati-test.example', 'v6.hati-test.example', 'meta.hati-test.example', 'mixed.hati-test.example']) {
+      const hk = await hookAt(host);
+      try {
+        await fire('SSRF ' + host);
+        const w = await until(() => lastOf(hk.webhook.id), 20000);
+        assert.ok(w, host + ': a delivery was tried');
+        assert.equal(w.lastOk, false, host);
+        assert.equal(delivered(host).length, 0, host + ': nothing reached it');
+        assert.ok(fs.readFileSync(LOG, 'utf8').includes('"lookup":"' + host + '"'), host + ': the guard really asked');
+      } finally { await drop(hk.webhook.id); }
+    }
+    /* REBINDING: the name answers a public address for the first delivery, then this machine — every delivery is judged
+       on its own socket, so the second is refused though the first went */
+    const rb = await hookAt('rebind.hati-test.example');
+    try {
+      await fire('Rebind one');
+      assert.ok(await until(() => delivered('rebind.hati-test.example').length === 1, 20000), 'the first delivery, while public, went');
+      await fire('Rebind two');
+      assert.ok(await until(async () => { const w = await lastOf(rb.webhook.id); return w && w.lastOk === false ? w : null; }, 20000), 'the second was refused');
+      assert.equal(delivered('rebind.hati-test.example').length, 1, 'nothing reached the rebound address');
+    } finally { await drop(rb.webhook.id); }
+    assert.ok(SERVER_SRC.includes('lookup: webhookGuardedLookup'), 'the guard on the socket is the one the server uses');
+    /* no setting reaches the guard: neither function reads the environment or the settings */
+    for (const fn of ['webhookGuardedLookup', 'webhookUrlRefusal', 'ipIsPrivate']) {
+      const i = SERVER_SRC.indexOf('function ' + fn + '('), body = SERVER_SRC.slice(i, SERVER_SRC.indexOf('\n}\n', i));
+      assert.ok(i > 0, fn); assert.ok(!/process\.env|getSetting\(/.test(body), fn + ' reads no switch');
+    }
+  });
+
+  test('2.2 CONSTANT TIME, PROVED BY RUNNING (was code-read): every key and signature path calls timingSafeEqual — right, wrong and wrong-length keys, signatures, the Pulse token, a password', async () => {
+    assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } })).status, 200);
+    const count = () => (fs.existsSync(TSE) ? fs.readFileSync(TSE, 'utf8').split('\n').filter(Boolean).length : 0);
+    const paths = [
+      ['mailroom key, right', () => byKey(h.base, mail('tse-1'))],
+      ['mailroom key, wrong', () => byKey(h.base, mail('tse-2'), KEY.replace(/.$/, 'X'))],
+      ['mailroom key, wrong length', () => byKey(h.base, mail('tse-3'), KEY + 'longer')],
+      ['mailroom signature, right', () => sendSigned(h.base, signed(mail('tse-4')))],
+      ['mailroom signature, wrong', () => sendSigned(h.base, { ...signed(mail('tse-5')), sig: 'sha256=' + '0'.repeat(64) })],
+      ['pulse token, right', () => fetch(h.base + '/api/pulse', { headers: { Authorization: 'Bearer pulse-token-for-the-fake-net-0000000001' } })],
+      ['pulse token, wrong length', () => fetch(h.base + '/api/pulse', { headers: { Authorization: 'Bearer short' } })],
+      ['password, wrong', () => fetch(h.base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@example.co.ke', password: 'not-the-password' }) })],
+    ];
+    for (const [name, run] of paths) {
+      const n0 = count();
+      const r = await run(); if (r && typeof r.text === 'function') await r.text().catch(() => {});
+      assert.ok(count() > n0, name + ': no constant-time compare ran');
+    }
   });
 });
 
