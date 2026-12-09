@@ -11,7 +11,7 @@
      test, unchanged) to resolve it. Refused → the request fails as a refused socket would, and nothing is recorded as
      delivered. Approved → no socket is opened; the request is written to FAKE_NET_LOG (one JSON line: host, path,
      headers, body, the address the guard approved, the time) and answered with the status in FAKE_NET_HOSTS, after its
-     delay (a slow address).
+     delay (a slow address), its reply `bodyBytes` long if given (a destroyed reply then ends as node's does: no 'end').
    · crypto.timingSafeEqual — counted, never changed: each call adds one line to FAKE_NET_TSE (the two lengths), so a test
      can prove a key or signature path really compares in constant time by running it. */
 const fs = require('node:fs');
@@ -69,10 +69,17 @@ https.request = function fakeRequest(options, cb) {
         if (LOG) fs.appendFileSync(LOG, JSON.stringify({ host, path: o.path || '/', headers: o.headers || {}, body: String(body || ''), address, at, answeredAt: Date.now() }) + '\n');
         const res = new EventEmitter();
         res.statusCode = Number(plan.status) || 200;
-        res.destroy = () => {};
+        /* as node's own reply: once destroyed, no more data and NO 'end' — only 'close' */
+        let destroyed = false;
+        res.destroy = () => { if (!destroyed) { destroyed = true; process.nextTick(() => res.emit('close')); } return res; };
         gone = true; if (timer) clearTimeout(timer);
         if (typeof cb === 'function') cb(res);
-        process.nextTick(() => { res.emit('data', Buffer.from('ok')); res.emit('end'); });
+        /* `bodyBytes` — a reply that long, sent in 4 KB pieces (an answer past the server's cap) */
+        const reply = plan.bodyBytes ? Buffer.alloc(Number(plan.bodyBytes), 0x61) : Buffer.from('ok');
+        process.nextTick(() => {
+          for (let i = 0; i < reply.length && !destroyed; i += 4096) res.emit('data', reply.subarray(i, i + 4096));
+          if (!destroyed) { res.emit('end'); res.emit('close'); }
+        });
       }, Number(plan.delayMs) || 0);
     });
   };

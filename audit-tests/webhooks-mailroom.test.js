@@ -796,8 +796,9 @@ describe('Webhooks and secrets — proved by running, through a fake network the
         'rebind.hati-test.example': [[PUBLIC], ['127.0.0.1']],            // public when checked once, this machine on the next lookup
         'mixed.hati-test.example': [PUBLIC, '10.0.0.7'],                  // one private answer among public ones
         'meta.hati-test.example': ['169.254.169.254'], 'v6.hati-test.example': ['::1'], 'loop.hati-test.example': ['127.0.0.1'],
+        'big.hati-test.example': [PUBLIC],
       }),
-      FAKE_NET_HOSTS: JSON.stringify({ 'slow.hati-test.example': { delayMs: 15000 } }),
+      FAKE_NET_HOSTS: JSON.stringify({ 'slow.hati-test.example': { delayMs: 15000 }, 'big.hati-test.example': { bodyBytes: 20000 } }),
     });
     W = await H.seedWorkspace(h, { approvalRules: [] });
   });
@@ -843,6 +844,18 @@ describe('Webhooks and secrets — proved by running, through a fake network the
       assert.equal(s.lastOk, false); assert.match(s.lastStatus, /not delivered/);
       assert.equal(delivered('slow.hati-test.example').length, 0, 'nothing from the slow address counted as delivered');
     } finally { await drop(slow.webhook.id); await drop(fast.webhook.id); }
+  });
+
+  test('3.3b A LONG ANSWER NEVER HOLDS AN ADDRESS (9 Dec 2026): a receiver that answers past the 8 KB cap is settled on its status line, and its next event still goes', async () => {
+    const big = await hookAt('big.hati-test.example');
+    try {
+      await fire('Long answer one');
+      const w = await until(() => lastOf(big.webhook.id), 10000);
+      assert.ok(w, 'the delivery settled (it hung for ever: the reply was destroyed and neither end nor error came)');
+      assert.equal(w.lastOk, true, 'a 200 is a 200: ' + w.lastStatus);
+      await fire('Long answer two');
+      assert.ok(await until(() => delivered('big.hati-test.example').length >= 2, 10000), 'the next event to that address was delivered: its lane was not held');
+    } finally { await drop(big.webhook.id); }
   });
 
   test('3.1 SSRF BY A NAME, NEVER SKIPPED (was skipped when no local name existed): names that point at this machine, a private network, the cloud metadata address, or rebind after the first check — accepted as names, refused on the socket, nothing delivered', async () => {

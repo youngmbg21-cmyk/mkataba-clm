@@ -270,6 +270,26 @@ describe('E12 (2) every door refuses the four attacks, and (3) says that no scan
       assert.match(String(r.json.error), /zip bomb/, 'in the gate\'s own words');
     });
   }
+  /* Deep Check, 9 Dec 2026: deciding "is it a zip?" by its first bytes let a Word file with anything in front of it past
+     the gate — the reader finds a zip from its END. Every handed-over file now goes through the gate. A Word file carrying
+     macros, behind a program's first bytes and with its offsets moved to match (the layout of a self-extracting zip), is
+     refused by the gate and never kept. */
+  test('E12-2 handover: a Word file with something in front of it is still gated (macros refused)', async () => {
+    const pre = Buffer.from('MZ junk in front of the zip ');
+    const z = Buffer.concat([pre, MACRO_DOCX]);
+    const eocd = z.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    const count = z.readUInt16LE(eocd + 10);
+    let off = z.readUInt32LE(eocd + 16) + pre.length;
+    z.writeUInt32LE(off, eocd + 16);
+    for (let i = 0; i < count; i++) {
+      assert.equal(z.readUInt32LE(off), 0x02014b50, 'a central record');
+      z.writeUInt32LE(z.readUInt32LE(off + 42) + pre.length, off + 42);
+      off += 46 + z.readUInt16LE(off + 28) + z.readUInt16LE(off + 30) + z.readUInt16LE(off + 32);
+    }
+    const r = await D.handover.send(z, 'agreed.docx', DOCX_MIME);
+    assert.ok(r.refused, 'refused (status ' + r.status + ')');
+    assert.equal(r.json && r.json.fileRefused, true, 'by the gate: ' + JSON.stringify(r.json).slice(0, 200));
+  });
   test('E12-2 a safe SVG logo is still taken; the logo door types it by its bytes', async () => {
     const r = await D.branding.send(SAFE_SVG, 'logo.svg', 'image/svg+xml');
     assert.ok(!r.refused, 'a plain SVG logo is a logo: ' + r.why);

@@ -16428,17 +16428,24 @@ function webhookPost(url, body, headers) {
     let u; try { u = new URL(url); } catch (_) { hatiQuiet('server:webhookPost', _); return resolve({ ok: false, status: 'bad url' }); }
     let settled = false;
     const finish = r => { if (!settled) { settled = true; resolve(r); } };
+    /* an address typed as an IPv6 literal is looked up without its brackets (new URL keeps them) */
+    const host = String(u.hostname || '').replace(/^\[|\]$/g, '');
     let req;
     try {
       req = require('node:https').request({
-        protocol: u.protocol, hostname: u.hostname, port: u.port || 443,
+        protocol: u.protocol, hostname: host, port: u.port || 443,
         path: u.pathname + u.search, method: 'POST', headers,
-        lookup: webhookGuardedLookup, servername: u.hostname,
+        lookup: webhookGuardedLookup, ...(IP_LITERAL(host) ? {} : { servername: host }),
       }, res => {
         let seen = 0;
-        res.on('data', chunk => { seen += chunk.length; if (seen > 8192) res.destroy(); });
-        res.on('end', () => finish({ ok: res.statusCode >= 200 && res.statusCode < 300, status: 'HTTP ' + res.statusCode }));
+        const answer = () => finish({ ok: res.statusCode >= 200 && res.statusCode < 300, status: 'HTTP ' + res.statusCode });
+        /* AN ANSWER PAST THE CAP IS STILL AN ANSWER (9 Dec 2026): destroying the reply fires neither 'end' nor 'error',
+           and the timeout went with the socket — the delivery never settled and held its address's lane until a restart.
+           The status line already came; it is the answer, settled before the rest is dropped. */
+        res.on('data', chunk => { seen += chunk.length; if (seen > 8192) { answer(); res.destroy(); } });
+        res.on('end', answer);
         res.on('error', () => finish({ ok: false, status: 'HTTP ' + res.statusCode }));
+        res.on('close', () => finish({ ok: false, status: 'HTTP ' + res.statusCode + ', the answer was cut off' }));
       });
     } catch (e) { return finish({ ok: false, status: 'not delivered (reference ' + srvFailLog('a webhook delivery', e) + ')' }); }
     req.setTimeout(WEBHOOK_TIMEOUT_MS, () => { req.destroy(new Error('timed out')); });
@@ -23668,10 +23675,11 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
   let hoScan = null;
   if (act === 'hand' && b.file && typeof b.file.content === 'string' && b.file.content) {
     let hb = null; try { hb = Buffer.from(b.file.content.replace(/\s+/g, ''), 'base64'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (1)', _); hb = null; }
-    /* a zip by its first bytes, never by unpacking it: the gate looks before anything is opened (9 Dec 2026 — it unpacked
-       word/document.xml first to decide). A file that is no zip at all is refused below, in that check's own words. */
-    const isZip = !!(hb && hb.length > 4 && hb[0] === 0x50 && hb[1] === 0x4b && hb[2] === 0x03 && hb[3] === 0x04);
-    if (isZip) {
+    /* EVERY FILE THROUGH THE GATE, before anything is opened (9 Dec 2026): it unpacked word/document.xml first to decide
+       whether to ask the gate at all, and a check of the first bytes instead let a Word file with anything in front of it
+       past the gate — the reader below finds a zip from its END, whatever the file starts with. The gate refuses a file
+       that is no Word document in its own words. */
+    if (hb && hb.length) {
       const g = await fileGate(hb, { name: clean(b.file.filename).slice(0, 120), mime: HO_DOCX_MIME, allow: FILE_KINDS_WORD, max: FILE_MAX_BYTES });
       if (!g.ok) return res.status(g.status).json({ error: g.error, fileRefused: true });
       hoScan = g.scan;
@@ -26662,6 +26670,9 @@ const ANCHOR_BLOCKED_SAY = 'Blocked – needs owner: which outside place?';
    server's own private routes. A test's receiver is a fake network at the function boundary, never a local address. */
 const anchorUrl = () => { const u = String(process.env.HATI_ANCHOR_URL || '').trim();
   return u && !webhookUrlRefusal(u) ? u : ''; };
+/* a place set but refused is SAID at start, with why — the admin's panel shows the anchor off, the host's log says why */
+{ const set = String(process.env.HATI_ANCHOR_URL || '').trim(), no = set ? webhookUrlRefusal(set) : null;
+  if (no) console.error(`[HaTi] HATI_ANCHOR_URL is set but refused, so the outside anchor stays OFF: ${no}.`); }
 async function anchorSend(why) {
   const url = anchorUrl();
   if (!url || !INTEGRITY_KEY) return null;
@@ -26670,7 +26681,7 @@ async function anchorSend(why) {
   body.mac = integMac(JSON.stringify([body.v, body.at, body.why, body.chainSeq, body.chainHead]));
   try {
     const r = await webhookPost(url, JSON.stringify(body), { 'content-type': 'application/json' });
-    if (!r.ok) throw new Error('the outside place answered ' + r.status);
+    if (!r.ok) throw new Error('the outside place did not take it: ' + r.status);
     txn0(() => integrityEvent('anchored', { chainSeq: h.seq, chainHead: h.row_hash, why: body.why }));
     return true;
   } catch (e) {
