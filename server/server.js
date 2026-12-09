@@ -4936,10 +4936,20 @@ const CSP = [
   "object-src 'none'",
 ].join('; ');
 
+/* S5 AND S6 (secrets audit, 9 Dec 2026). EVERY ANSWER OF THE API SAYS "DO NOT STORE": a reply may carry a live secret
+   (a link, a code, an enrolment secret, the outbox), and a shared or office computer's cache, or a proxy's, must not
+   keep a copy; one rule for all of /api, so a new route cannot forget it. A PAGE WITH A LINK'S SECRET IN ITS ADDRESS
+   (a share, a status page, a tracking pixel, a request-check page, an adviser's link) says the same AND sends no
+   referrer, so the address never travels to the next page or a file it loads; the log masks it (logPathOf), and the
+   server keeps only the token's fingerprint. TOKEN_PATH_RE is held to every route with :token by
+   audit-tests/secrets-fixes.test.js. */
+const TOKEN_PATH_RE = /^\/(?:r|track|deal)\/|^\/api\/shares\/[^/]|^\/api\/advice\/track\//;
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  const tokenPath = TOKEN_PATH_RE.test(req.path);
+  res.setHeader('Referrer-Policy', tokenPath ? 'no-referrer' : 'strict-origin-when-cross-origin');
+  if (tokenPath || req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-XSS-Protection', '0');
   res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
   res.setHeader('Content-Security-Policy', CSP);

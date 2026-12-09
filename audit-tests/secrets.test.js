@@ -311,7 +311,8 @@ describe('E11 secrets audit — sessions end when they should', () => {
 
 /* ---------- 3. the host side: tokens in web addresses, the Mapper token, the browser's code ---------- */
 describe('E11 secrets audit — links, the Mapper token and the page\'s own code', () => {
-  test('HOLDS: a page opened from a link with a token in its address tells the browser to send only the site\'s origin onward, and loads nothing from another site', async () => {
+  /* updated by S6 (9 Dec 2026): it pinned "send only the site's origin onward"; these pages now send NO referrer at all */
+  test('HOLDS: a page opened from a link with a token in its address tells the browser to send no referrer onward (S6; was: only the site\'s origin), and loads nothing from another site', async () => {
     const h = await H.startHati();
     try {
       const W = await H.seedWorkspace(h, { approvalRules: [] });
@@ -320,11 +321,11 @@ describe('E11 secrets audit — links, the Mapper token and the page\'s own code
         recipient: { name: 'Reader', email: 'reader@example.co.ke' }, channel: 'link', purpose: 'view' } })).token;
       for (const p of ['/deal/' + tok, '/track/' + 'a'.repeat(40), '/r/' + 'b'.repeat(48), '/api/shares/' + tok]) {
         const r = await fetch(h.base + p);
-        assert.equal(r.headers.get('referrer-policy'), 'strict-origin-when-cross-origin', p + ': the token stays off other sites');
+        assert.equal(r.headers.get('referrer-policy'), 'no-referrer', p.replace(/[0-9a-zA-Z_-]{16,}/, ':token') + ': the token stays off other pages');
         const csp = r.headers.get('content-security-policy') || '';
-        assert.match(csp, /default-src 'self'/, p);
+        assert.match(csp, /default-src 'self'/, p.replace(/[0-9a-zA-Z_-]{16,}/, ':token'));
         const body = await r.text();
-        assert.equal(/<(script|link|img)[^>]+(src|href)="https?:\/\//i.test(body), false, p + ': loads something from another site');
+        assert.equal(/<(script|link|img)[^>]+(src|href)="https?:\/\//i.test(body), false, p.replace(/[0-9a-zA-Z_-]{16,}/, ':token') + ': loads something from another site');
       }
     } finally { await h.stop(); }
   });
@@ -342,7 +343,7 @@ describe('E11 secrets audit — links, the Mapper token and the page\'s own code
     } finally { await h.stop(); }
   });
 
-  test('GAP (Low): answers that carry a live secret or a link\'s page are not marked "do not store" for the browser\'s cache', async () => {
+  test('FIXED (was GAP (Low): answers that carry a live secret or a link\'s page were not marked "do not store" for the browser\'s cache)', async () => {
     const h = await H.startHati();
     try {
       const W = await H.seedWorkspace(h, { approvalRules: [] });
@@ -357,12 +358,15 @@ describe('E11 secrets audit — links, the Mapper token and the page\'s own code
       seen['POST /api/me/totp/start'] = noStore(await W.unrestricted.raw('/api/me/totp/start', { method: 'POST', body: {} }));
       /* the two pages that already do it, for contrast */
       seen['/track/:token'] = noStore(await fetch(h.base + '/track/' + 'a'.repeat(40)));
-      assert.deepEqual(seen, { '/api/shares/:token': false, '/deal/:token': false, '/api/outbox': false, 'POST /api/me/totp/start': false, '/track/:token': true },
-        'a page now says no-store — flip that one to FIXED');
+      assert.deepEqual(seen, { '/api/shares/:token': true, '/deal/:token': true, '/api/outbox': true, 'POST /api/me/totp/start': true, '/track/:token': true },
+        'an answer that carries a secret does not say no-store');
     } finally { await h.stop(); }
   });
 
-  test('GAP (Low): tokens travel in web addresses (the path), where the host\'s request log and browser history keep them — 24 paths', () => {
+  /* S6, 9 Dec 2026 — the owner's decision: the tokens stay in the address; those pages now send no referrer and say
+     no-store, our own log masks them and the server keeps only fingerprints (proved in secrets-fixes.test.js, "S6").
+     What stays is the HOST's request log (Render keeps the path) and the browser's history: a host item, so this stays a GAP. */
+  test('GAP (Low; S6 done as decided — the host\'s request log is a host item): tokens travel in web addresses (the path), where the host\'s request log and browser history keep them — 24 paths', () => {
     const routes = [...new Set([...SERVER_SRC.matchAll(/app\.(?:get|post|put|patch|delete)\(\s*'([^']*:(?:token)[^']*)'/g)].map(m => m[1]))];
     assert.ok(routes.length >= 24, 'routes with a token in their address are still there (' + routes.length + ') — when they move to a header, flip to FIXED');
     assert.ok(routes.includes('/deal/:token') && routes.includes('/track/:token') && routes.includes('/r/:token'), 'pages a person opens from an email');

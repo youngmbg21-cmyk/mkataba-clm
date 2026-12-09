@@ -415,3 +415,57 @@ describe('S3 — the server log never carries a link\'s token', () => {
     assert.equal(/: req\.path\)/.test(actor), false, 'the history\'s writer never keeps the raw path');
   });
 });
+
+/* ---------- S5 and S6: do not store, and no referrer where a secret is in the address ---------- */
+describe('S5 and S6 — "do not store" on every answer that can carry a secret; "no referrer" where the address carries one', () => {
+  let h, W, tok;
+  before(async () => { h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] });
+    tok = (await W.admin.json('/api/shares', { method: 'POST', body: {
+      payload: { kind: 'hati-share', purpose: 'view', org: 'Highland', contract: (await W.admin.json('/api/contracts/MK-A2')) },
+      recipient: { name: 'Reader', email: 'reader4@example.co.ke' }, channel: 'link', purpose: 'view' } })).token; });
+  after(() => h && h.stop());
+  const noStore = r => /no-store/.test(r.headers.get('cache-control') || '');
+  test('S5: every answer that carries a secret says no-store — link, code, enrolment secret, outbox, invite, reset, backups list', async () => {
+    const made = await W.admin.raw('/api/users', { method: 'POST', body: { name: 'Nia New', email: 'nia@example.co.ke', role: 'legal' } });
+    const seen = {
+      'GET /api/shares/:token': noStore(await fetch(h.base + '/api/shares/' + tok)),
+      'POST /api/shares (a new link)': noStore(await W.admin.raw('/api/shares', { method: 'POST', body: {
+        payload: { kind: 'hati-share', purpose: 'view', org: 'Highland', contract: { id: 'MK-A2', name: 'x' } }, recipient: { name: 'R', email: 'r5@example.co.ke' }, channel: 'link', purpose: 'view' } })),
+      'GET /api/shares (the list)': noStore(await W.admin.raw('/api/shares')),
+      'POST /api/users (an invite)': noStore(made),
+      'POST /api/password/reset-request': noStore(await h.client('x').raw('/api/password/reset-request', { method: 'POST', body: { email: 'nobody@example.co.ke' } })),
+      'POST /api/me/totp/start': noStore(await W.unrestricted.raw('/api/me/totp/start', { method: 'POST', body: {} })),
+      'GET /api/outbox': noStore(await W.admin.raw('/api/outbox')),
+      'GET /api/me': noStore(await W.admin.raw('/api/me')),
+      'GET /deal/:token': noStore(await fetch(h.base + '/deal/' + tok)),
+      'GET /r/:token': noStore(await fetch(h.base + '/r/' + 'a'.repeat(48))),
+      'GET /track/:token': noStore(await fetch(h.base + '/track/' + 'a'.repeat(40))),
+      'GET /api/advice/track/:token': noStore(await fetch(h.base + '/api/advice/track/' + 'a'.repeat(40))),
+      'a 404 under /api': noStore(await fetch(h.base + '/api/no-such-thing')),
+    };
+    assert.deepEqual(Object.entries(seen).filter(([, v]) => !v).map(([k]) => k), [], 'these answers do not say no-store');
+  });
+  test('S6: every page or answer whose address carries a link\'s secret sends no referrer; the rest of the app keeps its own', async () => {
+    const ref = async u => (await fetch(h.base + u)).headers.get('referrer-policy');
+    for (const u of ['/api/shares/' + tok, '/deal/' + tok, '/r/' + 'a'.repeat(48), '/track/' + 'a'.repeat(40), '/api/advice/track/' + 'a'.repeat(40)])
+      assert.equal(await ref(u), 'no-referrer', u.replace(/[0-9a-zA-Z_-]{16,}/, ':token') + ' still sends a referrer');
+    assert.equal(await ref('/'), 'strict-origin-when-cross-origin', 'the app\'s own pages keep their policy');
+  });
+  test('S6: TOKEN_PATH_RE covers EVERY route with :token in its address (a new one cannot be missed)', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+    const re = new RegExp(src.match(/const TOKEN_PATH_RE = \/(.+)\/;\n/)[1]);
+    const routes = [...new Set([...src.matchAll(/app\.(?:get|post|put|patch|delete)\(\s*'([^']*:token[^']*)'/g)].map(m => m[1]))];
+    assert.ok(routes.length >= 24, 'the routes were read (' + routes.length + ')');
+    const missed = routes.filter(r => !re.test(r.replace(/:token/, 'abcdefabcdefabcdef').replace(/:mid/, 'm1')));
+    assert.deepEqual(missed, [], 'a token route is outside TOKEN_PATH_RE');
+  });
+  test('S6: the server keeps only fingerprints of the links in an address — no plain share, request-check, tracking or advice token in the database', async () => {
+    const db = rawDb(h.dataDir);
+    assert.equal(holds(db, tok), false, 'a share token is stored in plain');
+    const rows = withDb(h.dataDir, d => ({
+      shares: d.prepare("SELECT COUNT(*) n FROM shares WHERE token NOT LIKE 'sha256:%'").get().n,
+      track: d.prepare("SELECT COUNT(*) n FROM intake_requests WHERE track_token IS NOT NULL AND track_token NOT LIKE 'sha256:%'").get().n,
+    }));
+    assert.deepEqual(rows, { shares: 0, track: 0 }, 'a link is keyed by its plain token');
+  });
+});
