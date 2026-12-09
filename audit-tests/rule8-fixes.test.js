@@ -1067,28 +1067,61 @@ describe('D13 — a backup is checked before it is restored; the outside anchor 
   test('THE OUTSIDE ANCHOR: off and said "Blocked – needs owner" until a place is named; switched on, a backup sends the chain\'s last entry, keyed, and it is written down', async () => {
     const boot = await W.admin.json('/api/bootstrap');
     assert.deepEqual(boot.integrity.anchor, { on: false, say: 'Blocked – needs owner: which outside place?' });
-    const got = [];
-    const srv = http.createServer((req, res) => { let b = ''; req.on('data', d => { b += d; }); req.on('end', () => { got.push(JSON.parse(b)); res.end('ok'); }); });
-    await new Promise(r => srv.listen(0, '127.0.0.1', r));
-    const h3 = await H.startHati({ HATI_ANCHOR_URL: 'http://127.0.0.1:' + srv.address().port + '/anchor' });
+    /* THE ONE ADDRESS RULE (9 Dec 2026): the receiver is a fake network at the function boundary (audit-tests/fake-net.js),
+       never an address on this machine — the anchor now goes out through the webhooks' guarded door, which refuses one */
+    const flog = path.join(os.tmpdir(), 'hati-anchor-' + rid() + '.log');
+    const fakeNet = (dnsMap, hosts = {}) => ({ NODE_OPTIONS: ((process.env.NODE_OPTIONS || '') + ' --require ' + JSON.stringify(path.join(__dirname, 'fake-net.js'))).trim(),
+      FAKE_NET_LOG: flog, FAKE_NET_DNS: JSON.stringify(dnsMap), FAKE_NET_HOSTS: JSON.stringify(hosts) });
+    const sent = () => (fs.existsSync(flog) ? fs.readFileSync(flog, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : []).filter(e => e.host);
+    const h3 = await H.startHati({ HATI_ANCHOR_URL: 'https://anchor.hati-test.example/anchor', ...fakeNet({ 'anchor.hati-test.example': ['93.184.216.34'] }) });
     try {
       const W3 = await H.seedWorkspace(h3, { approvalRules: [] });
       await W3.admin.json('/api/backups', { method: 'POST' });
-      for (let i = 0; i < 100 && !got.length; i++) await new Promise(r => setTimeout(r, 50));
-      assert.equal(got.length >= 1, true, 'sent');
-      const a = got[0];
+      for (let i = 0; i < 100 && !sent().length; i++) await new Promise(r => setTimeout(r, 50));
+      assert.equal(sent().length >= 1, true, 'sent');
+      assert.equal(sent()[0].path, '/anchor'); assert.equal(sent()[0].address, '93.184.216.34', 'to the address the guard approved');
+      const a = JSON.parse(sent()[0].body);
       assert.equal(a.mac, crypto.createHmac('sha256', H.TEST_INTEGRITY_KEY).update(JSON.stringify([a.v, a.at, a.why, a.chainSeq, a.chainHead])).digest('hex'));
       assert.equal(JSON.stringify(a).includes('MK-'), false, 'no contract, name or wording leaves — only the fingerprint');
       for (let i = 0; i < 100; i++) { const b3 = await W3.admin.json('/api/bootstrap'); if (b3.integrity.anchor.last) break; await new Promise(r => setTimeout(r, 50)); }
       const b3 = await W3.admin.json('/api/bootstrap');
       assert.equal(b3.integrity.anchor.on, true); assert.equal(b3.integrity.anchor.last.kind, 'anchored');
       assert.equal((await W3.unrestricted.json('/api/bootstrap')).integrity, undefined, 'an Editor is not shown it');
-    } finally { await h3.stop(); srv.close(); }
-    /* fresh review: the anchor leaves the server, so only https — plain http only to this same machine */
-    const h4 = await H.startHati({ HATI_ANCHOR_URL: 'http://anchor.example.com/in' });
+    } finally { await h3.stop(); try { fs.rmSync(flog, { force: true }); } catch (_) { /* a test's own log */ } }
+    /* fresh review: the anchor leaves the server, so only https — and (9 Dec 2026) never to this machine or a private
+       network, by name or by number, plain or https: the switch stays off and nothing is sent */
+    for (const u of ['http://anchor.example.com/in', 'http://127.0.0.1:9/anchor', 'http://localhost:9/anchor', 'https://127.0.0.1/anchor',
+      'https://localhost/anchor', 'https://[::1]/anchor', 'https://10.0.0.5/anchor', 'https://169.254.169.254/latest', 'https://db.internal/anchor',
+      'https://user:pw@anchor.example.com/in']) {
+      const h4 = await H.startHati({ HATI_ANCHOR_URL: u });
+      try {
+        const W4 = await H.seedWorkspace(h4, { approvalRules: [] });
+        assert.equal((await W4.admin.json('/api/bootstrap')).integrity.anchor.on, false, u + ' is not taken');
+      } finally { await h4.stop(); }
+    }
+  });
+
+  test('THE OUTSIDE ANCHOR: a public name that points at this machine is refused on the socket, and the server\'s own routes are never reached', async () => {
+    const fs = require('node:fs'), os = require('node:os'), http = require('node:http');
+    let reached = 0;
+    const srv = http.createServer((req, res) => { reached++; res.end('ok'); });
+    srv.on('connection', () => { reached++; });
+    await new Promise(r => srv.listen(0, '127.0.0.1', r));
+    const flog = path.join(os.tmpdir(), 'hati-anchor-' + rid() + '.log');
+    const host = 'rebind.hati-test.example';
+    const h5 = await H.startHati({ HATI_ANCHOR_URL: `https://${host}:${srv.address().port}/anchor`,
+      NODE_OPTIONS: ((process.env.NODE_OPTIONS || '') + ' --require ' + JSON.stringify(path.join(__dirname, 'fake-net.js'))).trim(),
+      FAKE_NET_LOG: flog, FAKE_NET_DNS: JSON.stringify({ [host]: ['127.0.0.1'] }), FAKE_NET_HOSTS: JSON.stringify({ [host]: { real: true } }) });
     try {
-      const W4 = await H.seedWorkspace(h4, { approvalRules: [] });
-      assert.equal((await W4.admin.json('/api/bootstrap')).integrity.anchor.on, false, 'plain http to another machine is not taken');
-    } finally { await h4.stop(); }
+      const W5 = await H.seedWorkspace(h5, { approvalRules: [] });
+      assert.equal((await W5.admin.json('/api/bootstrap')).integrity.anchor.on, true, 'a public-looking name is taken as a setting');
+      await W5.admin.json('/api/backups', { method: 'POST' });
+      let last = null;
+      for (let i = 0; i < 100; i++) { last = (await W5.admin.json('/api/bootstrap')).integrity.anchor.last; if (last) break; await new Promise(r => setTimeout(r, 50)); }
+      assert.equal(last && last.kind, 'anchor-failed', 'the send is refused and written down as failed');
+      const asked = fs.readFileSync(flog, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(e => e.lookup === host);
+      assert.ok(asked.length >= 1, 'the guard really asked what the name points at');
+      assert.equal(reached, 0, 'nothing on this machine was reached');
+    } finally { await h5.stop(); srv.close(); try { fs.rmSync(flog, { force: true }); } catch (_) { /* a test's own log */ } }
   });
 });

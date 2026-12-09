@@ -26653,9 +26653,13 @@ function historyCheckNow(chain) {
    outside the database file, so a whole file replaced or a chain re-made can be compared against what was sent. Each
    send is written in the protections' log ('anchored' or 'anchor-failed'). Nothing is sent while the switch is off. */
 const ANCHOR_BLOCKED_SAY = 'Blocked – needs owner: which outside place?';
-/* https only — the anchor leaves the server — save a place on this same machine (http://localhost, a test's receiver) */
+/* THE ONE ADDRESS RULE (fix of 9 Dec 2026): the anchor leaves the server, so it is held to the webhooks' own rule —
+   https only, no name or address on this machine or a private network (webhookUrlRefusal), and at send time the
+   address the name resolves to is checked on the socket used (webhookPost → webhookGuardedLookup). It took plain
+   http to this same machine, and fetch followed a name to wherever it pointed, which let a host setting reach the
+   server's own private routes. A test's receiver is a fake network at the function boundary, never a local address. */
 const anchorUrl = () => { const u = String(process.env.HATI_ANCHOR_URL || '').trim();
-  return /^https:\/\/[^\s/]/i.test(u) || /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(u) ? u : ''; };
+  return u && !webhookUrlRefusal(u) ? u : ''; };
 async function anchorSend(why) {
   const url = anchorUrl();
   if (!url || !INTEGRITY_KEY) return null;
@@ -26663,7 +26667,7 @@ async function anchorSend(why) {
   const body = { v: 1, at: new Date().toISOString(), why: String(why || ''), chainSeq: h.seq, chainHead: h.row_hash };
   body.mac = integMac(JSON.stringify([body.v, body.at, body.why, body.chainSeq, body.chainHead]));
   try {
-    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+    const r = await webhookPost(url, JSON.stringify(body), { 'content-type': 'application/json' });
     if (!r.ok) throw new Error('the outside place answered ' + r.status);
     txn0(() => integrityEvent('anchored', { chainSeq: h.seq, chainHead: h.row_hash, why: body.why }));
     return true;

@@ -772,10 +772,9 @@ describe('Webhooks (outbound) — SSRF, the secret, retries and lanes', () => {
     const bare = calls.filter(i => !/AbortSignal|signal:/.test(SERVER_SRC.slice(i, i + 1600)));
     assert.deepEqual(bare, [], 'a fetch with no time limit near offset(s) ' + bare.join(','));
     /* web look-ups are Anthropic's own server-side web_search tool: HaTi itself fetches no web page */
-    /* a fetch of a bare `url` is allowed only where that url is the host's own setting (the Rule 8 outside anchor,
-       HATI_ANCHOR_URL, read by anchorUrl) — never a body's or a person's */
-    const typed = [...SERVER_SRC.matchAll(/fetch\(\s*(req\.body|b\.url|url\b)/g)]
-      .filter(m => !/const url = anchorUrl\(\);/.test(SERVER_SRC.slice(Math.max(0, m.index - 900), m.index)));
+    /* no fetch of a bare `url` at all: an address that is a setting (the Rule 8 outside anchor) goes out through
+       webhookPost, the guarded door, like a webhook (the exception this check once made for it is gone, 9 Dec 2026) */
+    const typed = [...SERVER_SRC.matchAll(/fetch\(\s*(req\.body|b\.url|url\b)/g)];
     assert.deepEqual(typed.map(m => m.index), [], 'no route fetches a URL a person typed');
   });
 });
