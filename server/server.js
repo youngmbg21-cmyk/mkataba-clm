@@ -17535,7 +17535,9 @@ function mailroomRefused(req, why) {
   } catch (e) { console.warn('[mailroom] could not log a refusal: ' + e.message); }
 }
 /* ONE EMAIL, ONE FILING (Rule 13): the email's Message-ID, as the sending service names it (messageId, message_id,
-   Message-Id …), without its angle brackets. None = an absence, said in the reply (owner: "Accept it, say so"). */
+   Message-Id …), CLEANED before it is stored or looked up (W4, owner 9 Dec 2026: "trim spaces, remove angle brackets,
+   lowercase"): the same id in other capitals was a second email and filed twice. None = an absence, said in the reply
+   (owner: "Accept it, say so"); such an email is known by its fingerprint instead (mailroomFingerprintOf). */
 const MAILROOM_MSGID_NAME = /^message[-_]?id$/i;
 function mailroomMessageIdOf(b) {
   const pick = o => {
@@ -17551,9 +17553,22 @@ function mailroomMessageIdOf(b) {
     return k ? o[k] : '';
   };
   const raw = pick(b) || pick(b && b.headers);
-  const id = String(raw || '').trim().replace(/^<+|>+$/g, '').trim().slice(0, 998);
+  return mailroomMessageIdClean(raw);
+}
+/* THE ONE CLEANER of a Message-ID, for what is stored and what is looked up alike */
+function mailroomMessageIdClean(raw) {
+  const id = String(raw || '').trim().replace(/^<+|>+$/g, '').trim().toLowerCase().slice(0, 998);
   return id || null;
 }
+/* AT START, ONLY ADDED (W4): an id an older HaTi stored in its own capitals gets a cleaned twin beside it (same
+   drafts, same day), so a repeat of that email is still known; the stored row itself is never changed */
+try {
+  const add = db.prepare('INSERT OR IGNORE INTO mailroom_messages (message_id, at, ids) VALUES (?,?,?)');
+  for (const r of db.prepare('SELECT message_id, at, ids FROM mailroom_messages').all()) {
+    const c = mailroomMessageIdClean(r.message_id);
+    if (c && c !== r.message_id) add.run(c, r.at, r.ids);
+  }
+} catch (e) { srvFailLog('cleaning the Mailroom\'s stored Message-IDs', e); }
 const rlMailroom = rateLimit('mailroom', 120, 60 * 60 * 1000);
 /* ---- CHECK IT, SAVE IT, ANSWER, THEN FILE IT FROM THE QUEUE (security round 2, Rules 14 and 15, 7 Dec 2026) ----
    The route used to decode, seal, hash and file up to ten 12 MB attachments INSIDE the request: the sender waited

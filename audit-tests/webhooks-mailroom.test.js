@@ -180,11 +180,17 @@ describe('Mailroom (inbound) — forged senders, signatures, once-only, shape, l
     assert.match(ddl, /message_id TEXT PRIMARY KEY/);
   });
 
-  test('2.3 GAP (Message-ID capitals): the same Message-ID with different capitals is a second email — filed twice', async () => {
+  test('2.3 FIXED (was GAP Message-ID capitals): the same Message-ID with different capitals is the SAME email — filed once, the repeat answered as a duplicate; the id is stored cleaned (W4)', async () => {
     assert.equal((await byKey(h.base, mail('mid-caps', { messageId: '<Mid-Caps@X.Example>' }))).json.filed, 1);
     const b = await byKey(h.base, mail('mid-caps', { messageId: '<mid-caps@x.example>' }));
-    assert.equal(b.json.filed, 1, 'filed again: ' + b.text.slice(0, 160));
-    assert.equal(filed(h.dataDir, 'mid-caps').length, 2);
+    assert.equal(b.status, 200);
+    assert.equal(b.json.filed, 0, 'not filed again: ' + b.text.slice(0, 160));
+    assert.equal(b.json.duplicate, true);
+    const c = await byKey(h.base, mail('mid-caps', { headers: [{ name: 'message-id', value: ' <MID-CAPS@x.EXAMPLE> ' }] }));
+    assert.equal(c.json.filed, 0); assert.equal(c.json.duplicate, true);
+    assert.equal(filed(h.dataDir, 'mid-caps').length, 1);
+    const ids = withDb(h.dataDir, d => d.prepare("SELECT message_id FROM mailroom_messages WHERE message_id LIKE '%mid-caps%'").all().map(r => r.message_id));
+    assert.deepEqual(ids, ['mid-caps@x.example'], 'stored trimmed, without brackets, in small letters');
   });
 
   test('2.3 GAP (known open item, needs the owner): a key-carrying email with NO Message-ID sent twice files two drafts; the reply says it could not check', async () => {
