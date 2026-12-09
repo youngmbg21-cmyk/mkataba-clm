@@ -76,7 +76,7 @@ describe('Mailroom (inbound) — forged senders, signatures, once-only, shape, l
   let h, W;
   before(async () => {
     h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] });
-    const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+    const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
     assert.equal(r.status, 200);
   });
   after(async () => { await h.stop(); });
@@ -102,26 +102,51 @@ describe('Mailroom (inbound) — forged senders, signatures, once-only, shape, l
 
   test('2.1 OLD KEY: after an admin sets a new key, the old key and a post signed with the old key are both refused', async () => {
     assert.equal((await byKey(h.base, mail('old-key-before'))).status, 200);
-    assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY2, folder: '' } } })).status, 200);
+    assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY2, folder: '', plainKey: true } } })).status, 200);
     try {
       assert.equal((await byKey(h.base, mail('old-key-after'))).status, 401);
       assert.equal((await sendSigned(h.base, signed(mail('old-key-signed')))).status, 401);
       assert.equal((await byKey(h.base, mail('new-key-after'), KEY2)).status, 200);
       assert.equal(filed(h.dataDir, 'old-key-after').length + filed(h.dataDir, 'old-key-signed').length, 0);
     } finally {
-      assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } })).status, 200);
+      assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } })).status, 200);
     }
   });
 
-  test('2.1 GAP (forged From): a key-holding post that claims to come FROM an admin is filed with that admin as its owner, "they sent it" — the From line is never verified', async () => {
+  test('2.1 FIXED (was GAP forged From): a key-holding post that claims to come FROM an admin is filed as from an UNVERIFIED address — never given to the admin because of it; the trail says "(not verified)" (W2)', async () => {
     const r = await byKey(h.base, mail('forged-from-admin', { from: 'Amina Otieno <admin@example.co.ke>', replyTo: 'attacker@evil.example' }));
     assert.equal(r.status, 200, r.text);
     const [c] = filed(h.dataDir, 'forged-from-admin');
-    assert.ok(c, 'filed');
-    assert.equal(c.owner && c.owner.name, 'Amina Otieno', 'the forged From picked the owner');
-    assert.match(c.audit[0].detail, /admin@example\.co\.ke/, 'the trail says it arrived from the admin');
-    assert.match(c.audit[0].detail, /they sent it/, 'and that the admin sent it');
+    assert.ok(c, 'filed (owner: unverified, not refused)');
+    assert.doesNotMatch(c.audit[0].detail, /they sent it/, 'the forged From did not pick the owner');
+    assert.match(c.audit[0].detail, /from Amina Otieno <admin@example\.co\.ke> \(not verified\)/, 'the trail says the sender was not verified');
+    assert.equal(c.migration.mailroom.fromVerified, false);
     assert.ok(!JSON.stringify(c).includes('attacker@evil.example'), 'a reply-to in the body is not stored anywhere');
+  });
+
+  test('2.1 W2 VERIFIED ONLY WITH BOTH: a listed address with dmarc=pass is the sender; listed without the pass, or passed but not listed, or a pass for another domain, or a pass only lower down — all unverified', async () => {
+    const auth = v => ({ headers: [{ name: 'Authentication-Results', value: v }] });
+    const set = list => W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { verifiedSenders: list } } });
+    assert.equal((await set(['admin@example.co.ke'])).status, 200);
+    try {
+      const PASS = 'mx.example; spf=pass; dkim=pass; dmarc=pass header.from=example.co.ke';
+      const cases = [
+        ['ver-both', 'Amina <admin@example.co.ke>', auth(PASS), true],
+        ['ver-no-auth', 'Amina <admin@example.co.ke>', {}, false],
+        ['ver-fail', 'Amina <admin@example.co.ke>', auth('mx.example; dmarc=fail header.from=example.co.ke'), false],
+        ['ver-other-domain', 'Amina <admin@example.co.ke>', auth('mx.example; dmarc=pass header.from=evil.example'), false],
+        ['ver-lower-down', 'Amina <admin@example.co.ke>', { headers: [{ name: 'Authentication-Results', value: 'mx.example; dmarc=fail' }, { name: 'Authentication-Results', value: PASS }] }, false],
+        ['ver-not-listed', 'Legal <unrestricted@example.co.ke>', auth('mx.example; dmarc=pass header.from=example.co.ke'), false],
+      ];
+      for (const [subject, from, extra, want] of cases) {
+        const r = await byKey(h.base, mail(subject, { from, ...extra }));
+        assert.equal(r.json.filed, 1, subject + ': ' + r.text.slice(0, 160));
+        const [c] = filed(h.dataDir, subject);
+        assert.equal(c.migration.mailroom.fromVerified, want, subject);
+        assert.equal(/they sent it/.test(c.audit[0].detail), want, subject + ': ' + c.audit[0].detail);
+        assert.match(c.audit[0].detail, want ? /\(verified\)/ : /\(not verified\)/, subject);
+      }
+    } finally { await set([]); }
   });
 
   test('2.2 SIGNATURE CANNOT BE SKIPPED: re-ordered fields, extra spaces, a changed content type, an empty or doubled signature header — all 401', async () => {
@@ -193,12 +218,28 @@ describe('Mailroom (inbound) — forged senders, signatures, once-only, shape, l
     assert.deepEqual(ids, ['mid-caps@x.example'], 'stored trimmed, without brackets, in small letters');
   });
 
-  test('2.3 GAP (known open item, needs the owner): a key-carrying email with NO Message-ID sent twice files two drafts; the reply says it could not check', async () => {
-    const a = await byKey(h.base, mail('no-mid-twice'));
-    const b = await byKey(h.base, mail('no-mid-twice'));
-    assert.equal(a.json.filed, 1); assert.equal(b.json.filed, 1);
-    assert.equal(b.json.repeatChecked, false);
-    assert.equal(filed(h.dataDir, 'no-mid-twice').length, 2);
+  test('2.3 FIXED (was GAP known open item): a key-carrying email with NO Message-ID sent twice files ONE draft — known by its fingerprint (sender, date, subject, words, attachments); a changed one still files (W1)', async () => {
+    const once = mail('no-mid-twice');   // ONE email, sent twice as it was (mail() makes new bytes each call)
+    const a = await byKey(h.base, once);
+    const b = await byKey(h.base, once);
+    assert.equal(a.json.filed, 1); assert.equal(b.json.filed, 0, b.text.slice(0, 200));
+    assert.equal(b.json.duplicate, true); assert.equal(b.json.repeatChecked, true); assert.equal(b.json.checkedBy, 'fingerprint');
+    assert.deepEqual(b.json.ids, a.json.ids, 'the repeat names the drafts the first filed');
+    assert.equal(filed(h.dataDir, 'no-mid-twice').length, 1);
+    /* not one email: a different word, date, sender or file is a different email and files */
+    const base = mail('no-mid-other');
+    const variants = [base, { ...base, text: 'see attached' }, { ...base, date: 'Tue, 8 Dec 2026 10:00:00 +0000' },
+      { ...base, from: 'other@supplier.example' }, { ...base, attachments: [{ ...base.attachments[0], filename: 'other-name.pdf' }] }];
+    for (const v of variants) assert.equal((await byKey(h.base, v)).json.filed, 1, JSON.stringify(Object.keys(v)));
+    assert.equal(filed(h.dataDir, 'no-mid-other').length, variants.length);
+    const fps = withDb(h.dataDir, d => d.prepare("SELECT message_id FROM mailroom_messages WHERE message_id LIKE 'fp:%'").all());
+    assert.ok(fps.every(r => /^fp:[0-9a-f]{64}$/.test(r.message_id)), 'kept as "fp:" + SHA-256, in the same table and the same must-be-unique rule');
+  });
+
+  test('2.3 W1 A FORGED "fp:" MESSAGE-ID CANNOT TAKE A FINGERPRINT\'S PLACE: it is kept under "id:"', async () => {
+    const r = await byKey(h.base, mail('fp-forged', { messageId: '<fp:' + '0'.repeat(64) + '>' }));
+    assert.equal(r.json.filed, 1);
+    assert.equal(r.json.messageId, 'id:fp:' + '0'.repeat(64));
   });
 
   test('2.5 SIZE: a body over 32 MB is refused 413 at once (the length header, then a gzip bomb), nothing filed', async () => {
@@ -244,7 +285,6 @@ describe('Mailroom (inbound) — forged senders, signatures, once-only, shape, l
     assert.equal(r.status, 200, r.text.slice(0, 200));
     assert.equal(r.json.filed, 1, 'the nested program went in unseen: ' + JSON.stringify(r.json));
   });
-
   test('2.5 MANY TINY ATTACHMENTS: 5,000 of them are answered under a second; ten are looked at, the rest named in `skipped` (the reply grows with the count)', async () => {
     const atts = Array.from({ length: 5000 }, (_, i) => ({ filename: 'f' + i + '.pdf', content: 'QQ==' }));
     const r = await byKey(h.base, { from: 'a@b.example', subject: 'many-tiny', attachments: atts });
@@ -289,7 +329,7 @@ describe('Mailroom (inbound) — guessing the key', () => {
   let h, W;
   before(async () => {
     h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] });
-    assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } })).status, 200);
+    assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } })).status, 200);
   });
   after(async () => { await h.stop(); });
 
@@ -309,6 +349,122 @@ describe('Mailroom (inbound) — guessing the key', () => {
 });
 
 /* ═══ STEP 3 — THE OUTBOUND DOOR: CUSTOMER WEBHOOKS ═════════════════════════════════════════════════════════════════ */
+/* ═══ W1 / W2 — THE PLAIN KEY'S SWITCH, THE TRUSTED SENDERS, AND EVERY ROLE AT THE DOOR (fix round, 9 Dec 2026) ═══ */
+describe('Mailroom — the plain key is off for a new set-up, kept on for an old one, and only an admin changes it', () => {
+  let h, W, viewer;
+  before(async () => {
+    h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] });
+    await W.admin.json('/api/users', { method: 'POST', body: { name: 'Vera Viewer', email: 'viewer@example.co.ke', role: 'viewer', password: 'temporary-pass-1' } });
+    viewer = h.client('viewer@example.co.ke');
+    await viewer.json('/api/login', { method: 'POST', body: { email: 'viewer@example.co.ke', password: 'temporary-pass-1' } });
+    await viewer.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'their-own-pass-9' } });
+    assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } })).status, 200);
+  });
+  after(async () => { await h.stop(); });
+  const stored = () => withDb(h.dataDir, d => JSON.parse(d.prepare("SELECT json FROM settings WHERE key='appSettings'").get().json).mailroom);
+
+  test('W1 A NEW MAILROOM: the plain key is OFF — a post with the right key alone is refused 401, written down, nothing filed; a signed post is filed', async () => {
+    assert.equal(stored().plainKey, false);
+    const n0 = logCount(h.dataDir);
+    const r = await byKey(h.base, mail('plain-off'));
+    assert.equal(r.status, 401, r.text);
+    assert.equal(filed(h.dataDir, 'plain-off').length, 0);
+    assert.equal(logCount(h.dataDir), n0 + 1);
+    assert.match(withDb(h.dataDir, d => d.prepare('SELECT why FROM mailroom_log ORDER BY rowid DESC LIMIT 1').get().why), /plain key switched off/);
+    const ok = await sendSigned(h.base, signed(mail('signed-while-plain-off')));
+    assert.equal(ok.status, 200, ok.text); assert.equal(ok.json.filed, 1);
+  });
+
+  test('W1 EVERY ROLE AT THE DOOR: signed out / wrong key / Viewer\'s or Editor\'s session cookie — 401; the admin\'s session is no key either; valid signature 200; plain key 200 only while switched on', async () => {
+    const bodyOf = t => mail(t);
+    assert.equal((await post(h.base, { body: bodyOf('door-none') })).status, 401, 'signed out, no key');
+    assert.equal((await byKey(h.base, bodyOf('door-wrong'), KEY + 'x')).status, 401, 'wrong key');
+    for (const [who, c] of [['viewer', viewer], ['editor', W.unrestricted], ['admin', W.admin]])
+      assert.equal((await c.raw('/api/mailroom', { method: 'POST', body: bodyOf('door-' + who) })).status, 401, who + ': a session is not the Mailroom\'s key');
+    assert.equal((await sendSigned(h.base, signed(bodyOf('door-signed')))).status, 200, 'valid signature');
+    assert.equal((await byKey(h.base, bodyOf('door-plain-off'))).status, 401, 'plain key, switched off');
+    assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { plainKey: true } } })).status, 200);
+    try {
+      assert.equal(stored().plainKey, true);
+      const on = await byKey(h.base, bodyOf('door-plain-on'));
+      assert.equal(on.status, 200, on.text); assert.equal(on.json.filed, 1, 'plain key, switched on');
+      assert.equal((await byKey(h.base, bodyOf('door-plain-on-wrong'), KEY + 'x')).status, 401, 'switched on, the key still has to be right');
+    } finally { assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { plainKey: false } } })).status, 200); }
+    for (const t of ['door-none', 'door-wrong', 'door-viewer', 'door-editor', 'door-admin', 'door-plain-off', 'door-plain-on-wrong']) assert.equal(filed(h.dataDir, t).length, 0, t);
+  });
+
+  test('W1/W2 ONLY AN ADMIN SWITCHES IT OR LISTS SENDERS: an Editor and a Viewer are refused 403 and the stored setting is unchanged; a non-admin reads only "on"', async () => {
+    const before0 = JSON.stringify(stored());
+    for (const [who, c] of [['editor', W.unrestricted], ['viewer', viewer]]) {
+      for (const body of [{ mailroom: { plainKey: true } }, { mailroom: { verifiedSenders: ['evil@evil.example'] } }]) {
+        const r = await c.raw('/api/settings', { method: 'PUT', body });
+        assert.ok(r.status === 403, who + ' got ' + r.status);
+      }
+      const b = await c.json('/api/bootstrap');
+      assert.deepEqual((b.settings || {}).mailroom, { on: true }, who + ' reads only whether it is on');
+    }
+    assert.equal(JSON.stringify(stored()), before0);
+    const signedOut = await fetch(h.base + '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mailroom: { plainKey: true } }) });
+    assert.equal(signedOut.status, 401);
+  });
+
+  test('W2 THE TRUSTED LIST: cleaned to small letters, bad addresses dropped, more than 50 refused; a save without it keeps it', async () => {
+    const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { verifiedSenders: [' Amina@Example.CO.KE ', 'not-an-address', 'amina@example.co.ke'] } } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(stored().verifiedSenders, ['amina@example.co.ke']);
+    assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { folder: '' } } })).status, 200);
+    assert.deepEqual(stored().verifiedSenders, ['amina@example.co.ke'], 'kept');
+    const many = Array.from({ length: 51 }, (_, i) => 'p' + i + '@example.co.ke');
+    assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { verifiedSenders: many } } })).status, 400);
+    assert.equal((await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { verifiedSenders: [] } } })).status, 200);
+  });
+});
+
+describe('Mailroom — the start-up changes only ADD (W1 plain key kept for an existing Mailroom, W4 a cleaned twin for an old Message-ID), proved on a copy of existing data', () => {
+  test('an older database: its Mailroom keeps the plain key (switched on, with the switch), its stored Message-IDs stay as they were and gain cleaned twins; nothing is removed', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-wm-mig-'));
+    const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-wm-copy-'));
+    let h1 = await H.startHati({ HATI_DATA: dir }), h2 = null;
+    try {
+      const W = await H.seedWorkspace(h1, { approvalRules: [] });
+      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+      await h1.stop(); h1 = null;
+      /* made to look as an older HaTi left it: no plainKey field, one id kept in its own capitals and brackets */
+      withDb(dir, d => {
+        const row = JSON.parse(d.prepare("SELECT json FROM settings WHERE key='appSettings'").get().json);
+        delete row.mailroom.plainKey; delete row.mailroom.verifiedSenders;
+        d.prepare("UPDATE settings SET json=? WHERE key='appSettings'").run(JSON.stringify(row));
+        d.prepare('INSERT INTO mailroom_messages (message_id, at, ids) VALUES (?,?,?)').run('Old-ID@Supplier.Example', '2026-11-01T00:00:00.000Z', '["MK-OLD"]');
+        d.prepare('INSERT INTO mailroom_messages (message_id, at, ids) VALUES (?,?,?)').run('already-clean@x.example', '2026-11-02T00:00:00.000Z', '["MK-OLD2"]');
+      });
+      /* the proof runs on a COPY of that data, as a host would before upgrading */
+      for (const f of fs.readdirSync(dir)) { const s0 = path.join(dir, f); if (fs.statSync(s0).isFile()) fs.copyFileSync(s0, path.join(copy, f)); }
+      const tablesBefore = withDb(copy, d => d.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(r => r.name).sort());
+      const msgsBefore = withDb(copy, d => d.prepare('SELECT message_id, at, ids FROM mailroom_messages ORDER BY message_id').all());
+      const setBefore = withDb(copy, d => JSON.parse(d.prepare("SELECT json FROM settings WHERE key='appSettings'").get().json));
+      h2 = await H.startHati({ HATI_DATA: copy });
+      const setAfter = withDb(copy, d => JSON.parse(d.prepare("SELECT json FROM settings WHERE key='appSettings'").get().json));
+      assert.equal(setAfter.mailroom.plainKey, true, 'an existing Mailroom keeps taking its key (owner: "Keep it on for them")');
+      for (const [k, v] of Object.entries(setBefore.mailroom)) assert.deepEqual(setAfter.mailroom[k], v, 'kept: ' + k);
+      const msgsAfter = withDb(copy, d => d.prepare('SELECT message_id, at, ids FROM mailroom_messages ORDER BY message_id').all());
+      for (const r of msgsBefore) assert.ok(msgsAfter.some(x => x.message_id === r.message_id && x.at === r.at && x.ids === r.ids), 'kept as it was: ' + r.message_id);
+      assert.ok(msgsAfter.some(x => x.message_id === 'old-id@supplier.example' && x.ids === '["MK-OLD"]'), 'a cleaned twin was added');
+      assert.equal(msgsAfter.length, msgsBefore.length + 1, 'only the one twin was added');
+      const tablesAfter = withDb(copy, d => d.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(r => r.name));
+      for (const t of tablesBefore) assert.ok(tablesAfter.includes(t), 'table kept: ' + t);
+      /* and the old email, sent again in other capitals, is known */
+      const again = await byKey(h2.base, mail('old-id-again', { messageId: '<OLD-id@supplier.EXAMPLE>' }));
+      assert.equal(again.status, 200, again.text); assert.equal(again.json.duplicate, true);
+      /* a second start adds nothing more */
+      await h2.stop(); h2 = await H.startHati({ HATI_DATA: copy });
+      assert.equal(withDb(copy, d => d.prepare('SELECT COUNT(*) n FROM mailroom_messages').get().n), msgsAfter.length);
+    } finally {
+      if (h1) await h1.stop(); if (h2) await h2.stop();
+      for (const d0 of [dir, copy]) try { fs.rmSync(d0, { recursive: true, force: true }); } catch (_) { /* gone */ }
+    }
+  });
+});
+
 describe('Webhooks (outbound) — SSRF, the secret, retries and lanes', () => {
   let h, W, viewer;
   before(async () => {
@@ -422,7 +578,11 @@ describe('Webhooks (outbound) — SSRF, the secret, retries and lanes', () => {
     const bare = calls.filter(i => !/AbortSignal|signal:/.test(SERVER_SRC.slice(i, i + 1600)));
     assert.deepEqual(bare, [], 'a fetch with no time limit near offset(s) ' + bare.join(','));
     /* web look-ups are Anthropic's own server-side web_search tool: HaTi itself fetches no web page */
-    assert.ok(!/fetch\(\s*(req\.body|b\.url|url\b)/.test(SERVER_SRC), 'no route fetches a URL a person typed');
+    /* a fetch of a bare `url` is allowed only where that url is the host's own setting (the Rule 8 outside anchor,
+       HATI_ANCHOR_URL, read by anchorUrl) — never a body's or a person's */
+    const typed = [...SERVER_SRC.matchAll(/fetch\(\s*(req\.body|b\.url|url\b)/g)]
+      .filter(m => !/const url = anchorUrl\(\);/.test(SERVER_SRC.slice(Math.max(0, m.index - 900), m.index)));
+    assert.deepEqual(typed.map(m => m.index), [], 'no route fetches a URL a person typed');
   });
 });
 
@@ -455,7 +615,7 @@ describe('Rule 14 — reply speed and the stored queue', () => {
   test('4.1 SPEED: ten attachments of 2.2 MB (about 29 MB) by the signed way are answered in under a second', async () => {
     const h = await H.startHati(); const W = await H.seedWorkspace(h, { approvalRules: [] });
     try {
-      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
       const body = { from: 'a@b.example', subject: 'speed-signed', messageId: '<speed@b.example>',
         attachments: Array.from({ length: 10 }, (_, i) => ({ filename: `s${i}.pdf`, content: bigPdf(Math.round(2.2 * 1024 * 1024)) })) };
       const s = signed(body);
@@ -472,7 +632,7 @@ describe('Rule 14 — reply speed and the stored queue', () => {
     let h1 = await H.startHati({ HATI_DATA: dir }), h2 = null;
     try {
       const W = await H.seedWorkspace(h1, { approvalRules: [] });
-      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
       const body = { from: 'a@b.example', subject: 'killed-mid-job', messageId: '<killed@b.example>',
         attachments: Array.from({ length: 7 }, (_, i) => ({ filename: `k${i}.pdf`, content: bigPdf(3 * 1024 * 1024) })) };
       const r = await byKey(h1.base, body);
@@ -495,23 +655,27 @@ describe('Rule 14 — reply speed and the stored queue', () => {
     }
   });
 
-  test('4.2 GAP (crash + no Message-ID): the sender\'s retry of an email with no Message-ID, after a crash, files it a second time', async () => {
+  test('4.2 FIXED (was GAP crash + no Message-ID): the sender\'s retry of an email with no Message-ID, after a crash, is the same email — filed ONCE between the saved copy and the retry (W3)', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-wm-'));
     let h1 = await H.startHati({ HATI_DATA: dir, HATI_JOB_RETRY_MS: '60000' }), h2 = null;
     try {
       const W = await H.seedWorkspace(h1, { approvalRules: [] });
-      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
       /* the disk refuses the filing for a moment, so the email waits in the queue when the server dies */
       withDb(dir, d => d.exec(`CREATE TRIGGER t_hold BEFORE INSERT ON contracts WHEN NEW.json LIKE '%crash-no-mid%' BEGIN SELECT RAISE(ABORT, 'disk trouble'); END`));
-      const r = await byKey(h1.base, mail('crash-no-mid'));
+      const email = mail('crash-no-mid');   // ONE email: the retry carries the very same bytes
+      const r = await byKey(h1.base, email);
       assert.ok(r.json && r.json.job, r.text.slice(0, 160));
       h1.proc.kill('SIGKILL'); await new Promise(res => h1.proc.on('exit', res)); await h1.ai.stop();
       const was = h1; h1 = null; try { fs.rmSync(was.dataDir, { recursive: true, force: true }); } catch (_) { /* gone */ }
       withDb(dir, d => d.exec('DROP TRIGGER t_hold'));
       h2 = await H.startHati({ HATI_DATA: dir });
-      const again = await byKey(h2.base, mail('crash-no-mid'));   // the sender's retry
+      const again = await byKey(h2.base, email);   // the sender's retry
       assert.equal(again.status, 200);
-      assert.ok(await until(() => filed(dir, 'crash-no-mid').length === 2, 20000), 'filed twice: ' + filed(dir, 'crash-no-mid').length);
+      assert.ok(await until(() => filed(dir, 'crash-no-mid').length >= 1, 20000), 'filed: ' + filed(dir, 'crash-no-mid').length);
+      /* both the saved copy (re-queued at start) and the retry have run to their end */
+      assert.ok(await until(() => withDb(dir, d => d.prepare("SELECT COUNT(*) n FROM jobs WHERE kind='mailroom' AND status IN ('queued','running')").get().n) === 0, 20000), 'the queue settled');
+      assert.equal(filed(dir, 'crash-no-mid').length, 1, 'filed once, not twice');
     } finally {
       if (h1) await h1.stop(); if (h2) await h2.stop();
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* gone */ }

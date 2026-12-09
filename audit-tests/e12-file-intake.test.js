@@ -200,7 +200,7 @@ function doorsFor(h, W, ctx) {
 async function workspace(env) {
   const h = await H.startHati(env);
   const W = await H.seedWorkspace(h, { approvalRules: [] });
-  await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+  await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
   /* a contract whose links the share doors and the respond door use */
   const ctx = { shareId: 'MK-E12-SH' };
   await S.create(W, S.base(ctx.shareId, [{ ...S.ours(W), order: 1 }, { ...S.theirs, order: 2 }]));

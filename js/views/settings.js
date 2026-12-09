@@ -8041,6 +8041,12 @@ const SET_PANELS={
           streams.map(f=>`<option value="${esc(f.id)}"${m.folder===f.id?' selected':''}>${esc(f.name)}</option>`).join('')}</select></label>
       <label style="display:block;margin-bottom:var(--s-3)" title="${esc(i18t('set_mailroom_owner_tip'))}"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_owner'))}</span>
         ${stMailroomOwnerSel(m)}</label>
+      <label style="display:flex;gap:var(--s-2);align-items:center;margin-bottom:var(--s-2);cursor:pointer">
+        <input id="st-mr-plain" type="checkbox"${m.plainKey===true?' checked':''} style="width:15px;height:15px;accent-color:var(--color-accent);flex:none"/>
+        <span>${esc(i18t('set_mailroom_plain'))}</span></label>
+      ${m.plainKey===true?`<p id="st-mr-plain-warn" class="st-note" style="margin:0 0 var(--s-3);color:var(--st-amber-fg)">${esc(i18t('set_mailroom_plain_warn'))}</p>`:''}
+      <label style="display:block;margin-bottom:var(--s-3)" title="${esc(i18t('set_mailroom_trusted_tip'))}"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_trusted'))}</span>
+        <textarea id="st-mr-trusted" rows="2" autocomplete="off" placeholder="${esc(i18t('set_mailroom_trusted_ph'))}" style="${window.RV_FLD||ST_INPUT}width:100%;font-family:var(--font-mono)">${esc((Array.isArray(m.verifiedSenders)?m.verifiedSenders:[]).join('\n'))}</textarea></label>
       <div style="display:flex;gap:var(--s-2)">
         <button id="st-mr-new" style="${ST_BTN_SM}">${esc(i18t('set_mailroom_rotate'))}</button>
         <button id="st-mr-save" style="${ST_BTN_SM}">${i18t('act_save')}</button>
@@ -8097,13 +8103,16 @@ const SET_PANELS={
         const key=String(document.getElementById('st-mr-key')?.value||'').trim();
         const folder=String(document.getElementById('st-mr-folder')?.value||'');
         const ownerId=String(document.getElementById('st-mr-owner')?.value||'');
+        /* W1/W2: the plain key's switch (off unless ticked) and the senders the admin trusts, one address a line */
+        const plainKey=!!document.getElementById('st-mr-plain')?.checked;
+        const verifiedSenders=String(document.getElementById('st-mr-trusted')?.value||'').split(/[\s,;]+/).map(a=>a.trim().toLowerCase()).filter(Boolean);
         /* A SHORT KEY IS REFUSED RATHER THAN SAVED. Stored, it would look like
            the feature was on while being guessable — the worst of both. The server refuses it too. */
         if(key && key.length<24){ stDrawerRefuse(i18t('set_mailroom_short')); return; }
         const m=(state.settings&&state.settings.mailroom)||{};
         if(!key && !stMailroomIsOn(m)){ stDrawerRefuse(i18t('set_mailroom_need_key')); return; }
         stDrawerClearRefusal();
-        await mrSend({ ...(key ? { key } : {}), folder, ...(ownerId ? { ownerId } : {}) }, !!key);
+        await mrSend({ ...(key ? { key } : {}), folder, ...(ownerId ? { ownerId } : {}), plainKey, verifiedSenders }, !!key);
       });
       document.getElementById('st-mr-off')?.addEventListener('click',async()=>{
         stDrawerClearRefusal();

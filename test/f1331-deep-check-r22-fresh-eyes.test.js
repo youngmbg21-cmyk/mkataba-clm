@@ -43,7 +43,7 @@ describe('FE22-1 the Mailroom takes what it says it takes', () => {
   const pdf = n => { const b = Buffer.alloc(n, 0x20); b.write('%PDF-1.4\n', 0, 'latin1'); return b.toString('base64'); };
   const post = files => h.client('mailer').raw('/api/mailroom', { method: 'POST', headers: { 'x-hati-mailroom-key': KEY },
     body: { from: 'clerk@supplier.example', subject: 'Signed agreement', attachments: files } });
-  before(async () => { await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY } } }); });
+  before(async () => { await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, plainKey: true } } }); });
   test('an 11.5 MB PDF (under the 12 MB a file may be) is filed, not refused whole by the app-wide reader', async () => {
     const r = await post([{ filename: 'big-agreement.pdf', content: pdf(Math.round(11.5 * 1024 * 1024)) }]);
     assert.equal(r.status, 200, 'the email reaches the Mailroom: ' + r.text.slice(0, 160));

@@ -10480,6 +10480,7 @@ function srvMailroomStamp(next, prev, user) {
      believed (and mailroomSeal drops any fingerprint that is not the stored one);
    · only `{ off: true }` switches it off.
    Who it names and who saved it stay the server's word (srvMailroomStamp). Answers a refusal sentence, or null. */
+const MAILROOM_TRUSTED_MAX = 50;
 function srvMailroomPut(incoming, stored, user) {
   const obj = m => (m && typeof m === 'object' && !Array.isArray(m)) ? m : null;
   const sto = obj(stored.mailroom), inc = obj(incoming.mailroom);
@@ -10489,9 +10490,17 @@ function srvMailroomPut(incoming, stored, user) {
   if (typed && typed.length < 24) return 'The Mailroom key must be at least 24 characters long.';
   const keyHash = typed ? mailroomFp(typed) : String((sto && sto.keyHash) || '');
   if (!keyHash) { incoming.mailroom = {}; return null; }
+  /* W1: the plain key is taken only while switched on — off for a new Mailroom, kept as it was when a save does not
+     say; W2: the senders an admin trusts (addresses, cleaned, at most MAILROOM_TRUSTED_MAX), kept when a save does not say */
+  const plainKey = typeof inc.plainKey === 'boolean' ? inc.plainKey : !!(sto && sto.keyHash && sto.plainKey === true);
+  const trusted = Array.isArray(inc.verifiedSenders) ? inc.verifiedSenders : ((sto && Array.isArray(sto.verifiedSenders)) ? sto.verifiedSenders : []);
+  const verifiedSenders = [...new Set(trusted.map(a => cleanEmail(a)).filter(validEmail))].slice(0, MAILROOM_TRUSTED_MAX);
+  if (Array.isArray(inc.verifiedSenders) && inc.verifiedSenders.length > MAILROOM_TRUSTED_MAX)
+    return `At most ${MAILROOM_TRUSTED_MAX} trusted sender addresses.`;
   const pick = m => ({ keyHash: m.keyHash, folder: String(m.folder || ''),
-    ...(m.ownerId != null && m.ownerId !== '' ? { ownerId: m.ownerId } : {}), ...(m.savedById ? { savedById: m.savedById } : {}) });
-  const one = srvMailroomStamp(pick({ ...inc, keyHash }), sto && sto.keyHash ? pick(sto) : null, user);
+    ...(m.ownerId != null && m.ownerId !== '' ? { ownerId: m.ownerId } : {}), ...(m.savedById ? { savedById: m.savedById } : {}),
+    plainKey: m.plainKey === true, verifiedSenders: Array.isArray(m.verifiedSenders) ? m.verifiedSenders : [] });
+  const one = srvMailroomStamp(pick({ ...inc, keyHash, plainKey, verifiedSenders }), sto && sto.keyHash ? pick(sto) : null, user);
   /* a typed key travels to setSetting as the key, where mailroomSeal makes the same fingerprint and drops it */
   if (typed) { delete one.keyHash; one.key = typed; }
   incoming.mailroom = one;
@@ -17426,6 +17435,22 @@ const MAILROOM_TYPES = {
 const mailroomKeyHash = () => { const h = String(((getSetting('appSettings') || {}).mailroom || {}).keyHash || '');
   return /^sha256:[0-9a-f]{64}$/.test(h) ? h : ''; };
 const mailroomOn = () => !!mailroomKeyHash();
+/* THE PLAIN KEY IS THE WEAKER WAY (W1, owner 9 Dec 2026): a post carrying only the key has no time stamp, so a copy of
+   it can be sent again at any time. It is taken only while an admin has switched it on (`plainKey`), off for a new
+   Mailroom; a Mailroom already set up before this kept working (switched on for it at start, below). The signed,
+   time-stamped post is the normal way. */
+const mailroomPlainKeyOn = () => ((getSetting('appSettings') || {}).mailroom || {}).plainKey === true;
+/* why a post that carries no signature is refused, or null: the key way, while it is allowed */
+const mailroomKeyWayWhy = req => {
+  const given = req.get('x-hati-mailroom-key');
+  if (!mailroomKeyOk(given)) return given ? 'wrong key' : 'no key and no signature';
+  return mailroomPlainKeyOn() ? null : 'plain key switched off (sign each post with a time stamp)';
+};
+/* AT START, ONLY ADDED (W1): a Mailroom set up before the switch existed keeps taking its key (owner: "Keep it on for
+   them"); the admin sees the switch and its warning and may turn it off */
+{ const st1 = getSetting('appSettings');
+  if (st1 && st1.mailroom && typeof st1.mailroom === 'object' && st1.mailroom.keyHash && !('plainKey' in st1.mailroom))
+    setSetting('appSettings', { ...st1, mailroom: { ...st1.mailroom, plainKey: true } }); }
 /* CONSTANT TIME, because a length-sensitive compare on a shared secret leaks
    it a byte at a time to anybody who can measure a response. */
 function mailroomKeyOk(given) {
@@ -17468,11 +17493,38 @@ function mailroomName(filename, subject) {
    shape, { id, name }, so every reader of `c.owner` reads it as any other. */
 const MAILROOM_OWNER_WHY = { sender: 'they sent it', named: 'the Mailroom\'s named person',
   saver: 'the admin who set up the Mailroom', first: 'the first admin' };
-function mailroomOwnerFor(from, folder) {
+/* THE FROM LINE IS A CLAIM, NOT A FACT (W2, owner 9 Dec 2026): anybody can write any address there, so the sender
+   is believed only when it is VERIFIED — the mail service's own check says the From line passed (an
+   Authentication-Results header with dmarc=pass) AND an admin listed that address as trusted (mailroom.verifiedSenders).
+   Otherwise the email is filed as from an unverified address: never given to a HaTi member because of it, and its
+   history line says "(not verified)". */
+const mailroomAddrOf = from => { const m = String(from || '').match(/<\s*([^<>\s]+@[^<>\s]+)\s*>/) || String(from || '').match(/([^\s<>"',;]+@[^\s<>"',;]+)/);
+  return m ? cleanEmail(m[1]) : ''; };
+function mailroomAuthResults(b) {
+  const out = [], hs = b && b.headers;
+  if (Array.isArray(hs)) for (const x of hs) {
+    const name = Array.isArray(x) ? x[0] : (x && x.name), value = Array.isArray(x) ? x[1] : (x && x.value);
+    if (/^authentication-results$/i.test(String(name || ''))) out.push(String(value || ''));
+  }
+  else if (hs && typeof hs === 'object') for (const k of Object.keys(hs)) if (/^authentication-results$/i.test(k)) [].concat(hs[k]).forEach(v => out.push(String(v || '')));
+  return out;
+}
+function mailroomFromVerified(b, from) {
+  const addr = mailroomAddrOf(from);
+  if (!addr) return false;
+  const trusted = ((getSetting('appSettings') || {}).mailroom || {}).verifiedSenders;
+  if (!Array.isArray(trusted) || !trusted.includes(addr)) return false;
+  /* the TOP Authentication-Results is the one the receiving service added; any below came with the email */
+  const top = mailroomAuthResults(b)[0] || '';
+  const dmarc = top.match(/\bdmarc\s*=\s*(\w+)/i);
+  if (!dmarc || dmarc[1].toLowerCase() !== 'pass') return false;
+  const hf = top.match(/\bdmarc\s*=\s*pass\b[^;]*?\bheader\.from\s*=\s*([^\s;]+)/i);
+  return !hf || hf[1].toLowerCase() === addr.split('@')[1];
+}
+function mailroomOwnerFor(from, folder, verified) {
   const users = db.prepare('SELECT * FROM users ORDER BY created_at').all();
   const may = u => inScope(folderScopeFor(u), folder);
-  const m = String(from || '').match(/<\s*([^<>\s]+@[^<>\s]+)\s*>/) || String(from || '').match(/([^\s<>"',;]+@[^\s<>"',;]+)/);
-  const addr = m ? cleanEmail(m[1]) : '';
+  const addr = verified ? mailroomAddrOf(from) : '';
   const sender = addr ? users.find(u => cleanEmail(u.email) === addr) : null;
   if (sender && sender.role !== 'viewer' && may(sender)) return { id: sender.id, name: String(sender.name || ''), how: 'sender' };
   return intakeLaneOwner((getSetting('appSettings') || {}).mailroom || {}, users, may);
@@ -17558,7 +17610,8 @@ function mailroomMessageIdOf(b) {
 /* THE ONE CLEANER of a Message-ID, for what is stored and what is looked up alike */
 function mailroomMessageIdClean(raw) {
   const id = String(raw || '').trim().replace(/^<+|>+$/g, '').trim().toLowerCase().slice(0, 998);
-  return id || null;
+  /* never one of the fingerprints' own names: an id that reads "fp:…" could otherwise claim another email's place */
+  return id ? (id.startsWith('fp:') ? 'id:' + id : id) : null;
 }
 /* AT START, ONLY ADDED (W4): an id an older HaTi stored in its own capitals gets a cleaned twin beside it (same
    drafts, same day), so a repeat of that email is still known; the stored row itself is never changed */
@@ -17624,7 +17677,11 @@ async function mailroomJobRun(job) {
   const subject = clean(b.subject).slice(0, 300);
   jobAbout(job.id, `An email from ${from || 'an unnamed sender'}` + (subject ? ` — "${subject}"` : ''));
   const messageId = mailroomMessageIdOf(b);
-  return { ...(await mailroomFile(job.id, b, read.files || [], from, subject, messageId)), messageId };
+  /* ONCE, EVER (W1/W3): the Message-ID when the email has one; else its fingerprint (sender, date, subject, words,
+     attachments — mailroomFingerprintOf on the heavy-work thread), kept in the same table under "fp:" so a repeat, a
+     retry after a crash included, files nothing */
+  const onceKey = messageId || (/^[0-9a-f]{64}$/.test(String(read.fp || '')) ? 'fp:' + read.fp : null);
+  return { ...(await mailroomFile(job.id, b, read.files || [], from, subject, onceKey)), messageId, byFingerprint: !messageId && !!onceKey };
 }
 const mailroomSeen = messageId => {
   const seen = messageId ? db.prepare('SELECT ids FROM mailroom_messages WHERE message_id=?').get(messageId) : null;
@@ -17642,7 +17699,8 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   if (!files.length) { forget(); return { ids: [], skipped: [{ why: 'no attachment' }] }; }
   const filed = [], skipped = [], keep = [];
   const folder = clean(((getSetting('appSettings') || {}).mailroom || {}).folder) || '';
-  const owner = mailroomOwnerFor(from, folder);
+  const fromVerified = mailroomFromVerified(b, from);
+  const owner = mailroomOwnerFor(from, folder, fromVerified);
   /* A CAP IS A FACT, NEVER A SILENT TRIM (Deep Check R22-6): every attachment past the tenth is named in `skipped` */
   for (const f of files.slice(MAILROOM_MAX_FILES))
     skipped.push({ name: clean(f && f.filename).slice(0, 200), why: `more than ${MAILROOM_MAX_FILES} attachments in one email — send the rest in another` });
@@ -17739,9 +17797,9 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
       migration: { batch: 'mailroom', importedAt: at, importedBy: 'Mailroom',
         needsReview: true, blocked: 'unread', textSource: '', ocrPages: 0,
         manifest: false, executedOutside: false, aiSource: 'none',
-        mailroom: { from, subject, at } },
+        mailroom: { from, fromVerified, subject, at } },
       audit: [{ at, user: 'Mailroom', action: 'Received',
-        detail: `Arrived by email from ${from || 'an unnamed sender'}`
+        detail: `Arrived by email from ${from ? from + (fromVerified ? ' (verified)' : ' (not verified)') : 'an unnamed sender'}`
           + (subject ? ` — "${subject}"` : '') + `, as "${name}" (${Math.round(one.size / 1024)} KB). Nothing has been read yet.`
           + (owner ? ` Given to ${owner.name || 'a colleague'} — ${MAILROOM_OWNER_WHY[owner.how] || 'the Mailroom\'s person'}.` : '') }],
     };
@@ -17755,7 +17813,8 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   /* AND THE JOB IS DONE IN THE SAME TRANSACTION (Rule 13): the filing and its job's end commit together, so no crash can
      leave a filed email whose job is still "running" — to be filed again on the restart. The answer is the one
      mailroomJobRun gives. */
-  if (filed.length) jobDoneIn(jobId, { ids: filed, skipped, ...(scan ? { scan } : {}), messageId });
+  if (filed.length) jobDoneIn(jobId, { ids: filed, skipped, ...(scan ? { scan } : {}),
+    ...(String(messageId || '').startsWith('fp:') ? { messageId: null, byFingerprint: true } : { messageId }) });
   });
   } catch (e) {
     /* rolled back: the documents written for it are taken back, and nothing was counted */
@@ -17777,7 +17836,7 @@ function mailroomDoor(req, res, next) {
   if (!mailroomOn()) return next();
   const signedWay = req.get('x-hati-signature') != null;
   const refused = signedWay ? mailroomSignatureWhy(req)
-    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
+    : mailroomKeyWayWhy(req);
   if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
   req.shapeRefusedSay = p => mailroomRefused(req, mailroomShapeWhy(p));
   next();
@@ -17787,7 +17846,7 @@ app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, mailroomDoor, 
   const arrived = Date.now();
   const signedWay = req.get('x-hati-signature') != null;
   const refused = signedWay ? mailroomSignatureWhy(req)
-    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
+    : mailroomKeyWayWhy(req);
   if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
   /* the same signed post a second time is a replay: refused, said, written down (mailroomSignatureClaim) */
   if (signedWay && !mailroomSignatureClaim(req)) {
@@ -17817,6 +17876,8 @@ app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, mailroomDoor, 
   let r = {}; try { r = JSON.parse(row.result) || {}; } catch (_) { hatiQuiet('server:POST /api/mailroom', _); r = {}; }
   const messageId = r.messageId || null;
   const once = messageId ? { messageId, repeatChecked: true }
+    : r.byFingerprint ? { repeatChecked: true, checkedBy: 'fingerprint',
+      note: 'This email carried no Message-ID, so HaTi recognised a repeat by its sender, date, subject, words and attachments instead.' }
     : { repeatChecked: false, note: 'This email carried no Message-ID, so HaTi could not check whether it was already filed.' };
   /* every answer from here on says whether a repeat could be checked (its Message-ID, or the note that it had none),
      and the job it was saved as */

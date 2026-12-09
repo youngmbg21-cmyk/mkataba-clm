@@ -106,7 +106,7 @@ describe('f323 (2) the Mailroom files, and it does not read', () => {
   test('2f the key is admin-only, generated from crypto, and short keys are refused', () => {
     assert.match(SET, /mailroom:\{\s*\n\s*tab:'platform'/);
     assert.match(SET, /crypto\.getRandomValues/);
-    const panel = SET.slice(SET.indexOf('mailroom:{'), SET.indexOf('mailroom:{') + 4200)
+    const panel = SET.slice(SET.indexOf('mailroom:{'), SET.indexOf('CLEARANCE LANES', SET.indexOf('mailroom:{')))   // the whole panel (was its first 4200 characters, which now end inside a comment)
       .replace(/\/\*[\s\S]*?\*\//g, ' ');
     assert.ok(!/Math\.random/.test(panel),
       'this is the only thing between a stranger and the import queue');

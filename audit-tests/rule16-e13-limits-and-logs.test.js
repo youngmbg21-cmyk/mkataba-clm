@@ -197,7 +197,7 @@ describe('E13 — HaTi writes no contract text and no personal data to the host\
   test('a direct request: a refused Mailroom post leaves no address in the host log', async () => {
     const h = await H.startHati(); const W = await H.seedWorkspace(h, { contracts: [], approvalRules: [] });
     try {
-      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: 'e13-mailroom-key-0123456789', folder: '' } } });
+      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: 'e13-mailroom-key-0123456789', folder: '', plainKey: true } } });
       const r = await h.client('mail').raw('/api/mailroom', { method: 'POST', headers: { 'x-hati-mailroom-key': 'wrong-key' }, body: { subject: 'x' } });
       assert.equal(r.status, 401);
       await new Promise(res => setTimeout(res, 150));

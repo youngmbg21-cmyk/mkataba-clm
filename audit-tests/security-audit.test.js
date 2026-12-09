@@ -168,7 +168,7 @@ describe('Rules 12 / 13 / 14 — the one inbound webhook (the Mailroom)', () => 
   const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF').toString('base64');
   before(async () => {
     h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] });
-    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
   });
   after(async () => { await h.stop(); });
   const post = (key, body) => h.client('mail').raw('/api/mailroom', { method: 'POST', headers: key ? { 'x-hati-mailroom-key': key } : {}, body });
@@ -257,9 +257,10 @@ describe('Rules 12 / 13 / 14 — the one inbound webhook (the Mailroom)', () => 
     assert.equal(a.json.filed, 1); assert.equal(b.json.filed, 0); assert.equal(c.json.filed, 0);
     assert.equal(await filedBySubject('Header list'), 1);
   });
-  test('Rule 13 (owner: "Accept it, say so"): an email with NO Message-ID is filed, and the reply says it could not check for a repeat', async () => {
+  test('Rule 13 (owner: "Accept it, say so"; W1, 9 Dec 2026: "fingerprint it"): an email with NO Message-ID is filed, and the reply says a repeat is checked by its fingerprint instead', async () => {
     const r = await post(KEY, mail(null, 'No id here'));
-    assert.equal(r.json.filed, 1); assert.equal(r.json.repeatChecked, false); assert.match(r.json.note || '', /Message-ID/);
+    /* was repeatChecked false ("could not check"); now checked by the email's fingerprint, and the note says so */
+    assert.equal(r.json.filed, 1); assert.equal(r.json.repeatChecked, true); assert.equal(r.json.checkedBy, 'fingerprint'); assert.match(r.json.note || '', /Message-ID/);
   });
 });
 
@@ -280,7 +281,7 @@ describe('Rule 12 / E11 — the Mailroom secret key never leaves the server, and
   const FP = crypto.createHash('sha256').update(KEY, 'utf8').digest('hex');
   before(async () => {
     h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] });
-    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
     await W.admin.json('/api/users', { method: 'POST', body: { name: 'Vic Viewer', email: 'vic@example.co.ke', role: 'viewer', password: 'temporary-pass-1' } });
     viewer = h.client('vic');
     await viewer.json('/api/login', { method: 'POST', body: { email: 'vic@example.co.ke', password: 'temporary-pass-1' } });
@@ -330,7 +331,7 @@ describe('Rule 12 / E11 — the Mailroom secret key never leaves the server, and
     assert.equal(r.status, 200);
   });
   test('a body cannot plant its own fingerprint (only a key typed by an admin is turned into one)', async () => {
-    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { keyHash: 'sha256:' + '00'.repeat(32), folder: '' } } });
+    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { keyHash: 'sha256:' + '00'.repeat(32), folder: '', plainKey: true } } });
     const d = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db'));
     try { assert.equal(JSON.parse(d.prepare("SELECT json FROM settings WHERE key='appSettings'").get().json).mailroom.keyHash, 'sha256:' + FP); } finally { d.close(); }
   });
@@ -358,7 +359,7 @@ describe('Rule 12 — nobody can plant a fingerprint, and a save answers without
       const KEY = 'planted-key-for-the-mailroom-000000';
       const fp = 'sha256:' + crypto.createHash('sha256').update(KEY, 'utf8').digest('hex');
       await h.client('a').json('/api/setup', { method: 'POST', body: { org: 'Planted Ltd', name: 'Pat', email: 'pat@example.co.ke',
-        password: 'adminpassword1', data: { uid: 1, contracts: [], settings: { mailroom: { keyHash: fp } } } } });
+        password: 'adminpassword1', data: { uid: 1, contracts: [], settings: { mailroom: { keyHash: fp, plainKey: true } } } } });
       const r = await h.client('m').raw('/api/mailroom', { method: 'POST', headers: { 'x-hati-mailroom-key': KEY }, body: { from: 'a@b.example', subject: 'x', attachments: [] } });
       assert.equal(r.status, 404, 'a planted fingerprint opened the Mailroom');
     } finally { await h.stop(); }
@@ -369,7 +370,7 @@ describe('Rule 12 — nobody can plant a fingerprint, and a save answers without
       const W = await H.seedWorkspace(h, { approvalRules: [] });
       const KEY = 'answer-key-for-the-mailroom-0000000';
       const fp = crypto.createHash('sha256').update(KEY, 'utf8').digest('hex');
-      const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+      const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
       assert.equal(r.status, 200);
       assert.equal(r.text.includes(KEY), false); assert.equal(r.text.includes(fp), false);
       assert.equal(r.json.mailroom.on, true); assert.ok(r.json.mailroom.savedById);

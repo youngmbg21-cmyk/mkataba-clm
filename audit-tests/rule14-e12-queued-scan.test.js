@@ -48,7 +48,7 @@ describe('Rules 14 + E12 — a queued email meets a scanner that cannot answer',
     av = await standIn();
     h = await H.startHati({ FILE_SCAN_URL: 'http://127.0.0.1:' + av.port + '/scan', HATI_JOB_RETRY_MS: '300' });
     W = await H.seedWorkspace(h, { approvalRules: [] });
-    const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+    const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
     assert.equal(r.status, 200);
   });
   after(async () => { await h.stop(); if (av) await av.stop(); try { fs.rmSync(path.dirname(FLAG), { recursive: true, force: true }); } catch (_) {} });

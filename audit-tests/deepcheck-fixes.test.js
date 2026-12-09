@@ -251,7 +251,7 @@ describe('Rules 6 + 12 — with the Mailroom on, it asks "who?" before the body\
   test('the Mailroom ON, no key (or a wrong one): 401 and written to mailroom_log — never a 400 that skips the log', async () => {
     const h = await H.startHati(); const W = await H.seedWorkspace(h, { approvalRules: [] });
     try {
-      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: ROOM_KEY, folder: '' } } });
+      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: ROOM_KEY, folder: '', plainKey: true } } });
       const n0 = roomLog(h.dataDir).length;
       for (const b of ODD) { const r = await roomPost(h.base, b); assert.equal(r.status, 401, JSON.stringify(b) + ' → ' + r.status + ' ' + r.text.slice(0, 120)); }
       const r2 = await roomPost(h.base, { from: 9 }, { 'X-HaTi-Mailroom-Key': 'wrong-key-wrong-key' });
@@ -265,7 +265,7 @@ describe('Rules 6 + 12 — with the Mailroom on, it asks "who?" before the body\
   test('the Mailroom ON, the right key, an odd body: refused 400 in plain words — and written to mailroom_log too', async () => {
     const h = await H.startHati(); const W = await H.seedWorkspace(h, { approvalRules: [] });
     try {
-      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: ROOM_KEY, folder: '' } } });
+      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: ROOM_KEY, folder: '', plainKey: true } } });
       const n0 = roomLog(h.dataDir).length;
       const r = await roomPost(h.base, { from: 5, subject: 'odd' }, { 'X-HaTi-Mailroom-Key': ROOM_KEY });
       assert.equal(r.status, 400, r.text);
@@ -337,7 +337,7 @@ describe('Rule 13 — the Mailroom files and marks its job done in one transacti
     const subject = 'crash point ' + crypto.randomBytes(4).toString('hex');
     const h1 = await H.startHati(env);
     const W1 = await H.seedWorkspace(h1, { approvalRules: [] });
-    await W1.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: ROOM_KEY, folder: '' } } });
+    await W1.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: ROOM_KEY, folder: '', plainKey: true } } });
     /* THE CRASH POINT, made by the database: the statement that marks a Mailroom job done is held (a long count), so
        the server is caught between a committed filing and its job's "done" — and is killed there */
     withDb(dir, d => {
