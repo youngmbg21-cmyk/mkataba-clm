@@ -10084,31 +10084,31 @@ function stEngineBodyHtml(){
 }
 function stWireEngine(){
   if(!API_MODE()){
-    /* Local mode: no server to hold the key — persist it in this browser so the
-       field is present and remembered; Copilot still uses the built-in
-       interpreter. */
+    /* Local mode: no server to hold the key. S7 (secrets audit, 9 Dec 2026): it is held in this tab's memory for the
+       sitting only (localAiKeySet, js/ai.js) — never saved in the browser — and the status line says so. Jambo still
+       uses the built-in interpreter without it. */
     const st=document.getElementById('ai-cfg-status');
-    const refresh=()=>{ const k=lsGet('hati.v1.aikey');
+    const refresh=()=>{ const k=_localAiKey();
       /* Painted BEFORE the early return: the status line and the verb are two
          readings of one fact, and a panel drawn without its status element
          must still not offer a press that would do nothing. */
       stPaintKeyClear(k?'settings':null);
       if(!st) return;
-      st.innerHTML=k?`<span style="color:var(--st-green-fg);font-weight:var(--w-strong)">● Configured</span> · key ••••${String(k).slice(-4)} stored in this browser — Jambo is live.`
-                    :`<span style="color:var(--st-amber-fg);font-weight:var(--w-strong)">● Not configured</span> — Jambo and Jambo features use the built-in interpreter.`; };
+      st.innerHTML=k?`<span style="color:var(--st-green-fg);font-weight:var(--w-strong)">● ${esc(i18t('set_key_local_on'))}</span> · ${esc(i18t('set_key_local_on_line',{last4:String(k).slice(-4)}))}`
+                    :`<span style="color:var(--st-amber-fg);font-weight:var(--w-strong)">● ${esc(i18t('set_key_local_off'))}</span> — ${esc(i18t('set_key_local_off_line'))}`; };
     refresh();
     const refreshAiIndicators=()=>{ if(typeof renderSideUser==='function') renderSideUser(); if(typeof updateAiBrainPill==='function') updateAiBrainPill(); };
     document.getElementById('ai-key-save')?.addEventListener('click',()=>{
       const inp=document.getElementById('ai-key'); const key=(inp?.value||'').trim();
       if(!key){ stDrawerRefuse(i18t('set_enter_key')); return; }
       if(!aiKeyLooksRight(key)){ stDrawerRefuse(i18t('set_key_not_a_key')); return; }
-      lsSet('hati.v1.aikey', key); inp.value='';
+      localAiKeySet(key); inp.value='';
       stDrawerClearRefusal();
       toast(i18t('set_t_key_saved',{last4:key.slice(-4)})); refresh(); refreshAiIndicators();
     });
     document.getElementById('ai-key-clear')?.addEventListener('click',async()=>{
       if(!await confirmDialog({title:'Remove the stored Jambo key?', message:i18t('set_key_remove_msg'), confirmLabel:'Remove key', danger:true})) return;
-      localStorage.removeItem('hati.v1.aikey'); toast(i18t('set_key_removed')); refresh(); refreshAiIndicators();
+      localAiKeySet(''); toast(i18t('set_key_removed')); refresh(); refreshAiIndicators();
     });
     return;
   }

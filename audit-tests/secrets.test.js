@@ -394,7 +394,27 @@ describe('E11 secrets audit — links, the Mapper token and the page\'s own code
     assert.deepEqual(hits, [], 'the page carries a secret');
   });
 
-  test('GAP (Low, local mode only): with no server, the page keeps the person\'s own AI key in the browser\'s storage and sends it from the page to the provider', () => {
+  test('FIXED (was GAP Low, local mode only, S7): with no server, the page holds the person\'s own AI key in the tab\'s memory only — never in the browser\'s storage, and a key an older HaTi stored there is removed on load', () => {
+    const store = { 'hati.v1.aikey': 'sk-ant-OLDSTORED-' + crypto.randomBytes(6).toString('hex') };
+    const localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+    const el = () => ({ addEventListener(){}, querySelectorAll(){ return []; }, querySelector(){ return null; }, innerHTML: '', value: '', style: {}, textContent: '',
+      classList: { add(){}, remove(){}, toggle(){}, contains(){ return false; } }, appendChild(){}, setAttribute(){}, focus(){} });
+    const sb = { console, Date, Math, JSON, Number, String, Object, Array, Boolean, RegExp, Set, Map, Error, isNaN, parseInt, parseFloat, setTimeout, Promise,
+      document: { getElementById: () => el(), querySelector: () => null, querySelectorAll: () => [], addEventListener(){}, createElement: () => el(), head: el(), body: el() },
+      state: { contracts: [], view: '' }, icon: () => '', esc: x => String(x), toast(){}, getContract(){ return null; }, currentUser(){ return { name: 'You' }; },
+      API_MODE(){ return false; }, innerWidth: 1400, addEventListener(){}, localStorage,
+      lsGet: k => localStorage.getItem(k), lsSet: (k, v) => localStorage.setItem(k, v), getOrg: () => null, persist(){} };
+    sb.window = sb; require('node:vm').createContext(sb);
+    for (const f of ['js/i18n.js', 'js/jurisdiction.js', 'js/ai.js']) require('node:vm').runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sb, { filename: f });
+    assert.equal('hati.v1.aikey' in store, false, 'an older stored key is still in the browser\'s storage after load');
+    assert.equal(sb._localAiKey(), '', 'the old stored key is not read in as the key');
+    const KEY = 'sk-ant-SITTING-' + crypto.randomBytes(6).toString('hex');
+    sb.localAiKeySet(KEY);
+    assert.equal(sb._localAiKey(), KEY, 'the key typed this sitting is used');
+    assert.equal(Object.values(store).some(v => String(v).includes(KEY)), false, 'the key was written to the browser\'s storage');
+  });
+
+  test('OWNER RULING (S7, 9 Dec 2026: "keep the AI key in memory for the session only … with a note in local mode"): with no server, local mode still sends the key from the page to the provider', () => {
     const ai = fs.readFileSync(path.join(ROOT, 'js', 'ai.js'), 'utf8');
     assert.match(ai, /anthropic-dangerous-direct-browser-access/, 'and sent straight from the page');
     const csp = (SERVER_SRC.match(/"connect-src[^"]*"/) || [''])[0];

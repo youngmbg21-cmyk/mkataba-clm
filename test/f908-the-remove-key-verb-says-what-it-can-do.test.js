@@ -75,6 +75,8 @@ function stage(opts = {}) {
     lsGet: k => sb.__ls[k] || null,
     lsSet: (k, v) => { sb.__ls[k] = v; },
     __ls: opts.ls || {},
+    /* S7 (secrets audit, 9 Dec 2026): the local-mode key is held in the tab's memory (js/ai.js), never in the browser */
+    _localAiKey: () => sb.__mem, localAiKeySet: k => { sb.__mem = String(k || ''); }, __mem: opts.mem || '',
     renderSideUser() {}, updateAiBrainPill() {},
     downloadFile() {}, openModal() {}, closeModal() {},
     clauseLibrary: () => [], getOrg: () => ({ name: 'Highland Corporate Ltd' }),
@@ -222,16 +224,24 @@ describe('f908 (d) — the button on the server panel says what it can do', () =
    Rule 1 of this codebase: a fix in one place is not a fix in both.
    ============================================================ */
 describe('f908 (e) — the local-mode panel draws the same verb, under the same rule', () => {
-  test('with no key in this browser the verb is refused', () => {
+  test('with no key held for this sitting the verb is refused', () => {
     const s = stage({ api: false, ls: {} });
     s.sb.stWireEngine();
     assert.equal(s.btn().disabled, true);
   });
 
-  test('CONTROL — with a key in this browser it is live', () => {
-    const s = stage({ api: false, ls: { 'hati.v1.aikey': 'sk-ant-local-DDDD' } });
+  /* S7 (secrets audit, 9 Dec 2026; was "with a key in this browser it is live", stage({ ls: { 'hati.v1.aikey': … } })):
+     the key is held in the tab's memory for the sitting, never in the browser, so the live case is a key in memory */
+  test('CONTROL — with a key held in this tab\'s memory it is live', () => {
+    const s = stage({ api: false, mem: 'sk-ant-local-DDDD' });
     s.sb.stWireEngine();
     assert.equal(s.btn().disabled, false);
+  });
+
+  test('S7 — a key an older HaTi left in the browser\'s storage is not read as configured', () => {
+    const s = stage({ api: false, ls: { 'hati.v1.aikey': 'sk-ant-local-DDDD' } });
+    s.sb.stWireEngine();
+    assert.equal(s.btn().disabled, true);
   });
 });
 
