@@ -198,14 +198,24 @@ if (!isMainThread && workerData && workerData.hatiHeavy) {
           fileHash: crypto.createHash('sha256').update(urlBuf).digest('hex'),
           sealed: Buffer.concat([fileMagic, sealWith(keys[0], urlBuf, fileCtx + fileId)]) };
       });
-      /* THE EMAIL'S FINGERPRINT (W1/W3, owner 9 Dec 2026): an email with no Message-ID is known by its sender, date,
-         subject, words and every attachment's own fingerprint — so the same email sent again (a retry after a crash
-         included) is filed once, ever. Made over EVERY attachment, past the tenth too, from the bytes as sent. */
-      const fp = mailroomFingerprintOf(b, atts);
       /* held here until the server says which to keep (mailroomWrite) or that none are wanted (mailroomForget) */
       held.set(jobId, files.map(f => f.sealed ? { fileId: f.fileId, sealed: f.sealed, type: f.kind.type } : null));
       for (const f of files) { delete f.sealed; delete f.name; }
-      return { meta, files, fp };
+      return { meta, files };
+    },
+    /* THE EMAIL'S FINGERPRINT (W1/W3, owner 9 Dec 2026): an email with no Message-ID is known by its sender, date,
+       subject, words and every attachment's own fingerprint — so the same email sent again (a retry after a crash
+       included) is filed once, ever. Made over EVERY attachment, past the tenth too, from the bytes as sent. Asked
+       only for an email that has NO Message-ID: decoding and hashing every attachment again is real work, and an
+       email with an id has no use for it (Rule 15: it held other people's sign-ins on a small machine). */
+    mailroomFp({ jobId, ctx }) {
+      const jr = db().prepare('SELECT payload FROM job_payloads WHERE id=?').get(jobId);
+      const opened = jr && jr.payload ? openWith(keys, asBuf(jr.payload), ctx) : null;
+      if (!opened) return { fp: null };
+      let b;
+      try { b = JSON.parse(opened.buf.toString('utf8')); } catch (_) { hatiQuiet('heavy:mailroomFp', _); return { fp: null }; }
+      if (!b || typeof b !== 'object' || Array.isArray(b)) return { fp: null };
+      return { fp: mailroomFingerprintOf(b, Array.isArray(b.attachments) ? b.attachments : []) };
     },
     /* the documents the server is filing, written to the files table in one transaction, under the names it files
        them by (cleaned as it always has); the rest dropped */

@@ -17797,9 +17797,10 @@ async function mailroomJobRun(job) {
   jobAbout(job.id, `An email from ${from || 'an unnamed sender'}` + (subject ? ` — "${subject}"` : ''));
   const messageId = mailroomMessageIdOf(b);
   /* ONCE, EVER (W1/W3): the Message-ID when the email has one; else its fingerprint (sender, date, subject, words,
-     attachments — mailroomFingerprintOf on the heavy-work thread), kept in the same table under "fp:" so a repeat, a
+     attachments — mailroomFingerprintOf on the heavy-work thread, asked only when there is no id), kept in the same table under "fp:" so a repeat, a
      retry after a crash included, files nothing */
-  const onceKey = messageId || (/^[0-9a-f]{64}$/.test(String(read.fp || '')) ? 'fp:' + read.fp : null);
+  const fp = messageId ? null : (await heavyWork.heavyRun('mailroomFp', { jobId: job.id, ctx: MAILROOM_JOB_CTX(job.id) })).fp;
+  const onceKey = messageId || (/^[0-9a-f]{64}$/.test(String(fp || '')) ? 'fp:' + fp : null);
   return { ...(await mailroomFile(job.id, b, read.files || [], from, subject, onceKey)), messageId, byFingerprint: !messageId && !!onceKey };
 }
 const mailroomSeen = messageId => {

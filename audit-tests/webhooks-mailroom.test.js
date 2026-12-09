@@ -1011,3 +1011,17 @@ describe('Rule 14 — reply speed and the stored queue', () => {
     } finally { await h.stop(); }
   });
 });
+
+describe('W3 + Rule 15 — the fingerprint is made only for an email with no Message-ID', () => {
+  const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  test('an email WITH a Message-ID never has every attachment decoded and hashed a second time', () => {
+    const heavy = strip(fs.readFileSync(path.join(__dirname, '..', 'server', 'heavy.js'), 'utf8'));
+    const read = heavy.slice(heavy.indexOf('mailroomRead({'), heavy.indexOf('mailroomFp({'));
+    assert.ok(read.length > 100, 'the reading step is found, and comes before the fingerprint step');
+    assert.ok(!/mailroomFingerprintOf\(/.test(read), 'the reading step (run for every email) makes no fingerprint');
+    const run = strip(SERVER_SRC).slice(strip(SERVER_SRC).indexOf('async function mailroomJobRun('));
+    const body = run.slice(0, run.indexOf('\n}\n'));
+    assert.match(body, /const messageId = mailroomMessageIdOf\(b\);[\s\S]*messageId \? null : \(await heavyWork\.heavyRun\('mailroomFp'/,
+      'the fingerprint is asked for only when the email has no Message-ID');
+  });
+});
