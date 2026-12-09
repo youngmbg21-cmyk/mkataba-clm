@@ -24,6 +24,34 @@ Claude may *suggest* parking something it finds, but only adds it when the owner
 
 ---
 
+## Priority parking
+
+Waiting like the rest, but to be decided first (owner, 9 Dec 2026: "add a section for priority parking"). Each needs a decision only the owner can make.
+
+### P-63 · Where HaTi sends an outside copy of the history's fingerprint (the "outside anchor")
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** choose an outside place HaTi regularly sends the history's fingerprint to, like a stamped receipt kept by someone else (for example a separate cloud storage account HaTi can add to but not delete from, a timestamping service, or an email inbox only the owner controls). The owner said: "Do not choose for me."
+- **Where it came from:** the Rule 8 fixes (pull request #1239), finding D9/D13.
+- **Notes:** without it, someone with the database file can swap the whole file for an older genuine copy, and nothing inside HaTi notices. The switch is built and OFF ("Blocked – needs owner").
+
+### P-64 · Set the secret key on Render before the Rule 8 fixes go live
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** set `HATI_INTEGRITY_KEY` (at least 32 random characters) in Render's secret settings.
+- **Where it came from:** the Rule 8 fixes (pull request #1239), findings D9 and D11/D12.
+- **Notes:** MUST be done before pull request #1239 is merged and goes live: without the key HaTi refuses to seal signed contracts (it says why), so signing stops at the sealing step. Claude can walk the owner through it.
+
+### P-65 · A plan for changing the secret key later
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** decide whether to build a proper "change the key" process that keeps the old key safely, so older history fingerprints can still be checked after a change (for example when someone who knew the key leaves).
+- **Where it came from:** the Rule 8 fixes (pull request #1239).
+- **Notes:** today a new key leaves older entries shown as "can't be checked" (not as broken).
+
+### P-66 · May old signed contracts be deleted at the end of their keeping period?
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** the keeping-period clean-up deletes contracts once their set keeping time is over, signed ones included. Decide: keep it so, never delete signed contracts automatically, or only with an admin's yes first.
+- **Where it came from:** the Rule 8 deep audit and fixes (pull request #1239).
+- **Notes:** works as designed today; many companies must keep signed contracts for a set number of years by law.
+
 ## Waiting
 
 ### P-1 · Outdent on a lettered point should stick
