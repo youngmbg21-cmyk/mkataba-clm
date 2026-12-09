@@ -130,6 +130,9 @@ async function loadAdviceRequests(){
   if(!API_MODE()) { hydrateAdvice(); return state.advice; }
   const r=await api('advice/requests');
   state.advice=r.requests||[];
+  /* a record the server could not read is counted, never silently missing (Rule 2 fix P4, reviewer's finding) */
+  state.adviceUnreadable=Number(r.unreadable)||0;
+  if(state.adviceUnreadable) toast(i18tn('adv_unreadable',state.adviceUnreadable,{n:state.adviceUnreadable}),'warn');
   return state.advice;
 }
 const adviceActiveCount = () => (state.advice||[]).filter(r=>ADVICE_ACTIVE.includes(r.status)).length;

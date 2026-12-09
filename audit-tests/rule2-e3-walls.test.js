@@ -262,7 +262,7 @@ describe('E3 — the walls inside a company, proven on every route', () => {
     /* the secrets a company holds, planted for real */
     await W.admin.json('/api/ai/config', { method: 'PUT', body: { key: AI_KEY } });
     await W.admin.json('/api/mail/config', { method: 'PUT', body: { key: MAIL_KEY } });
-    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: ROOM_KEY, folder: '' } } });
+    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: ROOM_KEY, folder: '', plainKey: true } } });
     const hook = await W.admin.json('/api/webhooks', { method: 'POST', body: { url: 'https://hooks.example.com/hati', events: ['contract.signed'] } }).catch(() => null);
     await W.admin.json('/api/push/key');
     await W.unrestricted.json('/api/password/reset-request', { method: 'POST', body: { email: 'novalues@example.co.ke' } }).catch(() => {});

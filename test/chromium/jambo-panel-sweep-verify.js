@@ -191,7 +191,16 @@ const wayBack = (page, sel) => page.evaluate(a => {
       const sel = await page.evaluate(s => { const el = document.querySelector(s); return el ? '#' + el.id : null; }, PANEL);
       if (!sel){ console.log(`SKIP  ${name} — no panel on this page`); continue; }
 
-      const before = await landingLinks(page, sel);
+      /* A WAIT ASKS FOR THE STATE (8 Dec 2026: red once on a slow runner, green the run before with the same code — the
+         links were read before the links line had fitted itself, so a link the fit then left out counted as "lost"):
+         the landing's links are read once two reads 300ms apart agree, bounded at 5s */
+      let before = await landingLinks(page, sel);
+      for (let t0 = Date.now(); Date.now() - t0 < 5000; ){
+        await page.waitForTimeout(300);
+        const again = await landingLinks(page, sel);
+        const same = JSON.stringify((again || []).map(x => x.k)) === JSON.stringify((before || []).map(x => x.k));
+        before = again; if (same) break;
+      }
       const asked = await fillTalk(page, sel);
       await page.waitForTimeout(700);
       if (!asked){ console.log(`SKIP  ${name} — this panel has no box to ask in`); continue; }

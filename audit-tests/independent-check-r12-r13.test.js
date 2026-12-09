@@ -20,7 +20,7 @@ describe('Independent check — Rules 12 and 13 (the Mailroom)', () => {
   const FP = fp(KEY);
   before(async () => {
     h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] });
-    const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+    const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
     assert.equal(r.status, 200, 'setting the Mailroom key');
   });
   after(async () => { await h.stop(); });
@@ -88,7 +88,7 @@ describe('Independent check — Rules 12 and 13 (the Mailroom)', () => {
   test('Rule 12 attack (odd values): a settings save with key 0, null, an array, an object or only spaces neither switches the Mailroom off nor changes its key', async () => {
     const before = storedHash();
     for (const key of [0, null, ['x'.repeat(40)], { k: 'x'.repeat(40) }, ' '.repeat(40), '', false]) {
-      const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key, folder: '' } } });
+      const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key, folder: '', plainKey: true } } });
       assert.ok(r.status === 200 || r.status === 400, `key ${JSON.stringify(key)} gave ${r.status}`);
       assert.equal(storedHash(), before, `key ${JSON.stringify(key)} moved the stored fingerprint`);
     }
@@ -127,11 +127,11 @@ describe('Independent check — Rules 12 and 13 (the Mailroom)', () => {
     assert.equal(r.json.filed, 1);
   });
 
-  test('GAP (Rules 12/13): the key way has no time stamp, so the same key-carrying email with no Message-ID, sent again later, is filed AGAIN', async () => {
+  test('FIXED (was GAP (Rules 12/13): "the key way has no time stamp, so the same key-carrying email with no Message-ID, sent again later, is filed AGAIN"): the repeat is known by its fingerprint and files nothing', async () => {
     const a = await byKey(mail(null, 'replayed by key'));
     const b = await byKey(mail(null, 'replayed by key'));
-    assert.equal(a.json.filed, 1); assert.equal(b.json.filed, 1);
-    assert.equal(filed('replayed by key'), 2, 'the replay was stopped — re-check rules 12/13');
+    assert.equal(a.json.filed, 1); assert.equal(b.json.filed, 0); assert.equal(b.json.duplicate, true);
+    assert.equal(filed('replayed by key'), 1, 'the replay filed a second draft');
   });
 
   test('FIXED (was GAP (Rules 12/13): "inside the five-minute window, a captured SIGNED post with no Message-ID can be sent again and files twice"): the replay is refused and files nothing', async () => {
@@ -156,7 +156,8 @@ describe('Independent check — Rules 12 and 13 (the Mailroom)', () => {
     const a = await byKey(mail('<>', 'empty id one'));
     const b = await byKey(mail('<>', 'empty id two'));
     const c = await byKey(mail('   ', 'empty id three'));
-    for (const r of [a, b, c]) { assert.equal(r.json.filed, 1); assert.equal(r.json.repeatChecked, false); }
+    /* updated 9 Dec 2026 (W1): was repeatChecked false — an email with no Message-ID is now checked by its fingerprint */
+    for (const r of [a, b, c]) { assert.equal(r.json.filed, 1); assert.equal(r.json.repeatChecked, true); assert.equal(r.json.checkedBy, 'fingerprint'); }
     assert.equal(db(d => d.prepare("SELECT COUNT(*) n FROM mailroom_messages WHERE message_id IN ('', '<>')").get().n), 0);
   });
 

@@ -135,7 +135,7 @@ describe('f909 (1) the automatic "no money" stamp is gone', () => {
     assert.equal(c.valueType, 'none', 'TEMPLATES.ND carries none; so does a company standard filed as an NDA');
   });
   test('1e the mailroom files a document with no claim about money', async () => {
-    await w.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: 'f909-mailroom-key-0123456789' } } });
+    await w.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: 'f909-mailroom-key-0123456789', plainKey: true } } });
     const r = await w.admin.raw('/api/mailroom', { method: 'POST',
       headers: { 'x-hati-mailroom-key': 'f909-mailroom-key-0123456789' },
       body: { from: 'counsel@acme.example', subject: 'Supply agreement for signature',

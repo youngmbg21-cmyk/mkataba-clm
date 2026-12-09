@@ -78,9 +78,12 @@ describe('f323 (2) the Mailroom files, and it does not read', () => {
     assert.match(SRV, /const MAILROOM_TYPES = \{/);
     /* RE-POINTED 30 Nov 2026 (Deep Check R22-5/R22-6): judged by its bytes (mailroomKindOf), and the count cap said too */
     assert.match(SRV, /skipped\.push\(\{ name, why: kind\.why \|\| 'not a document HaTi reads' \}\)/);
-    assert.match(SRV, /files\.slice\(MAILROOM_MAX_FILES\)\)\s*\n\s*skipped\.push/);
+    /* RE-POINTED (W6, 9 Dec 2026): past the tenth, at most MAILROOM_SKIPPED_SAID named (after the attachments' own
+       refusals) and every one counted in skippedCount */
+    assert.match(SRV, /files\.slice\(MAILROOM_MAX_FILES, MAILROOM_MAX_FILES \+ MAILROOM_SKIPPED_SAID\)\)\s*\n\s*over\.push/);
+    assert.match(SRV, /const overMore = Math\.max\(0, files\.length - MAILROOM_MAX_FILES - MAILROOM_SKIPPED_SAID\)/);
     assert.match(SRV, /why: 'over ' \+ Math\.round\(MAILROOM_MAX_BYTES/);
-    assert.match(SRV, /res\.json\(\{ ok: true, filed: filed\.length, ids: filed, skipped \}\)/);
+    assert.match(SRV, /res\.json\(\{ ok: true, filed: filed\.length, ids: filed, skipped, skippedCount: /);
   });
   test('2d it files; it does not read — no extractor, no OCR, no model on the server', () => {
     /* RE-POINTED IN PLACE 26 Sep 2026 (the overnight clean-up): the route
@@ -88,7 +91,7 @@ describe('f323 (2) the Mailroom files, and it does not read', () => {
        them — and a slice of 4,200 characters stopped reaching its own end.
        PIN THE REGION: the whole route, to its answer. */
     const r = SRV.slice(SRV.indexOf('const MAILROOM_MAX_FILES'),
-      SRV.indexOf('res.json({ ok: true, filed: filed.length, ids: filed, skipped });') + 80)
+      SRV.indexOf('res.json({ ok: true, filed: filed.length, ids: filed, skipped, skippedCount:') + 200)
       .replace(/\/\*[\s\S]*?\*\//g, ' ');
     assert.ok(!/extractWordText|extractPdf|runOcr|pdfReadPages|anthropicMessages/i.test(r),
       'a second extractor on the server is two readings of one document');
@@ -97,7 +100,7 @@ describe('f323 (2) the Mailroom files, and it does not read', () => {
   test('2e nothing it creates is a contract anybody has agreed', () => {
     /* RE-POINTED IN PLACE 26 Sep 2026: the whole route, to its answer (see 2d). */
     const r = SRV.slice(SRV.indexOf('const MAILROOM_MAX_FILES'),
-      SRV.indexOf('res.json({ ok: true, filed: filed.length, ids: filed, skipped });') + 80);
+      SRV.indexOf('res.json({ ok: true, filed: filed.length, ids: filed, skipped, skippedCount:') + 200);
     assert.match(r, /status: 'Draft'/);
     assert.match(r, /signatures: \[\]/);
     assert.match(r, /value: 0/);
@@ -106,7 +109,7 @@ describe('f323 (2) the Mailroom files, and it does not read', () => {
   test('2f the key is admin-only, generated from crypto, and short keys are refused', () => {
     assert.match(SET, /mailroom:\{\s*\n\s*tab:'platform'/);
     assert.match(SET, /crypto\.getRandomValues/);
-    const panel = SET.slice(SET.indexOf('mailroom:{'), SET.indexOf('mailroom:{') + 4200)
+    const panel = SET.slice(SET.indexOf('mailroom:{'), SET.indexOf('CLEARANCE LANES', SET.indexOf('mailroom:{')))   // the whole panel (was its first 4200 characters, which now end inside a comment)
       .replace(/\/\*[\s\S]*?\*\//g, ' ');
     assert.ok(!/Math\.random/.test(panel),
       'this is the only thing between a stranger and the import queue');

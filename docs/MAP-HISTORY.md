@@ -42713,3 +42713,42 @@ Example shown to the owner (the Calendar filter work):
 > **🔴 Failed** — Nothing.
 > **🔵 Your decision** — Nothing.
 > ⚠️ ACTION NEEDED — PUSH & MERGE: reply "yes, merge" to send the Calendar filter live.
+## PER-PERSON GRANTS — the Rule 2 (permissions) fixes (8 Dec 2026)
+The owner: "Fix the Rule 2 (permissions) findings in HaTi" — P1 an Editor could change the company's name, registration number and address that fill new contracts (PUT /api/org/profile-values); P2 an Editor without "new paper" could add, rewrite or delete templates (PUT /api/settings/templates, and DELETE /api/templates/:id); P3 an Editor could empty the filing categories, a link's answer was marked applied before the reader's stream was checked, asking a question with the same words renamed the company's column; P4 the AI key's last four characters to everyone, tracking and advice links stored in plain and never running out. Asked during the work: "Delete needs permission" (adding, rewriting and deleting all need the grant; rename, re-file and draft stay open) and "Their paper stays open" (the other side's paper, kept as `theirs:true`, needs no grant; anything of ours does).
+A fresh reviewer then found: the editor's rename-only save always wrote a new version (so the server read a rewrite and refused a rename) — `tplEditReworded` now asks whether the words or blanks changed; the "their paper" paste door did not mark its paper as theirs (now `{ theirs:true }` from both its callers); grey buttons with the reason for delete, revert and blanks; an admin's identity value on the profile page was silently ignored when Company & market held one (now 409); the sealed copies of share, tracking and advice links sat outside the start-up move to a new HATI_SECRET_KEY (share links before this change too) — `linkSealsMove`; a filing save that left a list out emptied it, for an admin too; an id-less old template blocked every save; a damaged advice record took the team's list down. Left as the owner's: the whole-list spreadsheet export without "take a copy", and money inside a contract's own wording shown without money rights. Not checked yet: what Jambo can reach across every route.
+What breaks for links already sent: nothing for open requests; a tracking or advice link whose request was finished more than 90 days before this deploy stops opening at once (it says "not found"); the request itself is unchanged and the team still sees it.
+
+## PER-PERSON GRANTS — the owner's two Rule 2 rulings (8 Dec 2026)
+The two findings the Rule 2 work left "Blocked – needs owner", decided by the owner the same day.
+1. THE WHOLE-LIST SPREADSHEET. Owner: "Make the whole-list download ask for the 'take a copy' permission, the same as every
+   other way of taking a copy. Fix it on the server, not only on the screen. People without 'take a copy' should see the
+   download button greyed out, with the reason, never a button that looks live and then fails. Find every place this
+   download can be started (pages, menus, phone, Jambo, the server) and apply the same rule everywhere." Scope picked:
+   "Every contract spreadsheet" — the whole list (command bar, the list's "act on these" Export), a stream's picked rows,
+   the Explorer's list, Discover's results (Excel and Copy), Reports' CSV, a chart's CSV, and (found on the way) Import's
+   review sheet, and the Board chart's Copy table (found by the fresh reviewer). The server's file asks `mayTakeCopyRow`; the rest are built in the browser from rows the reader already
+   holds, so the server cannot build them: each asks POST /api/export/check first (`copyTakeAsk`) and downloads only on
+   its yes. A clipboard copy asks on the page only (`copyTakeMay`): the clipboard forgets the press while the server
+   answers. Honest limit: a sheet built on the page is made of what is already on the screen; the server's check stops
+   the download, not a hand copying the screen. Not touched: the one-contract PDF/Word copy, a chart's picture, the
+   blank Import and bulk-fill templates, the admin's who-holds-what sheet (admins always hold the grant). The phone has
+   no contract spreadsheet; its backup button was already grey. Jambo's "act on these" Export is the list's own door.
+   The doc's letters were the other way round (its Option A was "ask the grant"); built what the owner described.
+2. MONEY IN A CONTRACT'S OWN WORDS. Owner: "Leave it as it is. People without 'see money' can still read the full
+   contract, amounts included, because hiding words would change what the contract says. Keep hiding money everywhere
+   else (lists, panels, figures, totals) as today." Nothing changed; pinned per role so neither half moves unnoticed.
+
+## HOW TO TEST ECONOMICALLY — security and infrastructure wait for GitHub (8 Dec 2026)
+The owner, after the "Made from" merge went in without GitHub's checks: "Change the rule to state that when it comes to security and Hati infrastructure builds or back end design work that secures and ensures Hati has a bullet proof design, they should always go through GitHub checks unless I say otherwise." The no-customers rule (19 Nov 2026) still lets other merges go at once; this kind waits for green. The same day the owner asked that the last merge (pull request #1236, Made from) be put through GitHub's checks: the test workflow was run by hand on main.
+
+## Scope rules — pushing a branch needs no yes (8 Dec 2026)
+The owner, during the webhooks and Mailroom audit, when asked for a yes to push the audit's test file: "Changes the rules
+to be able to push to GitHub without asking me merge that to main then push your request to GitHub". This REVERSES the
+24 Oct 2026 rule "never push to GitHub or open a pull request without the owner's yes in the chat". Read narrowly: only
+pushing a branch is freed; opening a pull request and merging still wait for the owner's word ("merge it", "auto
+pilot"), and main still changes only by a merge. The security checklist's Rule 17 (a human review before main) is not
+loosened by this: nothing reaches main without a merge.
+
+## THE LEGAL AND LAUNCH AUDITS' FIXES — Webhooks and Mailroom, Rules 12–14 (9 Dec 2026)
+The owner's rulings: no Message-ID is not refused — a fingerprint (sender, date, subject, body, each attachment's name and bytes) files it once, ever; Message-IDs trimmed, <> off, lower case, unique; the plain key only if an admin switches it on, off for a new set-up with a warning, ON kept for set-ups that already had a key ("Keep it on for them"); the From line is unverified unless the provider's check passed AND an admin listed the address (`verifiedSenders`, ≤50), never filed as a HaTi user on its word, history says "(not verified)". A zip inside a zip is refused by `fileZipInspect` in `fileSniff` (limits: 2000 parts, 256 MB, 200× per part over 1 MB). Mail that fails for a passing reason (network, 429, 5xx) goes to the job queue (`mail` kind, 5 tries, back-off), outbox row carries `job_id`, a failed one has Try again. Fixes W1–W7; doc "HaTi Security & Build Checklist".
+Merged with main's 8 Dec ruling (pushing a branch needs no yes; opening a pull request or merging waits for the owner's word): the last line asks for the MERGE ("merge it"), not a push. Section shortened so the file stays near 97 KB.

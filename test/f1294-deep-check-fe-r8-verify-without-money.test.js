@@ -26,7 +26,10 @@ test('FE-R8 Verify seal agrees for a reader who may not see the money', async ()
   await S.theySign(h, W, id);
   const [full] = await S.get(W.admin, id);
   assert.equal(full.status, 'Signed');
-  assert.equal(recompute(full), full.hash, '[control] the page\'s Verify agrees for a reader with money rights');
+  /* (Rule 8 D11, 8 Dec 2026: a new seal is keyed — the page cannot remake it, so its record half is the server's answer
+     for every reader; was: the page recomputed it for a reader with the money) */
+  assert.equal(full.sealVersion, 4);
+  assert.equal(full._sealRecordOk, true, '[control] the server\'s Verify agrees for a reader with money rights');
   const [seen] = await S.get(W.novalues, id);
   assert.equal(seen.hash, full.hash, '[control] the same seal is sent');
   /* FIXED (R8-14): the reader is never sent the value the seal binds, so the record half of Verify is the server's answer
@@ -35,6 +38,7 @@ test('FE-R8 Verify seal agrees for a reader who may not see the money', async ()
   assert.equal(seen._sealRecordOk, true,
     `Verify recomputes the seal from the record it was sent (value ${JSON.stringify(seen.value)}, valueType ${JSON.stringify(seen.valueType)}) and calls the untouched contract tampered`);
   const v = fnSrc(CORE, 'verifySeal');
-  assert.match(v, /c\._valuesHidden && typeof c\._sealRecordOk==='boolean'\) \? c\._sealRecordOk/, 'verifySeal takes the server\'s answer for such a reader');
-  assert.equal(full._sealRecordOk, undefined, 'a reader with the money checks it in the page, as before');
+  assert.match(v, /\(c\._valuesHidden\|\|keyed\) && typeof c\._sealRecordOk==='boolean'\) \? c\._sealRecordOk/, 'verifySeal takes the server\'s answer for such a reader, and for every keyed seal');
+  /* an OLD (v2) seal is still checked in the page by a reader with the money, as before */
+  assert.match(v, /\(await sha256\(sealString\(c\)\)\)===c\.hash/, 'an old seal is still recomputed in the page');
 });

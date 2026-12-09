@@ -474,7 +474,8 @@ function stWireDrawerOnce(){
     const rs=t.closest('[data-st-resend]');
     if(rs){ Promise.resolve(stResendInvite(rs.getAttribute('data-st-resend'), rs)).catch(err => globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (5)', err)); return; }
     /* the People page's door for someone no longer here (E7): one sheet, one route */
-    if(t.closest('[data-st-erase-other]')){ settingsEraseOther(); return; }
+    if(t.closest('[data-st-integrity]')){ stIntegrityOpen().catch(err=>globalThis.hatiQuiet?.('views/settings:integrity', err)); return; }
+    if(t.closest('[data-st-erase-other]')){ settingsEraseOther().catch(err=>globalThis.hatiQuiet?.('views/settings:eraseOther', err)); return; }
     if(t.closest('[data-st-needs-all]')){ _stNeedsAll=!_stNeedsAll;
       const host=document.getElementById('st-att'); if(host){ const d=document.createElement('div'); d.innerHTML=stNeedsHtml(); if(d.firstElementChild) host.replaceWith(d.firstElementChild); }
       return; }
@@ -1378,6 +1379,13 @@ function stNeedsAll(){
   /* (a look change waiting for a second admin is its own row on the Board, the bell and the phone — the bell's look-wait, round 6 — not here) */
   /* contracts past their keeping period, waiting for an admin's yes (piece 10) */
   stKpNeedRows().forEach(r=>out.push(r));
+  /* RULE 8 (deep audit D9/D11, 8 Dec 2026, the owner's "a visible admin warning"): the history check found a change it
+     cannot account for, or the integrity key is missing (nothing can be sealed); and an erase waiting for a second admin */
+  const ig=state.integrity||null;
+  if(ig&&ig.history&&!ig.history.ok){ const n=Object.values(ig.history.counts||{}).reduce((a,b)=>a+b,0);
+    out.push({ key:'integrity', dot:'red', at:ig.history.at||null, text:i18tn('st_need_hist',n,{n}), sub:i18t('st_need_hist_sub'), btn:'data-st-integrity', verb:i18t('st_need_hist_go') }); }
+  if(ig&&ig.keySay) out.push({ key:'intkey', dot:'red', text:i18t('st_need_intkey'), sub:i18t('st_need_intkey_sub'), btn:'data-st-integrity', verb:i18t('st_need_hist_go') });
+  if(ig&&ig.eraseWaiting) out.push({ key:'erasewait', dot:'warn', text:i18tn('st_need_erase_wait',ig.eraseWaiting,{n:ig.eraseWaiting}), sub:i18t('st_need_erase_wait_sub'), btn:'data-st-erase-other', verb:i18t('st_need_answer') });
   const unset=stCapUnset();
   if(unset.length) out.push({ key:'limits', dot:'warn',
     text:i18tn('st_need_limits',unset.length,{n:unset.length,names:stNamesSaid(unset)}), sub:i18t('st_need_limits_sub'),
@@ -6393,13 +6401,21 @@ function settingsResetPassword(u){
   };
   open('',pwSuggest());
 }
-/* ---- ERASE A PERSON ON REQUEST, KEEPING THE HISTORY (E7, security round 2, 7 Dec 2026) ----
-   Two ways in, one route (POST /api/people/erase, admins only; the server reads everything again itself):
+/* ---- ERASE A PERSON ON REQUEST, KEEPING THE HISTORY (E7, security round 2, 7 Dec 2026; Rule 8 deep audit, 8 Dec 2026) ----
+   Two ways in, one server walk (admins only; the server reads everything again itself):
    · the member's sheet, beside Reset password, Hand over and Remove: their account ends as Remove ends it (the handover
      is asked first, as Remove asks it), then their name, email and phone are replaced everywhere HaTi keeps them;
    · the People page's grey "Erase someone's data", for someone no longer here — a former member or an outside
      contact — named by email (a member's address is refused there: their sheet is the door, so the account ends first).
+   Rule 8 D3–D7: the person is named by member or address only (never a typed name or phone: those are read off what HaTi
+   stores beside them); a reason is chosen; the server's PREVIEW (POST /api/people/erase/preview) is shown — how many
+   details in how many records, which kinds, what is kept — and only that exact preview is confirmed
+   (POST /api/people/erase {previewId, confirm}). An erase of someone who acted in the history waits for a DIFFERENT
+   admin, who finds it behind the same "Erase someone's data" door and confirms the preview made again for them.
    What the server kept for the law (a signed agreement's signature, a contract on legal hold) is said after, never silent. */
+const ST_ERASE_REASONS=['request','consent','retention','legal','other'];
+/* the reason 'other' reads under st_erase_why_else: a key ending in _other is a plural's half to the dictionary's check */
+const stEraseWhyKey=v=>'st_erase_why_'+(v==='other'?'else':v);
 function stEraseSaid(r){
   if(!r||!r.found) return i18t('st_erase_none');
   const k=r.kept||{};
@@ -6407,40 +6423,123 @@ function stEraseSaid(r){
     (k.signed||[]).length?i18t('st_erase_kept_signed',{ n:k.signed.length }):'',
     (k.held||[]).length?i18t('st_erase_kept_held',{ n:k.held.length }):''].filter(Boolean).join(' ');
 }
+/* the preview said in words: what changes, which kinds, what is kept, and who still has to confirm */
+function stErasePreviewSaid(p){
+  const t=p.totals||{}, k=p.kept||{};
+  const cats=(p.categories||[]).map(c=>i18t('st_erase_cat_'+c)).join(', ');
+  return [t.fields?i18t('st_erase_pv_changes',{ f:t.fields, r:t.records, cats:cats||'—' }):i18t('st_erase_pv_nothing'),
+    i18t('st_erase_pv_never'),
+    p.partyNamesKept?i18t('st_erase_pv_party'):'',
+    (k.signed||[]).length?i18t('st_erase_kept_signed',{ n:k.signed.length }):'',
+    (k.held||[]).length?i18t('st_erase_kept_held',{ n:k.held.length }):'',
+    p.needsSecondAdmin?i18t('st_erase_pv_second'):''].filter(Boolean).join(' ');
+}
+/* confirm the preview: a waiting erase is said as waiting, a changed preview as changed */
+async function stEraseConfirm(p,title){
+  if(!await confirmDialog({ title, message:stErasePreviewSaid(p), confirmLabel:i18t('st_perase_go'), danger:true })) return null;
+  return api('people/erase','POST',{ previewId:p.previewId, confirm:p.confirm });
+}
 async function settingsErasePerson(u){
   const t=(getUsers()||[]).find(x=>x.id===u.id); if(!t) return;
   /* the handover first, as Remove asks it: their work goes to a colleague before the account ends */
   if(!(u&&u._handed) && await whFirstAsk(t,'remove')){ Promise.resolve(settingsHandoverOpen(t,{ then:()=>settingsErasePerson(Object.assign({},t,{_handed:true})) })).catch(err => globalThis.hatiQuiet?.('views/settings:settingsErasePerson', err)); return; }
-  if(!await confirmDialog({ title:i18t('st_perase_q',{who:t.name||t.email}), message:i18t('st_perase_msg'), confirmLabel:i18t('st_perase_go'), danger:true })) return;
-  let r=null;
-  try{ r=await api('people/erase','POST',{ userId:t.id }); }
-  catch(e){ stDrawerRefuse((e&&e.message)||i18t('st_erase_failed')); return; }
-  REMOTE.users=(REMOTE.users||[]).filter(x=>x.id!==t.id);
-  const said=whHandedOnSay(r); if(said) toast(said,'warn');
-  toast(stEraseSaid(r),'ok'); stDrawerClose(); renderTeam();
+  /* the reason first (one of the fixed few, the server refuses any other); then the server's preview, confirmed as shown */
+  const form=lgpOpen({ title:i18t('st_perase_q',{who:t.name||t.email}), sub:i18t('st_erase_reason_s'),
+    rows:[{ k:i18t('st_erase_reason'), id:'st-er-reason', type:'select', value:'request', opts:ST_ERASE_REASONS.map(v=>({ v, t:i18t(stEraseWhyKey(v)) })) }],
+    primary:{ label:i18t('st_erase_pv_go') } });
+  if(!form) return;
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const reason=String((form.querySelector('#st-er-reason')||{}).value||'request');
+    let r=null;
+    try{
+      const p=await api('people/erase/preview','POST',{ userId:t.id, reason });
+      if(typeof closeModal==='function') closeModal();
+      r=await stEraseConfirm(p,i18t('st_perase_q',{who:t.name||t.email})); if(!r) return;
+    }
+    catch(err){ if(typeof closeModal==='function') closeModal(); stDrawerRefuse((err&&err.message)||i18t('st_erase_failed')); return; }
+    if(r.waiting){ toast(i18t('st_erase_waiting'),'warn'); stDrawerClose(); return; }
+    REMOTE.users=(REMOTE.users||[]).filter(x=>x.id!==t.id);
+    const said=whHandedOnSay(r); if(said) toast(said,'warn');
+    toast(stEraseSaid(r),'ok'); stDrawerClose(); renderTeam();
+  });
 }
-function settingsEraseOther(){
+/* an erase another admin ordered, waiting for a second admin (D7): its preview made again, that exact one confirmed */
+async function stEraseWaitingGo(w){
+  let p=null, r=null;
+  try{ p=await api('people/erase/requests/'+encodeURIComponent(w.id)+'/preview','POST',{}); }
+  catch(e){ toast((e&&e.message)||i18t('st_erase_failed'),'err'); return; }
+  if(!await confirmDialog({ title:i18t('st_erase_w_q',{ who:w.by||'' }), message:stErasePreviewSaid(p), confirmLabel:i18t('st_perase_go'), danger:true })) return;
+  try{ r=await api('people/erase/requests/'+encodeURIComponent(w.id)+'/confirm','POST',{ confirm:p.confirm }); }
+  catch(e){ toast((e&&e.message)||i18t('st_erase_failed'),'err'); return; }
+  try{ REMOTE.users=await api('users'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stEraseWaitingGo', _); }
+  toast(stEraseSaid(r),'ok'); try{ renderTeam(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stEraseWaitingGo (2)', _); }
+}
+/* withdraw a waiting erase (any admin): nothing is erased, the request forgets whom it named */
+async function stEraseWithdraw(id){
+  if(!await confirmDialog({ title:i18t('st_erase_wd_q'), message:i18t('st_erase_wd_m'), confirmLabel:i18t('st_erase_wd_btn') })) return;
+  try{ await api('people/erase/requests/'+encodeURIComponent(id)+'/withdraw','POST',{}); }
+  catch(e){ toast((e&&e.message)||i18t('st_erase_failed'),'err'); return; }
+  toast(i18t('st_erase_wd_done'),'ok');
+}
+async function settingsEraseOther(){
+  /* erases other admins ordered, waiting for a second admin, are listed first: the same door confirms them */
+  let waiting=[], former=[];
+  try{ waiting=((await api('people/erase/requests'))||{}).requests||[]; }catch(_){ globalThis.hatiQuiet?.('views/settings:settingsEraseOther', _); }
+  /* a former member is chosen from HaTi's own records (never a typed name): their address may be kept nowhere */
+  try{ former=((await api('people/erase/former'))||{}).former||[]; }catch(_){ globalThis.hatiQuiet?.('views/settings:settingsEraseOther (2)', _); }
+  const theirs=waiting.filter(w=>!w.mine), mineW=waiting.filter(w=>w.mine);
+  const wdBtn=w=>`<button type="button" class="ui-btn ui-btn-ghost" data-st-er-wd="${esc(w.id)}">${esc(i18t('st_erase_wd_btn'))}</button>`;
   const sheet=(err,v)=>({ title:i18t('st_erase_else_t'), sub:i18t('st_erase_else_s'),
-    rows:[{ k:i18t('st_erase_email'), id:'st-er-email', type:'email', value:v.email, max:200, ph:i18t('st_erase_email_ph'), need:true },
+    rows:theirs.map(w=>({ k:i18t('st_erase_w_row'), type:'html', valueHtml:`<button type="button" class="ui-btn" data-st-er-w="${esc(w.id)}">${esc(i18t('st_erase_w_btn',{ who:w.by||'', why:w.reason||'' }))}</button> ${wdBtn(w)}` }))
+      .concat(mineW.map(w=>({ k:i18t('st_erase_w_row'), type:'html', valueHtml:`<span>${esc(i18t('st_erase_w_mine',{ why:w.reason||'' }))}</span> ${wdBtn(w)}` }))).concat([
+      ...(former.length?[{ k:i18t('st_erase_former_pick'), id:'st-er-former', type:'select', value:v.formerId, opts:[{ v:'', t:i18t('st_erase_former_none') }].concat(former.map(f=>({ v:f.id, t:f.name }))) }]:[]),
+      { k:i18t('st_erase_email'), id:'st-er-email', type:'email', value:v.email, max:200, ph:i18t('st_erase_email_ph'), need:!v.formerId },
       { k:i18t('st_erase_kind'), id:'st-er-kind', type:'select', value:v.kind, opts:[{ v:'contact', t:i18t('st_erase_contact') },{ v:'former', t:i18t('st_erase_former') }] },
-      { k:i18t('st_erase_name'), id:'st-er-name', value:v.name, max:120, ph:i18t('st_erase_name_ph') },
-      { k:i18t('st_erase_phone'), id:'st-er-phone', value:v.phone, max:40, ph:i18t('st_erase_phone_ph') }],
-    err, primary:{ label:i18t('st_perase_go') }, focus:'#st-er-email' });
+      { k:i18t('st_erase_reason'), id:'st-er-reason', type:'select', value:v.reason, opts:ST_ERASE_REASONS.map(x=>({ v:x, t:i18t(stEraseWhyKey(x)) })) }]),
+    err, primary:{ label:i18t('st_erase_pv_go') }, focus:'#st-er-email' });
   const open=(err,v)=>{
     const form=lgpOpen(sheet(err,v)); if(!form) return;
+    form.querySelectorAll('[data-st-er-w]').forEach(b=>b.addEventListener('click',ev=>{
+      ev.preventDefault(); const w=theirs.find(x=>x.id===b.getAttribute('data-st-er-w')); if(!w) return;
+      if(typeof closeModal==='function') closeModal(); stEraseWaitingGo(w).catch(err=>globalThis.hatiQuiet?.('views/settings:eraseWaiting', err));
+    }));
+    form.querySelectorAll('[data-st-er-wd]').forEach(b=>b.addEventListener('click',ev=>{
+      ev.preventDefault(); const id=b.getAttribute('data-st-er-wd');
+      if(typeof closeModal==='function') closeModal(); stEraseWithdraw(id).catch(err=>globalThis.hatiQuiet?.('views/settings:eraseWithdraw', err));
+    }));
     form.addEventListener('submit',async e=>{
       e.preventDefault();
       const val=id=>String((form.querySelector(id)||{}).value||'').trim();
-      const w={ email:val('#st-er-email'), kind:val('#st-er-kind')||'contact', name:val('#st-er-name'), phone:val('#st-er-phone') };
-      if(!w.email){ open(i18t('st_erase_need_email'),w); return; }
-      let r=null;
-      try{ r=await api('people/erase','POST',{ email:w.email, kind:w.kind, ...(w.name?{ name:w.name }:{}), ...(w.phone?{ phone:w.phone }:{}) }); }
+      const w={ email:val('#st-er-email'), kind:val('#st-er-kind')||'contact', reason:val('#st-er-reason')||'request', formerId:val('#st-er-former') };
+      if(!w.email&&!w.formerId){ open(i18t('st_erase_need_email'),w); return; }
+      let p=null, r=null;
+      try{ p=await api('people/erase/preview','POST',w.formerId?{ formerId:w.formerId, reason:w.reason }:{ email:w.email, kind:w.kind, reason:w.reason }); }
       catch(err2){ open((err2&&err2.message)||i18t('st_erase_failed'),w); return; }
       if(typeof closeModal==='function') closeModal();
+      try{ r=await stEraseConfirm(p,i18t('st_erase_else_t')); if(!r) return; }
+      catch(err3){ toast((err3&&err3.message)||i18t('st_erase_failed'),'err'); return; }
+      if(r.waiting){ toast(i18t('st_erase_waiting'),'warn'); return; }
       toast(stEraseSaid(r),r&&r.found?'ok':'warn');
     });
   };
-  open('',{ email:'', kind:'contact', name:'', phone:'' });
+  open('',{ email:'', kind:'contact', reason:'request', formerId:'' });
+}
+/* ---- THE HISTORY CHECK, SHOWN TO AN ADMIN (Rule 8 deep audit D9, 8 Dec 2026) ----
+   The server reads the whole history chain again (GET /api/history/verify) and names what it found: a line edited,
+   inserted, deleted, reordered or written outside HaTi, a forged or unkeyed entry. Nothing is repaired: someone holding
+   the database file can always change it; this only makes sure the change is seen. */
+async function stIntegrityOpen(){
+  let r=null;
+  try{ r=await api('history/verify'); }catch(e){ toast((e&&e.message)||i18t('st_hist_failed'),'err'); return; }
+  state.integrity=Object.assign({},state.integrity||{},{ history:{ ok:r.ok, at:r.at, counts:r.counts, keyed:r.keyed, lines:r.lines } });
+  const lines=Object.entries(r.counts||{}).map(([k,n])=>`<li>${esc(i18t('st_hist_k_'+k.replace(/-/g,'_'))||k)}: <b>${Number(n)}</b></li>`).join('');
+  const html=`<p class="lgp-sub">${esc(r.ok?i18t('st_hist_ok',{ n:r.lines }):i18t('st_hist_bad'))}</p>${lines?`<ul class="st-hist-list">${lines}</ul>`:''}`
+    +`${r.keySay?`<p class="lgp-sub">${esc(i18t('st_need_intkey_sub'))}</p>`:''}<p class="lgp-sub">${esc(i18t('st_hist_honest'))}</p>`
+    /* the outside anchor (D13): a switch, off until the owner names a place */
+    +`<p class="lgp-sub">${esc(i18t(state.integrity&&state.integrity.anchor&&state.integrity.anchor.on?'st_hist_anchor_on':'st_hist_anchor_off'))}</p>`;
+  lgpOpen({ title:i18t('st_hist_t'), rows:[], html, noCancel:false, cancelLabel:i18t('lgp_close') });
+  try{ renderTeam(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stIntegrityOpen', _); }
 }
 /* ---- HAND OVER THEIR WORK (owner, 1 Dec 2026: "Build the Legora + Stripe way" — the drawing "Two gaps, drawn", gap 2)
    The person's sheet's third act, beside Reset password and Remove (admins, a colleague, never oneself, the server only).
@@ -7228,7 +7327,7 @@ function stMailroomIsOn(m){ return !!(m && (m.on || m.key)); }
 async function stMailroomJobsPaint(){
   const box=document.getElementById('st-mr-jobs'); if(!box) return;
   let l=null;
-  try{ l=await api('jobs?status=failed'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stMailroomJobsPaint (1)', _); l=null; }
+  try{ l=await api('jobs?status=failed&kind=mailroom'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stMailroomJobsPaint (1)', _); l=null; }
   if(!box.isConnected) return;
   if(!l){ box.innerHTML=''; return; }
   const jobs=(l.jobs||[]).filter(j=>j.kind==='mailroom');
@@ -7942,6 +8041,14 @@ const SET_PANELS={
           streams.map(f=>`<option value="${esc(f.id)}"${m.folder===f.id?' selected':''}>${esc(f.name)}</option>`).join('')}</select></label>
       <label style="display:block;margin-bottom:var(--s-3)" title="${esc(i18t('set_mailroom_owner_tip'))}"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_owner'))}</span>
         ${stMailroomOwnerSel(m)}</label>
+      <label style="display:flex;gap:var(--s-2);align-items:center;margin-bottom:var(--s-2);cursor:pointer">
+        <input id="st-mr-plain" type="checkbox"${m.plainKey===true?' checked':''} style="width:15px;height:15px;accent-color:var(--color-accent);flex:none"/>
+        <span>${esc(i18t('set_mailroom_plain'))}</span></label>
+      <p id="st-mr-plain-warn" class="st-note"${m.plainKey===true?'':' hidden'} style="margin:0 0 var(--s-3);color:var(--st-amber-fg)">${esc(i18t('set_mailroom_plain_warn'))}</p>
+      <label style="display:block;margin-bottom:var(--s-3)" title="${esc(i18t('set_mailroom_trusted_tip'))}"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_trusted'))}</span>
+        <textarea id="st-mr-trusted" rows="2" autocomplete="off" placeholder="${esc(i18t('set_mailroom_trusted_ph'))}" style="${window.RV_FLD||ST_INPUT}width:100%;font-family:var(--font-mono)">${esc((Array.isArray(m.verifiedSenders)?m.verifiedSenders:[]).join('\n'))}</textarea></label>
+      <label style="display:block;margin-bottom:var(--s-3)" title="${esc(i18t('set_mailroom_authserv_tip'))}"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_authserv'))}</span>
+        <input id="st-mr-authserv" type="text" autocomplete="off" value="${esc(m.authServId||'')}" placeholder="${esc(i18t('set_mailroom_authserv_ph'))}" style="${window.RV_FLD||ST_INPUT}width:100%;font-family:var(--font-mono)"/></label>
       <div style="display:flex;gap:var(--s-2)">
         <button id="st-mr-new" style="${ST_BTN_SM}">${esc(i18t('set_mailroom_rotate'))}</button>
         <button id="st-mr-save" style="${ST_BTN_SM}">${i18t('act_save')}</button>
@@ -7962,6 +8069,10 @@ const SET_PANELS={
         if(!k){ stDrawerRefuse(i18t('set_mailroom_no_random')); return; }
         const el=document.getElementById('st-mr-key'); if(el) el.value=k;
         stDrawerClearRefusal();
+      });
+      /* the plain key's warning shows the moment the box is ticked, not only after Save */
+      document.getElementById('st-mr-plain')?.addEventListener('change',e=>{
+        const w=document.getElementById('st-mr-plain-warn'); if(w) w.hidden=!e.target.checked;
       });
       /* a different stream can change who may hold its documents */
       document.getElementById('st-mr-folder')?.addEventListener('change',e=>{
@@ -7985,7 +8096,7 @@ const SET_PANELS={
         else{
           /* the server answers with the Mailroom as stored (who saved it included), never the key */
           const told=_stMailroomTold; _stMailroomTold=null;
-          const { key, ...kept }=next;
+          const { key, panel, ...kept }=next;   // `panel` is the one Save's word, never kept to ride a later save
           state.settings.mailroom=(told && told.on) ? told : { ...kept, on:true, ...(was.savedById && !key ? { savedById:was.savedById } : {}) };
           toast(i18t(sayKey?'set_mailroom_saved_once':'set_mailroom_saved'),'ok');
         }
@@ -7998,13 +8109,20 @@ const SET_PANELS={
         const key=String(document.getElementById('st-mr-key')?.value||'').trim();
         const folder=String(document.getElementById('st-mr-folder')?.value||'');
         const ownerId=String(document.getElementById('st-mr-owner')?.value||'');
+        /* W1/W2: the plain key's switch (off unless ticked) and the senders the admin trusts, one address a line */
+        const plainKey=!!document.getElementById('st-mr-plain')?.checked;
+        const verifiedSenders=String(document.getElementById('st-mr-trusted')?.value||'').split(/[\s,;]+/).map(a=>a.trim().toLowerCase()).filter(Boolean);
+        /* whose check is believed: the name your email service writes at the start of its Authentication-Results line */
+        const authServId=String(document.getElementById('st-mr-authserv')?.value||'').trim().toLowerCase();
         /* A SHORT KEY IS REFUSED RATHER THAN SAVED. Stored, it would look like
            the feature was on while being guessable — the worst of both. The server refuses it too. */
         if(key && key.length<24){ stDrawerRefuse(i18t('set_mailroom_short')); return; }
         const m=(state.settings&&state.settings.mailroom)||{};
         if(!key && !stMailroomIsOn(m)){ stDrawerRefuse(i18t('set_mailroom_need_key')); return; }
         stDrawerClearRefusal();
-        await mrSend({ ...(key ? { key } : {}), folder, ...(ownerId ? { ownerId } : {}) }, !!key);
+        /* `panel`: this is the Mailroom's own Save — the server takes its switches only from here (a stale copy riding
+           another settings save never changes them) */
+        await mrSend({ ...(key ? { key } : {}), folder, ...(ownerId ? { ownerId } : {}), plainKey, verifiedSenders, authServId, panel:true }, !!key);
       });
       document.getElementById('st-mr-off')?.addEventListener('click',async()=>{
         stDrawerClearRefusal();
@@ -10198,9 +10316,17 @@ function stLoadOutbox(){
             <div class="text-[10px] font-mono text-brand-800/65 truncate">→ ${esc(it.to_addr||'')} · ${fmtDT(it.created_at)}</div>
             ${it.detail?`<div class="mt-1 text-[10px] text-gold-700 bg-gold-500/10 rounded px-1.5 py-1 leading-relaxed">${i18t('set_why_failed',{why:esc(it.detail)})}</div>`:''}
             ${it.dev_hint?`<div class="mt-1 text-[10px] font-mono text-gold-700 bg-gold-500/10 rounded px-1.5 py-0.5 inline-block">${esc(it.dev_hint)}</div>`:''}
+            ${!it.sent&&it.job_id&&it.job_status==='failed'?`<button type="button" data-st-ob-retry="${esc(it.job_id)}" style="${ST_BTN_SM};margin-top:var(--s-1)">${esc(i18t('set_mailroom_jobs_retry'))}</button>`:''}
           </div>`).join('')}</div>`:`<div class="text-[11px] text-brand-800/65">${i18t('set_no_messages')}</div>`)+
         /* the stream wall leaves rows out (Deep Check R2-5); how many is said, never a silent trim */
         (Number(r.hidden)>0?`<div class="mt-1.5 text-[10.5px] text-brand-800/65">${esc(i18t('set_outbox_hidden',{n:Number(r.hidden)}))}</div>`:'');
+      /* W7: an email HaTi stopped trying is sent back to the queue — one press, said, the list read again */
+      host.querySelectorAll('[data-st-ob-retry]').forEach(b=>b.addEventListener('click',async()=>{
+        b.disabled=true;
+        try{ await api('jobs/'+encodeURIComponent(b.dataset.stObRetry)+'/retry','POST',{}); toast(i18t('set_outbox_retried'),'ok'); }
+        catch(err){ toast((err&&err.message)||i18t('co_settings_save_failed'),'err'); }
+        stLoadOutbox();
+      }));
       return { ok:true, n:(r.items||[]).length };
     }catch(e){
       const host=document.getElementById('outbox-list');
@@ -11618,7 +11744,7 @@ async function loadSessions(){
    the else branch and nobody catches it — the lesson rlPaperFootHtml taught
    this codebase for a year. openMyAccount and openSettingsAt are the two doors
    the shell calls; SET_PANELS and the readers beside it are what the tests read. */
-Object.assign(window,{settingsHandoverOpen,settingsErasePerson,settingsEraseOther,stEraseSaid,whRun,whFirstAsk,whHandedOnSay,whMakeViewer,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
+Object.assign(window,{settingsHandoverOpen,settingsErasePerson,settingsEraseOther,stEraseSaid,stErasePreviewSaid,stEraseConfirm,stEraseWaitingGo,stIntegrityOpen,ST_ERASE_REASONS,whRun,whFirstAsk,whHandedOnSay,whMakeViewer,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
   renderPlaybookView,openPlaybookEditor,stdPositionOpen,pbRemoveType,pbResetPlaybook,stdRemoveClause,stdDraftSetOpen,
   renderApprovalRules,openApprovalRuleEditor,renderReviewGatePanel,renderDeskRulePanel,condLabel,loadSessions,
   stRulesRows,stPaintRules,stPaintSignFolders,

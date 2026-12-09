@@ -501,16 +501,51 @@ db.exec(`
   -- who is writing right now: set by the app around each contract write, cleared after it (histWrite)
   CREATE TABLE IF NOT EXISTS history_actor (id INTEGER PRIMARY KEY CHECK (id = 1), actor TEXT);
   -- the erasure's permit to rewrite a history row's personal details (set and cleared inside its own transaction)
-  CREATE TABLE IF NOT EXISTS history_permit (id INTEGER PRIMARY KEY CHECK (id = 1), reason TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS history_permit (id INTEGER PRIMARY KEY CHECK (id = 1), reason TEXT NOT NULL, erase_id TEXT);
   -- every rewrite of a history row, written by the database: which row, when, by whom, why (add-only)
   CREATE TABLE IF NOT EXISTS history_redactions (id INTEGER PRIMARY KEY AUTOINCREMENT, history_id INTEGER NOT NULL,
-    contract_id TEXT, at TEXT NOT NULL, actor TEXT, reason TEXT);
+    contract_id TEXT, at TEXT NOT NULL, actor TEXT, reason TEXT, erase_id TEXT);
+  -- THE ERASE RECORD (Rule 8 deep audit D6): who ordered an erase, who confirmed it, when, why, which kinds of detail and
+  -- how many — never the erased text. Add-only by trigger (below).
+  CREATE TABLE IF NOT EXISTS erase_records (id TEXT PRIMARY KEY, at TEXT NOT NULL, by_id TEXT, by_name TEXT,
+    confirmed_by_id TEXT, confirmed_by_name TEXT, target_kind TEXT, placeholder TEXT, reason TEXT NOT NULL,
+    categories TEXT, counts TEXT, plan_hash TEXT);
+  -- an erase ordered and previewed, waiting for its confirmation (or a second admin's, D7); forgets its person once done
+  CREATE TABLE IF NOT EXISTS erase_requests (id TEXT PRIMARY KEY, at TEXT NOT NULL, by_id TEXT NOT NULL, by_name TEXT,
+    target TEXT, reason TEXT, plan_hash TEXT, status TEXT NOT NULL, needs_second INTEGER DEFAULT 0, decided_at TEXT, decided_by TEXT);
   DELETE FROM history_permit;
 `);
+/* the second admin confirms THEIR OWN fresh preview (fresh review of D7): its fingerprint, who saw it and when */
+addColumnIfMissing('erase_requests', 'confirm_hash', 'TEXT');
+addColumnIfMissing('erase_requests', 'confirm_by', 'TEXT');
+addColumnIfMissing('erase_requests', 'confirm_at', 'TEXT');
+/* THE PROTECTIONS AS FOUND (Rule 8 deep audit D1/D2/D8): read BEFORE the start re-makes them below, so a protection
+   someone dropped or changed while HaTi was stopped is noticed and said, not quietly put back (checked after the
+   history chain is ready: protectionsCheckAtStart) */
+const PROT_FOUND = new Map(db.prepare("SELECT name, sql FROM sqlite_master WHERE type='trigger'").all().map(r => [r.name, r.sql]));
+/* an older database: the permit and each rewrite carry the erase record's id (D7: the line shows which erase) */
+for (const [tb, col] of [['history_permit', 'erase_id'], ['history_redactions', 'erase_id']])
+  if (!db.prepare(`PRAGMA table_info(${tb})`).all().some(c => c.name === col)) db.exec(`ALTER TABLE ${tb} ADD COLUMN ${col} TEXT`);
 txn0(() => {
   for (const t of ['contract_history_on_insert', 'contract_history_on_update', 'contract_history_on_delete',
     'contract_history_no_update', 'contract_history_no_delete', 'contract_history_redacted',
-    'history_redactions_no_update', 'history_redactions_no_delete']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+    'history_redactions_no_update', 'history_redactions_no_delete', 'erase_records_no_update', 'erase_records_no_delete']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+  for (const t of ['contract_history_no_replace', 'history_redactions_no_replace', 'erase_records_no_replace', 'history_permit_names_erase'])
+    db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+  /* INSERT OR REPLACE IS NOT A WAY AROUND (D2/D8): REPLACE deletes the old line without firing its DELETE trigger, so
+     an add-only table refuses any insert whose id is already taken — before the conflict is resolved */
+  for (const [tb, col] of [['contract_history', 'id'], ['history_redactions', 'id'], ['erase_records', 'id']])
+    db.exec(`CREATE TRIGGER ${tb}_no_replace BEFORE INSERT ON ${tb} WHEN new.${col} IS NOT NULL AND EXISTS (SELECT 1 FROM ${tb} WHERE ${col} = new.${col})
+      BEGIN SELECT RAISE(ABORT, '${tb} is add-only: a line is never replaced'); END`);
+  /* THE PERMIT NAMES ITS ERASE (D1): a rewrite of history always claims one erase by its id; the history check then
+     asks HaTi's own keyed record of that erase (redlog entries) — a permit minted with the file alone is named */
+  db.exec(`CREATE TRIGGER history_permit_names_erase BEFORE INSERT ON history_permit
+    WHEN new.reason IS NOT 'erase' OR new.erase_id IS NULL OR new.erase_id = ''
+    BEGIN SELECT RAISE(ABORT, 'history_permit: an erase permit names its erase record'); END`);
+  db.exec(`CREATE TRIGGER erase_records_no_update BEFORE UPDATE ON erase_records
+    BEGIN SELECT RAISE(ABORT, 'erase_records is add-only'); END`);
+  db.exec(`CREATE TRIGGER erase_records_no_delete BEFORE DELETE ON erase_records
+    BEGIN SELECT RAISE(ABORT, 'erase_records is add-only'); END`);
   /* THE ONE EXCEPTION, A LAWFUL ERASURE (E7 meets Rule 8): a person erased on request must leave no copy of their
      name, address or phone in the before/after of a history row either. Only while the erasure itself holds the
      permit (history_permit, set and cleared inside its one transaction by srvErasePerson) may a row's changes,
@@ -522,8 +557,9 @@ txn0(() => {
       OR new.version_before IS NOT old.version_before OR new.version_after IS NOT old.version_after
     BEGIN SELECT RAISE(ABORT, 'contract_history is add-only: a history row is never changed'); END`);
   db.exec(`CREATE TRIGGER contract_history_redacted AFTER UPDATE ON contract_history BEGIN
-    INSERT INTO history_redactions (history_id, contract_id, at, actor, reason)
-    VALUES (old.id, old.contract_id, ${HISTORY_AT_SQL}, ${HISTORY_ACTOR_SQL}, (SELECT reason FROM history_permit WHERE id = 1));
+    INSERT INTO history_redactions (history_id, contract_id, at, actor, reason, erase_id)
+    VALUES (old.id, old.contract_id, ${HISTORY_AT_SQL}, ${HISTORY_ACTOR_SQL}, (SELECT reason FROM history_permit WHERE id = 1),
+      (SELECT erase_id FROM history_permit WHERE id = 1));
   END`);
   db.exec(`CREATE TRIGGER history_redactions_no_update BEFORE UPDATE ON history_redactions
     BEGIN SELECT RAISE(ABORT, 'history_redactions is add-only'); END`);
@@ -548,6 +584,375 @@ txn0(() => {
       json_object('record', json_object('before', CASE WHEN json_valid(old.json) THEN json(old.json) ELSE old.json END, 'after', NULL)));
   END`);
 });
+/* ---- THE HISTORY CHAIN (Rule 8 deep audit D9, 8 Dec 2026) ----
+   HONEST ABOUT WHAT IT DOES: anyone who can open the database file can always change it. The chain does not stop that;
+   it makes a change DETECTED, SHOWN to an admin, and impossible to re-seal quietly. Every history line
+   (contract_history) gets one entry in history_chain, in order: its running number (seq, 1, 2, 3… — a gap is seen), a
+   fingerprint of the line's whole content, the previous entry's fingerprint, and its own fingerprint over all of these,
+   made with HATI_INTEGRITY_KEY (HMAC-SHA-256). The key lives only in the host's secret store (Render's environment),
+   never in the database nor on its disk: someone holding the file alone cannot make a fingerprint HaTi accepts, so an
+   edited, inserted, deleted or reordered line, or a re-made chain, shows. A lawful erasure's rewrite of a line is itself
+   an entry ('redaction'), made by HaTi with the key, so it is told apart from tampering. A line HaTi did not write
+   itself (another connection, or while HaTi was stopped) is chained as 'foreign' and reported, never blessed.
+   Without the key the chain is still made, with a plain fingerprint, and every check says it is UNKEYED: then anyone
+   with the file could re-make it. A plain entry after a keyed one is reported as tampering.
+   WHAT IT CANNOT SEE ON ITS OWN: the WHOLE file swapped for an older genuine copy (a rollback) — every entry in it is
+   HaTi's own, keyed. Only a copy of the chain's end kept OUTSIDE (the outside anchor, off until the owner names a
+   place) can show it. And a changed integrity key makes the entries made with the old one uncheckable (said as such). */
+const INTEGRITY_MIN_CHARS = 32;
+const INTEGRITY_KEY = (() => { const k = String(process.env.HATI_INTEGRITY_KEY || '').trim(); return k.length >= INTEGRITY_MIN_CHARS ? k : ''; })();
+const INTEGRITY_KEY_SAY = INTEGRITY_KEY ? '' : (String(process.env.HATI_INTEGRITY_KEY || '').trim()
+  ? `HATI_INTEGRITY_KEY is shorter than ${INTEGRITY_MIN_CHARS} characters, so HaTi does not use it`
+  : 'HATI_INTEGRITY_KEY is not set in the host\'s secret store');
+if (!INTEGRITY_KEY) console.error(`[HaTi] INTEGRITY KEY MISSING: ${INTEGRITY_KEY_SAY}. The history chain is made unkeyed (anyone with the database file could re-make it) and NO contract can be sealed until it is set (make one with: openssl rand -hex 32).`);
+const integSha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
+const integMac = s => crypto.createHmac('sha256', INTEGRITY_KEY).update(String(s), 'utf8').digest('hex');
+db.exec(`
+  CREATE TABLE IF NOT EXISTS history_chain (seq INTEGER PRIMARY KEY, kind TEXT NOT NULL, history_id INTEGER NOT NULL,
+    content_hash TEXT NOT NULL, prev_hash TEXT NOT NULL, row_hash TEXT NOT NULL, keyed INTEGER NOT NULL, at TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_history_chain_hid ON history_chain (history_id, seq);
+  -- THE PROTECTIONS' OWN LOG (D1/D2/D8): when they were put in, and every time one was found missing or changed (add-only, chained)
+  CREATE TABLE IF NOT EXISTS integrity_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT);
+`);
+/* THE STORED RECORD'S OWN FINGERPRINT (fresh review of D1/D8/D9): a 'state' entry names one contract (ref) and the
+   fingerprint of its stored record as HaTi left it — so a contract changed in the file with its history rule switched
+   off (and put back), which leaves no history line, is still named: its record no longer matches its last state. */
+addColumnIfMissing('history_chain', 'ref', 'TEXT');
+/* the list columns a state reads exist before the first state is taken (added again, harmlessly, further down) */
+addColumnIfMissing('contracts', 'parent_id', 'TEXT');
+addColumnIfMissing('contracts', 'contract_no', 'TEXT');
+db.exec(`CREATE INDEX IF NOT EXISTS idx_history_chain_ref ON history_chain (ref, seq);
+  -- this connection's own note of each contract row a HaTi write touches, as it stood before (a TEMP table and TEMP
+  -- triggers: they live only on HaTi's own connection; another program's writes are never noted here)
+  CREATE TEMP TABLE IF NOT EXISTS hc_touch (id TEXT, had INTEGER, json TEXT, name TEXT, counterparty TEXT, folder TEXT,
+    status TEXT, value, expiry TEXT, parent_id TEXT, contract_no TEXT);
+  CREATE TEMP TRIGGER IF NOT EXISTS hc_touch_upd BEFORE UPDATE ON main.contracts BEGIN INSERT INTO hc_touch
+    VALUES (old.id, 1, old.json, old.name, old.counterparty, old.folder, old.status, old.value, old.expiry, old.parent_id, old.contract_no); END;
+  CREATE TEMP TRIGGER IF NOT EXISTS hc_touch_del BEFORE DELETE ON main.contracts BEGIN INSERT INTO hc_touch
+    VALUES (old.id, 1, old.json, old.name, old.counterparty, old.folder, old.status, old.value, old.expiry, old.parent_id, old.contract_no); END;
+  CREATE TEMP TRIGGER IF NOT EXISTS hc_touch_ins AFTER INSERT ON main.contracts BEGIN INSERT INTO hc_touch (id, had) VALUES (new.id, 0); END;`);
+txn0(() => {
+  for (const t of ['history_chain_no_update', 'history_chain_no_delete', 'history_chain_no_replace',
+    'integrity_events_no_update', 'integrity_events_no_delete', 'integrity_events_no_replace']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+  db.exec(`CREATE TRIGGER history_chain_no_update BEFORE UPDATE ON history_chain BEGIN SELECT RAISE(ABORT, 'history_chain is add-only'); END`);
+  db.exec(`CREATE TRIGGER history_chain_no_delete BEFORE DELETE ON history_chain BEGIN SELECT RAISE(ABORT, 'history_chain is add-only'); END`);
+  db.exec(`CREATE TRIGGER history_chain_no_replace BEFORE INSERT ON history_chain WHEN EXISTS (SELECT 1 FROM history_chain WHERE seq = new.seq)
+    BEGIN SELECT RAISE(ABORT, 'history_chain is add-only: an entry is never replaced'); END`);
+  db.exec(`CREATE TRIGGER integrity_events_no_update BEFORE UPDATE ON integrity_events BEGIN SELECT RAISE(ABORT, 'integrity_events is add-only'); END`);
+  db.exec(`CREATE TRIGGER integrity_events_no_delete BEFORE DELETE ON integrity_events BEGIN SELECT RAISE(ABORT, 'integrity_events is add-only'); END`);
+  db.exec(`CREATE TRIGGER integrity_events_no_replace BEFORE INSERT ON integrity_events WHEN new.id IS NOT NULL AND EXISTS (SELECT 1 FROM integrity_events WHERE id = new.id)
+    BEGIN SELECT RAISE(ABORT, 'integrity_events is add-only: a line is never replaced'); END`);
+});
+/* row kinds are history lines; 'redaction' a lawful rewrite of one; 'redlog' one line of the rewrite log
+   (history_redactions) as HaTi wrote it, and 'redlog-start' where that began; 'event' one line of integrity_events */
+const HC_KINDS = ['row', 'backfill', 'foreign', 'redaction', 'redlog', 'redlog-start', 'event', 'state', 'state-start'];
+const HC_ROW_KINDS = ['row', 'backfill', 'foreign'];
+/* the fingerprint of one history line: every column, in one fixed order */
+const histContentHash = r => integSha(JSON.stringify([r.id, r.contract_id, r.at, r.kind, r.actor, r.version_before, r.version_after, r.changes, r.columns]));
+const hcEntryHash = (e, keyed) => (keyed ? integMac : integSha)(JSON.stringify(e.kind === 'state'
+  ? [e.seq, e.kind, e.history_id, e.content_hash, e.prev_hash, e.ref] : [e.seq, e.kind, e.history_id, e.content_hash, e.prev_hash]));
+const _hc = {};
+const hcSt = (k, sql) => _hc[k] || (_hc[k] = db.prepare(sql));
+function hcAppend(kind, historyId, contentHash, ref) {
+  const last = hcSt('last', 'SELECT seq, row_hash FROM history_chain ORDER BY seq DESC LIMIT 1').get();
+  const e = { seq: last ? last.seq + 1 : 1, kind, history_id: historyId, content_hash: contentHash, prev_hash: last ? last.row_hash : 'GENESIS', ref: ref == null ? null : String(ref) };
+  hcSt('ins', 'INSERT INTO history_chain (seq, kind, history_id, content_hash, prev_hash, row_hash, keyed, at, ref) VALUES (?,?,?,?,?,?,?,?,?)')
+    .run(e.seq, kind, historyId, contentHash, e.prev_hash, hcEntryHash(e, !!INTEGRITY_KEY), INTEGRITY_KEY ? 1 : 0, new Date().toISOString(), e.ref);
+}
+/* THE STATE OF ONE STORED CONTRACT: its record (all but the sitting marks HISTORY_NOT_RECORD, never history either) and
+   its list columns; 'GONE' when there is no row */
+const HC_STATE_COLS = ['name', 'counterparty', 'folder', 'status', 'value', 'expiry', 'parent_id', 'contract_no'];
+function hcStateOf(id, row) {
+  if (!row) return 'GONE';
+  let body = row.json;
+  try { const j = JSON.parse(row.json); if (j && typeof j === 'object' && !Array.isArray(j)) { for (const k of HISTORY_NOT_RECORD) delete j[k]; body = JSON.stringify(j); } }
+  catch (_) { hatiQuiet('server:hcStateOf', _); }
+  return integSha(JSON.stringify([String(id), body, HC_STATE_COLS.map(c => row[c] == null ? null : row[c])]));
+}
+const hcStateLast = id => { const r = hcSt('stlast', "SELECT content_hash FROM history_chain WHERE ref=? AND kind='state' ORDER BY seq DESC LIMIT 1").get(String(id)); return r ? r.content_hash : 'GONE'; };
+/* once the marker is in the chain it is there for good (add-only): remembered, so a write does not look for it again */
+let _hcStateOn = false;
+function hcStateOn() {
+  if (_hcStateOn) return true;
+  const on = !!hcSt('ststart', "SELECT 1 FROM history_chain WHERE kind='state-start' LIMIT 1").get();
+  if (on && !db.isTransaction) _hcStateOn = true;   /* only a committed marker is remembered */
+  return on;
+}
+/* after a HaTi write (inside its transaction): each contract it touched must have stood as HaTi last left it — unless a
+   history line written outside HaTi (`foreign`, already named) explains it; one that did not is written in the
+   protections' log, kept for ever and shown to admins for PROT_SAY_DAYS days. Then its new state is chained. */
+function hcStateAfterWrite(foreign) {
+  const rows = hcSt('touch', 'SELECT rowid AS r, * FROM temp.hc_touch ORDER BY rowid').all();
+  if (!rows.length) return;
+  hcSt('touchclr', 'DELETE FROM temp.hc_touch').run();
+  if (!hcStateOn()) return;
+  const first = new Map();
+  for (const r of rows) if (!first.has(r.id)) first.set(r.id, r);
+  for (const [id, r] of first) {
+    const last = hcStateLast(id), before = r.had ? hcStateOf(id, r) : 'GONE';
+    if (last !== before && !(foreign && foreign.has(id))) {
+      integrityEvent('record-changed-outside-hati', { contractId: id, found: 'at a write' });
+      console.error(`[HaTi] CONTRACT CHANGED OUTSIDE HaTi: ${id}'s stored record was not as HaTi left it (no history line says why). Admins are shown this.`);
+    }
+    /* a write that left the row as it found it (a presence beat strips to the same record) reads nothing again */
+    const cur = hcSt('strow', `SELECT json, ${HC_STATE_COLS.join(', ')} FROM contracts WHERE id=?`).get(String(id));
+    const same = r.had && cur && cur.json === r.json && HC_STATE_COLS.every(k => cur[k] === r[k]);
+    const now = same ? before : hcStateOf(id, cur);
+    if (now !== last) hcAppend('state', 0, now, id);
+  }
+}
+/* the last history line chained: line entries go in line order, so the newest one by seq holds the highest line — read
+   from the end of the chain, never a walk of all of it (fresh review: this runs on every write) */
+const hcLastRowId = () => (hcSt('lastrow', "SELECT history_id m FROM history_chain WHERE kind IN ('row','backfill','foreign') ORDER BY seq DESC LIMIT 1").get() || {}).m || 0;
+const histMaxId = () => (hcSt('maxh', 'SELECT MAX(id) m FROM contract_history').get() || {}).m || 0;
+/* chain every line after the last one chained: those above `ownAbove` are this write's own, the rest were written by
+   someone else since HaTi's last write ('foreign') */
+function hcCatchUp(ownAbove, kindOwn) {
+  const from = hcLastRowId(), foreign = new Set();
+  for (const r of hcSt('after', 'SELECT * FROM contract_history WHERE id > ? ORDER BY id').all(from)) {
+    const own = r.id > ownAbove;
+    hcAppend(own ? kindOwn : 'foreign', r.id, histContentHash(r));
+    if (!own || kindOwn !== 'row') foreign.add(String(r.contract_id));
+  }
+  return foreign;
+}
+/* a lawful erasure's rewrites, each chained with the line's new content (called inside the erase's transaction) */
+function hcRedactions(eraseId) {
+  for (const x of hcSt('red', 'SELECT DISTINCT history_id FROM history_redactions WHERE erase_id=? ORDER BY history_id').all(String(eraseId))) {
+    const r = hcSt('one', 'SELECT * FROM contract_history WHERE id=?').get(x.history_id);
+    if (r) hcAppend('redaction', r.id, histContentHash(r));
+  }
+  /* and every line of the rewrite log this erase wrote, as written: a forged actor, reason or time is named (D2) */
+  for (const l of hcSt('redl', 'SELECT * FROM history_redactions WHERE erase_id=? ORDER BY id').all(String(eraseId))) hcAppend('redlog', l.id, redlogHash(l));
+}
+const redlogHash = l => integSha(JSON.stringify([l.id, l.history_id, l.contract_id, l.at, l.actor, l.reason, l.erase_id]));
+const ievHash = v => integSha(JSON.stringify([v.id, v.at, v.kind, v.detail]));
+/* one line of the protections' log, chained in the same breath */
+function integrityEvent(kind, detail) {
+  const at = new Date().toISOString(), d = JSON.stringify(detail || {});
+  const id = Number(hcSt('iev', 'INSERT INTO integrity_events (at, kind, detail) VALUES (?,?,?)').run(at, kind, d).lastInsertRowid);
+  hcAppend('event', id, ievHash({ id, at, kind, detail: d }));
+  return id;
+}
+/* THE CHECK: read the whole chain and every history line; every problem named, none fixed */
+function historyChainVerify() {
+  const problems = [];
+  const say = (kind, o) => { if (problems.length < 200) problems.push({ kind, ...o }); counts[kind] = (counts[kind] || 0) + 1; };
+  const counts = {};
+  let prev = 'GENESIS', expect = 1, lastRowHid = 0, sawKeyed = false, unkeyed = 0, lines = 0;
+  const latest = new Map(), redlogs = new Map(), events = new Map();
+  let redlogFrom = null, rowEntries = 0, stateOn = false;
+  const states = new Map();
+  for (const e of db.prepare('SELECT * FROM history_chain ORDER BY seq').iterate()) {
+    if (e.seq !== expect) say(e.seq > expect ? 'gap' : 'reordered', { seq: e.seq, expected: expect });
+    expect = e.seq + 1;
+    if (e.prev_hash !== prev) say('broken-link', { seq: e.seq });
+    if (!HC_KINDS.includes(e.kind)) say('unknown-entry', { seq: e.seq });
+    if (e.keyed) {
+      sawKeyed = true;
+      if (!INTEGRITY_KEY) say('cannot-check', { seq: e.seq });
+      else if (hcEntryHash(e, true) !== e.row_hash) say('forged-entry', { seq: e.seq, historyId: e.history_id });
+    } else {
+      unkeyed++;
+      if (sawKeyed) say('unkeyed-after-keyed', { seq: e.seq, historyId: e.history_id });
+      else if (hcEntryHash(e, false) !== e.row_hash) say('forged-entry', { seq: e.seq, historyId: e.history_id });
+    }
+    if (e.kind === 'redlog') { if (redlogs.has(e.history_id)) say('chained-twice', { seq: e.seq, redactionLogId: e.history_id }); redlogs.set(e.history_id, e.content_hash); prev = e.row_hash; continue; }
+    if (e.kind === 'event') { if (events.has(e.history_id)) say('chained-twice', { seq: e.seq, eventId: e.history_id }); events.set(e.history_id, e.content_hash); prev = e.row_hash; continue; }
+    if (e.kind === 'redlog-start') { redlogFrom = e.history_id; prev = e.row_hash; continue; }
+    if (e.kind === 'state-start') { stateOn = true; prev = e.row_hash; continue; }
+    if (e.kind === 'state') { states.set(String(e.ref), e.content_hash); prev = e.row_hash; continue; }
+    if (HC_ROW_KINDS.includes(e.kind)) {
+      rowEntries++;
+      if (e.history_id <= lastRowHid) say('reordered', { seq: e.seq, historyId: e.history_id });
+      lastRowHid = Math.max(lastRowHid, e.history_id);
+      if (latest.has(e.history_id)) say('chained-twice', { seq: e.seq, historyId: e.history_id });
+    } else if (!latest.has(e.history_id)) say('redaction-of-unknown-line', { seq: e.seq, historyId: e.history_id });
+    else if (!db.prepare('SELECT 1 FROM history_redactions WHERE history_id=? LIMIT 1').get(e.history_id)) say('rewrite-without-erase', { seq: e.seq, historyId: e.history_id });
+    if (e.kind === 'foreign') say('written-outside-hati', { seq: e.seq, historyId: e.history_id });
+    latest.set(e.history_id, e.content_hash);
+    prev = e.row_hash;
+  }
+  const seen = new Set();
+  for (const r of db.prepare('SELECT * FROM contract_history ORDER BY id').iterate()) {
+    lines++; seen.add(r.id);
+    const want = latest.get(r.id);
+    if (want === undefined) say(r.id <= lastRowHid ? 'inserted' : 'not-yet-chained', { historyId: r.id, contractId: r.contract_id });
+    else if (want !== histContentHash(r)) say('edited', { historyId: r.id, contractId: r.contract_id });
+  }
+  for (const hid of latest.keys()) if (!seen.has(hid)) say('deleted', { historyId: hid });
+  /* EVERY STORED CONTRACT AS HaTi LAST LEFT IT: one changed, made or removed with no history line to say so (its history
+     rule switched off while it was done) is named; one whose history line is still waiting to be chained is already
+     named above (not-yet-chained) */
+  if (stateOn) {
+    const waiting = new Set(db.prepare('SELECT DISTINCT contract_id FROM contract_history WHERE id > ?').all(lastRowHid).map(r => String(r.contract_id)));
+    const live = new Set();
+    for (const r of db.prepare(`SELECT id, json, ${HC_STATE_COLS.join(', ')} FROM contracts`).iterate()) {
+      live.add(String(r.id));
+      if (!waiting.has(String(r.id)) && hcStateOf(r.id, r) !== (states.get(String(r.id)) || 'GONE')) say('record-changed-outside-hati', { contractId: String(r.id) });
+    }
+    for (const [id, h] of states) if (h !== 'GONE' && !live.has(id) && !waiting.has(id)) say('record-changed-outside-hati', { contractId: id, gone: true });
+  }
+  /* THE REWRITE LOG (D1/D2): every line HaTi wrote is in the chain as written; a line it did not write (a minted permit,
+     a forged actor), a line changed or a line gone is named. Lines from before the log was chained (id <= redlogFrom)
+     were vouched for once at the upgrade. */
+  const redSeen = new Set();
+  for (const l of db.prepare('SELECT * FROM history_redactions ORDER BY id').iterate()) {
+    redSeen.add(l.id);
+    if (redlogFrom !== null && l.id <= redlogFrom && !redlogs.has(l.id)) continue;
+    const want = redlogs.get(l.id);
+    if (want === undefined) say('rewrite-log-outside-hati', { redactionLogId: l.id, historyId: l.history_id, contractId: l.contract_id });
+    else if (want !== redlogHash(l)) say('rewrite-log-edited', { redactionLogId: l.id, historyId: l.history_id, contractId: l.contract_id });
+  }
+  for (const id of redlogs.keys()) if (!redSeen.has(id)) say('rewrite-log-deleted', { redactionLogId: id });
+  /* THE PROTECTIONS' LOG, the same way; and a protection found missing or changed is said for PROT_SAY_DAYS */
+  const evSeen = new Set(), soon = Date.now() - PROT_SAY_DAYS * 86400000;
+  for (const v of db.prepare('SELECT * FROM integrity_events ORDER BY id').iterate()) {
+    evSeen.add(v.id);
+    const want = events.get(v.id);
+    if (want === undefined) say('protection-log-outside-hati', { eventId: v.id });
+    else if (want !== ievHash(v)) say('protection-log-edited', { eventId: v.id });
+    else if (v.kind === 'restored-unverified' && Date.parse(v.at) >= soon) {
+      let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify (2)', _); }
+      say('restored-unverified', { eventId: v.id, at: v.at, file: d.file || '', why: d.why || '' });
+    } else if (v.kind === 'chain-started') {
+      /* said for ever: everything before it can no longer be checked */
+      let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify (4)', _); }
+      if (Array.isArray(d.had) && d.had.length) say('chain-removed', { eventId: v.id, at: v.at, had: d.had });
+    } else if (v.kind === 'record-changed-outside-hati' && Date.parse(v.at) >= soon) {
+      let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify (3)', _); }
+      say('record-changed-outside-hati', { eventId: v.id, at: v.at, contractId: d.contractId || '' });
+    } else if (v.kind === 'protection-removed' && Date.parse(v.at) >= soon) {
+      let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify', _); }
+      say('protection-removed', { eventId: v.id, at: v.at, names: d.names || [] });
+    }
+  }
+  for (const id of events.keys()) if (!evSeen.has(id)) say('protection-log-deleted', { eventId: id });
+  /* and the protections as they stand right now: one dropped or changed while HaTi runs is named at the next check */
+  for (const n of protectionsNow()) say('protection-missing-now', { name: n });
+  return { ok: problems.length === 0, at: new Date().toISOString(), keyed: !!INTEGRITY_KEY, keySay: INTEGRITY_KEY_SAY || null,
+    lines, entries: expect - 1, rowEntries, unkeyedEntries: unkeyed, counts, problems };
+}
+/* THE START: an older database's lines are chained once ('backfill': HaTi vouches only that they were there when the
+   chain began); then the whole chain is checked BEFORE anything is written, and what was written while HaTi was stopped
+   is chained as foreign — so it is reported now and on every later check */
+/* ---- THE PROTECTIONS (Rule 8 deep audit D1/D2/D8, 8 Dec 2026) ----
+   HONEST ABOUT WHAT THEY DO: these database rules (triggers) refuse a change to a history line, the rewrite log, the
+   erase records, the chain and this log — from HaTi and from any other program on the same file. Someone who can open
+   the file can still remove them, or replace the whole file. What HaTi adds: (1) nothing in HaTi can remove them while
+   it runs (protectionLock refuses the statement); (2) at every start, each one HaTi put in last time is looked for AS
+   FOUND, before it is put back: one missing or changed is said loudly in the log, written in integrity_events (chained,
+   keyed) and shown to admins for PROT_SAY_DAYS days; (3) every history check looks again (protection-missing-now);
+   (4) what was done while they were gone shows in the history chain itself (edited, deleted, written outside HaTi). */
+const PROT_SAY_DAYS = 30;
+const PROT_TABLES = ['contract_history', 'history_redactions', 'erase_records', 'history_chain', 'integrity_events', 'history_permit'];
+const PROT_NAMES = ['contract_history_no_update', 'contract_history_no_delete', 'contract_history_no_replace', 'contract_history_redacted',
+  'contract_history_on_insert', 'contract_history_on_update', 'contract_history_on_delete', 'history_redactions_no_update',
+  'history_redactions_no_delete', 'history_redactions_no_replace', 'erase_records_no_update', 'erase_records_no_delete',
+  'erase_records_no_replace', 'history_permit_names_erase', 'history_chain_no_update', 'history_chain_no_delete',
+  'history_chain_no_replace', 'integrity_events_no_update', 'integrity_events_no_delete', 'integrity_events_no_replace'];
+const protSqlNow = () => new Map(db.prepare("SELECT name, sql FROM sqlite_master WHERE type='trigger'").all().map(r => [r.name, r.sql]));
+const PROT_WANT = protSqlNow();
+/* the names missing or not as HaTi made them, right now */
+function protectionsNow() {
+  const live = protSqlNow();
+  return PROT_NAMES.filter(n => !live.has(n) || live.get(n) !== PROT_WANT.get(n));
+}
+function protectionsCheckAtStart() {
+  const last = db.prepare("SELECT detail FROM integrity_events WHERE kind='installed' ORDER BY id DESC LIMIT 1").get();
+  let had = [], hadSql = null;
+  try { const d = last ? JSON.parse(last.detail || '{}') : {}; had = d.names || []; hadSql = d.sql && typeof d.sql === 'object' ? d.sql : null; } catch (_) { hatiQuiet('server:protectionsCheckAtStart', _); }
+  /* only what HaTi itself put in last time can be missed: a new database, or a protection new in this version, is not.
+     CHANGED is measured against the words HaTi wrote LAST TIME (their fingerprints, kept in the 'installed' line), so a
+     new version that words a protection differently is not taken for tampering (fresh review); an older line without
+     them is measured against this version's words */
+  const wasSql = n => hadSql && hadSql[n] ? hadSql[n] : integSha(PROT_WANT.get(n) || '');
+  const gone = had.filter(n => !PROT_FOUND.has(n)), changed = had.filter(n => PROT_FOUND.has(n) && integSha(PROT_FOUND.get(n)) !== wasSql(n));
+  txn0(() => {
+    if (gone.length || changed.length) {
+      integrityEvent('protection-removed', { names: [...gone, ...changed], gone, changed });
+      console.error(`[HaTi] PROTECTION MISSING AT START: ${[...gone.map(n => n + ' (removed)'), ...changed.map(n => n + ' (changed)')].join(', ')}. `
+        + 'They were put back now; what was written while they were gone is named by the history check. Admins are shown this.');
+    }
+    const nowSql = Object.fromEntries(PROT_NAMES.map(n => [n, integSha(PROT_WANT.get(n) || '')]));
+    if (!last || JSON.stringify(had) !== JSON.stringify(PROT_NAMES) || JSON.stringify(hadSql) !== JSON.stringify(nowSql)) integrityEvent('installed', { names: PROT_NAMES, sql: nowSql });
+  });
+}
+let historyIntegrity = null;
+{
+  const empty = !db.prepare('SELECT 1 FROM history_chain LIMIT 1').get();
+  if (empty) {
+    /* AN EMPTY CHAIN IS NEVER RE-MADE QUIETLY (fresh review of D9): it is begun again, and the beginning is written in
+       the protections' log; where this file shows it HAD a chain (a keyed seal, an erase record, a lawful rewrite, a
+       line in the protections' log — all made only by a version that chains), the chain was removed: said loudly,
+       and shown to admins at every check from then on */
+    const had = [];
+    if (db.prepare(`SELECT 1 FROM contracts WHERE json LIKE '%"sealVersion":4%' OR json LIKE '%"sealVersion":5%' LIMIT 1`).get()) had.push('keyed seals');
+    if (db.prepare('SELECT 1 FROM erase_records LIMIT 1').get()) had.push('erase records');
+    if (db.prepare('SELECT 1 FROM history_redactions WHERE erase_id IS NOT NULL LIMIT 1').get()) had.push('lawful rewrites');
+    if (db.prepare('SELECT 1 FROM integrity_events LIMIT 1').get()) had.push("the protections' log");
+    txn0(() => { hcCatchUp(0, 'backfill'); integrityEvent('chain-started', { had }); });
+    if (had.length) console.error(`[HaTi] HISTORY CHAIN MISSING: this file holds ${had.join(', ')}, made only with a chain, but its chain is empty. `
+      + 'It was begun again now; what came before cannot be checked. Admins are shown this.');
+  }
+  /* the rewrite log is chained from this version on; what it held before is vouched for once, like the backfill */
+  if (!db.prepare("SELECT 1 FROM history_chain WHERE kind='redlog-start' LIMIT 1").get())
+    txn0(() => hcAppend('redlog-start', (db.prepare('SELECT MAX(id) m FROM history_redactions').get() || {}).m || 0, integSha('redlog-start')));
+  protectionsCheckAtStart();
+  /* from the first start with the key, every seal HaTi makes is keyed (v4/v5): the day is written once, so an older
+     kind of seal on a contract signed after it can only be a re-made one (srvSealRecordOk says it broken) */
+  if (INTEGRITY_KEY && !db.prepare("SELECT 1 FROM integrity_events WHERE kind='seals-keyed' LIMIT 1").get()) txn0(() => integrityEvent('seals-keyed', {}));
+  historyIntegrity = historyChainVerify();
+  if (!historyIntegrity.ok) {
+    const c = Object.entries(historyIntegrity.counts).map(([k, n]) => `${n} ${k}`).join(', ');
+    console.error(`[HaTi] HISTORY CHECK FAILED AT START: ${c}. Admins are shown this on Settings and the Board. Nothing was repaired.`);
+  }
+  txn0(() => {
+    const foreign = hcCatchUp(histMaxId(), 'row');
+    db.prepare('DELETE FROM temp.hc_touch').run();
+    /* the stored records' states: vouched for once where this version starts (like the backfill); after that, at every
+       start, one not as HaTi left it and not explained by a history line written outside HaTi is written in the
+       protections' log (shown to admins for PROT_SAY_DAYS days) before its state moves on */
+    const first = !hcStateOn();
+    if (first) hcAppend('state-start', 0, integSha('state-start'));
+    const live = new Set();
+    for (const r of db.prepare(`SELECT id, json, ${HC_STATE_COLS.join(', ')} FROM contracts`).all()) {
+      live.add(String(r.id));
+      const now = hcStateOf(r.id, r), last = hcStateLast(r.id);
+      if (now === last) continue;
+      if (!first && !foreign.has(String(r.id))) {
+        integrityEvent('record-changed-outside-hati', { contractId: String(r.id), found: 'at the start' });
+        console.error(`[HaTi] CONTRACT CHANGED OUTSIDE HaTi: ${r.id}'s stored record is not as HaTi left it and no history line says why. Admins are shown this.`);
+      }
+      hcAppend('state', 0, now, r.id);
+    }
+    for (const x of db.prepare("SELECT DISTINCT ref FROM history_chain WHERE kind='state'").all()) {
+      if (live.has(String(x.ref)) || hcStateLast(x.ref) === 'GONE') continue;
+      if (!foreign.has(String(x.ref))) integrityEvent('record-changed-outside-hati', { contractId: String(x.ref), found: 'at the start', gone: true });
+      hcAppend('state', 0, 'GONE', x.ref);
+    }
+  });
+  /* the marker is committed now: remembered, so no write asks for it again (second fresh review: a write is always inside
+     a transaction, where hcStateOn would not remember it, so every save walked the chain for it) */
+  _hcStateOn = true;
+}
+/* NOTHING IN HaTi REMOVES A PROTECTION WHILE IT RUNS (D1/D8): from here on, a statement that would drop or change a
+   trigger, drop or alter a protected table, or switch the database's own safety rules off is refused — whichever route,
+   script or job asks */
+const PROT_LOCK_RE = new RegExp(String.raw`\bDROP\s+TRIGGER\b|\bPRAGMA\s+(?:["\x60\[]?\w+["\x60\]]?\s*\.\s*)?(?:writable_schema|recursive_triggers|trusted_schema|ignore_check_constraints)\b`
+  + String.raw`|(?:^|;)\s*ATTACH\b`
+  + String.raw`|\b(?:DROP\s+TABLE|ALTER\s+TABLE)\s+(?:IF\s+EXISTS\s+)?(?:["\x60\[]?\w+["\x60\]]?\s*\.\s*)?["\x60\[]?(?:${PROT_TABLES.join('|')})\b`
+  /* the contracts table carries the history's own triggers: dropping it, renaming it away (or a column) or dropping a
+     column is refused; adding a column stays allowed (second fresh review) */
+  + String.raw`|\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:["\x60\[]?\w+["\x60\]]?\s*\.\s*)?["\x60\[]?contracts["\x60\]]?(?![\w])`
+  + String.raw`|\bALTER\s+TABLE\s+(?:["\x60\[]?\w+["\x60\]]?\s*\.\s*)?["\x60\[]?contracts["\x60\]]?\s+(?:RENAME|DROP)\b`, 'i');
+/* read twice: as written, and with its comments taken out (DROP/ * * /TRIGGER is still a drop); HaTi itself never
+   attaches a second database, so ATTACH is refused too (fresh review) */
+const sqlNoComments = q => String(q).replace(/\/\*[\s\S]*?(?:\*\/|$)/g, ' ').replace(/--[^\n]*/g, ' ');
+function protectionLock(sql) {
+  if (PROT_LOCK_RE.test(String(sql)) || PROT_LOCK_RE.test(sqlNoComments(sql))) throw new Error('Refused: this would remove or change one of the history\'s protections, which nothing in HaTi may do while it runs.');
+}
+{ const _exec = db.exec.bind(db); db.exec = sql => { protectionLock(sql); return _exec(sql); }; }
 /* BEGIN IMMEDIATE (security round 2, Rule 15): the heavy-work thread (server/heavy.js) writes to this database through
    its own connection, so a transaction that read first and wrote after could find the file changed under it and fail
    at once (SQLite's BUSY_SNAPSHOT, which no busy wait helps). Taking the write lock at the start makes it wait its
@@ -597,7 +1002,11 @@ function histWrite(fn) {
   try {
     if (!own) prev = (_histActorGet.get() || {}).actor || null;
     _histActorSet.run(JSON.stringify(histActorNow()));
+    const hiBefore = histMaxId();
     out = fn();
+    /* D9: the lines this write made are chained in the same transaction; any line someone else wrote since HaTi's
+       last write is chained as foreign, and reported */
+    hcStateAfterWrite(hcCatchUp(hiBefore, 'row'));
   } catch (e) { err = e; }
   try { if (prev == null) _histActorClear.run(); else _histActorSet.run(prev); }
   catch (e) { srvFailLog('clearing who was writing a contract (the history\'s writer)', e); if (!err) err = e; }
@@ -609,6 +1018,7 @@ function histWrite(fn) {
   return out;
 }
 db.prepare = function prepareWithHistory(sql) {
+  protectionLock(sql);
   const st = _dbPrepare(sql);
   if (!HISTORY_WRITE_RE.test(String(sql))) return st;
   return new Proxy(st, { get(t, p) {
@@ -662,7 +1072,10 @@ function dateOnly(v) {
 }
 const rid = (n=24) => crypto.randomBytes(n).toString('hex');
 const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 64).toString('hex');
-const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+/* W7: both sides are fingerprinted first, so the compare takes the same time whatever the lengths — it returned early on a
+   length difference, which told a guesser how long the Pulse token (or any secret compared here) is */
+const safeEq = (a, b) => crypto.timingSafeEqual(crypto.createHash('sha256').update(String(a), 'utf8').digest(),
+  crypto.createHash('sha256').update(String(b), 'utf8').digest());
 
 /* A SECRET SETTING (aiKey, mailKey) IS STORED SEALED and handed to its reader opened; one that does not open reads
    as '' — no key — and is never used (E11, security round 2). */
@@ -1177,6 +1590,9 @@ function addColumnIfMissing(table, col, decl) {
   if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${decl}`);
 }
 addColumnIfMissing('users', 'lang', 'TEXT');   // per-person UI + email language (js/i18n.js)
+addColumnIfMissing('outbox', 'job_id', 'TEXT');   // W7: the job that tries a kept email again (added only; older rows have none)
+addColumnIfMissing('outbox', 'mail_key', 'TEXT');   // W7: the same email (address, subject, words) while it is still being tried
+addColumnIfMissing('outbox', 'share_token', 'TEXT');   // W7: the link a kept email is about, told when the email goes
 /* DISCOVER (docs/PLAN-jambo-discover.md, owner 25 Oct 2026): a kept question
    may carry THE COMPANY'S RULE (what breaks it, said in words; an answer is then
    judged in or outside it), and an admin may keep it as a COMPANY FACT (read for
@@ -1374,6 +1790,28 @@ db.exec(`CREATE TABLE IF NOT EXISTS intake_files (
   data BLOB, created_at TEXT)`);
 db.exec('CREATE INDEX IF NOT EXISTS idx_intake_files_req ON intake_files(request_id)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_intake_track ON intake_requests(track_token)');
+/* A TRACKING LINK IS KEPT ONLY AS ITS SHA-256 (Rule 2 fix P4, 8 Dec 2026), like a share link (E8): track_token holds
+   srvTokenKey of the secret, so a copy of the database holds no working link; the asker's page is shown its link again
+   from track_sealed, the secret sealed with the server's key. A link an older server wrote in plain is moved on start —
+   the same link keeps working. A link runs out TRACK_LINK_DAYS after its request is finished (trackLinkLapsed). */
+addColumnIfMissing('intake_requests', 'track_sealed', 'TEXT');
+const TRACK_TOKEN_CTX = 'intake-track';
+const TRACK_LINK_DAYS = 90;
+/* a request or advice request finished `at` (an ISO time) has a tracking link that has run out once TRACK_LINK_DAYS pass;
+   an open one never runs out; a finished one with no time read is kept (nothing guessed) */
+function trackLinkLapsed(finished, at) {
+  if (!finished) return false;
+  const t = Date.parse(at || '');
+  return Number.isFinite(t) && Date.now() - t > TRACK_LINK_DAYS * 864e5;
+}
+{ const plain = db.prepare("SELECT rowid AS rid, track_token FROM intake_requests WHERE track_token IS NOT NULL AND track_token NOT LIKE 'sha256:%'").all();
+  if (plain.length) {
+    const put = db.prepare('UPDATE intake_requests SET track_token=?, track_sealed=? WHERE rowid=?');
+    db.exec('BEGIN');
+    try { for (const r of plain) put.run(srvTokenKey(r.track_token), secretSeal(r.track_token, TRACK_TOKEN_CTX), r.rid); db.exec('COMMIT'); }
+    catch (e) { db.exec('ROLLBACK'); throw e; }
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:track-keys', _); }
+  } }
 /* THE START-UP PASS THAT SEALS WHAT AN OLDER HaTi KEPT IN PLAIN (E11 + E2, security round 2), and moves what an older
    key sealed onto the current one. Every place a secret or a file is stored, one row at a time, each in its own
    write; a value that is sealed but does not open stays as it is (refused where it is read, said here), never
@@ -4030,6 +4468,7 @@ const BODY_SHAPES = {
   'POST /api/password/change': { current: 'str', password: 'str' },
   'POST /api/password/reset': { token: 'str', password: 'str' },
   'POST /api/me/email': { $held: { id: 'json' }, current: 'str', email: 'str' },
+  'POST /api/export/check': { kind: 'str' },
   'POST /api/backups': {},
   /* ---- a contract ---- */
   'PUT /api/contracts/:id': {
@@ -4121,7 +4560,12 @@ const BODY_SHAPES = {
   'POST /api/users/:id/invite': { $held: { to: 'json' } },
   'POST /api/users/:id/handover': { items: 'arr', to: 'str' },
   'POST /api/users/:id/reset-password': { password: 'str' },
-  'POST /api/people/erase': { userId: 'str', email: 'str', kind: 'str', name: 'str', phone: 'str' },
+  /* Rule 8 D3: a person is named by member id or address only — a typed name or phone is free text, never a target */
+  'POST /api/people/erase/preview': { userId: 'str', email: 'str', kind: 'str', formerId: 'str', reason: 'str' },
+  'POST /api/people/erase': { previewId: 'str', confirm: 'str' },
+  'POST /api/people/erase/requests/:id/preview': {},
+  'POST /api/people/erase/requests/:id/confirm': { confirm: 'str' },
+  'POST /api/people/erase/requests/:id/withdraw': {},
   'PUT /api/me/away': { from: 'str', to: 'str', deputyId: 'str' },
   'DELETE /api/me/away': {},
   'PUT /api/me/prefs': { notifyShareOpens: 'bool', dailyBrief: 'bool', notifyIntake: 'bool', briefEvery: 'own', agentPoints: 'own', jamboChips: 'own',
@@ -5517,32 +5961,39 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
     ? opts.attachments.filter(a => a && a.filename && a.content)
         .map(a => ({ filename: String(a.filename).slice(0, 120), content: String(a.content) }))
     : [];
+  let retry = null;
+  /* W7 — ONE EMAIL IS NOT SENT TWICE WHILE IT IS STILL BEING TRIED (Deep Check, 9 Dec 2026): a run that asks again, or a
+     person who presses Send again, while the queue still holds the SAME email (address, subject and words) joins that
+     try instead of starting a second one; nothing new is sent. */
+  const mailKey = crypto.createHash('sha256').update(JSON.stringify([String(to || '').toLowerCase(), String(subject || ''), String(body || '')])).digest('hex');
+  if (EMAIL_ON()) {
+    const live = db.prepare("SELECT o.id, o.job_id FROM outbox o JOIN jobs j ON j.id = o.job_id WHERE o.mail_key=? AND j.status IN ('queued','running') LIMIT 1").get(mailKey);
+    if (live) return { id: live.id, sent: 0, provider: 'queued', detail: 'HaTi is already trying to send this same email; it was not sent a second time.',
+      attached: attachments.map(a => a.filename), retrying: true, job: live.job_id };
+  }
   if (EMAIL_ON()) {
     const from = mailFrom();
-    try {
-      // Base URL overridable exactly as ANTHROPIC_BASE_URL is, so the refusal
-      // paths can be exercised against a stub instead of live-firing at Resend.
-      const r = await fetch((process.env.RESEND_BASE_URL || 'https://api.resend.com') + '/emails', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + mailKey(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to: [to], subject, text: body,
-          ...(opts.html ? { html: String(opts.html) } : {}),
-          ...(mailReplyAddr(opts.replyTo) ? { reply_to: [mailReplyAddr(opts.replyTo)] } : {}),
-          ...(attachments.length ? { attachments } : {}) }),
-        /* RULE 16: a mail service that takes the call and never answers held each send for the browser's own limit (about
-           five minutes); it is asked to answer inside MAIL_HTTP_TIMEOUT_MS, and a late answer is "could not reach", the same
-           outbox row as any refusal */
-        signal: AbortSignal.timeout(MAIL_HTTP_TIMEOUT_MS),
-      });
-      if (r.ok) { sent = 1; provider = 'resend'; }
-      else { provider = 'resend-http-' + r.status; detail = (await resendError(r)) || `Resend rejected this message (${r.status}).`; }
-    } catch (e) {
-      provider = 'resend-error';
-      detail = `Could not reach Resend. Reference ${srvFailLog('sending mail through Resend', e)}.`;
+    const msg = { from, to, subject, text: body, html: opts.html ? String(opts.html) : null,
+      replyTo: mailReplyAddr(opts.replyTo), attachments, outboxId: id };
+    const r = await mailProviderSend(msg);
+    sent = r.sent; provider = r.provider; detail = r.detail;
+    /* W7 — A MOMENT'S OUTAGE DOES NOT LOSE AN EMAIL (owner, 9 Dec 2026): the mail service could not be reached, or said
+       "too busy" (429) or failed on its side (5xx). The email is SAVED, sealed, as a job and tried again by itself with
+       growing waits (MAIL_TRIES), then waits on the admin's failed list — never tried once and forgotten. A refusal no
+       retry can change (a 4xx: an unverified address, a bad key) is said at once, as before. */
+    if (!sent && r.transient) {
+      try {
+        const jid = 'jb_' + rid(8);
+        /* the job list names the outbox row, never the address (the outbox keeps its private-stream wall) */
+        jobAdd('mail', { id: jid, payload: secretSealBytes(Buffer.from(JSON.stringify(msg), 'utf8'), MAIL_JOB_CTX(jid)),
+          about: `An email (outbox ${id})`, tries: MAIL_TRIES, lane: 'mail' });
+        /* the next try waits a moment (jobBackoff), so a service that is down for a second is not asked again at once */
+        db.prepare('UPDATE jobs SET next_at=? WHERE id=?').run(new Date(Date.now() + jobBackoff(1)).toISOString(), jid);
+        retry = jid;
+        detail += ' HaTi has kept it and will try again by itself.';
+        setImmediate(jobsPump);
+      } catch (e) { srvFailLog('keeping an email to try again', e); }
     }
-    // The sending identity is half of most refusals, and it is not otherwise
-    // visible anywhere in the product.
-    if (detail) detail += ` · sent from ${from}`;
   }
   /* THE ATTACHMENT NAMES ARE THE OUTBOX ROW'S NOTE, NOT AN ERROR (9 Oct 2026).
      They used to be folded into the returned `detail`, which every caller
@@ -5553,9 +6004,73 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
   const rowDetail = attachments.length
     ? [detail, 'attachments: ' + attachments.map(a => a.filename).join(', ')].filter(Boolean).join(' · ')
     : detail;
-  db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at) VALUES (?,?,?,?,?,?,?,?,?)')
-    .run(id, to || '', subject, sent ? srvLinksOutOf(body) : body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at);
-  return { id, sent, provider, detail, attached: attachments.map(a => a.filename) };
+  db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at,job_id,mail_key,share_token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(id, to || '', subject, sent ? srvLinksOutOf(body) : body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at, retry, retry ? mailKey : null, null);
+  return { id, sent, provider, detail, attached: attachments.map(a => a.filename), ...(retry ? { retrying: true, job: retry } : {}) };
+}
+/* ONE TRY AT THE MAIL SERVICE: { sent, provider, detail, transient } — `transient` when trying again later may work (it
+   could not be reached or did not answer in time, 429, 5xx). `detail` ends with the sending identity, half of most
+   refusals and not otherwise visible anywhere in the product. */
+async function mailProviderSend(m) {
+  let sent = 0, provider = 'outbox', detail = null, transient = false;
+  try {
+    // Base URL overridable exactly as ANTHROPIC_BASE_URL is, so the refusal
+    // paths can be exercised against a stub instead of live-firing at Resend.
+    const r = await fetch((process.env.RESEND_BASE_URL || 'https://api.resend.com') + '/emails', {
+      method: 'POST',
+      /* W7: every try of one email carries the same key, so a try that reached the service but timed out before its
+         answer is not delivered a second time by the next try (the service keeps the key a day) */
+      headers: { Authorization: 'Bearer ' + mailKey(), 'Content-Type': 'application/json',
+        ...(m.outboxId ? { 'Idempotency-Key': 'hati-' + String(m.outboxId) } : {}) },
+      body: JSON.stringify({ from: m.from, to: [m.to], subject: m.subject, text: m.text,
+        ...(m.html ? { html: String(m.html) } : {}),
+        ...(m.replyTo ? { reply_to: [m.replyTo] } : {}),
+        ...(m.attachments && m.attachments.length ? { attachments: m.attachments } : {}) }),
+      /* RULE 16: a mail service that takes the call and never answers held each send for the browser's own limit (about
+         five minutes); it is asked to answer inside MAIL_HTTP_TIMEOUT_MS, and a late answer is "could not reach", the same
+         outbox row as any refusal */
+      signal: AbortSignal.timeout(MAIL_HTTP_TIMEOUT_MS),
+    });
+    if (r.ok) { sent = 1; provider = 'resend'; }
+    else { provider = 'resend-http-' + r.status; transient = r.status === 429 || r.status >= 500;
+      detail = (await resendError(r)) || `Resend rejected this message (${r.status}).`; }
+  } catch (e) {
+    provider = 'resend-error'; transient = true;
+    detail = `Could not reach Resend. Reference ${srvFailLog('sending mail through Resend', e)}.`;
+  }
+  if (detail) detail += ` · sent from ${m.from}`;
+  return { sent, provider, detail, transient };
+}
+const MAIL_TRIES = 5;
+const mailOutboxShare = id => { const o = id ? db.prepare('SELECT share_token FROM outbox WHERE id=?').get(String(id)) : null; return o && o.share_token ? String(o.share_token) : null; };
+const MAIL_JOB_CTX = id => 'jobs.mail:' + id;
+/* ONE MORE TRY OF A KEPT EMAIL, from the queue: sent → its outbox row says so; still unreachable → the queue tries again
+   later (jobBackoff), and the last try leaves it on the admin's failed list; a refusal no retry changes fails at once */
+async function mailJobDeliver(job) {
+  const pl = db.prepare('SELECT payload FROM job_payloads WHERE id=?').get(job.id);
+  const opened = pl && pl.payload ? secretOpenBytes(Buffer.from(pl.payload), MAIL_JOB_CTX(job.id)) : null;
+  if (!opened) throw jobRefusal('The kept email does not open with this server\'s key.');
+  let m; try { m = JSON.parse(opened.buf.toString('utf8')); } catch (_) { throw jobRefusal('The kept email could not be read.'); }
+  if (!EMAIL_ON()) throw jobRefusal('Email is no longer set up on this server; the message is in the outbox.');
+  const r = await mailProviderSend(m);
+  const row = (sql, ...v) => { try { db.prepare(sql).run(...v); } catch (e) { srvFailLog('the outbox', e); } };
+  if (r.sent) {
+    row('UPDATE outbox SET sent=1, provider=?, body=?, detail=? WHERE id=?', r.provider, srvLinksOutOf(String(m.text || '')),
+      `Sent on try ${job.tries + 1}.` + ((m.attachments || []).length ? ' · attachments: ' + m.attachments.map(a => a.filename).join(', ') : ''), String(m.outboxId || ''));
+    /* "SENT" MEANS SENT: the link this email was about (srvShareMailMark wrote it on the row) learns it went */
+    const sh = mailOutboxShare(m.outboxId);
+    if (sh) row('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=? AND sent_at IS NULL', now(), sh);
+    return { sent: true, outboxId: m.outboxId || null };
+  }
+  const last = !r.transient || job.tries >= job.max_tries;
+  row('UPDATE outbox SET provider=?, detail=? WHERE id=?', r.provider,
+    r.detail + (last ? ` HaTi stopped trying after ${job.tries + 1} tries; it waits on the failed list.` : ' HaTi will try again by itself.'), String(m.outboxId || ''));
+  const sh = last ? mailOutboxShare(m.outboxId) : null;
+  if (sh) row('UPDATE shares SET send_error=? WHERE token=? AND sent_at IS NULL',
+    String(r.detail || 'The email provider refused the message.').slice(0, 300), sh);
+  if (!r.transient) throw jobRefusal(r.detail);
+  const e = new Error('the mail service could not be reached'); e.say = 'The mail service could not be reached. It will be tried again.';
+  throw e;
 }
 
 /* WHAT A ROUTE SAYS ABOUT A MESSAGE IT JUST TRIED TO SEND — one shape, named
@@ -5578,11 +6093,25 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
    documentation has always promised. */
 function mailReport(r) {
   const sent = !!(r && r.sent);
-  return { emailSent: sent, emailConfigured: EMAIL_ON(), outbox: !EMAIL_ON(),
+  return { emailSent: sent, emailConfigured: EMAIL_ON(), outbox: !EMAIL_ON(), ...(r && r.retrying ? { emailRetrying: true } : {}),
     emailError: sent ? null : (r && r.detail) || (EMAIL_ON()
       ? 'The email provider refused the message.'
       : 'Email is not configured on this server — the message is in the outbox.') };
 }
+/* WHAT A LINK'S OWN ROW SAYS ABOUT ITS EMAIL — one writer for every send door (W7, 9 Dec 2026). Sent: sent_at. Kept to
+   be tried again: "not delivered yet", and the queue tells the row when it goes (mailJobDeliver) or stops trying.
+   Refused or in the outbox: why, as before. */
+const SHARE_MAIL_RETRYING = 'Not delivered yet — the mail service did not answer; HaTi is trying again by itself.';
+function srvShareMailMark(token, r, err) {
+  /* a kept email is written down as this link's, so the queue tells the link when it goes (mailJobDeliver) */
+  if (r && r.retrying && r.id) db.prepare('UPDATE outbox SET share_token=? WHERE id=? AND share_token IS NULL').run(String(token), String(r.id));
+  if (r && r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), token);
+  else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
+    .run(r && r.retrying ? SHARE_MAIL_RETRYING
+      : String(err || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), token);
+}
+/* a link whose email the queue is still trying: it is not "bounced", and no press sends it a second email meanwhile */
+const shareMailLive = token => !!db.prepare("SELECT 1 FROM outbox o JOIN jobs j ON j.id = o.job_id WHERE o.share_token=? AND j.status IN ('queued','running') LIMIT 1").get(String(token || ''));
 /* The same three outcomes on a PUBLIC route, where the reader is the
    counterparty rather than the workspace. They must learn that nothing arrived
    — otherwise they sit waiting for a code that is never coming — but the
@@ -5603,7 +6132,9 @@ function mailReportPublic(r) {
    take the mark (srvOnceTake), send and wait, and give it back (srvOnceGiveBack) where nothing went, so the next run
    sends it; count and record only what went. Went = the provider took it, or it waits in the outbox of a server with
    no provider (honest delivery, mailReport's third answer). */
-const srvMailWent = r => !!(r && (r.sent || r.provider === 'outbox'));
+/* W7: an email KEPT to be tried again (`retrying`) went too, as far as a once-only mark is concerned — the queue sends it,
+   so a second run must not send it again (it would arrive twice) */
+const srvMailWent = r => !!(r && (r.sent || r.provider === 'outbox' || r.retrying));
 const srvMailWentN = n => n > 0 || !EMAIL_ON();
 function srvOnceTake(rkey) {
   if (db.prepare('SELECT rkey FROM reminders WHERE rkey=?').get(rkey)) return false;
@@ -6218,9 +6749,48 @@ function backupPrune() {
   const files = backupFilesOnDisk();
   const drop = files.slice(0, Math.max(0, files.length - backupKeep()));
   for (const f of drop) {
-    try { fs.unlinkSync(path.join(BACKUP_DIR, f)); db.prepare('UPDATE backups SET pruned_at=? WHERE file=? AND pruned_at IS NULL').run(now(), f); }
+    try { fs.unlinkSync(path.join(BACKUP_DIR, f)); try { fs.unlinkSync(path.join(BACKUP_DIR, f + '.manifest.json')); } catch (_) { hatiQuiet('server:backupPrune manifest', _); } db.prepare('UPDATE backups SET pruned_at=? WHERE file=? AND pruned_at IS NULL').run(now(), f); }
     catch (e) { console.error('[backup] could not remove an old backup ' + f + ': ' + e.message); }
   }
+}
+/* THE BACKUP'S MANIFEST (Rule 8 deep audit D13, 8 Dec 2026): beside every backup, <file>.manifest.json — its size, its
+   fingerprint (SHA-256 of the whole file), the history chain's last entry at that moment, and a keyed fingerprint over
+   all of it (HMAC-SHA-256 with HATI_INTEGRITY_KEY, which lives in the host's secret store, never in the file). A backup
+   changed after it was made, or a manifest re-made without the key, no longer matches: scripts/restore-backup.js
+   checks it and refuses, or restores only on an explicit --accept-unverified "<reason>", which HaTi then says to the
+   admins at its next start. Without the key no manifest is made, and the restore says so. */
+const BACKUP_MANIFEST_V = 1;
+const backupManifestBody = m => JSON.stringify([BACKUP_MANIFEST_V, m.file, m.at, m.bytes, m.sha256, m.chainSeq, m.chainHead, m.contracts]);
+function backupManifestWrite(full, { file, at, bytes, sha256 }) {
+  if (!INTEGRITY_KEY) { console.error(`[backup] ${file}: NO MANIFEST — ${INTEGRITY_KEY_SAY}. A restore of this backup cannot be verified.`); return null; }
+  const d = new DatabaseSync(full, { readOnly: true });
+  let head, contracts;
+  try { head = d.prepare('SELECT seq, row_hash FROM history_chain ORDER BY seq DESC LIMIT 1').get() || { seq: 0, row_hash: 'GENESIS' };
+    contracts = d.prepare('SELECT COUNT(*) n FROM contracts').get().n; } finally { d.close(); }
+  const m = { v: BACKUP_MANIFEST_V, file, at, bytes, sha256, chainSeq: head.seq, chainHead: head.row_hash, contracts };
+  m.mac = integMac(backupManifestBody(m));
+  fs.writeFileSync(full + '.manifest.json', JSON.stringify(m, null, 2));
+  return m;
+}
+/* A RESTORE THAT COULD NOT BE VERIFIED, ACCEPTED BY A PERSON: the restore script leaves a note in the data folder; the
+   start reads it once, says it loudly, writes it into the protections' log (shown to admins for PROT_SAY_DAYS days)
+   and moves the note aside */
+{
+  const note = path.join(DATA_DIR, 'hati.db.restored.json');
+  try {
+    if (fs.existsSync(note)) {
+      let n = {}; try { n = JSON.parse(fs.readFileSync(note, 'utf8')); } catch (_) { hatiQuiet('server:restored note read', _); }
+      const ok = n.verified === true;
+      const detail = { at: String(n.at || ''), file: String(n.file || ''), verified: ok,
+        ...(ok ? {} : { why: String(n.why || 'the restore note could not be read').slice(0, 300), reason: String(n.reason || '').slice(0, 300) }) };
+      txn0(() => integrityEvent(ok ? 'restored' : 'restored-unverified', detail));
+      if (ok) console.log(`[HaTi] Started on a restored backup: ${detail.file} (verified against its manifest), restored ${detail.at}.`);
+      else console.error(`[HaTi] RESTORED FROM A BACKUP THAT COULD NOT BE VERIFIED: ${detail.file} — ${detail.why}. Accepted by hand: "${detail.reason}". Admins are shown this.`);
+      fs.renameSync(note, note + '.seen-' + Date.now());
+      /* the start's history check was made before this line was written: the check after the start reads it all again */
+      historyIntegrity = null;
+    }
+  } catch (e) { srvFailLog('reading the restore note', e); }
 }
 const backupView = r => r && ({ id: r.id, at: r.at, file: r.file, bytes: r.bytes, sha256: r.sha256, reason: r.reason,
   error: r.error || null, offsite: r.offsite || null, offsiteError: r.offsite_error || null, kept: !r.pruned_at,
@@ -6243,6 +6813,7 @@ async function backupNow({ reason = 'schedule', by = null } = {}) {
     const digest = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
     const id = db.prepare('INSERT INTO backups (at, file, bytes, sha256, reason, by_id) VALUES (?,?,?,?,?,?)').run(at, file, bytes, digest, reason, by).lastInsertRowid;
     row = db.prepare('SELECT * FROM backups WHERE id=?').get(id);
+    backupManifestWrite(full, { file, at, bytes, sha256: digest });
   } catch (e) {
     /* RULE 9: the detail goes to the server log under a reference; the admins' backup list keeps the sentence and it */
     const said = `The backup could not be made. Reference ${srvFailLog('the backup', e)}.`;
@@ -6258,6 +6829,14 @@ async function backupNow({ reason = 'schedule', by = null } = {}) {
       const put = s3SignedPut(store, key, gz);
       const r = await fetch(put.url, { method: 'PUT', headers: put.headers, body: gz, signal: AbortSignal.timeout(10 * 60 * 1000) });
       if (!r.ok) { const err = new Error('the store answered ' + r.status + ' ' + String(await r.text().catch((err) => { hatiQuiet('server:backupNow (2)', err); return ''; })).slice(0, 200)); err.status = r.status; throw err; }
+      /* its manifest travels with it, beside it in the store (D13) */
+      const mf = path.join(BACKUP_DIR, file + '.manifest.json');
+      if (fs.existsSync(mf)) {
+        const mb = fs.readFileSync(mf), mkey = store.prefix + file + '.manifest.json';
+        const mput = s3SignedPut(store, mkey, mb);
+        const r2 = await fetch(mput.url, { method: 'PUT', headers: { ...mput.headers, 'content-type': 'application/json' }, body: mb, signal: AbortSignal.timeout(60 * 1000) });
+        if (!r2.ok) { const err = new Error('the store answered ' + r2.status + ' for the manifest'); err.status = r2.status; throw err; }
+      }
       db.prepare("UPDATE backups SET offsite='sent', offsite_key=? WHERE id=?").run(key, row.id);
     } catch (e) {
       /* RULE 9: the store's own words stay in the server log under a reference; the list says the sentence, the
@@ -6267,6 +6846,7 @@ async function backupNow({ reason = 'schedule', by = null } = {}) {
       db.prepare("UPDATE backups SET offsite='failed', offsite_key=?, offsite_error=? WHERE id=?").run(key, said, row.id);
     }
   }
+  Promise.resolve(anchorSend('backup')).catch(err => hatiQuiet('server:anchorSend (backup)', err));
   return backupView(db.prepare('SELECT * FROM backups WHERE id=?').get(row.id));
 }
 function backupDue() {
@@ -6589,6 +7169,7 @@ app.get('/api/bootstrap', auth, (req, res) => {
     keeping: req.user.role === 'admin' ? kpSummary(req.user) : undefined,
     /* the day each clash in who may do what was first seen: an admin's */
     clashSeen: req.user.role === 'admin' ? clashSeenBook() : undefined,
+    integrity: req.user.role === 'admin' ? integrityBook(req.user) : undefined,
     /* Whether this workspace can send email at all. The server has always known
        it and reported it on individual screens — creating a share, opening a
        link, requesting a signing code — which meant the answer only ever
@@ -7093,6 +7674,8 @@ app.get('/api/contracts/:id', auth, (req, res) => {
      reader the folder names gets this far (the scope check above). */
   const psTrail = psTrailFor(r.folder, req.params.id);
   if (psTrail) { out._opens = psTrail.opens; out._access = psTrail.access; if (psTrail.cut) out._opensCut = psTrail.cut; }
+  /* where it came from, told through the reader's walls (srvTplOriginOf): transport, never the record */
+  { const o = srvTplOriginOf(c, req.user); if (o) out._tpl = o; }
   /* APPROVAL BEFORE SIGNING (23 Sep 2026): who on this contract needs a named
      approval, read with the whole roster — a colleague's rule is an admin-only
      fact about THEM, but that this contract cannot be signed until somebody
@@ -7107,7 +7690,12 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   if (out._valuesHidden) out._ruleState = srvValueRuleState(c, req.user);
   /* VERIFY SEAL FOR A READER WITHOUT THE MONEY (Deep Check R8-14): the seal binds the value they are never sent, so the
      record half of the check is made here, off the stored record, and only its answer travels. Transport, never record. */
-  if (out._valuesHidden && c.hash && !['PRE-SEEDED', 'MIGRATED'].includes(c.hash)) out._sealRecordOk = srvSealRecordOk(c);
+  if (out._valuesHidden && c.hash && !srvSealIsFile(c)) out._sealRecordOk = srvSealRecordOk(c);
+  /* A KEYED SEAL (v4+, Rule 8 D11) is checked only here, where the key is: its answer travels to every reader (null = the
+     key is missing, so it cannot be checked) */
+  if (srvSealKeyed(c) && c.hash) out._sealRecordOk = srvSealRecordOk(c);
+  /* an older kind of seal on a contract signed after keyed sealing began is broken for every reader (fresh review) */
+  if (srvSealDowngraded(c)) out._sealRecordOk = false;
   /* The Contract Brief rides along as TRANSPORT (_brief, from its own table —
      WO-2): never part of the record, stripped again on PUT. A reader without
      canViewValues gets it with the money section removed — the same masking
@@ -7973,6 +8561,7 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
   delete c._readings;        // idea 7: the plain-English layer, off its own table
   delete c._signNeeds; delete c._signState; delete c._ruleState; delete c._sealRecordOk;   // approval before signing: read here, never stored
   delete c._opens; delete c._access; delete c._opensCut;   // a private folder's trail: read here, never stored
+  delete c._tpl;   // where it came from (srvTplOriginOf): read on GET, never stored
   delete c._codeName; delete c._codeNamed;   // a confidential deal's code name: its own table, never the record
   delete c._reach;           // can they still answer: read off the links, never stored (srvReach)
   delete c._roundPrep;       // Copilot's prepared answers to their round: its own table (runRoundPrep)
@@ -7981,6 +8570,20 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
   let prev = null;
   if (existing) { try { prev = JSON.parse(existing.json); } catch (_) { hatiQuiet('server:PUT /api/contracts/:id (1)', _); prev = null; } }
 
+  /* ---- A SAMPLE IS BORN ONE, NEVER MADE ONE (Rule 8 deep audit D10, 8 Dec 2026) ---- the demo samples are stamped
+     `seeded` when the workspace is made (POST /api/setup); Clear samples deletes by that stamp. A save that ADDED it made
+     any contract — a signed one too — deletable by the next Clear samples. A save keeps the stamp it found; it never adds one. */
+  if (c.seeded === true && !(prev && prev.seeded === true))
+    return res.status(409).json({ sampleMark: true, error: 'Only the sample contracts made with the workspace are samples. A contract cannot be marked as one.' });
+
+  /* ---- AN ARCHIVED DRAFTING TEMPLATE MAKES NO NEW CONTRACT (owner, 8 Dec 2026: "Add archive") ---- a NEW record that
+     names a template the list holds archived is refused, as POST /api/templates/:id/contracts refuses an archived company
+     standard; contracts already made from it are untouched */
+  if (!prev) {
+    const named = String(c.templateId || c.templateRef || '');
+    const arch = named && ((getSetting('appSettings') || {}).customTemplates || []).find(t => t && String(t.id) === named && t.archived === true);
+    if (arch) return res.status(409).json({ archivedTemplate: true, error: `“${arch.name || 'This template'}” is archived — restore it on the Templates page before drafting from it` });
+  }
   /* ---- A STATUS THE PRODUCT KNOWS (R5-11) ---- asked when the save MOVES it */
   if ((!prev || String(prev.status || '') !== String(c.status || '')) && (prev || (c.status != null && c.status !== '')) && !CONTRACT_STATUSES.includes(String(c.status)))
     return res.status(400).json({ error: `"${String(c.status).slice(0, 40)}" is not a status a contract can have.` });
@@ -8672,6 +9275,9 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
        copy of any words (which the Dossier then drew as the paper of record), its own fingerprints, its own seal. What
        the person says stands (how it was signed, the day it was signed); the file's fingerprint is measured off the
        stored file, no frozen copy is kept (the signed copy is the document of record), and the v3 seal is made here. */
+    /* NO KEY, NO SEAL (Rule 8 D11): the filing is refused, and says why, rather than sealed with a fingerprint anyone holding
+       the file could make again */
+    if (!INTEGRITY_KEY) return res.status(503).json({ sealKey: false, error: `HaTi cannot seal this filing: ${INTEGRITY_KEY_SAY}. An admin sets HATI_INTEGRITY_KEY in the host's secret store; then file it again.` });
     const ex0 = c.execution || {};
     const scRow = hoFileRow(sc.file.fileId);
     if (scRow && scRow.data) c.signedCopy = { ...c.signedCopy, file: { ...c.signedCopy.file, sha256: srvSha256(scRow.data) } };
@@ -8682,8 +9288,8 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
       fileId: sc.file.fileId, signedOn: signedDay,
       firstParty: String(c.party || ((getSetting('org') || {}).name) || ''), sealedBy: 'server' };
     c.signedAt = signedDay || filedAt;
-    c.sealVersion = 3;
-    c.hash = srvSha256(srvSealString(c));
+    c.sealVersion = 5;                  /* Rule 8 D11/D12: v3's string with the deal's facts, keyed */
+    c.hash = srvSealHash(c);
   }
   /* ---------- WHICH DRAWER A CONTRACT IS FILED IN IS AN ADMIN'S TO CHANGE ----------
      This route already asked TWO questions about folders, both of them SCOPE
@@ -9434,7 +10040,8 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
   const filedOutside = !!(prev && !isExecutedRow(prev) && isExecutedRow(c) && c.execution && c.execution.offPlatform && c.execution.method === 'outside');
   if (prev && !isExecutedRow(prev) && !filedOutside) {
     for (const k of ['execution', 'hash', 'sealVersion', 'signedAt']) { if (prev[k] === undefined) delete c[k]; else c[k] = prev[k]; }
-    if (srvSealWanted(c) && srvSealPrepReady(c)) { srvSealNow(c, now()); sealedNow = true; }
+    if (srvSealWanted(c) && INTEGRITY_KEY && srvSealPrepReady(c)) { srvSealNow(c, now()); sealedNow = true; }
+    else if (srvSealWanted(c) && srvSealWaitNoKey(c, prev)) { if (c.status === 'Signed' && prev.status !== 'Signed') c.status = prev.status; }
     else if (c.status === 'Signed' && prev.status !== 'Signed') {
       c.status = prev.status;
       if (srvSealWanted(c) && !(c.audit || []).concat(prev.audit || []).some(a => a && a.action === 'Seal waiting'))
@@ -9779,15 +10386,12 @@ app.put('/api/settings', auth, admin, (req, res) => {
      this blob carries, the stored list stands — a stale copy saved from another
      tab must not open a private stream or drop a named person. */
   if ('privateStreams' in stored) incoming.privateStreams = stored.privateStreams; else delete incoming.privateStreams;
-  /* a template filed in a private stream this admin is not named on never reached their browser, so their blob is
-     missing it — the stored one stands (Deep Check round 2, owner 29 Nov 2026) */
-  if ('customTemplates' in incoming) incoming.customTemplates = tplListKeepHidden(incoming.customTemplates, stored.customTemplates, req.user);
-  /* a saved template moved out of a private stream (owner, 30 Nov 2026): this blob is an admin's, so the move stands
-     and everyone the stream names is told — on the stream log just kept above */
-  if ('customTemplates' in incoming) for (const m of tplListMoves(incoming.customTemplates, stored.customTemplates)) {
-    const no = tplStreamMoveRefusal(m.from, m.to, req.user); if (no) return res.status(403).json(no);
-    tplStreamMoveTell(incoming, m.from, m.tpl, m.to, req.user);
-  }
+  /* THE TEMPLATE LIST IS WRITTEN BY ITS OWN ROUTE ONLY (Deep Check of the template-delete change, 8 Dec 2026): PUT
+     /api/settings/templates asks the new-paper grant, refuses a delete while a contract names the template, and writes
+     every delete on the trail; this whole-settings blob (sent by every settings save, from any tab however old) never
+     adds, rewrites or drops a template — the stored list stands, as privateStreams' does. It also keeps a private
+     stream's templates and their stream moves, which that route handles. */
+  if ('customTemplates' in stored) incoming.customTemplates = stored.customTemplates; else delete incoming.customTemplates;
   /* signFolders.by is the same kind of map — who may sign in which folder — and
      it keeps the same protection: the SWITCH rides this blob, the MAP does not,
      and a save that does not carry the map keeps the stored one. */
@@ -9969,18 +10573,37 @@ function srvMailroomStamp(next, prev, user) {
      believed (and mailroomSeal drops any fingerprint that is not the stored one);
    · only `{ off: true }` switches it off.
    Who it names and who saved it stay the server's word (srvMailroomStamp). Answers a refusal sentence, or null. */
+const MAILROOM_TRUSTED_MAX = 50;
+const MAILROOM_AUTHSERV_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}\.)*[a-z0-9-]{1,63}$/;
 function srvMailroomPut(incoming, stored, user) {
   const obj = m => (m && typeof m === 'object' && !Array.isArray(m)) ? m : null;
   const sto = obj(stored.mailroom), inc = obj(incoming.mailroom);
   if (!inc) { if (sto) incoming.mailroom = sto; else delete incoming.mailroom; return null; }
   if (inc.off === true) { incoming.mailroom = {}; return null; }
   const typed = typeof inc.key === 'string' ? inc.key.trim() : '';
+  /* A STALE PAGE NEVER CHANGES THE MAILROOM (Deep Check, 9 Dec 2026): every settings save sends the whole settings, the
+     Mailroom's copy as that page last saw it — so admin B, saving some other setting, put back the plain key admin A
+     had just switched off (and its trusted list, stream and person). Only the Mailroom's own Save (it says `panel`)
+     or a new key changes it; any other save keeps the stored Mailroom as it is, the H-3 rule for folder access. */
+  if (!typed && inc.panel !== true && sto) { incoming.mailroom = sto; return null; }
   if (typed && typed.length < 24) return 'The Mailroom key must be at least 24 characters long.';
   const keyHash = typed ? mailroomFp(typed) : String((sto && sto.keyHash) || '');
   if (!keyHash) { incoming.mailroom = {}; return null; }
+  /* W1: the plain key is taken only while switched on — off for a new Mailroom, kept as it was when a save does not
+     say; W2: the senders an admin trusts (addresses, cleaned, at most MAILROOM_TRUSTED_MAX), kept when a save does not say */
+  const plainKey = typeof inc.plainKey === 'boolean' ? inc.plainKey : !!(sto && sto.keyHash && sto.plainKey === true);
+  const trusted = Array.isArray(inc.verifiedSenders) ? inc.verifiedSenders : ((sto && Array.isArray(sto.verifiedSenders)) ? sto.verifiedSenders : []);
+  const verifiedSenders = [...new Set(trusted.map(a => cleanEmail(a)).filter(validEmail))].slice(0, MAILROOM_TRUSTED_MAX);
+  if (Array.isArray(inc.verifiedSenders) && inc.verifiedSenders.length > MAILROOM_TRUSTED_MAX)
+    return `At most ${MAILROOM_TRUSTED_MAX} trusted sender addresses.`;
+  /* whose check is believed (the authserv-id the admin's mail service writes first on its Authentication-Results line) */
+  const authServId = typeof inc.authServId === 'string' ? inc.authServId.trim().toLowerCase() : String((sto && sto.authServId) || '');
+  if (authServId && !MAILROOM_AUTHSERV_RE.test(authServId)) return 'The email service\'s check name is a host name, like mx.example.com.';
   const pick = m => ({ keyHash: m.keyHash, folder: String(m.folder || ''),
-    ...(m.ownerId != null && m.ownerId !== '' ? { ownerId: m.ownerId } : {}), ...(m.savedById ? { savedById: m.savedById } : {}) });
-  const one = srvMailroomStamp(pick({ ...inc, keyHash }), sto && sto.keyHash ? pick(sto) : null, user);
+    ...(m.ownerId != null && m.ownerId !== '' ? { ownerId: m.ownerId } : {}), ...(m.savedById ? { savedById: m.savedById } : {}),
+    plainKey: m.plainKey === true, verifiedSenders: Array.isArray(m.verifiedSenders) ? m.verifiedSenders : [],
+    ...(m.authServId ? { authServId: String(m.authServId) } : {}) });
+  const one = srvMailroomStamp(pick({ ...inc, keyHash, plainKey, verifiedSenders, authServId }), sto && sto.keyHash ? pick(sto) : null, user);
   /* a typed key travels to setSetting as the key, where mailroomSeal makes the same fingerprint and drops it */
   if (typed) { delete one.keyHash; one.key = typed; }
   incoming.mailroom = one;
@@ -10425,12 +11048,20 @@ const paperMaker = (req, res, next) => {
    it. Nothing else can be reached from here: the query names the flag, and the
    response says what went and what stayed so a wrong answer is visible rather
    than silent. */
+/* A SIGNED AGREEMENT IS NEVER A SAMPLE (Rule 8 deep audit D10): a sample is born "Signed" with the placeholder seal
+   PRE-SEEDED and nobody's signature. Anything carrying a real signature, a signer marked signed, a frozen copy or any
+   other seal is a record, whatever stamp it wears — Clear samples keeps it and says so (`keptSigned`). */
+const srvSampleIsReallySigned = c => !!(c && (anySignatureRow(c) || (c.execution && (c.execution.at || c.execution.textHash || c.execution.html))
+  || (c.hash && c.hash !== 'PRE-SEEDED') || c.signedCopy || c.handover));
 app.post('/api/demo/clear', auth, admin, (req, res) => {
   const rows = db.prepare('SELECT id, json FROM contracts').all();
-  const doomed = [];
+  const doomed = [], keptSigned = [], keptHeld = [];
   for (const r of rows) {
     let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:POST /api/demo/clear', _); continue; }
-    if (c && c.seeded === true) doomed.push({ id: r.id, fileIds: contractFileIds(c) });
+    if (!(c && c.seeded === true)) continue;
+    if (srvSampleIsReallySigned(c)) { keptSigned.push(r.id); continue; }
+    if (c.hold && c.hold.at) { keptHeld.push(r.id); continue; }
+    doomed.push({ id: r.id, fileIds: contractFileIds(c) });
   }
   /* a file a kept contract holds too stays (Deep Check R20-3) */
   { const ids = doomed.map(d => d.id); for (const d of doomed) d.fileIds = d.fileIds.filter(fid => !fileHeldElsewhere(fid, ids)); }
@@ -10443,7 +11074,7 @@ app.post('/api/demo/clear', auth, admin, (req, res) => {
       db.prepare('DELETE FROM contracts WHERE id=?').run(d.id);
     }
   });
-  res.json({ ok: true, removed: doomed.map(d => d.id), kept: rows.length - doomed.length });
+  res.json({ ok: true, removed: doomed.map(d => d.id), kept: rows.length - doomed.length, keptSigned, keptHeld });
 });
 
 app.put('/api/settings/sign-folders', auth, admin, (req, res) => {
@@ -10516,7 +11147,9 @@ app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, re
   const s = getSetting('appSettings') || {};
   /* A NEW NAME NEARLY ANOTHER'S IS REFUSED (fix brief, 2 Dec 2026, #18) — only a name this save brings or changes, so
      a list that already holds two (made before this rule) is never stuck: the admin tidies them in their own time */
-  let streams = filingRows(b.valueStreams, ['ic', 'color', 'desc']);
+  /* A LIST LEFT OUT OF THE SAVE IS KEPT AS IT IS (Rule 2 fix P3, reviewer's finding): a save that sends only the streams
+     never empties the categories, nor the other way round — for an admin too; an empty list sent on purpose still empties */
+  let streams = b.valueStreams == null ? (Array.isArray(s.valueStreams) ? s.valueStreams : []) : filingRows(b.valueStreams, ['ic', 'color', 'desc']);
   const before = new Map((Array.isArray(s.valueStreams) ? s.valueStreams : []).map(v => [String(v.id), String(v.name || '')]));
   /* A STREAM'S NAME IS AN ADMIN'S TO CHANGE (owner, 2 Dec 2026: "how do I change the name of a folder as an admin?"): an
      Editor may add a stream from the filing picker, never rename one; and a stream missing from an Editor's list (one
@@ -10527,6 +11160,17 @@ app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, re
     const sent = new Set(streams.map(v => v.id));
     streams = streams.concat((Array.isArray(s.valueStreams) ? s.valueStreams : []).filter(v => v && !sent.has(String(v.id))));
   }
+  /* A CATEGORY THE SAME WAY (Rule 2 fix P3, 8 Dec 2026): an Editor adds one from the template picker, never renames or
+     removes one — a category missing from their list (or an empty list) is kept, as a stream is; a rename is refused */
+  let cats = b.templateCategories == null ? (Array.isArray(s.templateCategories) ? s.templateCategories : []) : filingRows(b.templateCategories, []);
+  if (req.user.role !== 'admin') {
+    const catWas = Array.isArray(s.templateCategories) ? s.templateCategories : [];
+    const catBefore = new Map(catWas.map(c => [String(c.id), String(c.name || '')]));
+    if (cats.find(c => catBefore.has(c.id) && catBefore.get(c.id) !== c.name))
+      return res.status(403).json({ error: 'Only an admin may rename a template category.' });
+    const sent = new Set(cats.map(c => c.id));
+    cats = cats.concat(catWas.filter(c => c && !sent.has(String(c.id))));
+  }
   for (const v of streams) {
     if (before.get(v.id) === v.name) continue;
     const twin = streams.find(o => o !== v && srvFolderNear(o.name, v.name));
@@ -10534,7 +11178,7 @@ app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, re
   }
   setSetting('appSettings', { ...s,
     valueStreams: streams,
-    templateCategories: filingRows(b.templateCategories, []) });
+    templateCategories: cats });
   res.json({ ok: true });
 });
 
@@ -10552,16 +11196,84 @@ function tplListKeepHidden(incoming, stored, u) {
   const hiddenIds = new Set(hidden.map(t => String(t.id || '')).filter(Boolean));
   return incoming.filter(t => tplRecOpenTo(t, u) && !(t && t.id && hiddenIds.has(String(t.id)))).concat(hidden);
 }
+/* WHAT A SAVE OF THE TEMPLATE LIST DOES TO THE PAPER (Rule 2 fix P2, 8 Dec 2026; owner: "Delete needs permission",
+   "Their paper stays open"): compared against the STORED list, by id — a template of OURS added, its words, blanks or
+   history changed, or one taken away is new paper, and asks the grant POST /api/templates asks (mayMakeNewPaperRow).
+   Only its name and its stream may change without it: renaming and re-filing stay any template manager's. The OTHER
+   SIDE'S paper (theirs: true, kept as it came) is not ours and stays open — but turning ours into theirs, or theirs into
+   ours, is a rewrite. A stored template with no id (an old record) is matched by its whole content. Returns what moved,
+   or null. */
+/* archiving one and restoring it are filing too (owner, 8 Dec 2026: "Add archive"), as a company standard's archive is
+   any template manager's (PATCH /api/templates/:id): undone by Restore, nothing it says changes */
+const TPL_LIST_FILING_KEYS = new Set(['name', 'folder', 'archived', 'archivedAt', 'archivedBy']);
+function tplListPaperMove(kept, stored) {
+  const theirs = t => !!(t && t.theirs === true);
+  const olds = (Array.isArray(stored) ? stored : []).filter(Boolean);
+  const was = new Map(olds.filter(t => t.id != null && t.id !== '').map(t => [String(t.id), t]));
+  const loose = olds.filter(t => t.id == null || t.id === '').map(t => JSON.stringify(t));
+  const seen = new Set();
+  for (const t of (Array.isArray(kept) ? kept : [])) {
+    if (!t) continue;
+    const id = t.id != null ? String(t.id) : '';
+    if (!id) {
+      const i = loose.indexOf(JSON.stringify(t));
+      if (i >= 0) { loose.splice(i, 1); continue; }
+      if (theirs(t)) continue;
+      return 'add';
+    }
+    const old = was.get(id);
+    if (seen.has(id)) return 'add';
+    seen.add(id);
+    if (!old) { if (theirs(t)) continue; return 'add'; }
+    if (theirs(old) !== theirs(t)) return 'rewrite';
+    if (theirs(t)) continue;
+    for (const k of new Set([...Object.keys(old), ...Object.keys(t)])) {
+      if (TPL_LIST_FILING_KEYS.has(k)) continue;
+      if (JSON.stringify(old[k]) !== JSON.stringify(t[k])) return 'rewrite';
+    }
+  }
+  for (const [id, t] of was) if (!seen.has(id) && !theirs(t)) return 'remove';
+  for (const j of loose) if (!theirs(JSON.parse(j))) return 'remove';   /* j is our own JSON.stringify: it reads */
+  return null;
+}
 app.put('/api/settings/templates', auth, templateManager, passwordCurrent, (req, res) => {
   const list = req.body && req.body.customTemplates;
   if (!Array.isArray(list)) return res.status(400).json({ error: 'customTemplates must be an array' });
+  /* every entry is a template: an empty or odd entry was stored as it came and broke every reader's list (Rule 2 fix P2,
+     reviewer's finding) */
+  if (list.some(t => !t || typeof t !== 'object' || Array.isArray(t))) return res.status(400).json({ error: 'Every template in the list must be a template.' });
   const s = getSetting('appSettings') || {};
   const kept = tplListKeepHidden(list, s.customTemplates, req.user);
+  { const move = tplListPaperMove(kept, s.customTemplates);
+    if (move && !mayMakeNewPaperRow(req.user)) return res.status(403).json({ newPaper: move,
+      error: move === 'remove' ? 'Deleting one of our templates is new paper, or your list is out of date: reload the page and try again. You may rename, re-file and draft from any template. Ask an administrator, or send a request to the contracts team.' : 'Adding or rewriting one of our templates is new paper, or your list is out of date: reload the page and try again. You may rename, re-file and draft from any template, and keep the other side\'s paper, but not change what ours says. Ask an administrator, or send a request to the contracts team.' }); }
+  /* a template taken off the list: refused while any contract names it, else written on the trail (owner, 8 Dec 2026) */
+  const keptIds = new Set(kept.filter(t => t && t.id != null && t.id !== '').map(t => String(t.id)));
+  const gone = (Array.isArray(s.customTemplates) ? s.customTemplates : []).filter(t => t && t.id != null && t.id !== '' && !keptIds.has(String(t.id)));
+  { const no = gone.map(t => tplInUseRefusal(t.id, t.name || 'this template', req.user,
+      'it can be archived, never deleted')).find(Boolean);
+    if (no) return res.status(409).json(no); }
+  /* ARCHIVE · RESTORE stamped by the server, never as the page sends it, and written on the trail (owner, 8 Dec 2026) */
+  const was = new Map((Array.isArray(s.customTemplates) ? s.customTemplates : []).filter(t => t && t.id != null && t.id !== '').map(t => [String(t.id), t]));
+  const flips = [];
+  for (let i = 0; i < kept.length; i++) {
+    const t = kept[i]; if (!t || t.id == null || t.id === '') continue;
+    const old = was.get(String(t.id)); const on = t.archived === true, wasOn = !!(old && old.archived === true);
+    const n = { ...t };
+    if (on && !wasOn) { n.archived = true; n.archivedAt = now(); n.archivedBy = (req.user && req.user.name) || ''; flips.push(['archived', n]); }
+    else if (on) { n.archivedAt = old.archivedAt; n.archivedBy = old.archivedBy; }
+    else { delete n.archived; delete n.archivedAt; delete n.archivedBy; if (wasOn) flips.push(['restored', n]); }
+    kept[i] = n;
+  }
   const moves = tplListMoves(kept, s.customTemplates);
   { const no = moves.map(m => tplStreamMoveRefusal(m.from, m.to, req.user)).find(Boolean); if (no) return res.status(403).json(no); }
   let next = { ...s, customTemplates: kept };
   for (const m of moves) next = tplStreamMoveTell(next, m.from, m.tpl, m.to, req.user);
-  setSetting('appSettings', next);
+  txn(() => {
+    setSetting('appSettings', next);
+    for (const t of gone) tplDeleteLog(req.user, t.theirs === true ? 'theirs' : 'list', t);
+    for (const [k, t] of flips) tplDeleteLog(req.user, k, t);
+  });
   res.json({ ok: true });
 });
 
@@ -10916,7 +11628,10 @@ app.get('/api/ai/config', auth, (req, res) => {
        falls back to the built-in interpreter in the other -- and the confirm
        that asks for that press has to name the real cost. */
     envKey: !!process.env.ANTHROPIC_API_KEY,
-    hint: k ? ('••••' + k.slice(-4)) : '',
+    /* THE KEY'S LAST FOUR ARE AN ADMIN'S (Rule 2 fix P4, 8 Dec 2026): they are how an admin tells which key is in, on the
+       admin-only Jambo settings; every other seat is told only that one is set (configured) — as the mail key's hint
+       already rides only the admin's routes (mailCfgOf) */
+    hint: k && req.user.role === 'admin' ? ('••••' + k.slice(-4)) : '',
     // resolved model per tier — never the key
     models: { fast: aiModelForTier('fast'), deep: aiModelForTier('deep') },
     tiers: {
@@ -14170,12 +14885,17 @@ function colNameOf(question) {
 }
 function colAskKeep(req, q, at, keep) {
   let ask = db.prepare('SELECT * FROM column_asks WHERE qkey=?').get(q.qkey);
-  if (ask) db.prepare('UPDATE column_asks SET name=?, last_used_at=? WHERE id=?').run(q.name, at, ask.id);
+  /* THE NEWEST NAME WINS ONLY FOR WHO MAY RENAME IT (Rule 2 fix P3, 8 Dec 2026): asking the same words renamed the team's
+     column for anyone; now the name moves only for the asker, the keeper or an admin (colMayUnkeep, the rename route's
+     own check) — anyone else's ask just uses it */
+  if (ask) db.prepare('UPDATE column_asks SET name=?, last_used_at=? WHERE id=?').run(colMayUnkeep(req, ask) ? q.name : ask.name, at, ask.id);
   else db.prepare('INSERT INTO column_asks (id,qkey,question,name,created_by,created_by_name,created_at,last_used_at) VALUES (?,?,?,?,?,?,?,?)')
     .run('ca_' + crypto.randomBytes(8).toString('hex'), q.qkey, q.question, q.name, String(req.user.id), req.user.name || req.user.email || '', at, at);
   ask = db.prepare('SELECT * FROM column_asks WHERE qkey=?').get(q.qkey);
   /* a PACK's question is the company's standard set, so it is kept by itself */
-  if (keep && !ask.kept) { db.prepare('UPDATE column_asks SET kept=1, kept_by=? WHERE id=?').run(String(req.user.id), ask.id); ask.kept = 1; }
+  /* … and its keeper stays whoever first asked it: keeping it by a pack gives the person who pressed no right to rename
+     or drop someone else's question (Rule 2 fix P3, reviewer's note) */
+  if (keep && !ask.kept) { db.prepare('UPDATE column_asks SET kept=1, kept_by=? WHERE id=?').run(String(ask.created_by || req.user.id), ask.id); ask.kept = 1; }
   return ask;
 }
 /* HOW A CELL IS READ (owner, 25 Oct 2026: "fix the eight misses" of the live
@@ -15889,7 +16609,7 @@ const intakeRow = r => ({ id: r.id, title: r.title, need: r.need, counterparty: 
   assignee: r.assignee_id ? { id: r.assignee_id, name: r.assignee_name || '' } : null,
   takenAt: r.assignee_id && r.taken_at ? r.taken_at : null,
   promisedAt: r.promised_at || null, lane: r.lane || null,
-  trackToken: r.track_token || null, answers: intakeAnswersOf(r), files: intakeFilesOf(r.id),
+  trackToken: r.track_sealed ? (secretOpen(r.track_sealed, TRACK_TOKEN_CTX) || null) : null, answers: intakeAnswersOf(r), files: intakeFilesOf(r.id),
   check: r.check_state ? { state: r.check_state, note: r.check_note || '', at: r.check_at || null,
     by: r.check_by_id ? { id: r.check_by_id, name: r.check_by_name || '' } : null,
     answer: r.check_answer || '', answeredAt: r.check_answered_at || null } : null,
@@ -15957,9 +16677,9 @@ app.post('/api/intake', auth, passwordCurrent, rlIntake, async (req, res) => {  
      from crypto — the same source every share link uses. */
   const track = rid(24);
   const answers = intakeAnswersClean(b.answers);
-  db.prepare(`INSERT INTO intake_requests (id,title,need,counterparty,folder,status,by_id,by_name,created_at,track_token,answers)
-    VALUES (?,?,?,?,?,'open',?,?,?,?,?)`)
-    .run(id, title, need, clean(b.counterparty).slice(0, 200), folder, req.user.id, req.user.name || '', now(), track,
+  db.prepare(`INSERT INTO intake_requests (id,title,need,counterparty,folder,status,by_id,by_name,created_at,track_token,track_sealed,answers)
+    VALUES (?,?,?,?,?,'open',?,?,?,?,?,?)`)
+    .run(id, title, need, clean(b.counterparty).slice(0, 200), folder, req.user.id, req.user.name || '', now(), srvTokenKey(track), secretSeal(track, TRACK_TOKEN_CTX),
       Object.keys(answers).length ? JSON.stringify(answers) : null);
   for (const f of attached.files) {
     const fid = 'IKF-' + rid(8);   /* the bytes sealed at rest, bound to this row (E2) */
@@ -16605,6 +17325,7 @@ const jobBackoff = n => Math.min(JOB_RETRY_CAP_MS, JOB_RETRY_MS * Math.pow(4, Ma
 const JOB_KINDS = {
   mailroom: { run: job => mailroomJobRun(job), via: { method: 'POST', path: '/api/mailroom', params: {} } },
   webhook: { run: job => webhookDeliver(job), via: null },
+  mail: { run: job => mailJobDeliver(job), via: null },
   export: { run: null, via: null },   // run while its admin waits (jobRunNow); recorded here so a failure is listed
 };
 /* a refusal that no retry can change (an email that is not JSON, an address refused): failed at once, said plainly */
@@ -16747,13 +17468,17 @@ setInterval(jobsPump, JOB_TICK_MS).unref();
 /* THE LIST (admins): what failed, what waits — newest first, a cut said (`more`), never silent */
 app.get('/api/jobs', auth, admin, (req, res) => {
   const want = JOB_STATES.includes(String(req.query.status || '')) ? String(req.query.status) : null;
+  /* one kind's own list and counts (the Mailroom panel asks for its emails only — a mail or webhook job is not
+     "waiting to be filed", and other kinds' failures never push its own off the list) */
+  const kind = Object.prototype.hasOwnProperty.call(JOB_KINDS, String(req.query.kind || '')) ? String(req.query.kind) : null;
   const cols = 'id, kind, status, tries, max_tries, next_at, about, error, retried_by, retried_at, created_at, updated_at';
-  const rows = want
-    ? db.prepare(`SELECT ${cols} FROM jobs WHERE status=? ORDER BY updated_at DESC LIMIT ?`).all(want, JOB_LIST_MAX + 1)
-    : db.prepare(`SELECT ${cols} FROM jobs ORDER BY updated_at DESC LIMIT ?`).all(JOB_LIST_MAX + 1);
+  const where = [want ? 'status=?' : null, kind ? 'kind=?' : null].filter(Boolean);
+  const args = [want, kind].filter(Boolean);
+  const rows = db.prepare(`SELECT ${cols} FROM jobs ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY updated_at DESC LIMIT ?`).all(...args, JOB_LIST_MAX + 1);
   const counts = {};
   for (const s of JOB_STATES) counts[s] = 0;
-  for (const r of db.prepare('SELECT status, COUNT(*) n FROM jobs GROUP BY status').all()) counts[r.status] = r.n;
+  for (const r of (kind ? db.prepare('SELECT status, COUNT(*) n FROM jobs WHERE kind=? GROUP BY status').all(kind)
+    : db.prepare('SELECT status, COUNT(*) n FROM jobs GROUP BY status').all())) counts[r.status] = r.n;
   res.json({ jobs: rows.slice(0, JOB_LIST_MAX).map(jobPublic), more: rows.length > JOB_LIST_MAX, counts });
 });
 /* TRY AGAIN (admins): a failed job back in the queue with its tries afresh; the work itself refuses to file twice */
@@ -16818,6 +17543,22 @@ const MAILROOM_TYPES = {
 const mailroomKeyHash = () => { const h = String(((getSetting('appSettings') || {}).mailroom || {}).keyHash || '');
   return /^sha256:[0-9a-f]{64}$/.test(h) ? h : ''; };
 const mailroomOn = () => !!mailroomKeyHash();
+/* THE PLAIN KEY IS THE WEAKER WAY (W1, owner 9 Dec 2026): a post carrying only the key has no time stamp, so a copy of
+   it can be sent again at any time. It is taken only while an admin has switched it on (`plainKey`), off for a new
+   Mailroom; a Mailroom already set up before this kept working (switched on for it at start, below). The signed,
+   time-stamped post is the normal way. */
+const mailroomPlainKeyOn = () => ((getSetting('appSettings') || {}).mailroom || {}).plainKey === true;
+/* why a post that carries no signature is refused, or null: the key way, while it is allowed */
+const mailroomKeyWayWhy = req => {
+  const given = req.get('x-hati-mailroom-key');
+  if (!mailroomKeyOk(given)) return given ? 'wrong key' : 'no key and no signature';
+  return mailroomPlainKeyOn() ? null : 'plain key switched off (sign each post with a time stamp)';
+};
+/* AT START, ONLY ADDED (W1): a Mailroom set up before the switch existed keeps taking its key (owner: "Keep it on for
+   them"); the admin sees the switch and its warning and may turn it off */
+{ const st1 = getSetting('appSettings');
+  if (st1 && st1.mailroom && typeof st1.mailroom === 'object' && st1.mailroom.keyHash && !('plainKey' in st1.mailroom))
+    setSetting('appSettings', { ...st1, mailroom: { ...st1.mailroom, plainKey: true } }); }
 /* CONSTANT TIME, because a length-sensitive compare on a shared secret leaks
    it a byte at a time to anybody who can measure a response. */
 function mailroomKeyOk(given) {
@@ -16860,11 +17601,45 @@ function mailroomName(filename, subject) {
    shape, { id, name }, so every reader of `c.owner` reads it as any other. */
 const MAILROOM_OWNER_WHY = { sender: 'they sent it', named: 'the Mailroom\'s named person',
   saver: 'the admin who set up the Mailroom', first: 'the first admin' };
-function mailroomOwnerFor(from, folder) {
+/* THE FROM LINE IS A CLAIM, NOT A FACT (W2, owner 9 Dec 2026): anybody can write any address there, so the sender
+   is believed only when it is VERIFIED — the mail service's own check says the From line passed (an
+   Authentication-Results header with dmarc=pass) AND an admin listed that address as trusted (mailroom.verifiedSenders).
+   Otherwise the email is filed as from an unverified address: never given to a HaTi member because of it, and its
+   history line says "(not verified)". */
+const mailroomAddrOf = from => { const m = String(from || '').match(/<\s*([^<>\s]+@[^<>\s]+)\s*>/) || String(from || '').match(/([^\s<>"',;]+@[^\s<>"',;]+)/);
+  return m ? cleanEmail(m[1]) : ''; };
+/* every Authentication-Results line, top first, in the two shapes the Mailroom's door takes headers in (BODY_SHAPES:
+   a list of [name, value] pairs or { name, value }, or an object of names) */
+function mailroomAuthResults(b) {
+  const out = [], hs = b && b.headers;
+  if (Array.isArray(hs)) for (const x of hs) {
+    const name = Array.isArray(x) ? x[0] : (x && x.name), value = Array.isArray(x) ? x[1] : (x && x.value);
+    if (/^authentication-results$/i.test(String(name || ''))) out.push(String(value || ''));
+  }
+  else if (hs && typeof hs === 'object') for (const k of Object.keys(hs)) if (/^authentication-results$/i.test(k)) [].concat(hs[k]).forEach(v => out.push(String(v || '')));
+  return out;
+}
+function mailroomFromVerified(b, from) {
+  const addr = mailroomAddrOf(from);
+  if (!addr) return false;
+  const trusted = ((getSetting('appSettings') || {}).mailroom || {}).verifiedSenders;
+  if (!Array.isArray(trusted) || !trusted.includes(addr)) return false;
+  /* ONLY THE ADMIN'S OWN MAIL SERVICE'S CHECK IS BELIEVED (Deep Check, 9 Dec 2026): a sender can write an
+     Authentication-Results line saying "dmarc=pass" into their own email. A line counts only when it starts with the
+     check name the admin set (its authserv-id, RFC 8601) — a receiving service removes lines carrying its own name that
+     came with the email — and the top such line is the one it added. No name set: no sender is verified. */
+  const asid = String(((getSetting('appSettings') || {}).mailroom || {}).authServId || '').toLowerCase();
+  if (!asid) return false;
+  const top = mailroomAuthResults(b).find(v => String(v).split(';')[0].trim().split(/\s+/)[0].toLowerCase() === asid) || '';
+  const dmarc = top.match(/\bdmarc\s*=\s*(\w+)/i);
+  if (!dmarc || dmarc[1].toLowerCase() !== 'pass') return false;
+  const hf = top.match(/\bdmarc\s*=\s*pass\b[^;]*?\bheader\.from\s*=\s*([^\s;]+)/i);
+  return !hf || hf[1].toLowerCase() === addr.split('@')[1];
+}
+function mailroomOwnerFor(from, folder, verified) {
   const users = db.prepare('SELECT * FROM users ORDER BY created_at').all();
   const may = u => inScope(folderScopeFor(u), folder);
-  const m = String(from || '').match(/<\s*([^<>\s]+@[^<>\s]+)\s*>/) || String(from || '').match(/([^\s<>"',;]+@[^\s<>"',;]+)/);
-  const addr = m ? cleanEmail(m[1]) : '';
+  const addr = verified ? mailroomAddrOf(from) : '';
   const sender = addr ? users.find(u => cleanEmail(u.email) === addr) : null;
   if (sender && sender.role !== 'viewer' && may(sender)) return { id: sender.id, name: String(sender.name || ''), how: 'sender' };
   return intakeLaneOwner((getSetting('appSettings') || {}).mailroom || {}, users, may);
@@ -16927,7 +17702,9 @@ function mailroomRefused(req, why) {
   } catch (e) { console.warn('[mailroom] could not log a refusal: ' + e.message); }
 }
 /* ONE EMAIL, ONE FILING (Rule 13): the email's Message-ID, as the sending service names it (messageId, message_id,
-   Message-Id …), without its angle brackets. None = an absence, said in the reply (owner: "Accept it, say so"). */
+   Message-Id …), CLEANED before it is stored or looked up (W4, owner 9 Dec 2026: "trim spaces, remove angle brackets,
+   lowercase"): the same id in other capitals was a second email and filed twice. None = an absence, said in the reply
+   (owner: "Accept it, say so"); such an email is known by its fingerprint instead (mailroomFingerprintOf). */
 const MAILROOM_MSGID_NAME = /^message[-_]?id$/i;
 function mailroomMessageIdOf(b) {
   const pick = o => {
@@ -16943,9 +17720,27 @@ function mailroomMessageIdOf(b) {
     return k ? o[k] : '';
   };
   const raw = pick(b) || pick(b && b.headers);
-  const id = String(raw || '').trim().replace(/^<+|>+$/g, '').trim().slice(0, 998);
-  return id || null;
+  return mailroomMessageIdClean(raw);
 }
+/* THE ONE CLEANER of a Message-ID, for what is stored and what is looked up alike */
+function mailroomMessageIdClean(raw) {
+  const id = String(raw || '').trim().replace(/^<+|>+$/g, '').trim().toLowerCase().slice(0, 998);
+  /* never one of the fingerprints' own names: an id that reads "fp:…" could otherwise claim another email's place */
+  return id ? (id.startsWith('fp:') ? 'id:' + id : id) : null;
+}
+/* AT START, ONLY ADDED (W4): an id an older HaTi stored in its own capitals gets a cleaned twin beside it (same
+   drafts, same day), so a repeat of that email is still known; the stored row itself is never changed. Once per
+   database (a mark in the store): every id written since is written clean, so later starts read nothing. */
+try {
+  if (!getStore('mailroomIdsCleaned')) {
+    const add = db.prepare('INSERT OR IGNORE INTO mailroom_messages (message_id, at, ids) VALUES (?,?,?)');
+    for (const r of db.prepare('SELECT message_id, at, ids FROM mailroom_messages').all()) {
+      const c = mailroomMessageIdClean(r.message_id);
+      if (c && c !== r.message_id) add.run(c, r.at, r.ids);
+    }
+    setStore('mailroomIdsCleaned', { at: now() });
+  }
+} catch (e) { srvFailLog('cleaning the Mailroom\'s stored Message-IDs', e); }
 const rlMailroom = rateLimit('mailroom', 120, 60 * 60 * 1000);
 /* ---- CHECK IT, SAVE IT, ANSWER, THEN FILE IT FROM THE QUEUE (security round 2, Rules 14 and 15, 7 Dec 2026) ----
    The route used to decode, seal, hash and file up to ten 12 MB attachments INSIDE the request: the sender waited
@@ -17001,7 +17796,12 @@ async function mailroomJobRun(job) {
   const subject = clean(b.subject).slice(0, 300);
   jobAbout(job.id, `An email from ${from || 'an unnamed sender'}` + (subject ? ` — "${subject}"` : ''));
   const messageId = mailroomMessageIdOf(b);
-  return { ...(await mailroomFile(job.id, b, read.files || [], from, subject, messageId)), messageId };
+  /* ONCE, EVER (W1/W3): the Message-ID when the email has one; else its fingerprint (sender, date, subject, words,
+     attachments — mailroomFingerprintOf on the heavy-work thread, asked only when there is no id), kept in the same table under "fp:" so a repeat, a
+     retry after a crash included, files nothing */
+  const fp = messageId ? null : (await heavyWork.heavyRun('mailroomFp', { jobId: job.id, ctx: MAILROOM_JOB_CTX(job.id) })).fp;
+  const onceKey = messageId || (/^[0-9a-f]{64}$/.test(String(fp || '')) ? 'fp:' + fp : null);
+  return { ...(await mailroomFile(job.id, b, read.files || [], from, subject, onceKey)), messageId, byFingerprint: !messageId && !!onceKey };
 }
 const mailroomSeen = messageId => {
   const seen = messageId ? db.prepare('SELECT ids FROM mailroom_messages WHERE message_id=?').get(messageId) : null;
@@ -17018,11 +17818,21 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   if (seen) { forget(); return seen; }
   if (!files.length) { forget(); return { ids: [], skipped: [{ why: 'no attachment' }] }; }
   const filed = [], skipped = [], keep = [];
+  /* W6 — THE REPLY STAYS SMALL (owner, 9 Dec 2026): at most MAILROOM_SKIPPED_SAID refusals are named; `skippedCount`
+     says how many there were in all, so none is dropped in silence (5,000 tiny attachments made a reply of 5,000) */
+  let skippedCount = 0;
+  skipped.push = (...xs) => { for (const x of xs) { skippedCount++; if (skipped.length < MAILROOM_SKIPPED_SAID) Array.prototype.push.call(skipped, x); } return skipped.length; };
+  /* the attachments' OWN refusals (a program, a virus, empty, too big) are named first; "more than ten" fills what room
+     is left, so a refusal that matters is never pushed out of the reply by the overflow (Deep Check, 9 Dec 2026) */
+  const over = [];
+  const told = () => ({ skipped: skipped.concat(over).slice(0, MAILROOM_SKIPPED_SAID), skippedCount: skippedCount + over.length + overMore });
   const folder = clean(((getSetting('appSettings') || {}).mailroom || {}).folder) || '';
-  const owner = mailroomOwnerFor(from, folder);
+  const fromVerified = mailroomFromVerified(b, from);
+  const owner = mailroomOwnerFor(from, folder, fromVerified);
   /* A CAP IS A FACT, NEVER A SILENT TRIM (Deep Check R22-6): every attachment past the tenth is named in `skipped` */
-  for (const f of files.slice(MAILROOM_MAX_FILES))
-    skipped.push({ name: clean(f && f.filename).slice(0, 200), why: `more than ${MAILROOM_MAX_FILES} attachments in one email — send the rest in another` });
+  for (const f of files.slice(MAILROOM_MAX_FILES, MAILROOM_MAX_FILES + MAILROOM_SKIPPED_SAID))
+    over.push({ name: clean(f && f.filename).slice(0, 200), why: `more than ${MAILROOM_MAX_FILES} attachments in one email — send the rest in another` });
+  const overMore = Math.max(0, files.length - MAILROOM_MAX_FILES - MAILROOM_SKIPPED_SAID);
   /* E12: EVERY ATTACHMENT THROUGH THE ONE GATE FIRST (the byte check for programs, scripts and macros, then the virus
      scan), here on the server's line — fileGate's scanner is the server's — with the bytes the heavy-work thread decoded
      and handed back. A scanner that cannot answer files NOTHING of the email: the job goes back in the queue and is
@@ -17066,7 +17876,7 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
     room -= one.dataUrlLength;
     keep.push({ i, fileId: one.fileId, name: name || 'document', type: kind.type, one, fname: name });
   }
-  if (!keep.length) { forget(); return { ids: [], skipped, ...(scan ? { scan } : {}) }; }
+  if (!keep.length) { forget(); return { ids: [], ...told(), ...(scan ? { scan } : {}) }; }
   /* the documents' bytes (sealed on the heavy-work thread under each file's own id) are written there too, in one
      transaction; the drafts that hold them are written here, in another. A failure in the second takes the first back,
      so a failure part-way files nothing — and a retry cannot file twice (the Message-ID is written with the drafts). */
@@ -17116,9 +17926,9 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
       migration: { batch: 'mailroom', importedAt: at, importedBy: 'Mailroom',
         needsReview: true, blocked: 'unread', textSource: '', ocrPages: 0,
         manifest: false, executedOutside: false, aiSource: 'none',
-        mailroom: { from, subject, at } },
+        mailroom: { from, fromVerified, subject, at } },
       audit: [{ at, user: 'Mailroom', action: 'Received',
-        detail: `Arrived by email from ${from || 'an unnamed sender'}`
+        detail: `Arrived by email from ${from ? from + (fromVerified ? ' (verified)' : ' (not verified)') : 'an unnamed sender'}`
           + (subject ? ` — "${subject}"` : '') + `, as "${name}" (${Math.round(one.size / 1024)} KB). Nothing has been read yet.`
           + (owner ? ` Given to ${owner.name || 'a colleague'} — ${MAILROOM_OWNER_WHY[owner.how] || 'the Mailroom\'s person'}.` : '') }],
     };
@@ -17132,7 +17942,8 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   /* AND THE JOB IS DONE IN THE SAME TRANSACTION (Rule 13): the filing and its job's end commit together, so no crash can
      leave a filed email whose job is still "running" — to be filed again on the restart. The answer is the one
      mailroomJobRun gives. */
-  if (filed.length) jobDoneIn(jobId, { ids: filed, skipped, ...(scan ? { scan } : {}), messageId });
+  if (filed.length) jobDoneIn(jobId, { ids: filed, ...told(), ...(scan ? { scan } : {}),
+    ...(String(messageId || '').startsWith('fp:') ? { messageId: null, byFingerprint: true } : { messageId }) });
   });
   } catch (e) {
     /* rolled back: the documents written for it are taken back, and nothing was counted */
@@ -17141,8 +17952,9 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   }
   if (twin) { await heavyWork.heavyRun('filesDrop', { ids: keep.map(k => k.fileId) }).catch(x => srvFailLog('the Mailroom', x)); return twin; }
   if (_storedBytes != null) _storedBytes += keep.reduce((n, k) => n + k.one.dataUrlLength, 0);
-  return { ids: filed, skipped, ...(scan ? { scan } : {}) };
+  return { ids: filed, ...told(), ...(scan ? { scan } : {}) };
 }
+const MAILROOM_SKIPPED_SAID = 10;
 /* WHO IS SENDING, BEFORE THE BODY'S SHAPE (Deep Check of round 2, Rules 6 + 12): with the Mailroom ON, the key or the
    signature is checked here, in front of the route's shape gate — a stranger's post is refused 401 and written to
    mailroom_log, whatever its body — and a shape refusal of a post let in is written to mailroom_log too
@@ -17154,7 +17966,7 @@ function mailroomDoor(req, res, next) {
   if (!mailroomOn()) return next();
   const signedWay = req.get('x-hati-signature') != null;
   const refused = signedWay ? mailroomSignatureWhy(req)
-    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
+    : mailroomKeyWayWhy(req);
   if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
   req.shapeRefusedSay = p => mailroomRefused(req, mailroomShapeWhy(p));
   next();
@@ -17164,7 +17976,7 @@ app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, mailroomDoor, 
   const arrived = Date.now();
   const signedWay = req.get('x-hati-signature') != null;
   const refused = signedWay ? mailroomSignatureWhy(req)
-    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
+    : mailroomKeyWayWhy(req);
   if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
   /* the same signed post a second time is a replay: refused, said, written down (mailroomSignatureClaim) */
   if (signedWay && !mailroomSignatureClaim(req)) {
@@ -17194,14 +18006,16 @@ app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, mailroomDoor, 
   let r = {}; try { r = JSON.parse(row.result) || {}; } catch (_) { hatiQuiet('server:POST /api/mailroom', _); r = {}; }
   const messageId = r.messageId || null;
   const once = messageId ? { messageId, repeatChecked: true }
+    : r.byFingerprint ? { repeatChecked: true, checkedBy: 'fingerprint',
+      note: 'This email carried no Message-ID, so HaTi recognised a repeat by its sender, date, subject, words and attachments instead.' }
     : { repeatChecked: false, note: 'This email carried no Message-ID, so HaTi could not check whether it was already filed.' };
   /* every answer from here on says whether a repeat could be checked (its Message-ID, or the note that it had none),
      and the job it was saved as */
   const answer = res.json.bind(res);
   res.json = body => answer({ ...body, ...once, job: jobId, ...(body && body.note ? { note: body.note } : {}), ...(r.scan ? { scan: r.scan } : {}) });
   if (r.duplicate) return res.json({ ok: true, filed: 0, duplicate: true, ids: r.ids || [], skipped: [], note: r.note });
-  const filed = Array.isArray(r.ids) ? r.ids : [], skipped = Array.isArray(r.skipped) ? r.skipped : [];
-  res.json({ ok: true, filed: filed.length, ids: filed, skipped });
+  const filed = Array.isArray(r.ids) ? r.ids : [], skipped = Array.isArray(r.skipped) ? r.skipped.slice(0, MAILROOM_SKIPPED_SAID) : [];
+  res.json({ ok: true, filed: filed.length, ids: filed, skipped, skippedCount: Number.isFinite(r.skippedCount) ? r.skippedCount : skipped.length });
 });
 
 /* ═══ "WHERE IS MY CONTRACT?" — THE TRACKING LINK OPENS THE REQUEST IN HaTi (user testing, 2 Dec 2026; owner's pick
@@ -17215,8 +18029,11 @@ app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, mailroomDoor, 
    out which tokens exist. */
 app.get('/track/:token', (req, res) => {
   const tok = String(req.params.token || '');
-  const r = /^[0-9a-f]{20,64}$/.test(tok)
-    ? db.prepare('SELECT id FROM intake_requests WHERE track_token=?').get(tok) : null;
+  /* looked up by its SHA-256 (the stored key, never the secret), and a link whose request was finished more than
+     TRACK_LINK_DAYS ago is the same answer as a bad one (Rule 2 fix P4) */
+  const r0 = /^[0-9a-f]{20,64}$/.test(tok)
+    ? db.prepare('SELECT id, status, decided_at, updated_at, created_at FROM intake_requests WHERE track_token=?').get(srvTokenKey(tok)) : null;
+  const r = r0 && !trackLinkLapsed(['done', 'declined', 'withdrawn'].includes(r0.status), r0.decided_at || r0.updated_at || r0.created_at) ? r0 : null;
   res.set('Cache-Control', 'no-store');
   if (!r) return res.status(404).type('html').send(
     `<!doctype html><body style="margin:0;background:#F5F5F7;font:15px 'Geist','IBM Plex Sans',Arial,sans-serif;color:#1D1D1F">
@@ -21239,6 +22056,9 @@ function trailRows(ask) {
   const prSeen = new Set([...byId.values()].filter(c => !(ask.cnOut && ask.cnOut.has(String(c.id)))).map(c => prKeyOf(c && c.counterparty)).filter(Boolean));
   if (prSeen.size) for (const r of db.prepare('SELECT * FROM party_record_log WHERE at >= ? AND at <= ? ORDER BY id').all(lo, hi))
     if (prSeen.has(r.pkey)) out.push({ at: r.at, who: String(r.by_name || ''), what: 'Party details', detail: `${r.name}: ${r.what}`, c: null });
+  /* a template deleted, from either list (owner, 8 Dec 2026), behind its stream's wall */
+  for (const r of db.prepare('SELECT * FROM template_deletes WHERE at >= ? AND at <= ? ORDER BY id').all(lo, hi))
+    if (kpOk(r.folder)) out.push({ at: r.at, who: String(r.by_name || ''), what: TPL_TRAIL_ACTS[r.kind] || 'Template deleted', detail: `“${r.name}” · ${TPL_DELETE_KINDS[r.kind] || 'a drafting template'}${r.folder ? ' · ' + (ask.names[r.folder] || r.folder) : ''}`, c: null });
   /* a hand-over of the record is the company's act, whatever streams were asked */
   for (const r of db.prepare('SELECT * FROM trail_exports WHERE at >= ? AND at <= ? ORDER BY id').all(lo, hi))
     out.push({ at: r.at, who: String(r.user_name || ''), what: 'Exported the trail', detail: `${r.d_from} to ${r.d_to} · ${String(r.fmt || '').toUpperCase()} · ${r.acts} acts`, c: null });
@@ -21355,7 +22175,11 @@ function trailPdf(lines, ask, o) {
    can_view_values the Value column is emitted EMPTY rather than dropped, so a
    spreadsheet built against the export keeps its column positions. */
 const CSV_CELL = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+/* EVERY CONTRACT SPREADSHEET ASKS "TAKE A COPY" (owner's ruling, 8 Dec 2026): the whole-list file is a copy of the
+   company's data like the one-file copy (GET /api/me/copy), so it asks the same grant, with the same words. */
+const COPY_REFUSED = 'Your admin decides who may download a copy of their data. Ask an admin to allow it.';
 app.get('/api/export/contracts.csv', auth, (req, res) => {
+  if (!mayTakeCopyRow(req.user)) return res.status(403).json({ error: COPY_REFUSED, takeCopy: false });
   const scope = folderScopeFor(req.user);
   const money = canViewValues(req.user);
   const where = [], args = {};
@@ -21395,6 +22219,17 @@ app.get('/api/export/contracts.csv', auth, (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="hati-register-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.send(lines.join('\n'));
+});
+/* THE ONE DOOR EVERY SPREADSHEET THE PAGE BUILDS WALKS THROUGH (owner's ruling, 8 Dec 2026): the list, a picked set,
+   the Explorer's list, Discover's results, Reports, a chart's numbers and Import's review sheet are built in the browser from rows the reader
+   was already given, so the server cannot build them — it answers whether this person may take the copy, the browser
+   downloads only on its yes (copyTakeAsk). A kind it does not know is refused, never guessed. */
+const COPY_KINDS = new Set(['list', 'picked', 'explorer', 'discover', 'reports', 'chart', 'import']);
+app.post('/api/export/check', auth, passwordCurrent, (req, res) => {
+  if (!mayTakeCopyRow(req.user)) return res.status(403).json({ error: COPY_REFUSED, takeCopy: false });
+  const kind = String((req.body && req.body.kind) || '');
+  if (!COPY_KINDS.has(kind)) return res.status(400).json({ error: 'Unknown kind of download.' });
+  res.json({ ok: true, kind });
 });
 
 // Server-stamped signing metadata (IP + authoritative time) for the evidence record.
@@ -22235,7 +23070,8 @@ async function srvDistributeTo(c, recipients, appUrl) {
        every non-delivered outcome, so a provider refusal and a not-configured
        outbox both wore a green light. Delivered / outbox / failed now, with
        the provider's own reason carried for the panel to show. */
-    const status = sent.sent ? 'delivered' : sent.provider === 'outbox' ? 'outbox' : 'failed';
+    /* W7: a copy the queue is still trying is 'queued' (counted as going, srvDistributionLine), never 'failed' — the queue sends it */
+    const status = sent.sent ? 'delivered' : sent.provider === 'outbox' ? 'outbox' : sent.retrying ? 'queued' : 'failed';
     const why = sent.sent ? '' : sent.provider === 'outbox'
       ? 'Email is not configured on this server — the message is filed in the internal outbox (Team & Settings → Email).'
       : (sent.detail || 'The email provider refused the message.');
@@ -22264,7 +23100,40 @@ async function srvDistributeTo(c, recipients, appUrl) {
    so a prep made at a signature stands until the seal. The seal string is
    sealString's, byte for byte (js/core.js), so verifySeal agrees. */
 const srvSha256 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
+/* ---- THE KEYED SEAL, v4 and v5 (Rule 8 deep audit D11/D12, 8 Dec 2026) ----
+   v1–v3 were a plain SHA-256 that anyone holding the database file could make again after changing the value (D11),
+   and bound neither the title, the end date nor our entity (D12). A seal made from now on is v4 (our paper) or v5 (a
+   copy signed outside HaTi): the same string, plus the agreement's title, its end date, our entity on it and the
+   signers' names, titles and sides — HMAC-SHA-256 with HATI_INTEGRITY_KEY, kept only in the host's secret store, so a
+   seal cannot be re-made from the file alone. An older seal is NEVER re-made or overwritten: it stays v1/v2/v3 and is
+   read as such. Without the key nothing is sealed (the record says why, and it is sealed once the key is set). */
+const SEAL_KEYED_FROM = 4;
+const srvSealKeyed = c => Number((c && c.sealVersion) || 0) >= SEAL_KEYED_FROM;
+const srvSealDealFacts = c => ({ name: String(c.name || ''), expiry: String(c.expiry || ''),
+  party: String((c.party && typeof c.party === 'object' ? c.party.name : c.party) || ''),
+  signers: (c.signatures || []).map(s => ({ name: s.name || '', title: s.title || '', party: s.party || '', email: s.email || '' })) });
+/* the seal's fingerprint: v4+ keyed (null without the key: never a plain one in its place), older plain */
+function srvSealHash(c) {
+  if (!srvSealKeyed(c)) return srvSha256(srvSealString(c));
+  return INTEGRITY_KEY ? integMac(srvSealString(c)) : null;
+}
+const SEAL_NO_KEY_SAY = `Every signature is in, but HaTi cannot seal this contract: ${INTEGRITY_KEY_SAY || 'the integrity key is missing'}. An admin sets HATI_INTEGRITY_KEY in the host's secret store; the contract is sealed that night.`;
+/* said once on the record while the key is missing; the overnight catch-up seals it when the key is back */
+function srvSealWaitNoKey(c, prev) {
+  if (INTEGRITY_KEY) return false;
+  if (!(c.audit || []).concat((prev && prev.audit) || []).some(a => a && a.action === 'Seal waiting' && /cannot seal/.test(String(a.detail || ''))))
+    c.audit = (Array.isArray(c.audit) ? c.audit : []).concat([{ at: now(), user: 'HaTi', action: 'Seal waiting', detail: SEAL_NO_KEY_SAY }]);
+  return true;
+}
 function srvSealString(c) {
+  /* v5 — v3's string and the deal's facts (keyed) */
+  if (Number(c.sealVersion || 0) >= 5 && c.execution && c.execution.method === 'outside') {
+    const sc = c.signedCopy || {};
+    return JSON.stringify({ v: 5, id: c.id, firstParty: c.execution.firstParty || '', counterparty: c.counterparty, value: c.value, valueType: c.valueType,
+      content: 'signed:' + ((sc.file && sc.file.sha256) || c.execution.fileHash || ''),
+      agreed: (c.handover && c.handover.agreedHash) || '', signedOn: c.execution.signedOn || '',
+      via: c.execution.via || '', filedAt: c.execution.at || '', ...srvSealDealFacts(c) });
+  }
   /* v3 — a copy signed outside HaTi and filed here (sealString's own branch, js/core.js), written by THIS server now
      (Deep Check R8-2) */
   if (Number(c.sealVersion || 0) >= 3 && c.execution && c.execution.method === 'outside') {
@@ -22283,6 +23152,7 @@ function srvSealString(c) {
     value: c.value, valueType: c.valueType, content, signedAt: (c.execution && c.execution.at) || '' };
   if (Number(c.sealVersion || 0) >= 2)
     base.sigs = (c.signatures || []).map(s => ({ name: s.name || '', at: s.at || '', form: s.form || s.method || '', imageHash: s.imageHash || '' }));
+  if (srvSealKeyed(c)) return JSON.stringify({ v: 4, ...base, ...srvSealDealFacts(c) });
   return JSON.stringify(base);
 }
 /* What the frozen copy was drawn from: the stored wording, or — where the
@@ -22429,11 +23299,21 @@ const srvSealPrepReady = c => srvStoredWords(c) ? (srvDrawSealPrep(c) && srvSeal
    other paper, or a copy with no words. */
 /* the record half of Verify seal, off the stored record (sealString's twin; a seal made before the first party's name
    was frozen onto it reads the workspace's name, as the page does) */
+const SEALS_KEYED_SINCE = (() => { try { const r = db.prepare("SELECT at FROM integrity_events WHERE kind='seals-keyed' ORDER BY id LIMIT 1").get(); return r ? Date.parse(r.at) : 0; } catch (_) { hatiQuiet('server:SEALS_KEYED_SINCE', _); return 0; } })();
+/* A SEAL THAT IS A FILE'S OWN FINGERPRINT, NOT ONE HaTi MAKES (second fresh review, 8 Dec 2026): paper signed and
+   scanned (the scan's hash), an import of paper signed elsewhere ('MIGRATED') and a sample ('PRE-SEEDED'). Verify seal
+   checks those against their file; neither the keyed check nor "downgraded" is theirs. */
+const srvSealIsFile = c => !!(c && (['PRE-SEEDED', 'MIGRATED'].includes(c.hash) || (c.execution && c.execution.method === 'paper')));
+/* an older kind of seal on a contract signed after HaTi began sealing with the key: HaTi never made it */
+const srvSealDowngraded = c => !!(c && c.hash && !srvSealIsFile(c) && !srvSealKeyed(c) && SEALS_KEYED_SINCE && c.execution && Date.parse(c.execution.at) > SEALS_KEYED_SINCE);
 function srvSealRecordOk(c) {
   if (!c || !c.hash) return false;
+  if (srvSealDowngraded(c)) return false;
   const ex = c.execution || {};
   const k = ex.firstParty ? c : { ...c, execution: { ...ex, firstParty: String(((getSetting('org') || {}).name) || '') } };
-  return srvSha256(srvSealString(k)) === c.hash;
+  /* a keyed seal cannot be checked without the key: said as null, never as broken nor as whole */
+  const h = srvSealHash(k);
+  return h === null ? null : h === c.hash;
 }
 /* OVER STORED WORDS, THE PAGE'S COPY GIVES ONLY WHAT IS NOT WORDS (fresh eyes on R8-1): the look the paper wore and the
    signer's clock — kept for the server's own drawing (srvDrawSealPrep), never a copy to seal */
@@ -22494,8 +23374,8 @@ function srvSealNow(c, at) {
   const last = ours[ours.length - 1];
   if (last && last.name) c.signatory = last.title ? `${last.name} (${last.title})` : last.name;
   c.signatures = Array.isArray(c.signatures) ? c.signatures : [];
-  c.sealVersion = 2;
-  c.hash = srvSha256(srvSealString(c));
+  c.sealVersion = 4;                    /* Rule 8 D11/D12: keyed, and binding the title, end date, our entity and the signers */
+  c.hash = srvSealHash(c);
   c.status = 'Signed';
   /* The wording as it was sealed, kept as a version — prepared in the browser
      by the same captureVersion every other version comes from. */
@@ -22644,6 +23524,7 @@ const srvSealRouteDone = c => {
   return plan.length > 0 && plan.every(s => s.signed);
 };
 function runSealCatchUp(appUrl) {
+  if (!INTEGRITY_KEY) return { checked: 0, sealed: 0, noKey: true };   /* D11: nothing is sealed without the key */
   let rows = [];
   try { rows = db.prepare(`SELECT id, json, version, seq FROM contracts WHERE status!='Signed' AND status!='Declined' AND (json LIKE '%Seal waiting%' OR json LIKE '%"signerPlan"%')`).all(); } catch (_) { hatiQuiet('server:runSealCatchUp (1)', _); rows = []; }
   let sealed = 0;
@@ -22676,7 +23557,8 @@ function srvSealAfterTheirSignature(req, contractId) {
   for (const w of waiting) if (!srvFileSignature(c, w.resp)) return null;
   let sealed = false;
   if (srvSealWanted(c)) {
-    if (srvSealPrepReady(c)) { srvSealNow(c, now()); sealed = true; }
+    if (srvSealWaitNoKey(c)) { /* said on the record; sealed once the key is set (D11) */ }
+    else if (srvSealPrepReady(c)) { srvSealNow(c, now()); sealed = true; }
     else c.audit = c.audit.concat([{ at: now(), user: 'HaTi', action: 'Seal waiting',
       detail: 'Every signature is in. This paper is drawn from the template by the page, so the sealed copy is drawn the next time anyone on our side opens HaTi — and sealed the same moment.' }]);
   }
@@ -23641,7 +24523,7 @@ async function saSendApprovalMail(req, c, r, kind, recipients, extra) {
     const sent = await sendEmail(u.email, subject, body, `sign approval ${kind}: ${c.id} -> ${u.email}`);
     if (pushTo) pushUrgent(u.id != null ? u : pushUserByEmail(u.email), 'approve', c, pushTo);
     if (!first) first = { u, sent };
-    if (sent && sent.sent) n++;
+    if (sent && (sent.sent || sent.retrying)) n++;
   }
   return { first, n };
 }
@@ -23815,7 +24697,7 @@ async function ruleStepTell(req, c, step, kind, extra) {
       const sent = await sendEmail(u.email, subject, body, `approval rule ${kind}: ${c.id} -> ${u.email}`);
       if (kind === 'due') pushUrgent(u.id != null ? u : pushUserByEmail(u.email), 'approve', c, link);   // round 4: urgent
       if (!first) first = { u, sent: mailReport(sent) };
-      if (sent && sent.sent) n++;
+      if (sent && (sent.sent || sent.retrying)) n++;
     }
     return { n, first, to: to.length };
   } catch (e) { return { n: 0, error: srvFailSaid('a rule step notice', e).say }; }
@@ -23833,7 +24715,7 @@ async function ruleChainClearedTell(req, c, id) {
       + [tFor(L, 'mail_ar_clear_line', { name: cName }), '', `${cName} (${contractRef(c)})`, '', tFor(L, 'mail_at_open'), contractUrl(req, id, 'sign')].join('\n')
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const sent = await sendEmail(own.email, tFor(L, 'mail_ar_clear_subject', { name: cName }), body, `approval rules cleared: ${id} -> ${own.email}`);
-    return { n: sent && sent.sent ? 1 : 0, ...mailReport(sent) };
+    return { n: sent && (sent.sent || sent.retrying) ? 1 : 0, ...mailReport(sent) };
   } catch (_) { hatiQuiet('server:ruleChainClearedTell', _); return { n: 0 }; }
 }
 /* A rule step refused: the owner hears it, with the reason, and what to do —
@@ -23850,7 +24732,7 @@ async function ruleStepRefusedTell(req, c, step) {
       + [tFor(L, 'mail_ar_refused_line', v), v.why ? `\n“${v.why}”` : '', '', `${cName} (${contractRef(c)})`, '', tFor(L, 'mail_at_open'), contractUrl(req, c.id, 'sign')].join('\n')
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const sent = await sendEmail(own.email, tFor(L, 'mail_ar_refused_subject', v), body, `approval step refused: ${c.id} -> ${own.email}`);
-    return { n: sent && sent.sent ? 1 : 0, ...mailReport(sent) };
+    return { n: sent && (sent.sent || sent.retrying) ? 1 : 0, ...mailReport(sent) };
   } catch (_) { hatiQuiet('server:ruleStepRefusedTell', _); return { n: 0 }; }
 }
 /* ---- A COLLEAGUE ASKED TO LOOK (8 Oct 2026, the nine flow rules) ----
@@ -23879,7 +24761,7 @@ async function lookTell(req, c, a, kind) {
         `${cName} (${contractRef(c)})`, '', tFor(L, 'mail_at_open'), contractUrl(req, c.id, 'terms')].join('\n')
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const sent = await sendEmail(u.email, tFor(L, `mail_look_${kind}_subject`, v), body, `look ${kind}: ${c.id} -> ${u.email}`);
-    return { n: sent && sent.sent ? 1 : 0, ...mailReport(sent) };
+    return { n: sent && (sent.sent || sent.retrying) ? 1 : 0, ...mailReport(sent) };
   } catch (_) { hatiQuiet('server:lookTell', _); return { n: 0 }; }
 }
 async function runLookReminders() {
@@ -23901,7 +24783,7 @@ async function runLookReminders() {
         sent += t.n || 0;
         /* "SENT" MEANS SENT (Deep Check R19-2): tried and refused (lookTell answers mailReport's shape only once it
            tried), the mark is given back for the next run */
-        if ('emailSent' in t && !(t.emailSent || t.outbox)) srvOnceGiveBack(`ask:${c.id}:${a.id}:remind`);
+        if ('emailSent' in t && !(t.emailSent || t.outbox || t.emailRetrying)) srvOnceGiveBack(`ask:${c.id}:${a.id}:remind`);
       }
     }
   }
@@ -25231,34 +26113,42 @@ function srvMemberRemove(target, by) {
   return handedOn;
 }
 
-/* ============================================================================
-   ERASE A PERSON ON REQUEST, KEEPING THE HISTORY (E7, security round 2, 7 Dec 2026; the checklist's "Add person-level
-   erasure that keeps the history"). Retention per stream and legal hold already existed; nothing could take ONE
-   PERSON's details out when they asked. An admin now can — for a member (from their sheet: the account ends as Remove
-   ends it, then their details go) or for anyone no longer here, a former member or an outside contact, named by email.
-
-   WHAT GOES: the person's name, email and phone, replaced by a neutral placeholder wherever HaTi stores them — every
-   table (copilot_log, the outbox, notes and their authors, links, the trail tables…) and every contract record
-   (participants, contacts, the address book, notes, presence, the trail's lines). A member's own private rows (their
-   notes, alerts, phone devices, sessions) are deleted. The history stays readable: a line that named them now names
-   "A former member" (or "An outside contact"), with the same act, time and words around it.
-   WHAT STAYS, AND WHY: the legal content of an agreement is not personal data to take out of it —
-   · the WORDING of any contract (body, uploads, fill-ins, the paper's form values) is the agreement and is never edited
-     here; nor is a copy of it as sent (share_payload_history.doc_text) nor a stored file;
-   · a SIGNED or part-signed contract keeps its signatures, its signing route and every field frozen at signature
-     (EXECUTED_IMMUTABLE) exactly as signed — a signature record is evidence of who signed and is NEVER silently altered;
-   · the negotiation's change chain keeps each change's author, because each change's fingerprint is computed over it
-     (negoHashInput) and editing it would break the chain's proof;
-   · a contract on LEGAL HOLD is not touched at all until the hold is released.
-   Each of those is said in the answer (kept.signed, kept.held) and on the contract's own trail, so nothing is silent.
-   THE ERASURE ITSELF IS RECORDED: a line on each contract it touched or kept, and one trail row (account_acts 'erased')
-   naming only the placeholder and the counts — never the details it took out.
-   ============================================================================ */
+/* ---- THE ERASE, AFTER THE RULE 8 DEEP AUDIT (8 Dec 2026) ----
+   D3 · ONLY THE PERSON, NEVER FREE TEXT: the request names a member (by id) or an address; the name and phone erased are
+     only those HaTi stores BESIDE that address or member id (eraseDiscover). A name that is also a PARTY's — a company, or
+     a sole trader trading under their own name — is refused and kept (owner, 8 Dec 2026: "Refuse, say why"): parties
+     never change; the person's address and phone still go.
+   D4 · WHOLE VALUES: an address matches only whole (jo@… never inside mojo@…), a name only as whole words, a phone only
+     when the stored value passes a real phone-format check (never a date, a day number or an amount), and only as a whole
+     number inside text.
+   D5 · NEVER THE DEAL: amounts, dates, duty due dates, the parties, the title, the wording, and every field a signature
+     froze are never touched — in the record AND in every history row's before and after (eraseWalkHistory).
+   PREVIEW, THEN CONFIRM (POST /api/people/erase/preview → POST /api/people/erase): the preview is the erase run and taken
+     back, listing every field of every record it would change; the run must name the preview's fingerprint (`confirm`)
+     and is refused (409 previewChanged) if what it would change is no longer exactly that.
+   D6 · THE ERASE RECORD (erase_records, add-only by trigger): who ordered it, who confirmed it, when, the reason (one of
+     ERASE_REASONS), the categories removed (name · email · phone) and counts — never the erased text.
+   D7 · A SECOND ADMIN: an erase whose person is the admin ordering it, or anyone who ACTED in the history (a history
+     actor, a trail line's name, a company trail row), waits for a DIFFERENT admin's confirmation (owner, 8 Dec 2026:
+     with only one admin it waits). Every rewritten line carries the erase record's id (`erased`), and the placeholder
+     address is erased-<record id>@erased.invalid — a reader sees that something was erased, and which record says by whom. */
 const ERASE_NAME = { member: 'A former member', contact: 'An outside contact' };
 const ERASE_KINDS = ['former', 'contact'];
+const ERASE_REASONS = { request: 'The person asked to be erased', consent: 'The person withdrew their consent',
+  retention: 'Kept longer than needed', legal: 'A legal duty to erase', other: 'Another lawful reason (said to the person)' };
+const ERASE_PREVIEW_MS = 30 * 60 * 1000;
 /* keys that hold an agreement's wording or its signing evidence, at any depth of any stored JSON */
 const ERASE_KEEP_ANYWHERE = new Set(['body', 'redlineText', 'bodyHtml', 'html', 'upload', 'extractedText', 'fills', 'templateForm', 'fields',
-  'execution', 'signedCopy', 'signatures', 'hash', 'sealVersion', 'signSpots']);
+  'execution', 'signedCopy', 'signatures', 'hash', 'sealVersion', 'signSpots',
+  /* D5: the deal's facts, at any depth — money, every date, who the parties are */
+  'value', 'amount', 'price', 'total', 'fee', 'currency', 'valueType', 'expiry', 'effDate', 'startDate', 'endDate', 'due', 'dueDate',
+  'date', 'at', 'on', 'renewalDate', 'noticeDate', 'counterparty']);
+/* WHO THE PARTIES ARE IS KEPT, THEIR CONTACTS' DETAILS ARE NOT (fresh review of D5): inside these, every name stays (a
+   party's name, a template's, a field's) and every deal fact stays (the keys above); only a whole email address or phone
+   number of the person goes — c.parties[i].email is a contact's address, not who the party is */
+const ERASE_NAMES_KEPT_IN = new Set(['party', 'parties', 'template', 'metadata']);
+/* a contract record's own top-level facts that are never a person's: its title and number */
+const ERASE_KEEP_ROOT = new Set(['name', 'id', 'contractNo', 'folder', 'status', 'parentId', 'relation']);
 /* the fields a negotiation change's fingerprint is computed over (negoHashInput): kept on any object that carries a chain */
 const ERASE_CHAIN_FIELDS = new Set(['author', 'oldText', 'newText', 'bodyHtml', 'ops', 'headingText', 'clauseId', 'createdAt', 'changeType', 'prevChangeHash', 'hash']);
 /* where one object names a person by address beside their name and phone */
@@ -25268,64 +26158,131 @@ const ERASE_PHONE_KEYS = ['phone', 'mobile', 'tel', 'counterpartyPhone', 'recipi
 const ERASE_ID_KEYS = ['id', 'userId', 'authorId', 'byId', 'memberId', 'uid'];
 const ERASE_ID_NAMED = ['name', 'author', 'by', 'byName', 'userName', 'authorName', 'email'];
 /* tables this sweep never reads: contracts are walked one by one below; the search index is rebuilt whole after;
-   users is the members' own table (a member erased is removed first; a namesake is someone else) */
-const ERASE_SKIP_TABLES = new Set(['contracts', 'users', 'hs_docs', 'hs_dirty', 'sqlite_sequence', 'history_permit', 'history_redactions', 'history_actor']);
-/* columns that hold the paper itself or file bytes */
-const ERASE_SKIP_COLUMNS = new Set(['files.data', 'intake_files.data', 'share_payload_history.doc_text']);
+   users is the members' own table (a member erased is removed first; a namesake is someone else); the erase's own books */
+const ERASE_SKIP_TABLES = new Set(['contracts', 'users', 'hs_docs', 'hs_dirty', 'sqlite_sequence', 'history_permit', 'history_redactions', 'history_actor',
+  'erase_records', 'erase_requests', 'history_chain']);
+/* columns that hold the paper itself or file bytes; and a history row's own column facts (name, value, dates…) */
+const ERASE_SKIP_COLUMNS = new Set(['files.data', 'intake_files.data', 'share_payload_history.doc_text', 'contract_history.columns']);
 const eraseRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const eraseFold = s => String(s == null ? '' : s).trim().toLowerCase();
 const eraseDigits = s => String(s == null ? '' : s).replace(/\D/g, '');
-/* The one scrubber: which values are this person, and what takes their place. */
+/* D5 · A PHONE NUMBER LOOKS LIKE ONE: 9 to 15 digits, written with digits, spaces, brackets, dashes and a leading +; never a
+   date (2031-03-15, 15/03/2031, 20310315) nor a number with a decimal point */
+function erasePhoneLike(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!/^\+?[\d\s()-]+$/.test(s)) return false;
+  const d = eraseDigits(s);
+  if (d.length < 9 || d.length > 15) return false;
+  if (/^\d{4}\s*-\s*\d{1,2}\s*-\s*\d{1,2}$/.test(s) || /^\d{1,2}\s*-\s*\d{1,2}\s*-\s*\d{2,4}$/.test(s)) return false;
+  if (/^(19|20)\d{6}$/.test(s)) return false;
+  return true;
+}
+/* The one scrubber: which values are this person, and what takes their place; `cat` says which kind of detail matched */
 function eraseScrubber(who) {
   const emails = who.emails.map(eraseFold).filter(Boolean);
   const names = who.names.filter(n => eraseFold(n).length >= 3);
-  const phones = who.phones.filter(p => eraseDigits(p).length >= 6);
+  const phones = who.phones.filter(erasePhoneLike);
   const nameRes = names.map(n => new RegExp('(?<![\\p{L}\\p{N}])' + eraseRe(n.trim()).replace(/\s+/g, '\\s+') + '(?![\\p{L}\\p{N}])', 'giu'));
-  const emailRes = emails.map(e => new RegExp(eraseRe(e), 'gi'));
-  const phoneRes = phones.map(p => new RegExp(eraseRe(p.trim()), 'g'));
+  /* D4: a whole address — nothing of an address before it, nothing after it but a full stop that ends a sentence */
+  const emailRes = emails.map(e => new RegExp('(?<![A-Za-z0-9._%+@-])' + eraseRe(e) + '(?![A-Za-z0-9_%+@-]|\\.[A-Za-z0-9])', 'gi'));
+  /* D4/D5: a whole phone number — no digit either side */
+  const phoneRes = phones.map(p => new RegExp('(?<![\\d])' + eraseRe(p.trim()) + '(?![\\d])', 'g'));
   const isEmail = v => emails.includes(eraseFold(v));
-  const isPhone = v => { const d = eraseDigits(v); return d.length >= 6 && phones.some(p => eraseDigits(p) === d) && /^[\s\d()+\-./]+$/.test(String(v)); };
+  const isPhone = v => erasePhoneLike(v) && phones.some(p => eraseDigits(p) === eraseDigits(v));
   const isName = v => names.some(n => eraseFold(n) === eraseFold(v));
-  const text = s => {
-    let t = String(s);
-    for (const re of emailRes) t = t.replace(re, who.ph.email);
-    for (const re of phoneRes) t = t.replace(re, '');
-    for (const re of nameRes) t = t.replace(re, who.ph.name);
+  /* only the person's address and phone, never a name (inside ERASE_NAMES_KEPT_IN) */
+  const contact = (v, cats = new Set()) => {
+    if (isEmail(v)) { cats.add('email'); return who.ph.email; }
+    if (isPhone(v)) { cats.add('phone'); return ''; }
+    let t = String(v);
+    for (const re of emailRes) { const u = t.replace(re, who.ph.email); if (u !== t) { cats.add('email'); t = u; } }
+    for (const re of phoneRes) { const u = t.replace(re, ''); if (u !== t) { cats.add('phone'); t = u; } }
     return t;
   };
-  const value = v => (isEmail(v) ? who.ph.email : isPhone(v) ? '' : isName(v) ? who.ph.name : text(v));
+  const text = (s, cats) => {
+    let t = String(s);
+    for (const re of emailRes) { const u = t.replace(re, who.ph.email); if (u !== t) { cats.add('email'); t = u; } }
+    for (const re of phoneRes) { const u = t.replace(re, ''); if (u !== t) { cats.add('phone'); t = u; } }
+    for (const re of nameRes) { const u = t.replace(re, who.ph.name); if (u !== t) { cats.add('name'); t = u; } }
+    return t;
+  };
+  const value = (v, cats = new Set()) => {
+    if (isEmail(v)) { cats.add('email'); return who.ph.email; }
+    if (isPhone(v)) { cats.add('phone'); return ''; }
+    if (isName(v)) { cats.add('name'); return who.ph.name; }
+    return text(v, cats);
+  };
   /* a quick test before a row or a record is walked at all */
   const needles = emails.concat(names.map(eraseFold)).concat(phones);
   const touches = s => { const t = String(s || '').toLowerCase(); return needles.some(n => n && t.includes(String(n).toLowerCase())); };
-  return { isEmail, value, touches, needles };
+  return { isEmail, value, contact, touches, needles };
 }
-/* Walk one stored JSON value, scrubbing every string outside the kept keys; returns the number of strings changed.
-   `rootKeep` is a record's own frozen keys (a signed contract's EXECUTED_IMMUTABLE), read at its top level only. */
-function eraseWalk(x, S, who, rootKeep) {
+/* Walk one stored JSON value, scrubbing every string outside the kept keys; every change goes to `log` (its path and the
+   kinds of detail), and every object changed below the root carries the erase record's id (`erased`).
+   `rootKeep` is a record's own frozen keys (a signed contract's EXECUTED_IMMUTABLE), read at its top level only;
+   `isRecord` says the top level is a contract record (its title and number are kept). */
+function eraseWalk(x, S, who, rootKeep, log, base, isRecord) {
   let n = 0;
-  const one = (o, k) => { const v = o[k]; if (typeof v !== 'string' || !v) return; const w = S.value(v); if (w !== v) { o[k] = w; n++; } };
-  const go = (node, isRoot) => {
-    if (Array.isArray(node)) { for (let i = 0; i < node.length; i++) { if (typeof node[i] === 'string') one(node, i); else if (node[i] && typeof node[i] === 'object') go(node[i], false); } return; }
+  const go = (node, isRoot, at, namesKept) => {
+    const scrub = namesKept ? S.contact : S.value;
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) {
+        if (typeof node[i] === 'string' && node[i]) { const cats = new Set(); const w = scrub(node[i], cats); if (w !== node[i]) { node[i] = w; n++; log(at + '.' + i, cats); } }
+        else if (node[i] && typeof node[i] === 'object') go(node[i], false, at + '.' + i, namesKept);
+      }
+      return;
+    }
     if (!node || typeof node !== 'object') return;
-    const kept = k => (isRoot && rootKeep && rootKeep.has(k)) || ERASE_KEEP_ANYWHERE.has(k) || (chained && ERASE_CHAIN_FIELDS.has(k));
     const chained = Object.prototype.hasOwnProperty.call(node, 'prevChangeHash') || Object.prototype.hasOwnProperty.call(node, 'hashV');
+    const kept = k => (isRoot && rootKeep && rootKeep.has(k)) || (isRoot && isRecord && ERASE_KEEP_ROOT.has(k)) || ERASE_KEEP_ANYWHERE.has(k)
+      || (chained && ERASE_CHAIN_FIELDS.has(k)) || k === 'erased';
+    const before = n;
+    const set = (k, w, cats) => { node[k] = w; n++; log(at ? at + '.' + k : k, cats); };
     /* the person's own object: named by address, or by their member id — its name and phone go with the address */
     const theirs = ERASE_PAIRS.some(([ek]) => typeof node[ek] === 'string' && S.isEmail(node[ek]))
       || (who.memberId && ERASE_ID_KEYS.some(k => node[k] != null && String(node[k]) === who.memberId));
     if (theirs) {
-      for (const [, nk] of ERASE_PAIRS) if (!kept(nk) && typeof node[nk] === 'string' && node[nk] && node[nk] !== who.ph.name) { node[nk] = who.ph.name; n++; }
+      if (!namesKept) for (const [, nk] of ERASE_PAIRS) if (!kept(nk) && typeof node[nk] === 'string' && node[nk] && node[nk] !== who.ph.name && !who.keptNames.has(eraseFold(node[nk])))
+        set(nk, who.ph.name, new Set(['name']));
       if (who.memberId && ERASE_ID_KEYS.some(k => node[k] != null && String(node[k]) === who.memberId))
-        for (const nk of ERASE_ID_NAMED) if (!kept(nk) && typeof node[nk] === 'string' && node[nk]) { const w = nk === 'email' ? who.ph.email : who.ph.name; if (node[nk] !== w) { node[nk] = w; n++; } }
-      for (const pk of ERASE_PHONE_KEYS) if (!kept(pk) && typeof node[pk] === 'string' && node[pk]) { node[pk] = ''; n++; }
+        for (const nk of ERASE_ID_NAMED) if (!kept(nk) && typeof node[nk] === 'string' && node[nk] && !(nk !== 'email' && (namesKept || who.keptNames.has(eraseFold(node[nk]))))) { const w = nk === 'email' ? who.ph.email : who.ph.name; if (node[nk] !== w) set(nk, w, new Set([nk === 'email' ? 'email' : 'name'])); }
+      for (const pk of ERASE_PHONE_KEYS) if (!kept(pk) && typeof node[pk] === 'string' && node[pk] && erasePhoneLike(node[pk])) set(pk, '', new Set(['phone']));
     }
     for (const k of Object.keys(node)) {
       if (kept(k)) continue;
-      if (typeof node[k] === 'string') one(node, k); else if (node[k] && typeof node[k] === 'object') go(node[k], false);
+      const p = at ? at + '.' + k : k;
+      const nk = namesKept || ERASE_NAMES_KEPT_IN.has(k);
+      if (typeof node[k] === 'string' && node[k]) {
+        /* a party's or template's name given as a plain string is a name: kept whole */
+        if (ERASE_NAMES_KEPT_IN.has(k) && !S.isEmail(node[k])) continue;
+        const cats = new Set(); const w = (nk ? S.contact : S.value)(node[k], cats); if (w !== node[k]) set(k, w, cats);
+      } else if (node[k] && typeof node[k] === 'object') go(node[k], false, p, nk);
     }
+    if (!isRoot && n > before && who.eraseId) node.erased = who.eraseId;
   };
-  go(x, true);
+  go(x, true, base || '');
   return n;
 }
+/* A history row's before and after are copies of the record: walked under the SAME keeps as the record — a field the
+   signed record froze (and every deal fact) is kept in every row of its history too (D3, D5) */
+function eraseWalkHistory(j, S, who, rootKeep, log) {
+  let n = 0;
+  if (!j || typeof j !== 'object') return 0;
+  for (const k of Object.keys(j)) {
+    if (k === 'record') {
+      for (const side of ['before', 'after']) { const r = j.record && j.record[side];
+        if (r && typeof r === 'object') n += eraseWalk(r, S, who, rootKeep || eraseRootKeepOf(r), log, 'record.' + side, true); }
+      continue;
+    }
+    if ((rootKeep && rootKeep.has(k)) || ERASE_KEEP_ROOT.has(k) || ERASE_KEEP_ANYWHERE.has(k)) continue;
+    /* a history row's field diff is {before, after} of that field: a party's or template's keeps its names */
+    if (j[k] && typeof j[k] === 'object') n += ERASE_NAMES_KEPT_IN.has(k) ? eraseWalk({ [k]: j[k] }, S, who, null, log, '', false) : eraseWalk(j[k], S, who, null, log, k, false);
+  }
+  return n;
+}
+/* the keys a record keeps for the law: everything frozen at signature, or, part-signed, the signatures and wording */
+const eraseRootKeepOf = c => isExecutedRow(c) ? new Set([...EXECUTED_IMMUTABLE, 'signerPlan'])
+  : anySignatureRow(c) ? new Set(['signatures', 'signerPlan', ...SIGNED_WORDING_FROZEN]) : null;
 /* the person's details as HaTi holds them: the names and phones stored beside their address (or their member id) */
 function eraseDiscover(who) {
   const names = new Set(who.names), phones = new Set(who.phones);
@@ -25343,7 +26300,21 @@ function eraseDiscover(who) {
     for (const r of db.prepare("SELECT json FROM contracts WHERE LOWER(json) LIKE ? ESCAPE '\\'").all(like)) { try { look(JSON.parse(r.json)); } catch (_) { hatiQuiet('server:eraseDiscover', _); /* a row that is not JSON names nobody */ } }
     for (const r of db.prepare("SELECT recipient_name FROM shares WHERE LOWER(recipient_email)=?").all(e)) if (r.recipient_name) names.add(String(r.recipient_name).trim());
   }
-  return { names: [...names].filter(Boolean), phones: [...phones].filter(Boolean) };
+  return { names: [...names].filter(Boolean), phones: [...phones].filter(erasePhoneLike) };
+}
+/* D3 · every PARTY's name on any contract, and our own company's: a name among them is a party's, never erased */
+function erasePartyNames() {
+  const out = new Set();
+  const add = v => { if (typeof v === 'string' && v.trim()) out.add(eraseFold(v)); };
+  add(((getSetting('org') || {}).name) || '');
+  for (const r of db.prepare('SELECT json FROM contracts').all()) {
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:erasePartyNames', _); continue; }
+    if (!c) continue;
+    add(c.counterparty); add(typeof c.party === 'string' ? c.party : c.party && c.party.name);
+    for (const p of (Array.isArray(c.parties) ? c.parties : [])) if (p) { add(p.name); add(p.entity); add(p.legalName); }
+    if (c.execution) add(c.execution.firstParty);
+  }
+  return out;
 }
 /* every plain table the sweep reads, with its text columns: virtual tables and their shadow tables left out */
 function eraseTables() {
@@ -25354,25 +26325,36 @@ function eraseTables() {
     .map(t => ({ name: t.name, cols: t.cols.filter(c => !/BLOB|INT|REAL|NUM/i.test(String(c.type || '')) && !ERASE_SKIP_COLUMNS.has(t.name + '.' + c.name)).map(c => c.name), all: t.cols.map(c => c.name) }))
     .filter(t => t.cols.length);
 }
+/* THE ERASE ITSELF. Writes, under the caller's transaction; `plan` collects every field changed ("<record>|<path>") and the
+   kinds of detail, which the preview shows and whose fingerprint the run must match. */
 function srvErasePerson(who, by) {
   const S = eraseScrubber(who);
-  const out = { rows: 0, contracts: [], tables: {}, kept: { signed: [], held: [] } };
+  const out = { rows: 0, contracts: [], tables: {}, kept: { signed: [], held: [] }, plan: [], cats: new Set() };
+  const logTo = where => (p, cats) => { out.plan.push(where + '|' + p); for (const c of cats || []) out.cats.add(c); };
   const heldIds = new Set();
+  /* THE PLAN NAMES ROWS BY WHAT THEY ARE, not by where a save left them: a row this erase itself writes (the history
+     line of each contract it rewrites) is named by its contract, never by its row number — another person's save
+     between the preview and the confirm moves those numbers and must not make an unchanged erase look changed */
+  const rowFloor = new Map();
+  for (const t of eraseTables()) { try { rowFloor.set(t.name, (db.prepare(`SELECT MAX(rowid) AS m FROM "${t.name}"`).get() || {}).m || 0); } catch (_) { hatiQuiet('server:srvErasePerson (floor)', _); } }
+  const rowKeyOf = (tn, row) => row._r > (rowFloor.get(tn) || 0)
+    ? `table ${tn} new row${row.contract_id != null ? ' of contract ' + row.contract_id : ''}` : `table ${tn} row ${row._r}`;
   /* 1. EVERY CONTRACT RECORD, one by one, under the agreement's own protections */
   for (const r of db.prepare('SELECT id, json, version, seq FROM contracts').all()) {
     if (!S.touches(r.json)) continue;
     let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:srvErasePerson (1)', _); continue; }
     const ref = contractRef(c) || r.id;
     if (kpHeld(c)) { out.kept.held.push(ref); heldIds.add(r.id); continue; }
-    const rootKeep = isExecutedRow(c) ? new Set([...EXECUTED_IMMUTABLE, 'signerPlan']) : anySignatureRow(c) ? new Set(['signatures', 'signerPlan', ...SIGNED_WORDING_FROZEN]) : null;
-    const n = eraseWalk(c, S, who, rootKeep);
+    const n = eraseWalk(c, S, who, eraseRootKeepOf(c), logTo('contract ' + r.id), '', true);
     /* what is still theirs on this record after the walk is what the record keeps for the law: said, never silent */
     const left = S.touches(JSON.stringify(c));
     if (!n && !left) continue;
     const signed = left && (isExecutedRow(c) || anySignatureRow(c));
     if (signed) out.kept.signed.push(ref);
+    if (!n) continue;
+    c.erasures = (Array.isArray(c.erasures) ? c.erasures : []).concat([who.eraseId]);
     c.audit = (Array.isArray(c.audit) ? c.audit : []).concat([{ at: now(), user: String(by.name || by.email || 'Admin'), userId: String(by.id || ''),
-      action: 'Personal details erased', detail: `${who.ph.name}'s name, email and phone were erased on request.`
+      action: 'Personal details erased', erased: who.eraseId, detail: `${who.ph.name}'s personal details were erased on request (erase record ${who.eraseId}).`
         + (signed ? ' Their signature and what was signed are kept exactly as signed: they are the legal record of this agreement.'
           : left ? ' The agreement\'s own wording and its negotiation record are kept as written.' : '') }]);
     c._seq = r.seq;
@@ -25382,13 +26364,15 @@ function srvErasePerson(who, by) {
   /* 2a. A MEMBER'S OWN PRIVATE ROWS go whole: their notes and events, alerts, phone devices */
   if (who.memberId) for (const tb of ['my_items', 'watches', 'push_subs']) {
     const n = db.prepare(`DELETE FROM ${tb} WHERE user_id=?`).run(who.memberId).changes;
-    if (n) { out.rows += n; out.tables[tb] = (out.tables[tb] || 0) + n; }
+    if (n) { out.rows += n; out.tables[tb] = (out.tables[tb] || 0) + n; out.plan.push(`table ${tb}|delete ${n} rows of their own`); }
   }
   /* 2. EVERY OTHER TABLE, every text column: a row that names them is scrubbed; JSON is walked like a record.
-     contract_history among them, under the erasure's permit (its rows' before/after hold the same details); the
-     permit is taken here and given back below, inside the route's one transaction, so it never outlives the erasure */
-  db.prepare("INSERT OR REPLACE INTO history_permit (id, reason) VALUES (1, 'erase')").run();
+     contract_history among them, under the erasure's permit (its rows' before/after hold the same details) and the
+     history's own keeps; the permit is taken here and given back below, inside the route's one transaction */
+  db.prepare("INSERT OR REPLACE INTO history_permit (id, reason, erase_id) VALUES (1, 'erase', ?)").run(who.eraseId);
   _histActorSet.run(JSON.stringify(histActorNow()));   /* who rewrote: the admin whose request this is */
+  const keepOfContract = new Map();
+  const keepFor = cid => { if (!keepOfContract.has(cid)) { let k = null; try { const r = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(cid)); k = r ? eraseRootKeepOf(JSON.parse(r.json)) : null; } catch (_) { hatiQuiet('server:srvErasePerson (keep)', _); } keepOfContract.set(cid, k); } return keepOfContract.get(cid); };
   /* the name column beside an id column: by_id → by_name, user_id → user_name, created_by → created_by_name */
   const nameColOf = ic => /_id$/i.test(ic) ? ic.replace(/_id$/i, '_name') : ic + '_name';
   for (const t of eraseTables()) {
@@ -25404,6 +26388,7 @@ function srvErasePerson(who, by) {
     /* a contract on legal hold keeps its rows in every table, as it keeps its record */
     if (heldIds.size && t.all.includes('contract_id')) for (const [k, row] of seen) if (heldIds.has(String(row.contract_id))) seen.delete(k);
     for (const row of seen.values()) {
+      const log = logTo(rowKeyOf(t.name, row));
       /* the row's own linked columns: every name column of a row that holds their address, the name beside their id */
       const linked = new Set();
       if (t.cols.some(c => typeof row[c] === 'string' && S.isEmail(row[c]))) t.cols.filter(c => /(^|_)name$/i.test(c)).forEach(c => linked.add(c));
@@ -25414,9 +26399,16 @@ function srvErasePerson(who, by) {
         let w = v;
         if (/^\s*[[{]/.test(v)) {
           let j; try { j = JSON.parse(v); } catch (_) { hatiQuiet('server:srvErasePerson (2)', _); j = undefined; }
-          w = j === undefined ? S.value(v) : (eraseWalk(j, S, who, null) ? JSON.stringify(j) : v);
-        } else w = S.value(v);
-        if (linked.has(c) && w === v) w = who.ph.name;
+          const clog = (p, cats) => log(c + '.' + p, cats);
+          if (j === undefined) { const cats = new Set(); w = S.value(v, cats); if (w !== v) log(c, cats); }
+          else {
+            const n = t.name === 'contract_history' && c === 'changes' ? eraseWalkHistory(j, S, who, keepFor(row.contract_id), clog)
+              : eraseWalk(j, S, who, null, clog, '', false);
+            if (n && t.name === 'contract_history' && c === 'actor' && j && typeof j === 'object' && !Array.isArray(j)) j.erased = who.eraseId;
+            w = n ? JSON.stringify(j) : v;
+          }
+        } else { const cats = new Set(); w = S.value(v, cats); if (w !== v) log(c, cats); }
+        if (linked.has(c) && w === v && !who.keptNames.has(eraseFold(v))) { w = who.ph.name; log(c, new Set(['name'])); }
         if (w !== v) set[c] = w;
       }
       const cols = Object.keys(set);
@@ -25427,56 +26419,320 @@ function srvErasePerson(who, by) {
   }
   db.prepare('DELETE FROM history_permit').run();
   _histActorClear.run();
+  /* D9: each line the erasure rewrote is chained again with its new content, by HaTi, with the key */
+  hcRedactions(who.eraseId);
   /* 4. THE ONE SEARCH IS A READING: emptied and read again whole at its next use, so no old passage keeps them */
   if (hsOk) { hsDrop('1=1'); db.prepare("DELETE FROM settings WHERE key='hsBuilt'").run(); }
+  out.plan.sort();
   return out;
 }
 ACCT_KINDS.erased = 'Personal details erased on request';
-app.post('/api/people/erase', auth, admin, (req, res) => {
-  const b = req.body || {};
-  /* a user id that is there but is not a name of one (0, null, a list…) is a malformed ask, never "no member named" */
-  if (b.userId !== undefined && !(typeof b.userId === 'string' && b.userId.trim())) return res.status(400).json({ error: 'That is not a member\'s id.' });
+ACCT_KINDS['erase-withdrawn'] = 'Erase request withdrawn';
+/* FORMER MEMBERS, as HaTi stores them: every member id that acted in the history or on the company trail and is no longer
+   a member, with the names those records give it and an address any record keeps beside it (Jambo's log) */
+function eraseFormerList() {
+  const live = new Set(db.prepare('SELECT id FROM users').all().map(r => String(r.id)));
+  const by = new Map();
+  const add = (id, name, email) => { id = String(id || ''); if (!id || live.has(id)) return;
+    const f = by.get(id) || { id, names: new Set(), emails: new Set() }; by.set(id, f);
+    if (name && !/@/.test(name)) f.names.add(String(name).trim()); if (email) f.emails.add(eraseFold(email)); if (name && /@/.test(name)) f.emails.add(eraseFold(name)); };
+  for (const r of db.prepare("SELECT actor FROM contract_history WHERE actor LIKE '%\"kind\":\"user\"%'").all()) {
+    let a = null; try { a = JSON.parse(r.actor); } catch (_) { hatiQuiet('server:eraseFormerList', _); continue; }
+    if (a && a.kind === 'user' && !a.erased) add(a.id, a.name);
+  }
+  for (const r of db.prepare('SELECT user_id, user_name, by_id, by_name FROM account_acts').all()) { add(r.user_id, r.user_name); add(r.by_id, r.by_name); }
+  try { for (const r of db.prepare('SELECT DISTINCT user_id, user_email FROM copilot_log WHERE user_id IS NOT NULL').all()) add(r.user_id, '', r.user_email); }
+  catch (_) { hatiQuiet('server:eraseFormerList (log)', _); /* an older database has no Jambo log */ }
+  const ERASED = new Set(Object.values(ERASE_NAME).map(eraseFold));
+  return [...by.values()].map(f => ({ id: f.id, names: [...f.names].filter(n => !ERASED.has(eraseFold(n))), emails: [...f.emails].filter(e => !/@erased\.invalid$/.test(e)) }))
+    .filter(f => f.names.length || f.emails.length);
+}
+/* THE PERSON A REQUEST NAMES, with what HaTi stores beside them (never anything typed in) */
+function eraseWhoOf(b, me) {
+  if (b.userId !== undefined && !(typeof b.userId === 'string' && b.userId.trim())) return { status: 400, error: 'That is not a member\'s id.' };
   const userId = typeof b.userId === 'string' ? b.userId.trim() : '';
-  if (userId && b.email !== undefined) return res.status(400).json({ error: 'Name the member or give an email, not both.' });
+  if (userId && b.email !== undefined) return { status: 400, error: 'Name the member or give an email, not both.' };
+  /* a former member chosen from HaTi's own records (their old member id), or found by an address a record keeps */
+  if (b.formerId !== undefined) {
+    if (userId || b.email !== undefined) return { status: 400, error: 'Choose the former member, or give an email, not both.' };
+    const f = eraseFormerList().find(x => x.id === String(b.formerId));
+    if (!f) return { status: 404, error: 'No former member by that id.' };
+    return { target: null, kind: 'member', email: f.emails[0] || '', userId: '', former: f };
+  }
   const email = typeof b.email === 'string' ? b.email.trim().toLowerCase().slice(0, 200) : '';
   let target = null, kind = 'contact';
   if (userId) {
-    if (userId === req.user.id) return res.status(400).json({ error: 'You cannot erase your own details. Ask another admin.' });
+    /* the one ordering it is never the one erased (D7): another admin orders it */
+    if (userId === String(me.id)) return { status: 400, error: 'You cannot erase your own details. Ask another admin.' };
     target = db.prepare('SELECT * FROM users WHERE id=?').get(userId);
-    if (!target) return res.status(404).json({ error: 'User not found' });
+    if (!target) return { status: 404, error: 'User not found' };
     kind = 'member';
   } else {
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Give the email address of the person to erase.' });
-    if (!ERASE_KINDS.includes(b.kind)) return res.status(400).json({ error: 'Say whether they were a member here before, or an outside contact.' });
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { status: 400, error: 'Give the email address of the person to erase.' };
+    if (!ERASE_KINDS.includes(b.kind)) return { status: 400, error: 'Say whether they were a member here before, or an outside contact.' };
     const member = db.prepare('SELECT id FROM users WHERE LOWER(email)=?').get(email);
-    if (member) return res.status(409).json({ error: 'This address belongs to a member. Erase them from their own sheet in Settings › People, so their account ends first.', memberId: member.id });
+    if (member) return { status: 409, error: 'This address belongs to a member. Erase them from their own sheet in Settings › People, so their account ends first.', memberId: member.id };
     kind = b.kind === 'former' ? 'member' : 'contact';
+    if (b.kind === 'former') { const f = eraseFormerList().find(x => x.emails.includes(email)); if (f) return { target: null, kind, email, userId: '', former: f }; }
   }
-  const ref = rid(4);
-  const ph = { name: ERASE_NAME[kind], email: `erased-${ref}@erased.invalid` };
-  const given = typeof b.name === 'string' ? b.name.trim().slice(0, 120) : '';
-  const phone = typeof b.phone === 'string' ? b.phone.trim().slice(0, 40) : '';
-  const who = { memberId: target ? String(target.id) : '', emails: [target ? eraseFold(target.email) : email], names: [], phones: phone ? [phone] : [], ph };
-  if (target && target.name) who.names.push(String(target.name).trim());
-  if (given) who.names.push(given);
-  let handedOn = null, out = null, nameShared = [];
-  txn(() => {
-    if (target) handedOn = srvMemberRemove(target, req.user);
-    const found = eraseDiscover(who);
-    /* a name another member still wears is that member's too: it is taken out only where it stands beside the
-       person's own address or member id, never on its own */
-    const members = new Set(db.prepare('SELECT name FROM users').all().map(r => eraseFold(r.name)));
-    nameShared = found.names.filter(n => members.has(eraseFold(n)));
-    who.names = found.names.filter(n => !members.has(eraseFold(n)));
-    who.phones = found.phones;
-    out = srvErasePerson(who, req.user);
-    acctRecord(req.user, { id: who.memberId, name: ph.name }, 'erased',
-      `${out.rows} entries and ${out.contracts.length} contracts cleared` + (out.kept.signed.length ? `; ${out.kept.signed.length} signed kept as signed` : '')
-        + (out.kept.held.length ? `; ${out.kept.held.length} on legal hold left until released` : ''));
-  });
-  res.json({ ok: true, found: !!(target || out.rows || out.contracts.length || out.kept.signed.length || out.kept.held.length), placeholder: ph,
-    removed: !!target, contracts: out.contracts, rows: out.rows, tables: out.tables, kept: out.kept, nameShared: nameShared.length > 0,
-    ...(target ? srvHandedOnBody(handedOn) : {}) });
+  return { target, kind, email, userId };
+}
+/* the whole who: their stored names and phones, minus every name a member still wears or a party carries (D3) */
+function eraseWhoFull(t, eraseId) {
+  const ph = { name: ERASE_NAME[t.kind], email: `erased-${eraseId}@erased.invalid` };
+  const who = { eraseId, memberId: t.target ? String(t.target.id) : t.former ? t.former.id : '',
+    emails: [...new Set([t.target ? eraseFold(t.target.email) : t.email].concat(t.former ? t.former.emails : []))].filter(Boolean), names: [], phones: [], ph, keptNames: new Set() };
+  if (t.target && t.target.name) who.names.push(String(t.target.name).trim());
+  if (t.former) who.names.push(...t.former.names);
+  const found = eraseDiscover(who);
+  const members = new Set(db.prepare('SELECT name FROM users' + (t.target ? ' WHERE id<>?' : '')).all(...(t.target ? [String(t.target.id)] : [])).map(r => eraseFold(r.name)));
+  const parties = erasePartyNames();
+  const nameShared = found.names.filter(n => members.has(eraseFold(n)));
+  const partyNames = found.names.filter(n => parties.has(eraseFold(n)));
+  /* a party's name is never rewritten, not even beside their own address (D3: parties never change); a name a member
+     also wears is only never matched in free text — beside this person's own address or id it is theirs, and goes */
+  for (const n of partyNames) who.keptNames.add(eraseFold(n));
+  who.names = found.names.filter(n => !who.keptNames.has(eraseFold(n)) && !nameShared.includes(n));
+  who.phones = found.phones;
+  return { who, nameShared, partyNames };
+}
+/* D7 · DID THIS PERSON ACT? — the admin themself, a history actor (by id, or by a name or address HaTi stores for them), a
+   trail line's name on any contract, a row of the company trail by them */
+function eraseActed(who, by) {
+  const why = [];
+  if (who.memberId && who.memberId === String(by.id)) why.push('it is you');
+  if (who.emails.includes(eraseFold(by.email))) why.push('it is you');
+  const names = who.names.map(eraseFold);
+  for (const r of db.prepare('SELECT actor FROM contract_history WHERE actor IS NOT NULL').all()) {
+    let a = null; try { a = JSON.parse(r.actor); } catch (_) { hatiQuiet('server:eraseActed', _); continue; }
+    if (!a) continue;
+    if ((who.memberId && String(a.id || '') === who.memberId) || (a.name && names.includes(eraseFold(a.name)))) { why.push('they acted in the history'); break; }
+  }
+  if (!why.length && names.length) for (const r of db.prepare('SELECT json FROM contracts').all()) {
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:eraseActed (2)', _); continue; }
+    if ((Array.isArray(c && c.audit) ? c.audit : []).some(l => l && ((typeof l.user === 'string' && names.includes(eraseFold(l.user))) || (who.memberId && String(l.userId || '') === who.memberId)))) { why.push('they acted in the history'); break; }
+  }
+  if (!why.length && who.memberId && db.prepare('SELECT 1 FROM account_acts WHERE by_id=? LIMIT 1').get(who.memberId)) why.push('they acted in the history');
+  return [...new Set(why)];
+}
+const eraseAdminsOtherThan = ids => db.prepare("SELECT id, name FROM users WHERE role='admin'").all().filter(u => !ids.includes(String(u.id)));
+/* THE ERASE AS ONE STEP, under the caller's transaction: a member's account ends first (as Remove ends it), then their
+   details are read and cleared — the preview takes it all back, the run keeps it */
+function eraseDo(t, eraseId, by) {
+  const handedOn = t.target ? srvMemberRemove(t.target, by) : null;
+  const w = eraseWhoFull(t, eraseId);
+  return { ...w, handedOn, out: srvErasePerson(w.who, by) };
+}
+const erasePlanHash = (t, out) => crypto.createHash('sha256').update(JSON.stringify([t.kind, t.target ? 'removed' : '', out.plan])).digest('hex');
+/* THE PREVIEW: the erase run and taken back — nothing written — and its plan listed */
+function erasePreviewOf(t, eraseId, by) {
+  let out, who, nameShared, partyNames;
+  db.exec('BEGIN IMMEDIATE');
+  try { ({ out, who, nameShared, partyNames } = eraseDo(t, eraseId, by)); } finally { db.exec('ROLLBACK'); }
+  const byRecord = new Map();
+  for (const line of out.plan) { const [rec, p] = line.split('|'); if (!byRecord.has(rec)) byRecord.set(rec, []); byRecord.get(rec).push(p); }
+  return { who, out, nameShared, partyNames, planHash: erasePlanHash(t, out),
+    changes: [...byRecord].map(([record, fields]) => ({ record, count: fields.length, fields })) };
+}
+const eraseCleanReason = r => (typeof r === 'string' && Object.prototype.hasOwnProperty.call(ERASE_REASONS, r)) ? r : '';
+/* A PREVIEW NOBODY CONFIRMED FORGETS ITS PERSON (fresh review of D3–D7): after its 30 minutes it can never be confirmed,
+   so the address or id it was ordered for is cleared and it is marked expired — swept before every erase door answers
+   and every ten minutes. A waiting erase keeps its person until confirmed or withdrawn: a second admin needs it. */
+function eraseExpireSweep() {
+  try { return db.prepare("UPDATE erase_requests SET status='expired', target=NULL WHERE status='preview' AND at < ?").run(new Date(Date.now() - ERASE_PREVIEW_MS).toISOString()).changes; }
+  catch (e) { hatiQuiet('server:eraseExpireSweep', e); return 0; }
+}
+setInterval(eraseExpireSweep, 10 * 60 * 1000).unref();
+app.use('/api/people/erase', (req, res, next) => { eraseExpireSweep(); next(); });
+const eraseReqGet = id => db.prepare('SELECT * FROM erase_requests WHERE id=?').get(String(id || ''));
+/* IS THIS ADMIN THE PERSON THE ERASE NAMES? (second fresh review, 8 Dec 2026): they may not confirm, withdraw or preview it
+   (a preview of theirs would write over the second admin's), and it is neither listed nor counted for them */
+function eraseIsSubject(rq, u) {
+  let tq = {}; try { tq = JSON.parse((rq && rq.target) || '{}') || {}; } catch (_) { hatiQuiet('server:eraseIsSubject', _); }
+  return !!u && ((tq.userId && tq.userId === String(u.id)) || (tq.email && tq.email === eraseFold(u.email)));
+}
+const ERASE_SUBJECT_SAY = 'You cannot confirm, look at or withdraw the erase of your own details: another admin decides it.';
+/* ORDER IT: the person, the reason — the answer is the preview; nothing is written but the request itself */
+app.post('/api/people/erase/preview', auth, admin, (req, res) => {
+  const b = req.body || {};
+  const reason = eraseCleanReason(b.reason);
+  if (!reason) return res.status(400).json({ error: 'Say why this person is erased.', reasons: ERASE_REASONS });
+  const t = eraseWhoOf(b, req.user);
+  if (t.error) return res.status(t.status).json({ error: t.error, ...(t.memberId ? { memberId: t.memberId } : {}) });
+  const id = rid(8);   /* hex: it names the erase record, and the placeholder address erased-<id>@erased.invalid */
+  const p = erasePreviewOf(t, id, req.user);
+  const acted = eraseActed(p.who, req.user);
+  const needsSecond = acted.length > 0;
+  db.prepare(`INSERT INTO erase_requests (id, at, by_id, by_name, target, reason, plan_hash, status, needs_second) VALUES (?,?,?,?,?,?,?,?,?)`)
+    .run(id, now(), String(req.user.id), String(req.user.name || req.user.email || ''), JSON.stringify({ kind: t.kind, userId: t.userId, email: t.email, bKind: b.kind || '', formerId: b.formerId !== undefined ? String(b.formerId) : '' }),
+      reason, p.planHash, 'preview', needsSecond ? 1 : 0);
+  res.json({ ok: true, previewId: id, confirm: p.planHash, reason: ERASE_REASONS[reason], placeholder: p.who.ph,
+    removesAccount: !!t.target, changes: p.changes, totals: { records: p.changes.length, fields: p.out.plan.length },
+    categories: [...p.out.cats].sort(), kept: p.out.kept, nameShared: p.nameShared.length > 0,
+    partyNamesKept: p.partyNames.length, ...(p.partyNames.length ? { partyNamesWhy: 'A name that is also a party\'s on a contract (a company, or a sole trader trading under their own name) is kept: parties never change. Their email and phone are still erased.' } : {}),
+    needsSecondAdmin: needsSecond, ...(needsSecond ? { secondAdminWhy: `A different admin must confirm this erase because ${acted.join(' and ')}.`,
+      secondAdmins: eraseAdminsOtherThan([String(req.user.id), p.who.memberId]).length } : {}) });
+});
+/* DO IT: the run, inside one transaction, only if it would change exactly what the preview showed */
+function eraseRun(rq, by, confirmedBy, planHash) {
+  const want = planHash || rq.plan_hash;
+  const tq = JSON.parse(rq.target || '{}');
+  const t = eraseWhoOf(tq.userId ? { userId: tq.userId } : tq.formerId ? { formerId: tq.formerId } : { email: tq.email, kind: tq.bKind }, by);
+  if (t.error) return { status: t.status, body: { error: t.error } };
+  let handedOn = null, out = null, who = null, nameShared = [], changed = false;
+  try {
+    txn(() => {
+      ({ who, out, handedOn, nameShared } = eraseDo(t, rq.id, by));
+      if (erasePlanHash(t, out) !== want) { changed = true; throw new Error('preview changed'); }
+      const counts = { fields: out.plan.length, contracts: out.contracts.length, rows: out.rows, keptSigned: out.kept.signed.length, keptHeld: out.kept.held.length };
+      db.prepare(`INSERT INTO erase_records (id, at, by_id, by_name, confirmed_by_id, confirmed_by_name, target_kind, placeholder, reason, categories, counts, plan_hash)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(rq.id, now(), rq.by_id, rq.by_name, confirmedBy ? String(confirmedBy.id) : null,
+        confirmedBy ? String(confirmedBy.name || confirmedBy.email || '') : null, t.kind, who.ph.email, rq.reason, JSON.stringify([...out.cats].sort()), JSON.stringify(counts), want);
+      /* the request forgets whom it named once the erase is done: the record keeps only the kinds and counts */
+      db.prepare("UPDATE erase_requests SET status='done', target=NULL, decided_at=?, decided_by=? WHERE id=?").run(now(), confirmedBy ? String(confirmedBy.id) : String(by.id), rq.id);
+      acctRecord(by, { id: who.memberId, name: who.ph.name }, 'erased',
+        `Erase record ${rq.id}: ${out.plan.length} details in ${out.contracts.length} contracts and ${out.rows} other entries (${[...out.cats].sort().join(', ') || 'nothing'}); reason: ${ERASE_REASONS[rq.reason]}`
+          + (confirmedBy ? `; confirmed by ${confirmedBy.name || confirmedBy.email}` : '') + (out.kept.signed.length ? `; ${out.kept.signed.length} signed kept as signed` : '')
+          + (out.kept.held.length ? `; ${out.kept.held.length} on legal hold left until released` : ''));
+    });
+  } catch (e) {
+    if (changed) return { status: 409, body: { previewChanged: true, error: 'What this erase would change is no longer what the preview showed. Look at a new preview and confirm that one.' } };
+    throw e;
+  }
+  return { status: 200, body: { ok: true, eraseId: rq.id, found: !!(t.target || out.rows || out.contracts.length || out.kept.signed.length || out.kept.held.length),
+    placeholder: who.ph, removed: !!t.target, nameShared: nameShared.length > 0, contracts: out.contracts, rows: out.rows, tables: out.tables, kept: out.kept,
+    categories: [...out.cats].sort(), ...(t.target ? srvHandedOnBody(handedOn) : {}) } };
+}
+app.post('/api/people/erase', auth, admin, (req, res) => {
+  const b = req.body || {};
+  if (b.previewId === undefined) return res.status(400).json({ error: 'Look at the preview first (POST /api/people/erase/preview), then confirm it.' });
+  const rq = eraseReqGet(b.previewId);
+  if (!rq || !['preview', 'expired'].includes(rq.status) || rq.by_id !== String(req.user.id)) return res.status(404).json({ error: 'No preview of yours by that id.' });
+  if (rq.status === 'expired' || Date.parse(rq.at) + ERASE_PREVIEW_MS < Date.now()) return res.status(409).json({ previewChanged: true, error: 'That preview is more than 30 minutes old. Look at a new one.' });
+  if (typeof b.confirm !== 'string' || b.confirm !== rq.plan_hash) return res.status(409).json({ previewChanged: true, error: 'Confirm the preview you were shown.' });
+  if (rq.needs_second) {
+    db.prepare("UPDATE erase_requests SET status='waiting' WHERE id=?").run(rq.id);
+    return res.status(202).json({ ok: true, waiting: true, eraseId: rq.id, error: 'A different admin must confirm this erase. It waits for them in Settings › People.',
+      secondAdmins: eraseAdminsOtherThan([String(req.user.id)]).length });
+  }
+  const r = eraseRun(rq, req.user, null);
+  res.status(r.status).json(r.body);
+});
+/* D9 · THE HISTORY CHECK ON DEMAND (admins): the whole chain read again now; what it finds is kept for the warning. And
+   every six hours by itself, so a change made while HaTi runs is found without a restart. */
+/* D12 · EVERY SEAL MEASURED AGAIN: a sealed contract whose stored record no longer matches its seal (a value, a title, an
+   end date changed straight in the file) is named; a keyed seal with no key to check it is said as unchecked. A seal
+   of an older kind (v1–v3) can be re-made by whoever holds the file — those are counted apart (`oldSeals`). */
+function sealsVerify() {
+  const out = { checked: 0, oldSeals: 0, problems: [] };
+  for (const r of db.prepare("SELECT id, json FROM contracts WHERE json LIKE '%\"hash\"%'").iterate()) {
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:sealsVerify', _); continue; }
+    if (!c || !c.hash || srvSealIsFile(c) || !isExecutedRow(c)) continue;     /* a scan's seal is the scan's own fingerprint, checked by reading it */
+    out.checked++; if (!srvSealKeyed(c)) out.oldSeals++;
+    if (srvSealDowngraded(c)) { out.problems.push({ kind: 'seal-downgraded', contractId: c.id }); continue; }
+    const ok = srvSealRecordOk(c);
+    if (ok === false) out.problems.push({ kind: 'seal-broken', contractId: c.id });
+    else if (ok === null) out.problems.push({ kind: 'seal-cannot-check', contractId: c.id });
+  }
+  return out;
+}
+/* `chain` given = the chain's check already made (the start's, made before anything was written): only the seals are
+   added, so a start reads the whole chain once, not twice (fresh review) */
+function historyCheckNow(chain) {
+  historyIntegrity = chain || historyChainVerify();
+  const seals = sealsVerify();
+  for (const p of seals.problems) { historyIntegrity.problems.push(p); historyIntegrity.counts[p.kind] = (historyIntegrity.counts[p.kind] || 0) + 1; }
+  historyIntegrity.seals = { checked: seals.checked, oldSeals: seals.oldSeals };
+  historyIntegrity.ok = historyIntegrity.problems.length === 0;
+  if (!historyIntegrity.ok) console.error(`[HaTi] HISTORY CHECK FAILED: ${Object.entries(historyIntegrity.counts).map(([k, n]) => `${n} ${k}`).join(', ')}`);
+  return historyIntegrity;
+}
+/* THE OUTSIDE ANCHOR (Rule 8 deep audit D13) — BLOCKED, NEEDS THE OWNER: WHICH OUTSIDE PLACE? (owner, 8 Dec 2026: "Do not
+   choose for me.") Built as a switch, OFF until the host names a place: HATI_ANCHOR_URL (https) receives, after every
+   history check and every backup, the chain's last entry and its keyed fingerprint — a copy outside this server and
+   outside the database file, so a whole file replaced or a chain re-made can be compared against what was sent. Each
+   send is written in the protections' log ('anchored' or 'anchor-failed'). Nothing is sent while the switch is off. */
+const ANCHOR_BLOCKED_SAY = 'Blocked – needs owner: which outside place?';
+/* https only — the anchor leaves the server — save a place on this same machine (http://localhost, a test's receiver) */
+const anchorUrl = () => { const u = String(process.env.HATI_ANCHOR_URL || '').trim();
+  return /^https:\/\/[^\s/]/i.test(u) || /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(u) ? u : ''; };
+async function anchorSend(why) {
+  const url = anchorUrl();
+  if (!url || !INTEGRITY_KEY) return null;
+  const h = db.prepare('SELECT seq, row_hash FROM history_chain ORDER BY seq DESC LIMIT 1').get() || { seq: 0, row_hash: 'GENESIS' };
+  const body = { v: 1, at: new Date().toISOString(), why: String(why || ''), chainSeq: h.seq, chainHead: h.row_hash };
+  body.mac = integMac(JSON.stringify([body.v, body.at, body.why, body.chainSeq, body.chainHead]));
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error('the outside place answered ' + r.status);
+    txn0(() => integrityEvent('anchored', { chainSeq: h.seq, chainHead: h.row_hash, why: body.why }));
+    return true;
+  } catch (e) {
+    const ref = srvFailLog('sending the history anchor outside', e);
+    try { txn0(() => integrityEvent('anchor-failed', { chainSeq: h.seq, ref })); } catch (e2) { hatiQuiet('server:anchorSend', e2); }
+    return false;
+  }
+}
+setInterval(() => { try { historyCheckNow(); } catch (e) { srvFailLog('the six-hourly history check', e); }
+  Promise.resolve(anchorSend('check')).catch(err => hatiQuiet('server:anchorSend (check)', err)); }, 6 * 3600 * 1000).unref();
+/* at the start too, once everything is loaded: the chain was checked before any write (above); now the seals with it */
+setImmediate(() => { try { const r = historyCheckNow(historyIntegrity && !historyIntegrity.seals ? historyIntegrity : null); if (r.counts['seal-broken']) console.error(`[HaTi] SEAL CHECK FAILED AT START: ${r.counts['seal-broken']} sealed contracts no longer match their seal.`); }
+  catch (e) { srvFailLog('the history and seal check at the start', e); } });
+app.get('/api/history/verify', auth, admin, (req, res) => { res.json(historyCheckNow()); });
+/* what an admin is warned of: the history check's last answer, and the key it could not use */
+const integrityBook = me => ({ history: historyIntegrity ? { ok: historyIntegrity.ok, at: historyIntegrity.at, counts: historyIntegrity.counts,
+  keyed: historyIntegrity.keyed, lines: historyIntegrity.lines } : null, keySay: INTEGRITY_KEY_SAY || null,
+  anchor: anchorUrl() ? { on: true, last: (db.prepare("SELECT at, kind FROM integrity_events WHERE kind IN ('anchored','anchor-failed') ORDER BY id DESC LIMIT 1").get() || null) }
+    : { on: false, say: ANCHOR_BLOCKED_SAY },
+  eraseWaiting: db.prepare("SELECT by_id, target FROM erase_requests WHERE status='waiting' AND by_id<>?").all(String(me.id)).filter(r => !eraseIsSubject(r, me)).length });
+/* the former members an admin may choose from (names and ids HaTi's own records hold; never typed) */
+app.get('/api/people/erase/former', auth, admin, (req, res) => {
+  res.json({ former: eraseFormerList().map(f => ({ id: f.id, name: f.names[0] || f.emails[0] || f.id })) });
+});
+/* THE SECOND ADMIN (D7): sees the waiting erase's preview again, made now, and confirms that exact one */
+app.get('/api/people/erase/requests', auth, admin, (req, res) => {
+  const rows = db.prepare("SELECT id, at, by_id, by_name, reason, target FROM erase_requests WHERE status='waiting' ORDER BY at").all().filter(r => !eraseIsSubject(r, req.user));
+  res.json({ requests: rows.map(r => ({ id: r.id, at: r.at, by: r.by_name, mine: r.by_id === String(req.user.id), reason: ERASE_REASONS[r.reason] || r.reason })) });
+});
+app.post('/api/people/erase/requests/:id/preview', auth, admin, (req, res) => {
+  const rq = eraseReqGet(req.params.id);
+  if (!rq || rq.status !== 'waiting') return res.status(404).json({ error: 'No erase waiting by that id.' });
+  if (eraseIsSubject(rq, req.user)) return res.status(403).json({ secondAdmin: true, error: ERASE_SUBJECT_SAY });
+  if (rq.by_id === String(req.user.id)) return res.status(403).json({ secondAdmin: true, error: 'A different admin must look at and confirm an erase you ordered.' });
+  /* a second admin's preview stands its 30 minutes: another admin's is refused, never written over it (it would refuse theirs) */
+  if (rq.confirm_by && rq.confirm_by !== String(req.user.id) && rq.confirm_hash && Date.parse(rq.confirm_at) + ERASE_PREVIEW_MS >= Date.now()) {
+    const who = (db.prepare('SELECT name, email FROM users WHERE id=?').get(rq.confirm_by) || {});
+    return res.status(409).json({ busy: true, error: `${who.name || who.email || 'Another admin'} is looking at this erase now. Wait for them, or try again after 30 minutes.` });
+  }
+  const tq = JSON.parse(rq.target || '{}');
+  const t = eraseWhoOf(tq.userId ? { userId: tq.userId } : tq.formerId ? { formerId: tq.formerId } : { email: tq.email, kind: tq.bKind }, req.user);
+  if (t.error) return res.status(t.status).json({ error: t.error });
+  const p = erasePreviewOf(t, rq.id, req.user);
+  /* what THIS admin was shown is what they may confirm, for 30 minutes — never the first admin's older picture */
+  db.prepare('UPDATE erase_requests SET confirm_hash=?, confirm_by=?, confirm_at=? WHERE id=?').run(p.planHash, String(req.user.id), now(), rq.id);
+  res.json({ ok: true, eraseId: rq.id, confirm: p.planHash, unchanged: p.planHash === rq.plan_hash, orderedBy: rq.by_name, reason: ERASE_REASONS[rq.reason],
+    changes: p.changes, totals: { records: p.changes.length, fields: p.out.plan.length }, categories: [...p.out.cats].sort(), kept: p.out.kept });
+});
+app.post('/api/people/erase/requests/:id/confirm', auth, admin, (req, res) => {
+  const rq = eraseReqGet(req.params.id);
+  if (!rq || rq.status !== 'waiting') return res.status(404).json({ error: 'No erase waiting by that id.' });
+  if (rq.by_id === String(req.user.id)) return res.status(403).json({ secondAdmin: true, error: 'A different admin must confirm an erase you ordered.' });
+  if (eraseIsSubject(rq, req.user)) return res.status(403).json({ secondAdmin: true, error: ERASE_SUBJECT_SAY });
+  const seen = rq.confirm_by === String(req.user.id) && rq.confirm_hash && Date.parse(rq.confirm_at) + ERASE_PREVIEW_MS >= Date.now();
+  if (!seen) return res.status(409).json({ previewChanged: true, error: 'Look at the preview of this erase first (within 30 minutes), then confirm it.' });
+  if (typeof (req.body || {}).confirm !== 'string' || req.body.confirm !== rq.confirm_hash) return res.status(409).json({ previewChanged: true, error: 'Confirm the preview of this erase you were shown.' });
+  const r = eraseRun(rq, { id: rq.by_id, name: rq.by_name, email: '' }, req.user, rq.confirm_hash);
+  res.status(r.status).json(r.body);
+});
+/* WITHDRAW (fresh review of D7): a waiting erase is taken back by any admin but the person it names — the one who ordered it, or the second
+   admin who will not confirm it. It forgets whom it named; the trail says who withdrew it. Nothing is erased. */
+app.post('/api/people/erase/requests/:id/withdraw', auth, admin, (req, res) => {
+  const rq = eraseReqGet(req.params.id);
+  if (!rq || rq.status !== 'waiting') return res.status(404).json({ error: 'No erase waiting by that id.' });
+  if (eraseIsSubject(rq, req.user)) return res.status(403).json({ secondAdmin: true, error: ERASE_SUBJECT_SAY });
+  db.prepare("UPDATE erase_requests SET status='withdrawn', target=NULL, confirm_hash=NULL, decided_at=?, decided_by=? WHERE id=?").run(now(), String(req.user.id), rq.id);
+  acctRecord(req.user, { id: '', name: '' }, 'erase-withdrawn', `Erase request ${rq.id} (ordered by ${rq.by_name || 'an admin'}) withdrawn; nothing was erased.`);
+  res.json({ ok: true, withdrawn: rq.id });
 });
 
 /* ---------- E12: ONE BYTE CHECK AND ONE VIRUS-SCAN HOOK AT EVERY DOOR A FILE COMES IN (security round 2, 7 Dec 2026) ----------
@@ -25576,6 +26832,73 @@ function fileZipPart(bytes, wanted) {
   } catch (_) { hatiQuiet('server:fileZipPart', _); return null; }
   return null;
 }
+/* W5 — WHAT IS INSIDE A ZIP, ONE LEVEL DOWN (owner, 9 Dec 2026; E12): a .docx is a zip, and only its part NAMES were
+   read, so a part that is itself an archive (a zip carrying a program) went in unseen. Each part is now looked at,
+   without unpacking anything to disk: the zip's own list (how many parts, how big they say they unpack to, how far
+   each one swells) and the FIRST BYTES of every part, inflated a little at a time in memory. Refused: a part that is
+   itself an archive (zip, gzip, 7z, rar, cab, an Office container), a program or a script — whatever its name — and a
+   zip past the limits below. Nothing deeper than one level is ever opened. Answers { why } or null. */
+const FILE_ZIP_MAX_PARTS = 2000;                      // a real Word file has dozens
+const FILE_ZIP_MAX_TOTAL = 256 * 1024 * 1024;         // what all its parts say they unpack to
+const FILE_ZIP_MAX_RATIO = 200;                       // a part may swell at most this much (past 1 MB)
+const FILE_ZIP_HEAD_IN = 1024;                        // compressed bytes read for a part's first bytes
+const FILE_ZIP_HEAD_OUT = 64 * 1024;                  // and the most they may inflate to
+function fileZipHeadKind(h) {
+  if (!h || h.length < 2) return null;
+  const at = (...v) => v.every((x, k) => h[k] === x);
+  if (at(0x50, 0x4B, 0x03, 0x04) || at(0x50, 0x4B, 0x05, 0x06) || at(0x50, 0x4B, 0x07, 0x08)) return 'an archive (zip)';
+  /* two-byte marks are made longer where the format allows, so chance bytes (an embedded font is scrambled on purpose)
+     do not read as a program: gzip names its method (8), a Windows program has its "PE" header where it says, a script
+     names its interpreter's path */
+  if (at(0x1F, 0x8B, 0x08)) return 'an archive (gzip)';
+  if (at(0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C)) return 'an archive (7z)';
+  if (at(0x52, 0x61, 0x72, 0x21)) return 'an archive (rar)';
+  if (at(0x4D, 0x53, 0x43, 0x46)) return 'an archive (cab)';
+  if (at(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)) return 'an Office container (it can carry any file)';
+  if (at(0x4D, 0x5A) && h.length >= 0x40) { const pe = h.readUInt32LE(0x3C);
+    if (pe >= 0x40 && pe + 4 <= h.length && h.readUInt32LE(pe) === 0x00004550) return 'a Windows program'; }
+  if (at(0x7F, 0x45, 0x4C, 0x46)) return 'a Linux program';
+  if (at(0xFE, 0xED, 0xFA, 0xCE) || at(0xFE, 0xED, 0xFA, 0xCF) || at(0xCE, 0xFA, 0xED, 0xFE) || at(0xCF, 0xFA, 0xED, 0xFE) || at(0xCA, 0xFE, 0xBA, 0xBE)) return 'a Mac or Java program';
+  if (at(0x23, 0x21) && /^#!\s*\//.test(h.subarray(0, 8).toString('latin1'))) return 'a script ("#!")';
+  if (/^\s*<\?php/i.test(h.subarray(0, 64).toString('latin1'))) return 'a PHP script';
+  return null;
+}
+function fileZipInspect(b) {
+  /* the zip's own list: how many parts, and what they say they unpack to */
+  const eocd = b.lastIndexOf(Buffer.from([0x50, 0x4B, 0x05, 0x06]));
+  if (eocd >= 0 && eocd + 22 <= b.length) {
+    const count = b.readUInt16LE(eocd + 10);
+    if (count > FILE_ZIP_MAX_PARTS) return { why: `a zip of more than ${FILE_ZIP_MAX_PARTS} parts` };
+    let off = b.readUInt32LE(eocd + 16), total = 0;
+    for (let i = 0; i < count && off + 46 <= b.length && b.readUInt32LE(off) === 0x02014b50; i++) {
+      const csize = b.readUInt32LE(off + 20), usize = b.readUInt32LE(off + 24);
+      total += usize;
+      if (total > FILE_ZIP_MAX_TOTAL) return { why: 'a zip that says it unpacks to more than ' + Math.round(FILE_ZIP_MAX_TOTAL / 1048576) + ' MB' };
+      if (usize > 1048576 && usize > Math.max(1, csize) * FILE_ZIP_MAX_RATIO) return { why: 'a zip part that swells far past its packed size (a zip bomb)' };
+      off += 46 + b.readUInt16LE(off + 28) + b.readUInt16LE(off + 30) + b.readUInt16LE(off + 32);
+    }
+  }
+  /* every part as it is written (its local header — what an unzip tool reads), its first bytes looked at */
+  const LOCAL = Buffer.from([0x50, 0x4B, 0x03, 0x04]);
+  let parts = 0;
+  for (let i = b.indexOf(LOCAL); i >= 0; i = b.indexOf(LOCAL, i + 4)) {
+    if (i + 30 > b.length) break;
+    if (++parts > FILE_ZIP_MAX_PARTS) return { why: `a zip of more than ${FILE_ZIP_MAX_PARTS} parts` };
+    const method = b.readUInt16LE(i + 8), csize = b.readUInt32LE(i + 18);
+    const start = i + 30 + b.readUInt16LE(i + 26) + b.readUInt16LE(i + 28);
+    if (start >= b.length) continue;
+    const take = b.subarray(start, Math.min(b.length, start + Math.min(csize || FILE_ZIP_HEAD_IN, FILE_ZIP_HEAD_IN)));
+    let head = null;
+    if (method === 0) head = take;
+    else if (method === 8) {
+      try { head = zlib.inflateRawSync(take, { finishFlush: zlib.constants.Z_SYNC_FLUSH, maxOutputLength: FILE_ZIP_HEAD_OUT }); }
+      catch (e) { hatiQuiet('server:fileZipInspect', e); head = null; /* a part that will not open is not read: its name was still checked */ }
+    }
+    const k = fileZipHeadKind(head);
+    if (k) return { why: 'an archive with ' + k + ' inside it' };
+  }
+  return null;
+}
 const FILE_ACTIVE_SVG = /<script[\s>/]|\son[a-z]+\s*=|javascript:|<foreignObject[\s>/]|<iframe[\s>/]|<embed[\s>/]|<object[\s>/]|(?:xlink:)?href\s*=\s*["']?\s*(?:https?:|\/\/|data:(?!image\/(?:png|jpeg|jpg|webp|gif)[;,]))|<!ENTITY/i;
 /* RULE 16: the two alternatives that looked INSIDE a tag (`<meta\s[^>]*http-equiv`, `<img\s[^>]*\son[a-z]+\s*=`) began again at every
    "<meta " or "<img " and read to the end each time (100 KB of "<img " took 3.3 s). They are asked by fileTagHas below: each opening
@@ -25625,6 +26948,8 @@ function fileSniff(bytes) {
     if (ct && /macroEnabled/i.test(ct.toString('utf8'))) return { kind: 'macro', why: 'a macro-enabled Office file' };
     const prog = names.find(n => { const k = fileExtKind(n); return k === 'exe' || k === 'script' || k === 'macro' || k === 'html'; });
     if (prog) return { kind: 'exe', why: 'an archive carrying a program or script' };
+    const inside = fileZipInspect(b);
+    if (inside) return { kind: 'exe', why: inside.why };
     if (names.some(n => n.startsWith('word/'))) return { kind: 'docx' };
     if (names.some(n => n.startsWith('xl/'))) return { kind: 'xlsx' };
     if (names.some(n => n.startsWith('ppt/'))) return { kind: 'pptx' };
@@ -26698,9 +28023,7 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
          signer's own notification has passed this all along. */
       senderLang: req && req.user && req.user.lang });
     const r = await sendEmail(ns.recipient_email, mail.subject, mail.body, `sign turn (external): ${ns.token}`, { replyTo: mailReplyFor(req, ns, srvStoredContract(contractId)), ...(mail.html ? { html: mail.html } : {}) });
-    if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), ns.token);
-    else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-      .run(String(r.detail || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), ns.token);
+    srvShareMailMark(ns.token, r, r.detail);
   } catch (_) { hatiQuiet('server:releaseOneSignerLink (3)', _); /* the signature that triggered this is safe regardless */ }
 }
 
@@ -27304,9 +28627,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
         const r2 = await sendEmail(sendTo, mail.subject, mail.body, `sign turn (external): ${existing.token}`, { replyTo: mailReplyFor(req, existing), ...(mail.html ? { html: mail.html } : {}) });
         exSent = !!r2.sent; exErr = r2.detail || null;
         // sent_at means the provider ACCEPTED it; a failed attempt records why.
-        if (exSent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), existing.token);
-        else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-          .run(String(exErr || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), existing.token);
+        srvShareMailMark(existing.token, r2, exErr);
       }
       /* alreadySentAt: no email went THIS time because the turn email already
          went — a different fact from "the provider refused it", and the
@@ -27363,9 +28684,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
     // sent_at means the provider ACCEPTED it; a failed attempt records why,
     // so the Signature-progress row can say "send failed — resend" instead of
     // wearing a green SENT over an inbox that received nothing.
-    if (emailSent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), token);
-    else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-      .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), token);
+    srvShareMailMark(token, r, emailError);
   } else if (ch === 'word' && !heldForTurn) {
     /* ============================================================
        THE ROUND TRAVELS AS A FILE (owner-approved 13 Sep 2026)
@@ -27410,9 +28729,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
         mail.body, `share as word: ${fname}`,
         { replyTo: mailReplyFor(req), attachments: [{ filename: fname, content: b64 }] });
       emailSent = !!r.sent; emailError = r.detail || null;
-      if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), token);
-      else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-        .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), token);
+      srvShareMailMark(token, r, emailError);
     }
   } else if (ch === 'email' && !heldForTurn) {
     const cName = (payload.contract && payload.contract.name) || 'a contract';
@@ -27442,9 +28759,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
        panel read sentAt:<now>, sendError:null, so a refused message showed as
        delivered for the rest of that contract's life. Three sibling sends in
        this file already guard on r.sent; these three did not. */
-    if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), token);
-    else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-      .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), token);
+    srvShareMailMark(token, r, emailError);
   }
   /* EVERY SEND IS ONE LINE, WRITTEN HERE (Deep Check R9-1): the line was skipped when any "Shared" line was under two
      minutes old, so a second send (another person, the phone) left none — and the page, which writes after this route
@@ -27805,7 +29120,10 @@ function contractExecution(contractId) {
   /* WHEN, and nothing else. This is served on a public no-login endpoint, so
      it carries the one fact the reader's page needs and not a word about who
      signed, in what capacity, or under which seal. */
-  return { at: at || contractSignedOn(c) || null };
+  /* and whether the stored record still matches its seal — the server's own check (it holds the key): true, false, or
+     null when it cannot check (no key, or no seal yet). A yes/no about the seal, never the seal itself. */
+  const sealOk = c.hash && !srvSealIsFile(c) ? srvSealRecordOk(c) : null;
+  return { at: at || contractSignedOn(c) || null, sealOk };
 }
 
 /* ============================================================
@@ -28316,7 +29634,7 @@ const REACH_COLS = `token, contract_id, created_at, created_by, channel, durable
    by hand, and the outbox is honest delivery, never failure. A later send
    that lands clears send_error, and the link counts again. */
 const shareBounced = s => !!s && (s.channel || 'link') === 'email' && !s.sent_at && !!s.send_error
-  && !/not configured on this server/i.test(String(s.send_error));
+  && !/not configured on this server/i.test(String(s.send_error)) && !shareMailLive(s.token);
 /* What happened to one link, in the respond route's order. `open` means an
    answer (or a signature) sent on it now would be accepted; anything else
    names why not, and when. A light row is completed from the table only where
@@ -29452,9 +30770,7 @@ app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShar
     const r = await sendEmail(s.recipient_email, mail.subject, mail.body, `share letter: ${link}`, { replyTo: mailReplyFor(req, s), html: mail.html });
     emailSent = !!r.sent; emailError = r.detail || null;
     if (!emailSent && !emailError) emailError = mailReport(r).emailError;
-    if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), s.token);
-    else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-      .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), s.token);
+    srvShareMailMark(s.token, r, emailError);
   } else if (!silent && notify && (s.channel || 'link') === 'email' && s.recipient_email) {
     mailTried = true;
     /* a code-named deal is named by its code and number here too (round 11's gaps) */
@@ -29477,9 +30793,7 @@ app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShar
     emailSent = !!r.sent; emailError = r.detail || null;
     if (!emailSent && !emailError) emailError = mailReport(r).emailError;
     /* See the note on the mint route above: only a real send is recorded as one. */
-    if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), s.token);
-    else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-      .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), s.token);
+    srvShareMailMark(s.token, r, emailError);
   }
   res.json({ ok: true, token: shOut(s.token), link, channel: s.channel || 'link', silent,
     /* A turn email asked for on a link that is not email (copy link, WhatsApp,
@@ -29594,6 +30908,8 @@ app.post('/api/shares/:token/resend', auth, editor, rlShareSend, async (req, res
      reminder's own two questions (srvNudgeRefusal), so the press and the sweep never disagree */
   { const no = srvNudgeRefusal(s);
     if (no) return res.status(409).json({ error: no, held: /turn/.test(no) || undefined }); }
+  /* W7: their last email is still being tried by the queue — a second one now would reach them twice */
+  if (shareMailLive(s.token)) return res.status(409).json({ error: 'HaTi is still trying to send them the last email; it goes by itself, or waits on the failed list in Settings › Outbox.', retrying: true });
   const link = shareUrl(req, s.token);
   let emailSent = false, emailError = null;
   if ((s.channel || 'link') === 'email' && s.recipient_email) {
@@ -29606,9 +30922,7 @@ app.post('/api/shares/:token/resend', auth, editor, rlShareSend, async (req, res
       `share resend: ${link}`, { replyTo: mailReplyFor(req, s) });
     emailSent = !!r.sent; emailError = r.detail || null;
     /* See the note on the mint route above: only a real send is recorded as one. */
-    if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), s.token);
-    else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-      .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), s.token);
+    srvShareMailMark(s.token, r, emailError);
   }
   /* A REMINDER IS SAID IN HISTORY (Deep Check R9-5), by this route, in what happened; returned for the page that pressed */
   const trailLine = (s.channel || 'link') === 'email' && s.recipient_email
@@ -30862,7 +32176,11 @@ app.get('/api/outbox', auth, admin, (req, res) => {
      be wrong: the executed copy was telling counterparties to "open it in
      HaTi" and handing them the platform's front door. What cannot be read
      back cannot be checked. */
-  const all = db.prepare('SELECT id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at FROM outbox ORDER BY created_at DESC LIMIT 40').all();
+  /* W7: a kept email's job rides its row — still being tried, or on the failed list with Try again */
+  /* …and every email on the failed list rides too, however old, so its Try again is always on a screen */
+  const all = db.prepare(`SELECT o.id,o.to_addr,o.subject,o.body,o.sent,o.provider,o.dev_hint,o.detail,o.created_at,o.job_id,j.status AS job_status
+    FROM outbox o LEFT JOIN jobs j ON j.id = o.job_id WHERE o.id IN (SELECT id FROM outbox ORDER BY created_at DESC LIMIT 40) OR j.status='failed'
+    ORDER BY o.created_at DESC LIMIT 240`).all();
   const marks = outsideMarksFor(req.user);
   const rows = all.filter(r => !namesOutside(marks, r.subject, r.body, r.detail));
   res.json({ emailConfigured: EMAIL_ON(), items: rows, hidden: all.length - rows.length, health: emailHealth(), mail: mailCfgOf() });
@@ -30954,7 +32272,7 @@ function runShareNudges() {
     /* `reminded_at` MEANS A REMINDER WENT (Deep Check R9-4): stamped once the provider took it, or it waits in the outbox
        of a server with no provider (honest delivery); a refused one is not stamped, so the next sweep tries again. */
     Promise.resolve(went).then(r => {
-      if (r && (r.sent || r.provider === 'outbox')) db.prepare('UPDATE shares SET reminded_at=? WHERE token=?').run(now(), s.token);
+      if (srvMailWent(r)) db.prepare('UPDATE shares SET reminded_at=? WHERE token=?').run(now(), s.token);
     }).catch((err) => { hatiQuiet('server:runShareNudges (3)', err);});
     queued++;
   }
@@ -31698,7 +33016,8 @@ async function pushSendOne(sub, msg) {
   try {
     const k = pushKeys();
     if (!k) return { ok: false, why: 'key' };
-    const r = await fetch(sub.endpoint, { method: 'POST',
+    /* W7: a push service answers here or not at all — a redirect is never followed to another address */
+    const r = await fetch(sub.endpoint, { method: 'POST', redirect: 'manual',
       headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(PUSH_TTL_S),
         Urgency: msg.urgent ? 'high' : 'normal', Authorization: `vapid t=${pushJwt(new URL(sub.endpoint).origin, k)}, k=${k.pub}` },
       body: pushEncrypt(sub.p256dh, sub.auth, JSON.stringify(msg)),
@@ -32279,7 +33598,7 @@ async function runLinkWatch() {
     /* THE OUTBOX IS DELIVERY: a message kept there because this server has no
        provider has still been recorded where an admin reads it. Only a refusal
        leaves the rows unmarked, so tomorrow tries again. */
-    if (r && (r.sent || r.provider === 'outbox' || !EMAIL_ON())) {
+    if (srvMailWent(r) || !EMAIL_ON()) {
       for (const x of rows){ db.prepare('INSERT OR IGNORE INTO reminders (rkey,created_at) VALUES (?,?)').run(x.rkey, now()); agentPieceAdd('link', x.c.id, x.it.kind); }
       out.told++;
     } else bump('mailFailed');
@@ -32365,7 +33684,7 @@ async function runLateChases() {
     const mr = await sendEmail(who.email, tFor(L, 'mail_lc_subject', { n: rows.length }), body, 'late promises');
     /* The outbox is delivery; only a refusal leaves the rows unmarked, so
        tomorrow's run tries again. */
-    if (mr && (mr.sent || mr.provider === 'outbox')) {
+    if (srvMailWent(mr)) {
       for (const x of rows){ db.prepare('INSERT OR IGNORE INTO reminders (rkey,created_at) VALUES (?,?)').run(x.rkey, now()); agentPieceAdd('late', x.cid, x.ob); }
       out.told++;
     } else bump('mailFailed');
@@ -32411,7 +33730,7 @@ async function runOurPromises() {
     /* "SENT" MEANS SENT (Deep Check R17-4): a reminder the provider refused to every address is not a reminder — its
        mark is given back so the next run sends it, and it is not counted (the late promises' own rule, outbox = went) */
     let went = 0;
-    for (const a of addrs) { const m = mk(a); const r = await sendEmail(a, m.subject, m.body, tag); if (r && (r.sent || r.provider === 'outbox')) went++; }
+    for (const a of addrs) { const m = mk(a); const r = await sendEmail(a, m.subject, m.body, tag); if (srvMailWent(r)) went++; }
     if (!went) { db.prepare('DELETE FROM reminders WHERE rkey=?').run(rkey); bump('mailFailed'); return false; }
     out.reminded++;
     /* WHO WAS REMINDED, ON THE DUTY'S TIMELINE (Deep Check R17-5): the record the panel reads (ob_reminds), written
@@ -32795,6 +34114,9 @@ app.post('/api/import/read', auth, editor, (req, res) => {
        the queue, and only with words drawn from the file it stored. An import read before — a sealed record among them —
        was read again on any editor's say, with any words, over the details it holds. */
     if (stored.migration.reading !== 'queued') continue;
+    /* A SIGNED RECORD IS NEVER RE-READ OVER (Rule 8 deep audit D10): only paper filed as an import is read here; a contract
+       signed in HaTi that a save marked "queued" keeps its frozen details */
+    if (!srvBornImported(stored) && (isExecutedRow(stored) || anySignatureRow(stored))) continue;
     if (db.prepare("SELECT 1 FROM import_queue WHERE contract_id=? AND status IN ('queued','reading') LIMIT 1").get(id)) continue;
     if (!srvImportTextIsFiles(text, stored.upload && stored.upload.extractedText)) continue;
     const seed = srvSeedClean(it.seed);
@@ -32886,6 +34208,8 @@ async function runImportQueue() {
     /* A PERSON'S CONFIRMATION WINS. Where somebody already checked this
        contract's details while it waited, their answers stand. */
     if (c.migration && c.migration.needsReview === false) { bump('alreadyChecked'); finish('done', 'already checked'); continue; }
+    /* …and asked again just before the write (Rule 8 deep audit D10): a record signed while it waited keeps what was signed */
+    if (!srvBornImported(c) && (isExecutedRow(c) || anySignatureRow(c))) { bump('signed'); finish('failed', 'the contract was signed while it waited'); continue; }
     c.metadata = { ...(c.metadata || {}), ...meta };
     if (!String(c.counterparty || '').trim() && meta.counterparty) c.counterparty = String(meta.counterparty);
     if (!(Number(c.value) > 0) && Number(meta.value) > 0) { c.value = Number(meta.value); c.valueType = 'estimated'; }
@@ -32938,7 +34262,7 @@ async function runImportQueue() {
       + tFor(L, 'mail_im_body', { batch: b, read, check }) + (failed ? '\n\n' + tFor(L, 'mail_im_failed', { n: failed }) : '')
       + `\n\n${tFor(L, 'mail_im_where')}` + (APP_URL() ? `\n${APP_URL()}` : '') + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const mr = await sendEmail(u.email, tFor(L, 'mail_im_subject', { batch: b }), body, 'import read');
-    if (mr && (mr.sent || mr.provider === 'outbox')) {
+    if (srvMailWent(mr)) {
       db.prepare('INSERT OR IGNORE INTO reminders (rkey,created_at) VALUES (?,?)').run(rkey, now());
       out.told++;
     } else bump('mailFailed');
@@ -34313,7 +35637,7 @@ async function runMonthlyReport(month, opts = {}) {
      the mail-health rule already forbids. A FAILURE is a message that really
      was handed to a provider and turned away. */
   const outboxOnly = !EMAIL_ON();
-  const delivered = r => !!(r && (r.sent || outboxOnly));
+  const delivered = r => !!(r && (r.sent || r.retrying || outboxOnly));
   const sent = results.filter(delivered).length;
   const failed = results.filter(r => !delivered(r));
   /* NO LETTER WENT, SO THE MONTH IS NOT DONE (Deep Check R19-4): the claim this run took is given back, so the next
@@ -34382,14 +35706,19 @@ app.post('/api/reports/monthly/run', auth, admin, async (req, res) => {
 app.post('/api/shares/:token/applied', auth, editor, (req, res) => {
   // A durable link is never "used up", so marking it applied wholesale would
   // silence every future round. Only the one answer just applied is marked.
+  /* THE STREAM IS ASKED BEFORE ANYTHING IS WRITTEN (Rule 2 fix P3, 8 Dec 2026): it was asked only for the reply, after
+     the write, so an Editor outside the contract's stream could mark its answer applied. The same refusal revoke and
+     extend give: a link on a contract you cannot see is "not found". */
+  const s = db.prepare('SELECT contract_id FROM shares WHERE token=?').get(req.params.token);
+  if (!s || (s.contract_id && !idInScope(folderScopeFor(req.user), s.contract_id))) return res.status(404).json({ error: 'Share not found' });
   const responseId = Number((req.body || {}).responseId);
   if (responseId) db.prepare('UPDATE share_responses SET applied=1 WHERE id=? AND token=?').run(responseId, req.params.token);
   else db.prepare('UPDATE shares SET applied=1 WHERE token=?').run(req.params.token);
   /* An answer on a ONE-TIME link spends it: whether they can answer the next
      round is read again here, where the owner's browser learns the answer
      landed (srvReach). */
-  const cid = (db.prepare('SELECT contract_id FROM shares WHERE token=?').get(req.params.token) || {}).contract_id;
-  res.json({ ok: true, reach: (cid && idInScope(folderScopeFor(req.user), cid)) ? srvReachOf(cid) : null });
+  const cid = s.contract_id;
+  res.json({ ok: true, reach: cid ? srvReachOf(cid) : null });
 });
 
 /* ============================================================
@@ -35386,6 +36715,68 @@ db.exec(`
     created_at TEXT, updated_at TEXT, seq INTEGER);
   CREATE INDEX IF NOT EXISTS idx_advice_status ON advice_requests(status);
 `);
+/* AN ADVICE TRACKER IS KEPT ONLY AS ITS SHA-256 (Rule 2 fix P4, 8 Dec 2026), as a request's tracking link is: `token`
+   holds srvTokenKey of the secret and the record's JSON carries none; the team's Copy tracking link reads it back from
+   token_sealed. Moved on start without breaking a link already sent; it runs out TRACK_LINK_DAYS after the request is
+   Delivered or Closed. */
+addColumnIfMissing('advice_requests', 'token_sealed', 'TEXT');
+const ADVICE_TOKEN_CTX = 'advice-track';
+{ const plain = db.prepare("SELECT rowid AS rid, token, json FROM advice_requests WHERE token IS NOT NULL AND token NOT LIKE 'sha256:%'").all();
+  if (plain.length) {
+    const put = db.prepare('UPDATE advice_requests SET token=?, token_sealed=?, json=? WHERE rowid=?');
+    db.exec('BEGIN');
+    try {
+      for (const r of plain) {
+        let j = {}; try { j = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:advice-keys', _); j = null; }
+        if (j && typeof j === 'object') delete j.token;
+        /* a record that does not read still loses the plain secret: taken out of its text */
+        put.run(srvTokenKey(r.token), secretSeal(r.token, ADVICE_TOKEN_CTX),
+          j && typeof j === 'object' ? JSON.stringify(j) : String(r.json || '').split(String(r.token)).join(''), r.rid);
+      }
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:advice-keys (2)', _); }
+  } }
+/* A LINK'S SEALED COPY FOLLOWS A NEW SERVER KEY (Rule 2 fix P4, reviewer's finding; it was true of share links before
+   this fix too): when HATI_SECRET_KEY is changed and the old key kept as an older one, secretsSealAtRest moves every
+   sealed secret onto the new key — but the sealed copies of share, tracking and advice links sat outside it, so once the
+   old key was dropped Copy link could no longer show them. Moved here, one row at a time, after every column exists;
+   the hashed key the link is checked by never changes, so no link already sent breaks. */
+function linkSealsMove() {
+  if (!SECRET_KEYS.older.length) return 0;
+  let moved = 0;
+  for (const [table, col, ctx] of [['shares', 'token_sealed', SHARE_TOKEN_CTX], ['intake_requests', 'track_sealed', TRACK_TOKEN_CTX],
+    ['advice_requests', 'token_sealed', ADVICE_TOKEN_CTX]]) {
+    for (const r of db.prepare(`SELECT rowid AS rid, ${col} AS v FROM ${table} WHERE ${col} IS NOT NULL`).all()) {
+      if (!secretIsSealed(r.v)) continue;
+      const o = secretOpenBytes(Buffer.from(r.v.slice(SECRET_PREFIX.length), 'base64'), ctx);
+      if (!o) { secretRefused(ctx, 'it does not open with this server\'s key'); continue; }
+      if (!o.old) continue;
+      db.prepare(`UPDATE ${table} SET ${col}=? WHERE rowid=?`).run(secretSeal(o.buf.toString('utf8'), ctx), r.rid); moved++;
+    }
+  }
+  if (moved) {
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:linkSealsMove', _); }
+    console.log(`[secrets] moved ${moved} link seal(s) to the current key.`);
+  }
+  return moved;
+}
+linkSealsMove();
+/* the team's copy of one record: its JSON, with the link's secret read back from its seal */
+function adviceOut(row) {
+  /* a record whose JSON does not read is null, never a thrown page: the list counts it (`unreadable`), a change refuses it */
+  let r = null; try { r = JSON.parse(row.json); } catch (_) { hatiQuiet('server:adviceOut', _); r = null; }
+  if (!r || typeof r !== 'object') return null;
+  delete r._seq;
+  r.token = row.token_sealed ? (secretOpen(row.token_sealed, ADVICE_TOKEN_CTX) || null) : null;
+  return r;
+}
+const ADVICE_DONE = ['Delivered', 'Closed'];
+/* when an advice request was finished: the stage move that finished it, else its last change */
+function adviceDoneAt(r, row) {
+  const h = (Array.isArray(r.history) ? r.history : []).filter(x => x && ADVICE_DONE.includes(x.to));
+  return (h.length ? h[h.length - 1].at : '') || row.updated_at || '';
+}
 
 // Default numbers for the published rate card. Mirrors ADVICE_DEFAULT_RATES in
 // js/advice.js (labels/blurbs are client-only) — keep both in sync. Admin
@@ -35425,11 +36816,14 @@ function nextAdviceSeq() {
 }
 function saveAdviceRequest(r) {
   const seq = r._seq || nextAdviceSeq();
-  const clean = { ...r }; delete clean._seq;
-  db.prepare(`INSERT INTO advice_requests (id,json,token,service,status,email,created_at,updated_at,seq)
-    VALUES (@id,@json,@token,@service,@status,@email,@created_at,@updated_at,@seq)
+  const clean = { ...r }; delete clean._seq; delete clean.token;
+  /* the link's secret is never written: its SHA-256 is the key, the seal the team's way back to it (written only with
+     the first save; ON CONFLICT leaves both) */
+  db.prepare(`INSERT INTO advice_requests (id,json,token,token_sealed,service,status,email,created_at,updated_at,seq)
+    VALUES (@id,@json,@token,@token_sealed,@service,@status,@email,@created_at,@updated_at,@seq)
     ON CONFLICT(id) DO UPDATE SET json=excluded.json, status=excluded.status, updated_at=excluded.updated_at`).run({
-    id: r.id, json: JSON.stringify(clean), token: r.token, service: r.service, status: r.status,
+    id: r.id, json: JSON.stringify(clean), token: r.token ? srvTokenKey(r.token) : null,
+    token_sealed: r.token ? secretSeal(r.token, ADVICE_TOKEN_CTX) : null, service: r.service, status: r.status,
     email: r.email || '', created_at: r.submittedAt, updated_at: now(), seq,
   });
 }
@@ -35509,9 +36903,10 @@ app.post('/api/advice/requests', rlAdvice, (req, res) => {
 
 // Public: the transparent tracking page behind a customer's token.
 app.get('/api/advice/track/:token', (req, res) => {
-  const row = db.prepare('SELECT json FROM advice_requests WHERE token=?').get(req.params.token);
-  if (!row) return res.status(404).json({ error: 'Request not found' });
-  res.json({ request: advicePublicView(JSON.parse(row.json)) });
+  const row = db.prepare('SELECT json, updated_at FROM advice_requests WHERE token=?').get(srvTokenKey(String(req.params.token || '')));
+  const r = row && adviceOut(row);
+  if (!r || trackLinkLapsed(ADVICE_DONE.includes(r.status), adviceDoneAt(r, row))) return res.status(404).json({ error: 'Request not found' });
+  res.json({ request: advicePublicView({ ...r, token: req.params.token }) });
 });
 
 // Team: the full pipeline.
@@ -35522,16 +36917,19 @@ app.get('/api/advice/track/:token', (req, res) => {
 // just hidden in the UI. (Role-only, like templateManager — no password-change
 // gate on a read.)
 app.get('/api/advice/requests', auth, templateManager, (req, res) => {
-  const rows = db.prepare('SELECT json FROM advice_requests ORDER BY seq DESC LIMIT 500').all();
-  res.json({ requests: rows.map(r => JSON.parse(r.json)) });
+  const rows = db.prepare('SELECT json, token_sealed FROM advice_requests ORDER BY seq DESC LIMIT 500').all();
+  const all = rows.map(adviceOut), requests = all.filter(Boolean);
+  res.json({ requests, ...(all.length > requests.length ? { unreadable: all.length - requests.length } : {}) });
 });
 
 // Team: move stage / assign / add a note. Stage changes land on the request's
 // history so the customer's tracking timeline stays truthful.
 app.put('/api/advice/requests/:id', auth, editor, (req, res) => {
-  const row = db.prepare('SELECT json, seq FROM advice_requests WHERE id=?').get(req.params.id);
+  const row = db.prepare('SELECT json, seq, token_sealed FROM advice_requests WHERE id=?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Request not found' });
-  const r = JSON.parse(row.json); r._seq = row.seq;
+  const r = adviceOut(row);
+  if (!r) return res.status(409).json({ error: 'This request\'s record cannot be read, so it is not changed. Ask an administrator.' });
+  r._seq = row.seq;
   const b = req.body || {};
   if (b.status !== undefined && b.status !== r.status) {
     if (!ADVICE_STATUSES.includes(b.status)) return res.status(400).json({ error: 'Unknown stage' });
@@ -36067,6 +37465,8 @@ const tplParseOptions = raw => {
   try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch (_) { hatiQuiet('server:tplParseOptions', _); return []; }
 };
 const TPL_KEY_RE = /^[a-z][a-z0-9_]{0,63}$/;
+/* the company's legal identity, as the template profile keys it: an admin's alone (srvBrandingSave, PUT /api/org/profile-values) */
+const ORG_IDENTITY_KEYS = ['company_name', 'registration_number', 'address'];
 const tplSlugKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^([0-9])/, 'f$1').slice(0, 64) || 'field';
 
 const tplGet = id => db.prepare('SELECT * FROM templates WHERE id=?').get(id);
@@ -36087,6 +37487,56 @@ const tplIsManager = u => u && (u.role === 'admin' || u.role === 'legal');
 const tplStreamOpenTo = (t, u) => !!t && (!t.folder || !psFolderPrivate(t.folder) || (!!u && inScope(folderScopeFor(u), t.folder)));
 const tplVisibleTo = (t, u) => !!t && tplStreamOpenTo(t, u) && (tplIsManager(u) || t.status !== 'draft');
 const tplUsage = tid => db.prepare("SELECT COUNT(*) n FROM contracts WHERE template_id=?").get(tid).n;
+/* WHERE A CONTRACT CAME FROM, TOLD TRUE (owner, 8 Dec 2026: "fix both" — a template only hidden from the reader read as
+   "deleted", and a company standard's contracts had no "Created from" at all). One reading for both lists, through the
+   reader's walls: 'live' · 'archived' · 'hidden' (it exists, in a stream this reader is not named in — no name, stream or
+   version of it said) · 'deleted'. `now` is its current version, only where the reader may see it. Transport on
+   GET /api/contracts/:id (`_tpl`), never the record: stripped on PUT. Null when the contract came from no template. */
+function srvTplOriginOf(c, u) {
+  if (!c) return null;
+  const lib = c.libraryTemplateId || null;
+  if (lib) {
+    const t = db.prepare('SELECT id, name, status, folder FROM templates WHERE id=?').get(String(lib));
+    if (!t) return { kind: 'library', state: 'deleted' };
+    /* the library's own wall (tplVisibleTo): a private stream, or a draft a non-manager may not open */
+    if (!tplVisibleTo(t, u)) return { kind: 'library', state: 'hidden' };
+    const pub = tplPublishedVersion(t.id);
+    return { kind: 'library', state: t.status === 'archived' ? 'archived' : 'live', now: pub ? Number(pub.version_number) || null : null };
+  }
+  const tid = c.templateId || c.templateRef;
+  if (!tid) return null;
+  const list = (getSetting('appSettings') || {}).customTemplates;
+  const t = (Array.isArray(list) ? list : []).find(x => x && x.id != null && String(x.id) === String(tid));
+  if (!t) return { kind: 'list', state: 'deleted' };
+  if (!tplRecOpenTo(t, u)) return { kind: 'list', state: 'hidden' };
+  return { kind: 'list', state: t.archived === true ? 'archived' : 'live', now: Number(t.version) || 1 };
+}
+/* A TEMPLATE CONTRACTS CAME FROM IS NEVER DELETED, ON EITHER LIST (owner, 8 Dec 2026: "yes" to "make the list refuse
+   too"). Every contract that names it counts: the template_id column, the record's own libraryTemplateId (a row written
+   before the column existed — audit-tests/template-delete.test.js found it let the delete through), and the drafting
+   list's templateId / templateRef. The refusal counts only the contracts this person may see; where some sit in a
+   stream walled from them it says "Contracts were", never how many. Null when nothing names it. */
+const TPL_NAMED_BY = "template_id=? OR json_extract(json,'$.libraryTemplateId')=? OR json_extract(json,'$.templateId')=? OR json_extract(json,'$.templateRef')=?";
+function tplInUseRefusal(id, name, u, then) {
+  const k = String(id || '');
+  if (!k) return null;
+  const rows = db.prepare(`SELECT folder FROM contracts WHERE ${TPL_NAMED_BY}`).all(k, k, k, k);
+  if (!rows.length) return null;
+  const scope = folderScopeFor(u);
+  const seen = rows.filter(r => inScope(scope, r.folder)).length;
+  const who = seen === rows.length ? `${seen} contract${seen === 1 ? ' was' : 's were'}` : 'Contracts were';
+  return { inUse: true, templateId: k, error: `${who} created from “${name}” — ${then}` };
+}
+/* EVERY TEMPLATE DELETE IS ON THE TRAIL (owner, 8 Dec 2026: "yes" to "add a line to the history each time one is
+   deleted"): who, when, which, and from which list — read by trailRows, behind the same stream wall as a contract's
+   lines (a private stream's template is its named people's) */
+db.exec(`CREATE TABLE IF NOT EXISTS template_deletes (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL,
+  by_id TEXT, by_name TEXT, kind TEXT NOT NULL, template_id TEXT, name TEXT, folder TEXT)`);
+const TPL_DELETE_KINDS = { library: 'a company standard', list: 'a drafting template', theirs: 'the other side\'s paper' };
+/* the same table carries a drafting template archived or restored (kind 'archived' · 'restored'), said as its own act */
+const TPL_TRAIL_ACTS = { archived: 'Template archived', restored: 'Template restored' };
+const tplDeleteLog = (u, kind, t) => db.prepare('INSERT INTO template_deletes (at, by_id, by_name, kind, template_id, name, folder) VALUES (?,?,?,?,?,?,?)')
+  .run(now(), (u && u.id) || null, (u && u.name) || '', kind, String((t && t.id) || ''), String((t && t.name) || '').slice(0, 200), (t && t.folder) || null);
 
 function tplNewVersion(templateId, versionNumber) {
   const v = { id: 'tv_' + rid(8), template_id: templateId, version_number: versionNumber };
@@ -36284,15 +37734,14 @@ app.put('/api/templates/:id/skipped', auth, paperMaker, passwordCurrent, (req, r
   res.json({ ok: true, skippedStandards: list });
 });
 
-app.delete('/api/templates/:id', auth, templateManager, passwordCurrent, (req, res) => {
+/* DELETING A TEMPLATE IS NEW PAPER'S ACT (Rule 2 fix P2; owner, 8 Dec 2026: "Delete needs permission"): paperMaker, as
+   making one is; archive (PATCH) stays any template manager's, because it is undone by restore */
+app.delete('/api/templates/:id', auth, paperMaker, passwordCurrent, (req, res) => {
   const t = tplGet(req.params.id);
   if (!t || !tplStreamOpenTo(t, req.user)) return res.status(404).json({ error: 'Template not found' });
-  const used = tplUsage(t.id);
   // Never hard-delete a template that has spawned contracts — those contracts
   // permanently cite it. Archive keeps the audit trail intact.
-  if (used > 0) return res.status(409).json({
-    error: `${used} contract${used === 1 ? ' was' : 's were'} created from “${t.name}” — it can be archived, never deleted`,
-  });
+  { const no = tplInUseRefusal(t.id, t.name, req.user, 'it can be archived, never deleted'); if (no) return res.status(409).json(no); }
   txn(() => {
     for (const v of tplVersionsOf(t.id)) {
       db.prepare('DELETE FROM template_blocks WHERE template_version_id=?').run(v.id);
@@ -36300,6 +37749,7 @@ app.delete('/api/templates/:id', auth, templateManager, passwordCurrent, (req, r
     }
     db.prepare('DELETE FROM template_versions WHERE template_id=?').run(t.id);
     db.prepare('DELETE FROM templates WHERE id=?').run(t.id);
+    tplDeleteLog(req.user, 'library', t);
   });
   res.json({ ok: true });
 });
@@ -36764,8 +38214,10 @@ app.post('/api/contracts/:id/save-as-template', auth, paperMaker, passwordCurren
 function tplOrgValues() {
   const b = db.prepare('SELECT * FROM org_branding WHERE org_id=?').get(WORKSPACE_ID) || {};
   const base = { company_name: b.company_name, registration_number: b.registration_number, address: b.address };
+  /* THE BRANDING IDENTITY WINS (Rule 2 fix P1, 8 Dec 2026): a profile value fills an identity key only where the
+     admin's branding leaves it blank, so a value written before the fix (or by any other door) never names "us" */
   for (const r of db.prepare('SELECT field_key, value FROM org_profile_values WHERE org_id=?').all(WORKSPACE_ID))
-    base[r.field_key] = r.value;
+    if (!ORG_IDENTITY_KEYS.includes(r.field_key) || !String(base[r.field_key] || '').trim()) base[r.field_key] = r.value;
   /* "OUR COMPANY" IS NEVER BLANK WHILE THE WORKSPACE HAS A NAME (9 Oct 2026).
      With branding never filled in, {{org.company_name}} resolved to nothing
      and a template's "Our company" blank went to the other side as its own
@@ -37894,6 +39346,27 @@ app.put('/api/org/profile-values', auth, templateManager, passwordCurrent, (req,
   const values = (req.body || {}).values;
   if (!values || typeof values !== 'object' || Array.isArray(values)) return res.status(400).json({ error: 'values must be an object of field_key → value' });
   const entries = Object.entries(values).slice(0, 200);
+  /* THE COMPANY'S LEGAL IDENTITY IS AN ADMIN'S HERE TOO (Rule 2 fix P1, 8 Dec 2026): name, registration number and
+     address are what new contracts are filled with as "us", and srvBrandingSave keeps them an admin's; this route took
+     them from any Editor. Asked as a DIFFERENCE against what is stored (or the branding it stands for), keyed through
+     the same slug the write uses, so a whole-form save that carries them unchanged still goes through. */
+  const b = db.prepare('SELECT company_name, registration_number, address FROM org_branding WHERE org_id=?').get(WORKSPACE_ID) || {};
+  const was = k => (db.prepare('SELECT value FROM org_profile_values WHERE org_id=? AND field_key=?').get(WORKSPACE_ID, k) || {}).value;
+  const same = (a, c) => String(a == null ? '' : a).trim() === String(c == null ? '' : c).trim();
+  const moved = entries.map(([k, val]) => [tplSlugKey(k), val])
+    .filter(([k, val]) => ORG_IDENTITY_KEYS.includes(k) && !same(val, was(k)) && !(was(k) == null && same(val, b[k])));
+  if (req.user.role !== 'admin' && moved.length) return res.status(403).json({
+    error: 'The company\'s registered name, number and address are an admin\'s to change — they are what appears on '
+      + 'contracts as us. Ask an admin, on Settings → Platform settings → Company & market.',
+    adminOnly: [...new Set(moved.map(([k]) => k))] });
+  /* NEVER A SILENT SAVE (Rule 2 fix P1, reviewer's finding): where Company & market already holds the name, number or
+     address, that one fills contracts (tplOrgValues), so a different value here would be stored and never used —
+     said, with where it is changed, rather than answered "ok" */
+  const held = moved.filter(([k, val]) => String(b[k] || '').trim() && String(val == null ? '' : val).trim() && !same(val, b[k]));
+  if (held.length) return res.status(409).json({
+    error: 'The company\'s registered name, number and address are kept on Settings → Platform settings → Company & market, '
+      + 'and contracts are filled from there. Change them there.',
+    brandingHolds: [...new Set(held.map(([k]) => k))] });
   txn(() => {
     for (const [k, val] of entries) {
       const key = tplSlugKey(k);

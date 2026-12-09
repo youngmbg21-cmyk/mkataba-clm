@@ -158,10 +158,12 @@ const until = async (fn, ms = 8000, step = 150) => { const end = Date.now() + ms
     const verdict = await page.evaluate(async () => {
       const c = getContract('MK-A2');
       const th = await sha256(execHashInput(c.execution));
-      const h2 = await sha256(sealString(c));
-      return { text: th === c.execution.textHash, seal: h2 === c.hash, status: c.status };
+      /* RE-POINTED 8 Dec 2026 (Rule 8 deep audit D11): a new seal is keyed (v4) with a key only the server holds, so the
+         page cannot remake it; its Verify takes the server's answer (_sealRecordOk). Was: the page recomputed it itself. */
+      const full = await api('contracts/MK-A2');
+      return { text: th === c.execution.textHash, seal: full.sealVersion === 4 && full._sealRecordOk === true, status: c.status };
     });
-    check('4b  the page\'s own verifySeal reading agrees with the server\'s seal', verdict.text && verdict.seal, JSON.stringify(verdict));
+    check('4b  the page\'s own text reading and the server\'s keyed seal check agree', verdict.text && verdict.seal, JSON.stringify(verdict));
     /* RE-POINTED 14 Oct 2026 (the one-page Home plan, stage 5): the room's
        Signing tab went home — roomGoTab(c,'sign') above opened Jambo's Before
        you sign face beside Home's paper, holding the same #sign-btn slot. The

@@ -85,6 +85,9 @@ describe('F1 — a restricted user never receives folder-B data', () => {
   });
 
   test('CSV export contains zero folder-B rows (raw body)', async () => {
+    /* the whole-list file asks "take a copy" since the owner's ruling (8 Dec 2026, audit-tests/rule2-owner-rulings.test.js): the
+       grant is given first, so this still checks what it was written for — the stream walls and the money columns */
+    await W.admin.json('/api/users/' + W.users.restricted.id, { method: 'PATCH', body: { takeCopy: true } });
     const r = await W.restricted.raw('/api/export/contracts.csv');
     assert.equal(r.status, 200);
     assert.deepEqual(mentionsFolderB(r.text), [], 'folder-B contract appeared in the CSV');
@@ -165,6 +168,9 @@ describe('F1 — access "*" is unchanged (no regression)', () => {
     assert.equal(stats.totalValue, 48000000 + 36000000 + 85000000 + 78000000);
     const one = await W.unrestricted.json('/api/contracts/MK-B1');
     assert.equal(one.id, 'MK-B1');
+    /* the whole-list file asks "take a copy" since the owner's ruling (8 Dec 2026, audit-tests/rule2-owner-rulings.test.js): the
+       grant is given first, so this still checks what it was written for — the stream walls and the money columns */
+    await W.admin.json('/api/users/' + W.users.unrestricted.id, { method: 'PATCH', body: { takeCopy: true } });
     const csv = await W.unrestricted.raw('/api/export/contracts.csv');
     assert.equal(csv.text.trim().split('\n').length, 5);
   });

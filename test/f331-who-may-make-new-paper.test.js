@@ -110,16 +110,18 @@ describe('f331 (2) — the server is the wall', () => {
     ]) assert.ok(SRV.includes(r), r + ' is gated');
   });
 
-  test('and the housekeeping routes are DELIBERATELY not gated', () => {
+  /* RE-POINTED 8 Dec 2026 (Rule 2 fix P2; owner: "Delete needs permission"): deleting a template now asks the grant
+     (paperMaker); renaming, re-filing, archiving and drafting stay open, as the owner's note promises */
+  test('and the housekeeping routes are DELIBERATELY not gated (deleting is new paper now)', () => {
     /* A WALL, not an omission. Renaming, re-filing, archiving and deleting a
        template are not writing paper; drafting a contract from one is the
        everyday act the rule exists to protect. Gating these would take away
        the thing the owner's own note promises stays open. */
     for (const r of [
       "app.patch('/api/templates/:id', auth, templateManager,",
-      "app.delete('/api/templates/:id', auth, templateManager,",
       "app.post('/api/templates/:id/contracts', auth, editor,",
     ]) assert.ok(SRV.includes(r), r + ' stays open');
+    assert.ok(SRV.includes("app.delete('/api/templates/:id', auth, paperMaker,"), 'deleting a template asks the new-paper grant');
   });
 
   test('saving a counterparty’s own template is importing, not writing', () => {
@@ -275,8 +277,10 @@ describe('f331 (5) — every door refuses the same way', () => {
     /* RE-POINTED 10 Oct 2026 (the pop-ups as drawn): their paper is the
        list's fourth row, and Continue presses the same door for it. */
     const cp = /if \(k === 'cp'\)[^\n]*/.exec(NS);
-    assert.ok(cp && /openCreateTemplateModal\('paste'\)/.test(cp[0]) && !/newPaperBlock/.test(cp[0]),
-      'their paper is imported through its own door, and nothing refuses it');
+    /* RE-POINTED 8 Dec 2026 (Rule 2 fix P2; owner: "Their paper stays open"): the door now says it is THEIR paper, so
+       what it saves is marked theirs and the server's list check leaves it open; opened bare, the door asks the grant */
+    assert.ok(cp && /openCreateTemplateModal\('paste', \{ theirs: true \}\)/.test(cp[0]) && !/newPaperBlock/.test(cp[0]),
+      'their paper is imported through its own door, marked theirs, and nothing refuses it');
   });
 });
 

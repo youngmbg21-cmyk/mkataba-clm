@@ -24,6 +24,70 @@ Claude may *suggest* parking something it finds, but only adds it when the owner
 
 ---
 
+## Priority parking
+
+Waiting like the rest, but to be decided first (owner, 9 Dec 2026: "add a section for priority parking"). Each needs a decision only the owner can make.
+
+### P-63 · Where HaTi sends an outside copy of the history's fingerprint (the "outside anchor")
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** choose an outside place HaTi regularly sends the history's fingerprint to, like a stamped receipt kept by someone else (for example a separate cloud storage account HaTi can add to but not delete from, a timestamping service, or an email inbox only the owner controls). The owner said: "Do not choose for me."
+- **Where it came from:** the Rule 8 fixes (pull request #1239), finding D9/D13.
+- **Notes:** without it, someone with the database file can swap the whole file for an older genuine copy, and nothing inside HaTi notices. The switch is built and OFF ("Blocked – needs owner").
+
+### P-64 · Set the secret key on Render before the Rule 8 fixes go live
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** set `HATI_INTEGRITY_KEY` (at least 32 random characters) in Render's secret settings.
+- **Where it came from:** the Rule 8 fixes (pull request #1239), findings D9 and D11/D12.
+- **Notes:** MUST be done before pull request #1239 is merged and goes live: without the key HaTi refuses to seal signed contracts (it says why), so signing stops at the sealing step. Claude can walk the owner through it.
+
+### P-65 · A plan for changing the secret key later
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** decide whether to build a proper "change the key" process that keeps the old key safely, so older history fingerprints can still be checked after a change (for example when someone who knew the key leaves).
+- **Where it came from:** the Rule 8 fixes (pull request #1239).
+- **Notes:** today a new key leaves older entries shown as "can't be checked" (not as broken).
+
+### P-66 · May old signed contracts be deleted at the end of their keeping period?
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** the keeping-period clean-up deletes contracts once their set keeping time is over, signed ones included. Decide: keep it so, never delete signed contracts automatically, or only with an admin's yes first.
+- **Where it came from:** the Rule 8 deep audit and fixes (pull request #1239).
+- **Notes:** works as designed today; many companies must keep signed contracts for a set number of years by law.
+
+### P-67 · Charts or objects inside Office files
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** a Word or Excel file with a chart or embedded object is now refused. Decide: keep refusing, or allow those with a deeper check.
+- **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W5.
+- **Notes:** the new check refuses any zip, program or script found one level inside a file; a chart or embedded object is stored that way (under `word/embeddings/` and similar).
+
+### P-68 · How long outgoing mail keeps trying
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** a failed email is tried 5 times, about 3 minutes in all, then waits on the failed list for an Admin's Try again. Decide: is that long enough?
+- **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W7.
+- **Notes:** a mail service that is down for longer than that leaves the email on the failed list until someone presses Try again.
+
+### P-69 · Senders through SendGrid, Mailgun or Postmark are never verified
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** HaTi cannot yet read these services' check result, so their senders are never marked verified. Their mail still files, as unverified. Decide: build support for them, or leave it.
+- **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W2.
+- **Notes:** SendGrid and Mailgun send the headers as one block of text, which HaTi's door refuses; Postmark's header shape is not read.
+
+### P-70 · Fill in the mail provider's server name
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** an Admin must fill in the mail provider's server name (new field in Settings › Mailroom). Until then, no sender is ever verified.
+- **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W2.
+- **Notes:** needed once the Mailroom is switched on (P-62).
+
+### P-71 · How long failed emails are kept
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** failed emails are kept (sealed) with no end date. Decide: set a cut-off, or keep them.
+- **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W7.
+- **Notes:** they stay on the failed list so an Admin can press Try again.
+
+### P-72 · Very repetitive spreadsheets and the new size limit
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** a very repetitive spreadsheet could be refused by the new size limit. Decide: keep the limit as is, or raise it.
+- **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W5.
+- **Notes:** the limit refuses a file that unpacks to more than 200 times its size; it guards against "zip bombs".
+
 ## Waiting
 
 ### P-1 · Outdent on a lettered point should stick

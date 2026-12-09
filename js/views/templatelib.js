@@ -874,12 +874,12 @@ async function openTemplateLibDetail(id) {
   const blackNew = t.status === 'published' && typeof canEdit === 'function' && canEdit();
   const editShown = canManage && t.status !== 'archived';
   const menu = [
-    editShown && blackNew ? { k: 'edit', label: i18t('tl_dt_edit_builder'), icon: 'pencil' } : null,
+    editShown && blackNew ? { k: 'edit', label: i18t('tl_dt_edit_builder'), icon: 'pencil', dead: newPaperBlocked() ? newPaperBlockLine() : '' } : null,
     canManage ? { k: 'meta', label: i18t('tl_dt_rename'), icon: 'pencil' } : null,
-    canManage && t.status === 'published' && !openDraft ? { k: 'newversion', label: i18t('tl_dt_new_version'), icon: 'plus' } : null,
+    canManage && t.status === 'published' && !openDraft ? { k: 'newversion', label: i18t('tl_dt_new_version'), icon: 'plus', dead: newPaperBlocked() ? newPaperBlockLine() : '' } : null,
     canManage && t.status !== 'archived' ? { k: 'archive', label: i18t('tl_dt_archive'), icon: 'box' } : null,
     canManage && t.status === 'archived' ? { k: 'restore', label: i18t('tl_restore') } : null,
-    canManage && !t.contractsCreated ? { k: 'delete', label: i18t('tl_dt_delete'), icon: 'trash', ruby: true } : null,
+    canManage && !t.contractsCreated ? { k: 'delete', label: i18t('tl_dt_delete'), icon: 'trash', ruby: true, dead: newPaperBlocked() ? newPaperBlockLine() : '' } : null,
   ].filter(Boolean);
   const INS = typeof insFits === 'function' && !!insFits() && typeof insPaintPanel === 'function';
   document.getElementById('content').innerHTML = `
@@ -924,6 +924,9 @@ async function openTemplateLibDetail(id) {
 
   document.getElementById('tpllib-back')?.addEventListener('click', () => setView('templates'));
   document.getElementById('tpllib-use')?.addEventListener('click', () => (window.tplDraftFrom || tplLibNewContract)(t.id));
+  /* editing the wording is new paper: without the grant the black button is grey with the reason (Rule 2 fix P2) */
+  { const ew = document.getElementById('tpllib-edit-wording');
+    if (ew && newPaperBlocked()) { ew.disabled = true; ew.setAttribute('aria-disabled', 'true'); ew.title = newPaperBlockLine(); } }
   document.getElementById('tpllib-edit-wording')?.addEventListener('click', () => tplLibEdit(t.id));
   /* THE ⋯'S ACTS — each the page's one door for it */
   const acts = {
@@ -942,6 +945,8 @@ async function openTemplateLibDetail(id) {
        archived refusal would have said different things about the same act. */
     restore: () => tplLibRestore(t, () => openTemplateLibDetail(t.id)),
     delete: async () => {
+      /* deleting a template is new paper's act (Rule 2 fix P2; owner, 8 Dec 2026: "Delete needs permission") */
+      if (newPaperBlock()) return;
       const ok = typeof confirmDialog === 'function'
         ? await confirmDialog({ title: `Delete “${t.name}”?`, message: 'It has never spawned a contract, so nothing cites it. This cannot be undone.', confirmLabel: 'Delete template', danger: true })
         : true;
@@ -950,6 +955,8 @@ async function openTemplateLibDetail(id) {
       catch (e) { toast(e.message, 'err'); }
     },
     newversion: async () => {
+      /* a new version is new paper (POST …/versions asks paperMaker): asked here, the row grey without it */
+      if (newPaperBlock()) return;
       try { const r = await api('templates/' + t.id + '/versions', 'POST'); toast(`Draft v${r.versionNumber} created`, 'ok'); Promise.resolve(openTemplateLibDetail(t.id)).catch(err => globalThis.hatiQuiet?.('views/templatelib:newversion', err)); }
       catch (e) { toast(e.message, 'err'); }
     },

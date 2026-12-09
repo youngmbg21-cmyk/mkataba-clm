@@ -10318,7 +10318,9 @@ function igExportCsv(ids){
     .concat(moneyOk?igExportMoney(c):[]));
   return [head].concat(rows).map(r=>r.map(q).join(',')).join('\n');
 }
-function igExportList(ids){
+async function igExportList(ids){
+  /* every contract spreadsheet asks "take a copy" (owner's ruling, 8 Dec 2026): the reason here, the server's yes */
+  if(typeof copyTakeAsk==='function'&&!(await copyTakeAsk('explorer'))) return;
   try{ const blob=new Blob([igExportCsv(ids)],{ type:'text/csv;charset=utf-8' }), a=document.createElement('a');
     a.href=URL.createObjectURL(blob); a.download='explorer-'+((typeof todayISO==='function')?todayISO():'list')+'.csv';
     document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },0);
@@ -10439,7 +10441,7 @@ function igDoorsHtml(m,i,opts){
   if(!m||m.role!=='assistant'||m.err) return '';
   const ids=igAnswerIds(m); if(!ids.length) return '';
   const list=Array.isArray(m.listIds)&&m.listIds.length;
-  const small=list?`<div class="igd-small"><button type="button" class="ui-link" data-ig-list="${i}">${i18t('int_open_list',{ n:m.listIds.length })}</button><button type="button" class="ui-link" data-ig-export="${i}">${i18t('int_export_list')}</button></div>`:'';
+  const small=list?`<div class="igd-small"><button type="button" class="ui-link" data-ig-list="${i}">${i18t('int_open_list',{ n:m.listIds.length })}</button><button type="button" class="ui-link" data-ig-export="${i}"${(typeof copyTakeDead==='function')?copyTakeDead():''}>${i18t('int_export_list')}</button></div>`:'';
   if(!(window.state&&state.view==='dashboard')) return part==='lead'?'':(list?small.replace('igd-small','igd-list'):'');
   const one=ids.length===1, c=one?getContract(ids[0]):null;
   /* NO DOOR TO WHERE YOU ARE (owner, 15 Oct 2026: "a button that will not
@@ -11061,7 +11063,7 @@ function renderIntelDock(){
     const m=intel.history[Number(b.getAttribute('data-ig-list'))]; if(!m||!m.listIds||typeof regShowOnly!=='function') return;
     regShowOnly(m.listIds.filter(id=>getContract(id)), m.listTitle||i18t(IG_TAB_LABEL.map)); }));
   dock.querySelectorAll('[data-ig-export]').forEach(b=>igOnce(b,'click','[data-ig-export]',e=>{ e.stopPropagation();
-    const m=intel.history[Number(b.getAttribute('data-ig-export'))]; if(m&&m.listIds) igExportList(m.listIds); }));
+    const m=intel.history[Number(b.getAttribute('data-ig-export'))]; if(m&&m.listIds) igExportList(m.listIds).catch(err => globalThis.hatiQuiet?.('views/intelligence:igExportList', err)); }));
   igCiteRowsMark(dock);
   igRefsMark(dock);
   dock.querySelectorAll('[data-ig-paper-go]').forEach(b=>igOnce(b,'click','[data-ig-paper-go]',e=>{ e.stopPropagation();

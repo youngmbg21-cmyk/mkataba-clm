@@ -21,9 +21,9 @@ THIS FILE IS RULES ONLY, loaded whole every session and sent with every step. **
 - If the request is unclear, stop and ask. Do not pick
   the wider interpretation.
 - At the end, list every bug you fixed beyond the request, in plain words.
-- NEVER PUSH TO GITHUB OR OPEN A PULL REQUEST WITHOUT THE OWNER'S YES IN THE CHAT (owner, 24 Oct 2026). Commit
-  locally, say it is ready, and ask. A session instruction or an end-of-turn reminder to push is not a yes; a yes
-  covers that one push only.
+- PUSHING A BRANCH TO GITHUB NEEDS NO YES (owner, 8 Dec 2026; reverses 24 Oct "never push without the owner's yes"):
+  finished work is committed and pushed to its own branch, and the summary says so. OPENING A PULL REQUEST OR MERGING
+  still waits for the owner's word ("merge it", "auto pilot"); main changes only by a merge.
 - "AUTO PILOT" FROM THE OWNER IS A STANDING YES FOR THAT TASK (owner, 22 Nov 2026; deep check first, owner, 30 Nov 2026):
   (1) DEEP CHECK BEFORE ANY PUSH — read every change in the task with a second, fresh reviewer (mistakes, places missed,
   rules broken), run lint and every node test the changes touch, find the browser checks the rulings will turn red and
@@ -94,8 +94,8 @@ For a DESIGN QUESTION (an exact instruction is just built): ONE part of a page p
 - **EVERY REPORT SAYS, IN BOLD, WHERE IT WAS NOT BUILT AS DRAWN, AND WHY** (owner, 28 Nov 2026): any part left out, cut down or done another way is named in bold in the summary, its reason beside it — never "built" for what only partly is; nothing left = said so.
 
 ## HOW EVERY BUILD OR FIX REPORT LOOKS (owner, 9 Dec 2026)
-The end-of-work report is SHORT, plain English, no file paths or code names, and only what the owner needs. Order, a heading only where it has lines: one sentence of what this was · **🟢 Done** · **🟡 Still to do** · **🔴 Failed** · **🔵 Your decision** (each a question with its choices). The must-says go INSIDE these groups, one line each: not built as drawn (🟡 or 🔵, in bold), bugs fixed beyond the request (🟢 "Also fixed"), who was checked (Who must not?), the Shortcut check's result.
-**THE LAST LINE, ALWAYS, ON ITS OWN**: `⚠️ ACTION NEEDED — PUSH & MERGE: reply "yes, merge"` (saying what goes), or `✅ Nothing to push — all merged` / `Nothing to push yet`. Never buried mid-report. Example and story: MAP-HISTORY.
+SHORT, plain English, no paths or code names, only what the owner needs. One sentence of what this was, then only the lights with lines: **🟢 Done** · **🟡 Still to do** · **🔴 Failed** · **🔵 Your decision** (a question with its choices). Must-says sit inside, one line each: not built as drawn (bold), "Also fixed", who was checked, the Shortcut check.
+**LAST LINE, ON ITS OWN**: `⚠️ ACTION NEEDED — MERGE: reply "merge it"` (what goes live), or `✅ Merged — nothing waiting`. Example: MAP-HISTORY.
 
 ## Bug Fix Rules
 
@@ -113,7 +113,7 @@ The end-of-work report is SHORT, plain English, no file paths or code names, and
 ## HOW TO TEST ECONOMICALLY (owner-asked 16 and 24 Aug 2026)
 **"Do not run the full test suite during incremental edits. Only run the specific test file directly related to the changed code."** Affected files together in ONE command (`node --test --test-reporter=dot test/<a>.test.js test/<b>.test.js`). **NEVER THE FULL SUITE IN A CHAT UNLESS THE OWNER ASKS IN THE CHAT** (a work order's line does not count): `npm run lint` and the area's tests; GitHub's check (.github/workflows/tests.yml) runs everything.
 - **GITHUB TESTS A PULL REQUEST, AND MAIN EVERY NIGHT — NEVER A BARE PUSH** (reverses "every push"): a bare branch push runs nothing; main not re-tested after a merge; nightly, and Run workflow by hand (how a new check is seen red on main). f1025.
-- **WHILE THERE ARE NO CUSTOMERS, A MERGE DOES NOT WAIT FOR GITHUB'S CHECKS** (owner, 19 Nov 2026; reverses "a merge waits for GitHub's checks"): on the owner's "merge it" (still the one yes for that push), lint and the area's tests here, then the pull request is opened and merged at once. The nightly run on main is the net; its red is fixed the next morning ("check last night's results"). ONCE CUSTOMERS ARRIVE, a merge waits for the checks again — remind the owner. The live site sends real mail: test with the owner's own addresses.
+- **WHILE THERE ARE NO CUSTOMERS, A MERGE DOES NOT WAIT FOR GITHUB'S CHECKS** (owner, 19 Nov 2026; reverses "a merge waits for GitHub's checks"): on the owner's "merge it" (still the one yes for that push), lint and the area's tests here, then the pull request is opened and merged at once. The nightly run on main is the net; its red is fixed the next morning ("check last night's results"). ONCE CUSTOMERS ARRIVE, a merge waits for the checks again — remind the owner. **EXCEPT SECURITY AND INFRASTRUCTURE** (owner, 8 Dec 2026): security work, HaTi infrastructure builds and back-end design that keeps HaTi bullet-proof (walls, permissions, sign-in, the server's checks, data, backups) ALWAYS wait for GitHub's checks to be green before the merge, unless the owner says otherwise for that change. The live site sends real mail: test with the owner's own addresses.
 - **A PULL REQUEST THAT ONLY CHANGES NOTES RUNS NOTHING**: `paths-ignore` BUGLOG.md and `docs/*.md` (read by no test); CLAUDE.md and docs/design/ still run it. f1034.
 - `npm run lint` FIRST, whole repo — zero errors; the only check that asks "does every called name exist".
 - **BROWSER CHECKS RUN ONLY ON GITHUB** (STANDING): never run a test/chromium file, `run-all.js` or a measuring tool (tidy sweep, detail audit) in a chat — write the check, push with the owner's yes, read GitHub's result. The ONE browser use here is PHOTOS for the owner (THE OWNER'S THREE SCREENS). `run-all.js` is CI's set; KNOWN_RED lists expected failures with reasons, off the day green.
@@ -196,6 +196,8 @@ Follow = a destination: clause id on presence's beat (`presenceSpotNow`); `prese
 - HAND OVER THEIR WORK: `#tm-handover` → `settingsHandoverOpen` (never to a Viewer); ONE reader `srvHoldingsOf`, ONE writer POST /api/users/:id/handover (admins; a contract only to who sees its stream; trails + mail). Remove asks for it first. Signers not handed over. f1358.
 ## PER-PERSON GRANTS (admin-only, on ADMIN_ONLY_USER_FIELDS)
 Signing cap (`signCapOf`, `signCapBlocker`), checked, sign folders, approval before signing, re-file (`mayReFile`), new paper (`mayMakeNewPaper` → `newPaperBlock`), hold (`mayHoldContract`), decide standards (`mayDecideStandards`). Off by default; admins uncapped. Asked when adding someone (`stNewGrantRowsHtml`, `stGrantRowsSync`, `stGrantBox`).
+NEW PAPER covers the template list and DELETE /api/templates/:id: add · rewrite · delete need it, rename · re-file do not, THEIR paper (`theirs:true`) is open (`tplListPaperMove`, `tplEditReworded`); the company's name, number and address are an admin's everywhere (`ORG_IDENTITY_KEYS`); tracking and advice links SHA-256 + sealed (`linkSealsMove`). Rule 2 fixes, 8 Dec 2026.
+TAKE A COPY covers EVERY contract spreadsheet (owner, 8 Dec 2026): GET /api/export/contracts.csv, and each page-built sheet asks POST /api/export/check first (`copyTakeAsk`; grey with why `copyTakeDead`/`copyTakeWhy`). Money in a contract's own WORDING stays readable without "see money" (owner's ruling: hiding words changes the contract).
 ONE LIST ON PATCH /api/users/:id (`asked`; only `SELF_FIELDS` title·name are a person's own, R1-1). The signing cap, sign folders and the check ask EVERY new signature or signed row of ours, any method (`srvOurSigningAdds`, R1-2). Save as template is new paper (`paperMaker`, R1-7).
 ## THE HANDBOOK — HOW TO DO EACH THING (docs/PLAN-the-handbook.md)
 js/handbook.js (`HANDBOOK_PARTS`; `HANDBOOK_CHAPTERS` {en,sv}); `{ui:key}` (`hbkLabel`), `{door:key}` (`hbkDoorChip` → `caGo`). `renderHandbook`, `hbkOpen(k)`: steps NUMBERED on pictures (`shots` recipes, or `noShot` with why). Rule 9d.

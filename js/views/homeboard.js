@@ -4749,6 +4749,9 @@ function hbCopyChartImage(btn){
   fallback();
 }
 function hbCopyChartTable(btn){
+  /* a chart's numbers are a copy of the company's data: "take a copy" (owner's ruling, 8 Dec 2026) — asked on the page
+     only, as every clipboard copy: the clipboard forgets the press while the server answers */
+  if (typeof copyTakeMay === 'function' && !copyTakeMay()){ if (typeof toast === 'function') toast(copyTakeWhy(), 'warn'); return; }
   const tools = btn.closest('.hb-open-tools'), chart = _hbToolsChart(tools); if (!chart) return;
   const box = document.createElement('div'); box.innerHTML = chart.matches('.hb-ctab') ? chart.outerHTML : hbChartTableHtml(chart.outerHTML);
   const rows = [...box.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent.trim()));
@@ -6245,7 +6248,7 @@ function hbEdgeHtml(D, akey, where, p, gift){
     + '<hr>'
     + (board && p && p.kind === 'view' && !/^gift:/.test(p.id) && !(gift && gift.from) ? _hbMi('data-hb-act="give"', _HB_MI.give, i18t('hb_p_give') + '…') : '')
     + _hbMi('data-hb-pack-one', _HB_MI.pack, i18t('hb_pack_this'))
-    + (M.canTable ? (M.tab ? '' : _hbMi('data-hb-copy-img', _HB_MI.img, i18t('hb_copy_img'))) + _hbMi('data-hb-copy-tab', _HB_MI.tab, i18t('hb_copy_tab')) : '')
+    + (M.canTable ? (M.tab ? '' : _hbMi('data-hb-copy-img', _HB_MI.img, i18t('hb_copy_img'))) + _hbMi('data-hb-copy-tab' + ((typeof copyTakeDead === 'function') ? copyTakeDead() : ''), _HB_MI.tab, i18t('hb_copy_tab')) : '')
     + _hbMi(`data-hb-saveq="${k}"`, _HB_MI.save, i18t('hb_myq_btn'))
     + _hbMi(`data-hb-whatif="${k}" aria-pressed="${_hbWhatIf.has(D.key)}"`, _HB_MI.wi, i18t(_hbWhatIf.has(D.key) ? 'hb_wi_off' : 'hb_wi_btn'))
     + (board && p && hbMayVerify(p) ? _hbMi('data-hb-act="verify"', _HB_MI.ver, i18t('hb_ver_menu')) : '');

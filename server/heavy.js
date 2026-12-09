@@ -81,6 +81,31 @@ function mailroomKindOf(bytes) {
   return { why: 'not a document HaTi reads' };
 }
 
+/* THE FINGERPRINT OF AN EMAIL (W1/W3): what the email IS, whatever its provider calls each part. Each part is a field
+   the sending services name in their own ways (from; date or a Date header; subject; the plain words and the HTML),
+   then each attachment's SHA-256 over its name and decoded bytes (so a re-wrapped base64 is the same file). The parts are joined as JSON, so no two different emails
+   can run together into one string. Answers the hex SHA-256. */
+const MAILROOM_FP_TEXT = ['text', 'plain', 'body-plain', 'TextBody', 'textBody', 'stripped-text', 'body'];
+const MAILROOM_FP_HTML = ['html', 'body-html', 'HtmlBody', 'htmlBody', 'stripped-html'];
+function mailroomFingerprintOf(b, atts) {
+  const str = v => typeof v === 'string' ? v : '';
+  const first = names => { for (const n of names) if (typeof b[n] === 'string' && b[n]) return b[n]; return ''; };
+  const headerDate = (() => {
+    const hs = b.headers;
+    if (Array.isArray(hs)) for (const x of hs) {
+      const name = Array.isArray(x) ? x[0] : (x && x.name), value = Array.isArray(x) ? x[1] : (x && x.value);
+      if (/^date$/i.test(String(name || ''))) return str(value);
+    }
+    else if (hs && typeof hs === 'object') for (const k of Object.keys(hs)) if (/^date$/i.test(k)) return str(hs[k]);
+    return '';
+  })();
+  const parts = [str(b.from).trim().toLowerCase(), (first(['date', 'Date']) || headerDate).trim(), str(b.subject).trim(),
+    first(MAILROOM_FP_TEXT), first(MAILROOM_FP_HTML),
+    atts.map(f => crypto.createHash('sha256').update(String((f && f.filename) || '') + '\0', 'utf8')
+      .update(Buffer.from(String((f && f.content) || ''), 'base64')).digest('hex'))];
+  return crypto.createHash('sha256').update(JSON.stringify(parts), 'utf8').digest('hex');
+}
+
 /* ============ THE WORKER ============ */
 if (!isMainThread && workerData && workerData.hatiHeavy) {
   const keys = (workerData.keys || []).map(k => Buffer.from(k));
@@ -178,6 +203,20 @@ if (!isMainThread && workerData && workerData.hatiHeavy) {
       for (const f of files) { delete f.sealed; delete f.name; }
       return { meta, files };
     },
+    /* THE EMAIL'S FINGERPRINT (W1/W3, owner 9 Dec 2026): an email with no Message-ID is known by its sender, date,
+       subject, words and every attachment's own fingerprint — so the same email sent again (a retry after a crash
+       included) is filed once, ever. Made over EVERY attachment, past the tenth too, from the bytes as sent. Asked
+       only for an email that has NO Message-ID: decoding and hashing every attachment again is real work, and an
+       email with an id has no use for it (Rule 15: it held other people's sign-ins on a small machine). */
+    mailroomFp({ jobId, ctx }) {
+      const jr = db().prepare('SELECT payload FROM job_payloads WHERE id=?').get(jobId);
+      const opened = jr && jr.payload ? openWith(keys, asBuf(jr.payload), ctx) : null;
+      if (!opened) return { fp: null };
+      let b;
+      try { b = JSON.parse(opened.buf.toString('utf8')); } catch (_) { hatiQuiet('heavy:mailroomFp', _); return { fp: null }; }
+      if (!b || typeof b !== 'object' || Array.isArray(b)) return { fp: null };
+      return { fp: mailroomFingerprintOf(b, Array.isArray(b.attachments) ? b.attachments : []) };
+    },
     /* the documents the server is filing, written to the files table in one transaction, under the names it files
        them by (cleaned as it always has); the rest dropped */
     mailroomWrite({ jobId, keep }) {
@@ -246,4 +285,4 @@ function heavyRun(task, args, moves) {
 }
 const toBuf = v => v == null ? v : Buffer.isBuffer(v) ? v : Buffer.from(v.buffer || v, v.byteOffset || 0, v.byteLength);
 
-module.exports = { crc32, makeZip, sealWith, openWith, mailroomKindOf, MAILROOM_DOCX, heavySetup, heavyRun, toBuf };
+module.exports = { crc32, makeZip, sealWith, openWith, mailroomKindOf, mailroomFingerprintOf, MAILROOM_DOCX, heavySetup, heavyRun, toBuf };

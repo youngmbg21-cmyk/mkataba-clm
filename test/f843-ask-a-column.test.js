@@ -60,7 +60,9 @@ describe('f843 (1) one question, many contracts', () => {
     const l = await w.restricted.json('/api/columns');
     assert.equal(l.max, 100); /* RE-POINTED 28 Oct 2026 (THE THREAD): 50 or 100 a press */
     assert.equal(l.asks.filter(a => /notice/i.test(a.question)).length, 1, 'kept once by its words');
-    assert.equal(l.asks[0].name, 'Notice', 'the newest name given wins');
+    /* RE-POINTED 8 Dec 2026 (Rule 2 fix P3): the newest name wins only for who may rename the question (its asker, its
+       keeper or an admin, as the rename route asks); this Editor is neither, so the admin's name stands */
+    assert.equal(l.asks[0].name, 'Notice to end', 'another Editor renamed the team\'s question by asking the same words');
   });
 });
 

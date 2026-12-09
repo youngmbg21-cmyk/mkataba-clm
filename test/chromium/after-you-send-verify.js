@@ -76,9 +76,13 @@ const SEND_NOW = () => { const b = [...document.querySelectorAll('button')].find
     await page.screenshot({ path: path.join(OUT, 'send-clean.png') });
     const sent = up && await page.evaluate(SEND_NOW);
     /* A WAIT ASKS FOR THE STATE (3 Dec 2026, red once on a run green twice before: the link was in the list but History's
-       line, written once the send reached them (handOver), not yet): the send is done when its History line stands */
+       line, written once the send reached them (handOver), not yet): the send is done when its History line stands.
+       8 Dec 2026, red again on a slow runner with the same code green the run before: 12 s ran out before the History line
+       AND their copy's new wording had landed — the wait now asks for both, bounded at 30 s */
     const went = sent && await until(page, async () => { try { const r = await api('contracts/MK-AS1/shares'); const c = getContract('MK-AS1');
-      return (r.shares || []).length > 0 && (c.audit || []).some(a => /Clean copy for the first send/.test(String(a.detail || ''))); } catch (_) { return false; } }, null, 12000)
+      const tok = ((r.shares || [])[0] || {}).token; if (!tok) return false;
+      if (!(c.audit || []).some(a => /Clean copy for the first send/.test(String(a.detail || '')))) return false;
+      const t = await fetch('/api/shares/' + tok).then(x => x.json()); return /as agreed in writing/.test(String((((t.payload || t).contract) || {}).redlineText || '')); } catch (_) { return false; } }, null, 30000)
       || (sent && await until(page, async () => { try { const r = await api('contracts/MK-AS1/shares'); return (r.shares || []).length > 0; } catch (_) { return false; } }, null, 2000));
     const A = went ? await page.evaluate(async () => {
       const c = getContract('MK-AS1'); const sh = await api('contracts/MK-AS1/shares'); const tok = ((sh.shares || [])[0] || {}).token;

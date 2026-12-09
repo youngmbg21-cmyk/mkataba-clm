@@ -970,9 +970,11 @@ async function migRerunAi(){
 }
 
 /* ---------- review-sheet round trip (Excel is where legal teams live) ---------- */
-function migExportSheet(){
+async function migExportSheet(){
   const rows=migContracts();
   if(!rows.length){ toast(i18t('mig_nothing_migrated'),'err'); return; }
+  /* the imported contracts as a sheet are a copy too: "take a copy", asked of the server (owner's ruling, 8 Dec 2026) */
+  if(typeof copyTakeAsk==='function'&&!(await copyTakeAsk('import'))) return;
   const esc=v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`;
   /* MONEY IN ITS OWN CURRENCY, ONLY FOR WHO MAY SEE IT (Deep Check R4-11): the figure as written beside its own
      currency (the head said the workspace's whatever the deal's), and no money columns for a reader without money
@@ -2667,7 +2669,7 @@ function migSideSay(){
   /* the batch's own counts: each lands on every file it named (fresh) */
   if (k.dupe) chips.push({ label:i18tn('mig_side_show_dupe', k.dupe, { n:k.dupe }), run:() => { migShowSet('dupe', true); migLandFirst(); } });
   if (k.none) chips.push({ label:i18tn('mig_chip_none', k.none, { n:k.none }), run:() => { migShowSet('none', true); migLandFirst(); } });
-  if (k.total) chips.push({ label:i18t('mig_chip_sheet'), run:() => migExportSheet() });
+  if (k.total && (typeof copyTakeMay !== 'function' || copyTakeMay())) chips.push({ label:i18t('mig_chip_sheet'), run:() => { migExportSheet().catch(err => globalThis.hatiQuiet?.('views/migration:migExportSheet (chip)', err)); } });
   if (k.filed) chips.push({ label:i18tn('mig_chip_filed', k.filed, { n:k.filed }), run:() => {
     const ids = migRows().filter(r => r.c && r.st.k === 'filed').map(r => r.c.id);
     if (typeof regShowOnly === 'function') regShowOnly(ids, i18t('mig_filed_label'));
@@ -3383,7 +3385,11 @@ function migSheetMenu(anchor){
   const m = document.createElement('div');
   m.id = 'mig-sheet-menu'; m.className = 'nd-menu'; m.setAttribute('role', 'menu'); m.setAttribute('data-top-overlay', '1');
   const item = (k, ico, t, d) => `<button type="button" role="menuitem" class="nd-item" data-mig-sheet-do="${k}"><span class="nd-ic">${icon(ico, 'w-4 h-4')}</span><span class="nd-tx"><span class="nd-t">${esc(t)}</span><span class="nd-d">${esc(d)}</span></span></button>`;
-  m.innerHTML = item('out', 'download', i18t('mig_sheet_out'), i18t('mig_sheet_out_sub')) + (canEdit() ? item('in', 'upload', i18t('mig_sheet_in'), i18t('mig_sheet_in_sub')) : '');
+  /* the sheet out asks "take a copy" (owner's ruling, 8 Dec 2026): without it the row is grey and says why */
+  const outMay = typeof copyTakeMay !== 'function' || copyTakeMay();
+  const outRow = outMay ? item('out', 'download', i18t('mig_sheet_out'), i18t('mig_sheet_out_sub'))
+    : `<button type="button" role="menuitem" class="nd-item" data-mig-sheet-do="out"${copyTakeDead()} style="opacity:.5;cursor:default"><span class="nd-ic">${icon('download', 'w-4 h-4')}</span><span class="nd-tx"><span class="nd-t">${esc(i18t('mig_sheet_out'))}</span><span class="nd-d">${esc(copyTakeWhy())}</span></span></button>`;
+  m.innerHTML = outRow + (canEdit() ? item('in', 'upload', i18t('mig_sheet_in'), i18t('mig_sheet_in_sub')) : '');
   document.body.appendChild(m);
   const ar = anchor.getBoundingClientRect(), w = m.offsetWidth;
   m.style.top = Math.round(ar.bottom + 4) + 'px';
@@ -3394,7 +3400,7 @@ function migSheetMenu(anchor){
   const key = ev => { if (ev.key === 'Escape'){ ev.preventDefault(); ev.stopImmediatePropagation(); close(); anchor.focus(); } };
   m.querySelectorAll('[data-mig-sheet-do]').forEach(b => b.addEventListener('click', () => {
     const k = b.getAttribute('data-mig-sheet-do'); close();
-    if (k === 'out') migExportSheet(); else document.getElementById('mig-sheet-file')?.click();
+    if (k === 'out') migExportSheet().catch(err => globalThis.hatiQuiet?.('views/migration:migExportSheet', err)); else document.getElementById('mig-sheet-file')?.click();
   }));
   document.addEventListener('pointerdown', away, true);
   document.addEventListener('keydown', key, true);

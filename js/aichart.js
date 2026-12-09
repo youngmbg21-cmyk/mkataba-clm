@@ -619,8 +619,11 @@ const _acT = (k, fb) => (typeof window !== 'undefined' && typeof window.i18t ===
    than take the picture on trust. One delegated listener serves every chart
    surface: the Copilot feed, the Intel dock, the Reports cards. */
 function aiChartActionsHtml(key){
-  const btn = (act, title, svg) =>
-    `<button type="button" class="ai-chart-btn" data-ac-act="${act}" data-ac-key="${key}" title="${title}" aria-label="${title}">${svg}</button>`;
+  /* the numbers (CSV) ask "take a copy" (owner's ruling, 8 Dec 2026): without it the button is grey with the reason */
+  const deadCsv = act => act === 'csv' && typeof window !== 'undefined' && typeof window.copyTakeMay === 'function' && !window.copyTakeMay();
+  const btn = (act, title, svg) => deadCsv(act)
+    ? `<button type="button" class="ai-chart-btn" data-ac-act="${act}" data-ac-key="${key}" aria-label="${title}"${window.copyTakeDead()} style="opacity:.5;cursor:default">${svg}</button>`
+    : `<button type="button" class="ai-chart-btn" data-ac-act="${act}" data-ac-key="${key}" title="${title}" aria-label="${title}">${svg}</button>`;
   const sw = 'width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
   return `<div class="ai-chart-actions">`
     + btn('copy', _acT('ch_copy_img', 'Copy as image'),
@@ -687,6 +690,8 @@ function aiChartWireActions(){
     const act = b.getAttribute('data-ac-act'), key = b.getAttribute('data-ac-key');
     const say = (m, k) => { if (typeof toast === 'function') toast(m, k); };
     if (act === 'csv'){
+      /* a chart's numbers are a copy too: "take a copy", asked of the server (owner's ruling, 8 Dec 2026) */
+      if (typeof window.copyTakeAsk === 'function' && !(await window.copyTakeAsk('chart'))) return;
       const csv = aiChartCsv(key);
       if (!csv) return say(_acT('ch_not_ready', 'That chart has not finished drawing yet.'), 'err');
       if (typeof downloadFile === 'function') downloadFile(`hati-chart-${key}.csv`, csv, 'text/csv');

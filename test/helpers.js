@@ -213,7 +213,7 @@ function startMailStub({ mode = 'ok', status = 422, message = 'The from address 
       if (state.mode === 'hang') return;   /* the provider takes the call and never answers (Rule 16) */
       sent.push({ url: req.url, to: (body.to || [])[0] || null, from: body.from || null,
         subject: body.subject || '', text: body.text || '',
-        attachments: body.attachments || [], body });
+        attachments: body.attachments || [], body, headers: req.headers });
       if (state.mode === 'refuse') {
         res.writeHead(state.status, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({ name: 'validation_error', message: state.message,
@@ -367,6 +367,13 @@ const TEST_DAY_TZ = 'UTC';
    HATI_SECRET_KEY. A test server is given a REAL random key, made once per test file so a restart on the same data
    (h1 → h2) still opens what it sealed. A test about the key itself names its own (or '' for none). */
 const TEST_SECRET_KEY = require('node:crypto').randomBytes(32).toString('hex');
+/* THE INTEGRITY KEY (Rule 8 deep audit, 8 Dec 2026): the history chain and the keyed seal are made with
+   HATI_INTEGRITY_KEY, from the host's secret store only. A test server gets a real random one, once per test file (a
+   restart on the same data still verifies what it chained); a test about the key itself names its own (or '' for none). */
+const TEST_INTEGRITY_KEY = require('node:crypto').randomBytes(32).toString('hex');
+/* the host's secret is the host's: a script a test runs beside the server (scripts/restore-backup.js checks a backup's
+   manifest with it, Rule 8 D13) finds the same key, as it would in the server's own Shell */
+process.env.HATI_INTEGRITY_KEY = TEST_INTEGRITY_KEY;
 async function startHati(env = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-test-'));
   const ai = await startAiStub();
@@ -376,6 +383,7 @@ async function startHati(env = {}) {
       PORT: '0',                         // replaced below — express needs a real port
       HATI_DATA: dataDir,
       HATI_SECRET_KEY: TEST_SECRET_KEY,
+      HATI_INTEGRITY_KEY: TEST_INTEGRITY_KEY,
       ANTHROPIC_BASE_URL: ai.base,
       ANTHROPIC_API_KEY: 'test-key-not-real',
       RESEND_API_KEY: '',                // never send real email
@@ -706,6 +714,6 @@ const pageFn = w => (typeof w === 'string' ? new Function('return (' + w + ')') 
    server stores — the same sha256 the server's srvTokenKey makes of the secret in the URL. */
 const shareKey = t => 'sha256:' + require('node:crypto').createHash('sha256').update(String(t)).digest('hex');
 
-module.exports = { shareKey, pageFn, wsDay, bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
+module.exports = { TEST_INTEGRITY_KEY, shareKey, pageFn, wsDay, bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
   seedWorkspace, fixtureContract, FIXTURE_BODY_A1,
   FIXTURES, FOLDER_A, FOLDER_B, B_MARKERS, mentionsFolderB, nameASigner, Client, CAL_TODAY_ASIDE, ckOpenRowOf, ckConfirm, CHIP_READERS, chipEnter };

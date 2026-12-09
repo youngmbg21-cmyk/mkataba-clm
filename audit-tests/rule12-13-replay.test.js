@@ -40,7 +40,7 @@ describe('Rules 12/13 — a signed Mailroom post is taken once', () => {
   let h, W;
   before(async () => {
     h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] });
-    const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+    const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
     assert.equal(r.status, 200);
   });
   after(async () => { await h.stop(); });
@@ -108,7 +108,7 @@ describe('Rules 12/13 — ATTACK (restart): a replay after the server restarts i
     let h1 = await H.startHati({ HATI_DATA: dir }), h2 = null;
     try {
       const W = await H.seedWorkspace(h1, { approvalRules: [] });
-      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
       const s = sign(mail(null, 'across a restart'));
       const a = await send(h1.base, s);
       assert.equal(a.status, 200, a.text);

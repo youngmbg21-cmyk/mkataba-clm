@@ -340,7 +340,7 @@ function renderReports(){
     </style>
     <div style="display:flex;flex-direction:column;gap:18px">
       <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap">
-        <button type="button" id="rep-export" style="display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;background:var(--surface-2);color:var(--color-text);font:inherit;font-size:var(--t-meta);font-weight:var(--w-strong);border-radius:999px;padding:7px var(--s-3);cursor:pointer">${icon('download','w-3.5 h-3.5')}${i18t('rep_export_btn')}</button>
+        <button type="button" id="rep-export"${copyTakeDead()} style="${copyTakeMay()?'':'opacity:.5;cursor:default;'}display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;background:var(--surface-2);color:var(--color-text);font:inherit;font-size:var(--t-meta);font-weight:var(--w-strong);border-radius:999px;padding:7px var(--s-3);cursor:pointer">${icon('download','w-3.5 h-3.5')}${i18t('rep_export_btn')}</button>
         ${''/* THE WEEKLY REVIEW sits beside the health report because they are the
                same kind of thing — a deterministic document, opened in a tab,
                with no model anywhere near it. The size lives next to the button
@@ -368,7 +368,7 @@ function renderReports(){
   /* The CSV export existed for a year with no way to reach it — the button IS
      the fix. The health report is the same document Copilot builds on request. */
   const ex=document.getElementById('rep-export');
-  if(ex) ex.addEventListener('click',()=>exportReportsCsv(r));
+  if(ex) ex.addEventListener('click',()=>{ exportReportsCsv(r).catch(err => globalThis.hatiQuiet?.('views/reports:exportReportsCsv', err)); });
   document.getElementById('rep-weekly-tier')?.addEventListener('change',e=>{
     if(typeof wkSetTier==='function') wkSetTier(e.target.value); });
   document.getElementById('rep-weekly')?.addEventListener('click',()=>{
@@ -378,7 +378,9 @@ function renderReports(){
   Promise.resolve(repHydrateCharts(chartItems.filter(it=>it.cfg))).catch(err => globalThis.hatiQuiet?.('views/reports:renderReports (2)', err));
   setActiveNav('reports');
 }
-function exportReportsCsv(r){
+async function exportReportsCsv(r){
+  /* the report's numbers are a copy too: "take a copy", asked of the server (owner's ruling, 8 Dec 2026) */
+  if(typeof copyTakeAsk==='function'&&!(await copyTakeAsk('reports'))) return;
   const esc=v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`;
   const lines=[];
   lines.push(['Metric','Value'].map(esc).join(','));
