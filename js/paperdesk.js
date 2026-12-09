@@ -8630,6 +8630,14 @@ function pd2Facts(c, D){
     out.push({ k: 'people', l: _pdT('ppl_title'), v: n ? E(pdPeopleSay(c)) : `<span class="pd2-q">${E(_pdT('ppl_none'))}</span>`, s: '',
       go: (typeof window.mayActOn === 'function' && !window.mayActOn(c)) ? '' : `data-pd-people="${E(c.id)}" data-pd-people-from="dossier"` }); }
   if (R.stream) out.push({ k: 'stream', l: _pdT('pd2_f_stream'), v: R.stream, s: _pdT('pd2_src_filed') });
+  /* MADE FROM (owner, 8 Dec 2026: "Show it on the Dossier"): the template and version this contract was made from, either
+     list, and where that template stands now as a soft badge — the ONE reading (templateOriginOf); a state not known says
+     nothing, a template only hidden from this reader is never called deleted. Writes nothing, no press. */
+  { let o = null; try { o = (typeof window.templateOriginOf === 'function') ? window.templateOriginOf(c) : null; } catch (_){ globalThis.hatiQuiet?.('paperdesk:pd2Facts (tpl)', _); o = null; }
+    if (o && o.name){ const tone = w => `<span class="pd2-badge is-steel"><i aria-hidden="true"></i>${E(w)}</span>`;
+      const b = o.state === 'deleted' ? tone(_pdT('pd2_tpl_deleted')) : o.state === 'hidden' ? tone(_pdT('pd2_tpl_hidden'))
+        : o.state === 'archived' ? tone(_pdT('pd2_tpl_archived')) : (o.state === 'live' && o.v && o.now > o.v) ? tone(_pdT('pd2_tpl_revised', { n: o.now })) : '';
+      out.push({ k: 'tpl', l: _pdT('pd2_f_tpl'), v: E(o.name + (o.v ? ' v' + o.v : '')) + (b ? ' ' + b : ''), s: '' }); } }
   /* A PRIVATE CONTRACT SAYS WHO MAY OPEN IT, beside the paper too (MAP: private streams; #762: the new Dossier had lost it) */
   let P = null; try { P = (typeof window.bsPrivateOf === 'function') ? window.bsPrivateOf(c) : null; } catch (_){ globalThis.hatiQuiet?.('paperdesk:pd2Facts (6)', _); P = null; }
   if (P){ const who = P.first.length ? pdListSay(P.first) : '';

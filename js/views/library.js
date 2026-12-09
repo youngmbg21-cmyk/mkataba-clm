@@ -18,6 +18,27 @@ function customTemplates(){ return (state.settings&&state.settings.customTemplat
 /* the ones a new contract may be drafted from: an ARCHIVED template stays on the Templates page and leaves every picker
    (owner, 8 Dec 2026: "Add archive"; the server refuses a new contract from one too) */
 function customTemplatesLive(){ return customTemplates().filter(t=>t&&t.archived!==true); }
+/* WHERE A CONTRACT CAME FROM — THE ONE READING (owner, 8 Dec 2026: "fix both", shown on the Dossier). Either list: a
+   drafting template (templateId/templateRef) or a company standard (libraryTemplateId). Its name and version are the
+   contract's own; its state now is the reader's own list where it holds the template, else the server's answer through the
+   reader's walls (`c._tpl`, srvTplOriginOf): 'live' · 'archived' · 'hidden' · 'deleted', or null when not known —
+   never guessed "deleted". `now` its current version where the reader may see it. Null: made from no template. */
+function templateOriginOf(c){
+  if(!c) return null;
+  const S=(c._tpl&&typeof c._tpl==='object')?c._tpl:null;
+  if(c.libraryTemplateId){
+    const f=c.templateForm||{};
+    return { kind:'library', name:String(f.templateName||c.templateName||''), v:Number(f.versionNumber)||0,
+      state:S&&S.kind==='library'?S.state:null, now:S&&S.now?Number(S.now):null };
+  }
+  const tid=c.templateId||c.templateRef;
+  if(!tid) return null;
+  let mine=null; try{ mine=customTemplates().find(t=>t&&String(t.id)===String(tid))||null; }catch(_){ globalThis.hatiQuiet?.('views/library:templateOriginOf', _); mine=null; }
+  if(mine) return { kind:'list', name:String(mine.name||c.templateName||''), v:Number(c.templateVersion)||0,
+    state:mine.archived===true?'archived':'live', now:templateVersionNo(mine) };
+  return { kind:'list', name:String(c.templateName||''), v:Number(c.templateVersion)||0,
+    state:S&&S.kind==='list'?S.state:null, now:S&&S.now&&S.state!=='hidden'?Number(S.now):null };
+}
 function saveCustomTemplates(list, opts){
   state.settings=state.settings||{};
   const prev=state.settings.customTemplates;
@@ -5464,4 +5485,4 @@ function sdWire(d, mayEdit){
 Object.assign(window,{tplnTone,tplnShort,tplnSecHtml,TPLN_BLANKS_SHOWN,tplnKindOf,tplnKindName,tplnShelfBadge,tplnKindBadge,tplnShelfNow,tplnBlanksOf,tplnBarsHtml,tplnUsedMostHtml,tplCanDraftFrom,tplnBack,tplnPanelFive,tplnOursGo,tplPageRows,sdPlace,sdPlacePut,pbTabGo,paperSegHtml,sdSettledHtml,sdLearnApply,sdLearnProposal,sdLearnChartHtml,sdLearnNewText,sdPanelClauseId,tplPlace,tplPlacePut,pbInsMounted,pbPaintHead,sdData,sdHeads,sdFirm,sdLimitWords,sdLegalLine,sdClausePanelOpts,sdBookPanelOpts,sdDevPanelOpts,sdDevRows,sdDevFilters,SD_DEV_DEF,SD_DEV_CHIPS,SD_WHERE_MAX,sdPaintSection,sdGoTab,sdGoBook,sdGoClause,sdGoDev,sdCheckAgain,sdOpenDraftCompare,
   tplOvFit,HATI_SAMPLES,openBlanksEditor,_tplPreviewHtml,_tplSourceLabel,_richSelection,_richReplaceRange,
   templateVersionNo,templateVersions,templateUsage,templateUsageLabel,saveTemplateVersion,
-  PAPER_TABS,customTemplatesLive,tplListArchiveSet,paperTabsHtml,paperTabsWire,tplEditReworded,openTemplateEditor,openTemplateVersions,deleteTemplateGuarded,tplMakeItOurs,tplBuiltinDraftBody,tplBuiltinKey,openBulkCreateModal,openTemplateFillModal,buildFromCustomTemplate,updateTemplateRecord,createFromCustomTemplate,customTemplates,importHatiSample,openTemplatePreview,openCreateTemplateModal,openUploadTemplateModal,renderPlaybookPage,renderTemplatesPage,tplOverviewData,tplOverviewHtml,tplHealthData,tplHealthHtml,TPL_HEALTH_ROWS,tplPageRefilter,tplRowContracts,tplBookHtml,tplBookShelvesHtml,tplPfHtml,tplPfGroups,tplPfChosen,tplPfPaperHtml,TPL_PF_SHELVES,_tplPf,TPL_PF_DAYS,tplPfShelfOpen,tplPfDocStamp,tplPfTally,tplPfStats,tplPfVersion,tplPfStream,tplPfBookKey,tplPfBlanksHtml,tplPfLabels,tplPfDocLoad,tplPfFacts,tplPfVerbs,tplDraftFrom,tplShortStream,TPL_PF_SIG_RE,tplPfSheetSections,tplPfMarkPlace,tplPfMarksPaint,tplPfReadOf,tplPfTimes,tplPfSaid,tplPfChips,tplPfJamboHtml,tplPfPageSay,tplPfPanelPaint,tplPfHeadFacts,tplPfAfterPaint,paperStandardsCount,paperTabCounts,tplBookRepaint,tplBookWire,tplBookGlanceHtml,TPL_BOOK_SECS,tplOvCardHtml,tplOvPanelsHtml,tplOvRateInk,bucketStreamName,tplPageTab,tplPageSetTab,tplGoList,tplGoBucket,tplOvRoll,TPL_PAGE_TABS,tplRowPile,tplRowWants,TPL_PILES,tplRowMoreMenu,tplPageRowHtml,tplPageFiltered,tplListIns,tplInsPaint,tplPanelOpts,tplPanelActs,tplReadOf,tplColDefs,saveContractAsTemplate,saveCustomTemplates,saveTemplateRecord});
+  PAPER_TABS,customTemplatesLive,templateOriginOf,tplListArchiveSet,paperTabsHtml,paperTabsWire,tplEditReworded,openTemplateEditor,openTemplateVersions,deleteTemplateGuarded,tplMakeItOurs,tplBuiltinDraftBody,tplBuiltinKey,openBulkCreateModal,openTemplateFillModal,buildFromCustomTemplate,updateTemplateRecord,createFromCustomTemplate,customTemplates,importHatiSample,openTemplatePreview,openCreateTemplateModal,openUploadTemplateModal,renderPlaybookPage,renderTemplatesPage,tplOverviewData,tplOverviewHtml,tplHealthData,tplHealthHtml,TPL_HEALTH_ROWS,tplPageRefilter,tplRowContracts,tplBookHtml,tplBookShelvesHtml,tplPfHtml,tplPfGroups,tplPfChosen,tplPfPaperHtml,TPL_PF_SHELVES,_tplPf,TPL_PF_DAYS,tplPfShelfOpen,tplPfDocStamp,tplPfTally,tplPfStats,tplPfVersion,tplPfStream,tplPfBookKey,tplPfBlanksHtml,tplPfLabels,tplPfDocLoad,tplPfFacts,tplPfVerbs,tplDraftFrom,tplShortStream,TPL_PF_SIG_RE,tplPfSheetSections,tplPfMarkPlace,tplPfMarksPaint,tplPfReadOf,tplPfTimes,tplPfSaid,tplPfChips,tplPfJamboHtml,tplPfPageSay,tplPfPanelPaint,tplPfHeadFacts,tplPfAfterPaint,paperStandardsCount,paperTabCounts,tplBookRepaint,tplBookWire,tplBookGlanceHtml,TPL_BOOK_SECS,tplOvCardHtml,tplOvPanelsHtml,tplOvRateInk,bucketStreamName,tplPageTab,tplPageSetTab,tplGoList,tplGoBucket,tplOvRoll,TPL_PAGE_TABS,tplRowPile,tplRowWants,TPL_PILES,tplRowMoreMenu,tplPageRowHtml,tplPageFiltered,tplListIns,tplInsPaint,tplPanelOpts,tplPanelActs,tplReadOf,tplColDefs,saveContractAsTemplate,saveCustomTemplates,saveTemplateRecord});

@@ -66,7 +66,7 @@ describe('f104 — contract from template', () => {
     assert.match(out.json.error, /draft/);
   });
 
-  let contractId, storedAfterCreate;
+  let contractId, storedAfterCreate, tplReadAtCreate;
 
   test('a published template spawns a pre-filled, independent copy', async () => {
     await w.admin.json(`/api/templates/${tplId}/versions/${v1Id}/publish`, { method: 'POST', body: { changeNote: 'v1' } });
@@ -92,7 +92,11 @@ describe('f104 — contract from template', () => {
     assert.equal(t.contractsCreated, 1);
     assert.ok(t.lastUsedAt, 'the library remembers when the template was last used');
 
-    storedAfterCreate = JSON.stringify(await w.admin.json('/api/contracts/' + contractId));
+    // _tpl is a READING of the template today (srvTplOriginOf, "Made from"), never part of the
+    // contract: it is kept apart so the record itself is compared byte for byte.
+    const born = await w.admin.json('/api/contracts/' + contractId);
+    tplReadAtCreate = born._tpl; delete born._tpl;
+    storedAfterCreate = JSON.stringify(born);
   });
 
   /* ---- THE PREVIEW AND THE PRESS READ ONE ANSWER (Young ruled 18 Sep 2026:
@@ -123,8 +127,12 @@ describe('f104 — contract from template', () => {
     await w.admin.json(`/api/templates/${tplId}/versions/${nv.versionId}/publish`, { method: 'POST', body: {
       changeNote: 'Everything changed' } });
 
-    const again = JSON.stringify(await w.admin.json('/api/contracts/' + contractId));
-    assert.equal(again, storedAfterCreate, 'the contract from v1 is byte-identical after v2 published');
+    const read = await w.admin.json('/api/contracts/' + contractId);
+    const tplNow = read._tpl; delete read._tpl;
+    assert.equal(JSON.stringify(read), storedAfterCreate, 'the contract from v1 is byte-identical after v2 published');
+    // ...while "Made from" reads the template as it is today: v1 then, v2 now ("Revised since · now v2")
+    assert.deepEqual(tplReadAtCreate, { kind: 'library', state: 'live', now: 1 });
+    assert.deepEqual(tplNow, { kind: 'library', state: 'live', now: 2 });
     // and a NEW contract now spawns from v2
     const r2 = await w.admin.json(`/api/templates/${tplId}/contracts`, { method: 'POST', body: { folder: 'sales' } });
     assert.ok(r2.contract.redlineText.includes('COMPLETELY DIFFERENT WORDING'));

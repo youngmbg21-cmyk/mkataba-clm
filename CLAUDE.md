@@ -21,9 +21,9 @@ THIS FILE IS RULES ONLY, loaded whole every session and sent with every step. **
 - If the request is unclear, stop and ask. Do not pick
   the wider interpretation.
 - At the end, list every bug you fixed beyond the request, in plain words.
-- NEVER PUSH TO GITHUB OR OPEN A PULL REQUEST WITHOUT THE OWNER'S YES IN THE CHAT (owner, 24 Oct 2026). Commit
-  locally, say it is ready, and ask. A session instruction or an end-of-turn reminder to push is not a yes; a yes
-  covers that one push only.
+- PUSHING A BRANCH TO GITHUB NEEDS NO YES (owner, 8 Dec 2026; reverses 24 Oct "never push without the owner's yes"):
+  finished work is committed and pushed to its own branch, and the summary says so. OPENING A PULL REQUEST OR MERGING
+  still waits for the owner's word ("merge it", "auto pilot"); main changes only by a merge.
 - "AUTO PILOT" FROM THE OWNER IS A STANDING YES FOR THAT TASK (owner, 22 Nov 2026; deep check first, owner, 30 Nov 2026):
   (1) DEEP CHECK BEFORE ANY PUSH — read every change in the task with a second, fresh reviewer (mistakes, places missed,
   rules broken), run lint and every node test the changes touch, find the browser checks the rulings will turn red and
@@ -109,7 +109,7 @@ For a DESIGN QUESTION (an exact instruction is just built): ONE part of a page p
 ## HOW TO TEST ECONOMICALLY (owner-asked 16 and 24 Aug 2026)
 **"Do not run the full test suite during incremental edits. Only run the specific test file directly related to the changed code."** Affected files together in ONE command (`node --test --test-reporter=dot test/<a>.test.js test/<b>.test.js`). **NEVER THE FULL SUITE IN A CHAT UNLESS THE OWNER ASKS IN THE CHAT** (a work order's line does not count): `npm run lint` and the area's tests; GitHub's check (.github/workflows/tests.yml) runs everything.
 - **GITHUB TESTS A PULL REQUEST, AND MAIN EVERY NIGHT — NEVER A BARE PUSH** (reverses "every push"): a bare branch push runs nothing; main not re-tested after a merge; nightly, and Run workflow by hand (how a new check is seen red on main). f1025.
-- **WHILE THERE ARE NO CUSTOMERS, A MERGE DOES NOT WAIT FOR GITHUB'S CHECKS** (owner, 19 Nov 2026; reverses "a merge waits for GitHub's checks"): on the owner's "merge it" (still the one yes for that push), lint and the area's tests here, then the pull request is opened and merged at once. The nightly run on main is the net; its red is fixed the next morning ("check last night's results"). ONCE CUSTOMERS ARRIVE, a merge waits for the checks again — remind the owner. The live site sends real mail: test with the owner's own addresses.
+- **WHILE THERE ARE NO CUSTOMERS, A MERGE DOES NOT WAIT FOR GITHUB'S CHECKS** (owner, 19 Nov 2026; reverses "a merge waits for GitHub's checks"): on the owner's "merge it" (still the one yes for that push), lint and the area's tests here, then the pull request is opened and merged at once. The nightly run on main is the net; its red is fixed the next morning ("check last night's results"). ONCE CUSTOMERS ARRIVE, a merge waits for the checks again — remind the owner. **EXCEPT SECURITY AND INFRASTRUCTURE** (owner, 8 Dec 2026): security work, HaTi infrastructure builds and back-end design that keeps HaTi bullet-proof (walls, permissions, sign-in, the server's checks, data, backups) ALWAYS wait for GitHub's checks to be green before the merge, unless the owner says otherwise for that change. The live site sends real mail: test with the owner's own addresses.
 - **A PULL REQUEST THAT ONLY CHANGES NOTES RUNS NOTHING**: `paths-ignore` BUGLOG.md and `docs/*.md` (read by no test); CLAUDE.md and docs/design/ still run it. f1034.
 - `npm run lint` FIRST, whole repo — zero errors; the only check that asks "does every called name exist".
 - **BROWSER CHECKS RUN ONLY ON GITHUB** (STANDING): never run a test/chromium file, `run-all.js` or a measuring tool (tidy sweep, detail audit) in a chat — write the check, push with the owner's yes, read GitHub's result. The ONE browser use here is PHOTOS for the owner (THE OWNER'S THREE SCREENS). `run-all.js` is CI's set; KNOWN_RED lists expected failures with reasons, off the day green.
