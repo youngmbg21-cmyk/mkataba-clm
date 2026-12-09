@@ -85,10 +85,15 @@ describe('N7 — the funnel fills from real transitions only', () => {
     assert.equal(r.events.signed.count, 1);
   });
 
-  test('a contract carrying the demo marker never counts', async () => {
+  /* Rule 8 deep audit D10 (8 Dec 2026): a save may no longer CREATE a contract wearing the demo marker — only the
+     workspace's setup makes samples (the setup-seeded fixtures above prove they move nothing). Was: the PUT was taken and
+     the funnel did not move; now: the PUT is refused (409), nothing is stored, and the funnel does not move. */
+  test('a contract carrying the demo marker never counts — a save cannot even make one', async () => {
     const before = (await funnel()).events.added.count;
     const c = { ...fixtureContract('MK-N7-3', 'Demo Paper', 'Sample Co', FOLDER_A, 1, 'Draft'), seeded: true };
-    await put(W.admin, c, 0);
+    const r0 = await W.admin.raw('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    assert.equal(r0.status, 409, 'a save cannot make a sample');
+    assert.equal((await W.admin.raw('/api/contracts/' + c.id)).status, 404, 'nothing stored');
     const r = await funnel();
     assert.equal(r.events.added.count, before, 'demo paper arrives without moving the funnel');
   });

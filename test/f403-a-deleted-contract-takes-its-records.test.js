@@ -53,9 +53,16 @@ describe('f403 — what goes with a deleted contract', () => {
      through the product's own routes; the rest are written the way their own
      routes write them. */
   async function contractWithHistory(id, over = {}) {
+    /* Rule 8 deep audit D10 (8 Dec 2026): a save can no longer stamp the demo marker — only the workspace's setup makes
+       samples — so a sample here is saved plain and stamped in the database, as setup stores it */
+    const { seeded, ...rest } = over;
     await W.admin.json('/api/contracts/' + id, { method: 'PUT', body: {
-      contract: { ...fixtureContract(id, 'Supply Agreement', 'Nordkust Industri AB', FOLDER_A, 4800000, 'Under Review'), ...over },
+      contract: { ...fixtureContract(id, 'Supply Agreement', 'Nordkust Industri AB', FOLDER_A, 4800000, 'Under Review'), ...rest },
       baseVersion: 0 } });
+    if (seeded === true) {
+      const j = JSON.parse(db.prepare('SELECT json FROM contracts WHERE id=?').get(id).json);
+      db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify({ ...j, seeded: true }), id);
+    }
     const r = await W.admin.json('/api/shares', { method: 'POST', body: {
       payload: payloadFor(id, DOC), durable: true, channel: 'link', purpose: 'negotiate',
       message: 'Here is our draft — call me with questions.',

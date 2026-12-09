@@ -103,7 +103,9 @@ describe('Rule 9 — a failure says a fixed sentence and a reference; the detail
 describe('Rule 9 — attack from another angle: the connection itself fails (a thrown error, not a reply)', () => {
   let h, W;
   before(async () => {
-    const dead = await H.startScriptedAi(); const base = dead.base; await dead.stop();   // a port that now refuses
+    /* a port nothing ever listens on (1, reserved): a freed test port could be taken by another test in the full run,
+       which then answered this one (seen 8 Dec 2026: 9.7 got a reply, not a refused connection) */
+    const base = 'http://127.0.0.1:1';
     h = await H.startHati({ ANTHROPIC_BASE_URL: base });
     W = await H.seedWorkspace(h, { approvalRules: [] });
   });

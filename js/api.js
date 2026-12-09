@@ -164,6 +164,7 @@ async function loadBootstrap(){
   state.keeping=b.keeping||null;
   /* the day each clash in who may do what was first seen: an admin's only */
   state.clashSeen=b.clashSeen||null;
+  state.integrity=b.integrity||null;   /* Rule 8 D9/D11: the history check and the integrity key, admins only */
   /* ---- THE COMPANY'S OWN VALUE STREAMS JOIN FOLDERS HERE ----
      js/templates.js builds FOLDERS at module load, long before anybody has
      signed in, so the shared list cannot be read there — this is the first

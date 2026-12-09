@@ -4592,8 +4592,12 @@ function portalPaintWhere(){
    negoTimelineScreenHtml, seated on their chair, with the same filters, the
    integrity check and the export, wired by ONE function that the read-only
    history link uses too (portalHistoryScreen). */
-function portalHistoryScreen(host, c){
+function portalHistoryScreen(host, c0){
   if(!host) return;
+  /* the seal is the server's to check (it holds the key): its answer rides the link's live "executed" fact, so this
+     page's verify says matches / altered from the server, and "not checked here" only when it truly was not */
+  const sealOk=PORTAL_OPTS&&PORTAL_OPTS.executed?PORTAL_OPTS.executed.sealOk:undefined;
+  const c=typeof sealOk==='boolean'?Object.assign({},c0,{ _sealRecordOk:sealOk }):c0;
   const paint=(f={})=>{
     host.innerHTML = window.negoTimelineScreenHtml
       ? negoTimelineScreenHtml(c, f, { seat:'counterparty' })
