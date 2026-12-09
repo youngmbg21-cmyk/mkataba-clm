@@ -186,7 +186,9 @@ describe('Rule 8 deep audit — history, the erase permit, signed contracts, the
       assert.equal(e.by_id, adminId); assert.ok(e.at);
       assert.equal(e.reason, 'legal', 'the reason is kept');
       assert.deepEqual(JSON.parse(e.categories), ['email', 'name', 'phone'], 'and the kinds of detail');
-      assert.ok(!/pia|desta|444/i.test(JSON.stringify(e)), 'the erased text is not kept');
+      /* the erased name, address and phone number, whole (9 Dec 2026: a bare "444" also matched the record's own random
+         ids and hashes, about one run in sixty — the phone is looked for as the number it is, in any spacing) */
+      assert.ok(!/pia|desta|outside\.example|444\D?55\D?66/i.test(JSON.stringify(e)), 'the erased text is not kept');
       assert.throws(() => d.prepare("UPDATE erase_records SET reason='other'").run(), /add-only/);
       assert.throws(() => d.prepare('DELETE FROM erase_records').run(), /add-only/);
       const cols = d.prepare('PRAGMA table_info(history_redactions)').all().map(c => c.name);
