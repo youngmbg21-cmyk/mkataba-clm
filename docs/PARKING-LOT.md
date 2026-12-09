@@ -52,6 +52,42 @@ Waiting like the rest, but to be decided first (owner, 9 Dec 2026: "add a sectio
 - **Where it came from:** the Rule 8 deep audit and fixes (pull request #1239).
 - **Notes:** works as designed today; many companies must keep signed contracts for a set number of years by law.
 
+### P-67 · Charts or objects inside Office files
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** a Word or Excel file with a chart or embedded object is now refused. Decide: keep refusing, or allow those with a deeper check.
+- **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W5.
+- **Notes:** the new check refuses any zip, program or script found one level inside a file; a chart or embedded object is stored that way (under `word/embeddings/` and similar).
+
+### P-68 · How long outgoing mail keeps trying
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** a failed email is tried 5 times, about 3 minutes in all, then waits on the failed list for an Admin's Try again. Decide: is that long enough?
+- **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W7.
+- **Notes:** a mail service that is down for longer than that leaves the email on the failed list until someone presses Try again.
+
+### P-69 · Senders through SendGrid, Mailgun or Postmark are never verified
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** HaTi cannot yet read these services' check result, so their senders are never marked verified. Their mail still files, as unverified. Decide: build support for them, or leave it.
+- **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W2.
+- **Notes:** SendGrid and Mailgun send the headers as one block of text, which HaTi's door refuses; Postmark's header shape is not read.
+
+### P-70 · Fill in the mail provider's server name
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** an Admin must fill in the mail provider's server name (new field in Settings › Mailroom). Until then, no sender is ever verified.
+- **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W2.
+- **Notes:** needed once the Mailroom is switched on (P-62).
+
+### P-71 · How long failed emails are kept
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** failed emails are kept (sealed) with no end date. Decide: set a cut-off, or keep them.
+- **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W7.
+- **Notes:** they stay on the failed list so an Admin can press Try again.
+
+### P-72 · Very repetitive spreadsheets and the new size limit
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** a very repetitive spreadsheet could be refused by the new size limit. Decide: keep the limit as is, or raise it.
+- **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W5.
+- **Notes:** the limit refuses a file that unpacks to more than 200 times its size; it guards against "zip bombs".
+
 ## Waiting
 
 ### P-1 · Outdent on a lettered point should stick

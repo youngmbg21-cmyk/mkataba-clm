@@ -42637,3 +42637,6 @@ to be able to push to GitHub without asking me merge that to main then push your
 pushing a branch is freed; opening a pull request and merging still wait for the owner's word ("merge it", "auto
 pilot"), and main still changes only by a merge. The security checklist's Rule 17 (a human review before main) is not
 loosened by this: nothing reaches main without a merge.
+
+## THE LEGAL AND LAUNCH AUDITS' FIXES — Webhooks and Mailroom, Rules 12–14 (9 Dec 2026)
+The owner's rulings: no Message-ID is not refused — a fingerprint (sender, date, subject, body, each attachment's name and bytes) files it once, ever; Message-IDs trimmed, <> off, lower case, unique; the plain key only if an admin switches it on, off for a new set-up with a warning, ON kept for set-ups that already had a key ("Keep it on for them"); the From line is unverified unless the provider's check passed AND an admin listed the address (`verifiedSenders`, ≤50), never filed as a HaTi user on its word, history says "(not verified)". A zip inside a zip is refused by `fileZipInspect` in `fileSniff` (limits: 2000 parts, 256 MB, 200× per part over 1 MB). Mail that fails for a passing reason (network, 429, 5xx) goes to the job queue (`mail` kind, 5 tries, back-off), outbox row carries `job_id`, a failed one has Try again. Fixes W1–W7; doc "HaTi Security & Build Checklist".

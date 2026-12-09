@@ -45,7 +45,7 @@ describe('Rule 14 — the Mailroom saves first, answers fast, and files from a s
   /* a short first retry, so a test sees retries happen in seconds; the same knob a host may set (default 2 s) */
   before(async () => {
     h = await H.startHati({ HATI_JOB_RETRY_MS: '200' }); W = await H.seedWorkspace(h, { approvalRules: [] });
-    const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+    const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
     assert.equal(r.status, 200);
   });
   after(async () => { await h.stop(); });
@@ -138,7 +138,7 @@ describe('Rule 14 — ATTACK (restart with queued work): nothing waiting is lost
     let h1 = await H.startHati({ HATI_DATA: dir, HATI_JOB_RETRY_MS: '60000' }), h2 = null;
     try {
       const W = await H.seedWorkspace(h1, { approvalRules: [] });
-      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+      await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
       withDb(dir, d => d.exec(`CREATE TRIGGER t_hold BEFORE INSERT ON contracts WHEN NEW.json LIKE '%restart-%'
         BEGIN SELECT RAISE(ABORT, 'disk trouble'); END`));
       const a = await post(h1.base, { from: 'a@b.example', subject: 'restart-a', messageId: '<restart-a@b.example>', attachments: [{ filename: 'a.pdf', content: pdfOf(3000) }] });
@@ -165,7 +165,7 @@ describe('Rule 15 — a load of big emails and exports does not hold other peopl
   let h, W;
   before(async () => {
     h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] });
-    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
     /* forty MB of documents that do not compress, so the export has real work to do */
     for (let i = 0; i < 4; i++) {
       const r = await W.admin.raw('/api/files', { method: 'POST', body: { name: `load-${i}.pdf`, mime: 'application/pdf',

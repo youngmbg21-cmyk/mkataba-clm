@@ -7327,7 +7327,7 @@ function stMailroomIsOn(m){ return !!(m && (m.on || m.key)); }
 async function stMailroomJobsPaint(){
   const box=document.getElementById('st-mr-jobs'); if(!box) return;
   let l=null;
-  try{ l=await api('jobs?status=failed'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stMailroomJobsPaint (1)', _); l=null; }
+  try{ l=await api('jobs?status=failed&kind=mailroom'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stMailroomJobsPaint (1)', _); l=null; }
   if(!box.isConnected) return;
   if(!l){ box.innerHTML=''; return; }
   const jobs=(l.jobs||[]).filter(j=>j.kind==='mailroom');
@@ -8041,6 +8041,14 @@ const SET_PANELS={
           streams.map(f=>`<option value="${esc(f.id)}"${m.folder===f.id?' selected':''}>${esc(f.name)}</option>`).join('')}</select></label>
       <label style="display:block;margin-bottom:var(--s-3)" title="${esc(i18t('set_mailroom_owner_tip'))}"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_owner'))}</span>
         ${stMailroomOwnerSel(m)}</label>
+      <label style="display:flex;gap:var(--s-2);align-items:center;margin-bottom:var(--s-2);cursor:pointer">
+        <input id="st-mr-plain" type="checkbox"${m.plainKey===true?' checked':''} style="width:15px;height:15px;accent-color:var(--color-accent);flex:none"/>
+        <span>${esc(i18t('set_mailroom_plain'))}</span></label>
+      <p id="st-mr-plain-warn" class="st-note"${m.plainKey===true?'':' hidden'} style="margin:0 0 var(--s-3);color:var(--st-amber-fg)">${esc(i18t('set_mailroom_plain_warn'))}</p>
+      <label style="display:block;margin-bottom:var(--s-3)" title="${esc(i18t('set_mailroom_trusted_tip'))}"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_trusted'))}</span>
+        <textarea id="st-mr-trusted" rows="2" autocomplete="off" placeholder="${esc(i18t('set_mailroom_trusted_ph'))}" style="${window.RV_FLD||ST_INPUT}width:100%;font-family:var(--font-mono)">${esc((Array.isArray(m.verifiedSenders)?m.verifiedSenders:[]).join('\n'))}</textarea></label>
+      <label style="display:block;margin-bottom:var(--s-3)" title="${esc(i18t('set_mailroom_authserv_tip'))}"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_authserv'))}</span>
+        <input id="st-mr-authserv" type="text" autocomplete="off" value="${esc(m.authServId||'')}" placeholder="${esc(i18t('set_mailroom_authserv_ph'))}" style="${window.RV_FLD||ST_INPUT}width:100%;font-family:var(--font-mono)"/></label>
       <div style="display:flex;gap:var(--s-2)">
         <button id="st-mr-new" style="${ST_BTN_SM}">${esc(i18t('set_mailroom_rotate'))}</button>
         <button id="st-mr-save" style="${ST_BTN_SM}">${i18t('act_save')}</button>
@@ -8061,6 +8069,10 @@ const SET_PANELS={
         if(!k){ stDrawerRefuse(i18t('set_mailroom_no_random')); return; }
         const el=document.getElementById('st-mr-key'); if(el) el.value=k;
         stDrawerClearRefusal();
+      });
+      /* the plain key's warning shows the moment the box is ticked, not only after Save */
+      document.getElementById('st-mr-plain')?.addEventListener('change',e=>{
+        const w=document.getElementById('st-mr-plain-warn'); if(w) w.hidden=!e.target.checked;
       });
       /* a different stream can change who may hold its documents */
       document.getElementById('st-mr-folder')?.addEventListener('change',e=>{
@@ -8084,7 +8096,7 @@ const SET_PANELS={
         else{
           /* the server answers with the Mailroom as stored (who saved it included), never the key */
           const told=_stMailroomTold; _stMailroomTold=null;
-          const { key, ...kept }=next;
+          const { key, panel, ...kept }=next;   // `panel` is the one Save's word, never kept to ride a later save
           state.settings.mailroom=(told && told.on) ? told : { ...kept, on:true, ...(was.savedById && !key ? { savedById:was.savedById } : {}) };
           toast(i18t(sayKey?'set_mailroom_saved_once':'set_mailroom_saved'),'ok');
         }
@@ -8097,13 +8109,20 @@ const SET_PANELS={
         const key=String(document.getElementById('st-mr-key')?.value||'').trim();
         const folder=String(document.getElementById('st-mr-folder')?.value||'');
         const ownerId=String(document.getElementById('st-mr-owner')?.value||'');
+        /* W1/W2: the plain key's switch (off unless ticked) and the senders the admin trusts, one address a line */
+        const plainKey=!!document.getElementById('st-mr-plain')?.checked;
+        const verifiedSenders=String(document.getElementById('st-mr-trusted')?.value||'').split(/[\s,;]+/).map(a=>a.trim().toLowerCase()).filter(Boolean);
+        /* whose check is believed: the name your email service writes at the start of its Authentication-Results line */
+        const authServId=String(document.getElementById('st-mr-authserv')?.value||'').trim().toLowerCase();
         /* A SHORT KEY IS REFUSED RATHER THAN SAVED. Stored, it would look like
            the feature was on while being guessable — the worst of both. The server refuses it too. */
         if(key && key.length<24){ stDrawerRefuse(i18t('set_mailroom_short')); return; }
         const m=(state.settings&&state.settings.mailroom)||{};
         if(!key && !stMailroomIsOn(m)){ stDrawerRefuse(i18t('set_mailroom_need_key')); return; }
         stDrawerClearRefusal();
-        await mrSend({ ...(key ? { key } : {}), folder, ...(ownerId ? { ownerId } : {}) }, !!key);
+        /* `panel`: this is the Mailroom's own Save — the server takes its switches only from here (a stale copy riding
+           another settings save never changes them) */
+        await mrSend({ ...(key ? { key } : {}), folder, ...(ownerId ? { ownerId } : {}), plainKey, verifiedSenders, authServId, panel:true }, !!key);
       });
       document.getElementById('st-mr-off')?.addEventListener('click',async()=>{
         stDrawerClearRefusal();
@@ -10297,9 +10316,17 @@ function stLoadOutbox(){
             <div class="text-[10px] font-mono text-brand-800/65 truncate">→ ${esc(it.to_addr||'')} · ${fmtDT(it.created_at)}</div>
             ${it.detail?`<div class="mt-1 text-[10px] text-gold-700 bg-gold-500/10 rounded px-1.5 py-1 leading-relaxed">${i18t('set_why_failed',{why:esc(it.detail)})}</div>`:''}
             ${it.dev_hint?`<div class="mt-1 text-[10px] font-mono text-gold-700 bg-gold-500/10 rounded px-1.5 py-0.5 inline-block">${esc(it.dev_hint)}</div>`:''}
+            ${!it.sent&&it.job_id&&it.job_status==='failed'?`<button type="button" data-st-ob-retry="${esc(it.job_id)}" style="${ST_BTN_SM};margin-top:var(--s-1)">${esc(i18t('set_mailroom_jobs_retry'))}</button>`:''}
           </div>`).join('')}</div>`:`<div class="text-[11px] text-brand-800/65">${i18t('set_no_messages')}</div>`)+
         /* the stream wall leaves rows out (Deep Check R2-5); how many is said, never a silent trim */
         (Number(r.hidden)>0?`<div class="mt-1.5 text-[10.5px] text-brand-800/65">${esc(i18t('set_outbox_hidden',{n:Number(r.hidden)}))}</div>`:'');
+      /* W7: an email HaTi stopped trying is sent back to the queue — one press, said, the list read again */
+      host.querySelectorAll('[data-st-ob-retry]').forEach(b=>b.addEventListener('click',async()=>{
+        b.disabled=true;
+        try{ await api('jobs/'+encodeURIComponent(b.dataset.stObRetry)+'/retry','POST',{}); toast(i18t('set_outbox_retried'),'ok'); }
+        catch(err){ toast((err&&err.message)||i18t('co_settings_save_failed'),'err'); }
+        stLoadOutbox();
+      }));
       return { ok:true, n:(r.items||[]).length };
     }catch(e){
       const host=document.getElementById('outbox-list');

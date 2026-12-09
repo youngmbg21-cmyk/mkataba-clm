@@ -2894,7 +2894,7 @@ function buildAlerts(){
         if(typeof setView==='function') setView('migration');
         if(window.migPickSet) setTimeout(()=>{ try{ migPickSet(c.id); }catch(_){ globalThis.hatiQuiet?.('app:buildAlerts (23)', _);}
           if(window.landOn) landOn(`.mig-table tbody tr[data-row="${CSS.escape(String(c.id))}"]`,{ block:'center', focus:false }); },0);
-      }, m.mailroom&&m.mailroom.from?{ sub:i18t('al_mailroom_from',{ who:m.mailroom.from }) }:null);
+      }, m.mailroom&&m.mailroom.from?{ sub:i18t(m.mailroom.fromVerified===true?'al_mailroom_from':'al_mailroom_from_unverified',{ who:m.mailroom.from }) }:null);
     });
   }
   /* 3b. Notes a colleague gave this reader. negoNotesForMe reads c.thread and

@@ -51,7 +51,7 @@ describe('f1329 round 22: the Mailroom', () => {
   before(async () => {
     h = await H.startHati();
     W = await H.seedWorkspace(h, { approvalRules: [] });
-    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '', plainKey: true } } });
   });
   after(async () => { await h.stop(); });
   const post = attachments => h.client('mail').raw('/api/mailroom', { method: 'POST', headers: { 'x-hati-mailroom-key': KEY },

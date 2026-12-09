@@ -59,7 +59,10 @@ describe('f1020 — a reply to HaTi\'s email reaches the person who sent it', ()
     const hits = calls.filter(t => outside.test(t.slice(0, 420)));
     assert.ok(hits.length >= 14, `found ${hits.length} emails to the other side`);
     for (const t of hits) assert.match(t.slice(0, 520), /replyTo: /, t.slice(0, 160));
-    assert.match(SRV, /\.\.\.\(mailReplyAddr\(opts\.replyTo\) \? \{ reply_to: \[mailReplyAddr\(opts\.replyTo\)\] \} : \{\}\)/, 'the provider is handed it');
+    /* RE-POINTED (W7, 9 Dec 2026): the message is built once (so a kept email is tried again as it was) and its one
+       try at the provider hands the reply address on */
+    assert.match(SRV, /replyTo: mailReplyAddr\(opts\.replyTo\), attachments, outboxId: id \}/, 'the message carries it');
+    assert.match(SRV, /\.\.\.\(m\.replyTo \? \{ reply_to: \[m\.replyTo\] \} : \{\}\)/, 'the provider is handed it');
     const fn = SRV.slice(SRV.indexOf('function mailReplyFor('), SRV.indexOf('function mailReplyFor(') + 400);
     assert.match(fn, /req && req\.user && req\.user\.email/);
     assert.doesNotMatch(fn, /req\.body/, 'never read off the request body');

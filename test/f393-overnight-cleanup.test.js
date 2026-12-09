@@ -197,7 +197,7 @@ describe('f393 (2) the server refuses what it should, and keeps what it should',
   });
 
   test('2i a document that arrives by email can be opened', async () => {
-    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: 'k'.repeat(32) } } });
+    await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { key: 'k'.repeat(32), plainKey: true } } });
     const on = await h.client('mail').raw('/api/mailroom', { method: 'POST',
       headers: { 'x-hati-mailroom-key': 'k'.repeat(32) }, body: { from: 'a@b.example', subject: 'Contract',
         attachments: [{ filename: 'nda.pdf', contentType: 'application/pdf', content: Buffer.from('%PDF-1.4 test').toString('base64') }] } });

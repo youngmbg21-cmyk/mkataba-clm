@@ -1072,7 +1072,10 @@ function dateOnly(v) {
 }
 const rid = (n=24) => crypto.randomBytes(n).toString('hex');
 const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 64).toString('hex');
-const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+/* W7: both sides are fingerprinted first, so the compare takes the same time whatever the lengths — it returned early on a
+   length difference, which told a guesser how long the Pulse token (or any secret compared here) is */
+const safeEq = (a, b) => crypto.timingSafeEqual(crypto.createHash('sha256').update(String(a), 'utf8').digest(),
+  crypto.createHash('sha256').update(String(b), 'utf8').digest());
 
 /* A SECRET SETTING (aiKey, mailKey) IS STORED SEALED and handed to its reader opened; one that does not open reads
    as '' — no key — and is never used (E11, security round 2). */
@@ -1587,6 +1590,9 @@ function addColumnIfMissing(table, col, decl) {
   if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${decl}`);
 }
 addColumnIfMissing('users', 'lang', 'TEXT');   // per-person UI + email language (js/i18n.js)
+addColumnIfMissing('outbox', 'job_id', 'TEXT');   // W7: the job that tries a kept email again (added only; older rows have none)
+addColumnIfMissing('outbox', 'mail_key', 'TEXT');   // W7: the same email (address, subject, words) while it is still being tried
+addColumnIfMissing('outbox', 'share_token', 'TEXT');   // W7: the link a kept email is about, told when the email goes
 /* DISCOVER (docs/PLAN-jambo-discover.md, owner 25 Oct 2026): a kept question
    may carry THE COMPANY'S RULE (what breaks it, said in words; an answer is then
    judged in or outside it), and an admin may keep it as a COMPANY FACT (read for
@@ -5955,32 +5961,39 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
     ? opts.attachments.filter(a => a && a.filename && a.content)
         .map(a => ({ filename: String(a.filename).slice(0, 120), content: String(a.content) }))
     : [];
+  let retry = null;
+  /* W7 — ONE EMAIL IS NOT SENT TWICE WHILE IT IS STILL BEING TRIED (Deep Check, 9 Dec 2026): a run that asks again, or a
+     person who presses Send again, while the queue still holds the SAME email (address, subject and words) joins that
+     try instead of starting a second one; nothing new is sent. */
+  const mailKey = crypto.createHash('sha256').update(JSON.stringify([String(to || '').toLowerCase(), String(subject || ''), String(body || '')])).digest('hex');
+  if (EMAIL_ON()) {
+    const live = db.prepare("SELECT o.id, o.job_id FROM outbox o JOIN jobs j ON j.id = o.job_id WHERE o.mail_key=? AND j.status IN ('queued','running') LIMIT 1").get(mailKey);
+    if (live) return { id: live.id, sent: 0, provider: 'queued', detail: 'HaTi is already trying to send this same email; it was not sent a second time.',
+      attached: attachments.map(a => a.filename), retrying: true, job: live.job_id };
+  }
   if (EMAIL_ON()) {
     const from = mailFrom();
-    try {
-      // Base URL overridable exactly as ANTHROPIC_BASE_URL is, so the refusal
-      // paths can be exercised against a stub instead of live-firing at Resend.
-      const r = await fetch((process.env.RESEND_BASE_URL || 'https://api.resend.com') + '/emails', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + mailKey(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to: [to], subject, text: body,
-          ...(opts.html ? { html: String(opts.html) } : {}),
-          ...(mailReplyAddr(opts.replyTo) ? { reply_to: [mailReplyAddr(opts.replyTo)] } : {}),
-          ...(attachments.length ? { attachments } : {}) }),
-        /* RULE 16: a mail service that takes the call and never answers held each send for the browser's own limit (about
-           five minutes); it is asked to answer inside MAIL_HTTP_TIMEOUT_MS, and a late answer is "could not reach", the same
-           outbox row as any refusal */
-        signal: AbortSignal.timeout(MAIL_HTTP_TIMEOUT_MS),
-      });
-      if (r.ok) { sent = 1; provider = 'resend'; }
-      else { provider = 'resend-http-' + r.status; detail = (await resendError(r)) || `Resend rejected this message (${r.status}).`; }
-    } catch (e) {
-      provider = 'resend-error';
-      detail = `Could not reach Resend. Reference ${srvFailLog('sending mail through Resend', e)}.`;
+    const msg = { from, to, subject, text: body, html: opts.html ? String(opts.html) : null,
+      replyTo: mailReplyAddr(opts.replyTo), attachments, outboxId: id };
+    const r = await mailProviderSend(msg);
+    sent = r.sent; provider = r.provider; detail = r.detail;
+    /* W7 — A MOMENT'S OUTAGE DOES NOT LOSE AN EMAIL (owner, 9 Dec 2026): the mail service could not be reached, or said
+       "too busy" (429) or failed on its side (5xx). The email is SAVED, sealed, as a job and tried again by itself with
+       growing waits (MAIL_TRIES), then waits on the admin's failed list — never tried once and forgotten. A refusal no
+       retry can change (a 4xx: an unverified address, a bad key) is said at once, as before. */
+    if (!sent && r.transient) {
+      try {
+        const jid = 'jb_' + rid(8);
+        /* the job list names the outbox row, never the address (the outbox keeps its private-stream wall) */
+        jobAdd('mail', { id: jid, payload: secretSealBytes(Buffer.from(JSON.stringify(msg), 'utf8'), MAIL_JOB_CTX(jid)),
+          about: `An email (outbox ${id})`, tries: MAIL_TRIES, lane: 'mail' });
+        /* the next try waits a moment (jobBackoff), so a service that is down for a second is not asked again at once */
+        db.prepare('UPDATE jobs SET next_at=? WHERE id=?').run(new Date(Date.now() + jobBackoff(1)).toISOString(), jid);
+        retry = jid;
+        detail += ' HaTi has kept it and will try again by itself.';
+        setImmediate(jobsPump);
+      } catch (e) { srvFailLog('keeping an email to try again', e); }
     }
-    // The sending identity is half of most refusals, and it is not otherwise
-    // visible anywhere in the product.
-    if (detail) detail += ` · sent from ${from}`;
   }
   /* THE ATTACHMENT NAMES ARE THE OUTBOX ROW'S NOTE, NOT AN ERROR (9 Oct 2026).
      They used to be folded into the returned `detail`, which every caller
@@ -5991,9 +6004,73 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
   const rowDetail = attachments.length
     ? [detail, 'attachments: ' + attachments.map(a => a.filename).join(', ')].filter(Boolean).join(' · ')
     : detail;
-  db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at) VALUES (?,?,?,?,?,?,?,?,?)')
-    .run(id, to || '', subject, sent ? srvLinksOutOf(body) : body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at);
-  return { id, sent, provider, detail, attached: attachments.map(a => a.filename) };
+  db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at,job_id,mail_key,share_token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(id, to || '', subject, sent ? srvLinksOutOf(body) : body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at, retry, retry ? mailKey : null, null);
+  return { id, sent, provider, detail, attached: attachments.map(a => a.filename), ...(retry ? { retrying: true, job: retry } : {}) };
+}
+/* ONE TRY AT THE MAIL SERVICE: { sent, provider, detail, transient } — `transient` when trying again later may work (it
+   could not be reached or did not answer in time, 429, 5xx). `detail` ends with the sending identity, half of most
+   refusals and not otherwise visible anywhere in the product. */
+async function mailProviderSend(m) {
+  let sent = 0, provider = 'outbox', detail = null, transient = false;
+  try {
+    // Base URL overridable exactly as ANTHROPIC_BASE_URL is, so the refusal
+    // paths can be exercised against a stub instead of live-firing at Resend.
+    const r = await fetch((process.env.RESEND_BASE_URL || 'https://api.resend.com') + '/emails', {
+      method: 'POST',
+      /* W7: every try of one email carries the same key, so a try that reached the service but timed out before its
+         answer is not delivered a second time by the next try (the service keeps the key a day) */
+      headers: { Authorization: 'Bearer ' + mailKey(), 'Content-Type': 'application/json',
+        ...(m.outboxId ? { 'Idempotency-Key': 'hati-' + String(m.outboxId) } : {}) },
+      body: JSON.stringify({ from: m.from, to: [m.to], subject: m.subject, text: m.text,
+        ...(m.html ? { html: String(m.html) } : {}),
+        ...(m.replyTo ? { reply_to: [m.replyTo] } : {}),
+        ...(m.attachments && m.attachments.length ? { attachments: m.attachments } : {}) }),
+      /* RULE 16: a mail service that takes the call and never answers held each send for the browser's own limit (about
+         five minutes); it is asked to answer inside MAIL_HTTP_TIMEOUT_MS, and a late answer is "could not reach", the same
+         outbox row as any refusal */
+      signal: AbortSignal.timeout(MAIL_HTTP_TIMEOUT_MS),
+    });
+    if (r.ok) { sent = 1; provider = 'resend'; }
+    else { provider = 'resend-http-' + r.status; transient = r.status === 429 || r.status >= 500;
+      detail = (await resendError(r)) || `Resend rejected this message (${r.status}).`; }
+  } catch (e) {
+    provider = 'resend-error'; transient = true;
+    detail = `Could not reach Resend. Reference ${srvFailLog('sending mail through Resend', e)}.`;
+  }
+  if (detail) detail += ` · sent from ${m.from}`;
+  return { sent, provider, detail, transient };
+}
+const MAIL_TRIES = 5;
+const mailOutboxShare = id => { const o = id ? db.prepare('SELECT share_token FROM outbox WHERE id=?').get(String(id)) : null; return o && o.share_token ? String(o.share_token) : null; };
+const MAIL_JOB_CTX = id => 'jobs.mail:' + id;
+/* ONE MORE TRY OF A KEPT EMAIL, from the queue: sent → its outbox row says so; still unreachable → the queue tries again
+   later (jobBackoff), and the last try leaves it on the admin's failed list; a refusal no retry changes fails at once */
+async function mailJobDeliver(job) {
+  const pl = db.prepare('SELECT payload FROM job_payloads WHERE id=?').get(job.id);
+  const opened = pl && pl.payload ? secretOpenBytes(Buffer.from(pl.payload), MAIL_JOB_CTX(job.id)) : null;
+  if (!opened) throw jobRefusal('The kept email does not open with this server\'s key.');
+  let m; try { m = JSON.parse(opened.buf.toString('utf8')); } catch (_) { throw jobRefusal('The kept email could not be read.'); }
+  if (!EMAIL_ON()) throw jobRefusal('Email is no longer set up on this server; the message is in the outbox.');
+  const r = await mailProviderSend(m);
+  const row = (sql, ...v) => { try { db.prepare(sql).run(...v); } catch (e) { srvFailLog('the outbox', e); } };
+  if (r.sent) {
+    row('UPDATE outbox SET sent=1, provider=?, body=?, detail=? WHERE id=?', r.provider, srvLinksOutOf(String(m.text || '')),
+      `Sent on try ${job.tries + 1}.` + ((m.attachments || []).length ? ' · attachments: ' + m.attachments.map(a => a.filename).join(', ') : ''), String(m.outboxId || ''));
+    /* "SENT" MEANS SENT: the link this email was about (srvShareMailMark wrote it on the row) learns it went */
+    const sh = mailOutboxShare(m.outboxId);
+    if (sh) row('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=? AND sent_at IS NULL', now(), sh);
+    return { sent: true, outboxId: m.outboxId || null };
+  }
+  const last = !r.transient || job.tries >= job.max_tries;
+  row('UPDATE outbox SET provider=?, detail=? WHERE id=?', r.provider,
+    r.detail + (last ? ` HaTi stopped trying after ${job.tries + 1} tries; it waits on the failed list.` : ' HaTi will try again by itself.'), String(m.outboxId || ''));
+  const sh = last ? mailOutboxShare(m.outboxId) : null;
+  if (sh) row('UPDATE shares SET send_error=? WHERE token=? AND sent_at IS NULL',
+    String(r.detail || 'The email provider refused the message.').slice(0, 300), sh);
+  if (!r.transient) throw jobRefusal(r.detail);
+  const e = new Error('the mail service could not be reached'); e.say = 'The mail service could not be reached. It will be tried again.';
+  throw e;
 }
 
 /* WHAT A ROUTE SAYS ABOUT A MESSAGE IT JUST TRIED TO SEND — one shape, named
@@ -6016,11 +6093,25 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
    documentation has always promised. */
 function mailReport(r) {
   const sent = !!(r && r.sent);
-  return { emailSent: sent, emailConfigured: EMAIL_ON(), outbox: !EMAIL_ON(),
+  return { emailSent: sent, emailConfigured: EMAIL_ON(), outbox: !EMAIL_ON(), ...(r && r.retrying ? { emailRetrying: true } : {}),
     emailError: sent ? null : (r && r.detail) || (EMAIL_ON()
       ? 'The email provider refused the message.'
       : 'Email is not configured on this server — the message is in the outbox.') };
 }
+/* WHAT A LINK'S OWN ROW SAYS ABOUT ITS EMAIL — one writer for every send door (W7, 9 Dec 2026). Sent: sent_at. Kept to
+   be tried again: "not delivered yet", and the queue tells the row when it goes (mailJobDeliver) or stops trying.
+   Refused or in the outbox: why, as before. */
+const SHARE_MAIL_RETRYING = 'Not delivered yet — the mail service did not answer; HaTi is trying again by itself.';
+function srvShareMailMark(token, r, err) {
+  /* a kept email is written down as this link's, so the queue tells the link when it goes (mailJobDeliver) */
+  if (r && r.retrying && r.id) db.prepare('UPDATE outbox SET share_token=? WHERE id=? AND share_token IS NULL').run(String(token), String(r.id));
+  if (r && r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), token);
+  else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
+    .run(r && r.retrying ? SHARE_MAIL_RETRYING
+      : String(err || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), token);
+}
+/* a link whose email the queue is still trying: it is not "bounced", and no press sends it a second email meanwhile */
+const shareMailLive = token => !!db.prepare("SELECT 1 FROM outbox o JOIN jobs j ON j.id = o.job_id WHERE o.share_token=? AND j.status IN ('queued','running') LIMIT 1").get(String(token || ''));
 /* The same three outcomes on a PUBLIC route, where the reader is the
    counterparty rather than the workspace. They must learn that nothing arrived
    — otherwise they sit waiting for a code that is never coming — but the
@@ -6041,7 +6132,9 @@ function mailReportPublic(r) {
    take the mark (srvOnceTake), send and wait, and give it back (srvOnceGiveBack) where nothing went, so the next run
    sends it; count and record only what went. Went = the provider took it, or it waits in the outbox of a server with
    no provider (honest delivery, mailReport's third answer). */
-const srvMailWent = r => !!(r && (r.sent || r.provider === 'outbox'));
+/* W7: an email KEPT to be tried again (`retrying`) went too, as far as a once-only mark is concerned — the queue sends it,
+   so a second run must not send it again (it would arrive twice) */
+const srvMailWent = r => !!(r && (r.sent || r.provider === 'outbox' || r.retrying));
 const srvMailWentN = n => n > 0 || !EMAIL_ON();
 function srvOnceTake(rkey) {
   if (db.prepare('SELECT rkey FROM reminders WHERE rkey=?').get(rkey)) return false;
@@ -10480,18 +10573,37 @@ function srvMailroomStamp(next, prev, user) {
      believed (and mailroomSeal drops any fingerprint that is not the stored one);
    · only `{ off: true }` switches it off.
    Who it names and who saved it stay the server's word (srvMailroomStamp). Answers a refusal sentence, or null. */
+const MAILROOM_TRUSTED_MAX = 50;
+const MAILROOM_AUTHSERV_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}\.)*[a-z0-9-]{1,63}$/;
 function srvMailroomPut(incoming, stored, user) {
   const obj = m => (m && typeof m === 'object' && !Array.isArray(m)) ? m : null;
   const sto = obj(stored.mailroom), inc = obj(incoming.mailroom);
   if (!inc) { if (sto) incoming.mailroom = sto; else delete incoming.mailroom; return null; }
   if (inc.off === true) { incoming.mailroom = {}; return null; }
   const typed = typeof inc.key === 'string' ? inc.key.trim() : '';
+  /* A STALE PAGE NEVER CHANGES THE MAILROOM (Deep Check, 9 Dec 2026): every settings save sends the whole settings, the
+     Mailroom's copy as that page last saw it — so admin B, saving some other setting, put back the plain key admin A
+     had just switched off (and its trusted list, stream and person). Only the Mailroom's own Save (it says `panel`)
+     or a new key changes it; any other save keeps the stored Mailroom as it is, the H-3 rule for folder access. */
+  if (!typed && inc.panel !== true && sto) { incoming.mailroom = sto; return null; }
   if (typed && typed.length < 24) return 'The Mailroom key must be at least 24 characters long.';
   const keyHash = typed ? mailroomFp(typed) : String((sto && sto.keyHash) || '');
   if (!keyHash) { incoming.mailroom = {}; return null; }
+  /* W1: the plain key is taken only while switched on — off for a new Mailroom, kept as it was when a save does not
+     say; W2: the senders an admin trusts (addresses, cleaned, at most MAILROOM_TRUSTED_MAX), kept when a save does not say */
+  const plainKey = typeof inc.plainKey === 'boolean' ? inc.plainKey : !!(sto && sto.keyHash && sto.plainKey === true);
+  const trusted = Array.isArray(inc.verifiedSenders) ? inc.verifiedSenders : ((sto && Array.isArray(sto.verifiedSenders)) ? sto.verifiedSenders : []);
+  const verifiedSenders = [...new Set(trusted.map(a => cleanEmail(a)).filter(validEmail))].slice(0, MAILROOM_TRUSTED_MAX);
+  if (Array.isArray(inc.verifiedSenders) && inc.verifiedSenders.length > MAILROOM_TRUSTED_MAX)
+    return `At most ${MAILROOM_TRUSTED_MAX} trusted sender addresses.`;
+  /* whose check is believed (the authserv-id the admin's mail service writes first on its Authentication-Results line) */
+  const authServId = typeof inc.authServId === 'string' ? inc.authServId.trim().toLowerCase() : String((sto && sto.authServId) || '');
+  if (authServId && !MAILROOM_AUTHSERV_RE.test(authServId)) return 'The email service\'s check name is a host name, like mx.example.com.';
   const pick = m => ({ keyHash: m.keyHash, folder: String(m.folder || ''),
-    ...(m.ownerId != null && m.ownerId !== '' ? { ownerId: m.ownerId } : {}), ...(m.savedById ? { savedById: m.savedById } : {}) });
-  const one = srvMailroomStamp(pick({ ...inc, keyHash }), sto && sto.keyHash ? pick(sto) : null, user);
+    ...(m.ownerId != null && m.ownerId !== '' ? { ownerId: m.ownerId } : {}), ...(m.savedById ? { savedById: m.savedById } : {}),
+    plainKey: m.plainKey === true, verifiedSenders: Array.isArray(m.verifiedSenders) ? m.verifiedSenders : [],
+    ...(m.authServId ? { authServId: String(m.authServId) } : {}) });
+  const one = srvMailroomStamp(pick({ ...inc, keyHash, plainKey, verifiedSenders, authServId }), sto && sto.keyHash ? pick(sto) : null, user);
   /* a typed key travels to setSetting as the key, where mailroomSeal makes the same fingerprint and drops it */
   if (typed) { delete one.keyHash; one.key = typed; }
   incoming.mailroom = one;
@@ -17213,6 +17325,7 @@ const jobBackoff = n => Math.min(JOB_RETRY_CAP_MS, JOB_RETRY_MS * Math.pow(4, Ma
 const JOB_KINDS = {
   mailroom: { run: job => mailroomJobRun(job), via: { method: 'POST', path: '/api/mailroom', params: {} } },
   webhook: { run: job => webhookDeliver(job), via: null },
+  mail: { run: job => mailJobDeliver(job), via: null },
   export: { run: null, via: null },   // run while its admin waits (jobRunNow); recorded here so a failure is listed
 };
 /* a refusal that no retry can change (an email that is not JSON, an address refused): failed at once, said plainly */
@@ -17355,13 +17468,17 @@ setInterval(jobsPump, JOB_TICK_MS).unref();
 /* THE LIST (admins): what failed, what waits — newest first, a cut said (`more`), never silent */
 app.get('/api/jobs', auth, admin, (req, res) => {
   const want = JOB_STATES.includes(String(req.query.status || '')) ? String(req.query.status) : null;
+  /* one kind's own list and counts (the Mailroom panel asks for its emails only — a mail or webhook job is not
+     "waiting to be filed", and other kinds' failures never push its own off the list) */
+  const kind = Object.prototype.hasOwnProperty.call(JOB_KINDS, String(req.query.kind || '')) ? String(req.query.kind) : null;
   const cols = 'id, kind, status, tries, max_tries, next_at, about, error, retried_by, retried_at, created_at, updated_at';
-  const rows = want
-    ? db.prepare(`SELECT ${cols} FROM jobs WHERE status=? ORDER BY updated_at DESC LIMIT ?`).all(want, JOB_LIST_MAX + 1)
-    : db.prepare(`SELECT ${cols} FROM jobs ORDER BY updated_at DESC LIMIT ?`).all(JOB_LIST_MAX + 1);
+  const where = [want ? 'status=?' : null, kind ? 'kind=?' : null].filter(Boolean);
+  const args = [want, kind].filter(Boolean);
+  const rows = db.prepare(`SELECT ${cols} FROM jobs ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY updated_at DESC LIMIT ?`).all(...args, JOB_LIST_MAX + 1);
   const counts = {};
   for (const s of JOB_STATES) counts[s] = 0;
-  for (const r of db.prepare('SELECT status, COUNT(*) n FROM jobs GROUP BY status').all()) counts[r.status] = r.n;
+  for (const r of (kind ? db.prepare('SELECT status, COUNT(*) n FROM jobs WHERE kind=? GROUP BY status').all(kind)
+    : db.prepare('SELECT status, COUNT(*) n FROM jobs GROUP BY status').all())) counts[r.status] = r.n;
   res.json({ jobs: rows.slice(0, JOB_LIST_MAX).map(jobPublic), more: rows.length > JOB_LIST_MAX, counts });
 });
 /* TRY AGAIN (admins): a failed job back in the queue with its tries afresh; the work itself refuses to file twice */
@@ -17426,6 +17543,22 @@ const MAILROOM_TYPES = {
 const mailroomKeyHash = () => { const h = String(((getSetting('appSettings') || {}).mailroom || {}).keyHash || '');
   return /^sha256:[0-9a-f]{64}$/.test(h) ? h : ''; };
 const mailroomOn = () => !!mailroomKeyHash();
+/* THE PLAIN KEY IS THE WEAKER WAY (W1, owner 9 Dec 2026): a post carrying only the key has no time stamp, so a copy of
+   it can be sent again at any time. It is taken only while an admin has switched it on (`plainKey`), off for a new
+   Mailroom; a Mailroom already set up before this kept working (switched on for it at start, below). The signed,
+   time-stamped post is the normal way. */
+const mailroomPlainKeyOn = () => ((getSetting('appSettings') || {}).mailroom || {}).plainKey === true;
+/* why a post that carries no signature is refused, or null: the key way, while it is allowed */
+const mailroomKeyWayWhy = req => {
+  const given = req.get('x-hati-mailroom-key');
+  if (!mailroomKeyOk(given)) return given ? 'wrong key' : 'no key and no signature';
+  return mailroomPlainKeyOn() ? null : 'plain key switched off (sign each post with a time stamp)';
+};
+/* AT START, ONLY ADDED (W1): a Mailroom set up before the switch existed keeps taking its key (owner: "Keep it on for
+   them"); the admin sees the switch and its warning and may turn it off */
+{ const st1 = getSetting('appSettings');
+  if (st1 && st1.mailroom && typeof st1.mailroom === 'object' && st1.mailroom.keyHash && !('plainKey' in st1.mailroom))
+    setSetting('appSettings', { ...st1, mailroom: { ...st1.mailroom, plainKey: true } }); }
 /* CONSTANT TIME, because a length-sensitive compare on a shared secret leaks
    it a byte at a time to anybody who can measure a response. */
 function mailroomKeyOk(given) {
@@ -17468,11 +17601,45 @@ function mailroomName(filename, subject) {
    shape, { id, name }, so every reader of `c.owner` reads it as any other. */
 const MAILROOM_OWNER_WHY = { sender: 'they sent it', named: 'the Mailroom\'s named person',
   saver: 'the admin who set up the Mailroom', first: 'the first admin' };
-function mailroomOwnerFor(from, folder) {
+/* THE FROM LINE IS A CLAIM, NOT A FACT (W2, owner 9 Dec 2026): anybody can write any address there, so the sender
+   is believed only when it is VERIFIED — the mail service's own check says the From line passed (an
+   Authentication-Results header with dmarc=pass) AND an admin listed that address as trusted (mailroom.verifiedSenders).
+   Otherwise the email is filed as from an unverified address: never given to a HaTi member because of it, and its
+   history line says "(not verified)". */
+const mailroomAddrOf = from => { const m = String(from || '').match(/<\s*([^<>\s]+@[^<>\s]+)\s*>/) || String(from || '').match(/([^\s<>"',;]+@[^\s<>"',;]+)/);
+  return m ? cleanEmail(m[1]) : ''; };
+/* every Authentication-Results line, top first, in the two shapes the Mailroom's door takes headers in (BODY_SHAPES:
+   a list of [name, value] pairs or { name, value }, or an object of names) */
+function mailroomAuthResults(b) {
+  const out = [], hs = b && b.headers;
+  if (Array.isArray(hs)) for (const x of hs) {
+    const name = Array.isArray(x) ? x[0] : (x && x.name), value = Array.isArray(x) ? x[1] : (x && x.value);
+    if (/^authentication-results$/i.test(String(name || ''))) out.push(String(value || ''));
+  }
+  else if (hs && typeof hs === 'object') for (const k of Object.keys(hs)) if (/^authentication-results$/i.test(k)) [].concat(hs[k]).forEach(v => out.push(String(v || '')));
+  return out;
+}
+function mailroomFromVerified(b, from) {
+  const addr = mailroomAddrOf(from);
+  if (!addr) return false;
+  const trusted = ((getSetting('appSettings') || {}).mailroom || {}).verifiedSenders;
+  if (!Array.isArray(trusted) || !trusted.includes(addr)) return false;
+  /* ONLY THE ADMIN'S OWN MAIL SERVICE'S CHECK IS BELIEVED (Deep Check, 9 Dec 2026): a sender can write an
+     Authentication-Results line saying "dmarc=pass" into their own email. A line counts only when it starts with the
+     check name the admin set (its authserv-id, RFC 8601) — a receiving service removes lines carrying its own name that
+     came with the email — and the top such line is the one it added. No name set: no sender is verified. */
+  const asid = String(((getSetting('appSettings') || {}).mailroom || {}).authServId || '').toLowerCase();
+  if (!asid) return false;
+  const top = mailroomAuthResults(b).find(v => String(v).split(';')[0].trim().split(/\s+/)[0].toLowerCase() === asid) || '';
+  const dmarc = top.match(/\bdmarc\s*=\s*(\w+)/i);
+  if (!dmarc || dmarc[1].toLowerCase() !== 'pass') return false;
+  const hf = top.match(/\bdmarc\s*=\s*pass\b[^;]*?\bheader\.from\s*=\s*([^\s;]+)/i);
+  return !hf || hf[1].toLowerCase() === addr.split('@')[1];
+}
+function mailroomOwnerFor(from, folder, verified) {
   const users = db.prepare('SELECT * FROM users ORDER BY created_at').all();
   const may = u => inScope(folderScopeFor(u), folder);
-  const m = String(from || '').match(/<\s*([^<>\s]+@[^<>\s]+)\s*>/) || String(from || '').match(/([^\s<>"',;]+@[^\s<>"',;]+)/);
-  const addr = m ? cleanEmail(m[1]) : '';
+  const addr = verified ? mailroomAddrOf(from) : '';
   const sender = addr ? users.find(u => cleanEmail(u.email) === addr) : null;
   if (sender && sender.role !== 'viewer' && may(sender)) return { id: sender.id, name: String(sender.name || ''), how: 'sender' };
   return intakeLaneOwner((getSetting('appSettings') || {}).mailroom || {}, users, may);
@@ -17535,7 +17702,9 @@ function mailroomRefused(req, why) {
   } catch (e) { console.warn('[mailroom] could not log a refusal: ' + e.message); }
 }
 /* ONE EMAIL, ONE FILING (Rule 13): the email's Message-ID, as the sending service names it (messageId, message_id,
-   Message-Id …), without its angle brackets. None = an absence, said in the reply (owner: "Accept it, say so"). */
+   Message-Id …), CLEANED before it is stored or looked up (W4, owner 9 Dec 2026: "trim spaces, remove angle brackets,
+   lowercase"): the same id in other capitals was a second email and filed twice. None = an absence, said in the reply
+   (owner: "Accept it, say so"); such an email is known by its fingerprint instead (mailroomFingerprintOf). */
 const MAILROOM_MSGID_NAME = /^message[-_]?id$/i;
 function mailroomMessageIdOf(b) {
   const pick = o => {
@@ -17551,9 +17720,27 @@ function mailroomMessageIdOf(b) {
     return k ? o[k] : '';
   };
   const raw = pick(b) || pick(b && b.headers);
-  const id = String(raw || '').trim().replace(/^<+|>+$/g, '').trim().slice(0, 998);
-  return id || null;
+  return mailroomMessageIdClean(raw);
 }
+/* THE ONE CLEANER of a Message-ID, for what is stored and what is looked up alike */
+function mailroomMessageIdClean(raw) {
+  const id = String(raw || '').trim().replace(/^<+|>+$/g, '').trim().toLowerCase().slice(0, 998);
+  /* never one of the fingerprints' own names: an id that reads "fp:…" could otherwise claim another email's place */
+  return id ? (id.startsWith('fp:') ? 'id:' + id : id) : null;
+}
+/* AT START, ONLY ADDED (W4): an id an older HaTi stored in its own capitals gets a cleaned twin beside it (same
+   drafts, same day), so a repeat of that email is still known; the stored row itself is never changed. Once per
+   database (a mark in the store): every id written since is written clean, so later starts read nothing. */
+try {
+  if (!getStore('mailroomIdsCleaned')) {
+    const add = db.prepare('INSERT OR IGNORE INTO mailroom_messages (message_id, at, ids) VALUES (?,?,?)');
+    for (const r of db.prepare('SELECT message_id, at, ids FROM mailroom_messages').all()) {
+      const c = mailroomMessageIdClean(r.message_id);
+      if (c && c !== r.message_id) add.run(c, r.at, r.ids);
+    }
+    setStore('mailroomIdsCleaned', { at: now() });
+  }
+} catch (e) { srvFailLog('cleaning the Mailroom\'s stored Message-IDs', e); }
 const rlMailroom = rateLimit('mailroom', 120, 60 * 60 * 1000);
 /* ---- CHECK IT, SAVE IT, ANSWER, THEN FILE IT FROM THE QUEUE (security round 2, Rules 14 and 15, 7 Dec 2026) ----
    The route used to decode, seal, hash and file up to ten 12 MB attachments INSIDE the request: the sender waited
@@ -17609,7 +17796,12 @@ async function mailroomJobRun(job) {
   const subject = clean(b.subject).slice(0, 300);
   jobAbout(job.id, `An email from ${from || 'an unnamed sender'}` + (subject ? ` — "${subject}"` : ''));
   const messageId = mailroomMessageIdOf(b);
-  return { ...(await mailroomFile(job.id, b, read.files || [], from, subject, messageId)), messageId };
+  /* ONCE, EVER (W1/W3): the Message-ID when the email has one; else its fingerprint (sender, date, subject, words,
+     attachments — mailroomFingerprintOf on the heavy-work thread, asked only when there is no id), kept in the same table under "fp:" so a repeat, a
+     retry after a crash included, files nothing */
+  const fp = messageId ? null : (await heavyWork.heavyRun('mailroomFp', { jobId: job.id, ctx: MAILROOM_JOB_CTX(job.id) })).fp;
+  const onceKey = messageId || (/^[0-9a-f]{64}$/.test(String(fp || '')) ? 'fp:' + fp : null);
+  return { ...(await mailroomFile(job.id, b, read.files || [], from, subject, onceKey)), messageId, byFingerprint: !messageId && !!onceKey };
 }
 const mailroomSeen = messageId => {
   const seen = messageId ? db.prepare('SELECT ids FROM mailroom_messages WHERE message_id=?').get(messageId) : null;
@@ -17626,11 +17818,21 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   if (seen) { forget(); return seen; }
   if (!files.length) { forget(); return { ids: [], skipped: [{ why: 'no attachment' }] }; }
   const filed = [], skipped = [], keep = [];
+  /* W6 — THE REPLY STAYS SMALL (owner, 9 Dec 2026): at most MAILROOM_SKIPPED_SAID refusals are named; `skippedCount`
+     says how many there were in all, so none is dropped in silence (5,000 tiny attachments made a reply of 5,000) */
+  let skippedCount = 0;
+  skipped.push = (...xs) => { for (const x of xs) { skippedCount++; if (skipped.length < MAILROOM_SKIPPED_SAID) Array.prototype.push.call(skipped, x); } return skipped.length; };
+  /* the attachments' OWN refusals (a program, a virus, empty, too big) are named first; "more than ten" fills what room
+     is left, so a refusal that matters is never pushed out of the reply by the overflow (Deep Check, 9 Dec 2026) */
+  const over = [];
+  const told = () => ({ skipped: skipped.concat(over).slice(0, MAILROOM_SKIPPED_SAID), skippedCount: skippedCount + over.length + overMore });
   const folder = clean(((getSetting('appSettings') || {}).mailroom || {}).folder) || '';
-  const owner = mailroomOwnerFor(from, folder);
+  const fromVerified = mailroomFromVerified(b, from);
+  const owner = mailroomOwnerFor(from, folder, fromVerified);
   /* A CAP IS A FACT, NEVER A SILENT TRIM (Deep Check R22-6): every attachment past the tenth is named in `skipped` */
-  for (const f of files.slice(MAILROOM_MAX_FILES))
-    skipped.push({ name: clean(f && f.filename).slice(0, 200), why: `more than ${MAILROOM_MAX_FILES} attachments in one email — send the rest in another` });
+  for (const f of files.slice(MAILROOM_MAX_FILES, MAILROOM_MAX_FILES + MAILROOM_SKIPPED_SAID))
+    over.push({ name: clean(f && f.filename).slice(0, 200), why: `more than ${MAILROOM_MAX_FILES} attachments in one email — send the rest in another` });
+  const overMore = Math.max(0, files.length - MAILROOM_MAX_FILES - MAILROOM_SKIPPED_SAID);
   /* E12: EVERY ATTACHMENT THROUGH THE ONE GATE FIRST (the byte check for programs, scripts and macros, then the virus
      scan), here on the server's line — fileGate's scanner is the server's — with the bytes the heavy-work thread decoded
      and handed back. A scanner that cannot answer files NOTHING of the email: the job goes back in the queue and is
@@ -17674,7 +17876,7 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
     room -= one.dataUrlLength;
     keep.push({ i, fileId: one.fileId, name: name || 'document', type: kind.type, one, fname: name });
   }
-  if (!keep.length) { forget(); return { ids: [], skipped, ...(scan ? { scan } : {}) }; }
+  if (!keep.length) { forget(); return { ids: [], ...told(), ...(scan ? { scan } : {}) }; }
   /* the documents' bytes (sealed on the heavy-work thread under each file's own id) are written there too, in one
      transaction; the drafts that hold them are written here, in another. A failure in the second takes the first back,
      so a failure part-way files nothing — and a retry cannot file twice (the Message-ID is written with the drafts). */
@@ -17724,9 +17926,9 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
       migration: { batch: 'mailroom', importedAt: at, importedBy: 'Mailroom',
         needsReview: true, blocked: 'unread', textSource: '', ocrPages: 0,
         manifest: false, executedOutside: false, aiSource: 'none',
-        mailroom: { from, subject, at } },
+        mailroom: { from, fromVerified, subject, at } },
       audit: [{ at, user: 'Mailroom', action: 'Received',
-        detail: `Arrived by email from ${from || 'an unnamed sender'}`
+        detail: `Arrived by email from ${from ? from + (fromVerified ? ' (verified)' : ' (not verified)') : 'an unnamed sender'}`
           + (subject ? ` — "${subject}"` : '') + `, as "${name}" (${Math.round(one.size / 1024)} KB). Nothing has been read yet.`
           + (owner ? ` Given to ${owner.name || 'a colleague'} — ${MAILROOM_OWNER_WHY[owner.how] || 'the Mailroom\'s person'}.` : '') }],
     };
@@ -17740,7 +17942,8 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   /* AND THE JOB IS DONE IN THE SAME TRANSACTION (Rule 13): the filing and its job's end commit together, so no crash can
      leave a filed email whose job is still "running" — to be filed again on the restart. The answer is the one
      mailroomJobRun gives. */
-  if (filed.length) jobDoneIn(jobId, { ids: filed, skipped, ...(scan ? { scan } : {}), messageId });
+  if (filed.length) jobDoneIn(jobId, { ids: filed, ...told(), ...(scan ? { scan } : {}),
+    ...(String(messageId || '').startsWith('fp:') ? { messageId: null, byFingerprint: true } : { messageId }) });
   });
   } catch (e) {
     /* rolled back: the documents written for it are taken back, and nothing was counted */
@@ -17749,8 +17952,9 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   }
   if (twin) { await heavyWork.heavyRun('filesDrop', { ids: keep.map(k => k.fileId) }).catch(x => srvFailLog('the Mailroom', x)); return twin; }
   if (_storedBytes != null) _storedBytes += keep.reduce((n, k) => n + k.one.dataUrlLength, 0);
-  return { ids: filed, skipped, ...(scan ? { scan } : {}) };
+  return { ids: filed, ...told(), ...(scan ? { scan } : {}) };
 }
+const MAILROOM_SKIPPED_SAID = 10;
 /* WHO IS SENDING, BEFORE THE BODY'S SHAPE (Deep Check of round 2, Rules 6 + 12): with the Mailroom ON, the key or the
    signature is checked here, in front of the route's shape gate — a stranger's post is refused 401 and written to
    mailroom_log, whatever its body — and a shape refusal of a post let in is written to mailroom_log too
@@ -17762,7 +17966,7 @@ function mailroomDoor(req, res, next) {
   if (!mailroomOn()) return next();
   const signedWay = req.get('x-hati-signature') != null;
   const refused = signedWay ? mailroomSignatureWhy(req)
-    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
+    : mailroomKeyWayWhy(req);
   if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
   req.shapeRefusedSay = p => mailroomRefused(req, mailroomShapeWhy(p));
   next();
@@ -17772,7 +17976,7 @@ app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, mailroomDoor, 
   const arrived = Date.now();
   const signedWay = req.get('x-hati-signature') != null;
   const refused = signedWay ? mailroomSignatureWhy(req)
-    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
+    : mailroomKeyWayWhy(req);
   if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
   /* the same signed post a second time is a replay: refused, said, written down (mailroomSignatureClaim) */
   if (signedWay && !mailroomSignatureClaim(req)) {
@@ -17802,14 +18006,16 @@ app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, mailroomDoor, 
   let r = {}; try { r = JSON.parse(row.result) || {}; } catch (_) { hatiQuiet('server:POST /api/mailroom', _); r = {}; }
   const messageId = r.messageId || null;
   const once = messageId ? { messageId, repeatChecked: true }
+    : r.byFingerprint ? { repeatChecked: true, checkedBy: 'fingerprint',
+      note: 'This email carried no Message-ID, so HaTi recognised a repeat by its sender, date, subject, words and attachments instead.' }
     : { repeatChecked: false, note: 'This email carried no Message-ID, so HaTi could not check whether it was already filed.' };
   /* every answer from here on says whether a repeat could be checked (its Message-ID, or the note that it had none),
      and the job it was saved as */
   const answer = res.json.bind(res);
   res.json = body => answer({ ...body, ...once, job: jobId, ...(body && body.note ? { note: body.note } : {}), ...(r.scan ? { scan: r.scan } : {}) });
   if (r.duplicate) return res.json({ ok: true, filed: 0, duplicate: true, ids: r.ids || [], skipped: [], note: r.note });
-  const filed = Array.isArray(r.ids) ? r.ids : [], skipped = Array.isArray(r.skipped) ? r.skipped : [];
-  res.json({ ok: true, filed: filed.length, ids: filed, skipped });
+  const filed = Array.isArray(r.ids) ? r.ids : [], skipped = Array.isArray(r.skipped) ? r.skipped.slice(0, MAILROOM_SKIPPED_SAID) : [];
+  res.json({ ok: true, filed: filed.length, ids: filed, skipped, skippedCount: Number.isFinite(r.skippedCount) ? r.skippedCount : skipped.length });
 });
 
 /* ═══ "WHERE IS MY CONTRACT?" — THE TRACKING LINK OPENS THE REQUEST IN HaTi (user testing, 2 Dec 2026; owner's pick
@@ -22864,7 +23070,8 @@ async function srvDistributeTo(c, recipients, appUrl) {
        every non-delivered outcome, so a provider refusal and a not-configured
        outbox both wore a green light. Delivered / outbox / failed now, with
        the provider's own reason carried for the panel to show. */
-    const status = sent.sent ? 'delivered' : sent.provider === 'outbox' ? 'outbox' : 'failed';
+    /* W7: a copy the queue is still trying is 'queued' (counted as going, srvDistributionLine), never 'failed' — the queue sends it */
+    const status = sent.sent ? 'delivered' : sent.provider === 'outbox' ? 'outbox' : sent.retrying ? 'queued' : 'failed';
     const why = sent.sent ? '' : sent.provider === 'outbox'
       ? 'Email is not configured on this server — the message is filed in the internal outbox (Team & Settings → Email).'
       : (sent.detail || 'The email provider refused the message.');
@@ -24316,7 +24523,7 @@ async function saSendApprovalMail(req, c, r, kind, recipients, extra) {
     const sent = await sendEmail(u.email, subject, body, `sign approval ${kind}: ${c.id} -> ${u.email}`);
     if (pushTo) pushUrgent(u.id != null ? u : pushUserByEmail(u.email), 'approve', c, pushTo);
     if (!first) first = { u, sent };
-    if (sent && sent.sent) n++;
+    if (sent && (sent.sent || sent.retrying)) n++;
   }
   return { first, n };
 }
@@ -24490,7 +24697,7 @@ async function ruleStepTell(req, c, step, kind, extra) {
       const sent = await sendEmail(u.email, subject, body, `approval rule ${kind}: ${c.id} -> ${u.email}`);
       if (kind === 'due') pushUrgent(u.id != null ? u : pushUserByEmail(u.email), 'approve', c, link);   // round 4: urgent
       if (!first) first = { u, sent: mailReport(sent) };
-      if (sent && sent.sent) n++;
+      if (sent && (sent.sent || sent.retrying)) n++;
     }
     return { n, first, to: to.length };
   } catch (e) { return { n: 0, error: srvFailSaid('a rule step notice', e).say }; }
@@ -24508,7 +24715,7 @@ async function ruleChainClearedTell(req, c, id) {
       + [tFor(L, 'mail_ar_clear_line', { name: cName }), '', `${cName} (${contractRef(c)})`, '', tFor(L, 'mail_at_open'), contractUrl(req, id, 'sign')].join('\n')
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const sent = await sendEmail(own.email, tFor(L, 'mail_ar_clear_subject', { name: cName }), body, `approval rules cleared: ${id} -> ${own.email}`);
-    return { n: sent && sent.sent ? 1 : 0, ...mailReport(sent) };
+    return { n: sent && (sent.sent || sent.retrying) ? 1 : 0, ...mailReport(sent) };
   } catch (_) { hatiQuiet('server:ruleChainClearedTell', _); return { n: 0 }; }
 }
 /* A rule step refused: the owner hears it, with the reason, and what to do —
@@ -24525,7 +24732,7 @@ async function ruleStepRefusedTell(req, c, step) {
       + [tFor(L, 'mail_ar_refused_line', v), v.why ? `\n“${v.why}”` : '', '', `${cName} (${contractRef(c)})`, '', tFor(L, 'mail_at_open'), contractUrl(req, c.id, 'sign')].join('\n')
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const sent = await sendEmail(own.email, tFor(L, 'mail_ar_refused_subject', v), body, `approval step refused: ${c.id} -> ${own.email}`);
-    return { n: sent && sent.sent ? 1 : 0, ...mailReport(sent) };
+    return { n: sent && (sent.sent || sent.retrying) ? 1 : 0, ...mailReport(sent) };
   } catch (_) { hatiQuiet('server:ruleStepRefusedTell', _); return { n: 0 }; }
 }
 /* ---- A COLLEAGUE ASKED TO LOOK (8 Oct 2026, the nine flow rules) ----
@@ -24554,7 +24761,7 @@ async function lookTell(req, c, a, kind) {
         `${cName} (${contractRef(c)})`, '', tFor(L, 'mail_at_open'), contractUrl(req, c.id, 'terms')].join('\n')
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const sent = await sendEmail(u.email, tFor(L, `mail_look_${kind}_subject`, v), body, `look ${kind}: ${c.id} -> ${u.email}`);
-    return { n: sent && sent.sent ? 1 : 0, ...mailReport(sent) };
+    return { n: sent && (sent.sent || sent.retrying) ? 1 : 0, ...mailReport(sent) };
   } catch (_) { hatiQuiet('server:lookTell', _); return { n: 0 }; }
 }
 async function runLookReminders() {
@@ -24576,7 +24783,7 @@ async function runLookReminders() {
         sent += t.n || 0;
         /* "SENT" MEANS SENT (Deep Check R19-2): tried and refused (lookTell answers mailReport's shape only once it
            tried), the mark is given back for the next run */
-        if ('emailSent' in t && !(t.emailSent || t.outbox)) srvOnceGiveBack(`ask:${c.id}:${a.id}:remind`);
+        if ('emailSent' in t && !(t.emailSent || t.outbox || t.emailRetrying)) srvOnceGiveBack(`ask:${c.id}:${a.id}:remind`);
       }
     }
   }
@@ -26625,6 +26832,73 @@ function fileZipPart(bytes, wanted) {
   } catch (_) { hatiQuiet('server:fileZipPart', _); return null; }
   return null;
 }
+/* W5 — WHAT IS INSIDE A ZIP, ONE LEVEL DOWN (owner, 9 Dec 2026; E12): a .docx is a zip, and only its part NAMES were
+   read, so a part that is itself an archive (a zip carrying a program) went in unseen. Each part is now looked at,
+   without unpacking anything to disk: the zip's own list (how many parts, how big they say they unpack to, how far
+   each one swells) and the FIRST BYTES of every part, inflated a little at a time in memory. Refused: a part that is
+   itself an archive (zip, gzip, 7z, rar, cab, an Office container), a program or a script — whatever its name — and a
+   zip past the limits below. Nothing deeper than one level is ever opened. Answers { why } or null. */
+const FILE_ZIP_MAX_PARTS = 2000;                      // a real Word file has dozens
+const FILE_ZIP_MAX_TOTAL = 256 * 1024 * 1024;         // what all its parts say they unpack to
+const FILE_ZIP_MAX_RATIO = 200;                       // a part may swell at most this much (past 1 MB)
+const FILE_ZIP_HEAD_IN = 1024;                        // compressed bytes read for a part's first bytes
+const FILE_ZIP_HEAD_OUT = 64 * 1024;                  // and the most they may inflate to
+function fileZipHeadKind(h) {
+  if (!h || h.length < 2) return null;
+  const at = (...v) => v.every((x, k) => h[k] === x);
+  if (at(0x50, 0x4B, 0x03, 0x04) || at(0x50, 0x4B, 0x05, 0x06) || at(0x50, 0x4B, 0x07, 0x08)) return 'an archive (zip)';
+  /* two-byte marks are made longer where the format allows, so chance bytes (an embedded font is scrambled on purpose)
+     do not read as a program: gzip names its method (8), a Windows program has its "PE" header where it says, a script
+     names its interpreter's path */
+  if (at(0x1F, 0x8B, 0x08)) return 'an archive (gzip)';
+  if (at(0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C)) return 'an archive (7z)';
+  if (at(0x52, 0x61, 0x72, 0x21)) return 'an archive (rar)';
+  if (at(0x4D, 0x53, 0x43, 0x46)) return 'an archive (cab)';
+  if (at(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)) return 'an Office container (it can carry any file)';
+  if (at(0x4D, 0x5A) && h.length >= 0x40) { const pe = h.readUInt32LE(0x3C);
+    if (pe >= 0x40 && pe + 4 <= h.length && h.readUInt32LE(pe) === 0x00004550) return 'a Windows program'; }
+  if (at(0x7F, 0x45, 0x4C, 0x46)) return 'a Linux program';
+  if (at(0xFE, 0xED, 0xFA, 0xCE) || at(0xFE, 0xED, 0xFA, 0xCF) || at(0xCE, 0xFA, 0xED, 0xFE) || at(0xCF, 0xFA, 0xED, 0xFE) || at(0xCA, 0xFE, 0xBA, 0xBE)) return 'a Mac or Java program';
+  if (at(0x23, 0x21) && /^#!\s*\//.test(h.subarray(0, 8).toString('latin1'))) return 'a script ("#!")';
+  if (/^\s*<\?php/i.test(h.subarray(0, 64).toString('latin1'))) return 'a PHP script';
+  return null;
+}
+function fileZipInspect(b) {
+  /* the zip's own list: how many parts, and what they say they unpack to */
+  const eocd = b.lastIndexOf(Buffer.from([0x50, 0x4B, 0x05, 0x06]));
+  if (eocd >= 0 && eocd + 22 <= b.length) {
+    const count = b.readUInt16LE(eocd + 10);
+    if (count > FILE_ZIP_MAX_PARTS) return { why: `a zip of more than ${FILE_ZIP_MAX_PARTS} parts` };
+    let off = b.readUInt32LE(eocd + 16), total = 0;
+    for (let i = 0; i < count && off + 46 <= b.length && b.readUInt32LE(off) === 0x02014b50; i++) {
+      const csize = b.readUInt32LE(off + 20), usize = b.readUInt32LE(off + 24);
+      total += usize;
+      if (total > FILE_ZIP_MAX_TOTAL) return { why: 'a zip that says it unpacks to more than ' + Math.round(FILE_ZIP_MAX_TOTAL / 1048576) + ' MB' };
+      if (usize > 1048576 && usize > Math.max(1, csize) * FILE_ZIP_MAX_RATIO) return { why: 'a zip part that swells far past its packed size (a zip bomb)' };
+      off += 46 + b.readUInt16LE(off + 28) + b.readUInt16LE(off + 30) + b.readUInt16LE(off + 32);
+    }
+  }
+  /* every part as it is written (its local header — what an unzip tool reads), its first bytes looked at */
+  const LOCAL = Buffer.from([0x50, 0x4B, 0x03, 0x04]);
+  let parts = 0;
+  for (let i = b.indexOf(LOCAL); i >= 0; i = b.indexOf(LOCAL, i + 4)) {
+    if (i + 30 > b.length) break;
+    if (++parts > FILE_ZIP_MAX_PARTS) return { why: `a zip of more than ${FILE_ZIP_MAX_PARTS} parts` };
+    const method = b.readUInt16LE(i + 8), csize = b.readUInt32LE(i + 18);
+    const start = i + 30 + b.readUInt16LE(i + 26) + b.readUInt16LE(i + 28);
+    if (start >= b.length) continue;
+    const take = b.subarray(start, Math.min(b.length, start + Math.min(csize || FILE_ZIP_HEAD_IN, FILE_ZIP_HEAD_IN)));
+    let head = null;
+    if (method === 0) head = take;
+    else if (method === 8) {
+      try { head = zlib.inflateRawSync(take, { finishFlush: zlib.constants.Z_SYNC_FLUSH, maxOutputLength: FILE_ZIP_HEAD_OUT }); }
+      catch (e) { hatiQuiet('server:fileZipInspect', e); head = null; /* a part that will not open is not read: its name was still checked */ }
+    }
+    const k = fileZipHeadKind(head);
+    if (k) return { why: 'an archive with ' + k + ' inside it' };
+  }
+  return null;
+}
 const FILE_ACTIVE_SVG = /<script[\s>/]|\son[a-z]+\s*=|javascript:|<foreignObject[\s>/]|<iframe[\s>/]|<embed[\s>/]|<object[\s>/]|(?:xlink:)?href\s*=\s*["']?\s*(?:https?:|\/\/|data:(?!image\/(?:png|jpeg|jpg|webp|gif)[;,]))|<!ENTITY/i;
 /* RULE 16: the two alternatives that looked INSIDE a tag (`<meta\s[^>]*http-equiv`, `<img\s[^>]*\son[a-z]+\s*=`) began again at every
    "<meta " or "<img " and read to the end each time (100 KB of "<img " took 3.3 s). They are asked by fileTagHas below: each opening
@@ -26674,6 +26948,8 @@ function fileSniff(bytes) {
     if (ct && /macroEnabled/i.test(ct.toString('utf8'))) return { kind: 'macro', why: 'a macro-enabled Office file' };
     const prog = names.find(n => { const k = fileExtKind(n); return k === 'exe' || k === 'script' || k === 'macro' || k === 'html'; });
     if (prog) return { kind: 'exe', why: 'an archive carrying a program or script' };
+    const inside = fileZipInspect(b);
+    if (inside) return { kind: 'exe', why: inside.why };
     if (names.some(n => n.startsWith('word/'))) return { kind: 'docx' };
     if (names.some(n => n.startsWith('xl/'))) return { kind: 'xlsx' };
     if (names.some(n => n.startsWith('ppt/'))) return { kind: 'pptx' };
@@ -27747,9 +28023,7 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
          signer's own notification has passed this all along. */
       senderLang: req && req.user && req.user.lang });
     const r = await sendEmail(ns.recipient_email, mail.subject, mail.body, `sign turn (external): ${ns.token}`, { replyTo: mailReplyFor(req, ns, srvStoredContract(contractId)), ...(mail.html ? { html: mail.html } : {}) });
-    if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), ns.token);
-    else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-      .run(String(r.detail || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), ns.token);
+    srvShareMailMark(ns.token, r, r.detail);
   } catch (_) { hatiQuiet('server:releaseOneSignerLink (3)', _); /* the signature that triggered this is safe regardless */ }
 }
 
@@ -28353,9 +28627,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
         const r2 = await sendEmail(sendTo, mail.subject, mail.body, `sign turn (external): ${existing.token}`, { replyTo: mailReplyFor(req, existing), ...(mail.html ? { html: mail.html } : {}) });
         exSent = !!r2.sent; exErr = r2.detail || null;
         // sent_at means the provider ACCEPTED it; a failed attempt records why.
-        if (exSent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), existing.token);
-        else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-          .run(String(exErr || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), existing.token);
+        srvShareMailMark(existing.token, r2, exErr);
       }
       /* alreadySentAt: no email went THIS time because the turn email already
          went — a different fact from "the provider refused it", and the
@@ -28412,9 +28684,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
     // sent_at means the provider ACCEPTED it; a failed attempt records why,
     // so the Signature-progress row can say "send failed — resend" instead of
     // wearing a green SENT over an inbox that received nothing.
-    if (emailSent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), token);
-    else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-      .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), token);
+    srvShareMailMark(token, r, emailError);
   } else if (ch === 'word' && !heldForTurn) {
     /* ============================================================
        THE ROUND TRAVELS AS A FILE (owner-approved 13 Sep 2026)
@@ -28459,9 +28729,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
         mail.body, `share as word: ${fname}`,
         { replyTo: mailReplyFor(req), attachments: [{ filename: fname, content: b64 }] });
       emailSent = !!r.sent; emailError = r.detail || null;
-      if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), token);
-      else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-        .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), token);
+      srvShareMailMark(token, r, emailError);
     }
   } else if (ch === 'email' && !heldForTurn) {
     const cName = (payload.contract && payload.contract.name) || 'a contract';
@@ -28491,9 +28759,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
        panel read sentAt:<now>, sendError:null, so a refused message showed as
        delivered for the rest of that contract's life. Three sibling sends in
        this file already guard on r.sent; these three did not. */
-    if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), token);
-    else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-      .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), token);
+    srvShareMailMark(token, r, emailError);
   }
   /* EVERY SEND IS ONE LINE, WRITTEN HERE (Deep Check R9-1): the line was skipped when any "Shared" line was under two
      minutes old, so a second send (another person, the phone) left none — and the page, which writes after this route
@@ -29368,7 +29634,7 @@ const REACH_COLS = `token, contract_id, created_at, created_by, channel, durable
    by hand, and the outbox is honest delivery, never failure. A later send
    that lands clears send_error, and the link counts again. */
 const shareBounced = s => !!s && (s.channel || 'link') === 'email' && !s.sent_at && !!s.send_error
-  && !/not configured on this server/i.test(String(s.send_error));
+  && !/not configured on this server/i.test(String(s.send_error)) && !shareMailLive(s.token);
 /* What happened to one link, in the respond route's order. `open` means an
    answer (or a signature) sent on it now would be accepted; anything else
    names why not, and when. A light row is completed from the table only where
@@ -30504,9 +30770,7 @@ app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShar
     const r = await sendEmail(s.recipient_email, mail.subject, mail.body, `share letter: ${link}`, { replyTo: mailReplyFor(req, s), html: mail.html });
     emailSent = !!r.sent; emailError = r.detail || null;
     if (!emailSent && !emailError) emailError = mailReport(r).emailError;
-    if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), s.token);
-    else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-      .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), s.token);
+    srvShareMailMark(s.token, r, emailError);
   } else if (!silent && notify && (s.channel || 'link') === 'email' && s.recipient_email) {
     mailTried = true;
     /* a code-named deal is named by its code and number here too (round 11's gaps) */
@@ -30529,9 +30793,7 @@ app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShar
     emailSent = !!r.sent; emailError = r.detail || null;
     if (!emailSent && !emailError) emailError = mailReport(r).emailError;
     /* See the note on the mint route above: only a real send is recorded as one. */
-    if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), s.token);
-    else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-      .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), s.token);
+    srvShareMailMark(s.token, r, emailError);
   }
   res.json({ ok: true, token: shOut(s.token), link, channel: s.channel || 'link', silent,
     /* A turn email asked for on a link that is not email (copy link, WhatsApp,
@@ -30646,6 +30908,8 @@ app.post('/api/shares/:token/resend', auth, editor, rlShareSend, async (req, res
      reminder's own two questions (srvNudgeRefusal), so the press and the sweep never disagree */
   { const no = srvNudgeRefusal(s);
     if (no) return res.status(409).json({ error: no, held: /turn/.test(no) || undefined }); }
+  /* W7: their last email is still being tried by the queue — a second one now would reach them twice */
+  if (shareMailLive(s.token)) return res.status(409).json({ error: 'HaTi is still trying to send them the last email; it goes by itself, or waits on the failed list in Settings › Outbox.', retrying: true });
   const link = shareUrl(req, s.token);
   let emailSent = false, emailError = null;
   if ((s.channel || 'link') === 'email' && s.recipient_email) {
@@ -30658,9 +30922,7 @@ app.post('/api/shares/:token/resend', auth, editor, rlShareSend, async (req, res
       `share resend: ${link}`, { replyTo: mailReplyFor(req, s) });
     emailSent = !!r.sent; emailError = r.detail || null;
     /* See the note on the mint route above: only a real send is recorded as one. */
-    if (r.sent) db.prepare('UPDATE shares SET sent_at=?, send_error=NULL WHERE token=?').run(now(), s.token);
-    else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
-      .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), s.token);
+    srvShareMailMark(s.token, r, emailError);
   }
   /* A REMINDER IS SAID IN HISTORY (Deep Check R9-5), by this route, in what happened; returned for the page that pressed */
   const trailLine = (s.channel || 'link') === 'email' && s.recipient_email
@@ -31914,7 +32176,11 @@ app.get('/api/outbox', auth, admin, (req, res) => {
      be wrong: the executed copy was telling counterparties to "open it in
      HaTi" and handing them the platform's front door. What cannot be read
      back cannot be checked. */
-  const all = db.prepare('SELECT id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at FROM outbox ORDER BY created_at DESC LIMIT 40').all();
+  /* W7: a kept email's job rides its row — still being tried, or on the failed list with Try again */
+  /* …and every email on the failed list rides too, however old, so its Try again is always on a screen */
+  const all = db.prepare(`SELECT o.id,o.to_addr,o.subject,o.body,o.sent,o.provider,o.dev_hint,o.detail,o.created_at,o.job_id,j.status AS job_status
+    FROM outbox o LEFT JOIN jobs j ON j.id = o.job_id WHERE o.id IN (SELECT id FROM outbox ORDER BY created_at DESC LIMIT 40) OR j.status='failed'
+    ORDER BY o.created_at DESC LIMIT 240`).all();
   const marks = outsideMarksFor(req.user);
   const rows = all.filter(r => !namesOutside(marks, r.subject, r.body, r.detail));
   res.json({ emailConfigured: EMAIL_ON(), items: rows, hidden: all.length - rows.length, health: emailHealth(), mail: mailCfgOf() });
@@ -32006,7 +32272,7 @@ function runShareNudges() {
     /* `reminded_at` MEANS A REMINDER WENT (Deep Check R9-4): stamped once the provider took it, or it waits in the outbox
        of a server with no provider (honest delivery); a refused one is not stamped, so the next sweep tries again. */
     Promise.resolve(went).then(r => {
-      if (r && (r.sent || r.provider === 'outbox')) db.prepare('UPDATE shares SET reminded_at=? WHERE token=?').run(now(), s.token);
+      if (srvMailWent(r)) db.prepare('UPDATE shares SET reminded_at=? WHERE token=?').run(now(), s.token);
     }).catch((err) => { hatiQuiet('server:runShareNudges (3)', err);});
     queued++;
   }
@@ -32750,7 +33016,8 @@ async function pushSendOne(sub, msg) {
   try {
     const k = pushKeys();
     if (!k) return { ok: false, why: 'key' };
-    const r = await fetch(sub.endpoint, { method: 'POST',
+    /* W7: a push service answers here or not at all — a redirect is never followed to another address */
+    const r = await fetch(sub.endpoint, { method: 'POST', redirect: 'manual',
       headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(PUSH_TTL_S),
         Urgency: msg.urgent ? 'high' : 'normal', Authorization: `vapid t=${pushJwt(new URL(sub.endpoint).origin, k)}, k=${k.pub}` },
       body: pushEncrypt(sub.p256dh, sub.auth, JSON.stringify(msg)),
@@ -33331,7 +33598,7 @@ async function runLinkWatch() {
     /* THE OUTBOX IS DELIVERY: a message kept there because this server has no
        provider has still been recorded where an admin reads it. Only a refusal
        leaves the rows unmarked, so tomorrow tries again. */
-    if (r && (r.sent || r.provider === 'outbox' || !EMAIL_ON())) {
+    if (srvMailWent(r) || !EMAIL_ON()) {
       for (const x of rows){ db.prepare('INSERT OR IGNORE INTO reminders (rkey,created_at) VALUES (?,?)').run(x.rkey, now()); agentPieceAdd('link', x.c.id, x.it.kind); }
       out.told++;
     } else bump('mailFailed');
@@ -33417,7 +33684,7 @@ async function runLateChases() {
     const mr = await sendEmail(who.email, tFor(L, 'mail_lc_subject', { n: rows.length }), body, 'late promises');
     /* The outbox is delivery; only a refusal leaves the rows unmarked, so
        tomorrow's run tries again. */
-    if (mr && (mr.sent || mr.provider === 'outbox')) {
+    if (srvMailWent(mr)) {
       for (const x of rows){ db.prepare('INSERT OR IGNORE INTO reminders (rkey,created_at) VALUES (?,?)').run(x.rkey, now()); agentPieceAdd('late', x.cid, x.ob); }
       out.told++;
     } else bump('mailFailed');
@@ -33463,7 +33730,7 @@ async function runOurPromises() {
     /* "SENT" MEANS SENT (Deep Check R17-4): a reminder the provider refused to every address is not a reminder — its
        mark is given back so the next run sends it, and it is not counted (the late promises' own rule, outbox = went) */
     let went = 0;
-    for (const a of addrs) { const m = mk(a); const r = await sendEmail(a, m.subject, m.body, tag); if (r && (r.sent || r.provider === 'outbox')) went++; }
+    for (const a of addrs) { const m = mk(a); const r = await sendEmail(a, m.subject, m.body, tag); if (srvMailWent(r)) went++; }
     if (!went) { db.prepare('DELETE FROM reminders WHERE rkey=?').run(rkey); bump('mailFailed'); return false; }
     out.reminded++;
     /* WHO WAS REMINDED, ON THE DUTY'S TIMELINE (Deep Check R17-5): the record the panel reads (ob_reminds), written
@@ -33995,7 +34262,7 @@ async function runImportQueue() {
       + tFor(L, 'mail_im_body', { batch: b, read, check }) + (failed ? '\n\n' + tFor(L, 'mail_im_failed', { n: failed }) : '')
       + `\n\n${tFor(L, 'mail_im_where')}` + (APP_URL() ? `\n${APP_URL()}` : '') + `\n\n${tFor(L, 'mail_automated_notice')}`;
     const mr = await sendEmail(u.email, tFor(L, 'mail_im_subject', { batch: b }), body, 'import read');
-    if (mr && (mr.sent || mr.provider === 'outbox')) {
+    if (srvMailWent(mr)) {
       db.prepare('INSERT OR IGNORE INTO reminders (rkey,created_at) VALUES (?,?)').run(rkey, now());
       out.told++;
     } else bump('mailFailed');
@@ -35370,7 +35637,7 @@ async function runMonthlyReport(month, opts = {}) {
      the mail-health rule already forbids. A FAILURE is a message that really
      was handed to a provider and turned away. */
   const outboxOnly = !EMAIL_ON();
-  const delivered = r => !!(r && (r.sent || outboxOnly));
+  const delivered = r => !!(r && (r.sent || r.retrying || outboxOnly));
   const sent = results.filter(delivered).length;
   const failed = results.filter(r => !delivered(r));
   /* NO LETTER WENT, SO THE MONTH IS NOT DONE (Deep Check R19-4): the claim this run took is given back, so the next
