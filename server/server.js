@@ -26701,6 +26701,69 @@ function fileZipPart(bytes, wanted) {
   } catch (_) { hatiQuiet('server:fileZipPart', _); return null; }
   return null;
 }
+/* W5 — WHAT IS INSIDE A ZIP, ONE LEVEL DOWN (owner, 9 Dec 2026; E12): a .docx is a zip, and only its part NAMES were
+   read, so a part that is itself an archive (a zip carrying a program) went in unseen. Each part is now looked at,
+   without unpacking anything to disk: the zip's own list (how many parts, how big they say they unpack to, how far
+   each one swells) and the FIRST BYTES of every part, inflated a little at a time in memory. Refused: a part that is
+   itself an archive (zip, gzip, 7z, rar, cab, an Office container), a program or a script — whatever its name — and a
+   zip past the limits below. Nothing deeper than one level is ever opened. Answers { why } or null. */
+const FILE_ZIP_MAX_PARTS = 2000;                      // a real Word file has dozens
+const FILE_ZIP_MAX_TOTAL = 256 * 1024 * 1024;         // what all its parts say they unpack to
+const FILE_ZIP_MAX_RATIO = 200;                       // a part may swell at most this much (past 1 MB)
+const FILE_ZIP_HEAD_IN = 1024;                        // compressed bytes read for a part's first bytes
+const FILE_ZIP_HEAD_OUT = 64 * 1024;                  // and the most they may inflate to
+function fileZipHeadKind(h) {
+  if (!h || h.length < 2) return null;
+  const at = (...v) => v.every((x, k) => h[k] === x);
+  if (at(0x50, 0x4B, 0x03, 0x04) || at(0x50, 0x4B, 0x05, 0x06) || at(0x50, 0x4B, 0x07, 0x08)) return 'an archive (zip)';
+  if (at(0x1F, 0x8B)) return 'an archive (gzip)';
+  if (at(0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C)) return 'an archive (7z)';
+  if (at(0x52, 0x61, 0x72, 0x21)) return 'an archive (rar)';
+  if (at(0x4D, 0x53, 0x43, 0x46)) return 'an archive (cab)';
+  if (at(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)) return 'an Office container (it can carry any file)';
+  if (at(0x4D, 0x5A)) return 'a Windows program';
+  if (at(0x7F, 0x45, 0x4C, 0x46)) return 'a Linux program';
+  if (at(0xFE, 0xED, 0xFA, 0xCE) || at(0xFE, 0xED, 0xFA, 0xCF) || at(0xCE, 0xFA, 0xED, 0xFE) || at(0xCF, 0xFA, 0xED, 0xFE) || at(0xCA, 0xFE, 0xBA, 0xBE)) return 'a Mac or Java program';
+  if (at(0x23, 0x21)) return 'a script ("#!")';
+  if (/^\s*<\?php/i.test(h.subarray(0, 64).toString('latin1'))) return 'a PHP script';
+  return null;
+}
+function fileZipInspect(b) {
+  /* the zip's own list: how many parts, and what they say they unpack to */
+  const eocd = b.lastIndexOf(Buffer.from([0x50, 0x4B, 0x05, 0x06]));
+  if (eocd >= 0 && eocd + 22 <= b.length) {
+    const count = b.readUInt16LE(eocd + 10);
+    if (count > FILE_ZIP_MAX_PARTS) return { why: `a zip of more than ${FILE_ZIP_MAX_PARTS} parts` };
+    let off = b.readUInt32LE(eocd + 16), total = 0;
+    for (let i = 0; i < count && off + 46 <= b.length && b.readUInt32LE(off) === 0x02014b50; i++) {
+      const csize = b.readUInt32LE(off + 20), usize = b.readUInt32LE(off + 24);
+      total += usize;
+      if (total > FILE_ZIP_MAX_TOTAL) return { why: 'a zip that says it unpacks to more than ' + Math.round(FILE_ZIP_MAX_TOTAL / 1048576) + ' MB' };
+      if (usize > 1048576 && usize > Math.max(1, csize) * FILE_ZIP_MAX_RATIO) return { why: 'a zip part that swells far past its packed size (a zip bomb)' };
+      off += 46 + b.readUInt16LE(off + 28) + b.readUInt16LE(off + 30) + b.readUInt16LE(off + 32);
+    }
+  }
+  /* every part as it is written (its local header — what an unzip tool reads), its first bytes looked at */
+  const LOCAL = Buffer.from([0x50, 0x4B, 0x03, 0x04]);
+  let parts = 0;
+  for (let i = b.indexOf(LOCAL); i >= 0; i = b.indexOf(LOCAL, i + 4)) {
+    if (i + 30 > b.length) break;
+    if (++parts > FILE_ZIP_MAX_PARTS) return { why: `a zip of more than ${FILE_ZIP_MAX_PARTS} parts` };
+    const method = b.readUInt16LE(i + 8), csize = b.readUInt32LE(i + 18);
+    const start = i + 30 + b.readUInt16LE(i + 26) + b.readUInt16LE(i + 28);
+    if (start >= b.length) continue;
+    const take = b.subarray(start, Math.min(b.length, start + Math.min(csize || FILE_ZIP_HEAD_IN, FILE_ZIP_HEAD_IN)));
+    let head = null;
+    if (method === 0) head = take;
+    else if (method === 8) {
+      try { head = zlib.inflateRawSync(take, { finishFlush: zlib.constants.Z_SYNC_FLUSH, maxOutputLength: FILE_ZIP_HEAD_OUT }); }
+      catch (e) { hatiQuiet('server:fileZipInspect', e); head = null; /* a part that will not open is not read: its name was still checked */ }
+    }
+    const k = fileZipHeadKind(head);
+    if (k) return { why: 'an archive with ' + k + ' inside it' };
+  }
+  return null;
+}
 const FILE_ACTIVE_SVG = /<script[\s>/]|\son[a-z]+\s*=|javascript:|<foreignObject[\s>/]|<iframe[\s>/]|<embed[\s>/]|<object[\s>/]|(?:xlink:)?href\s*=\s*["']?\s*(?:https?:|\/\/|data:(?!image\/(?:png|jpeg|jpg|webp|gif)[;,]))|<!ENTITY/i;
 /* RULE 16: the two alternatives that looked INSIDE a tag (`<meta\s[^>]*http-equiv`, `<img\s[^>]*\son[a-z]+\s*=`) began again at every
    "<meta " or "<img " and read to the end each time (100 KB of "<img " took 3.3 s). They are asked by fileTagHas below: each opening
@@ -26750,6 +26813,8 @@ function fileSniff(bytes) {
     if (ct && /macroEnabled/i.test(ct.toString('utf8'))) return { kind: 'macro', why: 'a macro-enabled Office file' };
     const prog = names.find(n => { const k = fileExtKind(n); return k === 'exe' || k === 'script' || k === 'macro' || k === 'html'; });
     if (prog) return { kind: 'exe', why: 'an archive carrying a program or script' };
+    const inside = fileZipInspect(b);
+    if (inside) return { kind: 'exe', why: inside.why };
     if (names.some(n => n.startsWith('word/'))) return { kind: 'docx' };
     if (names.some(n => n.startsWith('xl/'))) return { kind: 'xlsx' };
     if (names.some(n => n.startsWith('ppt/'))) return { kind: 'pptx' };

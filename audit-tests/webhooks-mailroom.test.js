@@ -278,13 +278,52 @@ describe('Mailroom (inbound) — forged senders, signatures, once-only, shape, l
     assert.ok(u.status < 500, 'not-UTF-8 answered ' + u.status);
   });
 
-  test('2.5 GAP (nested archive): a .docx whose word/document.xml is itself a zip carrying a program is FILED — only the outer archive is looked inside (also covered by the uploads audit, E12)', async () => {
+  test('2.5 FIXED (was GAP nested archive): a .docx whose word/document.xml is itself a zip carrying a program is REFUSED — every part is looked at one level down, in memory (W5; the same gate as the uploads, E12)', async () => {
     const inner = zipOf([['payload.exe', Buffer.concat([Buffer.from('MZ'), crypto.randomBytes(64)])]]);
     const outer = zipOf([['[Content_Types].xml', '<Types/>'], ['word/document.xml', inner, true]]);   // compressed, as every real .docx is
     const r = await byKey(h.base, { from: 'a@b.example', subject: 'nested-zip', attachments: [{ filename: 'nested.docx', content: outer.toString('base64') }] });
     assert.equal(r.status, 200, r.text.slice(0, 200));
-    assert.equal(r.json.filed, 1, 'the nested program went in unseen: ' + JSON.stringify(r.json));
+    assert.equal(r.json.filed, 0, 'the nested archive was filed: ' + JSON.stringify(r.json));
+    assert.match(JSON.stringify(r.json.skipped), /archive/i, 'and the reason is said');
+    assert.equal(filed(h.dataDir, 'nested-zip').length, 0);
   });
+
+  test('2.5 W5 ONE LEVEL DOWN, EVERY KIND: a part that is a program (any name, packed or not), a script, a gzip, a 7z, an Office container, a zip past its part count or swelling like a bomb — all refused; a plain Word file is filed', async () => {
+    const mz = Buffer.concat([Buffer.from('MZ'), crypto.randomBytes(64)]);
+    const docx = parts => zipOf([['[Content_Types].xml', '<Types/>'], ['word/document.xml', '<w:document/>', true], ...parts]).toString('base64');
+    const bad = {
+      'w5-exe-named-xml': docx([['word/media/image1.xml', mz, true]]),
+      'w5-exe-stored': docx([['word/styles.xml', mz]]),
+      'w5-script': docx([['word/footer1.xml', '#!/bin/sh\nrm -rf /', true]]),
+      'w5-gzip': docx([['word/fontTable.xml', zlib.gzipSync(Buffer.from('x'.repeat(100))), false]]),
+      'w5-7z': docx([['word/settings.xml', Buffer.concat([Buffer.from([0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C]), crypto.randomBytes(20)])]]),
+      'w5-ole': docx([['word/embeddings/oleObject1.bin', Buffer.concat([Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]), Buffer.alloc(100)])]]),
+      'w5-bomb': docx([['word/huge.xml', Buffer.alloc(30 * 1024 * 1024, 0x20), true]]),
+      'w5-parts': docx(Array.from({ length: 2001 }, (_, i) => ['word/p' + i + '.xml', 'x'])),
+    };
+    for (const [subject, content] of Object.entries(bad)) {
+      const r = await byKey(h.base, { from: 'a@b.example', subject, attachments: [{ filename: subject + '.docx', content }] });
+      assert.equal(r.status, 200, subject + ': ' + r.text.slice(0, 200));
+      assert.equal(r.json.filed, 0, subject + ' was filed');
+      assert.equal(filed(h.dataDir, subject).length, 0, subject);
+    }
+    /* a Word file as Word writes it: every part packed, a picture in word/media, relations, document properties */
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), crypto.randomBytes(300)]);
+    const real = docx([['_rels/.rels', '<Relationships/>', true], ['word/_rels/document.xml.rels', '<Relationships/>', true],
+      ['word/styles.xml', '<w:styles/>', true], ['word/media/image1.png', png, true], ['docProps/core.xml', '<cp:coreProperties/>', true]]);
+    const good = await byKey(h.base, { from: 'a@b.example', subject: 'w5-plain', attachments: [{ filename: 'plain.docx', content: real }] });
+    assert.equal(good.json.filed, 1, 'a plain Word file still files: ' + good.text.slice(0, 200));
+    /* THE SAME GATE AT EVERY DOOR: the ordinary upload refuses the nested one and keeps the plain one */
+    const inner = zipOf([['payload.exe', mz]]);
+    const nested = zipOf([['[Content_Types].xml', '<Types/>'], ['word/document.xml', inner, true]]).toString('base64');
+    const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    const up = await W.admin.raw('/api/files', { method: 'POST', body: { name: 'nested.docx', mime: DOCX, dataUrl: 'data:' + DOCX + ';base64,' + nested } });
+    assert.ok(up.status >= 400 && up.status < 500, 'the upload door answered ' + up.status);
+    const ok = await W.admin.raw('/api/files', { method: 'POST', body: { name: 'plain.docx', mime: DOCX, dataUrl: 'data:' + DOCX + ';base64,' + real } });
+    assert.equal(ok.status, 200, ok.text.slice(0, 200));
+  });
+
+
   test('2.5 MANY TINY ATTACHMENTS: 5,000 of them are answered under a second; ten are looked at, the rest named in `skipped` (the reply grows with the count)', async () => {
     const atts = Array.from({ length: 5000 }, (_, i) => ({ filename: 'f' + i + '.pdf', content: 'QQ==' }));
     const r = await byKey(h.base, { from: 'a@b.example', subject: 'many-tiny', attachments: atts });
