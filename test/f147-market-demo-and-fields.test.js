@@ -27,7 +27,7 @@ const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..');
-const KENYAN = /Kenya|Kenyan|Nairobi|Navira|Kalimo|Nandi|Wilvar|Namvik|Statveck|Kevaro|Orbit|Kapa|Krovik|COFA|Sigoran|Senda|Lori|Wamoko|Ramogi|Muranga|Copia|Scavad|Olvera Kenya|Aleph|Gavardin East|Brivam|Bowmans|Nyanza|Mt\. Kenya|Westlands|Coast|\bKES\b|Otieno|Wanjiku/;
+const KENYAN = /Kenya|Kenyan|Nairobi|Navira|Kalimo|Nandi|Wilvar|Namvik|Statveck|Kevaro|Orbis|Kanu|Krovik|COFA|Sigoran|Senda|Lori|Wamoko|Ramogi|Muranga|Copia|Scavad|Olvera Kenya|Alef|Gavardin East|Brivam|Bowmans|Nyanza|Mt\. Kenya|Westlands|Coast|\bKES\b|Otieno|Wanjiku/;
 
 function boot() {
   const dom = new JSDOM('<!doctype html><html><body></body></html>',

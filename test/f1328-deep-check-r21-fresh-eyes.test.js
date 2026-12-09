@@ -46,7 +46,7 @@ describe('f1328 · the server half', () => {
   test('R21-F1 · a conversion the provider cut short SAYS so — never a quiet draft missing its end', async () => {
     ai.reset();
     ai.script({ stopReason: 'max_tokens', content: [{ type: 'tool_use', id: 'tu_1', name: 'propose_template', input: {
-      blocks: [{ order_index: 0, block_type: 'heading', content: 'BRUT AFRICA LIMITED — ACCOUNT OPENING FORM' },
+      blocks: [{ order_index: 0, block_type: 'heading', content: 'BRAVA AFRICA LIMITED — ACCOUNT OPENING FORM' },
         { order_index: 1, block_type: 'fixed_text', content: 'Article 1. Application.' }],
       fields: [] } }] });
     const r = await w.admin.json('/api/templates/upload', { method: 'POST', body: {

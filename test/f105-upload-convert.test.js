@@ -64,7 +64,7 @@ const BRUT_FIELDS = [
 ];
 const brutDetection = () => ({
   blocks: [
-    { order_index: 0, block_type: 'heading', content: 'BRUT AFRICA LIMITED — ACCOUNT OPENING FORM' },
+    { order_index: 0, block_type: 'heading', content: 'BRAVA AFRICA LIMITED — ACCOUNT OPENING FORM' },
     { order_index: 1, block_type: 'heading', content: 'Section A — Company information' },
     { order_index: 2, block_type: 'field_group', content: BRUT_FIELDS.slice(0, 11).map(([k, l]) => `${l}: {{${k}}}`).join('\n') },
     { order_index: 3, block_type: 'heading', content: 'Section B — Contact & banking' },

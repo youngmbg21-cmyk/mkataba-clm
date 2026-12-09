@@ -38,7 +38,7 @@ const ID = 'MK-SGR1', THEM = 'Bamboro Cement PLC', OTHER = 'Sigoran Group Logist
 /* three people the typed word "wan" finds: two at the counterparty, one elsewhere */
 const P1 = { name: 'Wanjiru Achieng-Odhiambo', mail: 'wanjiru.achieng@bamburicement.co.ke' };
 const P2 = { name: 'Wanjala Mukhwana', mail: 'w.mukhwana@bamburicement.co.ke' };
-const P3 = { name: 'Christopher Kiprotich Wanyama', mail: 'christopher.k.wanyama@siginongroup.co.ke' };
+const P3 = { name: 'Christopher Kiprotich Wanyama', mail: 'christopher.k.wanyama@sigorangroup.co.ke' };
 const TEXT = ['MUTUAL NON-DISCLOSURE AGREEMENT', '',
   `This agreement is made between Highland Corporate Ltd and ${THEM}.`, '',
   '1. Confidential information', '',

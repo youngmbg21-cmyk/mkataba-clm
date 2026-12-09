@@ -202,11 +202,11 @@ function book(){
        the one way a stage is picked in the new look (it lands on that stage's list) */
     if (hasSigned) await openStage('live');
     await page.waitForTimeout(900);
-    await page.fill('[data-lh-seat="contracts"] input[data-lh-q]', 'Naiv');
+    await page.fill('[data-lh-seat="contracts"] input[data-lh-q]', 'Navi');
     await page.waitForTimeout(700);
     const c2 = await onContracts();
     check('C2 typed while Contracts is on screen, the search keeps the stage chosen there (control)',
-      c2.stage === 'live' && c2.query === 'Naiv' && c2.rows.join(',') === 'MK-S3',
+      c2.stage === 'live' && c2.query === 'Navi' && c2.rows.join(',') === 'MK-S3',
       `stage ${c2.stage} · query "${c2.query}" · ${c2.rows.join(', ') || 'nothing'}`);
 
     /* ================ D. THE PHONE'S TILE ================================= */

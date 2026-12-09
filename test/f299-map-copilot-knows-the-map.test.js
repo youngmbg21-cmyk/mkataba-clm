@@ -210,7 +210,7 @@ test('f299 (6) a `where` filter is applied by HaTi over its own cards; an id lis
   assert.equal(win.graphWhereIds({ status: ['Signed'] }).sort().join(), 'MK-1,MK-2,MK-5');
   assert.equal(win.graphWhereIds({ status: 'draft', folder: 'Sales' }).sort().join(), 'MK-3,MK-6');
   assert.equal(win.graphWhereIds({ expiringWithinDays: 30 }).join(), 'MK-2');
-  assert.equal(win.graphWhereIds({ counterparty: 'brit' }).sort().join(), 'MK-3,MK-4');
+  assert.equal(win.graphWhereIds({ counterparty: 'briv' }).sort().join(), 'MK-3,MK-4');
   assert.equal(win.graphWhereIds({ valueAbove: 250 }).sort().join(), 'MK-3,MK-4');
   assert.equal(win.graphWhereIds({}), null, 'nothing narrowing is null, not everything');
   assert.equal(win.graphWhereIds({ bogus: 1 }), null);

@@ -94,7 +94,7 @@ const fn = n => { let i = MIG.indexOf('\nfunction ' + n + '('); if (i < 0) i = M
 describe('f773 (1) not signed: import as a draft?', () => {
   test('1a a draft by its name or first lines, with no signing day, looks unsigned; a signed file does not', () => {
     const { api } = stage();
-    assert.equal(api.migLooksUnsigned('NON-DISCLOSURE AGREEMENT\n\n1. Parties.', 'NDA_Volvo_draft_v2.docx'), true);
+    assert.equal(api.migLooksUnsigned('NON-DISCLOSURE AGREEMENT\n\n1. Parties.', 'NDA_Velta_draft_v2.docx'), true);
     assert.equal(api.migLooksUnsigned('DRAFT FOR DISCUSSION\nSUPPLY AGREEMENT', 'supply.pdf'), true);
     assert.equal(api.migLooksUnsigned('Utkast\nAVTAL', 'avtal.pdf'), true);
     assert.equal(api.migLooksUnsigned('SUPPLY AGREEMENT\n1. Parties.', 'supply.pdf'), false, 'no word of a draft: not asked');

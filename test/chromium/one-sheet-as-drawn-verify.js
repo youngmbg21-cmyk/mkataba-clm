@@ -325,7 +325,7 @@ const SAY = 'NDA with Velta Cars for a pilot';
     await until(() => !!document.querySelector('#na-form input'), null, 8000);
     const typed = await page.evaluate(() => { const i = [...document.querySelectorAll('#na-form input[type="text"], #na-form input[type="email"], #na-form input:not([type])')]
       .find(x => x.getClientRects().length && !x.readOnly && !x.disabled && !String(x.value || '').trim()); if (!i) return null; i.setAttribute('data-typed-here', ''); return i.id || i.name || 'box'; });
-    if (typed) await page.fill('#na-form [data-typed-here]', 'legal@volvocars.example');
+    if (typed) await page.fill('#na-form [data-typed-here]', 'legal@veltacars.example');
     await page.click('#dk-back');
     const askedQ = await until(() => { const o = document.getElementById('confirm-overlay'); return o && o.getClientRects().length ? o.innerText.replace(/\s+/g, ' ').trim() : null; }, null, 4000);
     const pressIn = word => page.evaluate(w => { const o = document.getElementById('confirm-overlay'); const b = o && [...o.querySelectorAll('button')].find(x => x.textContent.trim() === w); if (b) b.click(); return !!b; }, word);

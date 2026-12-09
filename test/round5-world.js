@@ -47,7 +47,7 @@ function r5Contracts(){
     ch('CHG-002', '§ 4 Delivery', 'pallets shall be returned to the Supplier within twenty-one (21) days of each delivery', 'pallets shall be returned to the Supplier within fourteen (14) days of each delivery')] }] };
   a1.changes = [];
   a1.audit = [
-    { at: at(-52, 9, 0), user: 'Amina Otieno', action: 'Created', detail: 'Uploaded Kabras_Sugar_Supply.docx' },
+    { at: at(-52, 9, 0), user: 'Amina Otieno', action: 'Created', detail: 'Uploaded Kalimo_Sugar_Supply.docx' },
     { at: at(-51, 10, 20), user: 'Amina Otieno', action: 'Shared', detail: 'Round 1 sent to James Wekesa by email with a link · 2 changes' },
     { at: at(-49, 9, 12), user: 'Wanjiru Kamau', action: 'Approved', detail: 'Step "Over KES 20M" approved by Wanjiru Kamau (Admin) — Within standard on every point checked; payment at 30 days as we asked.' },
     { at: at(-50, 16, 5), user: 'HaTi', action: 'Signed', detail: 'Executed & sealed by HaTi the moment the last signature landed — both copies sent to Amina Otieno and Kalimo Sugar' },

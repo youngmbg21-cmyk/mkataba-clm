@@ -167,7 +167,7 @@ describe('f359 (2) — one writer, and c.counterparty is kept in step', () => {
     const why = w.partiesSet(c, [
       { id: 'py_us', name: 'Young', side: 'ours' },
       { id: 'py_a', name: 'Aerion Worldwide Logistics AS', side: 'theirs' },
-      { id: 'py_b', name: 'ait worldwide logistics as', side: 'theirs' },
+      { id: 'py_b', name: 'aerion worldwide logistics as', side: 'theirs' },
     ]);
     assert.ok(why && /cannot both be called/i.test(why), 'a sentence, folded case: ' + why);
     assert.ok(!c.parties, 'a refusal writes nothing');

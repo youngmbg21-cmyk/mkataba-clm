@@ -385,10 +385,10 @@ const BODY =
         + P8('Heading2', 1, 1, R8('Termination for convenience'))
         + P8('Heading3', 2, 2, R8('The Agreement.', '<w:b/>') + R8(' Mervik may terminate the Agreement upon three (3) months notice.'));
       const bytes8 = mkDocx(body8, { parts: [
-        { name: 'word/numbering.xml', data: `<?xml version="1.0"?><w:numbering ${W8}><w:abstractNum w:abstractNumId="10"><w:styleLink w:val="MaerskList"/>${L8}</w:abstractNum><w:abstractNum w:abstractNumId="11"><w:numStyleLink w:val="MaerskList"/></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="10"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="11"/></w:num></w:numbering>` },
+        { name: 'word/numbering.xml', data: `<?xml version="1.0"?><w:numbering ${W8}><w:abstractNum w:abstractNumId="10"><w:styleLink w:val="MervikList"/>${L8}</w:abstractNum><w:abstractNum w:abstractNumId="11"><w:numStyleLink w:val="MervikList"/></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="10"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="11"/></w:num></w:numbering>` },
         { name: 'word/styles.xml', data: `<?xml version="1.0"?><w:styles ${W8}>${H8(1)}${H8(2)}${H8(3)}</w:styles>` },
       ] });
-      const file8 = path.join(OUT, 'Maersk_Shape.docx');
+      const file8 = path.join(OUT, 'Mervik_Shape.docx');
       fs.writeFileSync(file8, Buffer.from(bytes8));
       await page.evaluate(() => openUploadModal());
       await page.waitForTimeout(700);
@@ -400,7 +400,7 @@ const BODY =
       if (go8) await go8.click();
       await page.waitForTimeout(3500);
       const id8 = await page.evaluate(() => {
-        const c = state.contracts.find(x => x.source === 'upload' && (x.upload || {}).fileName === 'Maersk_Shape.docx');
+        const c = state.contracts.find(x => x.source === 'upload' && (x.upload || {}).fileName === 'Mervik_Shape.docx');
         return c ? c.id : null;
       });
       if (id8){

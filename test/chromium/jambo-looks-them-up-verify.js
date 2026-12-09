@@ -143,7 +143,7 @@ const TEXT = [
       return { text: d.innerText.replace(/\s+/g, ' '), links: [...d.querySelectorAll('a.pw-src')].map(a => [a.textContent, a.getAttribute('href'), a.target, a.rel]),
         go: document.querySelector('.pw-dlg [data-pw-go]').innerText.trim() }; }, null, null);
     check(found && !!(res && /Here's what I found about Navira Supermarkets on the web/.test(res.text)), '2b the facts he found', res && res.text);
-    check(!!(res && res.links.length === 2 && res.links[0][0] === 'naivassupermarkets.example' && res.links[0][2] === '_blank' && /noopener/.test(res.links[0][3])), '2c each with its source, a link that opens apart', res && res.links);
+    check(!!(res && res.links.length === 2 && res.links[0][0] === 'navirasupermarkets.example' && res.links[0][2] === '_blank' && /noopener/.test(res.links[0][3])), '2c each with its source, a link that opens apart', res && res.links);
     check(!!(res && /couldn't find: how many people it employs/.test(res.text) && /left out 1 thing/.test(res.text) && !/best company/.test(res.text)),
       '2d what could not be found is said; the unsourced line is left out and counted', res && res.text);
     /* RE-POINTED (owner, 8 Nov 2026: "remove all information related to jambo calls"): no cost is said */

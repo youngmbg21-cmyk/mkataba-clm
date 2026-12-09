@@ -94,8 +94,8 @@ const world = () => WORLD || (WORLD = require('./world').buildWorld({}));
 
 /* ================================================== 1 — THE LIST-STYLE LINK */
 describe('f370 (1) — a list that points at another list through a list style', () => {
-  const numbering = `<w:abstractNum w:abstractNumId="10"><w:styleLink w:val="MaerskList"/>${LVLS(false)}</w:abstractNum>`
-    + `<w:abstractNum w:abstractNumId="11"><w:numStyleLink w:val="MaerskList"/></w:abstractNum>`
+  const numbering = `<w:abstractNum w:abstractNumId="10"><w:styleLink w:val="MervikList"/>${LVLS(false)}</w:abstractNum>`
+    + `<w:abstractNum w:abstractNumId="11"><w:numStyleLink w:val="MervikList"/></w:abstractNum>`
     + `<w:num w:numId="1"><w:abstractNumId w:val="10"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="11"/></w:num>`;
   const styles = HEAD(1) + HEAD(2) + HEAD(3);
   const FILE = mk(MERVIK({ style: 'Heading2', id: 2, lvl: 1 }, { style: 'Heading3', id: 2, lvl: 2 }), numbering, styles);
@@ -114,10 +114,10 @@ describe('f370 (1) — a list that points at another list through a list style',
     /* A numbering-type style whose numPr names the real list, and no
        styleLink on the definition itself. */
     const nb = `<w:abstractNum w:abstractNumId="10">${LVLS(false)}</w:abstractNum>`
-      + `<w:abstractNum w:abstractNumId="11"><w:numStyleLink w:val="MaerskList"/></w:abstractNum>`
+      + `<w:abstractNum w:abstractNumId="11"><w:numStyleLink w:val="MervikList"/></w:abstractNum>`
       + `<w:num w:numId="1"><w:abstractNumId w:val="10"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="11"/></w:num>`;
     const st = HEAD(1) + HEAD(2) + HEAD(3)
-      + `<w:style w:type="numbering" w:styleId="MaerskList"><w:name w:val="Mervik List"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>`;
+      + `<w:style w:type="numbering" w:styleId="MervikList"><w:name w:val="Mervik List"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>`;
     const r = await D.docxExtractRich(mk(MERVIK({ style: 'Heading2', id: 2, lvl: 1 }, { style: 'Heading3', id: 2, lvl: 2 }), nb, st));
     assert.deepEqual(numbersOf(r.text), WORD_SHOWS);
   });

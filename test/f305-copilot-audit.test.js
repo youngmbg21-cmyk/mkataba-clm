@@ -283,7 +283,7 @@ describe('f305 phase 4 — list_portfolio speaks the graph\'s fourteen keys thro
     win.FOLDERS = win.FOLDERS || { proc: { id: 'proc', name: 'Procurement' } };
     win.cKind = win.cKind || (() => 'Supply');
     win.jxCurrency = win.jxCurrency || (() => 'KES');
-    assert.deepEqual(win.graphWhereIds({ counterparty: 'naiv' }), ['MK-1']);
+    assert.deepEqual(win.graphWhereIds({ counterparty: 'navi' }), ['MK-1']);
     assert.deepEqual(win.graphWhereIds({ folder: 'Procurement', status: 'Signed' }), ['MK-1'], 'a folder NAME resolves through the browser\'s own lookup');
     assert.deepEqual(win.graphWhereIds({ status: 'Draft' }), ['MK-2']);
     assert.equal(win.graphWhereIds({}), null);

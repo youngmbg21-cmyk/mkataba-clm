@@ -14,7 +14,7 @@ test('R5-1 an editor cannot record the other side\'s signature by a save', async
   let [c, v] = await get(W.unrestricted, 'MK-B2');
   c.signerPlan = [{ id: 's1', party: 'counterparty', order: 1, name: 'Grace Njeri', email: 'grace@client.co.ke', signed: true, signedAt: iso() }];
   c.signatures = [{ party: 'counterparty', name: 'Grace Njeri', email: 'grace@client.co.ke', at: iso(), method: 'otp-verified', form: 'typed' }];
-  c.redlineText = 'Article 1\n\nNaivas pays.'; c.format = 'text';
+  c.redlineText = 'Article 1\n\nNavira pays.'; c.format = 'text';
   const r = await put(W.unrestricted, c, v);
   [c] = await get(W.admin, 'MK-B2');
   assert.notEqual(r.status, 200, 'a signature of theirs with no link behind it was stored');

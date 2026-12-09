@@ -11413,7 +11413,7 @@ function igAsksOtherThan(q, id){
     { const own=String([c.name,c.counterparty,c.type].join(' ')).toLowerCase();
       const kinds=[...n.matchAll(/(?:^|\s)(\p{L}{3,})(?:avtal(?:et|en)?|kontraktet)(?=\s|$)|(?:^|\s)(?:the|a|our|their) (\p{L}{3,}) (?:contract|deal|agreement|lease)(?=\s|$)/gu)].map(m=>m[1]||m[2]).filter(w=>!['this','that','same','current','open','other','first','last','new','signed'].includes(w));
       if(kinds.some(w=>!own.includes(w.slice(0,Math.min(5,w.length))))) return true; }
-    /* MISSPELT NAMES ("kabbras", "the nandi diary contract", "suger"): a word one slip from a word of ANOTHER
+    /* MISSPELT NAMES ("kallimo", "the nandi diary contract", "suger"): a word one slip from a word of ANOTHER
        contract's name or party, and not this contract's own (hsEdit, the one search's words) */
     if(typeof window.hsEdit==='function'){
       const words=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>=5);

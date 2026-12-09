@@ -92,7 +92,7 @@ function samplePortfolio(market){
     mk('Corrugated Carton Supply','Statveck Industries Ltd',14500000,'Draft','PK','18 Jul 2026',null),
     // — Manufacturing & Production —
     mk('Co-Packing — Powdered Beverages','Kevaro Kenya Ltd',60000000,'Signed','CM','07 Jul 2026','2027-12-31'),
-    mk('Contract Manufacturing — Bar Soap','Orbit Products Africa Ltd',40000000,'Under Review','CM','14 Jul 2026','2027-09-30'),
+    mk('Contract Manufacturing — Bar Soap','Orbis Products Africa Ltd',40000000,'Under Review','CM','14 Jul 2026','2027-09-30'),
     mk('Tolling Agreement — Detergent Powder','Kanu Oil Refineries Ltd',33000000,'Under Review','CM','12 Jul 2026',null),
     mk('Filling Line Lease & Maintenance','Krovik East Africa Ltd',8400000,'Signed','EQ','05 Jul 2026','2029-06-30'),
     mk('Forklift Fleet Lease — Plant','COFA Equipment Kenya',3600000,'Draft','EQ','17 Jul 2026',null),
@@ -113,7 +113,7 @@ function samplePortfolio(market){
     mk('Media Buying — TV & Radio','Regal Media Services',30000000,'Under Review','MK','15 Jul 2026','2027-06-30'),
     mk('Trade Activation & Field Marketing','Olvera Kenya',9600000,'Under Review','MK','12 Jul 2026',null),
     mk('Digital & Influencer Campaign','Alef Group',5400000,'Draft','MK','18 Jul 2026',null),
-    mk('Sponsorship — FKF Premier League','Kandanda Kenya Federation',18000000,'Declined','MK','01 Jul 2026',null),
+    mk('Sponsorship — Kandanda Premier League','Kandanda Kenya Federation',18000000,'Declined','MK','01 Jul 2026',null),
     // — Corporate & Compliance —
     mk('Mutual NDA — New Product Development','Gavardin East Africa',0,'Signed','ND','05 Jul 2026','2027-07-31'),
     mk('Head Office Lease — Westlands','Brivam Properties',42000000,'Signed','LE','03 Jul 2026','2030-06-30'),

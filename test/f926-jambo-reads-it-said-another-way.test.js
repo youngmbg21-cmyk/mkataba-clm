@@ -191,7 +191,7 @@ describe('f926 (7) the free reader reads it said another way', () => {
     assert.equal(N.navRead('make an amendment to the Westlands lease'), null);
   });
   test('a clause of the party\'s one contract, the party misspelt', () => {
-    const a = N.navRead('clause 7 of kabbras');
+    const a = N.navRead('clause 7 of kallimo');
     assert.deepEqual([a.nav.cid, a.nav.num], ['MK-A1', '7']);
   });
   test('adding a user is the team page for an admin, walled for anyone else', () => {

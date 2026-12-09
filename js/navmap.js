@@ -113,7 +113,7 @@ function navPartiesIn(t){
   }
   /* a whole name beats a first word */
   const whole = hits.filter(h => h.full); if (hits.length) return (whole.length ? whole : hits).map(h => h.p);
-  /* A NAME ONE SLIP AWAY ("kabbras", "naivass"; stage 3d): a word of six letters or more one slip from the first
+  /* A NAME ONE SLIP AWAY ("kallimo", "naviras"; stage 3d): a word of six letters or more one slip from the first
      word of exactly one party's name (the one search's own measure) */
   if (typeof hsEdit !== 'function') return [];
   const said = t.trim().split(' ').filter(w => w.length >= 6);
