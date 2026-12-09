@@ -88,6 +88,12 @@ Waiting like the rest, but to be decided first (owner, 9 Dec 2026: "add a sectio
 - **Where it came from:** the Webhooks and Mailroom fixes (pull request #1241), finding W5.
 - **Notes:** the limit refuses a file that unpacks to more than 200 times its size; it guards against "zip bombs".
 
+### P-73 · The phone-alerts test switch that lets any address through
+- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **What:** phone alerts have a test-only switch (`PUSH_ENDPOINT_TEST_PREFIX`) that lets an alert go to any address starting with a chosen prefix, whenever the server is not marked "production". Decide: remove it (and rebuild the three tests that use it on the fake test network), or keep it.
+- **Where it came from:** the Deep Check of the outside-anchor and file-gate fixes (pull request #1242).
+- **Notes:** off on the live site (Render sets production), but open on any server where that setting is missing. Your rule says never loosen the address check behind a test switch that could be set in production. Tests that use it: f865 (phone alerts), deepcheck-fixes, and the browser check alerts-on-your-phone-verify.
+
 ## Waiting
 
 ### P-1 · Outdent on a lettered point should stick
