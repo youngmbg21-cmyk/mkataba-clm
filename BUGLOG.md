@@ -24915,3 +24915,14 @@ Fixed (8 Dec 2026, Rule 16 follow-up after GitHub's checks on #1231): the watchd
 - Fixed: the template-version test compared the whole contract as the server sends it, and "Made from" (`_tpl`, a reading of the template today) rightly moved from v1 to v2 when v2 was published — so the check went red though the contract itself was untouched. The contract is now compared byte for byte apart from that reading, and the reading itself is checked to move v1 → v2 (f104).
 - Fixed: the after-you-send browser check gave up after 12 s on a slow GitHub machine, before the History line and their copy's new wording had landed (same code green the run before). It now waits for both, bounded at 30 s.
 - Fixed: the Jambo panel sweep read a page's links before the links line had fitted itself, so a link the fit then left out ("Calendar" on Home · Contracts) counted as lost (same code green the run before). It now reads them once two reads agree, bounded at 5 s.
+
+## 9 Dec 2026 — Webhooks and Mailroom audit fixes (Rules 12–14)
+- Fixed (W1): the Mailroom's plain key worked with no time stamp, so a copied post could be replayed. It now works only if an admin switches it on; off for a new set-up with a warning; kept on for set-ups that already used it.
+- Fixed (W2): a faked From line was believed and the email filed to that HaTi person. The From line is now "not verified" unless the mail provider's check passed AND an admin listed the address.
+- Fixed (W3): after a crash, an email with no Message-ID sent again was filed twice. Each is now filed once by its fingerprint.
+- Fixed (W4): Message-IDs in different capitals or with spaces counted as different emails. They are now cleaned the same way and stored once; old rows gain a cleaned twin (adds only).
+- Fixed (W5): a Word file with a zip, program or script packed inside was filed. Every file door now looks inside and refuses it, with limits on parts, size and squeeze ratio.
+- Fixed (W6): the skipped-attachments list had no limit. At most 10 are named, plus a count.
+- Fixed (W7): outgoing mail that failed on its first try was lost. It now goes to the job queue with retries and back-off; a failed one shows on the outbox with Try again.
+- Fixed: the audit check that every server fetch goes through the address guard flagged Rule 8's own anchor fetch (red on the base); it now leaves that one setting-owned address out.
+- Fixed: two string compares of secrets could end early on a length difference; both sides are now hashed first, then compared in constant time.
