@@ -23668,8 +23668,10 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
   let hoScan = null;
   if (act === 'hand' && b.file && typeof b.file.content === 'string' && b.file.content) {
     let hb = null; try { hb = Buffer.from(b.file.content.replace(/\s+/g, ''), 'base64'); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (1)', _); hb = null; }
-    let isWord = false; try { isWord = !!(hb && tplZipEntry(hb, 'word/document.xml')); } catch (_) { hatiQuiet('server:POST /api/contracts/:id/handover (2)', _); isWord = false; }
-    if (isWord) {
+    /* a zip by its first bytes, never by unpacking it: the gate looks before anything is opened (9 Dec 2026 — it unpacked
+       word/document.xml first to decide). A file that is no zip at all is refused below, in that check's own words. */
+    const isZip = !!(hb && hb.length > 4 && hb[0] === 0x50 && hb[1] === 0x4b && hb[2] === 0x03 && hb[3] === 0x04);
+    if (isZip) {
       const g = await fileGate(hb, { name: clean(b.file.filename).slice(0, 120), mime: HO_DOCX_MIME, allow: FILE_KINDS_WORD, max: FILE_MAX_BYTES });
       if (!g.ok) return res.status(g.status).json({ error: g.error, fileRefused: true });
       hoScan = g.scan;
@@ -38867,6 +38869,12 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
   if (!isZip && !isPdf)
     return res.status(400).json({ error: 'That is not a Word (.docx) or PDF file — the converter reads those two kinds' });
 
+  /* E12: the one gate — macros, script in a PDF, a name that says another kind, a zip inside, and the virus scan —
+     before the file is unpacked, kept or the model is asked anything (9 Dec 2026: it ran after tplDocxStructure and
+     tplPdfInspect had already unpacked the file, so a file the gate refuses was opened first) */
+  const gate = await fileGate(bytes, { name: clean(b.fileName).slice(0, 200), mime: m[1], allow: FILE_KINDS_PAPER, max: TPL_UPLOAD_MAX });
+  if (!gate.ok) return res.status(gate.status).json({ error: gate.error, fileRefused: true });
+  res.setHeader('X-HaTi-File-Scan', gate.scan.state);
   let structure = null, pdf = null;
   if (isPdf) {
     pdf = tplPdfInspect(bytes);
@@ -38877,11 +38885,6 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
     if (!structure) return res.status(400).json({ error: 'The file has a zip wrapper but no Word document inside (word/document.xml is missing)' });
     if (!structure.length) return res.status(400).json({ error: 'No readable text found in the document' });
   }
-  /* E12: the one gate — macros, script in a PDF, a name that says another kind, and the virus scan — before the file
-     is kept or the model is asked anything */
-  const gate = await fileGate(bytes, { name: clean(b.fileName).slice(0, 200), mime: m[1], allow: FILE_KINDS_PAPER, max: TPL_UPLOAD_MAX });
-  if (!gate.ok) return res.status(gate.status).json({ error: gate.error, fileRefused: true });
-  res.setHeader('X-HaTi-File-Scan', gate.scan.state);
   const key = aiKey();
   if (!key) return res.status(409).json({ error: 'The converter needs Jambo engine — an admin adds the Anthropic API key under Team & Settings', needsKey: true });
 

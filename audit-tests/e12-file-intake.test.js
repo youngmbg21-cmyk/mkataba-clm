@@ -256,6 +256,20 @@ describe('E12 (2) every door refuses the four attacks, and (3) says that no scan
     const t = await D.files.send(TXT, 'terms.txt', 'text/plain');
     assert.match(String(t.scan && t.scan.said), /no virus scanner/i, 'said in words, not just a flag');
   });
+  /* THE GATE LOOKS BEFORE THE FILE IS OPENED (9 Dec 2026): the template converter and the agreed-file handover each
+     unpacked a Word file's words (word/document.xml) before the one gate saw it — the handover even used that read to
+     decide whether to ask the gate at all, so a file the read choked on was never gated. Now both ask the gate first:
+     a Word file whose words are a zip bomb is refused BY THE GATE, in its words (fileRefused), never by a reader. */
+  for (const name of ['templates', 'handover']) {
+    test(`E12-2 ${name}: the gate looks before the file is unpacked (a zip bomb inside a Word file)`, async () => {
+      const bomb = Buffer.from(zip([{ name: '[Content_Types].xml', data: '<Types/>' }, { name: 'word/document.xml', data: Buffer.alloc(80 * 1024 * 1024) }]));
+      assert.ok(bomb.length < 400 * 1024, 'a small file: ' + bomb.length);
+      const r = await D[name].send(bomb, 'agreed.docx', DOCX_MIME);
+      assert.ok(r.refused, name + ' refuses it (status ' + r.status + ')');
+      assert.equal(r.json && r.json.fileRefused, true, name + ' refused it at the gate, not in a reader: ' + JSON.stringify(r.json).slice(0, 200));
+      assert.match(String(r.json.error), /zip bomb/, 'in the gate\'s own words');
+    });
+  }
   test('E12-2 a safe SVG logo is still taken; the logo door types it by its bytes', async () => {
     const r = await D.branding.send(SAFE_SVG, 'logo.svg', 'image/svg+xml');
     assert.ok(!r.refused, 'a plain SVG logo is a logo: ' + r.why);
