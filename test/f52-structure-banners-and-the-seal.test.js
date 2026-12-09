@@ -296,7 +296,7 @@ describe('printing a signed contract', () => {
         execution: { textHash: '76522835 0E8c989bb2740Bcee75Ef8b27B0c6745d8b9853e1f0499305a59526'.replace(/ /g, '') },
         audit: [{ at: '2026-07-27T16:30:00Z', user: 'Young Mbagaya', action: 'Signed',
           detail: 'Executed and sealed' }],
-        signatures: [{ party: 'first', name: 'Young Mbagaya', email: 'youngmbg21@gmail.com',
+        signatures: [{ party: 'first', name: 'Young Mbagaya', email: 'owner.signer@example.com',
           form: 'type', at: '2026-07-27T16:30:00Z' }] }),
       ...over });
     p.win.exportPDF(c, opts);
@@ -314,7 +314,7 @@ describe('printing a signed contract', () => {
   test('with who signed, how and when', () => {
     const r = printed();
     assert.match(r.text, /Young Mbagaya/);
-    assert.match(r.text, /youngmbg21@gmail\.com/);
+    assert.match(r.text, /owner\.signer@example\.com/);
     assert.match(r.text, /type signature/);
     assert.match(r.text, /First party/);
   });

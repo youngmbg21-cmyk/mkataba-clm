@@ -37,7 +37,8 @@ describe('f115 — the signing route, server side', () => {
       payload: payloadFor(id, 'Warehousing Agreement'), channel: 'email',
       recipient: { name, email }, expiryDays: 30, durable: false, purpose: 'sign', signerId } });
 
-  const turnMails = async to => ((await W.admin.json('/api/outbox')).items || [])
+  /* S1 (secrets audit): the outbox keeps "…"; the link is read the way an admin now hands it over (Show link) */
+  const turnMails = async to => (await require('./helpers').outboxShown(W.admin))
     .filter(m => /your turn to sign/i.test(m.subject || '') && m.to_addr === to);
 
   before(async () => {

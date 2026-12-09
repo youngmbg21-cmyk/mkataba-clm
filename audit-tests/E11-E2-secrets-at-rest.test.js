@@ -336,12 +336,15 @@ describe('E11/E2 — what an older HaTi kept in plain is sealed on start, and ke
 });
 
 describe('E11 — when HATI_SECRET_KEY is missing or too short', () => {
-  test('missing: a key file is made OUTSIDE the database (0600), the server says so, and secrets are still sealed', async () => {
+  /* updated by S2 (secrets audit, 9 Dec 2026): the key file was made INSIDE the data folder (<HATI_DATA>/hati-secret.key);
+     in local mode it is now made in a folder of its own beside it (<HATI_DATA>-key/), apart from the database and backups */
+  test('missing (local mode): a key file is made OUTSIDE the database and its folder (0600), the server says so, and secrets are still sealed', async () => {
     const h = await H.startHati({ HATI_SECRET_KEY: '' });
     try {
       const W = await H.seedWorkspace(h, { approvalRules: [] });
-      const file = path.join(h.dataDir, 'hati-secret.key');
+      const file = path.join(h.dataDir + '-key', 'hati-secret.key');
       assert.ok(fs.existsSync(file), 'the key file was made');
+      assert.equal(fs.existsSync(path.join(h.dataDir, 'hati-secret.key')), false, 'and not in the data folder');
       assert.equal(fs.statSync(file).mode & 0o777, 0o600, 'readable by the server\'s own user only');
       assert.match(h.log(), /HATI_SECRET_KEY is not set/, 'the server says the key is not in the host\'s secret store');
       await W.admin.json('/api/ai/config', { method: 'PUT', body: { key: AI_KEY } });
@@ -363,7 +366,7 @@ describe('E11 — when HATI_SECRET_KEY is missing or too short', () => {
       const a = h2.client('admin'); await a.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } });
       assert.equal((await a.json('/api/ai/config')).source, 'settings');
       assert.notEqual(withDb(dir, d => JSON.parse(d.prepare("SELECT json FROM settings WHERE key='aiKey'").get().json)), before);
-    } finally { await h2.stop(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
+    } finally { await h2.stop(); for (const d of [dir, dir + '-key']) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) {} } }
   });
 
   test('too short: the server refuses to start and says why (an odd value, never silently weak)', async () => {

@@ -122,10 +122,10 @@ describe('f1396 #2 a template\'s example is a hint, never a term', () => {
 });
 
 describe('f1396 #7 an email in the sentence fills Their email', () => {
-  const SAID = 'One-year raw material supply agreement with Mbagaya Minerals Ltd (Kenya), SEK 2,000,000 per year, 30-day payment, email young.mbagaya@yahoo.com';
+  const SAID = 'One-year raw material supply agreement with Mbagaya Minerals Ltd (Kenya), SEK 2,000,000 per year, 30-day payment, email young.mbagaya@example.org';
   test('the free reader reads the address for the Their email box', () => {
     const f = reader('SEK').draftWordsRead(SAID).find(x => x.k === 'email');
-    assert.ok(f, 'an email fact'); assert.deepEqual({ ...f.put }, { cpemail: 'young.mbagaya@yahoo.com' });
+    assert.ok(f, 'an email fact'); assert.deepEqual({ ...f.put }, { cpemail: 'young.mbagaya@example.org' });
   });
   test('the sheet names the fact and every form\'s box takes the address', () => {
     assert.match(WZ, /purpose:'for', cpemail:'email'(?:, side:'side')? \};/);
@@ -143,12 +143,12 @@ describe('f1396 #7 an email in the sentence fills Their email', () => {
     const tool = input => [{ type: 'tool_use', id: 'tu_1', name: 'draft_from_sentence', input }];
     test('every paper is offered Their email; an address answers it and is never "Not applied"', async () => {
       ai.reset();
-      ai.script(tool({ templateId: 'RM', why: 'fits', fields: [{ key: 'cpemail', value: 'young.mbagaya@yahoo.com', quote: 'young.mbagaya@yahoo.com' }],
-        not_applied: ['email young.mbagaya@yahoo.com', '30-day payment'] }));
+      ai.script(tool({ templateId: 'RM', why: 'fits', fields: [{ key: 'cpemail', value: 'young.mbagaya@example.org', quote: 'young.mbagaya@example.org' }],
+        not_applied: ['email young.mbagaya@example.org', '30-day payment'] }));
       const r = await W.admin.json('/api/ai/draft', { method: 'POST', body: { sentence: SAID, candidates: CANDS } });
       const sent = JSON.stringify(ai.calls[ai.calls.length - 1].body);
       assert.match(sent, /cpemail/, 'the model is asked the box');
-      assert.deepEqual(r.fields, [{ key: 'cpemail', value: 'young.mbagaya@yahoo.com', quote: 'young.mbagaya@yahoo.com' }]);
+      assert.deepEqual(r.fields, [{ key: 'cpemail', value: 'young.mbagaya@example.org', quote: 'young.mbagaya@example.org' }]);
       assert.deepEqual(r.notApplied, ['30-day payment']);
     });
     test('an address not in their words is never put in the box', async () => {

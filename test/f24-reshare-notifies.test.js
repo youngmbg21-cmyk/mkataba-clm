@@ -47,7 +47,8 @@ describe('F24 — the server actually notifies on refresh', () => {
     const r = await W.admin.json('/api/shares/' + made.token + '/payload', { method: 'PUT',
       body: { payload: payloadFor('MK-RS', 'WORDING v2 — revised') } });
 
-    const after = await W.admin.json('/api/outbox');
+    /* S1 (secrets audit): the outbox keeps "…"; the link is read the way an admin now hands it over (Show link) */
+    const after = { items: await require('./helpers').outboxShown(W.admin) };
     assert.equal(after.items.length, before + 1, 'exactly one message must go out');
     const msg = after.items[0];
     assert.match(String(msg.to_addr), /erik@nordkust\.se/, 'it must go to the counterparty');

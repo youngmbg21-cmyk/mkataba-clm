@@ -38,7 +38,10 @@
 # never put it on the disk. Lose it and the stored secrets and files cannot be
 # opened again — keep a copy in your password manager. To change it, set the
 # new value and put the old one in HATI_SECRET_KEY_PREVIOUS for one start.
-# Without it the server makes a key file on the disk and warns on every start.
+# REQUIRED (secrets audit S2, 9 Dec 2026): with NODE_ENV=production the server
+# REFUSES TO START without it. A server that used the old key file on the disk:
+# copy that file's contents ($HATI_DATA/hati-secret.key) into HATI_SECRET_KEY
+# BEFORE deploying this version, then delete the file after one good start.
 #
 # DISK ENCRYPTION: whether Render encrypts this persistent disk at rest is a
 # fact about the host that HaTi cannot check from its code — confirm it on

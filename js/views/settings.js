@@ -3045,6 +3045,8 @@ async function stYouLoad(){
       api('me/totp').catch((err)=> { globalThis.hatiQuiet?.('views/settings:stYouLoad (2)', err); return null; })]);
     if(ss&&Array.isArray(ss.sessions)){ _stYouFacts.devices=ss.sessions.length; _stYouFacts.sessions=ss.sessions; }
     if(ts&&typeof ts.recoveryLeft==='number') _stYouFacts.codes=ts.recoveryLeft;
+    /* S4: codes of the older, shorter kind still work until a new set is made — the codes line says so */
+    _stYouFacts.codesOld=!!(ts&&ts.recoveryOld);
     _stYouFacts.loaded=true;
     /* the section redrawn where it stands — a form open in one of its rows
        stays open (stYouCardRepaint keeps it) */
@@ -3054,7 +3056,8 @@ async function stYouLoad(){
 }
 function stCodesLeftText(){
   const n=_stYouFacts.codes;
-  return n==null?i18t('st_you_codes_unknown'):i18tn('st_you_codes_left',n,{n});
+  const left=n==null?i18t('st_you_codes_unknown'):i18tn('st_you_codes_left',n,{n});
+  return (_stYouFacts.codesOld&&n)?i18t('st_you_codes_old',{left}):left;
 }
 const stLangName=()=>{ const id=(typeof langId==='function')?langId():''; const L=(typeof LANGUAGES!=='undefined'?LANGUAGES:[]).find(l=>l.id===id); return (L&&(L.name||L.label))||id; };
 const stOpensWord=()=>i18t('st_opens_'+((typeof contractOpensOn==='function')?contractOpensOn():'jambo'));
@@ -3740,7 +3743,7 @@ async function stCodesNew(){
   let r=null;
   try{ r=await api('me/totp/recovery','POST',{ code:String(code).trim() }); }
   catch(e){ toast((e&&e.message)||i18t('ts_failed'),'err'); return; }
-  _stYouFacts.codes=(r&&Array.isArray(r.recovery))?r.recovery.length:null;
+  _stYouFacts.codes=(r&&Array.isArray(r.recovery))?r.recovery.length:null; _stYouFacts.codesOld=false;
   openModal(`<div style="padding:24px">
     <h3 style="margin:0 0 6px;font-size:var(--t-card);font-weight:var(--w-title);font-family:var(--font-heading)">${esc(i18t('ts_recovery_title'))}</h3>
     <p class="st-note" style="margin:0 0 10px">${esc(i18t('ts_recovery_msg'))}</p>
@@ -6851,15 +6854,34 @@ async function stHooksLoad(){
   const rows=state.webhooks||[];
   if(!rows.length){ host.innerHTML=`<p class="st-note" style="margin:0">${esc(i18t('st_hooks_none'))}</p>`; return; }
   host.innerHTML=rows.map(w=>{
-    const tone=w.lastOk===false?'ruby':(w.lastOk?'green':'steel');
-    const said=w.lastAt?`${w.lastOk?i18t('st_hooks_ok'):i18t('st_hooks_bad')} · ${esc(w.lastStatus||'')}`:i18t('st_hooks_never');
+    const tone=(w.paused||w.unclaimed)?'amber':(w.lastOk===false?'ruby':(w.lastOk?'green':'steel'));
+    /* S8: a webhook a former admin set says who and why, and waits for Confirm or Replace secret */
+    const said=w.paused?i18t('st_hooks_paused',{ name:w.paused.name, why:i18t(w.paused.why==='downgraded'?'st_hooks_paused_down':'st_hooks_paused_removed') })
+      /* deep check M1: one made before HaTi kept who made it, matching no admin — it still sends, and waits to be confirmed */
+      :w.unclaimed?i18t('st_hooks_unclaimed')
+      :(w.lastAt?`${w.lastOk?i18t('st_hooks_ok'):i18t('st_hooks_bad')} · ${w.lastStatus||''}`:i18t('st_hooks_never'));
     return `<div style="display:flex;align-items:center;gap:9px;font-size:var(--t-meta)">
       <span class="pill-x" style="background:var(--st-${tone}-bg);color:var(--st-${tone}-fg);flex:none">${w.active?i18t('st_hooks_live'):i18t('st_hooks_off')}</span>
       <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(w.url)}
         <span class="st-note" style="margin:0">${esc(said)}</span></span>
+      ${(w.paused||w.unclaimed)?`<button data-wh-ok="${esc(w.id)}" style="${ST_BTN_SM};flex:none">${i18t('st_hooks_confirm')}</button>`:''}
+      <button data-wh-new="${esc(w.id)}" style="${ST_BTN_SM};flex:none">${i18t('st_hooks_replace')}</button>
       <button data-wh-del="${esc(w.id)}" style="${ST_BTN_SM};flex:none">${i18t('st_hooks_remove')}</button>
     </div>`;
   }).join('');
+  host.querySelectorAll('[data-wh-ok]').forEach(b=>b.addEventListener('click',async()=>{
+    const hw=(state.webhooks||[]).find(x=>x.id===b.getAttribute('data-wh-ok'));
+    if(!await confirmDialog({ title:i18t('st_hooks_confirm_q'), message:i18t(hw&&hw.unclaimed?'st_hooks_claim_msg':'st_hooks_confirm_msg'), confirmLabel:i18t('st_hooks_confirm') })) return;
+    try{ await api('webhooks/'+encodeURIComponent(b.getAttribute('data-wh-ok'))+'/confirm','POST',{}); toast(i18t('st_hooks_confirmed'),'ok');
+      Promise.resolve(stHooksLoad()).catch(err => globalThis.hatiQuiet?.('views/settings:stHooksLoad (3)', err)); stRepaintRow('webhooks'); }
+    catch(e){ stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
+  }));
+  host.querySelectorAll('[data-wh-new]').forEach(b=>b.addEventListener('click',async()=>{
+    if(!await confirmDialog({ title:i18t('st_hooks_replace_q'), message:i18t('st_hooks_replace_msg'), confirmLabel:i18t('st_hooks_replace') })) return;
+    try{ const r=await api('webhooks/'+encodeURIComponent(b.getAttribute('data-wh-new'))+'/secret','POST',{});
+      await stHooksLoad(); stRepaintRow('webhooks'); stHooksSecretShow(r.secret); }
+    catch(e){ stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
+  }));
   host.querySelectorAll('[data-wh-del]').forEach(b=>b.addEventListener('click',async()=>{
     if(!await confirmDialog({ title:i18t('st_hooks_remove_q'), message:i18t('st_hooks_remove_msg'),
       confirmLabel:i18t('st_hooks_remove') })) return;
@@ -6877,18 +6899,21 @@ async function stHooksAdd(){
     const r=await api('webhooks','POST',{ url, events });
     const box=document.getElementById('wh-url'); if(box) box.value='';
     await stHooksLoad(); stRepaintRow('webhooks');
-    /* THE SECRET IS SHOWN ONCE. It is what proves a delivery came from HaTi;
-       a screen that could re-read it would hand it to anybody who reaches the
-       screen. Said plainly rather than left for somebody to discover. */
+    stHooksSecretShow(r.secret);
+  }catch(e){ stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
+}
+/* THE SECRET IS SHOWN ONCE — when a webhook is made, and when its secret is replaced (S8). It is what proves a delivery
+   came from HaTi; a screen that could re-read it would hand it to anybody who reaches the screen. Said plainly rather
+   than left for somebody to discover. */
+function stHooksSecretShow(secret){
     openModal(`<div style="padding:24px">
       <h3 style="font-family:var(--font-heading);font-weight:var(--w-strong);font-size:var(--t-section);margin:0 0 6px">${i18t('st_hooks_secret_title')}</h3>
       <p class="st-note" style="margin:0 0 10px">${esc(i18t('st_hooks_secret_msg'))}</p>
-      <div style="font-family:var(--font-mono);font-size:var(--t-body);background:var(--color-bg);border:1px solid var(--color-divider);border-radius:var(--radius);padding:10px var(--s-3);word-break:break-all;user-select:all">${esc(r.secret)}</div>
+      <div style="font-family:var(--font-mono);font-size:var(--t-body);background:var(--color-bg);border:1px solid var(--color-divider);border-radius:var(--radius);padding:10px var(--s-3);word-break:break-all;user-select:all">${esc(secret)}</div>
       <div style="display:flex;justify-content:flex-end;margin-top:var(--s-3)">
         <button id="wh-done" class="ui-btn ui-btn-primary">${i18t('ts_done')}</button>
       </div></div>`,{ maxWidth: DLG_W.m });
     document.getElementById('wh-done')?.addEventListener('click',()=>closeModal());
-  }catch(e){ stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
 }
 /* ---- EXCHANGE RATES (W2-1) ----
    A LIST, then one add/replace row. Painted rather than re-rendered, because
@@ -10084,31 +10109,31 @@ function stEngineBodyHtml(){
 }
 function stWireEngine(){
   if(!API_MODE()){
-    /* Local mode: no server to hold the key — persist it in this browser so the
-       field is present and remembered; Copilot still uses the built-in
-       interpreter. */
+    /* Local mode: no server to hold the key. S7 (secrets audit, 9 Dec 2026): it is held in this tab's memory for the
+       sitting only (localAiKeySet, js/ai.js) — never saved in the browser — and the status line says so. Jambo still
+       uses the built-in interpreter without it. */
     const st=document.getElementById('ai-cfg-status');
-    const refresh=()=>{ const k=lsGet('hati.v1.aikey');
+    const refresh=()=>{ const k=_localAiKey();
       /* Painted BEFORE the early return: the status line and the verb are two
          readings of one fact, and a panel drawn without its status element
          must still not offer a press that would do nothing. */
       stPaintKeyClear(k?'settings':null);
       if(!st) return;
-      st.innerHTML=k?`<span style="color:var(--st-green-fg);font-weight:var(--w-strong)">● Configured</span> · key ••••${String(k).slice(-4)} stored in this browser — Jambo is live.`
-                    :`<span style="color:var(--st-amber-fg);font-weight:var(--w-strong)">● Not configured</span> — Jambo and Jambo features use the built-in interpreter.`; };
+      st.innerHTML=k?`<span style="color:var(--st-green-fg);font-weight:var(--w-strong)">● ${esc(i18t('set_key_local_on'))}</span> · ${esc(i18t('set_key_local_on_line',{last4:String(k).slice(-4)}))}`
+                    :`<span style="color:var(--st-amber-fg);font-weight:var(--w-strong)">● ${esc(i18t('set_key_local_off'))}</span> — ${esc(i18t('set_key_local_off_line'))}`; };
     refresh();
     const refreshAiIndicators=()=>{ if(typeof renderSideUser==='function') renderSideUser(); if(typeof updateAiBrainPill==='function') updateAiBrainPill(); };
     document.getElementById('ai-key-save')?.addEventListener('click',()=>{
       const inp=document.getElementById('ai-key'); const key=(inp?.value||'').trim();
       if(!key){ stDrawerRefuse(i18t('set_enter_key')); return; }
       if(!aiKeyLooksRight(key)){ stDrawerRefuse(i18t('set_key_not_a_key')); return; }
-      lsSet('hati.v1.aikey', key); inp.value='';
+      localAiKeySet(key); inp.value='';
       stDrawerClearRefusal();
       toast(i18t('set_t_key_saved',{last4:key.slice(-4)})); refresh(); refreshAiIndicators();
     });
     document.getElementById('ai-key-clear')?.addEventListener('click',async()=>{
       if(!await confirmDialog({title:'Remove the stored Jambo key?', message:i18t('set_key_remove_msg'), confirmLabel:'Remove key', danger:true})) return;
-      localStorage.removeItem('hati.v1.aikey'); toast(i18t('set_key_removed')); refresh(); refreshAiIndicators();
+      localAiKeySet(''); toast(i18t('set_key_removed')); refresh(); refreshAiIndicators();
     });
     return;
   }
@@ -10123,9 +10148,20 @@ function stWireEngine(){
       stPaintKeyClear(c.source);
       _aiEnvKey=!!c.envKey;
       const fast=c.tiers?.fast?.model||c.models?.fast||c.model||'', deep=c.tiers?.deep?.model||c.models?.deep||'';
-      el.innerHTML=c.configured
+      el.innerHTML=(c.configured
         ?`<span class="text-brand-600">${i18t('set_configured')}</span> · ${i18t('set_key')} ${c.hint}${c.source==='env'?i18t('set_key_from_env'):''}`
-        :`<span class="text-gold-600">${i18t('set_not_configured')}</span>${i18t('set_falls_back')}`;
+        :`<span class="text-gold-600">${i18t('set_not_configured')}</span>${i18t('set_falls_back')}`)
+        /* S8: the key a former admin saved waits — said with who and why, and Confirm beside it (a new key typed below replaces it) */
+        +(c.paused?`<br><span style="color:var(--st-amber-fg)">${esc(i18t('set_key_paused',{ name:c.paused.name, why:i18t(c.paused.why==='downgraded'?'st_hooks_paused_down':'st_hooks_paused_removed') }))}</span>
+          <button id="ai-key-confirm" style="${ST_BTN_SM}">${esc(i18t('set_key_confirm'))}</button>`
+        /* deep check M1: a key saved before HaTi kept who saved it — it works, and waits for Confirm (or a new key) */
+        :c.unclaimed?`<br><span style="color:var(--st-amber-fg)">${esc(i18t('set_key_unclaimed'))}</span>
+          <button id="ai-key-confirm" style="${ST_BTN_SM}">${esc(i18t('set_key_confirm'))}</button>`:'');
+      document.getElementById('ai-key-confirm')?.addEventListener('click',async()=>{
+        if(!await confirmDialog({ title:i18t('set_key_confirm_q'), message:i18t(c.unclaimed?'set_key_claim_msg':'set_key_confirm_msg'), confirmLabel:i18t('set_key_confirm') })) return;
+        try{ await api('ai/config','PUT',{ confirmKey:true }); toast(i18t('set_key_confirmed'),'ok'); Promise.resolve(refreshAiCfg()).catch(err => globalThis.hatiQuiet?.('views/settings:aiKeyConfirm', err)); }
+        catch(e){ stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
+      });
       const set=(id,v)=>{ const n=document.getElementById(id); if(n) n.textContent=v||'—'; };
       set('ai-model-fast-cur',fast); set('ai-model-deep-cur',deep);
       const fill=(id,v)=>{ const n=document.getElementById(id); if(n&&document.activeElement!==n) n.value=v||''; };
@@ -10317,9 +10353,22 @@ function stLoadOutbox(){
             ${it.detail?`<div class="mt-1 text-[10px] text-gold-700 bg-gold-500/10 rounded px-1.5 py-1 leading-relaxed">${i18t('set_why_failed',{why:esc(it.detail)})}</div>`:''}
             ${it.dev_hint?`<div class="mt-1 text-[10px] font-mono text-gold-700 bg-gold-500/10 rounded px-1.5 py-0.5 inline-block">${esc(it.dev_hint)}</div>`:''}
             ${!it.sent&&it.job_id&&it.job_status==='failed'?`<button type="button" data-st-ob-retry="${esc(it.job_id)}" style="${ST_BTN_SM};margin-top:var(--s-1)">${esc(i18t('set_mailroom_jobs_retry'))}</button>`:''}
+            ${it.revealable?`<button type="button" data-st-ob-show="${esc(it.id)}" style="${ST_BTN_SM};margin-top:var(--s-1)">${esc(i18t('set_outbox_show'))}</button><div data-st-ob-shown="${esc(it.id)}" hidden></div>`:''}
           </div>`).join('')}</div>`:`<div class="text-[11px] text-brand-800/65">${i18t('set_no_messages')}</div>`)+
         /* the stream wall leaves rows out (Deep Check R2-5); how many is said, never a silent trim */
         (Number(r.hidden)>0?`<div class="mt-1.5 text-[10.5px] text-brand-800/65">${esc(i18t('set_outbox_hidden',{n:Number(r.hidden)}))}</div>`:'');
+      /* S1: the sealed link of an email that could not go is shown on a deliberate press — asked first, written in the
+         company's history by the server, shown on this screen only (never stored by the page) */
+      host.querySelectorAll('[data-st-ob-show]').forEach(b=>b.addEventListener('click',async()=>{
+        const id=b.dataset.stObShow, out=host.querySelector(`[data-st-ob-shown="${CSS.escape(id)}"]`);
+        if(!await confirmDialog({title:i18t('set_outbox_show_q'), message:i18t('set_outbox_show_msg'), confirmLabel:i18t('set_outbox_show')})) return;
+        b.disabled=true;
+        try{ const r=await api('outbox/'+encodeURIComponent(id)+'/reveal','POST',{});
+          if(out){ out.hidden=false; out.innerHTML=`<div class="mt-1 text-[10px] font-mono text-gold-700 bg-gold-500/10 rounded px-1.5 py-1 break-all">${esc(r.hint||r.body||'')}</div>`
+            +(r.until?`<div class="mt-0.5 text-[10px] text-brand-800/65">${esc(i18t('set_outbox_shown_until',{when:fmtDT(r.until)}))}</div>`:''); }
+          b.remove(); toast(i18t('set_outbox_shown'),'ok'); }
+        catch(err){ b.disabled=false; toast((err&&err.message)||i18t('co_settings_save_failed'),'err'); }
+      }));
       /* W7: an email HaTi stopped trying is sent back to the queue — one press, said, the list read again */
       host.querySelectorAll('[data-st-ob-retry]').forEach(b=>b.addEventListener('click',async()=>{
         b.disabled=true;

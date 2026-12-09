@@ -34,8 +34,8 @@ const check = (name, pass, detail) => {
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail != null ? ' — ' + detail : ''}`);
 };
 
-const GMAIL = 'juno.contracts@gmail.com';
-const YAHOO = 'cfo.juno@yahoo.com';
+const GMAIL = 'juno.contracts@example.net';
+const YAHOO = 'cfo.juno@example.org';
 const ROUTE = [
   { id: 'sg_cfo', party: 'counterparty', name: 'Amina Juma', role: 'CFO', email: YAHOO, order: 1, signed: false },
   { id: 'sg_us', party: 'internal', name: 'Amina Otieno', role: 'Director', email: 'admin@example.co.ke', order: 2, signed: false },

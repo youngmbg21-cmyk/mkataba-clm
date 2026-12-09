@@ -57,7 +57,7 @@ describe('F10 — a refused email is reported as refused, with the reason', () =
     // The shape Resend actually returns: a status, and a sentence.
     resend.reply(403, { statusCode: 403, name: 'validation_error',
       message: 'You can only send testing emails to your own email address (owner@example.com).' });
-    const r = await share(W, 'gulzcetn@gmail.com');
+    const r = await share(W, 'bounced.reader@example.com');
 
     assert.equal(r.emailSent, false, 'a refused message must not read as sent');
     assert.equal(r.emailConfigured, true,
@@ -73,11 +73,11 @@ describe('F10 — a refused email is reported as refused, with the reason', () =
   });
 
   test('the reason is kept in the outbox, not just flashed once at the sender', async () => {
-    resend.reply(422, { message: 'The gulzcetn@gmail.com address is suppressed after a hard bounce.' });
-    await share(W, 'gulzcetn@gmail.com');
+    resend.reply(422, { message: 'The bounced.reader@example.com address is suppressed after a hard bounce.' });
+    await share(W, 'bounced.reader@example.com');
 
     const ob = await W.admin.json('/api/outbox');
-    const row = ob.items.find(i => i.to_addr === 'gulzcetn@gmail.com' && i.provider === 'resend-http-422');
+    const row = ob.items.find(i => i.to_addr === 'bounced.reader@example.com' && i.provider === 'resend-http-422');
     assert.ok(row, 'the failed attempt must be recorded with its status');
     assert.match(row.detail, /suppressed after a hard bounce/,
       'an admin reading the outbox later must find the reason there');
@@ -118,13 +118,13 @@ describe('F10 — with no provider configured, nothing changes', () => {
   after(async () => { await h.stop(); });
 
   test('the message queues to the outbox and says so, without inventing a refusal', async () => {
-    const r = await share(W, 'gulzcetn@gmail.com');
+    const r = await share(W, 'bounced.reader@example.com');
     assert.equal(r.emailSent, false);
     assert.equal(r.emailConfigured, false, 'this is the genuinely-unconfigured case');
     assert.equal(r.emailError, null, 'no provider was contacted, so no provider refused anything');
 
     const ob = await W.admin.json('/api/outbox');
-    const row = ob.items.find(i => i.to_addr === 'gulzcetn@gmail.com');
+    const row = ob.items.find(i => i.to_addr === 'bounced.reader@example.com');
     assert.equal(row.provider, 'outbox');
     assert.ok(!row.detail);
     assert.ok(row.dev_hint, 'the link still has to be readable by an admin in this mode');

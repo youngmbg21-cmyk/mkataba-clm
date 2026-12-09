@@ -47,7 +47,8 @@ describe('F93 — the server: one delivery email, then quiet rounds', () => {
   });
   after(async () => { await h.stop(); });
 
-  const outbox = async () => (await W.admin.json('/api/outbox')).items;
+  /* S1 (secrets audit): the outbox keeps "…"; the link is read the way an admin now hands it over (Show link) */
+  const outbox = async () => require('./helpers').outboxShown(W.admin);
 
   test('the first send delivers the link by email — the one email with a job', async () => {
     const before = (await outbox()).length;

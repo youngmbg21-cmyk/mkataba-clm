@@ -16,11 +16,11 @@ after(async () => { await h.stop(); });
 test('R7-1a a signing link to an address not on the route does not sign before our signatory, whose step is first', async () => {
   const id = 'MK-R71A';
   await S.create(W, S.base(id, [{ ...S.ours(W), order: 1 }, { ...S.theirs, order: 2 }]));
-  const l = await S.mint(W, id, { name: 'Grace Njeri', email: 'grace.home@gmail.com' });
+  const l = await S.mint(W, id, { name: 'Grace Njeri', email: 'grace.home@example.net' });
   /* FIXED (R7-1): a link to an address the route does not carry is not made at all — said, with the way forward */
   assert.equal(l.status, 409, 'refused at the door: ' + l.text);
   assert.match(l.json.error, /not on the signing order/);
-  const r = l.json.token ? await S.signOn(h, l.json.token, 'grace.home@gmail.com') : { status: 409 };
+  const r = l.json.token ? await S.signOn(h, l.json.token, 'grace.home@example.net') : { status: 409 };
   const [c] = await S.get(W.admin, id);
   assert.notEqual(r.status, 200, `signed out of turn on a link bound to nobody: ${c.signatures.length} signature(s) stored, rows ${c.signerPlan.map(x => x.id + (x.signed ? ' signed' : ' open')).join(', ')}`);
 });
