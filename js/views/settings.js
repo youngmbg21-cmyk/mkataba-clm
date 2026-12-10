@@ -10012,6 +10012,9 @@ function stEngineBodyHtml(){
         ${stLimitField('ai-rate-deep',i18t('set_lim_deep'),i18t('set_lim_deep_sub'),0)}
         ${stLimitField('ai-rate-ocr',i18t('set_lim_ocr'),i18t('set_lim_ocr_sub'),0)}
         ${stLimitField('ai-daily',i18t('set_lim_daily_req'),i18t('set_lim_daily_req_sub'),0)}
+        ${''/* E17 J4 (10 Dec 2026): each person's share of the day, so one person cannot use the company's whole day */}
+        ${stLimitField('ai-person-daily',i18t('set_lim_person_req'),i18t('set_lim_person_req_sub'),0)}
+        ${stLimitField('ai-person-spend',i18t('set_lim_person_spend'),i18t('set_lim_person_spend_sub'),0)}
         ${stLimitField('ai-ocr-pages',i18t('set_lim_ocr_pages'),i18t('set_lim_ocr_pages_sub'),1)}
         ${stLimitField('ai-maxchars',i18t('set_lim_chars'),i18t('set_lim_chars_sub'),1000)}
         ${stLimitField('ai-docchars',i18t('set_lim_doc'),i18t('set_lim_doc_sub'),1000)}
@@ -10188,6 +10191,7 @@ function stWireEngine(){
       fillN('ai-rate-light',lim.rateLight); fillN('ai-rate-deep',lim.rateDeep); fillN('ai-daily',lim.dailyLimit);
       fillN('ai-rate-ocr',lim.rateOcr); fillN('ai-ocr-pages',lim.ocrMaxPages);
       fillN('ai-daily-spend',lim.dailySpendLimit); fillN('ai-estimate-confirm',lim.estimateConfirmAt);
+      fillN('ai-person-daily',lim.personDailyLimit); fillN('ai-person-spend',lim.personDailySpend);
       fillN('ai-maxchars',lim.maxChars); fillN('ai-docchars',lim.docChars); fillN('ai-maxcontracts',lim.maxContracts);
       const th=document.getElementById('ai-thorough'); if(th&&document.activeElement!==th) th.checked=!!lim.thoroughExtract;
       fillN('ai-renewal-max',lim.renewalPrepMax); fillN('ai-log-days',lim.logDays);
@@ -10235,9 +10239,9 @@ function stWireEngine(){
     const whole={ rateLight:num('ai-rate-light'), rateDeep:num('ai-rate-deep'), rateOcr:num('ai-rate-ocr'),
       dailyLimit:num('ai-daily'), maxChars:num('ai-maxchars'), docChars:num('ai-docchars'),
       maxContracts:num('ai-maxcontracts'), ocrMaxPages:num('ai-ocr-pages'),
-      renewalPrepMax:num('ai-renewal-max'), logDays:num('ai-log-days') };
+      renewalPrepMax:num('ai-renewal-max'), logDays:num('ai-log-days'), personDailyLimit:num('ai-person-daily') };
     for(const [k,v] of Object.entries(whole)) if(v!==undefined&&(!Number.isFinite(v)||v<0||Math.floor(v)!==v)){ stDrawerRefuse(i18t('set_t_whole_number',{k})); return; }
-    const cash={ dailySpendLimit:num('ai-daily-spend'), estimateConfirmAt:num('ai-estimate-confirm') };
+    const cash={ dailySpendLimit:num('ai-daily-spend'), estimateConfirmAt:num('ai-estimate-confirm'), personDailySpend:num('ai-person-spend') };
     for(const [k,v] of Object.entries(cash)) if(v!==undefined&&(!Number.isFinite(v)||v<0)){ stDrawerRefuse(i18t('set_t_non_negative',{k})); return; }
     const body={ ...whole, ...cash, thoroughExtract: !!document.getElementById('ai-thorough')?.checked,
       renewalPrep: !!document.getElementById('ai-renewal-prep')?.checked,

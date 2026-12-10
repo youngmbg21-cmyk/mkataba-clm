@@ -4582,7 +4582,8 @@ const BODY_SHAPES = {
   'POST /api/ai/allowance/document': { count: 'num' },
   'PUT /api/ai/config': { key: 'str', model: 'str', modelFast: 'str', modelDeep: 'str', clear: 'bool', rateLight: 'num|str', rateDeep: 'num|str', rateOcr: 'num|str',
     dailyLimit: 'num|str', maxChars: 'num|str', docChars: 'num|str', maxContracts: 'num|str', dailySpendLimit: 'num|str', estimateConfirmAt: 'num|str',
-    ocrMaxPages: 'num|str', thoroughExtract: 'bool', renewalPrep: 'bool', renewalPrepMax: 'num|str', navigate: 'bool', rates: 'obj', logDays: 'num|str' },
+    ocrMaxPages: 'num|str', thoroughExtract: 'bool', renewalPrep: 'bool', renewalPrepMax: 'num|str', navigate: 'bool', rates: 'obj', logDays: 'num|str',
+    personDailyLimit: 'num|str', personDailySpend: 'num|str' },
   'POST /api/ai/search': { question: 'str', candidates: 'arr' },
   'POST /api/ai/graph': { query: 'text', contracts: 'arr', history: 'arr', activeIds: 'arr', screen: 'obj', total: 'num' },
   'POST /api/board/analyst': { question: 'str', guide: 'text', board: 'text', story: 'text', chart: 'text', steps: 'arr', lang: 'str' },
@@ -5823,7 +5824,7 @@ function aiBudgetGuard(req, res, next) {
   const wantsAllowance = !!(req.body && req.body.allowance) && (feature === 'extract' || feature === 'ocr');
   if (wantsAllowance) {
     const a = allowanceLive();
-    if (a) { req.aiAllowance = true; if (!aiSlotTake(req, res)) return; return next(); }
+    if (a) { req.aiAllowance = true; if (!aiPersonGuardPasses(req, res)) return; return next(); }
     const raw = getAllowance();
     if (raw.open) {
       res.setHeader('Retry-After', 3600);
@@ -5850,7 +5851,7 @@ function aiBudgetGuard(req, res, next) {
     }
     return res.status(429).json(out);
   }
-  if (!aiSlotTake(req, res)) return;
+  if (!aiPersonGuardPasses(req, res)) return;
   next();
 }
 /* A FEW ANSWERS AT A TIME, PER PERSON (Jambo reach audit E17 J5, 10 Dec 2026). One person could start any number of
@@ -5878,7 +5879,6 @@ function aiSlotTake(req, res) {
   res.once('close', giveBack);
   return true;
 }
-const aiSlotGuard = (req, res, next) => { if (aiSlotTake(req, res)) next(); };
 /* THE TWO DAILY CEILINGS, ONE READING: the guard above refuses a press with it, and a read HaTi makes by itself (an
    alert's sweep, runQuestionAlerts) asks it before every call and SAYS the stop where its reader looks — never a silent
    skip. null = under both ceilings. */
@@ -5902,6 +5902,43 @@ function aiCeilingNow() {
   }
   return null;
 }
+/* EACH PERSON'S SHARE OF THE DAY (Jambo reach audit E17 J4, 10 Dec 2026). The two daily ceilings above are the
+   COMPANY's: one person pressing all day could use the whole of both, and everybody else was refused until tomorrow.
+   Each person now has their own share, read off the per-person ledger (ai_spend_user, kept by account, written by
+   recordAiSpend for every call a signed-in person made). The share is set in Settings › Jambo's limits; NOT SET, it is
+   a fifth of the company's requests and a quarter of its money — so one person can never take more than a quarter of
+   the day, and at least three people's worth is always left. Turning the company ceiling off (0) turns the default
+   share off with it; an admin may also set a share of their own (0 = no share). The company ceilings stay the last
+   wall. Work HaTi does by itself, with nobody pressing (the overnight runs), has no person and counts only against
+   the company. A member is told what stopped and who lifts it, never a money figure (f975). */
+const AI_PERSON_REQ_PART = 5, AI_PERSON_SPEND_PART = 4;
+const aiPersonDailyLimit = () => intSetting('aiPersonDailyLimit', 'AI_PERSON_DAILY_LIMIT', Math.floor(aiDailyLimit() / AI_PERSON_REQ_PART));
+const aiPersonDailySpend = () => numSetting('aiPersonDailySpend', 'AI_PERSON_DAILY_SPEND', Math.round(aiDailySpendLimit() / AI_PERSON_SPEND_PART * 100) / 100);
+const AI_PERSON_CAP_MEMBER = "You have used your own share of Jambo for today, so this was not sent. It starts again tomorrow; an admin can raise each person's share in Settings › Jambo's limits.";
+function aiPersonToday(user) {
+  if (!user || !user.id) return { requests: 0, cost: 0 };
+  const r = db.prepare('SELECT requests, cost FROM ai_spend_user WHERE day=? AND user_id=?').get(aiToday(), String(user.id));
+  return { requests: Number(r && r.requests) || 0, cost: Number(r && r.cost) || 0 };
+}
+function aiPersonCeilingNow(user) {
+  if (!user || !user.id) return null;
+  const t = aiPersonToday(user), spend = aiPersonDailySpend(), lim = aiPersonDailyLimit();
+  const admin = user.role === 'admin';
+  if (spend > 0 && t.cost >= spend) return { kind: 'personCap', personLimit: true, retryAfter: 3600,
+    error: admin ? `You have used your own share of Jambo for today (${money(t.cost)} of ${money(spend)}). Raise each person's share in Settings › Jambo's limits.` : AI_PERSON_CAP_MEMBER,
+    ...(admin ? { personSpend: t.cost, personSpendLimit: spend } : {}) };
+  if (lim > 0 && t.requests >= lim) return { kind: 'personCap', personLimit: true, retryAfter: 3600,
+    error: admin ? `You have used your own share of Jambo for today (${t.requests} of ${lim} requests). Raise each person's share in Settings › Jambo's limits.` : AI_PERSON_CAP_MEMBER,
+    personRequests: t.requests, personRequestLimit: lim };
+  return null;
+}
+/* the person's share, then a running slot: the two checks a press makes after the company's ceilings */
+function aiPersonGuardPasses(req, res) {
+  const pc = aiPersonCeilingNow(req.user);
+  if (pc) { res.setHeader('Retry-After', 3600); res.status(429).json(pc); return false; }
+  return aiSlotTake(req, res);
+}
+const aiPersonGuard = (req, res, next) => { if (aiPersonGuardPasses(req, res)) next(); };
 // Tag a route with the feature its spend belongs to. Must run before the guard.
 const aiFeature = name => (req, res, next) => { req.aiFeature = name; next(); };
 // Back-compat alias — every route now goes through the budget guard.
@@ -11738,7 +11775,7 @@ app.get('/api/brain', auth, async (req, res) => {
 
 app.get('/api/ai/config', auth, (req, res) => {
   const k = aiKey();
-  res.json({
+  const out = {
     configured: !!k,
     source: getSetting('aiKey') ? 'settings' : (process.env.ANTHROPIC_API_KEY ? 'env' : null),
     /* WHETHER THE SERVER'S OWN ENVIRONMENT HOLDS A KEY, as a boolean and never
@@ -11770,6 +11807,8 @@ app.get('/api/ai/config', auth, (req, res) => {
       logDays: copilotLogDays(),           // E13: days Jambo's log keeps a question and its answer
       dailySpendLimit: aiDailySpendLimit(),   // 0 = disabled — the PRIMARY control
       dailyLimit: aiDailyLimit(),             // 0 = disabled — blunt secondary guard
+      personDailyLimit: aiPersonDailyLimit(),   // E17 J4: each person's share of the day's requests (0 = no share)
+      personDailySpend: aiPersonDailySpend(),   // …and of its money; a fifth and a quarter of the company's when not set
       estimateConfirmAt: numSetting('aiEstimateConfirmAt', 'AI_ESTIMATE_CONFIRM_AT', 1),
       maxChars: intSetting('aiMaxChars', 'AI_MAX_CHARS', 60000),
       docChars: aiDocChars(),      // one contract read whole — see aiDocText
@@ -11807,7 +11846,16 @@ app.get('/api/ai/config', auth, (req, res) => {
     })(),
     allowance: allowanceView(),
     usage: (() => { const u = aiUsageToday(); return { date: u.date, count: u.count, dailyLimit: aiDailyLimit() }; })(),
-  });
+  };
+  /* NO MONEY FIGURE FOR JAMBO'S WORK BUT THE ADMIN'S (f975, R4-14 — found on the way, E17 J4): this route is `auth` only
+     and still handed every member the day's dollars (spend.cost and each feature's cost) and the money ceilings. Only
+     the admin's Settings read them; a member keeps the counts. */
+  if (!req.user || req.user.role !== 'admin') {
+    for (const f of ['dailySpendLimit', 'estimateConfirmAt', 'personDailySpend']) delete out.limits[f];
+    const { date, requests, calls } = out.spend || {};
+    out.spend = { date, requests, calls };
+  }
+  res.json(out);
 });
 
 // Lightweight, pollable counter of real Anthropic calls made today (whole
@@ -11884,7 +11932,8 @@ app.post('/api/ai/allowance/document', auth, editor, (req, res) => {
 app.put('/api/ai/config', auth, admin, (req, res) => {
   const { key, model, modelFast, modelDeep, clear,
     rateLight, rateDeep, rateOcr, dailyLimit, maxChars, docChars, maxContracts,
-    dailySpendLimit, estimateConfirmAt, ocrMaxPages, thoroughExtract, renewalPrep, renewalPrepMax, navigate, rates, logDays } = req.body || {};
+    dailySpendLimit, estimateConfirmAt, ocrMaxPages, thoroughExtract, renewalPrep, renewalPrepMax, navigate, rates, logDays,
+    personDailyLimit, personDailySpend } = req.body || {};
   if (clear) { setSetting('aiKey', ''); return res.json({ ok: true, configured: !!process.env.ANTHROPIC_API_KEY }); }
   /* A key is one word starting "sk-ant-" (27 Sep 2026): a browser-filled
      login password must never be stored as the Copilot key. */
@@ -11930,6 +11979,8 @@ app.put('/api/ai/config', auth, admin, (req, res) => {
     setSetting(field, Math.round(n * 1e4) / 1e4);
   };
   setMoney('aiDailySpendLimit', dailySpendLimit);
+  setNum('aiPersonDailyLimit', personDailyLimit, 0);     // E17 J4: each person's share of the day's requests
+  setMoney('aiPersonDailySpend', personDailySpend);     // …and of its money
   setMoney('aiEstimateConfirmAt', estimateConfirmAt);
   if (thoroughExtract !== undefined) setSetting('aiThoroughExtract', !!thoroughExtract);
   /* Whether HaTi prepares renewal notes before anybody asks, and how many in
@@ -11959,7 +12010,7 @@ app.put('/api/ai/config', auth, admin, (req, res) => {
   if (logDays !== undefined && logDays !== null && logDays !== '' && !badNum.includes('aiLogDays')) runCopilotLogRetention();
   if (badNum.length) return res.status(400).json({ error: `Invalid value for ${badNum[0]} — must be a non-negative number within range.` });
   res.json({ ok: true, configured: !!aiKey(), models: { fast: aiModelForTier('fast'), deep: aiModelForTier('deep') },
-    limits: { dailySpendLimit: aiDailySpendLimit(), dailyLimit: aiDailyLimit() }, rates: aiRates() });
+    limits: { dailySpendLimit: aiDailySpendLimit(), dailyLimit: aiDailyLimit(), personDailyLimit: aiPersonDailyLimit(), personDailySpend: aiPersonDailySpend() }, rates: aiRates() });
 });
 /* ---- C-1 · THE MAP COPILOT GETS EVERYTHING THE MAP KNOWS (11 Sep 2026) ----
    GRAPH_GROUP_KEYS MIRRORS the browser's GRAPH_GROUPINGS in js/views/
@@ -34571,7 +34622,7 @@ async function paperRedo(cid, note, who, drawn) {
   upsertContract(c, row.version + 1);
   return { prepared: 1, playbook: c.playbook, version: row.version + 1 };
 }
-app.post('/api/agents/:k/sendback', auth, editor, aiSlotGuard, async (req, res) => {
+app.post('/api/agents/:k/sendback', auth, editor, aiPersonGuard, async (req, res) => {
   const k = String(req.params.k);
   if (!['round', 'renew', 'paper'].includes(k)) return res.status(400).json({ error: 'This agent’s work cannot be sent back.' });
   const b = req.body || {};

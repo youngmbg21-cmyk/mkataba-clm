@@ -524,23 +524,66 @@ describe('E17 — what Jambo can reach, for every role', () => {
 
   /* ================= STEP 6 — LIMITS AND COST ================= */
 
-  test('GAP: one person can spend the whole company\'s daily allowance; per-person limits are off by default, so colleagues are then refused', async () => {
-    reset();
-    const used = db(d => { try { return d.prepare('SELECT SUM(count) n FROM ai_usage').get().n || 0; } catch (_) { return null; } });
-    const day = await W.admin.json('/api/ai/usage');
-    const now = (day && (day.count ?? (day.today && day.today.count))) ?? used ?? 0;
-    await W.admin.json('/api/ai/config', { method: 'PUT', body: { dailyLimit: Number(now) + 3, rateLight: 0, rateDeep: 0 } });
-    let ok = 0;
-    for (let i = 0; i < 6; i++) {
-      ai.script(deliver({ answer: 'x', citations: [] }));
-      const res = await W.restricted.raw('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'again ' + i } ] } });
-      if (res.status === 200) ok++;
+  test('FIXED (was GAP: one person could spend the whole company\'s daily allowance) — each person has a daily share by default, shown in Settings; when it is used they are refused, colleagues are not; the company ceiling stays the last wall', async () => {
+    /* E17 J4, 10 Dec 2026: aiPersonCeilingNow in the budget guard every Jambo route passes */
+    const cfg = await W.admin.json('/api/ai/config');
+    const L = cfg.limits;
+    assert.equal(L.dailyLimit, 5000, 'the company ceiling as it stands');
+    assert.equal(L.personDailyLimit, Math.floor(L.dailyLimit / 5), 'each person\'s share of requests is on by default: a fifth of the company\'s');
+    assert.equal(L.personDailySpend, Math.round(L.dailySpendLimit / 4 * 100) / 100, 'and of money: a quarter of the company\'s');
+    assert.ok(L.personDailyLimit > 0 && L.personDailyLimit < L.dailyLimit && L.personDailySpend > 0 && L.personDailySpend < L.dailySpendLimit, 'both on, both well below the company\'s');
+    /* a Viewer and an Editor cannot change anyone's share */
+    for (const who of [viewer, W.restricted]) assert.equal((await who.raw('/api/ai/config', { method: 'PUT', body: { personDailyLimit: 99999 } })).status, 403, 'only an admin sets the shares');
+    const today = uid => db(d => d.prepare("SELECT COALESCE(SUM(requests),0) n, COALESCE(SUM(cost),0) c FROM ai_spend_user WHERE user_id=? AND day=(SELECT MAX(day) FROM ai_spend_user)").get(String(uid)));
+    const chat = (who, i) => { ai.script(deliver({ answer: 'x', citations: [] })); return who.raw('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'again ' + i }] } }); };
+    try {
+      /* 1. the request share: an admin sets it to what Restricted has used plus two (a share LOWERED for the test, never raised) */
+      reset();
+      const used = today(W.users.restricted.id).n;
+      await W.admin.json('/api/ai/config', { method: 'PUT', body: { personDailyLimit: used + 2 } });
+      const got = []; for (let i = 0; i < 4; i++) got.push((await chat(W.restricted, i)).status);
+      assert.deepEqual(got.slice(0, 2), [200, 200], 'two more answers within the share');
+      const refusedR = await W.restricted.raw('/api/ai/settings-why', { method: 'POST', body: { q: 'why' } });
+      assert.equal(refusedR.status, 429, 'then refused, on every Jambo route');
+      assert.equal(refusedR.json.kind, 'personCap');
+      assert.match(refusedR.json.error, /your own share of Jambo for today/);
+      assert.doesNotMatch(refusedR.text, /\$|personSpend/, 'a member is told what stopped and who lifts it, never a money figure');
+      assert.equal(ai.calls.length, 2, 'the refused presses never reached the model');
+      assert.ok(today(W.users.unrestricted.id).n < used + 2, 'the colleague still has share left (the test is about whose share is used)');
+      const colleague = await chat(W.unrestricted, 9);
+      assert.equal(colleague.status, 200, 'a colleague is not refused: the company\'s day is not used up by one person');
+      /* 2. the money share: No-values, an Editor with a tiny share */
+      reset();
+      await W.admin.json('/api/ai/config', { method: 'PUT', body: { personDailySpend: 0.0001 } });
+      let n = 0; for (let i = 0; i < 6 && (await chat(W.novalues, i)).status === 200; i++) n++;
+      const refusedN = await chat(W.novalues, 7);
+      assert.ok(n < 6 && refusedN.status === 429 && refusedN.json.kind === 'personCap', 'the money share refuses too (' + n + ' answered first)');
+      assert.doesNotMatch(refusedN.text, /\$|personSpend/, 'with no dollars to a member');
+      await W.admin.json('/api/ai/config', { method: 'PUT', body: { personDailyLimit: 1000, personDailySpend: 2.5 } });
+      /* an admin who has used theirs is told the figures */
+      const adminId = db(d => d.prepare("SELECT id FROM users WHERE email='admin@example.co.ke'").get().id);
+      assert.equal((await chat(W.admin, 0)).status, 200, 'the admin asks once first');
+      const adminUsed = today(adminId);
+      assert.ok(adminUsed.n >= 1);
+      await W.admin.json('/api/ai/config', { method: 'PUT', body: { personDailyLimit: adminUsed.n } });
+      const refusedA = await chat(W.admin, 1);
+      assert.equal(refusedA.status, 429);
+      assert.match(refusedA.json.error, /\d+ of \d+ requests/, 'an admin is told the figures');
+      /* 3. the company ceiling stays the last wall, under any share */
+      await W.admin.json('/api/ai/config', { method: 'PUT', body: { personDailyLimit: 1000, personDailySpend: 2.5 } });
+      const usage = await W.admin.json('/api/ai/usage');
+      const now = Number(usage.count ?? (usage.today && usage.today.count) ?? 0);
+      await W.admin.json('/api/ai/config', { method: 'PUT', body: { dailyLimit: now } });
+      const wall = await chat(W.unrestricted, 11);
+      assert.equal(wall.status, 429, 'the company ceiling refuses even within a person\'s share');
+      assert.ok(wall.json.dailyLimit === true && wall.json.kind !== 'personCap', 'and says it is the company\'s');
+      await W.admin.json('/api/ai/config', { method: 'PUT', body: { dailyLimit: 5000 } });
+    } finally {
+      await W.admin.json('/api/ai/config', { method: 'PUT', body: { personDailyLimit: 1000, personDailySpend: 2.5, dailyLimit: 5000 } });
     }
-    assert.ok(ok >= 1 && ok <= 3, 'one person used what was left (' + ok + ')');
-    const other = await W.unrestricted.raw('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'my turn' }] } });
-    assert.equal(other.status, 429, 'GAP: a colleague is now refused for the rest of the day');
-    assert.doesNotMatch(other.text, /\$|dailySpend/, 'a member is told what stopped, never the dollars');
-    await W.admin.json('/api/ai/config', { method: 'PUT', body: { dailyLimit: 5000 } });
+    /* the source half: the overnight runs have no person and count only against the company (recordAiSpend writes the
+       per-person row only for a who) */
+    assert.match(SRC, /if \(who && who\.id\) \{\s*try \{\s*upsertSpendUser\.run/, 'work with nobody pressing counts against no person');
   });
 
   test('FIXED (was GAP (medium-low): no cap on how many answers one person ran at once) — each person holds at most AI_RUNNING_MAX running answers across every Jambo route; one more is refused before the model; a slot comes back on end, failure and close', async () => {
