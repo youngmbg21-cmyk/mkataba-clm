@@ -276,7 +276,7 @@ function negoNumberingNoticeHtml(c, opts = {}){
   const door = (!locked && opts.offer)
     ? `<button type="button" class="renum" data-renumber-open="${_ne(c.id)}"${renumWhy ? ' disabled aria-disabled="true"' : ''}
         title="${_ne(renumWhy)}"
-        onclick="window.negoRenumberOpen&&negoRenumberOpen(this.getAttribute('data-renumber-open'))">${i18t('ng_renumber_ellipsis')}</button>`
+        data-press="renumber">${i18t('ng_renumber_ellipsis')}</button>`
     : '';
   return `<div class="nego-gaps" id="${_ne(opts.noticeId || 'nego-gaps')}" data-locked="${locked ? '1' : '0'}"
       data-gaps="${gaps.length}" data-brokenrefs="${broken.length}" role="status">

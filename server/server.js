@@ -4908,9 +4908,21 @@ app.use((req, res, next) => {
 // the offline recogniser, Tesseract, is a wasm engine and cannot start without
 // it. blob: in script-src/worker-src: Tesseract's worker starts from a blob: URL
 // that imports our own copy, and pdf.js's worker is ours as well.
+/* E16 B2 — CODE WRITTEN INTO THE PAGE DOES NOT RUN (browser attacks audit, 10 Dec 2026): 'unsafe-inline' is gone from
+   script-src, so a slip in escaping that plants <script> or on…="…" in a page cannot run. The page's own two inline
+   scripts (index.html's first lines) are allowed by their exact fingerprint, read from the file when the server starts,
+   so editing them needs nothing here; HaTi's own on…= attributes are now marks read by one listener (js/components.js,
+   PRESS_ACTS). Styles still allow inline (style-src) — that is CSS, which cannot run code. */
+const INDEX_SCRIPT_HASHES = (() => {
+  try {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    return [...html.matchAll(/<script(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi)]
+      .map(m => "'sha256-" + crypto.createHash('sha256').update(m[1], 'utf8').digest('base64') + "'");
+  } catch (e) { hatiQuiet('server:INDEX_SCRIPT_HASHES', e); return []; }
+})();
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",
+  ["script-src 'self'", ...INDEX_SCRIPT_HASHES, "'wasm-unsafe-eval' blob:"].join(' '),
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",

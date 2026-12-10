@@ -170,7 +170,7 @@ function readyToSignRowsHtml(items){
     <div style="margin-bottom:10px" id="dd-ready-rows">
       <div style="font-size:var(--t-micro);font-weight:var(--w-title);color:var(--st-green-fg);margin-bottom:5px">${i18t('home_ready_to_sign')}</div>
       ${items.slice(0,6).map(r=>`
-        <button data-sel="${esc(r.c.id)}" style="display:flex;align-items:flex-start;gap:9px;width:100%;padding:7px var(--s-1);border:0;border-bottom:1px solid color-mix(in srgb,var(--color-text) 7%,transparent);background:none;cursor:pointer;font:inherit;text-align:left;color:inherit" onmouseover="this.style.background='color-mix(in srgb,var(--color-text) 5%,transparent)'" onmouseout="this.style.background='none'">
+        <button data-sel="${esc(r.c.id)}" style="display:flex;align-items:flex-start;gap:9px;width:100%;padding:7px var(--s-1);border:0;border-bottom:1px solid color-mix(in srgb,var(--color-text) 7%,transparent);background:none;cursor:pointer;font:inherit;text-align:left;color:inherit" data-hover-bg="color-mix(in srgb,var(--color-text) 5%,transparent)" data-rest-bg="none">
           <span style="flex:1;min-width:0">
             <span style="display:block;font-size:var(--t-meta);font-weight:var(--w-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.c.name)}</span>
             <span style="display:block;font-size:var(--t-label);color:var(--color-neutral-700);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.sig.by||r.c.counterparty||'They')} signalled ready — nothing is signed yet</span>

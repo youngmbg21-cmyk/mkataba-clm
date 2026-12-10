@@ -4505,7 +4505,7 @@ function tbFieldModal(index, presetKey) {
       <span class="lgp-note" id="tbf-keyprev" style="font-family:var(--font-mono)">${f.fieldKey ? `{{${esc(f.fieldKey)}}}` : ''}</span><span class="lgp-sp"></span>
       <button type="button" id="tbf-next" class="ui-btn ui-btn-primary lgp-go">${esc(i18t('lgp_next_step'))}</button>
       <button type="button" id="tbf-save" class="ui-btn ui-btn-primary lgp-go" hidden>${i18t(index != null ? 'tb_field_save' : 'tb_field_add')}</button>
-      <button type="button" data-dlg-cancel class="ui-btn" onclick="closeModal()">${i18t('act_cancel')}</button>
+      <button type="button" data-dlg-cancel class="ui-btn" data-press="close-modal">${i18t('act_cancel')}</button>
     </div></form>`, { maxWidth: window.LGP_W || '480px', ownFrame: true, label: i18t(index != null ? 'tb_field_edit' : 'tb_field_add') });
   const step = n => { const one = n === 1;
     document.getElementById('tbf-step-1')?.toggleAttribute('hidden', !one); document.getElementById('tbf-step-2')?.toggleAttribute('hidden', one);

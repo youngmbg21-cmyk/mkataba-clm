@@ -1945,7 +1945,7 @@ function createFromTemplate(tid, opts){
 function renderNewMenu(){
   const menu=document.getElementById('new-menu'); if(!menu) return;
   const item=(ic,bg,fg,title,sub,attrs='')=>`
-    <button ${attrs} class="new-menu-item" style="width:100%;display:flex;align-items:center;gap:10px;border:0;background:none;cursor:pointer;padding:var(--s-2);border-radius:var(--radius);text-align:left;color:inherit;" onmouseover="this.style.background='rgb(var(--color-accent-600-rgb)/.09)'" onmouseout="this.style.background='none'">
+    <button ${attrs} class="new-menu-item" style="width:100%;display:flex;align-items:center;gap:10px;border:0;background:none;cursor:pointer;padding:var(--s-2);border-radius:var(--radius);text-align:left;color:inherit;" data-hover-bg="rgb(var(--color-accent-600-rgb)/.09)" data-rest-bg="none">
       <span style="width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:var(--radius);background:${bg};color:${fg};">${icon(ic,'w-[15px] h-[15px]')}</span>
       <span style="min-width:0;"><span style="display:block;font-size:var(--t-meta);font-weight:var(--w-strong);">${title}</span><span style="display:block;font-size:var(--t-label);color:var(--color-neutral-600);">${sub}</span></span>
     </button>`;

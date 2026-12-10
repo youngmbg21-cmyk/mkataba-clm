@@ -283,7 +283,7 @@ function folderRowsHtml(cs){
     const scan=o.length?`<span class="badge" style="margin-left:6px;background:var(--st-ruby-bg);color:var(--st-ruby-fg)" title="${i18t('reg_open_findings')}">${icon('readpaper','w-2.5 h-2.5')}${o.length}</span>`:'';
     return `
     <tr data-open="${c.id}" style="cursor:pointer;animation-delay:${Math.min(i,14)*22}ms">
-      <td style="padding-left:var(--s-3)" onclick="event.stopPropagation()"><input type="checkbox" data-fsel="${c.id}" ${sel[c.id]?'checked':''} style="accent-color:var(--color-accent)"></td>
+      <td style="padding-left:var(--s-3)" data-press-stop><input type="checkbox" data-fsel="${c.id}" ${sel[c.id]?'checked':''} style="accent-color:var(--color-accent)"></td>
       <td style="max-width:260px"><div style="display:flex;align-items:center;gap:9px;min-width:0">
         <span style="width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:var(--radius);border:1px solid var(--color-divider);background:${isUpload(c)?'var(--color-accent-200)':'var(--color-bg)'};color:${isUpload(c)?'var(--color-accent-800)':'var(--color-neutral-600)'}" ${isUpload(c)?`title="${i18t('reg_uploaded_from_cp')}"`:''}>${icon(cIcon(c),'w-3.5 h-3.5')}</span>
         <span style="min-width:0">
@@ -3275,7 +3275,7 @@ function regRowsHtml(cs){
     /* Built only on the seat that draws it: the Negotiations seat has no ⋯
        column, and actBtns asks readings (contractOnHold) that a stage drawing
        only that seat need not carry — f184 caught the unconditional build. */
-    CELL.acts=neg?'':`<td class="reg-cell-menu" style="position:relative;text-align:right;white-space:nowrap" onclick="event.stopPropagation()">
+    CELL.acts=neg?'':`<td class="reg-cell-menu" style="position:relative;text-align:right;white-space:nowrap" data-press-stop>
         ${''/* THE ROW MENU IS A SMALL ICON SQUARE (the Compact ladder, 26 Sep
                2026): a typed "⋯" at text size was 22 × 20 pressable, under
                the 24 × 24 floor. The small rung is 22 drawn and 24 pressable,

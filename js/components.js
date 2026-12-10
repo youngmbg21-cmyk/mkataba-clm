@@ -2772,3 +2772,47 @@ if (typeof document !== 'undefined'){
 Object.assign(window, { popListFloat, POP_LIST_Z });
 Object.assign(window, { LGP_WAVE_HTML, POP_WAVE_FRAME, POP_WAVE_TITLE, lgpWaveSweep, popWaveFit, lgpWaveWatch });
 Object.assign(window, { lgpCancelAttr, popOneOpen, LGP_W, LGP_PAGE, lgpHtml, lgpRowHtml, lgpListHtml, lgpOpen, lgpRepaint, lgpStepsHtml, lgpStepGo });
+
+/* ═══ E16 B2 — NO CODE IN THE PAGE'S HTML (browser attacks audit, 10 Dec 2026) ═══
+   The page rules no longer let code written INTO the page run ('unsafe-inline' is gone from script-src), so a slip in
+   escaping cannot become a running script. The handful of on…="…" attributes HaTi drew itself are now marks that
+   these listeners read — same look, same press:
+   - data-press="<act>"  a press does one of PRESS_ACTS (a fixed list; the attribute names an act, it is never code)
+   - data-press-stop     a press inside stops there, as event.stopPropagation() on that element did
+   - data-hover-bg / data-rest-bg, data-hover-border / data-rest-border, data-hover-shadow / data-rest-shadow,
+     data-hover-child-bg / data-rest-child-bg (its first child; kept while data-drag is set)  pointing at it, and away */
+const PRESS_ACTS = {
+  'close-modal': () => { if (typeof window.closeModal === 'function') window.closeModal(); },
+  'go-dashboard': () => { if (typeof window.setView === 'function') window.setView('dashboard'); },
+  'renumber': b => { if (typeof window.negoRenumberOpen === 'function') window.negoRenumberOpen(b.getAttribute('data-renumber-open')); },
+};
+const HOVER_SEL = '[data-hover-bg],[data-hover-border],[data-hover-shadow],[data-hover-child-bg]';
+function hoverPaint(el, on){
+  const k = on ? 'hover' : 'rest', d = el.dataset;
+  if (d.hoverBg != null) el.style.background = d[k + 'Bg'] || '';
+  if (d.hoverBorder != null) el.style.borderColor = d[k + 'Border'] || '';
+  if (d.hoverShadow != null) el.style.boxShadow = d[k + 'Shadow'] || '';
+  if (d.hoverChildBg != null && el.firstElementChild && (on || !d.drag)) el.firstElementChild.style.background = d[k + 'ChildBg'] || '';
+}
+if (typeof document !== 'undefined' && !window.__pressWired) {
+  window.__pressWired = true;
+  document.addEventListener('click', e => {
+    const t = e.target && e.target.closest ? e.target : null; if (!t) return;
+    const stop = t.closest('[data-press-stop]');
+    if (stop) stop.addEventListener('click', ev => ev.stopPropagation(), { once: true });
+  }, true);
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-press]') : null;
+    if (!b || b.disabled) return;
+    const act = PRESS_ACTS[b.getAttribute('data-press')]; if (act) act(b, e);
+  });
+  document.addEventListener('mouseover', e => {
+    const el = e.target && e.target.closest ? e.target.closest(HOVER_SEL) : null;
+    if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) hoverPaint(el, true);
+  });
+  document.addEventListener('mouseout', e => {
+    const el = e.target && e.target.closest ? e.target.closest(HOVER_SEL) : null;
+    if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) hoverPaint(el, false);
+  });
+}
+Object.assign(window, { PRESS_ACTS, hoverPaint });

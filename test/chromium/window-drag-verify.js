@@ -85,7 +85,7 @@ const PANEL = `(() => {
                paragraph below the bar — what this check has always meant. */}
         <p id="wd-sub">Its title bar is where you take hold of it.</p>
         <div id="wd-body" style="margin:0 0 14px">Some wording a reader might want to select.</div>
-        <button id="wd-x" onclick="closeModal()">Close</button></div>`, { maxWidth: '32rem' });
+        <button id="wd-x" data-press="close-modal">Close</button></div>`, { maxWidth: '32rem' });
     });
     await openTest();
     await page.waitForTimeout(300);

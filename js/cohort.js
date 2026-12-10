@@ -408,7 +408,7 @@ function cohortPackHtml(d){
         <p style="margin:4px 0 0;font-size:13px;color:#5F6D6B">${d.rows.length} agreement${d.rows.length===1?'':'s'} &middot; ${e(d.when)}</p>
         ${totalLine}
         <p style="margin:8px 0 0;font-size:12px;color:#5F6D6B;line-height:1.6">Every line here is read off the record. Nothing was written by a model, and nothing in this pack is an opinion.</p>
-        <button class="noprint" onclick="window.print()" style="margin-top:12px;font:inherit;font-size:12px;border:1px solid #3f6f5e;background:#fff;color:#3f6f5e;border-radius:2px;padding:6px 12px;cursor:pointer">Print</button>
+        <button class="noprint" data-print-now style="margin-top:12px;font:inherit;font-size:12px;border:1px solid #3f6f5e;background:#fff;color:#3f6f5e;border-radius:2px;padding:6px 12px;cursor:pointer">Print</button>
       </header>
       ${body}
     </div></body></html>`;
@@ -420,6 +420,8 @@ function cohortPack(list){
   try{ html = cohortPackHtml(cohortPackData(list)); }
   catch(e){ globalThis.hatiQuiet?.('cohort:cohortPack (2)', e); html = `<!doctype html><body style="font:15px Arial;padding:40px;color:#374151">${_coEsc(i18t('co_h_pack_failed'))}</body>`; }
   try{ w.document.open(); w.document.write(html); w.document.close(); }catch(_){ globalThis.hatiQuiet?.('cohort:cohortPack (3)', _);}
+  /* E16 B2: the window keeps HaTi's page rules, so its Print button is wired here, never written as code into it */
+  try{ w.document.querySelectorAll('[data-print-now]').forEach(b=>b.addEventListener('click',()=>w.print())); }catch(_){ globalThis.hatiQuiet?.('cohort:cohortPack (4)', _);}
   return true;
 }
 

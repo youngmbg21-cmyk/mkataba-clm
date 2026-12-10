@@ -13159,7 +13159,7 @@ function renderWorkspace(){
         <div class="mx-auto h-14 w-14 grid place-items-center rounded-2xl bg-white border border-brand-100 text-brand-300 mb-4">${icon('file','w-7 h-7')}</div>
         <h2 class="font-display font-600 text-lg text-brand-900">${i18t('ct_no_contract_open')}</h2>
         <p class="text-sm text-brand-800/70 mt-1">${i18t('ct_open_folder_or_template')}</p>
-        <button onclick="setView('dashboard')" class="ui-btn ui-btn-lg ui-btn-primary mt-5">${icon('grid')} ${i18t('ct_go_to_dashboard')}</button>
+        <button data-press="go-dashboard" class="ui-btn ui-btn-lg ui-btn-primary mt-5">${icon('grid')} ${i18t('ct_go_to_dashboard')}</button>
       </div>
     </div>`;
     setActiveNav('workspace'); return;
@@ -13519,7 +13519,7 @@ function renderWorkspace(){
 
 
       <!-- Divider: drag right to widen the contract (default → +25%), never narrower. Double-click resets. -->
-      <div id="doc-resizer" title="${i18t('ct_drag_width')}" style="position:absolute;top:0;bottom:0;left:0;width:14px;z-index:6;cursor:col-resize;display:flex;align-items:center;justify-content:center;touch-action:none" onmouseover="this.firstElementChild.style.background='var(--color-accent)'" onmouseout="if(!this.dataset.drag)this.firstElementChild.style.background='var(--color-neutral-300)'">
+      <div id="doc-resizer" title="${i18t('ct_drag_width')}" style="position:absolute;top:0;bottom:0;left:0;width:14px;z-index:6;cursor:col-resize;display:flex;align-items:center;justify-content:center;touch-action:none" data-hover-child-bg="var(--color-accent)" data-rest-child-bg="var(--color-neutral-300)">
         <span style="width:4px;height:72px;border-radius:var(--radius);background:var(--color-neutral-300);transition:background var(--dur-1)"></span>
       </div>
     </div>
