@@ -920,7 +920,7 @@ function _hoFilingScreen(c, read){
   const nextNo = (typeof contractIsWorkingFile === 'function' && contractIsWorkingFile(c)) ? i18t('ho_gets_number') : '';
   const approvals = Array.isArray(ho.approvals) ? ho.approvals : [];
   const preview = /pdf|image/.test(read.mime)
-    ? `<iframe title="${_hoEsc(read.name)}" src="${read.dataUrl}" style="width:100%;height:100%;border:0;background:#fff"></iframe>`
+    ? `<iframe title="${_hoEsc(read.name)}" src="${_hoEsc(read.dataUrl)}" style="width:100%;height:100%;border:0;background:#fff"></iframe>`
     : `<div class="ho-copytext">${_hoEsc(read.text).replace(/\n/g, '<br>')}</div>`;
   const tick = ok => ok ? '<span class="ho-tick">&#10003;</span>' : '<span class="ho-tick is-warn">!</span>';
   const signerRows = said.signers.map((s, i) => `<label class="lgp-tick ho-signer">

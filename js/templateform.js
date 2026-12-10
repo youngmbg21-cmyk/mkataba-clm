@@ -13,6 +13,8 @@
 // touching it. The renderer below turns blocks + values into the rich-format
 // HTML the rest of the product already knows how to share, sign and export.
 
+/* E16 Deep Check (B1 sibling): words that land in an attribute (a logo's address) are cleaned of quotes too */
+const _tfAttr = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const TPLFORM_ESC = s => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -412,9 +414,9 @@ function templateBrandingHeaderHtml(c, opts) {
   const b = c && c.branding;
   if (!c || !c.templateForm || !b) return '';
   if (!b.logoUrl && !b.companyName) return '';
-  const logoOk = b.logoUrl && /^data:image\/(png|jpe?g|webp|svg\+xml);base64,/.test(b.logoUrl);
+  const logoOk = b.logoUrl && /^data:image\/(png|jpe?g|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(b.logoUrl);
   return `<div style="display:flex;align-items:center;gap:14px;padding:0 0 var(--s-4);margin-bottom:18px;border-bottom:2px solid var(--color-doc-rule,#d8d5cd)">
-    ${logoOk ? `<img src="${b.logoUrl}" alt="" style="max-height:52px;max-width:160px;flex:none">` : ''}
+    ${logoOk ? `<img src="${_tfAttr(b.logoUrl)}" alt="" style="max-height:52px;max-width:160px;flex:none">` : ''}
     <div style="min-width:0;flex:1">
       ${b.companyName ? `<div style="font-family:var(--font-heading,inherit);font-weight:var(--w-title);font-size:var(--t-card)">${TPLFORM_ESC(b.companyName)}</div>` : ''}
       ${b.registrationNumber || b.address ? `<div style="font-size:var(--t-label);color:var(--color-doc-muted,#6b6f76);line-height:1.45">${[b.registrationNumber, b.address].filter(Boolean).map(TPLFORM_ESC).join(' · ')}</div>` : ''}

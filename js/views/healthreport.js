@@ -199,7 +199,7 @@ function buildHealthReportHtml(d, imgs){
   const t=k=>i18t(k);
   const money=d.money;
   const chartImg=(slot,titleKey)=>imgs&&imgs[slot]
-    ?`<figure><figcaption>${_hrEsc(t(titleKey))}</figcaption><img src="${imgs[slot]}" alt="${_hrEsc(t(titleKey))}"></figure>`:'';
+    ?`<figure><figcaption>${_hrEsc(t(titleKey))}</figcaption><img src="${_hrEsc(imgs[slot])}" alt="${_hrEsc(t(titleKey))}"></figure>`:'';
   const table=(cols,rows)=>rows.length
     ?`<table><thead><tr>${cols.map(c=>`<th>${_hrEsc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(cells=>`<tr>${cells.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'';
   const pct=v=>v==null?'n/a':Math.round(v*100)+'%';

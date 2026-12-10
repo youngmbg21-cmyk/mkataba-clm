@@ -483,10 +483,12 @@ const BR_SOFT = '#6b7780';
 const BR_RULE = '#37474f';
 const brAccent = b => b.accentColor || BR_RULE;
 
+/* E16 Deep Check (B1 sibling): the logo's address is cleaned for the attribute like any other words */
+const _brAttr = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 function brLogoImg(b, maxH) {
   const src = brLogoFor(b);
   if (!src) return '';
-  return `<img src="${src}" alt="" style="max-height:${maxH}px;max-width:170px;display:inline-block;vertical-align:middle">`;
+  return `<img src="${_brAttr(src)}" alt="" style="max-height:${maxH}px;max-width:170px;display:inline-block;vertical-align:middle">`;
 }
 const brIdentityLine = b => [b.registrationNumber, b.address].filter(Boolean).map(BR_ESC).join(' · ');
 

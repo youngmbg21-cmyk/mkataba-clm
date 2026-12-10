@@ -2794,7 +2794,7 @@ function hoverPaint(el, on){
   if (d.hoverShadow != null) el.style.boxShadow = d[k + 'Shadow'] || '';
   if (d.hoverChildBg != null && el.firstElementChild && (on || !d.drag)) el.firstElementChild.style.background = d[k + 'ChildBg'] || '';
 }
-if (typeof document !== 'undefined' && !window.__pressWired) {
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !window.__pressWired) {
   window.__pressWired = true;
   document.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null; if (!t) return;

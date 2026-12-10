@@ -4892,6 +4892,9 @@ app.use((req, res, next) => {
        forged Host sent a person on to an address of the sender's choosing. With no https APP_URL there is no address
        to send anyone to, so plain http is refused and says why. */
     if (proto === 'http') {
+      /* the host's health check (render.yaml healthCheckPath) may come in on plain http inside the platform: it reads
+         nothing private and changes nothing, so it is answered where it stands rather than refused */
+      if (req.method === 'GET' && req.path === '/api/status') return next();
       const base = APP_URL();
       if (/^https:\/\//i.test(base)) return res.redirect(301, base + req.originalUrl);
       return res.status(400).type('text/plain').send('Use https:// to reach HaTi.');
@@ -4924,7 +4927,7 @@ const INDEX_SCRIPT_HASHES = (() => {
   try {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     return [...html.matchAll(/<script(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi)]
-      .map(m => "'sha256-" + crypto.createHash('sha256').update(m[1], 'utf8').digest('base64') + "'");
+      .map(m => "'sha256-" + crypto.createHash('sha256').update(m[1].replace(/\r\n?/g, '\n'), 'utf8').digest('base64') + "'");
   } catch (e) { hatiQuiet('server:INDEX_SCRIPT_HASHES', e); return []; }
 })();
 const CSP = [
@@ -4971,8 +4974,10 @@ const ORIGIN_REFUSED = 'This change did not come from HaTi’s own page, so noth
 const ORIGIN_FREE = [
   /* the Mailroom: a mail service posts each email server-to-server and the door checks its OWN key (mailroomDoor) */
   { method: 'POST', re: /^\/api\/mailroom\/?$/ },
-  /* the request-check page's form (/r/:token): its sign-in is the token in its own address and it reads no cookie; a
-     page served with "no-referrer" (as the Secrets fixes serve token pages) makes the browser send its origin as "null" */
+  /* the request-check page's form (/r/:token): its sign-in is the token in its own address and it reads no cookie, so
+     no signed-in person can be borrowed through it. Today the page's own form sends HaTi's Origin; the open Secrets
+     pull request serves token pages with "no-referrer", which makes a browser send its Origin as "null" — this keeps
+     the form working then. */
   { method: 'POST', re: /^\/r\/[^/]+\/?$/ },
 ];
 const originOf = v => { try { const u = new URL(String(v)); return u.protocol + '//' + u.host; } catch (e) { hatiQuiet('server:originOf', e); return null; } };
@@ -22949,7 +22954,7 @@ function executedAttachmentHtml(c) {
   const sigCards = (Array.isArray(c.signatures) ? c.signatures : []).map(s => `
       <div class="sig-card">
         <div class="sig-party">${esc(partyLabel(s))}</div>
-        ${s.image && /^data:image\//.test(String(s.image)) ? `<img src="${s.image}" alt="signature" style="height:40px;max-width:190px;object-fit:contain;margin:2px 0 5px;display:block">` : ''}
+        ${s.image && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(s.image)) ? `<img src="${String(s.image)}" alt="signature" style="height:40px;max-width:190px;object-fit:contain;margin:2px 0 5px;display:block">` : ''}
         <div class="sig-name">${esc(s.name || '')}${s.title ? ', ' + esc(s.title) : ''}</div>
         <div class="sig-sub">${[s.email, s.form ? s.form + ' signature' : s.method, s.at].filter(Boolean).map(esc).join(' · ')}</div>
       </div>`).join('')
@@ -27398,12 +27403,17 @@ const SHARE_EXPIRY_DEFAULT_DAYS = 14;
    documented way to deploy produced exactly that. Both now do, and a server that
    starts without it says so once, loudly, rather than letting an admin find out
    from a counterparty who could not open their contract. */
-const APP_URL = () => String(process.env.APP_URL || '').replace(/\/+$/, '');
+/* E16 Deep Check: HaTi's own address is APP_URL, else the address its host gives it (Render sets RENDER_EXTERNAL_URL) —
+   both are the site's own configuration, never the request's words, so links keep working where APP_URL was left unset. */
+const APP_URL = () => String(process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
 /* E16 B5 sibling: a link in a mail or a page is HaTi's address (APP_URL). The request's own host is the SENDER's words
    (the Host header), so it stands in only off production — a test server or a laptop with no APP_URL. Live, a forged
    Host can never put another address into a reset link, a share link or a reminder. */
 const reqOrigin = req => (req && process.env.NODE_ENV !== 'production') ? `${req.protocol}://${req.get('host')}` : null;
 const appUrlWarn = () => {
+  if (HTTPS_ON() && process.env.NODE_ENV === 'production' && !/^https:\/\//i.test(APP_URL()))
+    console.error('[hati] HTTPS is on but HaTi has no https address of its own (APP_URL). Plain http visits are refused'
+      + ' instead of sent on, and links in mail cannot be written. Set APP_URL=https://<this site>.');
   if (APP_URL()) return;
   /* Not on an OS-assigned ephemeral port: that is the test harness booting a
      throwaway server (helpers.js passes PORT=0), which sends no mail to anybody

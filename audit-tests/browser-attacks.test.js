@@ -706,7 +706,17 @@ describe('E16 step 2 — another website acting as the signed-in person (CSRF), 
       const r = await ask(noApp, 'evil.example');
       assert.equal(r.statusCode, 400, 'with no address configured, no redirect is guessed');
       assert.equal(r.headers.location, undefined);
+      /* Deep Check: the host's health check on plain http is answered, never refused (a refused one fails a deploy) */
+      const hc = await new Promise((res, rej) => http.get({ host: '127.0.0.1', port: noApp.port, path: '/api/status', headers: { 'X-Forwarded-Proto': 'http' } }, x => { x.resume(); res(x); }).on('error', rej));
+      assert.equal(hc.statusCode, 200, 'the health check is answered on http');
     } finally { await noApp.stop(); }
+    /* Deep Check: with no APP_URL, the address the HOST gives HaTi (Render's RENDER_EXTERNAL_URL) is HaTi's own */
+    const onRender = await startHttpsHati({ RENDER_EXTERNAL_URL: 'https://hati-own.example' });
+    try {
+      const r = await ask(onRender, 'evil.example');
+      assert.equal(r.statusCode, 301);
+      assert.equal(r.headers.location, 'https://hati-own.example/x?y=1', 'the platform\'s address for HaTi, the Host header ignored');
+    } finally { await onRender.stop(); }
     /* the links HaTi writes into mail and pages never take their address from the Host header in production */
     assert.equal((SERVER.match(/req\.get\('host'\)|req\.headers\.host/g) || []).length, 2, 'the Host header is read in two places: reqOrigin and the Origin check');
     assert.match(SERVER, /const reqOrigin = req => \(req && process\.env\.NODE_ENV !== 'production'\)/);
@@ -864,18 +874,26 @@ describe('E16 step 5 — messages between windows, what the browser keeps, sign-
     assert.match(String(await stored(pg)), /Amina Otieno/);
     await pg.reload(); await settle(pg, 2500);
     assert.equal(await offered(pg), true, 'CONTROL: the person who saved it is offered it again');
+    /* Deep Check (B4 sibling): the template builder's unsaved drafts are one person's words too */
+    const drafts = p => p.evaluate(() => localStorage.getItem('hati.v1.tbDrafts'));
+    await pg.evaluate(() => localStorage.setItem('hati.v1.tbDrafts', JSON.stringify({ x: { body: 'Amina\'s unsaved clause' } })));
+    await pg.reload(); await settle(pg, 2500);
+    assert.match(String(await drafts(pg)), /unsaved clause/, 'CONTROL: the same person keeps their unsaved drafts across a reload');
     /* 1 — sign-out clears it */
     await pg.evaluate(() => { try { logout(); } catch (_) { /* reloads */ } });
     await pg.waitForLoadState('load'); await settle(pg, 1500);
     assert.equal(await stored(pg), null, 'sign-out removed the saved signature from the browser');
+    assert.equal(await drafts(pg), null, 'sign-out removed the unsaved template drafts too');
     /* 2 — no sign-out at all (a session that ran out, a shared desk): a DIFFERENT person signs in on the same browser */
     await signIn(ctx, 'admin@example.co.ke');
     await pg.goto(h.base + '/'); await settle(pg, 2500);
     await pg.evaluate(s => window.setSavedSignature(s), SIG);
+    await pg.evaluate(() => localStorage.setItem('hati.v1.tbDrafts', JSON.stringify({ x: { body: 'first person draft' } })));
     await ctx.clearCookies();
     await signIn(ctx, 'everything@example.co.ke');
     await pg.goto(h.base + '/'); await settle(pg, 2500);
     assert.equal(await stored(pg), null, 'the first person\'s signature is gone the moment another person signs in');
+    assert.equal(await drafts(pg), null, 'and so are their unsaved template drafts');
     assert.equal(await offered(pg), false, 'the pad does not offer the previous person\'s signature');
     await ctx.close();
     /* 3 — the other side on two links in one browser: a signature saved on one link is not offered on another */
@@ -1166,5 +1184,37 @@ describe('E16 step 6 — the items the first round did not run', () => {
     await pg.mouse.move(300, 300); await pg.mouse.move(800, 500); await settle(pg, 600);
     assert.deepEqual(ran, []); assert.deepEqual(await planted(pg), []);
     await ctx.close();
+  });
+  test('6.10 a logo\'s address (Deep Check, B1 sibling): a planted logo address cannot close its attribute in any page that draws a logo', async () => {
+    const BAD = 'data:image/png;base64,AA" data-e16-logo="1" onerror="__pwn(95)';
+    const ran = []; const { ctx, pg } = await adminPage(ran);
+    await pg.goto(h.base + '/'); await settle(pg, 2500);
+    const out = await pg.evaluate(bad => {
+      const b = { logoUrl: bad, logoBlackUrl: bad, companyName: 'Acme "Ltd" & Söner 🙂', designId: (window.DOC_DESIGNS && DOC_DESIGNS[0] && DOC_DESIGNS[0].id) || null, logoPos: 'footer' };
+      const c = { templateForm: {}, branding: b };
+      const box = document.createElement('div'); document.body.appendChild(box);
+      const parts = [];
+      try { parts.push(window.templateBrandingHeaderHtml(c, {})); } catch (e) { parts.push('ERR ' + e.message); }
+      try { parts.push(window.docDesignHeaderHtml(b, c, {})); } catch (e) { parts.push('ERR ' + e.message); }
+      try { parts.push(window.docDesignFooterHtml(b, c, {})); } catch (e) { parts.push('ERR ' + e.message); }
+      box.innerHTML = parts.join('');
+      return { planted: box.querySelectorAll('[data-e16-logo]').length, srcs: [...box.querySelectorAll('img')].map(i => i.getAttribute('src')), errs: parts.filter(p => /^ERR /.test(p)), name: box.textContent.includes('Acme "Ltd" & Söner 🙂') };
+    }, BAD);
+    assert.deepEqual(out.errs, [], 'every logo builder ran');
+    assert.equal(out.planted, 0, 'no planted attribute reached the page: ' + JSON.stringify(out));
+    for (const src of out.srcs) assert.equal(src, BAD, 'a drawn logo carries the whole stored address as one value, never cut into attributes');
+    assert.equal(out.name, true, 'the company name shows as written');
+    await settle(pg, 600);
+    assert.deepEqual(ran, []);
+    /* every page-built picture address goes through a cleaner: none is written raw */
+    const raw = []; const files = [];
+    const walk = d => { for (const e of fs.readdirSync(path.join(ROOT, d), { withFileTypes: true })) {
+      const r = d + '/' + e.name; if (e.isDirectory()) walk(r); else if (r.endsWith('.js') && !/\/vendor\//.test(r)) files.push(r); } };
+    walk('js'); files.push('server/server.js');
+    for (const file of files) {
+      const src = read(file);
+      for (const m of src.matchAll(/\b(?:src|href)="\$\{([^}]*)\}/g)) if (!/^\s*(?:[\w.]*(?:[Ee]sc|E|Attr|attr)\w*\(|e\(|eh\(|JAMBO_FACE|window\.sigImageSrc\?sigImageSrc\(saved\.image\)|String\(s\.image\))/.test(m[1])) raw.push(file + ': ' + m[1]);
+    }
+    assert.deepEqual(raw, [], 'picture and link addresses written raw into a page');
   });
 });
