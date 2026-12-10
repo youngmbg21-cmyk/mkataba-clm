@@ -94,11 +94,11 @@ Waiting like the rest, but to be decided first (owner, 9 Dec 2026: "add a sectio
 - **Where it came from:** the Deep Check of the outside-anchor and file-gate fixes (pull request #1242).
 - **Notes:** off on the live site (Render sets production), but open on any server where that setting is missing. Your rule says never loosen the address check behind a test switch that could be set in production. Tests that use it: f865 (phone alerts), deepcheck-fixes, and the browser check alerts-on-your-phone-verify.
 
-### P-74 · Put the secret key into Render before the Secrets fixes go live
-- **Added:** 9 Dec 2026 · **Status:** Waiting
+### P-74 · Put the secret key into Render, then merge the Secrets fixes
+- **Added:** 9 Dec 2026 · **Status:** Waiting — ACTION NEEDED: the security fixes (pull request #1245) are merged when the owner says "key done"
 - **What:** copy the key HaTi already keeps on the server (the file `hati-secret.key` next to HaTi's data folder) into Render's secret settings as `HATI_SECRET_KEY`, and keep a copy in a password manager. The owner, 9 Dec 2026: "I want the secret key in priority parking lot for now".
 - **Where it came from:** the Secrets fixes, checklist rows E11 and E2 (pull request #1245).
-- **Notes:** MUST be done before pull request #1245 is merged: once it goes live without the key, the live site refuses to start (it says why in Render's log). Pull request #1245 is held, green, until then. Claude can walk you through it step by step. Use the SAME key as the file (not a new one), or old links and stored passwords cannot be read.
+- **Notes:** MUST be done before pull request #1245 is merged: once it goes live without the key, the live site refuses to start (it says why in Render's log). Pull request #1245 is held, green, until then. On "key done" Claude merges it (owner, 10 Dec 2026: "Put this in priority parking: ACTION NEEDED — MERGE: the security fixes wait for \"key done\""). Claude can walk you through it step by step. Use the SAME key as the file (not a new one), or old links and stored passwords cannot be read.
 
 ## Waiting
 
