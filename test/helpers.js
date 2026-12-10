@@ -313,10 +313,14 @@ function startScriptedAi() {
          that as an empty result. A stand-in that can only produce complete
          answers cannot fail the way the provider really fails. */
       if (!body.stream) {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ id: 'msg_stub', type: 'message', role: 'assistant',
-          model: body.model || 'stub', content, usage,
-          stop_reason: spec.stopReason || 'end_turn' }));
+        /* `delayMs` holds a plain (non-streamed) answer back, as `stallMs` does a streamed one — so a test can close the
+           asker's page while the model is still working (E17 J5, 10 Dec 2026). A request the server stopped is left. */
+        const answer = () => { if (res.destroyed || (res.socket && res.socket.destroyed)) return;
+          try { res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ id: 'msg_stub', type: 'message', role: 'assistant',
+              model: body.model || 'stub', content, usage,
+              stop_reason: spec.stopReason || 'end_turn' })); } catch (_) {} };
+        if (spec.delayMs) setTimeout(answer, spec.delayMs); else answer();
         return;
       }
       // --- streaming playback ---

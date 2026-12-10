@@ -2636,6 +2636,8 @@ function aiFailWhy(e, transport){
     ? i18t('ai_add_key_for_full')
     : kind==='rateLimit' ? i18t('ai_engine_ratelimit')
     : kind==='spendCap' ? i18t('ai_engine_spend')
+    : kind==='busy' ? i18t('ai_engine_busy')          /* E17 J5: answers still running */
+    : kind==='personCap' ? i18t('ai_engine_person')   /* E17 J4: this person's share of the day is used */
     : kind==='provider' ? i18t('ai_engine_provider')
     : transport ? i18t('ai_engine_unavailable') : i18t('ai_answer_unreadable');
 }

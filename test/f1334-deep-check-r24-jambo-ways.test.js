@@ -36,9 +36,11 @@ test('R24-1 an admin the private stream does not name never reads what was typed
     const k2 = await W.unrestricted.raw('/api/jambo/unplaced', { method: 'POST', body: { text: 'where are my lessons', page: 'dashboard', ref: '', next: 'register' } });
     assert.equal(k2.status, 200, k2.text);
     const r = await W.admin.json('/api/jambo/unplaced');
-    assert.ok(r.rows.some(x => /where are my lessons/.test(x.text)), 'control: an ordinary row is still listed');
+    /* RE-POINTED (10 Dec 2026, owner: "hide them"): a row typed with no contract open may name any party, so an admin
+       with a wall no longer reads it — it is counted as withheld (was: "an ordinary row is still listed") */
+    assert.ok(!r.rows.some(x => /where are my lessons/.test(x.text)) && r.withheld >= 1, 'a row typed with no contract open is withheld from an admin with a wall, and counted');
     assert.ok(!r.rows.some(x => x.ref === 'MK-B2' || /coast listing/.test(x.text)), 'the admin reads what was typed on a private contract');
-    assert.equal(r.total, r.rows.length + (r.more || 0) + (r.hidden || 0), 'what is held back is counted, never silently cut');
+    assert.equal(r.total, r.rows.length + (r.more || 0) + (r.hidden || 0) + (r.withheld || 0), 'what is held back is counted, never silently cut');
     assert.ok(r.hidden >= 1, 'the hidden row is counted');
   } finally { await h.stop(); }
 });

@@ -37,10 +37,16 @@ test('f1004 (1) a run of Jambo calls past the old wall is never refused — red 
 });
 
 /* ---------- (2) THE MONEY IS STILL GUARDED ---------- */
+/* RE-POINTED (10 Dec 2026, owner: "Do not put limit to the company only to the individual. The individual should be
+   $10 per day"): the daily wall still stands, now each PERSON's — the company's ceilings default to none (0, an admin
+   may still set one), each person's share defaults to $10 and 1,000 requests a day */
 test('f1004 (2) the daily request ceiling and the daily spend ceiling keep their numbers', () => {
   assert.match(SRV, /const aiDailyLimit = \(\) => intSetting\('aiDailyLimit', 'AI_DAILY_LIMIT', (\d+)\);/);
-  assert.ok(Number(SRV.match(/intSetting\('aiDailyLimit', 'AI_DAILY_LIMIT', (\d+)\)/)[1]) > 0, 'the daily request ceiling is still on');
-  assert.ok(Number(SRV.match(/numSetting\('aiDailySpendLimit', 'AI_DAILY_SPEND_LIMIT', ([\d.]+)\)/)[1]) > 0, 'the daily SPEND ceiling is still on');
+  assert.equal(Number(SRV.match(/intSetting\('aiDailyLimit', 'AI_DAILY_LIMIT', (\d+)\)/)[1]), 0, 'the company has no request ceiling by default');
+  assert.equal(Number(SRV.match(/numSetting\('aiDailySpendLimit', 'AI_DAILY_SPEND_LIMIT', ([\d.]+)\)/)[1]), 0, 'nor a spend ceiling');
+  assert.match(SRV, /const AI_PERSON_REQ_DEFAULT = 1000, AI_PERSON_SPEND_DEFAULT = 10;/, 'each person: 1,000 requests and $10 a day');
+  assert.match(SRV, /intSetting\('aiPersonDailyLimit', 'AI_PERSON_DAILY_LIMIT', AI_PERSON_REQ_DEFAULT\)/, 'the person\'s request share reads its default');
+  assert.match(SRV, /numSetting\('aiPersonDailySpend', 'AI_PERSON_DAILY_SPEND', AI_PERSON_SPEND_DEFAULT\)/, 'the person\'s money share reads its default');
   /* and the three window limits are the ones that went to nought */
   for (const k of ['AI_RATE_LIGHT', 'AI_RATE_DEEP', 'AI_RATE_OCR'])
     assert.match(SRV, new RegExp("intSetting\\('aiRate\\w+', '" + k + "', 0\\)"), k + ' defaults to nought');

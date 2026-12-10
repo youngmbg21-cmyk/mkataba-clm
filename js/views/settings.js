@@ -7087,8 +7087,8 @@ function stLessonsPaint(){
   };
   const rows=L.rows||[];
   host.innerHTML=rows.length
-    ? `<p class="st-note" style="margin:0 0 8px">${esc(i18tn('st_lessons_week',L.week||0,{ n:L.week||0, days:L.days||90 }))}${L.more?' · '+esc(i18tn('st_lessons_more',L.more,{ n:L.more })):''}${Number(L.hidden)>0?' · '+esc(i18t('set_outbox_hidden',{ n:Number(L.hidden) })):''}</p>${head}${rows.map(row).join('')}`
-    : `<p class="st-note" style="margin:0">${esc(i18t('st_lessons_empty'))}${Number(L.hidden)>0?' '+esc(i18t('set_outbox_hidden',{ n:Number(L.hidden) })):''}</p>`;
+    ? `<p class="st-note" style="margin:0 0 8px">${esc(i18tn('st_lessons_week',L.week||0,{ n:L.week||0, days:L.days||90 }))}${L.more?' · '+esc(i18tn('st_lessons_more',L.more,{ n:L.more })):''}${Number(L.hidden)>0?' · '+esc(i18t('set_outbox_hidden',{ n:Number(L.hidden) })):''}${Number(L.withheld)>0?' · '+esc(i18t('set_outbox_withheld',{ n:Number(L.withheld) })):''}</p>${head}${rows.map(row).join('')}`
+    : `<p class="st-note" style="margin:0">${esc(i18t('st_lessons_empty'))}${Number(L.hidden)>0?' '+esc(i18t('set_outbox_hidden',{ n:Number(L.hidden) })):''}${Number(L.withheld)>0?' '+esc(i18t('set_outbox_withheld',{ n:Number(L.withheld) })):''}</p>`;
   if(taught) taught.innerHTML=(L.taught||[]).length
     ? (L.taught||[]).map(t=>`<div class="st-ls-r st-ls-t"><b class="st-ls-said">“${esc(t.phrase)}”</b><span>${esc(i18t('st_lessons_goes',{ page:stLessonPlaceLabel(t.place) }))}</span><span class="st-note" style="margin:0">${esc(t.by||'')}</span><span class="st-ls-acts"><button data-ls-forget="${esc(t.phrase)}" style="${ST_BTN2}">${esc(i18t('st_words_remove'))}</button></span></div>`).join('')
     : `<p class="st-note" style="margin:0">${esc(i18t('st_lessons_taught_none'))}</p>`;
@@ -10012,6 +10012,9 @@ function stEngineBodyHtml(){
         ${stLimitField('ai-rate-deep',i18t('set_lim_deep'),i18t('set_lim_deep_sub'),0)}
         ${stLimitField('ai-rate-ocr',i18t('set_lim_ocr'),i18t('set_lim_ocr_sub'),0)}
         ${stLimitField('ai-daily',i18t('set_lim_daily_req'),i18t('set_lim_daily_req_sub'),0)}
+        ${''/* E17 J4 (10 Dec 2026): each person's share of the day, so one person cannot use the company's whole day */}
+        ${stLimitField('ai-person-daily',i18t('set_lim_person_req'),i18t('set_lim_person_req_sub'),0)}
+        ${stLimitField('ai-person-spend',i18t('set_lim_person_spend'),i18t('set_lim_person_spend_sub'),0)}
         ${stLimitField('ai-ocr-pages',i18t('set_lim_ocr_pages'),i18t('set_lim_ocr_pages_sub'),1)}
         ${stLimitField('ai-maxchars',i18t('set_lim_chars'),i18t('set_lim_chars_sub'),1000)}
         ${stLimitField('ai-docchars',i18t('set_lim_doc'),i18t('set_lim_doc_sub'),1000)}
@@ -10188,6 +10191,7 @@ function stWireEngine(){
       fillN('ai-rate-light',lim.rateLight); fillN('ai-rate-deep',lim.rateDeep); fillN('ai-daily',lim.dailyLimit);
       fillN('ai-rate-ocr',lim.rateOcr); fillN('ai-ocr-pages',lim.ocrMaxPages);
       fillN('ai-daily-spend',lim.dailySpendLimit); fillN('ai-estimate-confirm',lim.estimateConfirmAt);
+      fillN('ai-person-daily',lim.personDailyLimit); fillN('ai-person-spend',lim.personDailySpend);
       fillN('ai-maxchars',lim.maxChars); fillN('ai-docchars',lim.docChars); fillN('ai-maxcontracts',lim.maxContracts);
       const th=document.getElementById('ai-thorough'); if(th&&document.activeElement!==th) th.checked=!!lim.thoroughExtract;
       fillN('ai-renewal-max',lim.renewalPrepMax); fillN('ai-log-days',lim.logDays);
@@ -10235,9 +10239,9 @@ function stWireEngine(){
     const whole={ rateLight:num('ai-rate-light'), rateDeep:num('ai-rate-deep'), rateOcr:num('ai-rate-ocr'),
       dailyLimit:num('ai-daily'), maxChars:num('ai-maxchars'), docChars:num('ai-docchars'),
       maxContracts:num('ai-maxcontracts'), ocrMaxPages:num('ai-ocr-pages'),
-      renewalPrepMax:num('ai-renewal-max'), logDays:num('ai-log-days') };
+      renewalPrepMax:num('ai-renewal-max'), logDays:num('ai-log-days'), personDailyLimit:num('ai-person-daily') };
     for(const [k,v] of Object.entries(whole)) if(v!==undefined&&(!Number.isFinite(v)||v<0||Math.floor(v)!==v)){ stDrawerRefuse(i18t('set_t_whole_number',{k})); return; }
-    const cash={ dailySpendLimit:num('ai-daily-spend'), estimateConfirmAt:num('ai-estimate-confirm') };
+    const cash={ dailySpendLimit:num('ai-daily-spend'), estimateConfirmAt:num('ai-estimate-confirm'), personDailySpend:num('ai-person-spend') };
     for(const [k,v] of Object.entries(cash)) if(v!==undefined&&(!Number.isFinite(v)||v<0)){ stDrawerRefuse(i18t('set_t_non_negative',{k})); return; }
     const body={ ...whole, ...cash, thoroughExtract: !!document.getElementById('ai-thorough')?.checked,
       renewalPrep: !!document.getElementById('ai-renewal-prep')?.checked,
@@ -10312,14 +10316,16 @@ function stLoadOutbox(){
         (failing&&hp.lastError?`<div class="mb-2 text-[10.5px] text-gold-700 bg-gold-500/10 rounded px-2 py-1.5 leading-relaxed">${i18t('set_why_failed',{why:esc(hp.lastError)})}</div>`:'')+
         (r.items.length?`<div class="space-y-1.5 max-h-56 overflow-y-auto scroll-thin">${r.items.map(it=>`
           <div class="rounded-lg border border-brand-100 bg-white p-2.5">
-            <div class="flex items-center gap-2"><span class="text-[11px] font-medium text-brand-900 truncate flex-1">${esc(it.subject||'')}</span><span class="text-[9px] ${it.sent?'text-brand-600':'text-gold-600'}">${it.sent?i18t('set_sent_lower'):it.provider}</span></div>
-            <div class="text-[10px] font-mono text-brand-800/65 truncate">→ ${esc(it.to_addr||'')} · ${fmtDT(it.created_at)}</div>
+            <div class="flex items-center gap-2"><span class="text-[11px] font-medium text-brand-900 truncate flex-1">${it.withheld?esc(i18t('set_outbox_row_withheld')):esc(it.subject||'')}</span><span class="text-[9px] ${it.sent?'text-brand-600':'text-gold-600'}">${it.sent?i18t('set_sent_lower'):it.provider}</span></div>
+            <div class="text-[10px] font-mono text-brand-800/65 truncate">${it.withheld?'':'→ '+esc(it.to_addr||'')+' · '}${fmtDT(it.created_at)}</div>
             ${it.detail?`<div class="mt-1 text-[10px] text-gold-700 bg-gold-500/10 rounded px-1.5 py-1 leading-relaxed">${i18t('set_why_failed',{why:esc(it.detail)})}</div>`:''}
             ${it.dev_hint?`<div class="mt-1 text-[10px] font-mono text-gold-700 bg-gold-500/10 rounded px-1.5 py-0.5 inline-block">${esc(it.dev_hint)}</div>`:''}
             ${!it.sent&&it.job_id&&it.job_status==='failed'?`<button type="button" data-st-ob-retry="${esc(it.job_id)}" style="${ST_BTN_SM};margin-top:var(--s-1)">${esc(i18t('set_mailroom_jobs_retry'))}</button>`:''}
           </div>`).join('')}</div>`:`<div class="text-[11px] text-brand-800/65">${i18t('set_no_messages')}</div>`)+
         /* the stream wall leaves rows out (Deep Check R2-5); how many is said, never a silent trim */
-        (Number(r.hidden)>0?`<div class="mt-1.5 text-[10.5px] text-brand-800/65">${esc(i18t('set_outbox_hidden',{n:Number(r.hidden)}))}</div>`:'');
+        (Number(r.hidden)>0?`<div class="mt-1.5 text-[10.5px] text-brand-800/65">${esc(i18t('set_outbox_hidden',{n:Number(r.hidden)}))}</div>`:'')+
+        /* E17 J1: older emails that never recorded what they are about keep their words back, and are counted */
+        (Number(r.withheld)>0?`<div class="mt-1 text-[10.5px] text-brand-800/65">${esc(i18t('set_outbox_withheld',{n:Number(r.withheld)}))}</div>`:'');
       /* W7: an email HaTi stopped trying is sent back to the queue — one press, said, the list read again */
       host.querySelectorAll('[data-st-ob-retry]').forEach(b=>b.addEventListener('click',async()=>{
         b.disabled=true;
@@ -11931,13 +11937,16 @@ function sddJamboRows(){
   const eng=x=>sddRow(Object.assign({ area:'jambo', verb:i18t('st_you_change'), door:'data-st-panel="engine"' }, x));
   const known=!!L;
   const sp=known?Number(L.dailySpendLimit)||0:null;
+  const psp=known?Number(L.personDailySpend)||0:0, pdl=known?Number(L.personDailyLimit)||0:0;
   rows.push(eng({ id:'budget', g:'spend', name:i18t('sdd_jb_budget'),
-    say:!known?i18t('sdd_reading'):sp>0?i18t('sdd_jb_budget_say',{ money:sddMoney(sp) }):i18t('sdd_jb_budget_none'),
+    /* NO COMPANY LIMIT IS NOT NO LIMIT (owner, 10 Dec 2026: "only to the individual, $10 per day"): with no company
+       figure the row says each person's own daily cap, never "no limit" while one stands */
+    say:!known?i18t('sdd_reading'):sp>0?i18t('sdd_jb_budget_say',{ money:sddMoney(sp) }):psp>0?i18t('sdd_jb_budget_person',{ money:sddMoney(psp) }):i18t('sdd_jb_budget_none'),
     sub:S&&S.cost!=null?i18t('sdd_jb_budget_sub_spent',{ money:sddMoney(S.cost) }):i18t('sdd_jb_budget_sub'),
-    now:!known?'':sp>0?i18t('sdd_jb_budget_now',{ money:sddMoney(sp) }):i18t('sdd_no_limit'), dot:!known?'':sp>0?'on':'off' }));
+    now:!known?'':sp>0?i18t('sdd_jb_budget_now',{ money:sddMoney(sp) }):psp>0?i18t('sdd_jb_budget_person_now',{ money:sddMoney(psp) }):i18t('sdd_no_limit'), dot:!known?'':(sp>0||psp>0)?'on':'off' }));
   const dl=known?Number(L.dailyLimit)||0:null, req=S&&S.requests!=null?Number(S.requests):null;
   rows.push(eng({ id:'questions', g:'spend', name:i18t('sdd_jb_questions'),
-    say:!known?i18t('sdd_reading'):dl>0?i18tn('sdd_jb_questions_say',dl,{ n:dl.toLocaleString() }):i18t('sdd_jb_questions_none'),
+    say:!known?i18t('sdd_reading'):dl>0?i18tn('sdd_jb_questions_say',dl,{ n:dl.toLocaleString() }):pdl>0?i18t('sdd_jb_questions_person',{ n:pdl.toLocaleString() }):i18t('sdd_jb_questions_none'),
     sub:i18t('sdd_jb_questions_sub'), now:req!=null?i18tn('sdd_jb_questions_now',req,{ n:req.toLocaleString() }):'' }));
   const rl=known?Number(L.rateLight)||0:0, rd=known?Number(L.rateDeep)||0:0, ro=known?Number(L.rateOcr)||0:0;
   rows.push(eng({ id:'person', g:'spend', name:i18t('sdd_jb_person'),
