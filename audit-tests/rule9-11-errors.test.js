@@ -207,7 +207,7 @@ describe('Rule 11 — failures answer with an honest status code', () => {
   });
 
   test('11.3 400, 401, 403, 404: each failure says its own code', async () => {
-    const bad = await fetch(h.base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"email":' });
+    const bad = await fetch(h.base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base }, body: '{"email":' });
     assert.equal(bad.status, 400, 'broken JSON');
     assert.equal((await h.client('nobody').raw('/api/contracts')).status, 401, 'not signed in');
     const v = await viewer.raw('/api/contracts/MK-A1', { method: 'DELETE' });

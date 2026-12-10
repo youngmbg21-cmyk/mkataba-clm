@@ -23,10 +23,25 @@ const FOLDERS = {
 const FOLDER_LS = 'hati.v1.folders';
 // palette cycled for new custom folders, kept distinct from the six built-ins
 const CUSTOM_FOLDER_COLORS = ['#c2410c','#0e7490','#be123c','#4d7c0f','#1d4ed8','#9333ea','#0f766e','#a16207','#b91c1c','#0891b2'];
+/* E16 (browser attacks, B1 sibling): A STREAM'S ID, COLOUR AND ICON ARE WRITTEN INTO ATTRIBUTES AND STYLES all over
+   the page (data-…="id", style="background:colour"), so the ONE place a stored stream becomes a FOLDERS entry holds
+   each to a shape — the same shapes the server holds on save (FILING_ID_OK, FILING_SHAPES). A stored value that is
+   not that shape (only a planted one can be) is not drawn: an unsafe id is skipped, an unsafe colour or icon falls
+   back to the default. */
+const FOLDER_ID_OK = /^[A-Za-z0-9_-]{1,64}$/;
+const FOLDER_COLOR_OK = /^(#[0-9a-fA-F]{3,8}|var\(--[a-z0-9-]{1,40}\)|[a-zA-Z]{3,20}|(rgb|hsl)a?\([0-9.,%\s]{1,40}\))$/;
+const FOLDER_IC_OK = /^[a-z0-9-]{1,32}$/;
+function folderSafe(f){
+  if(!f || !FOLDER_ID_OK.test(String(f.id||''))) return null;
+  const color=FOLDER_COLOR_OK.test(String(f.color||'').trim()) ? String(f.color).trim() : '';
+  const ic=FOLDER_IC_OK.test(String(f.ic||'')) ? String(f.ic) : '';
+  return { id:String(f.id), name:f.name, ic, color, desc:f.desc };
+}
 function loadCustomFolders(){
   let saved=null; try{ saved=JSON.parse(localStorage.getItem(FOLDER_LS)); }catch(e){ globalThis.hatiQuiet?.('templates:loadCustomFolders', e);}
-  if(Array.isArray(saved)) saved.forEach(f=>{
-    if(f && f.id && !FOLDERS[f.id]) FOLDERS[f.id]={ id:f.id, name:f.name, ic:f.ic||'folder', color:f.color||'var(--color-accent)', desc:f.desc||'Custom value stream.', custom:true, local:true };
+  if(Array.isArray(saved)) saved.forEach(f0=>{
+    const f=folderSafe(f0);
+    if(f && !FOLDERS[f.id]) FOLDERS[f.id]={ id:f.id, name:f.name, ic:f.ic||'folder', color:f.color||'var(--color-accent)', desc:f.desc||'Custom value stream.', custom:true, local:true };
   });
 }
 function saveCustomFolders(){
@@ -59,8 +74,9 @@ const valueStreamsSaved = () => {
    this is a change to the LOAD and not to fifty readers. Called again whenever
    the bootstrap lands (js/api.js) and after every write. */
 function foldersFromSettings(){
-  for(const f of valueStreamsSaved()){
-    if(!f || !f.id) continue;
+  for(const f0 of valueStreamsSaved()){
+    const f=folderSafe(f0);
+    if(!f) continue;
     const had=FOLDERS[f.id];
     /* A shared stream OUTRANKS a local one of the same id: two people who
        typed the same name should end up on the company's copy, not on their

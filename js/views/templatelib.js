@@ -1218,7 +1218,7 @@ function tplFormInputHtml(f, value, idx) {
   if (lib.input === 'textarea') return `<textarea data-tplf="${idx}" style="${INP};height:auto;padding:var(--field-pad-y) var(--field-pad-x);min-height:52px;resize:vertical" placeholder="${esc(lib.hint)}">${esc(v)}</textarea>`;
   if (lib.input === 'file' || lib.input === 'image')
     return `<div style="display:flex;align-items:center;gap:var(--s-2)">
-      ${v ? (lib.input === 'image' ? `<img src="${v}" alt="" style="height:34px;border-radius:var(--radius);border:1px solid var(--color-divider)">` : `<span class="badge" style="background:var(--color-neutral-100);color:var(--color-neutral-700)">attached</span>`) : ''}
+      ${v ? (lib.input === 'image' ? `<img src="${esc(v)}" alt="" style="height:34px;border-radius:var(--radius);border:1px solid var(--color-divider)">` : `<span class="badge" style="background:var(--color-neutral-100);color:var(--color-neutral-700)">attached</span>`) : ''}
       <input type="file" data-tplf-file="${idx}" accept="${lib.input === 'image' ? 'image/png,image/jpeg,image/webp' : '*/*'}" style="font-size:var(--t-label)">
       ${v ? `<button data-tplf-clear="${idx}" class="ui-btn ui-btn-sm">Clear</button>` : ''}
     </div>`;

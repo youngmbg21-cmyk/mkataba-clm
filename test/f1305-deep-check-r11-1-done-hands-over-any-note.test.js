@@ -15,7 +15,7 @@ const env = (purpose, extra) => ({ v: 1, kind: 'hati-share', purpose, purposeCho
   sharedBy: 'Amina Otieno', at: new Date().toISOString(),
   contract: { id: 'MK-R111', name: 'Raw Milk Collection', redlineText: 'Article 1\n\nWords.', format: 'text', ...extra } });
 const call = (tok, path, method, body) => fetch(h.base + '/api/shares/' + tok + path, { method,
-  headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(async r => ({ status: r.status, text: await r.text() }));
+  headers: { 'content-type': 'application/json', Origin: h.base }, body: JSON.stringify(body) }).then(async r => ({ status: r.status, text: await r.text() }));
 before(async () => {
   h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] });
   await make(W, 'MK-R111', []);

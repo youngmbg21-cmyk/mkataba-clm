@@ -9,7 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "audit:styles": "node test/chromium/_audit/style-audit.js",
     "audit:detail": "node test/chromium/_audit/detail-audit.js",
-    "test": "node --test test/*.test.js audit-tests/*.test.js",
+    "test": "node --test $(ls test/*.test.js audit-tests/*.test.js | grep -v '^audit-tests/browser-attacks\\.test\\.js$'); r=$?; node --test audit-tests/browser-attacks.test.js || r=1; exit $r",
     "coverage": "NODE_OPTIONS=\"--require ./test/coverage-paths.js\" c8 --merge-async --all --include \"js/**\" --include \"server/**\" --reporter=text-summary --reporter=html --reporter=json-summary --reports-dir=coverage node --test --test-reporter=dot test/*.test.js",
     "test:browser": "node test/chromium/redline-verify.js",
     "test:selection": "node test/chromium/selection-verify.js",

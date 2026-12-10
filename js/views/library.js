@@ -63,7 +63,7 @@ function saveCustomTemplates(list, opts){
   return saveSettings();
 }
 const tplCanManage=()=>canEdit();   // Admin + Legal (viewers read-only)
-const _tplEsc=s=>String(s||'').replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+const _tplEsc=s=>String(s||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
 // The bundled sample documents (see sample-contracts/) — importable as templates.
 const HATI_SAMPLES=[
@@ -2786,7 +2786,7 @@ function tplOvCardHtml(b){
 function tplOvAttRowHtml(a){
   return `<button data-tpl-ov-card="${_tplEsc(a.id)}" data-tpl-ov-name="${_tplEsc(a.name)}"
     style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--color-divider);background:none;cursor:pointer;font:inherit;color:inherit;padding:var(--s-2) 2px"
-    onmouseover="this.style.background='color-mix(in srgb,var(--color-text) 5%,transparent)'" onmouseout="this.style.background='none'">
+    data-hover-bg="color-mix(in srgb,var(--color-text) 5%,transparent)" data-rest-bg="none">
     <span style="display:block;font-size:var(--t-meta);font-weight:var(--w-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_tplEsc(a.name)}</span>
     <span style="display:block;font-size:var(--t-label);color:var(--color-neutral-600);line-height:1.45">${_tplEsc(a.why)}</span></button>`;
 }
@@ -4530,7 +4530,7 @@ function renderPlaybookPage(){
   const devRows=devAll.slice(0,8);
   const devMore=devAll.length-devRows.length;
   const devHtml=devRows.length?devRows.map(x=>`
-    <button data-dev-open="${esc(x.c.id)}" style="display:flex;align-items:center;gap:var(--s-2);width:100%;padding:6px 2px;border:0;border-bottom:1px solid color-mix(in srgb,var(--color-text) 7%,transparent);background:none;cursor:pointer;font:inherit;text-align:left;color:inherit" onmouseover="this.style.background='color-mix(in srgb,var(--color-text) 5%,transparent)'" onmouseout="this.style.background='none'">
+    <button data-dev-open="${esc(x.c.id)}" style="display:flex;align-items:center;gap:var(--s-2);width:100%;padding:6px 2px;border:0;border-bottom:1px solid color-mix(in srgb,var(--color-text) 7%,transparent);background:none;cursor:pointer;font:inherit;text-align:left;color:inherit" data-hover-bg="color-mix(in srgb,var(--color-text) 5%,transparent)" data-rest-bg="none">
       <span style="flex:1;min-width:0">
         <span style="display:block;font-size:var(--t-meta);font-weight:var(--w-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.c.name||'')}</span>
         <span style="display:block;font-size:var(--t-label);color:var(--color-neutral-600)">${window.refHtml?refHtml(x.c):esc(x.c.id)} · ${esc(x.c.counterparty||'—')}</span>

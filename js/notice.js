@@ -38,7 +38,7 @@ const NOTICE_KINDS = ['non-renewal', 'termination'];
    card prints it. */
 const NOTICE_LATE_SAYS = true;
 
-const _noEsc = s => String(s == null ? '' : s).replace(/[&<>]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[ch]));
+const _noEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
 /* TODAY, AS AN ISO DAY — and `todayStr()` is NOT it. That reading is a
    DISPLAY string ("22 Sep 2026"), so comparing it with an ISO day compares
    "2" with "0" and answers false for every date in the future: the wall that

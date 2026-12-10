@@ -16,7 +16,7 @@
 // only digital PDFs never fetches pdf.js or Tesseract, and static mode boots
 // with no network. Both come from HaTi's own vendor/ folder, never a CDN.
 
-const _ocrEsc = s => String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+const _ocrEsc = s => String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
 /* A PDF that yields less than this many characters has no usable text layer. */
 const OCR_TEXT_FLOOR = 200;

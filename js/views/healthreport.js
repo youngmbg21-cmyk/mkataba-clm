@@ -199,7 +199,7 @@ function buildHealthReportHtml(d, imgs){
   const t=k=>i18t(k);
   const money=d.money;
   const chartImg=(slot,titleKey)=>imgs&&imgs[slot]
-    ?`<figure><figcaption>${_hrEsc(t(titleKey))}</figcaption><img src="${imgs[slot]}" alt="${_hrEsc(t(titleKey))}"></figure>`:'';
+    ?`<figure><figcaption>${_hrEsc(t(titleKey))}</figcaption><img src="${_hrEsc(imgs[slot])}" alt="${_hrEsc(t(titleKey))}"></figure>`:'';
   const table=(cols,rows)=>rows.length
     ?`<table><thead><tr>${cols.map(c=>`<th>${_hrEsc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(cells=>`<tr>${cells.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'';
   const pct=v=>v==null?'n/a':Math.round(v*100)+'%';
@@ -323,7 +323,7 @@ function buildHealthReportHtml(d, imgs){
 </head>
 <body>
 <div class="page">
-  <div class="toolbar"><button onclick="window.print()">${_hrEsc(t('hr_print'))}</button></div>
+  <div class="toolbar"><button data-print-now>${_hrEsc(t('hr_print'))}</button></div>
   <h1>${_hrEsc(t('hr_title'))}</h1>
   <p class="sub">${_hrEsc(i18t('hr_generated',{date:gen,n:d.cs.length}))}</p>
 
@@ -393,6 +393,8 @@ function openHealthReport(){
       html=`<!doctype html><body style="font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;padding:40px;color:#374151">${_hrEsc(i18t('hr_failed'))}</body>`;
     }
     try{ w.document.open(); w.document.write(html); w.document.close(); }catch(_){ globalThis.hatiQuiet?.('views/healthreport:openHealthReport (6)', _);}
+    /* E16 B2: the window keeps HaTi's page rules, so its Print button is wired here, never written as code into it */
+    try{ w.document.querySelectorAll('[data-print-now]').forEach(b=>b.addEventListener('click',()=>w.print())); }catch(_){ globalThis.hatiQuiet?.('views/healthreport:openHealthReport (7)', _);}
   })();
   return true;
 }

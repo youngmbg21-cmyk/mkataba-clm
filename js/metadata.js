@@ -780,7 +780,7 @@ function openMetaReview(meta, onConfirm, opts={}){
      the confirm step from a leap of faith into a glance — the same
      verbatim-quoting pattern the clause review already uses. */
   const spans = meta.sourceSpans||{};
-  const esc = s => String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc = s => String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   /* WHERE HaTi DISAGREES WITH ITSELF, IT SAYS SO — under the field, in amber,
      with the date the document implies and one press to take it. Not applied
      silently: this screen exists because a person confirms, and a value that
@@ -828,7 +828,7 @@ function openMetaReview(meta, onConfirm, opts={}){
       <p class="lgp-sub">${src}. <span style="color:var(--st-amber-fg)">${i18t('me_low_confidence')}</span> ${i18t('me_fields_highlighted')}${pos}</p></div>
       <button type="button" class="lgp-x" id="mr-x" tabindex="-1" aria-label="${esc(i18t('lgp_close'))}">${typeof icon==='function'?icon('x','w-4 h-4'):''}</button></div>
     <div class="lgp-bd">
-      ${opts.ocrNotice?`<p class="lgp-small" style="color:var(--st-amber-fg)">${String(opts.ocrNotice).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))} Every field below is capped at <b>medium</b> confidence until you confirm it.</p>`:''}
+      ${opts.ocrNotice?`<p class="lgp-small" style="color:var(--st-amber-fg)">${String(opts.ocrNotice).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))} Every field below is capped at <b>medium</b> confidence until you confirm it.</p>`:''}
       ${groups.map((g,i)=>`<div data-mr-pane="${i}"${i?' hidden':''}>${g.fields.map(field).join('')}</div>`).join('')}
     </div>
     <div class="lgp-ft">

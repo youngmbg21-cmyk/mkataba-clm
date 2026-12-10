@@ -100,7 +100,7 @@ const negoSeenScope = (c, opts) => String((opts && opts.seenScope)
   || (opts && opts.side === 'counterparty' ? (opts.token || '') : '')
   || (c && c.id) || 'anon');
 
-const _ne = s => (window.esc ? esc(s) : String(s == null ? '' : s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])));
+const _ne = s => (window.esc ? esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;','"':'&quot;',"'":'&#39;' }[ch])));
 /* OUR SIDE AS THE PAPER NAMES IT. Three places in this file print "between A
    and B" — the printed history, the document pane's meta line and the ruled
    signature foot — and all three are the DOCUMENT speaking, so all three take
@@ -276,7 +276,7 @@ function negoNumberingNoticeHtml(c, opts = {}){
   const door = (!locked && opts.offer)
     ? `<button type="button" class="renum" data-renumber-open="${_ne(c.id)}"${renumWhy ? ' disabled aria-disabled="true"' : ''}
         title="${_ne(renumWhy)}"
-        onclick="window.negoRenumberOpen&&negoRenumberOpen(this.getAttribute('data-renumber-open'))">${i18t('ng_renumber_ellipsis')}</button>`
+        data-press="renumber">${i18t('ng_renumber_ellipsis')}</button>`
     : '';
   return `<div class="nego-gaps" id="${_ne(opts.noticeId || 'nego-gaps')}" data-locked="${locked ? '1' : '0'}"
       data-gaps="${gaps.length}" data-brokenrefs="${broken.length}" role="status">

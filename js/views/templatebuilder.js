@@ -4505,7 +4505,7 @@ function tbFieldModal(index, presetKey) {
       <span class="lgp-note" id="tbf-keyprev" style="font-family:var(--font-mono)">${f.fieldKey ? `{{${esc(f.fieldKey)}}}` : ''}</span><span class="lgp-sp"></span>
       <button type="button" id="tbf-next" class="ui-btn ui-btn-primary lgp-go">${esc(i18t('lgp_next_step'))}</button>
       <button type="button" id="tbf-save" class="ui-btn ui-btn-primary lgp-go" hidden>${i18t(index != null ? 'tb_field_save' : 'tb_field_add')}</button>
-      <button type="button" data-dlg-cancel class="ui-btn" onclick="closeModal()">${i18t('act_cancel')}</button>
+      <button type="button" data-dlg-cancel class="ui-btn" data-press="close-modal">${i18t('act_cancel')}</button>
     </div></form>`, { maxWidth: window.LGP_W || '480px', ownFrame: true, label: i18t(index != null ? 'tb_field_edit' : 'tb_field_add') });
   const step = n => { const one = n === 1;
     document.getElementById('tbf-step-1')?.toggleAttribute('hidden', !one); document.getElementById('tbf-step-2')?.toggleAttribute('hidden', one);
@@ -4567,7 +4567,7 @@ async function tbPaintBranding() {
     <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-top:10px">
       <div style="flex:none;display:flex;flex-direction:column;gap:6px;align-items:center">
         <div style="width:120px;height:64px;border:1px dashed var(--color-divider);border-radius:var(--radius);display:grid;place-items:center;overflow:hidden;background:var(--color-bg)">
-          ${b.logoUrl ? `<img src="${b.logoUrl}" alt="logo" style="max-width:100%;max-height:100%">` : `<span style="font-size:var(--t-label);color:var(--color-neutral-500)">${i18t('tb_no_logo')}</span>`}
+          ${b.logoUrl ? `<img src="${esc(b.logoUrl)}" alt="logo" style="max-width:100%;max-height:100%">` : `<span style="font-size:var(--t-label);color:var(--color-neutral-500)">${i18t('tb_no_logo')}</span>`}
         </div>
         <input type="file" id="tb-logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none">
         <button id="tb-logo-btn" class="ui-btn ui-btn-sm">${icon('upload', 'w-3 h-3')} ${i18t(b.logoUrl ? 'tb_logo_replace' : 'tb_logo_upload')}</button>

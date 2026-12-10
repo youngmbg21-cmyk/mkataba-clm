@@ -26,7 +26,7 @@ const expire = token => { const db = new DatabaseSync(path.join(h.dataDir, 'hati
   db.prepare('UPDATE shares SET expires_at=? WHERE token=?').run(new Date(Date.now() - 864e5).toISOString(), shareKey(token)); db.close(); };
 const stored = async () => w.admin.json('/api/contracts/MK-A1');
 const save = async c => { const v = c._v; const x = { ...c }; delete x._v; return w.admin.raw('/api/contracts/MK-A1', { method: 'PUT', body: { contract: x, baseVersion: v } }); };
-const ask = token => fetch(h.base + '/api/shares/' + encodeURIComponent(token) + '/ask-new', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+const ask = token => fetch(h.base + '/api/shares/' + encodeURIComponent(token) + '/ask-new', { method: 'POST', headers: { 'content-type': 'application/json', Origin: h.base }, body: '{}' })
   .then(async r => ({ status: r.status, json: await r.json().catch(() => ({})) }));
 
 before(async () => { h = await startHatiWithMail(); w = await seedWorkspace(h, { approvalRules: [] }); });

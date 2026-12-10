@@ -1690,7 +1690,7 @@ function _ctTitleCase(t){
 }
 function uploadConfirmHtml(ext, meta){
   const m=meta||{}, spans=m.sourceSpans||{};
-  const esc2=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc2=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const attr=s=>esc2(s).replace(/"/g,'&quot;');
   const has=k=>meta!=null&&m[k]!=null&&m[k]!==''&&!(typeof m[k]==='number'&&!(m[k]>0));
   const MARK=`✦ ${i18t('ct_read_from_doc').toUpperCase()}`;
@@ -1860,7 +1860,7 @@ function renderUploadSteps(active, note){
         + (n<UPLOAD_STEPS.length?`<span style="color:var(--color-neutral-400);margin:0 1px">→</span>`:''); }).join('')}
    </div>
    ${note?`<div id="up-step-note" style="margin-top:7px;font-size:var(--t-label);color:var(--color-neutral-600);display:flex;align-items:center;gap:6px">
-     <span class="scan-pulse" style="width:6px;height:6px;border-radius:50%;background:var(--color-accent);flex:none"></span>${String(note).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))}</div>`:''}
+     <span class="scan-pulse" style="width:6px;height:6px;border-radius:50%;background:var(--color-accent);flex:none"></span>${String(note).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}</div>`:''}
   </div>`;
 }
 /* The reading pipeline — everything between the drop and the confirm card.
@@ -2601,7 +2601,7 @@ function openEditDocModal(c){
 function discussPointsSectionHtml(c){
   const pts=(window.openPointsFor?openPointsFor(c):[])||[];
   if(!pts.length || !window.discussPointReplyHtml) return '';
-  const e=x=>String(x==null?'':x).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const e=x=>String(x==null?'':x).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const who=e(c.counterparty||'the counterparty');
   return `
     <div id="ws-openpoints" style="border:1px solid var(--st-amber-line);background:var(--st-amber-bg);border-radius:var(--radius);padding:14px 18px;margin:0 0 14px;box-shadow:var(--shadow-sm)">
@@ -2697,9 +2697,9 @@ function uploadDocBody(c){
       <button type="button" data-expand-doc class="ui-btn ui-btn-sm">${icon('expand','w-3.5 h-3.5')} Expand</button>
     </div>` : '';
   const preview = previewHead + (((isPdf&&!pdfLaidOut)||isText)
-    ? `<iframe id="uploaded-doc-frame" src="${fileUrl}" class="w-full h-[calc(100vh-235px)] min-h-[560px] rounded-xl border border-brand-100 bg-white elev-1" title="${i18t('ct_uploaded_document')}"></iframe>`
+    ? `<iframe id="uploaded-doc-frame" src="${esc(fileUrl)}" class="w-full h-[calc(100vh-235px)] min-h-[560px] rounded-xl border border-brand-100 bg-white elev-1" title="${i18t('ct_uploaded_document')}"></iframe>`
     : isImg
-    ? `<div class="rounded-xl border border-brand-100 bg-white elev-1 overflow-auto max-h-[calc(100vh-235px)] min-h-[420px] grid place-items-start"><img id="uploaded-doc-frame" src="${fileUrl}" class="max-w-full" alt="${i18t('ct_uploaded_document')}"/></div>`
+    ? `<div class="rounded-xl border border-brand-100 bg-white elev-1 overflow-auto max-h-[calc(100vh-235px)] min-h-[420px] grid place-items-start"><img id="uploaded-doc-frame" src="${esc(fileUrl)}" class="max-w-full" alt="${i18t('ct_uploaded_document')}"/></div>`
     /* ---- THE WORDING IS THE PAGE, NOT A BOX ON IT (owner-reported 20 Aug
        2026: "when the uploaded contract is loaded into documents page, it
        looks different from standard contracts because it is pulled inside a
@@ -2864,7 +2864,7 @@ function uploadDocBody(c){
             esc(i18tn('ct_struct_unnumbered', bad, {n:bad}))}</span>`:''}`;
       })()}
       <span style="flex:1 1 auto"></span>
-      <a href="${fileUrl}" download="${esc(u.fileName||'contract')}" class="ui-btn" style="font-size:var(--t-label);padding:var(--s-1) 9px;display:inline-flex;align-items:center;gap:5px;flex:none">${icon('download','w-3.5 h-3.5')} Download original</a>
+      <a href="${esc(fileUrl)}"" download="${esc(u.fileName||'contract')}" class="ui-btn" style="font-size:var(--t-label);padding:var(--s-1) 9px;display:inline-flex;align-items:center;gap:5px;flex:none">${icon('download','w-3.5 h-3.5')} Download original</a>
       ${canEdit()?(()=>{
         /* GREY WITH ITS REASON ONCE THE WORDING IS SOMEBODY'S (9 Oct 2026
            review): a re-read never replaces redlined wording, so on a record
@@ -3076,8 +3076,8 @@ function openDocReader(url, name, mime){
   // the url may be a blob: handle, which carries no type — trust the stored mime
   const isImg=mime?/^image\//.test(mime):/^data:image\//.test(url);
   const body=isImg
-    ? `<div class="flex-1 min-h-0 overflow-auto bg-docbg grid place-items-start p-4"><img src="${url}" class="max-w-full mx-auto" alt="${esc(name||'Document')}"/></div>`
-    : `<iframe src="${url}" class="flex-1 min-h-0 w-full bg-white" title="${esc(name||'Document')}"></iframe>`;
+    ? `<div class="flex-1 min-h-0 overflow-auto bg-docbg grid place-items-start p-4"><img src="${esc(url)}"" class="max-w-full mx-auto" alt="${esc(name||'Document')}"/></div>`
+    : `<iframe src="${esc(url)}"" class="flex-1 min-h-0 w-full bg-white" title="${esc(name||'Document')}"></iframe>`;
   const ov=document.createElement('div');
   ov.id='doc-reader';
   ov.className='fixed inset-0 z-[80] bg-ink/60 backdrop-blur-sm flex flex-col p-3 sm:p-6';
@@ -3090,7 +3090,7 @@ function openDocReader(url, name, mime){
           <div class="min-w-0"><div class="text-sm font-700 text-brand-900 truncate">${esc(name||'Document')}</div><div class="text-[11px] text-brand-800/60">${i18t('ct_received_fullscreen')}</div></div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <a href="${url}" download="${esc(name||'contract')}" class="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-white px-3 py-2 text-xs font-600 text-brand-700 hover:bg-brand-50 transition">${icon('download','w-3.5 h-3.5')} Download</a>
+          <a href="${esc(url)}"" download="${esc(name||'contract')}" class="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-white px-3 py-2 text-xs font-600 text-brand-700 hover:bg-brand-50 transition">${icon('download','w-3.5 h-3.5')} Download</a>
           <button type="button" data-close-reader class="ui-btn ui-btn-primary">${icon('close','w-3.5 h-3.5')} ${i18t('ct_close')}</button>
         </div>
       </div>
@@ -3380,8 +3380,8 @@ function signCopySheetHtml(c, o){
   if(theirs&&theirs.kind==='asItCame'){
     const u=c.upload||{}, url=docFileUrl(c);
     const file=theirs.isImg
-      ? `<img src="${url}" alt="${esc(u.fileName||i18t('ct_uploaded_document'))}" class="sc-file-img"/>`
-      : `<iframe src="${url}" class="sc-file-frame" title="${esc(u.fileName||i18t('ct_uploaded_document'))}"></iframe>`;
+      ? `<img src="${esc(url)}"" alt="${esc(u.fileName||i18t('ct_uploaded_document'))}" class="sc-file-img"/>`
+      : `<iframe src="${esc(url)}"" class="sc-file-frame" title="${esc(u.fileName||i18t('ct_uploaded_document'))}"></iframe>`;
     return `<div class="sc-file" data-sc-asitcame>${file}</div>
     <div class="pg-zoomwrap" id="${wrapId}">
       <div class="blueprint pg-sheet pg-sign" data-copy="sign" data-pg-sigpage style="padding:${P.t}px ${P.r}px ${P.b}px ${P.l}px">
@@ -4082,7 +4082,7 @@ function templateProvenanceHtml(c){
   const v=o.v, liveV=o.now||0;
   const label=`${o.name||'a template'}${v?` v${v}`:''}`;
   const moved=o.state==='live' && v && liveV>v;
-  const esc=x=>String(x||'').replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc=x=>String(x||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   /* A CARD IN THE COLUMN, not a band over the sheet. The 660px width and the
      auto margins were centring it on the paper it sat above; here it takes the
      column's width and wears the column's shape. */
@@ -4169,7 +4169,7 @@ function signatureBlock(c){
     const sub=s=>`<div class="text-[10px] text-brand-800/65 font-normal leading-snug">${[esc(s.email||''),s.form?esc(window.sigFormWord?sigFormWord(s.form):s.form+' signature'):esc(s.method||''),asWord(s),s.at?esc(fmtDT(s.at)):''].filter(Boolean).join(' · ')}</div>`;
     const card=s=>{ const img=(window.sigImageSrc?sigImageSrc(s.image):''); return `<div class="rounded-lg bg-white border border-brand-100 p-2.5">
       <div class="text-brand-800/65 text-[10px] mb-1 flex items-center gap-1">${icon(s.party==='counterparty'?'users':'finger','w-3 h-3')} ${partyLabel(s)}</div>
-      ${img?`<img src="${img}" alt="${esc(i18t('sgx_sig_of',{name:s.name||''}))}" style="height:40px;max-width:190px;object-fit:contain;margin:2px 0 5px"/>`:''}
+      ${img?`<img src="${esc(img)}"" alt="${esc(i18t('sgx_sig_of',{name:s.name||''}))}" style="height:40px;max-width:190px;object-fit:contain;margin:2px 0 5px"/>`:''}
       <div class="font-medium text-brand-700">${(s.name||'').replace(/</g,'&lt;')}${signatureCapacity(s)?', '+signatureCapacity(s).replace(/</g,'&lt;'):''}</div>${sub(s)}</div>`; };
     const sigList = sigs.length ? sigs.map(card).join('')
       : `<div class="rounded-lg bg-white border border-brand-100 p-2.5"><div class="text-brand-800/60 text-xs">${esc(c.signatory?i18t('sgx_signed_by',{name:c.signatory}):i18t('sgx_not_recorded'))}</div></div>`;
@@ -4211,7 +4211,7 @@ function signatureBlock(c){
     let ours=''; try{ ours=(typeof contractParty==='function')?String(contractParty(c)||''):''; }catch(_){ globalThis.hatiQuiet?.('views/contract:signatureBlock', _); ours=''; }
     const theirs=String(c.counterparty||'').trim();
     const col=(party,s)=>{ const img=s&&window.sigImageSrc?sigImageSrc(s.image):''; const cap=s&&window.signatureCapacity?(signatureCapacity(s)||''):'';
-      return `<div class="sig2-col"><div class="sig2-line${s?'':' is-open'}">${s?(img?`<img src="${img}" alt="${esc(i18t('sgx_sig_of',{name:s.name||''}))}">`:`<i>${esc(s.name||'')}</i>`):''}</div>
+      return `<div class="sig2-col"><div class="sig2-line${s?'':' is-open'}">${s?(img?`<img src="${esc(img)}"" alt="${esc(i18t('sgx_sig_of',{name:s.name||''}))}">`:`<i>${esc(s.name||'')}</i>`):''}</div>
         <div class="sig2-for">${esc(i18t('sig2_for',{ party }))}${s&&s.name?' · '+esc(s.name)+(cap?', '+esc(cap):''):''}</div>
         <div class="sig2-at">${s?esc([i18t('sig2_signed',{ when:s.at?fmtDT(s.at):'' }), s.party==='counterparty'?i18t('sig2_by_link'):''].filter(Boolean).join(' · ')):esc(i18t('sig2_yours'))}</div></div>`; };
     const th=sofar.filter(x=>x&&x.party==='counterparty').pop(), us=sofar.filter(x=>x&&x.party!=='counterparty').pop();
@@ -4226,7 +4226,7 @@ function signatureBlock(c){
        card above. */
     const card=s=>{ const img=(window.sigImageSrc?sigImageSrc(s.image):''); return `<div class="rounded-lg bg-white border border-brand-100 p-2.5">
       <div class="text-brand-800/65 text-[10px] mb-1">${partyLabel(s)}</div>
-      ${img?`<img src="${img}" alt="${esc(i18t('sgx_sig_of',{name:s.name||''}))}" style="height:40px;max-width:190px;object-fit:contain;margin:2px 0 5px"/>`:''}
+      ${img?`<img src="${esc(img)}"" alt="${esc(i18t('sgx_sig_of',{name:s.name||''}))}" style="height:40px;max-width:190px;object-fit:contain;margin:2px 0 5px"/>`:''}
       <div class="font-medium text-brand-700">${(s.name||'').replace(/</g,'&lt;')}${cap(s)?', '+cap(s).replace(/</g,'&lt;'):''}</div>
       <div class="text-[10px] text-brand-800/65 font-normal leading-snug">${esc([s.email,s.form?(window.sigFormWord?sigFormWord(s.form):s.form+' signature'):s.method,s.at?fmtDT(s.at):''].filter(Boolean).join(' · '))}</div></div>`; };
     return `
@@ -13159,7 +13159,7 @@ function renderWorkspace(){
         <div class="mx-auto h-14 w-14 grid place-items-center rounded-2xl bg-white border border-brand-100 text-brand-300 mb-4">${icon('file','w-7 h-7')}</div>
         <h2 class="font-display font-600 text-lg text-brand-900">${i18t('ct_no_contract_open')}</h2>
         <p class="text-sm text-brand-800/70 mt-1">${i18t('ct_open_folder_or_template')}</p>
-        <button onclick="setView('dashboard')" class="ui-btn ui-btn-lg ui-btn-primary mt-5">${icon('grid')} ${i18t('ct_go_to_dashboard')}</button>
+        <button data-press="go-dashboard" class="ui-btn ui-btn-lg ui-btn-primary mt-5">${icon('grid')} ${i18t('ct_go_to_dashboard')}</button>
       </div>
     </div>`;
     setActiveNav('workspace'); return;
@@ -13519,7 +13519,7 @@ function renderWorkspace(){
 
 
       <!-- Divider: drag right to widen the contract (default → +25%), never narrower. Double-click resets. -->
-      <div id="doc-resizer" title="${i18t('ct_drag_width')}" style="position:absolute;top:0;bottom:0;left:0;width:14px;z-index:6;cursor:col-resize;display:flex;align-items:center;justify-content:center;touch-action:none" onmouseover="this.firstElementChild.style.background='var(--color-accent)'" onmouseout="if(!this.dataset.drag)this.firstElementChild.style.background='var(--color-neutral-300)'">
+      <div id="doc-resizer" title="${i18t('ct_drag_width')}" style="position:absolute;top:0;bottom:0;left:0;width:14px;z-index:6;cursor:col-resize;display:flex;align-items:center;justify-content:center;touch-action:none" data-hover-child-bg="var(--color-accent)" data-rest-child-bg="var(--color-neutral-300)">
         <span style="width:4px;height:72px;border-radius:var(--radius);background:var(--color-neutral-300);transition:background var(--dur-1)"></span>
       </div>
     </div>
@@ -17540,7 +17540,7 @@ function signBlockHtml(c){
     : `<span class="pill-x" style="background:var(--st-amber-bg);color:var(--st-amber-fg)">${i18t('ct_awaiting_signature')}</span>`;
   const box=b=>`<div class="sig-box${b.signed?' is-signed':''}">
       <div class="sig-mark">${(window.sigImageSrc?sigImageSrc(b.image):'')
-        ? `<img src="${sigImageSrc(b.image)}" alt="${esc(i18t('ct_signature_of',{who:b.name}))}"/>`
+        ? `<img src="${esc(sigImageSrc(b.image))}"" alt="${esc(i18t('ct_signature_of',{who:b.name}))}"/>`
         : b.signed ? `<span class="sig-name">${esc(b.name||'Signed')}</span>`
         : `<span class="sig-none">${i18t('ct_not_yet_signed')}</span>`}</div>
       <div class="sig-who">${i18t('ct_for')} <b>${esc(b.org)}</b>${b.name?`<br>${esc(b.name)}${b.role?' · '+esc(b.role):''}`:''}${
@@ -19949,7 +19949,7 @@ function distributionPanelHtml(c){
       <div class="text-[11px] font-600 text-ink mb-1">${i18t('ct_distribute_copies')}</div>
       <div class="text-[10.5px] text-ink/60 mb-2">${ex.fully
         ? i18t('sgx_copy_send_note')
-        : i18t('sgx_copy_held',{who:(ex.ourName||i18t('sgx_one_party')).replace(/&/g,'&amp;').replace(/</g,'&lt;')})}</div>
+        : i18t('sgx_copy_held',{who:(ex.ourName||i18t('sgx_one_party')).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')})}</div>
       <button style="width:100%" id="dist-send" class="${ex.fully?'ui-btn ui-btn-primary':'ui-btn'}">${icon('share','w-3.5 h-3.5')} ${ex.fully
         ? i18t('sgx_copy_send')
         : i18t('sgx_copy_notice')}</button>

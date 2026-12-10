@@ -18,13 +18,13 @@ before(async () => {
   assert.equal(s.status, 200, s.text); tok = s.json.token;
   const m = await W.admin.raw('/api/contracts/' + ID + '/messages', { method: 'POST', body: { topic: 'general', body: 'Can you live with 45 days?' } });
   assert.equal(m.status, 200, m.text); mid = m.json.message.id;
-  const v = await fetch(h.base + '/api/shares/' + tok + '/derive-view', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Board' }) });
+  const v = await fetch(h.base + '/api/shares/' + tok + '/derive-view', { method: 'POST', headers: { 'content-type': 'application/json', Origin: h.base }, body: JSON.stringify({ name: 'Board' }) });
   const vj = await v.json(); assert.equal(v.status, 200, JSON.stringify(vj)); view = vj.token;
 });
 after(async () => { if (h) await h.stop(); });
 
 test('R11-4 a reading copy cannot stamp "read" on our note', async () => {
-  const r = await fetch(h.base + '/api/shares/' + view + '/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: [mid] }) });
+  const r = await fetch(h.base + '/api/shares/' + view + '/read', { method: 'POST', headers: { 'content-type': 'application/json', Origin: h.base }, body: JSON.stringify({ ids: [mid] }) });
   const txt = await r.text();
   assert.ok(!(r.status === 200 && /"stamped":1/.test(txt)), 'a reading copy stamped our note read: ' + txt);
   const msgs = (await W.admin.json('/api/contracts/' + ID + '/messages')).messages;
@@ -32,10 +32,10 @@ test('R11-4 a reading copy cannot stamp "read" on our note', async () => {
   assert.ok(!(m && m.meta && m.meta.readAt), 'our note reads "Read" though only a reading copy touched it');
 });
 test('R11-4 nor tell our side it is typing in their room', async () => {
-  const r = await fetch(h.base + '/api/shares/' + view + '/live/beat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ k: 'general', typing: true }) });
+  const r = await fetch(h.base + '/api/shares/' + view + '/live/beat', { method: 'POST', headers: { 'content-type': 'application/json', Origin: h.base }, body: JSON.stringify({ k: 'general', typing: true }) });
   assert.notEqual(r.status, 204, 'a reading copy\'s "typing" was passed to our side');
 });
 test('R11-4 [control] their own link stamps it', async () => {
-  const r = await fetch(h.base + '/api/shares/' + tok + '/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: [mid] }) });
+  const r = await fetch(h.base + '/api/shares/' + tok + '/read', { method: 'POST', headers: { 'content-type': 'application/json', Origin: h.base }, body: JSON.stringify({ ids: [mid] }) });
   assert.equal(r.status, 200, await r.text());
 });

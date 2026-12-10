@@ -4888,7 +4888,17 @@ const HTTPS_ON = () => process.env.HTTPS === 'true'
 app.use((req, res, next) => {
   if (HTTPS_ON()) {
     const proto = String(req.headers['x-forwarded-proto'] || req.protocol || '').split(',')[0].trim();
-    if (proto === 'http' && req.headers.host) return res.redirect(301, 'https://' + req.headers.host + req.originalUrl);
+    /* E16 B5: the address is HaTi's OWN (APP_URL), never the request's Host header, which the sender writes — a
+       forged Host sent a person on to an address of the sender's choosing. With no https APP_URL there is no address
+       to send anyone to, so plain http is refused and says why. */
+    if (proto === 'http') {
+      /* the host's health check (render.yaml healthCheckPath) may come in on plain http inside the platform: it reads
+         nothing private and changes nothing, so it is answered where it stands rather than refused */
+      if (req.method === 'GET' && req.path === '/api/status') return next();
+      const base = APP_URL();
+      if (/^https:\/\//i.test(base)) return res.redirect(301, base + req.originalUrl);
+      return res.status(400).type('text/plain').send('Use https:// to reach HaTi.');
+    }
   }
   next();
 });
@@ -4908,9 +4918,21 @@ app.use((req, res, next) => {
 // the offline recogniser, Tesseract, is a wasm engine and cannot start without
 // it. blob: in script-src/worker-src: Tesseract's worker starts from a blob: URL
 // that imports our own copy, and pdf.js's worker is ours as well.
+/* E16 B2 — CODE WRITTEN INTO THE PAGE DOES NOT RUN (browser attacks audit, 10 Dec 2026): 'unsafe-inline' is gone from
+   script-src, so a slip in escaping that plants <script> or on…="…" in a page cannot run. The page's own two inline
+   scripts (index.html's first lines) are allowed by their exact fingerprint, read from the file when the server starts,
+   so editing them needs nothing here; HaTi's own on…= attributes are now marks read by one listener (js/components.js,
+   PRESS_ACTS). Styles still allow inline (style-src) — that is CSS, which cannot run code. */
+const INDEX_SCRIPT_HASHES = (() => {
+  try {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    return [...html.matchAll(/<script(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi)]
+      .map(m => "'sha256-" + crypto.createHash('sha256').update(m[1].replace(/\r\n?/g, '\n'), 'utf8').digest('base64') + "'");
+  } catch (e) { hatiQuiet('server:INDEX_SCRIPT_HASHES', e); return []; }
+})();
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",
+  ["script-src 'self'", ...INDEX_SCRIPT_HASHES, "'wasm-unsafe-eval' blob:"].join(' '),
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
@@ -4936,6 +4958,47 @@ app.use((req, res, next) => {
   if (HTTPS_ON()) res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
   next();
 });
+/* ═══ E16 B3 — A CHANGE COMES FROM HaTi'S OWN PAGE (browser attacks audit, owner's ruling, 10 Dec 2026) ═══
+   Before this, the server never asked which website a write came from: the browser's SameSite=Lax cookie rule was the
+   only wall against another site making a signed-in person's browser change something (CSRF). Now EVERY request that
+   changes something (POST, PUT, PATCH, DELETE — any path) is asked where it came from, as browsers say it: the Origin
+   header, else the Referer's origin. Another website's address, or "null" (a sandboxed frame, a data: page), is
+   refused 403. HaTi's own address is the one the browser asked for (its Host) or APP_URL — a page cannot set the Host
+   its browser sends, so a foreign page cannot pass as ours.
+   NO ORIGIN AT ALL: every browser in use says where a POST/PUT/PATCH/DELETE comes from (fetch, forms and beacons
+   alike), so a write that says nothing is not HaTi's page: it is refused too, signed in or not. The ONLY doors a write
+   may reach without the check are those whose sign-in is carried in the request itself and that read no cookie, so no
+   signed-in person can be borrowed through them — listed in ORIGIN_FREE below, each with why (owner's ruling: "allow requests with no Origin only
+   where the existing sign-in method needs it"). SameSite stays as it is. */
+const ORIGIN_REFUSED = 'This change did not come from HaTi’s own page, so nothing was changed. Open HaTi and try again there.';
+const ORIGIN_FREE = [
+  /* the Mailroom: a mail service posts each email server-to-server and the door checks its OWN key (mailroomDoor) */
+  { method: 'POST', re: /^\/api\/mailroom\/?$/ },
+  /* the request-check page's form (/r/:token): its sign-in is the token in its own address and it reads no cookie, so
+     no signed-in person can be borrowed through it. Today the page's own form sends HaTi's Origin; the open Secrets
+     pull request serves token pages with "no-referrer", which makes a browser send its Origin as "null" — this keeps
+     the form working then. */
+  { method: 'POST', re: /^\/r\/[^/]+\/?$/ },
+];
+const originOf = v => { try { const u = new URL(String(v)); return u.protocol + '//' + u.host; } catch (e) { hatiQuiet('server:originOf', e); return null; } };
+function originIsOurs(req, origin) {
+  if (!origin || origin === 'null') return false;
+  let host; try { host = new URL(origin).host.toLowerCase(); } catch (e) { hatiQuiet('server:originIsOurs', e); return false; }
+  const own = new Set();
+  const h = String(req.headers.host || '').toLowerCase(); if (h) own.add(h);
+  const app = APP_URL(); if (app) { try { own.add(new URL(app).host.toLowerCase()); } catch (e) { hatiQuiet('server:originIsOurs APP_URL', e); /* a bad APP_URL adds nothing */ } }
+  return own.has(host);
+}
+function originGuard(req, res, next) {
+  const m = req.method;
+  if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return next();
+  const p = req.path || '';
+  if (ORIGIN_FREE.some(x => x.method === m && x.re.test(p))) return next();
+  const said = req.headers.origin != null ? String(req.headers.origin) : (req.headers.referer ? originOf(req.headers.referer) || 'null' : null);
+  if (said != null && originIsOurs(req, said)) return next();
+  return res.status(403).json({ error: ORIGIN_REFUSED });
+}
+app.use(originGuard);
 /* ---------- EVERY TEXT ANSWER GOES OUT COMPRESSED (10 Nov 2026) ----------
    COUNTED FROM THE SOURCE, not guessed: the browser loads 136 ES modules —
    about 20 MB of JavaScript — plus index.html, whose stylesheet alone is
@@ -10386,6 +10449,9 @@ app.put('/api/settings', auth, admin, (req, res) => {
      this blob carries, the stored list stands — a stale copy saved from another
      tab must not open a private stream or drop a named person. */
   if ('privateStreams' in stored) incoming.privateStreams = stored.privateStreams; else delete incoming.privateStreams;
+  /* E16 B1 sibling: the streams ride this blob too, so they are held to the same shapes as their own route's
+     (filingShapeKeep): a row whose id is not a plain id is dropped, a colour or icon key that is not one is left out */
+  if (Array.isArray(incoming.valueStreams)) incoming.valueStreams = filingShapeKeep(incoming.valueStreams);
   /* THE TEMPLATE LIST IS WRITTEN BY ITS OWN ROUTE ONLY (Deep Check of the template-delete change, 8 Dec 2026): PUT
      /api/settings/templates asks the new-paper grant, refuses a delete while a contract names the template, and writes
      every delete on the trail; this whole-settings blob (sent by every settings save, from any tab however old) never
@@ -11127,17 +11193,32 @@ function srvFolderNear(a, b) {
   return d + (x.length - i) + (y.length - j) <= 1;
 }
 const FILING_MAX = 60;
+/* E16 (browser attacks, B1 sibling): a stream's id, colour and icon are written into the page's attributes and styles
+   (data-…="id", style="background:colour"), so each is held to a SHAPE here — never free text that could close the
+   attribute. The page's one reader (folderSafe, js/templates.js) holds the same shapes for anything stored before. */
+const FILING_ID_OK = /^[A-Za-z0-9_-]{1,64}$/;
+const FILING_SHAPES = {
+  color: /^(#[0-9a-fA-F]{3,8}|var\(--[a-z0-9-]{1,40}\)|[a-zA-Z]{3,20}|(rgb|hsl)a?\([0-9.,%\s]{1,40}\))$/,
+  ic: /^[a-z0-9-]{1,32}$/,
+};
 const filingRows = (v, keys) => (Array.isArray(v) ? v : []).slice(0, FILING_MAX)
   .map(r => {
     if (!r || typeof r !== 'object') return null;
     const id = String(r.id || '').trim().slice(0, 64);
     const name = String(r.name || '').trim().slice(0, 80);
-    if (!id || !name) return null;
+    if (!id || !name || !FILING_ID_OK.test(id)) return null;
     const out = { id, name };
-    for (const k of keys) if (r[k] != null) out[k] = String(r[k]).slice(0, 64);
+    for (const k of keys) if (r[k] != null) {
+      const v1 = String(r[k]).slice(0, 64);
+      if (FILING_SHAPES[k] && !FILING_SHAPES[k].test(v1.trim())) continue;
+      out[k] = FILING_SHAPES[k] ? v1.trim() : v1;
+    }
     return out;
   })
   .filter(Boolean);
+/* the same shapes for a list that arrives whole (PUT /api/settings): every other key of a row is kept as it came */
+const filingShapeKeep = v => (Array.isArray(v) ? v : []).filter(r => r && typeof r === 'object' && FILING_ID_OK.test(String(r.id || '')))
+  .map(r => { const o = { ...r }; for (const k of Object.keys(FILING_SHAPES)) if (o[k] != null && !FILING_SHAPES[k].test(String(o[k]).trim())) delete o[k]; return o; });
 app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, res) => {
   const b = req.body || {};
   if (b.valueStreams != null && !Array.isArray(b.valueStreams))
@@ -17017,7 +17098,7 @@ app.post('/api/intake/:id/check/answer', auth, passwordCurrent, async (req, res)
    draft's wording as words (no notes, no money figures beyond what the wording says, no other request). The answer is a
    form press — never a GET, so a mail scanner opening the link answers nothing. */
 const IK_CHECK_LINK_DAYS = 7;
-const ikCheckLinkUrl = (req, tok) => (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/r/' + tok;
+const ikCheckLinkUrl = (req, tok) => (APP_URL() || (reqOrigin(req) || `http://localhost:${PORT}`)) + '/r/' + tok;
 function ikCheckTargetDays() { const t = ((getSetting('appSettings') || {}).intakeTargets || {}).check; return Number(t) > 0 ? Number(t) : 3; }
 function ikCheckByToken(tok) {
   if (!/^[a-f0-9]{48}$/.test(String(tok || ''))) return null;
@@ -17119,7 +17200,7 @@ function mailQuoteCut(text) {
 }
 function notifyIntakeRaised(row, req) {
   const to = intakeRaisedRecipients(row);
-  const link = (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/';
+  const link = (APP_URL() || (reqOrigin(req) || `http://localhost:${PORT}`)) + '/';
   for (const u of to) {
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
     const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
@@ -22873,7 +22954,7 @@ function executedAttachmentHtml(c) {
   const sigCards = (Array.isArray(c.signatures) ? c.signatures : []).map(s => `
       <div class="sig-card">
         <div class="sig-party">${esc(partyLabel(s))}</div>
-        ${s.image && /^data:image\//.test(String(s.image)) ? `<img src="${s.image}" alt="signature" style="height:40px;max-width:190px;object-fit:contain;margin:2px 0 5px;display:block">` : ''}
+        ${s.image && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(s.image)) ? `<img src="${String(s.image)}" alt="signature" style="height:40px;max-width:190px;object-fit:contain;margin:2px 0 5px;display:block">` : ''}
         <div class="sig-name">${esc(s.name || '')}${s.title ? ', ' + esc(s.title) : ''}</div>
         <div class="sig-sub">${[s.email, s.form ? s.form + ' signature' : s.method, s.at].filter(Boolean).map(esc).join(' · ')}</div>
       </div>`).join('')
@@ -23447,7 +23528,7 @@ async function srvSendExecutedCopies(contractId, appUrl) {
     db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(c), String(contractId));
   } catch (e) { console.warn('[hati] executed-copy distribution failed: ' + (e && e.message)); }
 }
-const srvAppUrl = req => (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/';
+const srvAppUrl = req => (APP_URL() || (reqOrigin(req) || `http://localhost:${PORT}`)) + '/';
 /* THE COUNTERPARTY'S SIGNATURE, WRITTEN BY THE SERVER. applyResponse's sign
    branch (js/core.js), on the stored record: every signature that has arrived
    and not yet been filed, oldest first, each on its own bound row (or, unbound,
@@ -25154,7 +25235,7 @@ app.post('/api/calendar/share', auth, editor, async (req, res) => {
   const note = clean(b.note).slice(0, 1000);
   /* The workspace's own front door, not a contract's: this mail is about a
      LIST. contractUrl would build `#contract=` with nothing after it. */
-  const url = APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : '');
+  const url = APP_URL() || (reqOrigin(req) || '');
   const sent = await sendEmail(u.email,
     `${req.user.name} shared the contract calendar with you`,
     `Hello ${u.name},\n\n`
@@ -25586,7 +25667,7 @@ const settingsAskRow = r => ({ id: r.id, by: { id: r.by_id, name: r.by_name || '
    run, which stamps reminded_at only on that; the ask's own send keeps its old answer (the admins written to). */
 function settingsAskSend(row, req, again){
   const admins = db.prepare("SELECT * FROM users WHERE role='admin'").all().filter(u => validEmail(u.email));
-  const url = (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : '')) + '/#settings';
+  const url = (APP_URL() || (reqOrigin(req) || '')) + '/#settings';
   const sends = admins.map(a => {
     const L = (a.lang && I18N_STRINGS[a.lang]) ? a.lang : I18N_DEFAULT;
     return sendEmail(a.email, tFor(L, again ? 'mail_ska_ask_subject_again' : 'mail_ska_ask_subject', { who: row.by_name || '' }),
@@ -25733,7 +25814,7 @@ const fdSendRow = r => ({ id: r.id, findingId: r.finding_id, from: { id: r.from_
 function fdMailSend(u, key, vars, req) {
   if (!u || !validEmail(u.email)) return null;
   const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
-  const url = (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : '')) + '/#intel';
+  const url = (APP_URL() || (reqOrigin(req) || '')) + '/#intel';
   return sendEmail(u.email, tFor(L, key + '_subject', vars), `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
     + tFor(L, key + '_lead', vars) + '\n' + (vars.ask ? `\n"${vars.ask}"\n` : '') + (url ? `\n${url}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'map finding').catch((err) => { hatiQuiet('server:fdMailSend', err); return null; });
 }
@@ -27322,8 +27403,17 @@ const SHARE_EXPIRY_DEFAULT_DAYS = 14;
    documented way to deploy produced exactly that. Both now do, and a server that
    starts without it says so once, loudly, rather than letting an admin find out
    from a counterparty who could not open their contract. */
-const APP_URL = () => String(process.env.APP_URL || '').replace(/\/+$/, '');
+/* E16 Deep Check: HaTi's own address is APP_URL, else the address its host gives it (Render sets RENDER_EXTERNAL_URL) —
+   both are the site's own configuration, never the request's words, so links keep working where APP_URL was left unset. */
+const APP_URL = () => String(process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
+/* E16 B5 sibling: a link in a mail or a page is HaTi's address (APP_URL). The request's own host is the SENDER's words
+   (the Host header), so it stands in only off production — a test server or a laptop with no APP_URL. Live, a forged
+   Host can never put another address into a reset link, a share link or a reminder. */
+const reqOrigin = req => (req && process.env.NODE_ENV !== 'production') ? `${req.protocol}://${req.get('host')}` : null;
 const appUrlWarn = () => {
+  if (HTTPS_ON() && process.env.NODE_ENV === 'production' && !/^https:\/\//i.test(APP_URL()))
+    console.error('[hati] HTTPS is on but HaTi has no https address of its own (APP_URL). Plain http visits are refused'
+      + ' instead of sent on, and links in mail cannot be written. Set APP_URL=https://<this site>.');
   if (APP_URL()) return;
   /* Not on an OS-assigned ephemeral port: that is the test harness booting a
      throwaway server (helpers.js passes PORT=0), which sends no mail to anybody
@@ -27337,7 +27427,7 @@ const appUrlWarn = () => {
 };
 /* a link is written from its SECRET: a caller holding the stored key (or the row) is given the secret back (shPlain) */
 const shareUrl = (req, token) =>
-  (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/#share=t:' + (shIsKey(token) ? shPlain(token) : (token && typeof token === 'object' ? shPlain(token) : token));
+  (APP_URL() || (reqOrigin(req) || `http://localhost:${PORT}`)) + '/#share=t:' + (shIsKey(token) ? shPlain(token) : (token && typeof token === 'object' ? shPlain(token) : token));
 const shareExpired = s => !!(s.expires_at && Date.parse(s.expires_at) < Date.now());
 /* ---- THEIR OWN LINK, OR NONE (Deep Check R10-5, 30 Nov 2026) ----
    A mail to somebody on the other side carries the link THEY hold: the newest live link made for their address on
@@ -27897,7 +27987,7 @@ function internalSignerRecipient(row) {
    same in-app button it always was, behind the same sign-in and the same
    server guard. No second door onto deciding, and nothing to steal. */
 const contractUrl = (req, contractId, tab, go) =>
-  (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`))
+  (APP_URL() || (reqOrigin(req) || `http://localhost:${PORT}`))
   + `/#contract=${encodeURIComponent(contractId)}`
   + (tab ? `&tab=${encodeURIComponent(tab)}` : '')
   + (go ? `&go=${encodeURIComponent(go)}` : '');
@@ -33094,7 +33184,7 @@ app.post('/api/push/subscribe', auth, async (req, res) => {
   /* "ON" MEANS IT ARRIVED: the first alert goes now, and the answer says whether it was taken */
   const sub = db.prepare('SELECT * FROM push_subs WHERE endpoint=?').get(endpoint);
   const L = (req.user.lang && I18N_STRINGS[req.user.lang]) ? req.user.lang : I18N_DEFAULT;
-  const hello = await pushSendOne(sub, { kind: 'hello', tag: 'hello', url: (APP_URL() || `${req.protocol}://${req.get('host')}`) + '/',
+  const hello = await pushSendOne(sub, { kind: 'hello', tag: 'hello', url: (APP_URL() || reqOrigin(req) || '') + '/',
     title: tFor(L, 'push_hello_title'), body: tFor(L, 'push_hello_body') });
   res.json({ ok: true, delivered: !!hello.ok, devices: pushDevicesOf(req.user.id).length });
 });

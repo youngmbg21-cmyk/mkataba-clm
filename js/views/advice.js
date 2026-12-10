@@ -181,7 +181,7 @@ function wireAdviceBoard(){
   document.getElementById('adv-link')?.addEventListener('click',async()=>{
     const link=adviceIntakeLink();
     try{ await navigator.clipboard.writeText(link); toast(i18t('adv_intake_copied'),'ok'); }
-    catch(e){ globalThis.hatiQuiet?.('views/advice:wireAdviceBoard (3)', e); openModal(`<div style="padding:22px var(--s-6)"><h2 style="font-family:var(--font-heading);font-weight:var(--w-strong);font-size:var(--t-section);margin:0 0 var(--s-2)">${i18t('adv_public_intake')}</h2><textarea readonly rows="2" style="width:100%;border:var(--fld-edge);border-bottom:var(--fld-under);background:var(--fld-bg);border-radius:var(--fld-r);padding:10px;font-size:var(--t-label);font-family:var(--font-mono);word-break:break-all">${link}</textarea><div style="margin-top:var(--s-3);text-align:right"><button class="ui-btn" onclick="closeModal()">${i18t('act_close')}</button></div></div>`); }
+    catch(e){ globalThis.hatiQuiet?.('views/advice:wireAdviceBoard (3)', e); openModal(`<div style="padding:22px var(--s-6)"><h2 style="font-family:var(--font-heading);font-weight:var(--w-strong);font-size:var(--t-section);margin:0 0 var(--s-2)">${i18t('adv_public_intake')}</h2><textarea readonly rows="2" style="width:100%;border:var(--fld-edge);border-bottom:var(--fld-under);background:var(--fld-bg);border-radius:var(--fld-r);padding:10px;font-size:var(--t-label);font-family:var(--font-mono);word-break:break-all">${link}</textarea><div style="margin-top:var(--s-3);text-align:right"><button class="ui-btn" data-press="close-modal">${i18t('act_close')}</button></div></div>`); }
   });
 }
 

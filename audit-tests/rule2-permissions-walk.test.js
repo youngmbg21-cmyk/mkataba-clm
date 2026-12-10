@@ -66,7 +66,7 @@ const sql = (dir, q, ...a) => { const d = dbOf(dir); try { return /^\s*select/i.
 async function call(h, cookie, method, url, body, headers = {}) {
   const hd = { ...headers };
   if (cookie) hd.Cookie = cookie;
-  if (method !== 'GET' && method !== 'HEAD') hd['Content-Type'] = 'application/json';
+  if (method !== 'GET' && method !== 'HEAD') { hd['Content-Type'] = 'application/json'; if (!('Origin' in hd)) hd.Origin = h.base; } /* E16 B3: a browser always says where a change comes from; this stands in for one on HaTi's own page */
   const ac = new AbortController();
   const stop = setTimeout(() => ac.abort(), 8000);
   try {

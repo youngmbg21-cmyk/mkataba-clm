@@ -4586,7 +4586,7 @@ async function hbPackMake(only){
   const day = _hbDayWord(hbToday());
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${_hbE(i18t('hb_pack_title', { d: day }))}</title><style>body{font-family:Helvetica,Arial,sans-serif;color:#111;background:#fff;margin:32px auto;max-width:960px;padding:0 16px}h1{font-size:22px;margin:0 0 4px}p.m{color:#555;margin:0 0 28px}section{page-break-inside:avoid;margin:0 0 36px}h2{font-size:16px;margin:0 0 4px}section p{color:#333;margin:0 0 10px}img{max-width:100%;border:1px solid #ddd;border-radius:6px}</style></head><body>`
     + `<h1>${_hbE(i18t('hb_pack_title', { d: day }))}</h1><p class="m">${_hbE(i18tn('hb_pack_sub', items.length, { n: _hbN(items.length) }))}</p>`
-    + items.map(x => `<section><h2>${_hbE(x.title)}</h2>${x.head ? `<p>${_hbE(x.head)}</p>` : ''}<img src="${x.url}" alt="${_hbE(x.title)}"></section>`).join('') + '</body></html>';
+    + items.map(x => `<section><h2>${_hbE(x.title)}</h2>${x.head ? `<p>${_hbE(x.head)}</p>` : ''}<img src="${_hbE(x.url)}" alt="${_hbE(x.title)}"></section>`).join('') + '</body></html>';
   _hbSaveFile(new Blob([html], { type: 'text/html' }), 'hati-board-pack-' + hbToday() + '.html');
   said('hb_pack_done', 'ok', { n: _hbN(items.length) });
 }

@@ -11161,7 +11161,7 @@ function openPartyModal(name){
       <g class="mnode" ${n.type==='contract'?`data-open="${n.id}"`:''} transform="translate(${n.x},${n.y})">
         <rect class="chipbg" x="${-n.w/2}" y="${-n.h/2}" width="${n.w}" height="${n.h}" rx="8"/>
         <rect x="${-n.w/2}" y="${-n.h/2}" width="4" height="${n.h}" rx="2" fill="${n.bar}"/>
-        <text x="${-n.w/2+10}" y="${-2}" font-size="10" font-weight="600" style="fill:var(--color-text)">${n.label.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</text>
+        <text x="${-n.w/2+10}" y="${-2}" font-size="10" font-weight="600" style="fill:var(--color-text)">${n.label.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}</text>
         <text x="${-n.w/2+10}" y="${10}" font-size="7.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" fill="#7a7a7d">${n.sub}</text>
       </g>`).join('')}
     </svg>

@@ -177,7 +177,7 @@ describe('Rule 15 — a load of big emails and exports does not hold other peopl
 
   test('LOAD: six big emails and three workspace exports at once — sign-in is still answered within 750 ms every time', async () => {
     const signIn = async () => { const t0 = Date.now();
-      const r = await fetch(h.base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const r = await fetch(h.base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base },
         body: JSON.stringify({ email: 'admin@example.co.ke', password: 'adminpassword1' }) });
       await r.text(); return { status: r.status, ms: Date.now() - t0 }; };
     const base = (await signIn()).ms;   // the quiet time, for the message
@@ -192,7 +192,7 @@ describe('Rule 15 — a load of big emails and exports does not hold other peopl
       const base = process.argv[1]; let busy = true;
       process.stdin.on('data', () => { busy = false; }); process.stdin.resume();
       (async () => { while (busy) { const t0 = Date.now();
-        const r = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        const r = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base },
           body: JSON.stringify({ email: 'admin@example.co.ke', password: 'adminpassword1' }) });
         await r.text(); console.log(JSON.stringify({ status: r.status, ms: Date.now() - t0 }));
         await new Promise(res => setTimeout(res, 40)); } process.exit(0); })();`, h.base], { stdio: ['pipe', 'pipe', 'inherit'] });

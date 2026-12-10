@@ -57,8 +57,10 @@ const ID = 'MK-A1';
        signed contract's last stop is the face's "Then" row (sealed and sent, the duties start); the old road's
        "sealed" stop is not drawn. The promises are asked of that row: not ticked "sealed and sent" while a copy did not
        go out, saying so and to whom, marked as needing you; Send again (the receipt's copies panel) under it. */
-    await page.addScriptTag({ content: `window.__copiesStop = () => { const g = [...document.querySelectorAll('#pd-signface .pd2-sg .pd2-sg-g')].pop();
-      return (g && g.querySelector('.pd2-sg-r')) || document.querySelector('#pd-signface [data-pd-road-stop="sealed"]'); };` });
+    /* E16 B2: the page's rules no longer run a script written into the page, so the helper is set from the test's
+       side (evaluate), not added as an inline <script> tag; what it does is unchanged */
+    await page.evaluate(() => { window.__copiesStop = () => { const g = [...document.querySelectorAll('#pd-signface .pd2-sg .pd2-sg-g')].pop();
+      return (g && g.querySelector('.pd2-sg-r')) || document.querySelector('#pd-signface [data-pd-road-stop="sealed"]'); }; });
 
     /* ---- the stage: the signed contract is the reader's own, and its copies have somewhere to go ---- */
     const stage = await page.evaluate(async id => {

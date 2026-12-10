@@ -99,7 +99,7 @@ describe('Rule 2 / Rule 9 — server-side role checks and honest codes', () => {
     assert.equal(a.text, b.text);
   });
   test('Rule 11: broken JSON body → 400, not 200 or 500', async () => {
-    const r = await fetch(h.base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{bad' });
+    const r = await fetch(h.base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base }, body: '{bad' });
     assert.equal(r.status, 400);
   });
 });

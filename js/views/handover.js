@@ -617,7 +617,12 @@ async function outsideOpenFile(fileId, name){
     if (!url) throw new Error(i18t('ho_file_gone'));
     if (typeof openDocReader === 'function' && /pdf|image/.test(String(f.mime || url))) return openDocReader(url, name || f.name, f.mime);   /* its own three words (FE20-5): an object here drew an empty frame */
     const w = window.open('', '_blank');
-    if (w){ w.document.write(`<iframe src="${url}" style="border:0;width:100%;height:100vh"></iframe>`); return; }
+    /* E16 B5: the address is SET on the frame, never written into HTML — a stored address carrying a quote could close
+       the attribute and plant markup in a window that is HaTi's own origin. Only a file's own bytes (data:/blob:) open. */
+    if (w && /^(data|blob):/i.test(String(url))){
+      const fr = w.document.createElement('iframe'); fr.src = String(url); fr.style.cssText = 'border:0;width:100%;height:100vh';
+      w.document.body.appendChild(fr); return; }
+    if (w) w.close();
     _hoDownloadBytes(typeof dataUrlBytes === 'function' ? dataUrlBytes(url) : new Uint8Array(), name || f.name || 'copy', f.mime);
   } catch (e) { if (typeof toast === 'function') toast((e && e.message) || i18t('ho_file_gone'), 'err'); }
 }
@@ -915,7 +920,7 @@ function _hoFilingScreen(c, read){
   const nextNo = (typeof contractIsWorkingFile === 'function' && contractIsWorkingFile(c)) ? i18t('ho_gets_number') : '';
   const approvals = Array.isArray(ho.approvals) ? ho.approvals : [];
   const preview = /pdf|image/.test(read.mime)
-    ? `<iframe title="${_hoEsc(read.name)}" src="${read.dataUrl}" style="width:100%;height:100%;border:0;background:#fff"></iframe>`
+    ? `<iframe title="${_hoEsc(read.name)}" src="${_hoEsc(read.dataUrl)}" style="width:100%;height:100%;border:0;background:#fff"></iframe>`
     : `<div class="ho-copytext">${_hoEsc(read.text).replace(/\n/g, '<br>')}</div>`;
   const tick = ok => ok ? '<span class="ho-tick">&#10003;</span>' : '<span class="ho-tick is-warn">!</span>';
   const signerRows = said.signers.map((s, i) => `<label class="lgp-tick ho-signer">

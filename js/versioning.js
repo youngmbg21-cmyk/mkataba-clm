@@ -388,7 +388,7 @@ function wordDiff(aStr, bStr){
   return out;
 }
 function diffHtml(aStr, bStr){
-  const esc=s=>s.replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc=s=>s.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   // clear diff convention: additions emerald, deletions ruby (struck through)
   return wordDiff(aStr,bStr).map(p=>
     p.t==='eq' ? esc(p.text)
@@ -844,7 +844,7 @@ function reviewProposedRound(c, n){
   const decisions={};
   for(const b of blocks) decisions[b.id]='accept';
   const COL='width:100%;max-width:860px;margin-left:auto;margin-right:auto';
-  const e=x=>String(x==null?'':x).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const e=x=>String(x==null?'':x).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const blockRow=b=>{
     const ask=noteForBlock(b, r.clauseNotes);
     return `

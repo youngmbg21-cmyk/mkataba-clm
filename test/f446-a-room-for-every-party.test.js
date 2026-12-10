@@ -449,7 +449,7 @@ describe('f446 (9) driven — a note for one party never reaches the other', () 
     /* A link cannot name a room it is not in: the party on a row is the
        LINK'S, exactly as an address is looked up rather than read off a body. */
     const said = await fetch(h.base + '/api/shares/' + linkB + '/messages', { method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', Origin: h.base },
       body: JSON.stringify({ author: 'Mats', topic: 'general',
         body: 'From B, claiming to be A.', partyId: 'py_a' }) });
     assert.equal(said.status, 200, 'their note is filed');

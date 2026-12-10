@@ -8477,7 +8477,7 @@ const SET_PANELS={
       const d=ob&&ob.designId&&window.docDesignById?docDesignById(ob.designId):null;
       return `<div style="display:flex;align-items:center;gap:var(--s-3);flex-wrap:wrap">
         <div style="width:74px;height:42px;border:1px dashed var(--color-divider);border-radius:var(--radius);display:grid;place-items:center;overflow:hidden;background:var(--color-bg);flex:none">
-          ${ob&&ob.logoUrl?`<img src="${ob.logoUrl}" alt="logo" style="max-width:100%;max-height:100%">`:`<span style="font-size:var(--t-figure);color:var(--color-neutral-500)">${i18t('set_no_logo')}</span>`}
+          ${ob&&ob.logoUrl?`<img src="${esc(ob.logoUrl)}" alt="logo" style="max-width:100%;max-height:100%">`:`<span style="font-size:var(--t-figure);color:var(--color-neutral-500)">${i18t('set_no_logo')}</span>`}
         </div>
         <div style="flex:1;min-width:150px">
           ${d?`<div style="font-size:var(--t-body);font-weight:var(--w-title)">${esc(d.name)}</div>
@@ -11057,7 +11057,7 @@ function renderClauseLibrary(){
   renderPlaybookView();
 }
 /* ---- playbook viewer + editor (Admin / Legal) ---- */
-const PB_ESC = s => String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+const PB_ESC = s => String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const PB_ATTR = s => String(s==null?'':s).replace(/"/g,'&quot;');
 // position chip — red for required/forbidden, steel for preferred; ⚑ = escalate
 function pbPosChip(pos){

@@ -282,8 +282,8 @@ function redlineOpsHtml(ops, opts = {}){
   /* Guarded, because this module is also required directly by node tests and a
      bare `window` there is a ReferenceError rather than a falsy value. */
   const e = (typeof window !== 'undefined' && window.esc)
-    || (s => String(s == null ? '' : s).replace(/[&<>]/g,
-      ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])));
+    || (s => String(s == null ? '' : s).replace(/[&<>"']/g,
+      ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
   const insCls = opts.insClass || REDLINE_INS_CLASS;
   const delCls = opts.delClass || REDLINE_DEL_CLASS;
   const tagIns = opts.spans ? 'span' : 'ins';
@@ -437,8 +437,8 @@ function redlineWholesale(before, after){
 function redlineReplacementHtml(before, after, opts = {}){
   const whoO = opts.over || 'us';
   const e = (typeof window !== 'undefined' && window.esc)
-    || (s => String(s == null ? '' : s).replace(/[&<>]/g,
-      ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])));
+    || (s => String(s == null ? '' : s).replace(/[&<>"']/g,
+      ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
   const old = redlineOpsBlocksHtml([{ op: 'del', text: String(before == null ? '' : before), who: whoO }], opts);
   const neu = redlineOpsBlocksHtml([{ op: 'ins', text: String(after == null ? '' : after), who: whoO }], opts);
   const on = opts.stands ? `<p class="rl-repl-on">${e(opts.stands)}</p>` : '';
@@ -757,7 +757,7 @@ function redlineHangHtml(html){
    first word instead of under the margin. */
 function redlineBlocksHtml(blocks, opts = {}){
   const e = (typeof window !== 'undefined' && window.esc) || (s => String(s == null ? '' : s)
-    .replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])));
+    .replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
   const insCls = opts.insClass || REDLINE_INS_CLASS;
   const delCls = opts.delClass || REDLINE_DEL_CLASS;
   const pre = opts.classPrefix || 'rl';

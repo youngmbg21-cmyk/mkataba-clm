@@ -4663,7 +4663,7 @@ function ceRenderFoot(){
     wait.innerHTML = line
       ? `<span class="ce-wait"><span class="ce-wait-k">${_cee(line)}</span>
           <button type="button" class="ce-wait-go" data-ce-act="handover"
-            title="${_cee(_cet('cl_hand_title', { who: String(rows[0].name || '') }))}">${_cee(_cet('cl_hand_over'))}</button>
+            title="${_ceea(_cet('cl_hand_title', { who: String(rows[0].name || '') }))}">${_cee(_cet('cl_hand_over'))}</button>
         </span>` : '';
   }
   ceRenderRiskFoot();

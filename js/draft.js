@@ -351,13 +351,13 @@ async function draftNothingFits(out, sentence, why, closest){
   row.insertAdjacentElement('afterend', n);
 }
 function draftSay(out, msg){
-  const esc=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   out.innerHTML=`<p id="dr-note" style="font-size:var(--t-meta);color:var(--color-neutral-600);margin:0;line-height:1.55">${esc(msg)}</p>`;
 }
 /* What it found, and the one press that takes it. */
 function draftOffer(pick, prefill, why, all, notApplied){
   const out=document.getElementById('dr-out'); if(!out) return;
-  const esc=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const filled=draftFilledLabels(pick.fields, prefill);
   out.innerHTML=`<div id="dr-found" style="border:1px solid var(--color-divider);border-radius:var(--radius);padding:12px 14px;background:var(--color-surface)">
     <span style="display:block;font-family:var(--font-mono);font-size:var(--t-micro);color:var(--color-neutral-500);margin-bottom:5px">${i18t('dr_suggests')}</span>

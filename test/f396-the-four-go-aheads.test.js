@@ -116,7 +116,7 @@ describe('f396 (1) — the live server knows it is live', () => {
     try {
       const st = await fetch(h.base + '/api/status');
       assert.equal(st.status, 200);
-      const bad = await fetch(h.base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{not json' });
+      const bad = await fetch(h.base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base }, body: '{not json' });
       assert.equal(bad.status, 400);
       const body = await bad.text();
       assert.match(body, /^\{"error":"/, 'JSON, in the one error handler\'s shape');

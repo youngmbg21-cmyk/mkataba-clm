@@ -27,7 +27,7 @@ before(async () => {
   const ours = await W.admin.raw('/api/contracts/MK-A2/messages', { method: 'POST', body: { topic: 'general', body: 'TO-NANDI: we can do 45 days if you drop the cap' } });
   assert.equal(ours.status, 200, ours.text);
   const theirs = await fetch(h.base + '/api/shares/' + cp.json.token + '/messages', { method: 'POST',
-    headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic: 'general', body: 'FROM-NANDI: our board will not move on price', author: 'Nandi' }) });
+    headers: { 'content-type': 'application/json', Origin: h.base }, body: JSON.stringify({ topic: 'general', body: 'FROM-NANDI: our board will not move on price', author: 'Nandi' }) });
   assert.equal(theirs.status, 200, await theirs.text());
   /* an adviser asked about one clause */
   const ad = await share({ payload: { ...env('advise', { adviseOn: ['cl_1'], adviseBody: '<p>Article 1</p>' }) },

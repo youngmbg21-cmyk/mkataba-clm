@@ -32,6 +32,12 @@ class Client {
     const h = { ...headers };
     if (body !== undefined) h['Content-Type'] = 'application/json';
     if (this.cookie) h.Cookie = this.cookie;
+    /* E16 B3: a browser says where a change comes from (Origin), and the server refuses a change that does not; this
+       client stands in for a browser on HaTi's own page, so it says so too. A test may pass its own Origin, or
+       Origin: undefined to send none at all (a client that is not a browser). */
+    const oKey = Object.keys(h).find(k => k.toLowerCase() === 'origin');
+    if (oKey === undefined) { if (method !== 'GET' && method !== 'HEAD') h.Origin = this.base; }
+    else if (h[oKey] === undefined) delete h[oKey];
     const res = await fetch(this.base + pathname, {
       method, headers: h, body: body === undefined ? undefined : JSON.stringify(body),
     });

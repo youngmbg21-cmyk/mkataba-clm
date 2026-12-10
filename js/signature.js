@@ -16,8 +16,48 @@ const SIG_FONTS = [
   { id:'formal',  get label(){ return i18t('si_formal'); },    css:"'Snell Roundhand','Apple Chancery','Segoe Script',cursive" },
 ];
 
-function getSavedSignature(){ try{ return JSON.parse(localStorage.getItem(SIG_LS_KEY)||'null'); }catch(e){ globalThis.hatiQuiet?.('signature:getSavedSignature', e); return null; } }
-function setSavedSignature(sig){ try{ if(sig) localStorage.setItem(SIG_LS_KEY, JSON.stringify(sig)); else localStorage.removeItem(SIG_LS_KEY); }catch(e){ globalThis.hatiQuiet?.('signature:setSavedSignature', e);} }
+/* E16 B4: A SAVED SIGNATURE IS ONE PERSON'S. It was kept per browser, so the next person who signed on that computer
+   was offered the last one's mark. It now carries WHO it is (the signed-in person, or on the other side's page the
+   link they came by — a one-way fingerprint, never the link itself), is offered only to them, and is cleared at
+   sign-out (logout) and when someone else signs in (sigForgetUnlessFor, js/api.js). An older one with no owner is
+   not offered and is cleared. */
+const _sigAttr = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+function sigWhoNow(){
+  try{
+    if(typeof REMOTE!=='undefined' && REMOTE && REMOTE.me && REMOTE.me.id) return 'u:'+REMOTE.me.id;
+    const m=/[#&]share=t:([^&]+)/.exec(String(location.hash||''));
+    if(m){ let h=0x811c9dc5; for(const ch of m[1]){ h^=ch.charCodeAt(0); h=Math.imul(h,0x01000193)>>>0; } return 'link:'+h.toString(36); }
+  }catch(e){ globalThis.hatiQuiet?.('signature:sigWhoNow', e); }
+  return null;
+}
+/* E16 Deep Check (B4 sibling): the other things this browser keeps that are ONE PERSON'S words — the template
+   builder's unsaved drafts — leave with them too, and are cleared when someone else signs in (LS_WHO_KEY says whose
+   they are). What the browser keeps beyond these is a page's place or a setting, never a person's words. */
+const SIG_PERSON_KEYS=['hati.v1.tbDrafts'];
+const LS_WHO_KEY='hati.v1.lsWho';
+function sigForgetPersonal(){
+  for(const k of SIG_PERSON_KEYS){ try{ localStorage.removeItem(k); }catch(e){ globalThis.hatiQuiet?.('signature:sigForgetPersonal', e); } }
+  try{ localStorage.removeItem(LS_WHO_KEY); }catch(e){ globalThis.hatiQuiet?.('signature:sigForgetPersonal who', e); }
+}
+function sigForget(){ try{ localStorage.removeItem(SIG_LS_KEY); }catch(e){ globalThis.hatiQuiet?.('signature:sigForget', e); } sigForgetPersonal(); }
+function sigForgetUnlessFor(who){
+  try{ const s=JSON.parse(localStorage.getItem(SIG_LS_KEY)||'null'); if(s && (!who || s.who!==who)) localStorage.removeItem(SIG_LS_KEY); }
+  catch(e){ globalThis.hatiQuiet?.('signature:sigForgetUnlessFor', e); try{ localStorage.removeItem(SIG_LS_KEY); }catch(_){ globalThis.hatiQuiet?.('signature:sigForgetUnlessFor rm', _); } }
+  try{ if(localStorage.getItem(LS_WHO_KEY)!==(who||null)){ sigForgetPersonal(); if(who) localStorage.setItem(LS_WHO_KEY, who); } }
+  catch(e){ globalThis.hatiQuiet?.('signature:sigForgetUnlessFor who', e); }
+}
+function getSavedSignature(){
+  const who=sigWhoNow();
+  try{ const s=JSON.parse(localStorage.getItem(SIG_LS_KEY)||'null'); if(!s) return null;
+    if(!who || s.who!==who){ localStorage.removeItem(SIG_LS_KEY); return null; }
+    const out={...s}; delete out.who; return out; }
+  catch(e){ globalThis.hatiQuiet?.('signature:getSavedSignature', e); return null; }
+}
+function setSavedSignature(sig){
+  try{ const who=sigWhoNow();
+    if(sig && who) localStorage.setItem(SIG_LS_KEY, JSON.stringify({...sig, who})); else localStorage.removeItem(SIG_LS_KEY); }
+  catch(e){ globalThis.hatiQuiet?.('signature:setSavedSignature', e); }
+}
 
 // Render typed text onto a transparent canvas in the chosen style → PNG.
 function renderTypedSignature(name, fontCss){
@@ -195,7 +235,7 @@ function openSignaturePad(opts={}){
     q('#sig-file')?.addEventListener('change',async e=>{
       const f=e.target.files&&e.target.files[0]; if(!f) return;
       try{ uploadedDataUrl=await normaliseUploadedSignature(f);
-        q('#sig-upload-label').innerHTML=`<img src="${uploadedDataUrl}" alt="signature" style="max-height:${SIG_H-30}px;max-width:100%"/>`;
+        q('#sig-upload-label').innerHTML=`<img src="${_sigAttr(uploadedDataUrl)}" alt="signature" style="max-height:${SIG_H-30}px;max-width:100%"/>`;
       }catch(err){ toast(err.message||i18t('si_img_fail'),'err'); }
     });
 
@@ -238,4 +278,4 @@ function sigFormWord(form){
   const f = String(form || ''); const k = 'sgx_form_' + f; const v = i18t(k);
   return v === k ? i18t('sgx_form_any', { form: f }) : v;
 }
-Object.assign(window,{openSignaturePad,getSavedSignature,setSavedSignature,renderTypedSignature,SIG_FONTS,sigFormWord});
+Object.assign(window,{openSignaturePad,getSavedSignature,setSavedSignature,sigForget,sigForgetUnlessFor,sigWhoNow,renderTypedSignature,SIG_FONTS,sigFormWord});
