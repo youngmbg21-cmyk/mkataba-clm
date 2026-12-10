@@ -25856,7 +25856,7 @@ app.get('/api/jambo/unplaced', auth, (req, res) => {
      check stays under it. */
   const marks = outsideMarksFor(req.user);
   const full = scopeIsAll(folderScopeFor(req.user)) && !cnOutsideFor(req.user).size;
-  const ids = r => { try { const v = JSON.parse(r.about_ids); return Array.isArray(v) ? v.map(String) : []; } catch (_) { return []; } };
+  const ids = r => { try { const v = JSON.parse(r.about_ids); return Array.isArray(v) ? v.map(String) : []; } catch (_) { hatiQuiet('server:about_ids', _); return []; } };
   const all = db.prepare('SELECT * FROM jambo_unplaced ORDER BY at DESC').all();
   const unknown = all.filter(r => r.about_ids == null && !full).length;
   const seen = all.filter(r => (r.about_ids == null ? full : readListsOpenTo(req.user, ids(r), [])) && !namesOutside(marks, r.text, r.ref));
@@ -32546,7 +32546,7 @@ app.get('/api/outbox', auth, admin, (req, res) => {
      row stays, with when and whether it went, its words held back and counted (withheld). The word check stays under it. */
   const marks = outsideMarksFor(req.user);
   const full = scopeIsAll(folderScopeFor(req.user)) && !cnOutsideFor(req.user).size;
-  const ids = r => { try { const v = JSON.parse(r.about_ids); return Array.isArray(v) ? v.map(String) : []; } catch (_) { return []; } };
+  const ids = r => { try { const v = JSON.parse(r.about_ids); return Array.isArray(v) ? v.map(String) : []; } catch (_) { hatiQuiet('server:about_ids', _); return []; } };
   const rows = all.filter(r => (r.about_ids == null || readListsOpenTo(req.user, ids(r), [])) && !namesOutside(marks, r.subject, r.body, r.detail));
   const shut = r => r.about_ids == null && !full;
   const items = rows.map(r => { const { about_ids, ...o } = r; void about_ids;

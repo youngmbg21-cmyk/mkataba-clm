@@ -351,7 +351,10 @@ describe('E17 — what Jambo can reach, for every role', () => {
       /* 3. the streaming route keeps the same record */
       reset();
       ai.script(tools(['get_contract', { id: 'MK-B1' }]), deliver({ answer: 'Naivas, 85,000,000.', citations: [] }));
-      await W.unrestricted.raw('/api/ai/chat/stream', { method: 'POST', body: { messages: [{ role: 'user', content: 'Streamed: the Naivas figure?' }] } }).then(r => r.text());
+      const st = await W.unrestricted.raw('/api/ai/chat/stream', { method: 'POST', body: { messages: [{ role: 'user', content: 'Streamed: the Naivas figure?' }] } });
+      assert.ok(sseFinal(st.text).final, 'the streamed answer came');
+      const sr = db(d => d.prepare("SELECT read_ids FROM copilot_log WHERE question LIKE 'Streamed: the Naivas%' ORDER BY id DESC").get());
+      assert.ok(sr && JSON.parse(sr.read_ids).includes('MK-B1'), 'the streamed turn records what it read');
       assert.ok(!(await W.admin.json('/api/ai/log?limit=100')).entries.some(e => /Streamed: the Naivas/.test(e.question || '')), 'the streamed turn is held back too');
       /* 4. OLD ROWS (written before the read list existed): unknown — words only to the person who asked, counted */
       db(d => {
