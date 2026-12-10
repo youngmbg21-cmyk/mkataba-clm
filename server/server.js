@@ -11534,8 +11534,7 @@ const AI_STREAM_MAX_MS = Number(process.env.AI_STREAM_MAX_MS || 10 * 60 * 1000);
 const MAIL_HTTP_TIMEOUT_MS = Number(process.env.MAIL_HTTP_TIMEOUT_MS || 30000);
 const AI_RETRY_PAUSE_MS  = Number(process.env.AI_RETRY_PAUSE_MS  || 1200);
 /* the model call's stop: its own time limit, and — for a press — the moment the person's page closed (E17 J5) */
-function aiCallSignal(meter) {
-  const t = (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(AI_HTTP_TIMEOUT_MS) : undefined;
+function aiCallSignal(meter, t) {
   const gone = meter && meter.who && meter.who.signal;
   return gone && t && AbortSignal.any ? AbortSignal.any([t, gone]) : (gone || t);
 }
@@ -11559,7 +11558,8 @@ async function anthropicMessages(key, tier, payload, meter = {}) {
        Node's fetch carries no timeout of its own, so a connection that opens
        and then goes quiet waits on the operating system. Generous on purpose:
        a deep call over a long contract really does take a minute. */
-    signal: aiCallSignal(meter),
+    signal: aiCallSignal(meter, (typeof AbortSignal !== 'undefined' && AbortSignal.timeout)
+      ? AbortSignal.timeout(AI_HTTP_TIMEOUT_MS) : undefined),
   });
   /* ---- A DROPPED CONNECTION IS RETRIED; A REFUSAL IS NOT (Young reported it
      21 Sep 2026: "the highlighted briefing card has a bug because it fails to
