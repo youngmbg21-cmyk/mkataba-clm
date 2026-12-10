@@ -103,7 +103,7 @@ describe('f996 — every text answer goes out compressed', () => {
     const u = new URL('/api/ai/chat/stream', h.base);
     const got = await new Promise((resolve, reject) => {
       const req = http.request({ hostname: u.hostname, port: u.port, path: u.pathname, method: 'POST',
-        headers: { 'Content-Type': 'application/json', Cookie: W.admin.cookie, 'Accept-Encoding': 'gzip' } },
+        headers: { 'Content-Type': 'application/json', Cookie: W.admin.cookie, Origin: h.base, 'Accept-Encoding': 'gzip' } },
       res => {
         const chunks = [];
         res.on('data', c => chunks.push(c));

@@ -18,7 +18,7 @@ test('FE2-R8 a reset link points at this deployment, never at the Host the reque
   const body = JSON.stringify({ email: 'everything@example.co.ke' });
   const status = await new Promise((ok, no) => {
     const rq = http.request({ hostname: u.hostname, port: u.port, path: '/api/password/reset-request', method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), Host: 'evil.example' } },
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), Host: 'evil.example', Origin: 'http://evil.example' } },  /* E16 B3: a non-browser caller names the forged host as its origin too, so the reset route itself is reached */
       r => { r.resume(); r.on('end', () => ok(r.statusCode)); });
     rq.on('error', no); rq.end(body);
   });

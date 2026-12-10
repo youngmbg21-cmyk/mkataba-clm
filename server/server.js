@@ -4948,6 +4948,45 @@ app.use((req, res, next) => {
   if (HTTPS_ON()) res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
   next();
 });
+/* ═══ E16 B3 — A CHANGE COMES FROM HaTi'S OWN PAGE (browser attacks audit, owner's ruling, 10 Dec 2026) ═══
+   Before this, the server never asked which website a write came from: the browser's SameSite=Lax cookie rule was the
+   only wall against another site making a signed-in person's browser change something (CSRF). Now EVERY request that
+   changes something (POST, PUT, PATCH, DELETE — any path) is asked where it came from, as browsers say it: the Origin
+   header, else the Referer's origin. Another website's address, or "null" (a sandboxed frame, a data: page), is
+   refused 403. HaTi's own address is the one the browser asked for (its Host) or APP_URL — a page cannot set the Host
+   its browser sends, so a foreign page cannot pass as ours.
+   NO ORIGIN AT ALL: every browser in use says where a POST/PUT/PATCH/DELETE comes from (fetch, forms and beacons
+   alike), so a write that says nothing is not HaTi's page: it is refused too, signed in or not. The ONLY doors a write
+   may reach without the check are those whose sign-in is carried in the request itself and that read no cookie, so no
+   signed-in person can be borrowed through them — listed in ORIGIN_FREE below, each with why (owner's ruling: "allow requests with no Origin only
+   where the existing sign-in method needs it"). SameSite stays as it is. */
+const ORIGIN_REFUSED = 'This change did not come from HaTi’s own page, so nothing was changed. Open HaTi and try again there.';
+const ORIGIN_FREE = [
+  /* the Mailroom: a mail service posts each email server-to-server and the door checks its OWN key (mailroomDoor) */
+  { method: 'POST', re: /^\/api\/mailroom\/?$/ },
+  /* the request-check page's form (/r/:token): its sign-in is the token in its own address and it reads no cookie; a
+     page served with "no-referrer" (as the Secrets fixes serve token pages) makes the browser send its origin as "null" */
+  { method: 'POST', re: /^\/r\/[^/]+\/?$/ },
+];
+const originOf = v => { try { const u = new URL(String(v)); return u.protocol + '//' + u.host; } catch (e) { hatiQuiet('server:originOf', e); return null; } };
+function originIsOurs(req, origin) {
+  if (!origin || origin === 'null') return false;
+  let host; try { host = new URL(origin).host.toLowerCase(); } catch (e) { hatiQuiet('server:originIsOurs', e); return false; }
+  const own = new Set();
+  const h = String(req.headers.host || '').toLowerCase(); if (h) own.add(h);
+  const app = APP_URL(); if (app) { try { own.add(new URL(app).host.toLowerCase()); } catch (e) { hatiQuiet('server:originIsOurs APP_URL', e); /* a bad APP_URL adds nothing */ } }
+  return own.has(host);
+}
+function originGuard(req, res, next) {
+  const m = req.method;
+  if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return next();
+  const p = req.path || '';
+  if (ORIGIN_FREE.some(x => x.method === m && x.re.test(p))) return next();
+  const said = req.headers.origin != null ? String(req.headers.origin) : (req.headers.referer ? originOf(req.headers.referer) || 'null' : null);
+  if (said != null && originIsOurs(req, said)) return next();
+  return res.status(403).json({ error: ORIGIN_REFUSED });
+}
+app.use(originGuard);
 /* ---------- EVERY TEXT ANSWER GOES OUT COMPRESSED (10 Nov 2026) ----------
    COUNTED FROM THE SOURCE, not guessed: the browser loads 136 ES modules —
    about 20 MB of JavaScript — plus index.html, whose stylesheet alone is

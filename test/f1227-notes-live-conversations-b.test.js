@@ -92,7 +92,7 @@ describe('f1227 live notes, on the server', () => {
     const mine = open('/api/live', A.cookie), link = open('/api/shares/' + token + '/live');
     assert.ok(await until(() => mine.events.some(e => e.event === 'hello') && link.events.some(e => e.event === 'hello')));
     const t0 = Date.now();
-    const r = await fetch(h.base + '/api/shares/' + token + '/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const r = await fetch(h.base + '/api/shares/' + token + '/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base },
       body: JSON.stringify({ author: 'Guliz Cetin', topic: 'contract', body: 'Seventy-five days is our last word.' }) });
     assert.equal(r.status, 200);
     assert.ok(await until(() => notesFor(mine, CID).length > 0), 'our tab hears their message');
@@ -107,7 +107,7 @@ describe('f1227 live notes, on the server', () => {
     const mine = open('/api/live', A.cookie), link = open('/api/shares/' + token + '/live');
     assert.ok(await until(() => mine.events.some(e => e.event === 'hello') && link.events.some(e => e.event === 'hello')));
     const n0 = notesFor(mine, CID).length;
-    const r = await fetch(h.base + '/api/shares/' + token + '/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const r = await fetch(h.base + '/api/shares/' + token + '/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base },
       body: JSON.stringify({ author: 'Guliz Cetin', topic: 'contract', room: 'team', body: 'Between us: we can go to sixty.' }) });
     assert.equal(r.status, 200);
     assert.ok(await until(() => notesFor(link, CID).some(e => /^team:/.test(e.data.room))), 'their own tab hears their team room');
@@ -138,7 +138,7 @@ describe('f1227 live notes, on the server', () => {
     const db = fs.readdirSync(h.dataDir).filter(f => /\.(db|sqlite|json)$/.test(f)).map(f => fs.readFileSync(path.join(h.dataDir, f), 'latin1')).join('');
     assert.ok(!/"typing":true/.test(db), 'nor anywhere the server keeps things');
     /* theirs reaches us */
-    const theirs = await fetch(h.base + '/api/shares/' + token + '/live/beat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: 'lv-out', typing: true }) });
+    const theirs = await fetch(h.base + '/api/shares/' + token + '/live/beat', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base }, body: JSON.stringify({ k: 'lv-out', typing: true }) });
     assert.equal(theirs.status, 204);
     assert.ok(await until(() => beatsFor(other, CID).some(e => e.data.who && e.data.who.name === 'Guliz Cetin' && e.data.typing)), 'their typing reaches our side');
     assert.ok(beatsFor(other, CID).filter(e => e.data.who.name === 'Guliz Cetin').every(e => /^p:/.test(e.data.room)), 'in their room');
@@ -148,14 +148,14 @@ describe('f1227 live notes, on the server', () => {
     const forged = await A.json('/api/contracts/' + CID + '/messages', { method: 'POST', body: { topic: 'contract', body: 'Forged read.', meta: { id: 'lv-forge', readAt: '2026-01-01T00:00:00.000Z' } } });
     const fr = forged.messages.find(m => m.meta && m.meta.id === 'lv-forge');
     assert.ok(fr && !fr.meta.readAt, 'a post cannot write Read');
-    const r = await fetch(h.base + '/api/shares/' + token + '/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [rowId] }) });
+    const r = await fetch(h.base + '/api/shares/' + token + '/read', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base }, body: JSON.stringify({ ids: [rowId] }) });
     assert.equal(r.status, 200); assert.equal((await r.json()).stamped, 1);
     const row = (await A.json('/api/contracts/' + CID + '/messages')).messages.find(m => m.id === rowId);
     assert.match(row.meta.readAt, /^\d{4}-\d{2}-\d{2}T/);
-    const again = await (await fetch(h.base + '/api/shares/' + token + '/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [rowId] }) })).json();
+    const again = await (await fetch(h.base + '/api/shares/' + token + '/read', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base }, body: JSON.stringify({ ids: [rowId] }) })).json();
     assert.equal(again.stamped, 0, 'the first time only');
     const theirOwn = (await A.json('/api/contracts/' + CID + '/messages')).messages.find(m => m.side !== 'owner');
-    await fetch(h.base + '/api/shares/' + token + '/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [theirOwn.id] }) });
+    await fetch(h.base + '/api/shares/' + token + '/read', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base }, body: JSON.stringify({ ids: [theirOwn.id] }) });
     assert.ok(!((await A.json('/api/contracts/' + CID + '/messages')).messages.find(m => m.id === theirOwn.id).meta || {}).readAt, 'only our messages are stamped');
     /* shown to us: the bubble draws the stamp, from the record */
     assert.match(V, /m\.readAt \? negoWhen\(m\.readAt\)/);
@@ -163,14 +163,14 @@ describe('f1227 live notes, on the server', () => {
   });
 
   test('(4) their like: the six, on their own room\'s note, through their link; ours keeps theirs', async () => {
-    const bad = await fetch(h.base + '/api/shares/' + token + '/messages/' + rowId + '/react', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji: '\u{1F4A9}' }) });
+    const bad = await fetch(h.base + '/api/shares/' + token + '/messages/' + rowId + '/react', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base }, body: JSON.stringify({ emoji: '\u{1F4A9}' }) });
     assert.equal(bad.status, 400, 'only the six');
-    const r = await fetch(h.base + '/api/shares/' + token + '/messages/' + rowId + '/react', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji: LIKE }) });
+    const r = await fetch(h.base + '/api/shares/' + token + '/messages/' + rowId + '/react', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base }, body: JSON.stringify({ emoji: LIKE }) });
     const d = await r.json();
     assert.equal(r.status, 200, JSON.stringify(d));
     assert.ok(d.me && /^x:/.test(d.me), 'their mark is the link\'s, never a person of ours');
     assert.deepEqual(d.reactions[LIKE], [d.me]);
-    assert.equal((await fetch(h.base + '/api/shares/' + token + '/messages/999999/react', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji: LIKE }) })).status, 404, 'a note not of their room');
+    assert.equal((await fetch(h.base + '/api/shares/' + token + '/messages/999999/react', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base }, body: JSON.stringify({ emoji: LIKE }) })).status, 404, 'a note not of their room');
     /* our like on the same note keeps theirs */
     await A.json('/api/contracts/' + CID + '/notes/react', { method: 'POST', body: { key: 'lv-out', emoji: LIKE } });
     const row = (await A.json('/api/contracts/' + CID + '/messages')).messages.find(m => m.id === rowId);
@@ -179,7 +179,7 @@ describe('f1227 live notes, on the server', () => {
   });
 
   test('(4b) our like on THEIR note pressed by its own id (review of #1014): found on the channel, never "Note not found"', async () => {
-    const r = await fetch(h.base + '/api/shares/' + token + '/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const r = await fetch(h.base + '/api/shares/' + token + '/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base },
       body: JSON.stringify({ author: 'Guliz Cetin', topic: 'contract', body: 'Ninety days is too long for us.', meta: { id: 'their-n1' } }) });
     assert.equal(r.status, 200);
     const theirs = (await A.json('/api/contracts/' + CID + '/messages')).messages.find(m => m.meta && m.meta.id === 'their-n1');

@@ -198,7 +198,7 @@ describe('trust survives the stream', () => {
     const ctrl = new AbortController();
     const resp = await fetch(h.base + '/api/ai/chat/stream', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: W.admin.cookie },
+      headers: { 'Content-Type': 'application/json', Cookie: W.admin.cookie, Origin: h.base },
       body: JSON.stringify({ messages: [{ role: 'user', content: q }] }),
       signal: ctrl.signal,
     });
@@ -227,7 +227,7 @@ describe('the client half', () => {
      parsing the REAL route, no browser required. */
   function loadApiJs() {
     const ctx = { window: {}, REMOTE: {}, console, TextDecoder,
-      fetch: (p, o = {}) => fetch(h.base + '/' + p, { ...o, headers: { ...(o.headers || {}), Cookie: W.admin.cookie } }) };
+      fetch: (p, o = {}) => fetch(h.base + '/' + p, { ...o, headers: { ...(o.headers || {}), Cookie: W.admin.cookie, Origin: h.base } }) };
     vm.createContext(ctx);
     vm.runInContext(API_SRC, ctx);
     return ctx.window;

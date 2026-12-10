@@ -53,7 +53,7 @@ describe('Rule 16 — loops over data the server is given', () => {
     for (const k of ['metadata', 'comments', 'changes', 'negotiation', 'audit', 'fields']) {
       const body = '{"contract":{"id":"MK-D-' + k + '","name":"Deep","counterparty":"X","folder":"proc","status":"Draft","' + k + '":' + deep + '},"baseVersion":0}';
       const t0 = Date.now();
-      const r = await fetch(h.base + '/api/contracts/MK-D-' + k, { method: 'PUT', headers: { 'Content-Type': 'application/json', Cookie: W.admin.cookie }, body });
+      const r = await fetch(h.base + '/api/contracts/MK-D-' + k, { method: 'PUT', headers: { 'Content-Type': 'application/json', Cookie: W.admin.cookie, Origin: h.base }, body });
       const text = await r.text();
       assert.equal(r.status, 400, k + ': ' + r.status + ' ' + text.slice(0, 80));
       assert.ok(Date.now() - t0 < 2000, k + ' answered in ' + (Date.now() - t0) + ' ms');

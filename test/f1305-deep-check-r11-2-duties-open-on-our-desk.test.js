@@ -15,7 +15,7 @@ const triage = { steps: { oblig: { ok: true, found: [{ desc: 'Nandi Dairy delive
 const unsent = { id: 'ch_desk', status: 'pending', authorSide: 'owner', clauseNumber: '1', clauseLabel: '1. Delivery', kind: 'edit',
   original: 'Nandi Dairy delivers milk.', proposed: 'Nandi Dairy delivers milk by 6 am.', createdAt: new Date().toISOString() };
 const call = (path, method, body) => fetch(h.base + '/api/shares/' + tok + path, { method: method || 'GET',
-  headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(async r => ({ status: r.status, text: await r.text() }));
+  headers: { 'content-type': 'application/json', Origin: h.base }, body: body ? JSON.stringify(body) : undefined }).then(async r => ({ status: r.status, text: await r.text() }));
 const getJson = async () => { const r = await fetch(h.base + '/api/shares/' + tok); return r.json(); };
 before(async () => {
   h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] });

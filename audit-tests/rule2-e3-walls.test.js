@@ -90,7 +90,7 @@ async function replyText(res) {
 async function call(h, cookie, method, url, body) {
   const headers = {};
   if (cookie) headers.Cookie = cookie;
-  if (method !== 'GET' && method !== 'HEAD') headers['Content-Type'] = 'application/json';
+  if (method !== 'GET' && method !== 'HEAD') { headers['Content-Type'] = 'application/json'; headers.Origin = h.base; } /* E16 B3: a browser always says where a change comes from; this stands in for one on HaTi's own page */
   const ac = new AbortController();
   const res = await fetch(h.base + url, { method, headers, body: (method === 'GET' || method === 'HEAD') ? undefined : JSON.stringify(body || {}), redirect: 'manual', signal: ac.signal });
   /* a live stream (GET /api/live) never ends: what it sends in its first second is read, then it is closed */

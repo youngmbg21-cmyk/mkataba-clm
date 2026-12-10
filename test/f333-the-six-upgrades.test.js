@@ -510,7 +510,7 @@ describe('f333 (9g) driven — an adviser note never reaches the counterparty', 
     const cp = await mk('negotiate');
 
     const said = await fetch(h.base + '/api/shares/' + adviser + '/messages', { method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', Origin: h.base },
       body: JSON.stringify({ author: 'John Mwangi', topic: 'general',
         body: 'The liability cap is too low. Push for 24 months.' }) });
     assert.equal(said.status, 200, 'an adviser may leave a note — it is the whole product of the link');

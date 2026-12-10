@@ -2417,6 +2417,7 @@ const STRINGS = {
     srv_server_fail: 'Something went wrong on the server. Please try again in a moment.',
     /* Rule 6, security round 2: a request whose shape the route does not take (bodyShapeProblem) */
     srv_shape_not_object: 'HaTi could not read this request: it should be a set of named fields.',
+    srv_origin_refused: 'This change did not come from HaTi’s own page, so nothing was changed. Open HaTi and try again there.',
     srv_shape_unknown: 'HaTi does not take “{field}” here, so nothing was saved.',
     srv_shape_kind: '“{field}” is not the right kind of value here, so nothing was saved.',
     srv_shape_long: '“{field}” is longer than HaTi takes here, so nothing was saved.',
@@ -33262,6 +33263,7 @@ const STRINGS = {
     srv_ai_provider_tail: '{status}): Jambo kunde inte svara just nu. Försök igen om en stund.',
     srv_server_fail: 'Något gick fel på servern. Försök igen om en stund.',
     srv_shape_not_object: 'HaTi kunde inte läsa den här begäran: den ska vara en uppsättning namngivna fält.',
+    srv_origin_refused: 'Ändringen kom inte från HaTis egen sida, så inget ändrades. Öppna HaTi och försök igen där.',
     srv_shape_unknown: 'HaTi tar inte emot ”{field}” här, så inget sparades.',
     srv_shape_kind: '”{field}” är inte rätt sorts värde här, så inget sparades.',
     srv_shape_long: '”{field}” är längre än HaTi tar emot här, så inget sparades.',
@@ -61451,6 +61453,8 @@ const SRV_MSG_PATTERN = [
   [/^(\d{1,3})\): Jambo could not answer just now\. Please try again in a moment\.$/, 'srv_ai_provider_tail', ['status']],
   /* a request whose shape the route does not take (Rule 6, security round 2: bodyShapeProblem on the server) */
   [/^HaTi could not read this request: it should be a set of named fields\.$/, 'srv_shape_not_object', []],
+  /* E16 B3: a change that did not come from HaTi's own page */
+  [/^This change did not come from HaTi’s own page, so nothing was changed\. Open HaTi and try again there\.$/, 'srv_origin_refused', []],
   [/^HaTi does not take “(.+)” here, so nothing was saved\.$/, 'srv_shape_unknown', ['field']],
   [/^“(.+)” is not the right kind of value here, so nothing was saved\.$/, 'srv_shape_kind', ['field']],
   [/^“(.+)” is longer than HaTi takes here, so nothing was saved\.$/, 'srv_shape_long', ['field']],

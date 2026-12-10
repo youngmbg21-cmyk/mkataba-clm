@@ -63,7 +63,7 @@ describe('f1419 the fresh-eyes check of 3 Dec 2026', () => {
     const m = h.mail.sent.find(x => /#reset=/.test(x.text)); assert.ok(m, 'CONTROL: the invite went');
     const token = /#reset=([\w.]+)/.exec(m.text)[1];
     assert.equal((await W.admin.raw('/api/users/' + id + '/reset-password', { method: 'POST', body: {} })).status, 200);
-    const r = await fetch(h.base + '/api/password/reset', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, password: 'Kiboko-Mto-Nane-9' }) });
+    const r = await fetch(h.base + '/api/password/reset', { method: 'POST', headers: { 'content-type': 'application/json', Origin: h.base }, body: JSON.stringify({ token, password: 'Kiboko-Mto-Nane-9' }) });
     assert.equal(r.status, 400, 'the invite still in the mailbox sets nothing after an admin reset');
   });
 

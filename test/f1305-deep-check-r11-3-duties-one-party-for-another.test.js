@@ -20,7 +20,7 @@ const mint = async (partyId, name) => {
   assert.ok(r.token, JSON.stringify(r)); return r.token;
 };
 const open = async tok => (await (await fetch(h.base + '/api/shares/' + tok)).json()).duties;
-const answer = (tok, a) => fetch(h.base + '/api/shares/' + tok + '/duties', { method: 'POST', headers: { 'content-type': 'application/json' },
+const answer = (tok, a) => fetch(h.base + '/api/shares/' + tok + '/duties', { method: 'POST', headers: { 'content-type': 'application/json', Origin: h.base },
   body: JSON.stringify({ key, answer: a }) }).then(async r => ({ status: r.status, text: await r.text() }));
 before(async () => {
   h = await startHati();

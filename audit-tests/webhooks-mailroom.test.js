@@ -486,7 +486,7 @@ describe('Mailroom — the plain key is off for a new set-up, kept on for an old
       assert.deepEqual((b.settings || {}).mailroom, { on: true }, who + ' reads only whether it is on');
     }
     assert.equal(JSON.stringify(stored()), before0);
-    const signedOut = await fetch(h.base + '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mailroom: { panel: true, plainKey: true } }) });
+    const signedOut = await fetch(h.base + '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json', Origin: h.base }, body: JSON.stringify({ mailroom: { panel: true, plainKey: true } }) });
     assert.equal(signedOut.status, 401);
   });
 
@@ -899,7 +899,7 @@ describe('Webhooks and secrets — proved by running, through a fake network the
       ['mailroom signature, wrong', () => sendSigned(h.base, { ...signed(mail('tse-5')), sig: 'sha256=' + '0'.repeat(64) })],
       ['pulse token, right', () => fetch(h.base + '/api/pulse', { headers: { Authorization: 'Bearer pulse-token-for-the-fake-net-0000000001' } })],
       ['pulse token, wrong length', () => fetch(h.base + '/api/pulse', { headers: { Authorization: 'Bearer short' } })],
-      ['password, wrong', () => fetch(h.base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@example.co.ke', password: 'not-the-password' }) })],
+      ['password, wrong', () => fetch(h.base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: h.base }, body: JSON.stringify({ email: 'admin@example.co.ke', password: 'not-the-password' }) })],
     ];
     for (const [name, run] of paths) {
       const n0 = count();
@@ -1018,7 +1018,7 @@ describe('Rule 14 — reply speed and the stored queue', () => {
         assert.equal((await c.raw('/api/jobs/jb_any/retry', { method: 'POST', body: {} })).status, 403);
       }
       assert.equal((await fetch(h.base + '/api/jobs')).status, 401);
-      assert.equal((await fetch(h.base + '/api/jobs/jb_any/retry', { method: 'POST' })).status, 401);
+      assert.equal((await fetch(h.base + '/api/jobs/jb_any/retry', { method: 'POST', headers: { Origin: h.base } })).status, 401);
       assert.equal((await W.admin.raw('/api/jobs')).status, 200);
     } finally { await h.stop(); }
   });
