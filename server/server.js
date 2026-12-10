@@ -24396,7 +24396,7 @@ async function srvChaseSend(req, c, o, to, { firm = false, note = '' } = {}) {
   /* the Legora way where the outside look is on: the same words in the letter's shape (it is already signed) */
   const m0 = srvChaseMail(req, c, o, to, { firm });
   const m = { ...m0, body: srvChaseNoteIn(m0.body, note) };
-  const r = await sendEmailAbout([c.id], to, m.subject, m.body, `chase: ${c.name || c.id}`, { replyTo: mailReplyFor(req, null, c), ...(outsideLookOn() ? { html: smTextLetterHtml(m.body) } : {}) });
+  const r = await sendEmail(to, m.subject, m.body, `chase: ${c.name || c.id}`, { about: [c.id], replyTo: mailReplyFor(req, null, c), ...(outsideLookOn() ? { html: smTextLetterHtml(m.body) } : {}) });
   return r;
 }
 function srvChaseMail(req, c, o, to, { firm = false } = {}) {
@@ -25824,9 +25824,12 @@ function jamboUnplacedSweep(){
   const since = new Date(Date.now() - JAMBO_UNPLACED_DAYS * 864e5).toISOString();
   db.prepare('DELETE FROM jambo_unplaced WHERE at < ?').run(since);
 }
-/* E17 J1: what the box's row is about — the contract its reference names, resolved by HaTi when it is kept (about_ids;
-   [] = none, NULL = a row from before 10 Dec 2026, unknown) */
-addColumnIfMissing('jambo_unplaced', 'about_ids', 'TEXT');
+/* E17 J1: what the box's row is about is the contract its kept reference names (`ref`, stored when the row was kept,
+   every row has one; '' = none) — read through the reader's walls, never guessed from the words. No new column: the
+   table holds no person and no more than the words, page, reference and next page (f962). */
+const jbAboutIds = r => { const ref = String(r.ref || '').trim(); if (!ref) return [];
+  const c = db.prepare('SELECT id FROM contracts WHERE id=? OR contract_no=? LIMIT 1').get(ref, ref);
+  return c ? [String(c.id)] : []; };   /* a reference to no contract HaTi holds is about none */
 const jbUnplacedRow = r => ({ id: r.id, text: r.text, page: r.page || '', ref: r.ref || '', next: r.next || '', at: r.at });
 app.post('/api/jambo/unplaced', auth, rlIntake, (req, res) => {
   const b = req.body || {};
@@ -25839,9 +25842,7 @@ app.post('/api/jambo/unplaced', auth, rlIntake, (req, res) => {
   if (db.prepare('SELECT 1 FROM jambo_lessons WHERE phrase=?').get(phrase)) return res.json({ ok: true, taught: true });
   jamboUnplacedSweep();
   const id = 'JU-' + rid(8).toUpperCase();
-  const refRow = ref ? db.prepare('SELECT id FROM contracts WHERE id=? OR contract_no=? LIMIT 1').get(ref, ref) : null;
-  db.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at,about_ids) VALUES (?,?,?,?,?,?,?,?)')
-    .run(id, text, phrase, page, ref, next, now(), JSON.stringify(refRow ? [String(refRow.id)] : []));
+  db.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at) VALUES (?,?,?,?,?,?,?)').run(id, text, phrase, page, ref, next, now());
   res.json({ ok: true, id });
 });
 app.get('/api/jambo/unplaced', auth, (req, res) => {
@@ -25851,20 +25852,16 @@ app.get('/api/jambo/unplaced', auth, (req, res) => {
      Jambo's question log): a row whose words or reference name a contract outside this admin's walls is held back,
      and COUNTED (`hidden`), never silently cut. A COUNT MATCHES THE LIST (Deep Check R28-1): "this week" and `more`
      count only the rows this admin may be shown; `total` = shown + more + hidden. The table holds at most 90 days. */
-  /* E17 J1: the row's contract (about_ids) decides first — this admin reads it only if they may open it; a row from
-     before HaTi kept that (NULL) is unknown: an admin with any wall gets it counted (`withheld`), not shown. The word
-     check stays under it. */
+  /* E17 J1: the row's contract (its kept reference, jbAboutIds) decides first — this admin reads it only if they may
+     open it (mayOpenContract: the stream AND a code-named deal). The word check stays under it. */
   const marks = outsideMarksFor(req.user);
-  const full = scopeIsAll(folderScopeFor(req.user)) && !cnOutsideFor(req.user).size;
-  const ids = r => { try { const v = JSON.parse(r.about_ids); return Array.isArray(v) ? v.map(String) : []; } catch (_) { hatiQuiet('server:about_ids', _); return []; } };
   const all = db.prepare('SELECT * FROM jambo_unplaced ORDER BY at DESC').all();
-  const unknown = all.filter(r => r.about_ids == null && !full).length;
-  const seen = all.filter(r => (r.about_ids == null ? full : readListsOpenTo(req.user, ids(r), [])) && !namesOutside(marks, r.text, r.ref));
+  const seen = all.filter(r => readListsOpenTo(req.user, jbAboutIds(r), []) && !namesOutside(marks, r.text, r.ref));
   const rows = seen.slice(0, JAMBO_UNPLACED_MAX);
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   const week = seen.filter(r => String(r.at) >= since).length;
-  res.json({ rows: rows.map(jbUnplacedRow), total: all.length, week, more: seen.length - rows.length, hidden: all.length - seen.length - unknown,
-    withheld: unknown, days: JAMBO_UNPLACED_DAYS });
+  res.json({ rows: rows.map(jbUnplacedRow), total: all.length, week, more: seen.length - rows.length, hidden: all.length - seen.length,
+    days: JAMBO_UNPLACED_DAYS });
 });
 /* "Fine": nothing to teach — the row goes */
 app.delete('/api/jambo/unplaced/:id', auth, passwordCurrent, (req, res) => {

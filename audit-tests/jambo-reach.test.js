@@ -385,15 +385,13 @@ describe('E17 — what Jambo can reach, for every role', () => {
     const U = W.users.unrestricted;
     /* what Jambo could not place, typed on MK-B1's paper with words that name nothing */
     await W.unrestricted.json('/api/jambo/unplaced', { method: 'POST', body: { text: 'make the supermarket pay sooner', page: 'register', ref: 'MK-B1', next: 'calendar' } });
-    const kept = db(d => d.prepare("SELECT about_ids FROM jambo_unplaced WHERE text='make the supermarket pay sooner'").get());
-    assert.deepEqual(JSON.parse(kept.about_ids), ['MK-B1'], 'the row keeps the contract its reference names');
     const ju = await W.admin.json('/api/jambo/unplaced');
-    assert.ok(!ju.rows.some(r => /supermarket pay sooner/.test(r.text)) && ju.hidden >= 1, 'the outside admin is not shown it, and it is counted');
-    /* an older unplaced row (no about list) is counted as withheld for an admin with a wall */
-    db(d => { d.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at) VALUES (?,?,?,?,?,?,?)').run('JU-OLDROW1', 'old unplaced words', 'old unplaced words', 'register', '', '', new Date().toISOString()); });
+    assert.ok(!ju.rows.some(r => /supermarket pay sooner/.test(r.text)) && ju.hidden >= 1, 'the outside admin is not shown it (its kept reference is MK-B1), and it is counted');
+    /* a row kept before the fix holds its reference too: the same rule reads it, nothing is lost */
+    db(d => { d.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at) VALUES (?,?,?,?,?,?,?)').run('JU-OLDROW1', 'old unplaced words', 'old unplaced words', 'register', 'MK-B2', '', new Date().toISOString()); });
     const ju2 = await W.admin.json('/api/jambo/unplaced');
-    assert.ok(!ju2.rows.some(r => r.id === 'JU-OLDROW1') && ju2.withheld >= 1, 'an older row is held back from an admin with a wall, and counted');
-    assert.equal(ju2.total, ju2.rows.length + ju2.more + ju2.hidden + ju2.withheld, 'every row is in one of the counts');
+    assert.ok(!ju2.rows.some(r => r.id === 'JU-OLDROW1'), 'an older row about the private stream is held back from the outside admin');
+    assert.equal(ju2.total, ju2.rows.length + ju2.more + ju2.hidden, 'every row is in one of the counts');
     /* the outbox: an email about MK-B1 whose words name no title and no number */
     db(d => {
       const ins = d.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,created_at,about_ids) VALUES (?,?,?,?,0,?,?,?)');
@@ -416,14 +414,15 @@ describe('E17 — what Jambo can reach, for every role', () => {
       const ib = await inside.json('/api/outbox');
       assert.ok(ib.items.some(i => i.id === 'e_J1ABOUT1' && i.body === 'You owe 85,000,000.'), 'the admin inside reads the email about it');
       const iu = await inside.json('/api/jambo/unplaced');
-      assert.ok(iu.rows.some(r => /supermarket pay sooner/.test(r.text)), 'and the unplaced row');
+      assert.ok(iu.rows.some(r => /supermarket pay sooner/.test(r.text)) && iu.rows.some(r => r.id === 'JU-OLDROW1'), 'and the unplaced rows, new and old');
     } finally {
       await W.admin.json('/api/private-streams/sales', { method: 'PUT', body: { on: true, ids: [String(U.id)] } });
       db(d => { d.prepare("DELETE FROM outbox WHERE id IN ('e_J1ABOUT1','e_J1OLDROW')").run(); d.prepare("DELETE FROM jambo_unplaced WHERE id='JU-OLDROW1'").run(); });
     }
     /* every email sender that names one contract says so (sendEmailAbout); those left unknown are the digests of many */
-    const plain = [...SRC.matchAll(/(?<![A-Za-z])sendEmail\(/g)].length;
-    assert.ok(plain <= 10, 'at most the digest senders (and the function itself) still send without saying what they are about: ' + plain);
+    const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+    const plain = src.split('\n').filter(l => /(?<![A-Za-z])sendEmail\(/.test(l) && !/about/.test(l) && !/function sendEmail\(/.test(l));
+    assert.ok(plain.length <= 8, 'only the eight digest senders (many contracts each) still send without saying what they are about: ' + plain.length);
   });
 
   test('J1 migration, on a copy of existing data: the new columns are ADDED, every older row is kept as it was, its new fields empty (unknown)', async () => {
@@ -433,7 +432,7 @@ describe('E17 — what Jambo can reach, for every role', () => {
     db(d => d.exec(`VACUUM INTO '${path.join(dir, 'hati.db').replace(/'/g, "''")}'`));
     for (const f of fs.readdirSync(h.dataDir)) if (!/^hati\.db/.test(f)) fs.cpSync(path.join(h.dataDir, f), path.join(dir, f), { recursive: true });
     const c = new sqlite.DatabaseSync(path.join(dir, 'hati.db'));
-    c.exec('ALTER TABLE copilot_log DROP COLUMN read_ids; ALTER TABLE copilot_log DROP COLUMN read_streams; ALTER TABLE outbox DROP COLUMN about_ids; ALTER TABLE jambo_unplaced DROP COLUMN about_ids');
+    c.exec('ALTER TABLE copilot_log DROP COLUMN read_ids; ALTER TABLE copilot_log DROP COLUMN read_streams; ALTER TABLE outbox DROP COLUMN about_ids');
     c.prepare('INSERT INTO copilot_log (at, org_id, user_id, user_email, question, answer, cited_ids, tools_used, quote_drops, model, steps, private_read) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
       .run('2026-11-01T10:00:00.000Z', 'ws_default', 'u-old', 'old@example.co.ke', 'an old question', 'an old answer', '[]', '[]', 0, 'm', 1, 0);
     c.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,created_at) VALUES (?,?,?,?,0,?,?)').run('e_MIGOLD1', 'x@example.co.ke', 'old mail', 'old body', 'outbox', '2026-11-01T10:00:00.000Z');
@@ -446,7 +445,8 @@ describe('E17 — what Jambo can reach, for every role', () => {
       try {
         const cols = t => d.prepare(`PRAGMA table_info(${t})`).all().map(x => x.name);
         assert.ok(cols('copilot_log').includes('read_ids') && cols('copilot_log').includes('read_streams'), 'the log gains its two columns');
-        assert.ok(cols('outbox').includes('about_ids') && cols('jambo_unplaced').includes('about_ids'), 'the outbox and the unplaced list gain theirs');
+        assert.ok(cols('outbox').includes('about_ids'), 'the outbox gains its column');
+        assert.ok(!cols('jambo_unplaced').some(x => /about|user|email/.test(x)), 'the unplaced list gains none: it reads its kept reference');
         for (const [t, rows] of [['copilot_log', before.log], ['outbox', before.outbox], ['jambo_unplaced', before.unplaced]]) {
           const after = d.prepare(`SELECT * FROM ${t} ORDER BY id`).all();
           assert.equal(after.length, rows.length, t + ': no row added or lost (' + rows.length + ' older rows)');
