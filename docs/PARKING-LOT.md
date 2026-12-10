@@ -100,6 +100,12 @@ Waiting like the rest, but to be decided first (owner, 9 Dec 2026: "add a sectio
 - **Where it came from:** the Secrets fixes, checklist rows E11 and E2 (pull request #1245).
 - **Notes:** MUST be done before pull request #1245 is merged: once it goes live without the key, the live site refuses to start (it says why in Render's log). Pull request #1245 is held, green, until then. On "key done" Claude merges it (owner, 10 Dec 2026: "Put this in priority parking: ACTION NEEDED — MERGE: the security fixes wait for \"key done\""). Claude can walk you through it step by step. Use the SAME key as the file (not a new one), or old links and stored passwords cannot be read.
 
+### P-75 · Finish B2: stop planted styles too (inline styles)
+- **Added:** 10 Dec 2026 · **Status:** Waiting
+- **What:** the owner, 10 Dec 2026: "Park the rest of B2 (inline styles) to priority parking". The page rules now block planted scripts, but still allow styles written into the page ("unsafe-inline" for styles). Finish B2 by removing that allowance, so planted styles cannot work either.
+- **Where it came from:** the Browser attacks fixes, checklist row E16, Fix plan item B2 (pull request #1249, merged 10 Dec 2026). E16 stays "Partial" until this is done.
+- **Notes:** a big move, not a quick one: about 4,600 `style="…"` in the page code, 7 style blocks in the main page and 46 more built by the code would need moving into style files (or each given a hash or nonce). The 777 places code sets a style directly are fine (the rule does not stop those). The risk while it waits is small: a planted style can change how a page looks (hide or fake a button) but cannot run code or read data. Pick up when: the owner says "Build P-75", or before HaTi takes customers.
+
 ## Waiting
 
 ### P-1 · Outdent on a lettered point should stick
