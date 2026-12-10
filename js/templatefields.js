@@ -495,7 +495,7 @@ function essentialFields(){
 const FIELD_GRID_CSS = 'display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s-3)';
 function openContractEssentials(opts){
   const o = opts || {};
-  const esc = s => String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc = s => String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const fs0 = (o.values && typeof draftApplyPrefill==='function')
     ? draftApplyPrefill(essentialFields(), o.values) : essentialFields();
   /* ---- THE CALLER'S OWN STREAM GOES IN THE BOX, BY DESCRIPTOR ----

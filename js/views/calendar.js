@@ -386,7 +386,7 @@ function calDecisionsThisWeek(evs){
   return evs.filter(e=>e.type==='renewal'&&e.date>=w.from&&e.date<=w.to).length;
 }
 
-const _esc=s=>String(s||'').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const _esc=s=>String(s||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const _dot=(color,px)=>`<span style="width:${px}px;height:${px}px;border-radius:50%;background:${color};flex:none"></span>`;
 
 /* The chip's own words. The render writes "Expiry · MK-311", "Renew · S&OP",

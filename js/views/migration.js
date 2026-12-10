@@ -31,7 +31,7 @@ function migState(){
   return state.mig;
 }
 const migContracts = () => state.contracts.filter(c=>c.migration);
-const migEsc = s => String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+const migEsc = s => String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
 /* ---------- validation gates: what "fully migrated" means ----------
    A contract only counts as migrated when the platform can actually work it:

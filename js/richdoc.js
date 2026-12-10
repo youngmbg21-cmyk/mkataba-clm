@@ -498,7 +498,7 @@ function renderDocHtml(content, format, opts={}){
   if(!isRich(format)){
     return (typeof documentTextHtml==='function')
       ? documentTextHtml(content, opts)
-      : `<div style="white-space:pre-wrap">${String(content==null?'':content).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))}</div>`;
+      : `<div style="white-space:pre-wrap">${String(content==null?'':content).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}</div>`;
   }
   const cls='hati-doc'+(opts.className?' '+opts.className:'');
   /* ---- THE MARKER SITS IN ITS GUTTER HERE TOO (Young asked 10 Sep 2026) ----

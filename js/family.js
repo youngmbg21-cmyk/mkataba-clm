@@ -558,7 +558,7 @@ function logLinkDecision(c, accepted, parentId){
 /* ---------- manual linking ----------
    "Link to a parent agreement" from any contract workspace, and the reverse
    ("Add an amendment") from a parent. One modal serves both directions. */
-const _famEsc = s => String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+const _famEsc = s => String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const _famAttr = s => String(s==null?'':s).replace(/"/g,'&quot;');
 function openLinkModal(c, onDone, opts={}){
   if(!canEdit()){ toast(i18t('fa_viewers_no_change'),'err'); return; }

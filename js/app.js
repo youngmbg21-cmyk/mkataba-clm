@@ -1199,7 +1199,7 @@ const VIEW_LABEL = { dashboard:'Home', folder:'this value stream', intel:'Insigh
    carries one. A screen that cannot draw itself must not pretend it was never
    asked to. */
 function renderFailedHtml(view, e, cid){
-  const esc=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   return `<div style="max-width:640px;margin:var(--s-10) auto;border:1px solid var(--st-ruby-line);border-left:4px solid var(--st-ruby-dot);
       background:var(--st-ruby-bg);border-radius:var(--radius);padding:var(--s-4) 20px">
     <div style="font-size:var(--t-card);font-weight:var(--w-strong);color:var(--st-ruby-fg);margin-bottom:6px">${esc(VIEW_LABEL[view]||view)} could not be drawn</div>
@@ -5251,7 +5251,7 @@ function fillPrintRoot(){
     root.innerHTML =
       '<div style="font-family:var(--font-body);padding:var(--s-6);color:#1B2A28">'
       + (title ? '<h1 style="font-size:var(--t-page);font-weight:var(--w-title);margin:0 0 var(--s-4)">'
-                 + String(title).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))
+                 + String(title).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
                  + '</h1>' : '')
       + src.innerHTML
       + '</div>';

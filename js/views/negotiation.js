@@ -100,7 +100,7 @@ const negoSeenScope = (c, opts) => String((opts && opts.seenScope)
   || (opts && opts.side === 'counterparty' ? (opts.token || '') : '')
   || (c && c.id) || 'anon');
 
-const _ne = s => (window.esc ? esc(s) : String(s == null ? '' : s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])));
+const _ne = s => (window.esc ? esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;','"':'&quot;',"'":'&#39;' }[ch])));
 /* OUR SIDE AS THE PAPER NAMES IT. Three places in this file print "between A
    and B" — the printed history, the document pane's meta line and the ruled
    signature foot — and all three are the DOCUMENT speaking, so all three take

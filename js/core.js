@@ -4029,7 +4029,7 @@ function datePickDress(root){
       lab.addEventListener('click',ev=>{ ev.preventDefault(); face.focus(); }); }
     const paint=()=>{
       const w=datePickWords(_dpValue.get.call(inp));
-      face.innerHTML=`<span class="dp-v${w?'':' dp-ph'}">${(w||inp.getAttribute('data-ph')||i18t('dp_pick')).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))}</span>${typeof icon==='function'?icon('calendar','dp-ic'):''}`;
+      face.innerHTML=`<span class="dp-v${w?'':' dp-ph'}">${(w||inp.getAttribute('data-ph')||i18t('dp_pick')).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}</span>${typeof icon==='function'?icon('calendar','dp-ic'):''}`;
       face.disabled=!!inp.disabled;
       /* an owed date is amber on the face the reader sees (needMark) */
       if(inp.hasAttribute('data-need') && typeof needMark==='function') needMark(inp);
@@ -4704,7 +4704,7 @@ function confirmDialog(opts={}){
      report ran together as one paragraph over Cancel and Confirm. */
   const cancelLabel=opts.cancelLabel===''?'':(opts.cancelLabel||i18t('act_cancel'));
   const danger=!!opts.danger;
-  const esc=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   return new Promise(resolve=>{
     /* A QUESTION REPLACED BY ANOTHER IS ANSWERED "NO", never left hanging
        (26 Sep 2026, the overnight clean-up): removing it took its buttons away
@@ -4797,7 +4797,7 @@ function promptDialog(opts={}){
   const confirmLabel=opts.confirmLabel||i18t('act_ok');   /* see confirmDialog above */
   const cancelLabel=opts.cancelLabel||i18t('act_cancel');
   const danger=!!opts.danger;
-  const esc=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   return new Promise(resolve=>{
     /* Replaced, the earlier question is answered "cancelled" — see
        confirmDialog. */
@@ -4936,7 +4936,7 @@ function freezeContractHtml(c){
       return `<div class="hati-doc" data-anchor="redline">${sanitizeRich(c.redlineText)}</div>`;
     }
     const d=document.createElement('div');
-    d.innerHTML=`<div class="text-brand-800/85 whitespace-pre-wrap" style="line-height:var(--lh-doc)" data-anchor="redline">${String(c.redlineText).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))}</div>`;
+    d.innerHTML=`<div class="text-brand-800/85 whitespace-pre-wrap" style="line-height:var(--lh-doc)" data-anchor="redline">${String(c.redlineText).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}</div>`;
     return d.innerHTML;
   }
   const tmp=document.createElement('div');
@@ -10760,7 +10760,7 @@ function counterpartySeenHtml(c, shares){
   const st=counterpartySeenState(c, shares);
   if(!st || st.kind==='responded') return '';   // they answered; the round strip speaks
   const days=_daysSince(st.at);
-  const esc=s=>String(s==null?'':s).replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
   const stale=days>=3;
   if(st.kind==='opened') return `
     <div id="seen-state" style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;border:1px solid var(--color-divider);background:var(--color-surface);border-radius:var(--radius);padding:9px 13px;margin-bottom:var(--s-3);font-size:var(--t-meta);color:var(--color-neutral-700)">
@@ -10815,7 +10815,7 @@ function shareJourneyState(c, shares){
 function shareJourneyHtml(c, shares){
   const j=shareJourneyState(c, shares);
   if(!j) return '';
-  const esc=s=>String(s==null?'':s).replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
   const cell=s=>{
     const cur=s.k===j.now;
     const col=!s.on?'transparent'
@@ -10905,7 +10905,7 @@ async function renderSharesSection(c){
      to land on — and a door to the clauses — turns on it. */
   const told=()=>{ try{ if(window.docThreadPanelMoved) docThreadPanelMoved(c); }catch(_){ globalThis.hatiQuiet?.('core:told', _);} };
   if(!shares.length){ host.innerHTML=''; told(); return; }
-  const esc=s=>String(s==null?'':s).replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
   const chLabel={email:'Email',whatsapp:'WhatsApp',link:'Link'};
   const live=s=>s.state==='sent'||s.state==='opened'||s.state==='unsent'||s.state==='held';
   host.innerHTML=`<div class="px-5 py-4">

@@ -63,7 +63,7 @@ function saveCustomTemplates(list, opts){
   return saveSettings();
 }
 const tplCanManage=()=>canEdit();   // Admin + Legal (viewers read-only)
-const _tplEsc=s=>String(s||'').replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+const _tplEsc=s=>String(s||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
 // The bundled sample documents (see sample-contracts/) — importable as templates.
 const HATI_SAMPLES=[

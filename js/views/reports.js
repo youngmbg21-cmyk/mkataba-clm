@@ -88,7 +88,7 @@ function lastActivity(c){
   return _repAt(c&&c._lastAuditAt) ?? _repAt(c&&c.lastAction) ?? Date.now();
 }
 
-const _esc = s => String(s==null?'':s).replace(/</g,'&lt;');
+const _esc = s => String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 /* E7: one labelled horizontal bar — label + tabular value over a 7px track. */
 function bar(label, value, max, valStr, color){
   const pct=max>0?Math.max(0,Math.min(100,Math.round(value/max*100))):0;

@@ -1690,7 +1690,7 @@ function _ctTitleCase(t){
 }
 function uploadConfirmHtml(ext, meta){
   const m=meta||{}, spans=m.sourceSpans||{};
-  const esc2=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc2=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const attr=s=>esc2(s).replace(/"/g,'&quot;');
   const has=k=>meta!=null&&m[k]!=null&&m[k]!==''&&!(typeof m[k]==='number'&&!(m[k]>0));
   const MARK=`✦ ${i18t('ct_read_from_doc').toUpperCase()}`;
@@ -1860,7 +1860,7 @@ function renderUploadSteps(active, note){
         + (n<UPLOAD_STEPS.length?`<span style="color:var(--color-neutral-400);margin:0 1px">→</span>`:''); }).join('')}
    </div>
    ${note?`<div id="up-step-note" style="margin-top:7px;font-size:var(--t-label);color:var(--color-neutral-600);display:flex;align-items:center;gap:6px">
-     <span class="scan-pulse" style="width:6px;height:6px;border-radius:50%;background:var(--color-accent);flex:none"></span>${String(note).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))}</div>`:''}
+     <span class="scan-pulse" style="width:6px;height:6px;border-radius:50%;background:var(--color-accent);flex:none"></span>${String(note).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}</div>`:''}
   </div>`;
 }
 /* The reading pipeline — everything between the drop and the confirm card.
@@ -2601,7 +2601,7 @@ function openEditDocModal(c){
 function discussPointsSectionHtml(c){
   const pts=(window.openPointsFor?openPointsFor(c):[])||[];
   if(!pts.length || !window.discussPointReplyHtml) return '';
-  const e=x=>String(x==null?'':x).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const e=x=>String(x==null?'':x).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const who=e(c.counterparty||'the counterparty');
   return `
     <div id="ws-openpoints" style="border:1px solid var(--st-amber-line);background:var(--st-amber-bg);border-radius:var(--radius);padding:14px 18px;margin:0 0 14px;box-shadow:var(--shadow-sm)">
@@ -4082,7 +4082,7 @@ function templateProvenanceHtml(c){
   const v=o.v, liveV=o.now||0;
   const label=`${o.name||'a template'}${v?` v${v}`:''}`;
   const moved=o.state==='live' && v && liveV>v;
-  const esc=x=>String(x||'').replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc=x=>String(x||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   /* A CARD IN THE COLUMN, not a band over the sheet. The 660px width and the
      auto margins were centring it on the paper it sat above; here it takes the
      column's width and wears the column's shape. */
@@ -19949,7 +19949,7 @@ function distributionPanelHtml(c){
       <div class="text-[11px] font-600 text-ink mb-1">${i18t('ct_distribute_copies')}</div>
       <div class="text-[10.5px] text-ink/60 mb-2">${ex.fully
         ? i18t('sgx_copy_send_note')
-        : i18t('sgx_copy_held',{who:(ex.ourName||i18t('sgx_one_party')).replace(/&/g,'&amp;').replace(/</g,'&lt;')})}</div>
+        : i18t('sgx_copy_held',{who:(ex.ourName||i18t('sgx_one_party')).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')})}</div>
       <button style="width:100%" id="dist-send" class="${ex.fully?'ui-btn ui-btn-primary':'ui-btn'}">${icon('share','w-3.5 h-3.5')} ${ex.fully
         ? i18t('sgx_copy_send')
         : i18t('sgx_copy_notice')}</button>

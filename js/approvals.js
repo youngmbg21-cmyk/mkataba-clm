@@ -2206,7 +2206,7 @@ function approvalPanelHtml(c){
 /* opts.bare — drawn INSIDE a host card that supplies its own frame and title
    (the Signing tab's "Approval gate"). Without it this box nests inside that
    one and the reader gets two borders and two headings for one thing. */
-const esc1x=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+const esc1x=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 /* ---- THE RECEIPT, NOT THE REASSURANCE (upgrade 6, 18 Sep 2026) ----
    The artifact's own words: "because each line is a rule that was actually
    checked, it is a receipt rather than a reassurance." So this is not a
@@ -2275,7 +2275,7 @@ function approvalClearRows(c){
   return rows;
 }
 function approvalClearHtml(c){
-  const esc1c=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc1c=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const rows=approvalClearRows(c);
   /* A WORKSPACE WITH NO RULES AT ALL still gets the headline and the lead —
      "nobody's sign-off is owed" is true — but no ticks, because there was
@@ -2310,7 +2310,7 @@ function approvalChainHtml(c, opts){
      replaced. */
   if(!st.required) return (opts&&opts.clear) ? approvalClearHtml(c) : '';
   const stepChip=s=>s.status==='approved'?'text-brand-600':s.status==='rejected'?'text-rose-600':s.status==='stale'?'text-gold-700':'text-ink/50';
-  const esc1=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc1=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   /* A PERSONAL APPROVAL SAYS WHERE ITS OWN REQUEST STANDS — not asked yet,
      asked, needs you, approved, refused, lapsed. Its reason and its verbs
      are on the readiness list and on the approver's own card; this row is
@@ -2378,7 +2378,7 @@ function approvalChainHtml(c, opts){
    the one thing this card could never do from inside itself. */
 function signerRouteHtml(c, opts){
   const bare=!!(opts&&opts.bare);
-  const esc1=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  const esc1=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   let html='';
   const plan=signerPlan(c);
   if(plan.length){

@@ -158,7 +158,7 @@ function discussNoteTone(note, viewerSide){
 
 function discussBubbleHtml(m, mine){
   const isMine = m.side === mine;
-  const e = window.esc || (s => String(s == null ? '' : s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])));
+  const e = window.esc || (s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;','"':'&quot;',"'":'&#39;' }[ch])));
   const when = window.fmtDT ? fmtDT(m.at) : String(m.at || '');
   const internal = discussIsInternal(m);
   return `

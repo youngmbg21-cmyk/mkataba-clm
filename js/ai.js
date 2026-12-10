@@ -1951,7 +1951,7 @@ function aiAnswer(qRaw){
 /* Tiny safe escaper for Copilot-authored text (the keyword engine and contract
    cards render trusted app data raw, but model output must be escaped before
    we apply our own light markdown). */
-const _aiEsc = s => String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+const _aiEsc = s => String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
 /* Light markdown → safe HTML for Copilot replies: escapes first, then bold,
    inline code, and simple bullet lists. Deliberately minimal. */
