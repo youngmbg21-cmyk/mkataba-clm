@@ -110,8 +110,9 @@ jobs:
       - run: npm ci
       # THE BROWSER-ATTACK TESTS NEED A BROWSER (E16 B6, 10 Dec 2026): audit-tests/browser-attacks.test.js drives a real
       # Chromium against a local HaTi (planted code, other sites' forms and frames, sign-out), and npm test runs it with
-      # the rest. Installed the same way as the browser machines below (no --with-deps, for the reason given there);
-      # without it those 30 tests fail on "no Chromium" instead of testing anything.
+      # the rest (in its own turn, after them: package.json "test"). Installed the same way as the browser machines below
+      # (no --with-deps, for the reason given there);
+      # without it those 42 tests fail on "no Chromium" instead of testing anything.
       - run: npx playwright-core install chromium
       # The suite's output is kept in a file so that a failure can be NAMED at
       # the end of the log. Twelve thousand tests print thousands of lines, and
