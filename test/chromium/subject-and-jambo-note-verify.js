@@ -124,19 +124,23 @@ const NOTE = 'Thanks for your patience. We have proposed changes to payment term
     if (await open()) {
       let release = null; const held = new Promise(r => { release = r; });
       let seen = false;
-      await page.route('**/api/shares', async route => { if (route.request().method() !== 'POST') return route.continue(); seen = true; await held; return route.continue(); });
+      /* a second send to the same reader refreshes the link it already sent (PUT shares/:token/payload) rather than making
+         one (POST shares): either is the send, and the first one is held */
+      const SEND_RE = /\/api\/shares(\/[^/]+\/payload)?$/;
+      const isSend = r => SEND_RE.test(new URL(r.url()).pathname) && (r.method() === 'POST' || r.method() === 'PUT');
+      await page.route(u => /\/api\/shares/.test(String(u)), async route => { if (seen || !isSend(route.request())) return route.continue(); seen = true; await held; return route.continue(); });
       h.mail.reset();
       const toastsBefore = await page.evaluate(() => (document.getElementById('toast-root') || { children: [] }).children.length);
       await press('#share-send');
       const t0 = Date.now(); while (!seen && Date.now() - t0 < 10000) await page.waitForTimeout(100);
       await page.evaluate(() => { try { closeModal(); } catch (_) {} openModal('<div id="late-probe" class="p-6">another pop-up</div>'); });
-      const resp = page.waitForResponse(r => /\/api\/shares$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST', { timeout: 15000 }).catch(() => null);
+      const resp = page.waitForResponse(r => isSend(r.request()), { timeout: 15000 }).catch(() => null);
       release(); await resp;
       /* the send has settled once its own word has appeared (the toast it raises after closing its screen) or the mail went */
       await until(n => (document.getElementById('toast-root') || { children: [] }).children.length > n, toastsBefore, 8000);
       const stands = await page.evaluate(() => !!document.getElementById('late-probe'));
       check('6 a send that ends late closes only its own screen: the pop-up opened meanwhile still stands', seen && stands, JSON.stringify({ seen, stands }));
-      await page.unroute('**/api/shares');
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
       await page.evaluate(() => { try { closeModal(); } catch (_) {} });
     } else check('6 a send that ends late closes only its own screen', false, 'the send screen did not open');
 
