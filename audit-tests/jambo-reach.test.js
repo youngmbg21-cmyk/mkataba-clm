@@ -406,17 +406,23 @@ describe('E17 — what Jambo can reach, for every role', () => {
     assert.ok(!ju.rows.some(r => /supermarket pay sooner/.test(r.text)) && ju.hidden >= 1, 'the outside admin is not shown it (its kept reference is MK-B1), and it is counted');
     /* a row kept before the fix holds its reference too: the same rule reads it, nothing is lost */
     db(d => { d.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at) VALUES (?,?,?,?,?,?,?)').run('JU-OLDROW1', 'old unplaced words', 'old unplaced words', 'register', 'MK-B2', '', new Date().toISOString()); });
-    /* a row with no contract reference (typed on the Board, say) is UNKNOWN: its words may name a party (Deep Check) */
-    db(d => { d.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at) VALUES (?,?,?,?,?,?,?)').run('JU-NOREF01', 'make Naivas pay sooner', 'make naivas pay sooner', 'board', '', '', new Date().toISOString()); });
+    /* typed with no contract open: nothing was read, so the row stays listed (R24-1, R28-1) — unless its words name an
+       outside party (the word check stays as the second layer); a reference to a contract HaTi no longer holds is UNKNOWN */
+    db(d => { const q = d.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at) VALUES (?,?,?,?,?,?,?)'), t = new Date().toISOString();
+      q.run('JU-NOREF01', 'make the shop pay sooner', 'make the shop pay sooner', 'board', '', '', t);
+      q.run('JU-NOREF02', 'renew the Modern Trade Listing sooner', 'renew the modern trade listing sooner', 'board', '', '', t);
+      q.run('JU-GONE001', 'old words on a gone deal', 'old words on a gone deal', 'register', 'MK-GONE9', '', t); });
     const ju2 = await W.admin.json('/api/jambo/unplaced');
     assert.ok(!ju2.rows.some(r => r.id === 'JU-OLDROW1'), 'an older row about the private stream is held back from the outside admin');
-    assert.ok(!ju2.rows.some(r => r.id === 'JU-NOREF01') && ju2.withheld >= 1, 'a row about no contract is held back from an admin with a wall, and counted');
+    assert.ok(ju2.rows.some(r => r.id === 'JU-NOREF01'), 'control: a row typed with no contract open, naming nobody, is listed');
+    assert.ok(!ju2.rows.some(r => r.id === 'JU-NOREF02'), 'a row with no contract open that names an outside contract is held back by its words (the second layer)');
+    assert.ok(!ju2.rows.some(r => r.id === 'JU-GONE001') && ju2.withheld >= 1, 'a row whose contract HaTi no longer holds is unknown: held back and counted');
     assert.equal(ju2.total, ju2.rows.length + ju2.more + ju2.hidden + ju2.withheld, 'every row is in one of the counts');
     /* a request's email is about its stream (a request in "sales" is the people of "sales"'s, intakeMaySee) */
     db(d => d.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,created_at,about_ids,about_streams) VALUES (?,?,?,?,0,?,?,?,?)')
       .run('e_J1IKREQ1', 'x@example.co.ke', 'New request: Naivas listing renewal', 'Need: renew the listing', 'outbox', new Date().toISOString(), '[]', '["sales"]'));
     assert.ok(!(await W.admin.json('/api/outbox')).items.some(i => i.id === 'e_J1IKREQ1'), 'a request email from the private stream is not the outside admin\'s');
-    assert.equal((SRC.match(/sendEmailAbout\(ikMailAbout\((?:r|row)\)/g) || []).length, 7, 'every request email says its stream');
+    assert.equal((SRC.match(/\{ about: ikMailAbout\((?:r|row)\) \}/g) || []).length, 7, 'every request email says its stream');
     /* the outbox: an email about MK-B1 whose words name no title and no number */
     db(d => {
       const ins = d.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,created_at,about_ids) VALUES (?,?,?,?,0,?,?,?)');
@@ -443,12 +449,21 @@ describe('E17 — what Jambo can reach, for every role', () => {
       assert.ok((await inside.json('/api/outbox')).items.some(i => i.id === 'e_J1IKREQ1'), 'and the request email');
     } finally {
       await W.admin.json('/api/private-streams/sales', { method: 'PUT', body: { on: true, ids: [String(U.id)] } });
-      db(d => { d.prepare("DELETE FROM outbox WHERE id IN ('e_J1ABOUT1','e_J1OLDROW','e_J1IKREQ1')").run(); d.prepare("DELETE FROM jambo_unplaced WHERE id IN ('JU-OLDROW1','JU-NOREF01')").run(); });
+      db(d => { d.prepare("DELETE FROM outbox WHERE id IN ('e_J1ABOUT1','e_J1OLDROW','e_J1IKREQ1')").run(); d.prepare("DELETE FROM jambo_unplaced WHERE id IN ('JU-OLDROW1','JU-NOREF01','JU-NOREF02','JU-GONE001')").run(); });
     }
-    /* every email sender that names one contract says so (sendEmailAbout); those left unknown are the digests of many */
+    /* every email sender says what it is about (an `about` in its options, parsed — not a line's words); those left
+       unknown are the digests of a whole book */
     const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
-    const plain = src.split('\n').filter(l => /(?<![A-Za-z])sendEmail\(/.test(l) && !/about/.test(l) && !/function sendEmail\(/.test(l));
-    assert.ok(plain.length <= 3, 'only the three digests of a whole book (the daily or weekly brief, the monthly report, a map finding) still send without saying what they are about: ' + plain.length);
+    const espree = require(require('node:module').createRequire(path.join(__dirname, '..', 'package.json')).resolve('espree'));
+    const calls = [];
+    (function walk(n){ if (!n || typeof n.type !== 'string') return;
+      if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'sendEmail') calls.push(n);
+      for (const k in n) { const v = n[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v); } })(espree.parse(src, { ecmaVersion: 'latest', range: true }));
+    assert.ok(calls.length >= 55, 'control: the senders are found: ' + calls.length);
+    const says = n => { const o = n.arguments[4]; return !!(o && o.type === 'ObjectExpression' && o.properties.some(p => p.key && p.key.name === 'about')); };
+    const plain = calls.filter(n => !says(n));
+    assert.ok(plain.length <= 3, 'only the three digests of a whole book (the daily or weekly brief, the monthly report, a map finding) still send without saying what they are about: '
+      + plain.map(n => src.slice(n.range[0], n.range[0] + 90)).join(' | '));
   });
 
   test('J1 migration, on a copy of existing data: the new columns are ADDED, every older row is kept as it was, its new fields empty (unknown)', async () => {
