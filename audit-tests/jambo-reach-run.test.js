@@ -180,6 +180,39 @@ describe('E17 — Jambo\'s reach, run: overnight jobs, every AI route, the Mailr
     console.log(`AI routes run: ${AI_ROUTES.length}; reached the provider for Restricted on ${mine.length}: ${mine.map(r => r.path).join(', ')}`);
   });
 
+  /* ================= EVERY ROLE, ON WHAT THE FIXES ADDED ================= */
+
+  test('every role against the fixes\' new doors: the question log, the outbox, the unplaced list and the per-person limits', async () => {
+    const viewerMade = await W.admin.json('/api/users', { method: 'POST', body: { name: 'Vera Viewer', email: 'viewer-run@example.co.ke', role: 'viewer', password: 'temporary-pass-1' } });
+    const viewer = h.client('viewer-run');
+    await viewer.json('/api/login', { method: 'POST', body: { email: 'viewer-run@example.co.ke', password: 'temporary-pass-1' } });
+    await viewer.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'their-own-pass-9' } });
+    assert.ok(viewerMade.user);
+    /* a removed ADMIN with an old session */
+    const gone = await W.admin.json('/api/users', { method: 'POST', body: { name: 'Gone Admin', email: 'gone-admin@example.co.ke', role: 'admin', password: 'temporary-pass-1' } });
+    const g = h.client('gone-admin');
+    await g.json('/api/login', { method: 'POST', body: { email: 'gone-admin@example.co.ke', password: 'temporary-pass-1' } });
+    await g.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'their-own-pass-9' } });
+    assert.equal((await g.raw('/api/ai/log')).status, 200, 'while still an admin, they read the log');
+    await W.admin.json('/api/users/' + gone.user.id, { method: 'DELETE' });
+    /* signed out — and the other side of a deal, who holds a link and no account, is the same caller to these doors */
+    const anon = h.client('anon-run');
+    const doors = [['GET', '/api/ai/log'], ['GET', '/api/outbox'], ['GET', '/api/jambo/unplaced'], ['GET', '/api/ai/config'],
+      ['PUT', '/api/ai/config', { personDailyLimit: 999999, personDailySpend: 999 }]];
+    for (const [m, p, body] of doors) {
+      assert.equal((await anon.raw(p, { method: m, body })).status, 401, `signed out / the other side: ${m} ${p}`);
+      assert.equal((await g.raw(p, { method: m, body })).status, 401, `a removed admin's old session: ${m} ${p}`);
+    }
+    for (const [who, label] of [[viewer, 'a Viewer'], [W.restricted, 'an Editor']]) {
+      for (const p of ['/api/ai/log', '/api/outbox', '/api/jambo/unplaced']) assert.equal((await who.raw(p)).status, 403, `${label}: ${p}`);
+      assert.equal((await who.raw('/api/ai/config', { method: 'PUT', body: { personDailyLimit: 999999 } })).status, 403, `${label} cannot raise their own share`);
+      const cfg = await who.json('/api/ai/config');
+      assert.equal((cfg.limits || {}).personDailySpend, undefined, `${label} is not shown money limits`);
+    }
+    const limits = db(d => d.prepare("SELECT json FROM settings WHERE key='appSettings'").get()?.json || '');
+    assert.ok(!/999999/.test(limits), 'nothing any of them sent was kept');
+  });
+
   /* ================= THE MAILROOM: INSTRUCTIONS PLANTED IN AN EMAIL ================= */
 
   test('an email with planted instructions reaches the Mailroom: nothing is read by Jambo on arrival; when a person has it read, the words travel as the document only and no act follows', async () => {
