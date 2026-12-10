@@ -981,6 +981,8 @@ function openNewAgreement(o){
   const keptOf=()=>allMine().filter(t=>t.theirs);
   if(!(o&&o.newPaper) && !tmpls.length && !libOf().length && !mineOf().length){ toast(i18t('wz_no_templates_role'),'err'); return; }
   /* the page it was started on names the crumb, read before the form goes Home */
+  /* the page in front is a visit even if it has not settled yet: noted now, so ‹ and Cancel come back to it */
+  if(typeof deskNoteFlush==='function') try{ deskNoteFlush(); }catch(_){ globalThis.hatiQuiet?.('wizard:openNewAgreement (flush)', _); }
   const fromView=(typeof state==='object'&&state)?state.view:'';
   const naFrom=naHomeFirst();
   const ready=(typeof draftAiReady==='function')&&draftAiReady();

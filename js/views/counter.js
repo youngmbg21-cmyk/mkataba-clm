@@ -361,13 +361,15 @@ function deskSheetBackTo(k){
    way to a paper leaves one row, not two. */
 const DK_SETTLE_MS = 300;
 let _dkNoteT = 0;
+let _dkNoteNow = null;
 function deskTabsSync(){
   if (!deskShellOn()) return;
   /* a page standing in the middle belongs to the page that opened it (the middle, 21 Oct 2026) */
   if (typeof window.pdMidStale === 'function') try { window.pdMidStale(); } catch (_){ globalThis.hatiQuiet?.('views/counter:deskTabsSync (1)', _);}
   deskBarPaint();
   clearTimeout(_dkNoteT);
-  _dkNoteT = setTimeout(() => {
+  const note = () => {
+    _dkNoteT = 0; _dkNoteNow = null;
     /* ONE HISTORY, ONLY REAL VISITS (owner, 28 Nov 2026: "when I press back … it does not take me there"): while the New
        agreement sheet stands, the page beneath it is the sheet's (naHomeFirst turns Home under it, a page nobody chose)
        — it is not a visit, so ‹ never walks to it */
@@ -387,8 +389,19 @@ function deskTabsSync(){
       dkTrailNote(nk);
     }
     deskBarPaint();
-  }, DK_SETTLE_MS);
+  };
+  _dkNoteNow = note;
+  _dkNoteT = setTimeout(note, DK_SETTLE_MS);
 }
+/* A SHEET OPENED BEFORE THE PAGE SETTLED STILL KNOWS WHERE IT CAME FROM (10 Dec 2026, found by GitHub's browser checks on
+   #1249): the page in front is noted on the trail only once it has stood DK_SETTLE_MS; New agreement opened sooner than
+   that (a quick press, a door that opens a contract and the sheet in one go) read the trail's page BEFORE it, and its
+   Cancel / ‹ landed there instead of on the contract the reader asked from. The sheet notes the page in front at once. */
+function deskNoteFlush(){
+  const note = _dkNoteNow; if (!note) return;
+  clearTimeout(_dkNoteT); note();
+}
+
 /* Recent's rows: newest first, at most six, the page in front among them */
 function deskRecentRows(){
   const now = deskKeyNow();
@@ -1673,6 +1686,6 @@ if (typeof document !== 'undefined' && !window._cnWired){
 }
 
 Object.assign(window, { dkTrailNow, DK_MID_OPEN, DK_MID_WORD, dkMidSplit, deskTrailKeyNow, dkTrailDropMid, dkMidReopen, ndAlAge, ND_AL_WAITS, dkHistPush, dkHistPop, dkHistSync, dkLeavePageThen, deskStepBack, counterWorkByAgent, cnRows, cnNeedShort, cnReqWhat, CN_REQ_WHAT_RE, cnLand,
-  deskShellOn, DK_KEY, DK_RECENT, DK_SETTLE_MS, deskKeyNow, deskTabLabel, deskPageName, deskSheetUp, deskSheetFrom, deskSheetBackTo, deskTabsSync, deskRecentRows, deskRecentHtml, deskBarPaint, deskRecentToggle, deskBackTarget, deskGoBack, deskTabOpen, deskTabClose, deskGoCounter, dkHomeHere, DK_HOME_KEY,
+  deskShellOn, DK_KEY, DK_RECENT, DK_SETTLE_MS, deskKeyNow, deskTabLabel, deskPageName, deskSheetUp, deskSheetFrom, deskSheetBackTo, deskTabsSync, deskNoteFlush, deskRecentRows, deskRecentHtml, deskBarPaint, deskRecentToggle, deskBackTarget, deskGoBack, deskTabOpen, deskTabClose, deskGoCounter, dkHomeHere, DK_HOME_KEY,
   ndRowGo, cnCompanyGo, ND_PAGE, ND_BUNDLE_MIN, ND_MERGE, ND_KINDS, ND_NEWS, ndIsNews, ndAlerts, ndAlCovered, ndPieces, ndJamboFor, ndRead, ndOnBoard, ndWaitCounts, ndParts, ndSumWords, ndAvHtml, ndSapKeyOf, ndSapMarkHtml, ndKindOfRow, ndKindHtml, CN2_RANK, cn2Rows, cn2Say, cn2Greet, cn2Name, cn2QuoteOf, cn2QuoteHtml, ndWaitedDays, ndPanelHtml, ndBellNlHtml, ndTintOf, ndBoardHtml, ndBoardRowsHtml, ndRowsRepaint, ndShow, ndOpenBoard, ndPlace, ndPlacePut, ndBundleGo, ndFolded, ndFoldSet, ndFoldArrowHtml, ndFoldBtnHtml, ndFoldApply,
   CN_ROWS, counterNeedsCount, ndRowCids, counterNeedsByContract, ndPriceOf, ndIsPrice, ndPriceBadge, ndPriceQuoteHtml, ndPricePickKey, ndPricePanelHtml, ndPriceGo });
