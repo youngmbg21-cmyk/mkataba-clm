@@ -348,6 +348,23 @@ describe('E17 — what Jambo can reach, for every role', () => {
       assert.ok(JSON.parse(wb.read_ids).includes('MK-A2'), 'and the code-named deal the asker is named on');
       assert.ok(!(await inside.json('/api/ai/log?limit=100')).entries.some(e => /biggest customer/.test(e.question || '')),
         'so the inside admin, inside "sales" but NOT named on the code-named deal, is not shown it either');
+      /* 2b. NO TOOL AT ALL: the model answers from the page's own summary of the book (the guide lines every chat sends),
+         which names the stream's party and figure — the turn is recorded as having read the asker's whole book (Deep Check) */
+      reset();
+      ai.script(deliver({ answer: 'Naivas owes the most: 85,000,000.', citations: [] }));
+      await W.unrestricted.json('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'Summary-only: who owes us most?' }],
+        context: { guideLive: 'Largest counterparties by value — Naivas 85,000,000; Kalimo Sugar 48,000,000' } } });
+      assert.equal(ai.calls.length, 1, 'one model call, no tool');
+      const so = db(d => d.prepare("SELECT read_streams FROM copilot_log WHERE question LIKE 'Summary-only%' ORDER BY id DESC").get());
+      assert.ok(JSON.parse(so.read_streams).includes('sales'), 'the summary counts as reading the asker\'s private stream');
+      assert.ok(!(await W.admin.json('/api/ai/log?limit=100')).entries.some(e => /Summary-only/.test(e.question || '')), 'the outside admin does not read it');
+      /* 2c. a search: its hits may be a party record with no contract reference, and its total counts what it does not list */
+      reset();
+      ai.script(tools(['search_hati', { query: 'Naivas' }]), deliver({ answer: 'Naivas is a customer.', citations: [] }));
+      await W.unrestricted.json('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'Search-turn: who is Naivas?' }] } });
+      const se = db(d => d.prepare("SELECT read_streams FROM copilot_log WHERE question LIKE 'Search-turn%' ORDER BY id DESC").get());
+      assert.ok(JSON.parse(se.read_streams).includes('sales'), 'a search is a whole-book read');
+      assert.ok(!(await W.admin.json('/api/ai/log?limit=100')).entries.some(e => /Search-turn/.test(e.question || '')), 'the outside admin does not read it');
       /* 3. the streaming route keeps the same record */
       reset();
       ai.script(tools(['get_contract', { id: 'MK-B1' }]), deliver({ answer: 'Naivas, 85,000,000.', citations: [] }));
@@ -389,9 +406,17 @@ describe('E17 — what Jambo can reach, for every role', () => {
     assert.ok(!ju.rows.some(r => /supermarket pay sooner/.test(r.text)) && ju.hidden >= 1, 'the outside admin is not shown it (its kept reference is MK-B1), and it is counted');
     /* a row kept before the fix holds its reference too: the same rule reads it, nothing is lost */
     db(d => { d.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at) VALUES (?,?,?,?,?,?,?)').run('JU-OLDROW1', 'old unplaced words', 'old unplaced words', 'register', 'MK-B2', '', new Date().toISOString()); });
+    /* a row with no contract reference (typed on the Board, say) is UNKNOWN: its words may name a party (Deep Check) */
+    db(d => { d.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at) VALUES (?,?,?,?,?,?,?)').run('JU-NOREF01', 'make Naivas pay sooner', 'make naivas pay sooner', 'board', '', '', new Date().toISOString()); });
     const ju2 = await W.admin.json('/api/jambo/unplaced');
     assert.ok(!ju2.rows.some(r => r.id === 'JU-OLDROW1'), 'an older row about the private stream is held back from the outside admin');
-    assert.equal(ju2.total, ju2.rows.length + ju2.more + ju2.hidden, 'every row is in one of the counts');
+    assert.ok(!ju2.rows.some(r => r.id === 'JU-NOREF01') && ju2.withheld >= 1, 'a row about no contract is held back from an admin with a wall, and counted');
+    assert.equal(ju2.total, ju2.rows.length + ju2.more + ju2.hidden + ju2.withheld, 'every row is in one of the counts');
+    /* a request's email is about its stream (a request in "sales" is the people of "sales"'s, intakeMaySee) */
+    db(d => d.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,created_at,about_ids,about_streams) VALUES (?,?,?,?,0,?,?,?,?)')
+      .run('e_J1IKREQ1', 'x@example.co.ke', 'New request: Naivas listing renewal', 'Need: renew the listing', 'outbox', new Date().toISOString(), '[]', '["sales"]'));
+    assert.ok(!(await W.admin.json('/api/outbox')).items.some(i => i.id === 'e_J1IKREQ1'), 'a request email from the private stream is not the outside admin\'s');
+    assert.equal((SRC.match(/sendEmailAbout\(ikMailAbout\((?:r|row)\)/g) || []).length, 7, 'every request email says its stream');
     /* the outbox: an email about MK-B1 whose words name no title and no number */
     db(d => {
       const ins = d.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,created_at,about_ids) VALUES (?,?,?,?,0,?,?,?)');
@@ -415,14 +440,15 @@ describe('E17 — what Jambo can reach, for every role', () => {
       assert.ok(ib.items.some(i => i.id === 'e_J1ABOUT1' && i.body === 'You owe 85,000,000.'), 'the admin inside reads the email about it');
       const iu = await inside.json('/api/jambo/unplaced');
       assert.ok(iu.rows.some(r => /supermarket pay sooner/.test(r.text)) && iu.rows.some(r => r.id === 'JU-OLDROW1'), 'and the unplaced rows, new and old');
+      assert.ok((await inside.json('/api/outbox')).items.some(i => i.id === 'e_J1IKREQ1'), 'and the request email');
     } finally {
       await W.admin.json('/api/private-streams/sales', { method: 'PUT', body: { on: true, ids: [String(U.id)] } });
-      db(d => { d.prepare("DELETE FROM outbox WHERE id IN ('e_J1ABOUT1','e_J1OLDROW')").run(); d.prepare("DELETE FROM jambo_unplaced WHERE id='JU-OLDROW1'").run(); });
+      db(d => { d.prepare("DELETE FROM outbox WHERE id IN ('e_J1ABOUT1','e_J1OLDROW','e_J1IKREQ1')").run(); d.prepare("DELETE FROM jambo_unplaced WHERE id IN ('JU-OLDROW1','JU-NOREF01')").run(); });
     }
     /* every email sender that names one contract says so (sendEmailAbout); those left unknown are the digests of many */
     const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
     const plain = src.split('\n').filter(l => /(?<![A-Za-z])sendEmail\(/.test(l) && !/about/.test(l) && !/function sendEmail\(/.test(l));
-    assert.ok(plain.length <= 8, 'only the eight digest senders (many contracts each) still send without saying what they are about: ' + plain.length);
+    assert.ok(plain.length <= 3, 'only the three digests of a whole book (the daily or weekly brief, the monthly report, a map finding) still send without saying what they are about: ' + plain.length);
   });
 
   test('J1 migration, on a copy of existing data: the new columns are ADDED, every older row is kept as it was, its new fields empty (unknown)', async () => {
@@ -774,6 +800,20 @@ describe('E17 — what Jambo can reach, for every role', () => {
     ai.script({ content: [{ type: 'tool_use', id: 'tu_a', name: 'answer', input: { say: 'ok' } }] });
     assert.equal((await W.restricted.raw('/api/ai/settings-why', { method: 'POST', body: { q: 'why' } })).status, 200, 'the closed answers gave their slots back');
     await new Promise(r => setTimeout(r, 3100));   /* let the stalled model calls finish before the next test */
+    /* 6. closing the page on the PLAIN chat (and every non-streaming route) STOPS its model call, so a slot given back on
+       close is a call that ended — closing and asking again cannot keep more than MAX running (Deep Check of E17) */
+    const calls = () => db(d => (d.prepare('SELECT SUM(calls) n FROM ai_spend_user WHERE user_id=?').get(String(W.users.restricted.id)) || {}).n || 0);
+    reset();
+    ai.script({ content: deliver({ answer: 'x', citations: [] }), delayMs: 1500 });
+    const before6 = calls();
+    const ctl2 = new AbortController();
+    const plain = fetch(h.base + '/api/ai/chat', { method: 'POST', signal: ctl2.signal, headers: { 'Content-Type': 'application/json', Cookie: W.restricted.cookie, Origin: h.base },
+      body: JSON.stringify({ messages: [{ role: 'user', content: 'closed early' }] }) }).catch(() => null);
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(ai.calls.length, 1, 'the model was asked');
+    ctl2.abort(); await plain;
+    await new Promise(r => setTimeout(r, 1900));
+    assert.equal(calls(), before6, 'the stopped call never answered: nothing was booked to the person after the page closed');
   });
 
   test('a provider failure never shows the provider\'s own words (chat, stream, settings-why)', async () => {

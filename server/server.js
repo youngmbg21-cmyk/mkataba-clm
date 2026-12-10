@@ -5739,7 +5739,11 @@ const upsertSpendUser = db.prepare(`
 function aiWho(req) {
   const u = req && req.user;
   if (!u || !u.id) return null;
-  return { id: String(u.id), name: u.name || u.email || String(u.id) };
+  const who = { id: String(u.id), name: u.name || u.email || String(u.id) };
+  /* E17 J5: a press whose page has closed STOPS its model call (aiSlotTake's abort), so a slot given back on close is
+     a call that really ended — never one still running unseen. Not enumerable: it never reaches a stored record. */
+  if (req._aiAbort) Object.defineProperty(who, 'signal', { value: req._aiAbort.signal, enumerable: false });
+  return who;
 }
 
 /* THE RUN IN PROGRESS, for the meter above (see COPILOT'S AGENTS below). */
@@ -5875,8 +5879,11 @@ function aiSlotTake(req, res) {
   aiRunning.set(k, n + 1);
   let given = false;
   const giveBack = () => { if (given) return; given = true; const m = (aiRunning.get(k) || 1) - 1; if (m > 0) aiRunning.set(k, m); else aiRunning.delete(k); };
+  /* the page closed before the answer: its model call is stopped (aiWho carries this signal to anthropicMessages),
+     so the slot given back is a call that really ended — closing and asking again cannot run more than six at once */
+  const ac = new AbortController(); req._aiAbort = ac;
   res.once('finish', giveBack);
-  res.once('close', giveBack);
+  res.once('close', () => { if (!res.writableFinished) { try { ac.abort(); } catch (e) { hatiQuiet('server:aiSlotTake', e); } } giveBack(); });
   return true;
 }
 /* THE TWO DAILY CEILINGS, ONE READING: the guard above refuses a press with it, and a read HaTi makes by itself (an
@@ -6082,8 +6089,24 @@ function mailReplyFor(req, share, c) {
    shows its words only to an admin who may open every one. A sender that names none leaves the row UNKNOWN (NULL):
    its words reach only an admin with no wall at all, and are counted for the rest. [] = about no contract. */
 addColumnIfMissing('outbox', 'about_ids', 'TEXT');
+/* …and the streams it is about, where a stream and not a contract is the wall (a request: intakeMaySee reads its stream)
+   — Deep Check of E17, 10 Dec 2026. NULL = none said. */
+addColumnIfMissing('outbox', 'about_streams', 'TEXT');
+/* `about`: a list of contract ids, or { ids, streams } */
+/* HaTi's own notes to admins (a sweep or an agent run that failed) are about no contract: about_ids '[]' where they are written */
 const sendEmailAbout = (about, to, subject, body, devHint, opts = {}) => sendEmail(to, subject, body, devHint, { ...opts, about });
-const mailAboutOf = a => Array.isArray(a) ? JSON.stringify([...new Set(a.filter(x => x != null && x !== '').map(String))].sort()) : null;
+/* a list with a missing id in it is NOT "about nothing": it is unknown (NULL) — a sender that meant a contract and lost it
+   must not be read by every admin */
+const mailAboutOf = a => { const ids = Array.isArray(a) ? a : (a && Array.isArray(a.ids) ? a.ids : null);
+  if (!ids || ids.some(x => x == null || x === '')) return null;
+  return JSON.stringify([...new Set(ids.map(String))].sort()); };
+const mailStreamsOf = a => (a && !Array.isArray(a) && Array.isArray(a.streams) && a.streams.length) ? JSON.stringify([...new Set(a.streams.map(x => String(x || '')))].sort()) : null;
+/* a reminder's once-key is HaTi's own, made "<contract id>:…" by every reminder about one contract: the contract it is
+   about when that id is one HaTi holds, else unknown (NULL) */
+const mailAboutKey = rkey => { const id = String(rkey || '').split(':')[0];
+  return id && db.prepare('SELECT 1 FROM contracts WHERE id=?').get(id) ? [id] : null; };
+/* a request's mail is about its contract (if any) and its stream */
+const ikMailAbout = r => ({ ids: r && r.contract_id ? [String(r.contract_id)] : [], streams: [String((r && r.folder) || '')] });
 async function sendEmail(to, subject, body, devHint, opts = {}) {
   /* a confidential deal reaches a colleague outside its list by its code name (piece 11) */
   { const m = cnMailMask(to, { subject, body, html: opts.html || null }); subject = m.subject; body = m.body; if (opts.html) opts = { ...opts, html: m.html }; }
@@ -6138,8 +6161,8 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
   const rowDetail = attachments.length
     ? [detail, 'attachments: ' + attachments.map(a => a.filename).join(', ')].filter(Boolean).join(' · ')
     : detail;
-  db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at,job_id,mail_key,share_token,about_ids) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .run(id, to || '', subject, sent ? srvLinksOutOf(body) : body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at, retry, retry ? mailKey : null, null, mailAboutOf(opts.about));
+  db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at,job_id,mail_key,share_token,about_ids,about_streams) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(id, to || '', subject, sent ? srvLinksOutOf(body) : body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at, retry, retry ? mailKey : null, null, mailAboutOf(opts.about), mailStreamsOf(opts.about));
   return { id, sent, provider, detail, attached: attachments.map(a => a.filename), ...(retry ? { retrying: true, job: retry } : {}) };
 }
 /* ONE TRY AT THE MAIL SERVICE: { sent, provider, detail, transient } — `transient` when trying again later may work (it
@@ -11506,6 +11529,12 @@ const AI_HTTP_TIMEOUT_MS = Number(process.env.AI_HTTP_TIMEOUT_MS || 120000);
 const AI_STREAM_MAX_MS = Number(process.env.AI_STREAM_MAX_MS || 10 * 60 * 1000);
 const MAIL_HTTP_TIMEOUT_MS = Number(process.env.MAIL_HTTP_TIMEOUT_MS || 30000);
 const AI_RETRY_PAUSE_MS  = Number(process.env.AI_RETRY_PAUSE_MS  || 1200);
+/* the model call's stop: its own time limit, and — for a press — the moment the person's page closed (E17 J5) */
+function aiCallSignal(meter) {
+  const t = (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(AI_HTTP_TIMEOUT_MS) : undefined;
+  const gone = meter && meter.who && meter.who.signal;
+  return gone && t && AbortSignal.any ? AbortSignal.any([t, gone]) : (gone || t);
+}
 async function anthropicMessages(key, tier, payload, meter = {}) {
   const t = tier === 'deep' ? 'deep' : 'fast';
   // meter.model pins a specific model for callers whose behaviour is tuned to
@@ -11526,8 +11555,7 @@ async function anthropicMessages(key, tier, payload, meter = {}) {
        Node's fetch carries no timeout of its own, so a connection that opens
        and then goes quiet waits on the operating system. Generous on purpose:
        a deep call over a long contract really does take a minute. */
-    signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout)
-      ? AbortSignal.timeout(AI_HTTP_TIMEOUT_MS) : undefined,
+    signal: aiCallSignal(meter),
   });
   /* ---- A DROPPED CONNECTION IS RETRIED; A REFUSAL IS NOT (Young reported it
      21 Sep 2026: "the highlighted briefing card has a bug because it fails to
@@ -11567,6 +11595,7 @@ async function anthropicMessages(key, tier, payload, meter = {}) {
   let r, threw = null;
   try { r = await send(chosen); }
   catch (e) { threw = e; }
+  if (threw && meter.who && meter.who.signal && meter.who.signal.aborted) throw threw;   /* the person left: no retry (E17 J5) */
   if (threw) {
     console.warn(`[ai] no answer from Anthropic on "${chosen}" (${meter.feature || 'other'}); one retry.`);
     await new Promise(res => setTimeout(res, AI_RETRY_PAUSE_MS));
@@ -11861,6 +11890,8 @@ app.get('/api/ai/config', auth, (req, res) => {
     for (const f of ['dailySpendLimit', 'estimateConfirmAt', 'personDailySpend']) delete out.limits[f];
     const { date, requests, calls } = out.spend || {};
     out.spend = { date, requests, calls };
+    /* …and the onboarding allowance's dollars (Deep Check of E17): a member keeps whether it is open and the files left */
+    if (out.allowance) { const { budget, spent, moneyLeft, ...keep } = out.allowance; void budget; void spent; void moneyLeft; out.allowance = keep; }
   }
   res.json(out);
 });
@@ -16941,7 +16972,7 @@ function notifyIntakeDecision(row, actor, req) {
     + (row.note ? `\n${tFor(L, 'mail_ik_reason', { note: row.note })}\n` : '')
     + (link ? `\n${link}\n` : '')
     + `\n${tFor(L, 'mail_ik_where')}\n\n${tFor(L, 'mail_automated_notice')}`;
-  Promise.resolve(sendEmailAbout([], u.email, tFor(L, 'mail_ik_subject_' + k, { title: row.title }), body, 'intake decision')).catch(err => hatiQuiet('server:notifyIntakeDecision', err));
+  Promise.resolve(sendEmailAbout(ikMailAbout(row), u.email, tFor(L, 'mail_ik_subject_' + k, { title: row.title }), body, 'intake decision')).catch(err => hatiQuiet('server:notifyIntakeDecision', err));
   return true;
 }
 /* An editor moves a request along; the requester may only WITHDRAW their own.
@@ -17116,7 +17147,7 @@ app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
       + `\n${tFor(L, 'mail_ik_check_tap', { days: IK_CHECK_LINK_DAYS })}\n${ikCheckLinkUrl(req, tok)}\n`
       + `\n${tFor(L, ikCheckTargetDays() === 1 ? 'mail_ik_check_due_one' : 'mail_ik_check_due_other', { n: ikCheckTargetDays() })}\n`
       + `\n${contractUrl(req, r.contract_id)}\n\n${tFor(L, 'mail_ik_check_how')}\n\n${tFor(L, 'mail_automated_notice')}`;
-    mail = mailReport(await sendEmailAbout([], u.email, tFor(L, 'mail_ik_check_subject', vars), body, `request check: ${r.id}`));
+    mail = mailReport(await sendEmailAbout(ikMailAbout(r), u.email, tFor(L, 'mail_ik_check_subject', vars), body, `request check: ${r.id}`));
   }
   const after = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id);
   res.json({ ok: true, request: intakeRowFor(after, req.user), mail });
@@ -17139,7 +17170,7 @@ app.post('/api/intake/:id/ask', auth, passwordCurrent, async (req, res) => {
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
     const vars = { title: r.title || '', who: req.user.name || '' };
     const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n${tFor(L, 'mail_ik_ask_lead', vars)}\n\n${mailQuoteCut(q)}\n\n${tFor(L, 'mail_ik_ask_how')}\n\n${tFor(L, 'mail_automated_notice')}`;
-    mail = mailReport(await sendEmailAbout([], u.email, tFor(L, 'mail_ik_ask_subject', vars), body, `request question: ${r.id}`));
+    mail = mailReport(await sendEmailAbout(ikMailAbout(r), u.email, tFor(L, 'mail_ik_ask_subject', vars), body, `request question: ${r.id}`));
   }
   res.json({ ok: true, request: intakeRowFor(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id), req.user), mail });
 });
@@ -17157,7 +17188,7 @@ app.post('/api/intake/:id/ask/answer', auth, passwordCurrent, async (req, res) =
     const L = (to.lang && I18N_STRINGS[to.lang]) ? to.lang : I18N_DEFAULT;
     const vars = { title: r.title || '', who: req.user.name || '' };
     const body = `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, 'mail_ik_asked_lead', vars)}\n\n${mailQuoteCut(answer)}\n\n${tFor(L, 'mail_automated_notice')}`;
-    mail = mailReport(await sendEmailAbout([], to.email, tFor(L, 'mail_ik_asked_subject', vars), body, `request answer: ${r.id}`));
+    mail = mailReport(await sendEmailAbout(ikMailAbout(r), to.email, tFor(L, 'mail_ik_asked_subject', vars), body, `request answer: ${r.id}`));
   }
   res.json({ ok: true, request: intakeRowFor(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id), req.user), mail });
 });
@@ -17175,7 +17206,7 @@ async function ikCheckAnswerApply(req, r, ok, answer, whoName) {
     const body = `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, 'mail_ik_ans_lead_' + k, vars)}\n`
       + (answer ? `\n${tFor(L, 'mail_ik_check_note', { note: mailQuoteCut(answer) })}\n` : '')
       + (r.contract_id ? `\n${contractUrl(req, r.contract_id)}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`;
-    mail = mailReport(await sendEmailAbout([], to.email, tFor(L, 'mail_ik_ans_subject_' + k, vars), body, `request answer: ${r.id}`));
+    mail = mailReport(await sendEmailAbout(ikMailAbout(r), to.email, tFor(L, 'mail_ik_ans_subject_' + k, vars), body, `request answer: ${r.id}`));
   }
   return mail;
 }
@@ -17307,7 +17338,7 @@ function notifyIntakeRaised(row, req) {
       /* a cap is a fact, never a silent trim (Deep Check R22-10): the cut is marked; the whole ask is behind the link */
       + `${tFor(L, 'mail_ik_new_need')}\n${mailQuoteCut(row.need)}\n\n`
       + `${tFor(L, 'mail_ik_new_where')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}`;
-    Promise.resolve(sendEmailAbout([], u.email, tFor(L, 'mail_ik_new_subject', { title: row.title }), body, 'intake raised')).catch(err => hatiQuiet('server:notifyIntakeRaised', err));
+    Promise.resolve(sendEmailAbout(ikMailAbout(row), u.email, tFor(L, 'mail_ik_new_subject', { title: row.title }), body, 'intake raised')).catch(err => hatiQuiet('server:notifyIntakeRaised', err));
   }
   return { n: to.length };
 }
@@ -17331,7 +17362,7 @@ function notifyLaneDrafted(row, c, laneName, req) {
     + tFor(L, 'mail_ik_lane_lead', { lane: laneName, id: c.id, who: row.by_name || tFor(L, 'cl_a_colleague'), title: row.title }) + '\n\n'
     + `${tFor(L, 'mail_ik_new_need')}\n${mailQuoteCut(row.need)}\n\n`
     + `${tFor(L, 'mail_ik_lane_where')}\n${contractUrl(req || null, c.id)}\n\n${tFor(L, 'mail_automated_notice')}`;
-  Promise.resolve(sendEmailAbout([], u.email, tFor(L, 'mail_ik_lane_subject', { title: row.title }), body, 'intake lane draft')).catch(err => hatiQuiet('server:notifyLaneDrafted', err));
+  Promise.resolve(sendEmailAbout(ikMailAbout(row), u.email, tFor(L, 'mail_ik_lane_subject', { title: row.title }), body, 'intake lane draft')).catch(err => hatiQuiet('server:notifyLaneDrafted', err));
   return true;
 }
 
@@ -20697,7 +20728,16 @@ function copilotPrivateCarried(req, context, convo) {
 addColumnIfMissing('copilot_log', 'read_ids', 'TEXT');       // JSON list of contract ids the turn was handed; NULL = an older row (unknown)
 addColumnIfMissing('copilot_log', 'read_streams', 'TEXT');   // JSON list of the streams those sit in, and of private streams a whole-book read counted
 /* the tools whose answer is counted over the asker's whole book (their totals reach past the rows they list) */
-const COPILOT_WHOLE_BOOK_TOOLS = new Set(['list_portfolio', 'get_insights_panel', 'get_counterparty', 'get_dependents', 'walk_through']);
+/* …and the searches: a party record carries no contract reference, and a search's `total` counts matches it does not list
+   (Deep Check of E17, 10 Dec 2026) */
+const COPILOT_WHOLE_BOOK_TOOLS = new Set(['list_portfolio', 'get_insights_panel', 'get_counterparty', 'get_dependents', 'walk_through',
+  'search_hati', 'search_contracts']);
+/* the asker's whole book as one record: every private stream they are named on and every code-named deal they are on */
+function copilotNoteWholeBook(ctx) {
+  if (!ctx || !ctx.read || !ctx.user) return;
+  for (const f of psStreamsFor(ctx.user).named) ctx.read.streams.add(String(f));
+  try { for (const [id, e] of cnMap()) if (e.people.has(String(ctx.user.id))) ctx.read.ids.add(String(id)); } catch (_) { hatiQuiet('server:copilotNoteWholeBook', _); }
+}
 const COPILOT_REF_KEYS = new Set(['id', 'contractId', 'contractNo', 'cid', 'parentId']);
 function copilotRefMap(ctx) {
   if (ctx._refMap) return ctx._refMap;
@@ -20727,16 +20767,22 @@ function copilotNoteRead(ctx, name, input, result) {
   };
   walk(result, 0);
   const wholeBook = COPILOT_WHOLE_BOOK_TOOLS.has(name) || (name === 'get_obligations' && !(input && input.id));
-  if (wholeBook && ctx.user) {
-    /* a whole-book answer counted over every private stream and confidential deal the asker is named on */
-    for (const f of psStreamsFor(ctx.user).named) ctx.read.streams.add(String(f));
-    try { for (const [id, e] of cnMap()) if (e.people.has(String(ctx.user.id))) ctx.read.ids.add(String(id)); } catch (_) { hatiQuiet('server:copilotNoteRead', _); }
-  }
+  /* a whole-book answer counted over every private stream and confidential deal the asker is named on */
+  if (wholeBook) copilotNoteWholeBook(ctx);
   return result;
 }
 /* the page's references that passed copilotPageHints are what the model was told is on screen: they were read too */
 function copilotNoteHints(ctx, context) {
   if (!context || typeof context !== 'object') return;
+  /* THE PAGE'S SUMMARY OF THE BOOK IS A WHOLE-BOOK READ (Deep Check of E17, 10 Dec 2026): the guide lines, the Board and
+     the Explorer's streams carry every contract the asker sees — their parties, values and stream totals, private streams
+     included — and the model may answer from them with no tool at all ("who owes us most?" → "Naivas, 85,000,000"). A
+     turn handed any of them is recorded as having read the asker's whole book. */
+  const said = v => (typeof v === 'string' ? v.trim() : Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : 0);
+  const pg = context.page && typeof context.page === 'object' ? context.page : {};
+  const gr = context.graph && typeof context.graph === 'object' ? context.graph : {};
+  if (said(context.guideLive) || said(context.guide) || said(pg.board) || said(pg.map) || said(pg.showing) || said(gr.streams) || said(gr.cliff) || said(gr.facts))
+    copilotNoteWholeBook(ctx);
   copilotNoteRef(ctx, context.activeContractId);
   if (context.page && context.page.sending) copilotNoteRef(ctx, context.page.sending.contract);
   const g = context.graph;
@@ -25477,7 +25523,7 @@ app.post('/api/calendar/share', auth, editor, async (req, res) => {
   /* The workspace's own front door, not a contract's: this mail is about a
      LIST. contractUrl would build `#contract=` with nothing after it. */
   const url = APP_URL() || (reqOrigin(req) || '');
-  const sent = await sendEmail(u.email,
+  const sent = await sendEmailAbout(ids.filter((id, k) => k < lines.length && lines[k]), u.email,
     `${req.user.name} shared the contract calendar with you`,
     `Hello ${u.name},\n\n`
     + `${req.user.name} thought you should see what is coming up on the contract calendar.\n`
@@ -25827,9 +25873,10 @@ function jamboUnplacedSweep(){
 /* E17 J1: what the box's row is about is the contract its kept reference names (`ref`, stored when the row was kept,
    every row has one; '' = none) — read through the reader's walls, never guessed from the words. No new column: the
    table holds no person and no more than the words, page, reference and next page (f962). */
-const jbAboutIds = r => { const ref = String(r.ref || '').trim(); if (!ref) return [];
+const jbAboutIds = r => { const ref = String(r.ref || '').trim(); if (!ref) return null;
   const c = db.prepare('SELECT id FROM contracts WHERE id=? OR contract_no=? LIMIT 1').get(ref, ref);
-  return c ? [String(c.id)] : []; };   /* a reference to no contract HaTi holds is about none */
+  return c ? [String(c.id)] : null; };   /* no reference, or one to no contract HaTi holds: UNKNOWN (Deep Check of E17) — the
+     words typed may still name a party, so only an admin with no wall reads them; the rest are told how many */
 const jbUnplacedRow = r => ({ id: r.id, text: r.text, page: r.page || '', ref: r.ref || '', next: r.next || '', at: r.at });
 app.post('/api/jambo/unplaced', auth, rlIntake, (req, res) => {
   const b = req.body || {};
@@ -25855,13 +25902,15 @@ app.get('/api/jambo/unplaced', auth, (req, res) => {
   /* E17 J1: the row's contract (its kept reference, jbAboutIds) decides first — this admin reads it only if they may
      open it (mayOpenContract: the stream AND a code-named deal). The word check stays under it. */
   const marks = outsideMarksFor(req.user);
+  const full = scopeIsAll(folderScopeFor(req.user)) && !cnOutsideFor(req.user).size;
   const all = db.prepare('SELECT * FROM jambo_unplaced ORDER BY at DESC').all();
-  const seen = all.filter(r => readListsOpenTo(req.user, jbAboutIds(r), []) && !namesOutside(marks, r.text, r.ref));
+  const unknown = all.filter(r => jbAboutIds(r) == null && !full).length;
+  const seen = all.filter(r => { const ids = jbAboutIds(r); return (ids == null ? full : readListsOpenTo(req.user, ids, [])) && !namesOutside(marks, r.text, r.ref); });
   const rows = seen.slice(0, JAMBO_UNPLACED_MAX);
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   const week = seen.filter(r => String(r.at) >= since).length;
-  res.json({ rows: rows.map(jbUnplacedRow), total: all.length, week, more: seen.length - rows.length, hidden: all.length - seen.length,
-    days: JAMBO_UNPLACED_DAYS });
+  res.json({ rows: rows.map(jbUnplacedRow), total: all.length, week, more: seen.length - rows.length, hidden: all.length - seen.length - unknown,
+    withheld: unknown, days: JAMBO_UNPLACED_DAYS });
 });
 /* "Fine": nothing to teach — the row goes */
 app.delete('/api/jambo/unplaced/:id', auth, passwordCurrent, (req, res) => {
@@ -32535,7 +32584,7 @@ app.get('/api/outbox', auth, admin, (req, res) => {
      back cannot be checked. */
   /* W7: a kept email's job rides its row — still being tried, or on the failed list with Try again */
   /* …and every email on the failed list rides too, however old, so its Try again is always on a screen */
-  const all = db.prepare(`SELECT o.id,o.to_addr,o.subject,o.body,o.sent,o.provider,o.dev_hint,o.detail,o.created_at,o.job_id,o.about_ids,j.status AS job_status
+  const all = db.prepare(`SELECT o.id,o.to_addr,o.subject,o.body,o.sent,o.provider,o.dev_hint,o.detail,o.created_at,o.job_id,o.about_ids,o.about_streams,j.status AS job_status
     FROM outbox o LEFT JOIN jobs j ON j.id = o.job_id WHERE o.id IN (SELECT id FROM outbox ORDER BY created_at DESC LIMIT 40) OR j.status='failed'
     ORDER BY o.created_at DESC LIMIT 240`).all();
   /* E17 J1: an email about contracts this admin may not open is left out and counted (hidden); an email that never said
@@ -32543,10 +32592,10 @@ app.get('/api/outbox', auth, admin, (req, res) => {
      row stays, with when and whether it went, its words held back and counted (withheld). The word check stays under it. */
   const marks = outsideMarksFor(req.user);
   const full = scopeIsAll(folderScopeFor(req.user)) && !cnOutsideFor(req.user).size;
-  const ids = r => { try { const v = JSON.parse(r.about_ids); return Array.isArray(v) ? v.map(String) : []; } catch (_) { hatiQuiet('server:about_ids', _); return []; } };
-  const rows = all.filter(r => (r.about_ids == null || readListsOpenTo(req.user, ids(r), [])) && !namesOutside(marks, r.subject, r.body, r.detail));
+  const list = v => { if (v == null) return []; try { const x = JSON.parse(v); return Array.isArray(x) ? x.map(String) : []; } catch (_) { hatiQuiet('server:about_ids', _); return []; } };
+  const rows = all.filter(r => (r.about_ids == null || readListsOpenTo(req.user, list(r.about_ids), list(r.about_streams))) && !namesOutside(marks, r.subject, r.body, r.detail));
   const shut = r => r.about_ids == null && !full;
-  const items = rows.map(r => { const { about_ids, ...o } = r; void about_ids;
+  const items = rows.map(r => { const { about_ids, about_streams, ...o } = r; void about_ids; void about_streams;
     return shut(r) ? { ...o, to_addr: null, subject: null, body: null, detail: null, dev_hint: null, withheld: true } : o; });
   res.json({ emailConfigured: EMAIL_ON(), items, hidden: all.length - rows.length, withheld: rows.filter(shut).length, health: emailHealth(), mail: mailCfgOf() });
 });
@@ -33013,7 +33062,7 @@ async function runReminders() {
   const fireTo = (rkey, addrs, mk, tag, went) => {
     if (!addrs.length) return false;
     if (!srvOnceTake(rkey)) return false;
-    pending.push(Promise.all(addrs.map(a => { const m = mk(a); return sendEmail(a, m.subject, m.body, tag).catch((err) => { hatiQuiet('server:fireTo', err); return null; }); }))
+    pending.push(Promise.all(addrs.map(a => { const m = mk(a); return sendEmailAbout(mailAboutKey(rkey), a, m.subject, m.body, tag).catch((err) => { hatiQuiet('server:fireTo', err); return null; }); }))
       .then(rs => {
         if (!rs.some(srvMailWent)) { srvOnceGiveBack(rkey); return; }
         queued++;
@@ -34046,7 +34095,7 @@ async function runLateChases() {
     const body = `${tFor(L, 'mail_hello')}${who.name ? ' ' + who.name : ''},\n\n${tFor(L, 'mail_lc_lead')}\n\n`
       + rows.map(x => '  • ' + x.line).join('\n') + `\n\n${tFor(L, 'mail_lc_where')}`
       + (APP_URL() ? `\n${APP_URL()}` : '') + `\n\n${tFor(L, 'mail_automated_notice')}`;
-    const mr = await sendEmail(who.email, tFor(L, 'mail_lc_subject', { n: rows.length }), body, 'late promises');
+    const mr = await sendEmailAbout(rows.map(x => x.cid), who.email, tFor(L, 'mail_lc_subject', { n: rows.length }), body, 'late promises');
     /* The outbox is delivery; only a refusal leaves the rows unmarked, so
        tomorrow's run tries again. */
     if (srvMailWent(mr)) {
@@ -34095,7 +34144,7 @@ async function runOurPromises() {
     /* "SENT" MEANS SENT (Deep Check R17-4): a reminder the provider refused to every address is not a reminder — its
        mark is given back so the next run sends it, and it is not counted (the late promises' own rule, outbox = went) */
     let went = 0;
-    for (const a of addrs) { const m = mk(a); const r = await sendEmail(a, m.subject, m.body, tag); if (srvMailWent(r)) went++; }
+    for (const a of addrs) { const m = mk(a); const r = await sendEmailAbout(mailAboutKey(rkey), a, m.subject, m.body, tag); if (srvMailWent(r)) went++; }
     if (!went) { db.prepare('DELETE FROM reminders WHERE rkey=?').run(rkey); bump('mailFailed'); return false; }
     out.reminded++;
     /* WHO WAS REMINDED, ON THE DUTY'S TIMELINE (Deep Check R17-5): the record the panel reads (ob_reminds), written
@@ -34626,7 +34675,7 @@ async function runImportQueue() {
     const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
       + tFor(L, 'mail_im_body', { batch: b, read, check }) + (failed ? '\n\n' + tFor(L, 'mail_im_failed', { n: failed }) : '')
       + `\n\n${tFor(L, 'mail_im_where')}` + (APP_URL() ? `\n${APP_URL()}` : '') + `\n\n${tFor(L, 'mail_automated_notice')}`;
-    const mr = await sendEmail(u.email, tFor(L, 'mail_im_subject', { batch: b }), body, 'import read');
+    const mr = await sendEmailAbout(rows.map(x => x.contract_id), u.email, tFor(L, 'mail_im_subject', { batch: b }), body, 'import read');
     if (srvMailWent(mr)) {
       db.prepare('INSERT OR IGNORE INTO reminders (rkey,created_at) VALUES (?,?)').run(rkey, now());
       out.told++;
@@ -34924,7 +34973,7 @@ async function runAgent(k, trigger, who, fn, { subject = '' } = {}) {
     console.warn(`[agent:${k}] run failed:`, msg);
     db.prepare('UPDATE agent_runs SET finished_at=?, error=?, cost=? WHERE id=?').run(now(), msg.slice(0, 500), cost, id);
     try {
-      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
+      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at,about_ids) VALUES (?,?,?,?,0,?,?,?,\'[]\')')
         .run('ag_' + rid(6), 'admin', `A Jambo agent did not finish: ${AGENT_NAME_EN[k] || k}`,
           `The "${AGENT_NAME_EN[k] || k}" agent stopped part-way through this run, so some of its work was not done.\n\nReason: ${msg}`,
           'system', 'agent run failure', now());
@@ -35756,7 +35805,7 @@ function reminderSweep() {
     console.warn('[reminders] sweep failed, no reminders went out this cycle:', msg);
     recordReminderRun(false, msg);
     try {
-      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
+      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at,about_ids) VALUES (?,?,?,?,0,?,?,?,\'[]\')')
         .run('rem_' + rid(6), 'admin', 'Renewal reminders did not run',
           `The automatic renewal-reminder sweep failed and no reminders went out this cycle.\n\nReason: ${msg}\n\nRenewal, notice and expiry alerts are paused until this is resolved. Check the most recently edited contract's dates.`,
           'system', 'reminder sweep failure', now());
@@ -35770,7 +35819,7 @@ function reminderSweep() {
     const msg = srvFailSaid('the sign-approval reminder sweep', e).say;
     console.warn('[sign-approval] reminder sweep failed:', msg);
     try {
-      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
+      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at,about_ids) VALUES (?,?,?,?,0,?,?,?,\'[]\')')
         .run('sa_' + rid(6), 'admin', 'Approval reminders did not run',
           `HaTi could not send this cycle's reminders about contracts waiting on an approval before signing.\n\nReason: ${msg}`,
           'system', 'sign approval reminder failure', now());
@@ -35783,7 +35832,7 @@ function reminderSweep() {
     const msg = srvFailSaid('the handover reminder sweep', e).say;
     console.warn('[handover] reminder sweep failed:', msg);
     try {
-      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
+      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at,about_ids) VALUES (?,?,?,?,0,?,?,?,\'[]\')')
         .run('ho_' + rid(6), 'admin', 'Handover reminders did not run',
           `HaTi could not send this cycle's reminders about contracts out with the other side for signature.\n\nReason: ${msg}`,
           'system', 'handover reminder failure', now());
@@ -35798,7 +35847,7 @@ function reminderSweep() {
     const msg = srvFailSaid('the daily-brief sweep', e).say;
     console.warn('[daily-brief] sweep failed, no briefs went out this cycle:', msg);
     try {
-      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
+      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at,about_ids) VALUES (?,?,?,?,0,?,?,?,\'[]\')')
         .run('db_' + rid(6), 'admin', 'The daily brief did not run',
           `The daily-brief sweep failed and no briefs went out this cycle.\n\nReason: ${msg}`,
           'system', 'daily brief failure', now());
@@ -36028,7 +36077,7 @@ async function monthlyReportSweep() {
     try {
       /* RULE 16: one note a DAY, not one every 6 hours for as long as it keeps failing (the outbox grew without end) */
       if (srvOnceTake('mrfail:' + new Date().toISOString().slice(0, 10)))
-      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
+      db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at,about_ids) VALUES (?,?,?,?,0,?,?,?,\'[]\')')
         .run('mr_' + rid(6), 'admin', 'The monthly report did not go out',
           `Building or sending the monthly report failed this cycle.\n\nReason: ${msg}\n\nIt will be retried on the next sweep; nothing else is affected.`,
           'system', 'monthly report failure', now());
