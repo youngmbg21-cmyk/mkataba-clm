@@ -7087,8 +7087,8 @@ function stLessonsPaint(){
   };
   const rows=L.rows||[];
   host.innerHTML=rows.length
-    ? `<p class="st-note" style="margin:0 0 8px">${esc(i18tn('st_lessons_week',L.week||0,{ n:L.week||0, days:L.days||90 }))}${L.more?' · '+esc(i18tn('st_lessons_more',L.more,{ n:L.more })):''}${Number(L.hidden)>0?' · '+esc(i18t('set_outbox_hidden',{ n:Number(L.hidden) })):''}</p>${head}${rows.map(row).join('')}`
-    : `<p class="st-note" style="margin:0">${esc(i18t('st_lessons_empty'))}${Number(L.hidden)>0?' '+esc(i18t('set_outbox_hidden',{ n:Number(L.hidden) })):''}</p>`;
+    ? `<p class="st-note" style="margin:0 0 8px">${esc(i18tn('st_lessons_week',L.week||0,{ n:L.week||0, days:L.days||90 }))}${L.more?' · '+esc(i18tn('st_lessons_more',L.more,{ n:L.more })):''}${Number(L.hidden)>0?' · '+esc(i18t('set_outbox_hidden',{ n:Number(L.hidden) })):''}${Number(L.withheld)>0?' · '+esc(i18t('set_outbox_withheld',{ n:Number(L.withheld) })):''}</p>${head}${rows.map(row).join('')}`
+    : `<p class="st-note" style="margin:0">${esc(i18t('st_lessons_empty'))}${Number(L.hidden)>0?' '+esc(i18t('set_outbox_hidden',{ n:Number(L.hidden) })):''}${Number(L.withheld)>0?' '+esc(i18t('set_outbox_withheld',{ n:Number(L.withheld) })):''}</p>`;
   if(taught) taught.innerHTML=(L.taught||[]).length
     ? (L.taught||[]).map(t=>`<div class="st-ls-r st-ls-t"><b class="st-ls-said">“${esc(t.phrase)}”</b><span>${esc(i18t('st_lessons_goes',{ page:stLessonPlaceLabel(t.place) }))}</span><span class="st-note" style="margin:0">${esc(t.by||'')}</span><span class="st-ls-acts"><button data-ls-forget="${esc(t.phrase)}" style="${ST_BTN2}">${esc(i18t('st_words_remove'))}</button></span></div>`).join('')
     : `<p class="st-note" style="margin:0">${esc(i18t('st_lessons_taught_none'))}</p>`;
@@ -10316,14 +10316,16 @@ function stLoadOutbox(){
         (failing&&hp.lastError?`<div class="mb-2 text-[10.5px] text-gold-700 bg-gold-500/10 rounded px-2 py-1.5 leading-relaxed">${i18t('set_why_failed',{why:esc(hp.lastError)})}</div>`:'')+
         (r.items.length?`<div class="space-y-1.5 max-h-56 overflow-y-auto scroll-thin">${r.items.map(it=>`
           <div class="rounded-lg border border-brand-100 bg-white p-2.5">
-            <div class="flex items-center gap-2"><span class="text-[11px] font-medium text-brand-900 truncate flex-1">${esc(it.subject||'')}</span><span class="text-[9px] ${it.sent?'text-brand-600':'text-gold-600'}">${it.sent?i18t('set_sent_lower'):it.provider}</span></div>
-            <div class="text-[10px] font-mono text-brand-800/65 truncate">→ ${esc(it.to_addr||'')} · ${fmtDT(it.created_at)}</div>
+            <div class="flex items-center gap-2"><span class="text-[11px] font-medium text-brand-900 truncate flex-1">${it.withheld?esc(i18t('set_outbox_row_withheld')):esc(it.subject||'')}</span><span class="text-[9px] ${it.sent?'text-brand-600':'text-gold-600'}">${it.sent?i18t('set_sent_lower'):it.provider}</span></div>
+            <div class="text-[10px] font-mono text-brand-800/65 truncate">${it.withheld?'':'→ '+esc(it.to_addr||'')+' · '}${fmtDT(it.created_at)}</div>
             ${it.detail?`<div class="mt-1 text-[10px] text-gold-700 bg-gold-500/10 rounded px-1.5 py-1 leading-relaxed">${i18t('set_why_failed',{why:esc(it.detail)})}</div>`:''}
             ${it.dev_hint?`<div class="mt-1 text-[10px] font-mono text-gold-700 bg-gold-500/10 rounded px-1.5 py-0.5 inline-block">${esc(it.dev_hint)}</div>`:''}
             ${!it.sent&&it.job_id&&it.job_status==='failed'?`<button type="button" data-st-ob-retry="${esc(it.job_id)}" style="${ST_BTN_SM};margin-top:var(--s-1)">${esc(i18t('set_mailroom_jobs_retry'))}</button>`:''}
           </div>`).join('')}</div>`:`<div class="text-[11px] text-brand-800/65">${i18t('set_no_messages')}</div>`)+
         /* the stream wall leaves rows out (Deep Check R2-5); how many is said, never a silent trim */
-        (Number(r.hidden)>0?`<div class="mt-1.5 text-[10.5px] text-brand-800/65">${esc(i18t('set_outbox_hidden',{n:Number(r.hidden)}))}</div>`:'');
+        (Number(r.hidden)>0?`<div class="mt-1.5 text-[10.5px] text-brand-800/65">${esc(i18t('set_outbox_hidden',{n:Number(r.hidden)}))}</div>`:'')+
+        /* E17 J1: older emails that never recorded what they are about keep their words back, and are counted */
+        (Number(r.withheld)>0?`<div class="mt-1 text-[10.5px] text-brand-800/65">${esc(i18t('set_outbox_withheld',{n:Number(r.withheld)}))}</div>`:'');
       /* W7: an email HaTi stopped trying is sent back to the queue — one press, said, the list read again */
       host.querySelectorAll('[data-st-ob-retry]').forEach(b=>b.addEventListener('click',async()=>{
         b.disabled=true;

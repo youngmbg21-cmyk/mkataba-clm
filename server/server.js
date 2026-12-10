@@ -4223,7 +4223,7 @@ async function hoMailFile(req, c, ho, to, note) {
     `\n${tFor(L, 'mail_ho_return', { who: vars.who })}`,
     `\n${tFor(L, 'mail_ho_replies', { who: vars.who })}`,
   ].filter(Boolean).join('\n');
-  return sendEmail(to.email, tFor(L, 'mail_ho_subject', vars), body,
+  return sendEmailAbout([c.id], to.email, tFor(L, 'mail_ho_subject', vars), body,
     `handover: ${contractRef(c)}`, { replyTo: mailReplyFor(req, null, c), attachments: [{ filename: (ho.file && ho.file.name) || `${contractRef(c)}-agreed.docx`, content: b64 }],
       ...(outsideLookOn() ? { html: smTextLetterHtml(body, { sign: { name: vars.who, org: vars.org } }) } : {}) });
 }
@@ -4247,7 +4247,7 @@ async function hoTellPeople(req, c, kind, opts) {
       : '';
     if (!line) continue;
     const subject = tFor(L, `mail_ho_${kind === 'hand' ? 'tell' : kind}_subject`, vars);
-    const r = await sendEmail(p.u.email, subject,
+    const r = await sendEmailAbout([c.id], p.u.email, subject,
       `${tFor(L, 'mail_hello')} ${p.u.name || ''},\n\n${line}\n\n${tFor(L, 'mail_ho_open')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}`,
       `handover ${kind}: ${contractRef(c)} -> ${p.u.email}`);
     told.push({ id: String(p.u.id), name: p.u.name || '', roles: p.roles, ...mailReport(r) });
@@ -6077,6 +6077,13 @@ function mailReplyFor(req, share, c) {
     || mailReplyToUser(share && share.created_by)
     || mailReplyToUser(c && c.owner && c.owner.id) || null;
 }
+/* WHAT AN EMAIL IS ABOUT DECIDES WHICH ADMIN READS IT IN THE OUTBOX (E17 J1, 10 Dec 2026): a sender says the
+   contracts its email is about (`opts.about`, through sendEmailAbout); the row keeps them (about_ids) and the outbox
+   shows its words only to an admin who may open every one. A sender that names none leaves the row UNKNOWN (NULL):
+   its words reach only an admin with no wall at all, and are counted for the rest. [] = about no contract. */
+addColumnIfMissing('outbox', 'about_ids', 'TEXT');
+const sendEmailAbout = (about, to, subject, body, devHint, opts = {}) => sendEmail(to, subject, body, devHint, { ...opts, about });
+const mailAboutOf = a => Array.isArray(a) ? JSON.stringify([...new Set(a.filter(x => x != null && x !== '').map(String))].sort()) : null;
 async function sendEmail(to, subject, body, devHint, opts = {}) {
   /* a confidential deal reaches a colleague outside its list by its code name (piece 11) */
   { const m = cnMailMask(to, { subject, body, html: opts.html || null }); subject = m.subject; body = m.body; if (opts.html) opts = { ...opts, html: m.html }; }
@@ -6131,8 +6138,8 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
   const rowDetail = attachments.length
     ? [detail, 'attachments: ' + attachments.map(a => a.filename).join(', ')].filter(Boolean).join(' · ')
     : detail;
-  db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at,job_id,mail_key,share_token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-    .run(id, to || '', subject, sent ? srvLinksOutOf(body) : body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at, retry, retry ? mailKey : null, null);
+  db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at,job_id,mail_key,share_token,about_ids) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(id, to || '', subject, sent ? srvLinksOutOf(body) : body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at, retry, retry ? mailKey : null, null, mailAboutOf(opts.about));
   return { id, sent, provider, detail, attached: attachments.map(a => a.filename), ...(retry ? { retrying: true, job: retry } : {}) };
 }
 /* ONE TRY AT THE MAIL SERVICE: { sent, provider, detail, transient } — `transient` when trying again later may work (it
@@ -16934,7 +16941,7 @@ function notifyIntakeDecision(row, actor, req) {
     + (row.note ? `\n${tFor(L, 'mail_ik_reason', { note: row.note })}\n` : '')
     + (link ? `\n${link}\n` : '')
     + `\n${tFor(L, 'mail_ik_where')}\n\n${tFor(L, 'mail_automated_notice')}`;
-  Promise.resolve(sendEmail(u.email, tFor(L, 'mail_ik_subject_' + k, { title: row.title }), body, 'intake decision')).catch(err => hatiQuiet('server:notifyIntakeDecision', err));
+  Promise.resolve(sendEmailAbout([], u.email, tFor(L, 'mail_ik_subject_' + k, { title: row.title }), body, 'intake decision')).catch(err => hatiQuiet('server:notifyIntakeDecision', err));
   return true;
 }
 /* An editor moves a request along; the requester may only WITHDRAW their own.
@@ -17109,7 +17116,7 @@ app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
       + `\n${tFor(L, 'mail_ik_check_tap', { days: IK_CHECK_LINK_DAYS })}\n${ikCheckLinkUrl(req, tok)}\n`
       + `\n${tFor(L, ikCheckTargetDays() === 1 ? 'mail_ik_check_due_one' : 'mail_ik_check_due_other', { n: ikCheckTargetDays() })}\n`
       + `\n${contractUrl(req, r.contract_id)}\n\n${tFor(L, 'mail_ik_check_how')}\n\n${tFor(L, 'mail_automated_notice')}`;
-    mail = mailReport(await sendEmail(u.email, tFor(L, 'mail_ik_check_subject', vars), body, `request check: ${r.id}`));
+    mail = mailReport(await sendEmailAbout([], u.email, tFor(L, 'mail_ik_check_subject', vars), body, `request check: ${r.id}`));
   }
   const after = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id);
   res.json({ ok: true, request: intakeRowFor(after, req.user), mail });
@@ -17132,7 +17139,7 @@ app.post('/api/intake/:id/ask', auth, passwordCurrent, async (req, res) => {
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
     const vars = { title: r.title || '', who: req.user.name || '' };
     const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n${tFor(L, 'mail_ik_ask_lead', vars)}\n\n${mailQuoteCut(q)}\n\n${tFor(L, 'mail_ik_ask_how')}\n\n${tFor(L, 'mail_automated_notice')}`;
-    mail = mailReport(await sendEmail(u.email, tFor(L, 'mail_ik_ask_subject', vars), body, `request question: ${r.id}`));
+    mail = mailReport(await sendEmailAbout([], u.email, tFor(L, 'mail_ik_ask_subject', vars), body, `request question: ${r.id}`));
   }
   res.json({ ok: true, request: intakeRowFor(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id), req.user), mail });
 });
@@ -17150,7 +17157,7 @@ app.post('/api/intake/:id/ask/answer', auth, passwordCurrent, async (req, res) =
     const L = (to.lang && I18N_STRINGS[to.lang]) ? to.lang : I18N_DEFAULT;
     const vars = { title: r.title || '', who: req.user.name || '' };
     const body = `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, 'mail_ik_asked_lead', vars)}\n\n${mailQuoteCut(answer)}\n\n${tFor(L, 'mail_automated_notice')}`;
-    mail = mailReport(await sendEmail(to.email, tFor(L, 'mail_ik_asked_subject', vars), body, `request answer: ${r.id}`));
+    mail = mailReport(await sendEmailAbout([], to.email, tFor(L, 'mail_ik_asked_subject', vars), body, `request answer: ${r.id}`));
   }
   res.json({ ok: true, request: intakeRowFor(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id), req.user), mail });
 });
@@ -17168,7 +17175,7 @@ async function ikCheckAnswerApply(req, r, ok, answer, whoName) {
     const body = `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, 'mail_ik_ans_lead_' + k, vars)}\n`
       + (answer ? `\n${tFor(L, 'mail_ik_check_note', { note: mailQuoteCut(answer) })}\n` : '')
       + (r.contract_id ? `\n${contractUrl(req, r.contract_id)}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`;
-    mail = mailReport(await sendEmail(to.email, tFor(L, 'mail_ik_ans_subject_' + k, vars), body, `request answer: ${r.id}`));
+    mail = mailReport(await sendEmailAbout([], to.email, tFor(L, 'mail_ik_ans_subject_' + k, vars), body, `request answer: ${r.id}`));
   }
   return mail;
 }
@@ -17300,7 +17307,7 @@ function notifyIntakeRaised(row, req) {
       /* a cap is a fact, never a silent trim (Deep Check R22-10): the cut is marked; the whole ask is behind the link */
       + `${tFor(L, 'mail_ik_new_need')}\n${mailQuoteCut(row.need)}\n\n`
       + `${tFor(L, 'mail_ik_new_where')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}`;
-    Promise.resolve(sendEmail(u.email, tFor(L, 'mail_ik_new_subject', { title: row.title }), body, 'intake raised')).catch(err => hatiQuiet('server:notifyIntakeRaised', err));
+    Promise.resolve(sendEmailAbout([], u.email, tFor(L, 'mail_ik_new_subject', { title: row.title }), body, 'intake raised')).catch(err => hatiQuiet('server:notifyIntakeRaised', err));
   }
   return { n: to.length };
 }
@@ -17324,7 +17331,7 @@ function notifyLaneDrafted(row, c, laneName, req) {
     + tFor(L, 'mail_ik_lane_lead', { lane: laneName, id: c.id, who: row.by_name || tFor(L, 'cl_a_colleague'), title: row.title }) + '\n\n'
     + `${tFor(L, 'mail_ik_new_need')}\n${mailQuoteCut(row.need)}\n\n`
     + `${tFor(L, 'mail_ik_lane_where')}\n${contractUrl(req || null, c.id)}\n\n${tFor(L, 'mail_automated_notice')}`;
-  Promise.resolve(sendEmail(u.email, tFor(L, 'mail_ik_lane_subject', { title: row.title }), body, 'intake lane draft')).catch(err => hatiQuiet('server:notifyLaneDrafted', err));
+  Promise.resolve(sendEmailAbout([], u.email, tFor(L, 'mail_ik_lane_subject', { title: row.title }), body, 'intake lane draft')).catch(err => hatiQuiet('server:notifyLaneDrafted', err));
   return true;
 }
 
@@ -18690,6 +18697,9 @@ const copilotCtx = (req) => ({
   /* this turn read the asker's own private words (a note of theirs, a document on their Mine shelf): the admin's
      Jambo log then keeps that the turn happened, never its words (owner, 30 Nov 2026; logCopilotTurn, GET /api/ai/log) */
   readPrivate: () => { if (req) req._jamboReadPrivate = true; },
+  /* WHAT THIS TURN READ (E17 J1): every contract and private stream HaTi handed the model, kept on the request so the
+     log row is written with it (copilotNoteRead, logCopilotTurn) */
+  read: req ? (req._jamboRead || (req._jamboRead = { ids: new Set(), streams: new Set() })) : { ids: new Set(), streams: new Set() },
 });
 
 // Open (non-dismissed) scan findings stored on a contract's json, if it was
@@ -20677,18 +20687,94 @@ addColumnIfMissing('copilot_log', 'private_read', 'INTEGER');
 function copilotPrivateCarried(req, context, convo) {
   if (context && context.privateCarried === true && Array.isArray(convo) && convo.some(m => m && m.role === 'assistant')) req._jamboReadPrivate = true;
 }
+/* WHAT A TURN READ DECIDES WHO MAY READ ITS ROW (Jambo reach audit E17 J1, 10 Dec 2026; the owner's ruling: "decide
+   what a log row may be seen by from who was ALLOWED to see what the turn read, not from the words"). Before, the
+   admin's log left out a row only when its words named an outside contract's title or number, so an answer naming only
+   the other company and the amount ("Naivas owes us 85,000,000") reached an admin outside the private stream. Now each
+   row carries, written at the time of the turn, every contract HaTi HANDED the model (every reference in every tool's
+   answer, the page's checked hints, the citations) and the private streams a whole-book answer counted over; an admin
+   reads the row only if they may open every one of them (mayOpenContract, inScope). Nothing is guessed from words. */
+addColumnIfMissing('copilot_log', 'read_ids', 'TEXT');       // JSON list of contract ids the turn was handed; NULL = an older row (unknown)
+addColumnIfMissing('copilot_log', 'read_streams', 'TEXT');   // JSON list of the streams those sit in, and of private streams a whole-book read counted
+/* the tools whose answer is counted over the asker's whole book (their totals reach past the rows they list) */
+const COPILOT_WHOLE_BOOK_TOOLS = new Set(['list_portfolio', 'get_insights_panel', 'get_counterparty', 'get_dependents', 'walk_through']);
+const COPILOT_REF_KEYS = new Set(['id', 'contractId', 'contractNo', 'cid', 'parentId']);
+function copilotRefMap(ctx) {
+  if (ctx._refMap) return ctx._refMap;
+  const m = new Map();
+  for (const r of db.prepare('SELECT id, contract_no FROM contracts').all()) {
+    m.set(String(r.id).toUpperCase(), String(r.id)); if (r.contract_no) m.set(String(r.contract_no).toUpperCase(), String(r.id));
+  }
+  return (ctx._refMap = m);
+}
+function copilotNoteRef(ctx, ref) {
+  if (!ctx || !ctx.read || ref == null || typeof ref === 'object') return;
+  const id = copilotRefMap(ctx).get(String(ref).trim().toUpperCase());
+  if (id) ctx.read.ids.add(id);
+}
+/* every contract reference in a tool's answer, by its keys — a reference HaTi holds, never a word */
+function copilotNoteRead(ctx, name, input, result) {
+  if (!ctx || !ctx.read) return result;
+  const walk = (v, depth) => {
+    if (depth > 12 || v == null || typeof v !== 'object') return;
+    if (Array.isArray(v)) { for (const x of v.slice(0, 2000)) walk(x, depth + 1); return; }
+    for (const [k, x] of Object.entries(v)) {
+      if (COPILOT_REF_KEYS.has(k) && (typeof x === 'string' || typeof x === 'number')) copilotNoteRef(ctx, x);
+      else if (k === 'ids' && Array.isArray(x)) x.forEach(y => copilotNoteRef(ctx, y));
+      else if (k === 'links' || k === 'facts') { if (x && typeof x === 'object' && !Array.isArray(x)) Object.keys(x).forEach(y => copilotNoteRef(ctx, y)); walk(x, depth + 1); }
+      else walk(x, depth + 1);
+    }
+  };
+  walk(result, 0);
+  const wholeBook = COPILOT_WHOLE_BOOK_TOOLS.has(name) || (name === 'get_obligations' && !(input && input.id));
+  if (wholeBook && ctx.user) {
+    /* a whole-book answer counted over every private stream and confidential deal the asker is named on */
+    for (const f of psStreamsFor(ctx.user).named) ctx.read.streams.add(String(f));
+    try { for (const [id, e] of cnMap()) if (e.people.has(String(ctx.user.id))) ctx.read.ids.add(String(id)); } catch (_) { hatiQuiet('server:copilotNoteRead', _); }
+  }
+  return result;
+}
+/* the page's references that passed copilotPageHints are what the model was told is on screen: they were read too */
+function copilotNoteHints(ctx, context) {
+  if (!context || typeof context !== 'object') return;
+  copilotNoteRef(ctx, context.activeContractId);
+  if (context.page && context.page.sending) copilotNoteRef(ctx, context.page.sending.contract);
+  const g = context.graph;
+  if (g && typeof g === 'object') {
+    if (g.facts && typeof g.facts === 'object') Object.keys(g.facts).forEach(k => copilotNoteRef(ctx, k));
+    if (g.links && typeof g.links === 'object') for (const [k, v] of Object.entries(g.links)) {
+      copilotNoteRef(ctx, k); if (v && Array.isArray(v.contracts)) v.contracts.forEach(x => copilotNoteRef(ctx, x && x.id)); }
+  }
+}
+/* the row's lists, as stored: ids sorted, and the streams those ids sit in plus any whole-book private streams */
+function copilotReadLists(req, citedIds) {
+  const r = (req && req._jamboRead) || { ids: new Set(), streams: new Set() };
+  const ids = new Set(r.ids);
+  for (const c of (Array.isArray(citedIds) ? citedIds : [])) { const id = copilotRefMap(r).get(String(c && c.id != null ? c.id : c).toUpperCase()); if (id) ids.add(id); }
+  const streams = new Set(r.streams);
+  const q = db.prepare('SELECT folder FROM contracts WHERE id=?');
+  for (const id of ids) { const row = q.get(id); if (row && row.folder) streams.add(String(row.folder)); }
+  return { ids: [...ids].sort(), streams: [...streams].sort() };
+}
+/* MAY THIS ADMIN READ A ROW THAT READ THESE? every contract openable by them, every stream in their scope */
+function readListsOpenTo(user, ids, streams) {
+  const scope = folderScopeFor(user), out = cnOutsideFor(user);
+  return ids.every(id => mayOpenContract(user, id, { scope, out })) && streams.every(f => inScope(scope, f));
+}
 /* One row per completed Copilot chat turn — including the failure paths, so
    the record has no silent gaps. Its own try/catch: a failed log line must
    never fail the user's answer. */
 function logCopilotTurn(req, row) {
   try {
-    db.prepare(`INSERT INTO copilot_log (at, org_id, user_id, user_email, question, answer, cited_ids, tools_used, quote_drops, model, steps, private_read)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    const read = copilotReadLists(req, row.citedIds);
+    db.prepare(`INSERT INTO copilot_log (at, org_id, user_id, user_email, question, answer, cited_ids, tools_used, quote_drops, model, steps, private_read, read_ids, read_streams)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       now(), (req.user && req.user.org_id) || WORKSPACE_ID,
       (req.user && req.user.id) || '', (req.user && req.user.email) || '',
       String(row.question || '').slice(0, 4000), String(row.answer || '').slice(0, 4000),
       JSON.stringify(row.citedIds || []), JSON.stringify(row.toolsUsed || []),
-      Number(row.quoteDrops) || 0, String(row.model || ''), Number(row.steps) || 0, req && req._jamboReadPrivate ? 1 : 0);
+      Number(row.quoteDrops) || 0, String(row.model || ''), Number(row.steps) || 0, req && req._jamboReadPrivate ? 1 : 0,
+      JSON.stringify(read.ids), JSON.stringify(read.streams));
   } catch (e) { console.warn('[copilot-log] failed to record a chat turn: ' + e.message); }
 }
 /* JAMBO'S LOG IS KEPT FOR A SET TIME, THEN REMOVED (security round 2, E13, 7 Dec 2026). copilot_log holds every
@@ -20716,6 +20802,7 @@ app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), ai
   const wholeDoc = !!(context && typeof context === 'object' && context.wholeDoc === true);
   if (!Array.isArray(messages) || !messages.length) return res.status(400).json({ error: 'messages are required' });
   const cx = copilotCtx(req);
+  copilotNoteHints(cx, context);   // E17 J1: what the checked page hints named is part of what this turn read
   // Keep only clean user/assistant text turns; cap history and per-turn size.
   const convo = messages
     .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
@@ -20838,7 +20925,7 @@ app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), ai
       toolUses.forEach(t => { if (!toolsUsed.includes(t.name)) toolsUsed.push(t.name); });
       if (toolUses.some(t => t.name === 'compare_contracts')) compared = true;
       const results = await Promise.all(toolUses.map(async t =>
-        ({ type: 'tool_result', tool_use_id: t.id, content: JSON.stringify(copilotTurnNote(turn, t.name, await runCopilotTool(cx, t.name, t.input, { key, clientCtx: context, who: aiWho(req) }))) })));
+        ({ type: 'tool_result', tool_use_id: t.id, content: JSON.stringify(copilotTurnNote(turn, t.name, copilotNoteRead(cx, t.name, t.input, await runCopilotTool(cx, t.name, t.input, { key, clientCtx: context, who: aiWho(req) })))) })));
       working.push({ role: 'user', content: results });
     }
     /* A NON-ANSWER SAYS SO (8 Oct 2026): `unfinished`/`empty` ride the reply so a
@@ -20878,17 +20965,26 @@ app.get('/api/ai/log', auth, admin, (req, res) => {
   const org = (req.user && req.user.org_id) || WORKSPACE_ID;
   const all = db.prepare('SELECT * FROM copilot_log WHERE org_id=? ORDER BY id DESC LIMIT ?').all(org, limit);
   const arr = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch (_) { hatiQuiet('server:arr', _); return []; } };
-  /* the stream wall, as on the outbox (R2-5): a turn citing or naming a contract this admin may not open is left out */
+  /* WHO MAY READ A ROW IS DECIDED BY WHAT THE TURN READ (E17 J1): the asker always reads their own; anyone else only if
+     they may open every contract and stream the turn was handed (read_ids/read_streams, written at the time of the
+     turn). The older word and citation check stays as a second wall under it. */
   const marks = outsideMarksFor(req.user), scope = folderScopeFor(req.user);
-  const rows = all.filter(r => !namesOutside(marks, r.question, r.answer)
-    && !arr(r.cited_ids).some(id => db.prepare('SELECT 1 FROM contracts WHERE id=?').get(String(id)) && !idInScope(scope, String(id))));
-  /* a turn that read the asker's private words shows its words only to that person (owner, 30 Nov 2026) */
-  const shut = r => !!r.private_read && String(r.user_id) !== String(req.user.id);
-  res.json({ hidden: all.length - rows.length, withheld: rows.filter(shut).length, retentionDays: copilotLogDays(), entries: rows.map(r => ({
+  const mine = r => String(r.user_id) === String(req.user.id);
+  const known = r => r.read_ids != null && r.read_streams != null;
+  const rows = all.filter(r => mine(r) || (
+    (!known(r) || readListsOpenTo(req.user, arr(r.read_ids).map(String), arr(r.read_streams).map(String)))
+    && !namesOutside(marks, r.question, r.answer)
+    && !arr(r.cited_ids).some(id => db.prepare('SELECT 1 FROM contracts WHERE id=?').get(String(id)) && !idInScope(scope, String(id)))));
+  /* withheld, words left out, the row counted: a turn that read the asker's private words (owner, 30 Nov 2026), and a
+     row from before 10 Dec 2026 that never stored what it read — unknown, so only its asker reads its words (owner) */
+  const shut = r => !mine(r) && (!!r.private_read || !known(r));
+  res.json({ hidden: all.length - rows.length, withheld: rows.filter(shut).length, unknown: rows.filter(r => !known(r) && !mine(r)).length,
+    retentionDays: copilotLogDays(), entries: rows.map(r => ({
     id: r.id, at: r.at, userId: r.user_id, userEmail: r.user_email,
     question: shut(r) ? null : r.question, answer: shut(r) ? null : r.answer,
     ...(r.private_read ? { privateRead: true } : {}),
-    citedIds: arr(r.cited_ids), toolsUsed: arr(r.tools_used),
+    ...(!known(r) ? { readUnknown: true } : {}),
+    citedIds: shut(r) ? [] : arr(r.cited_ids), toolsUsed: arr(r.tools_used),
     quoteDrops: r.quote_drops, model: r.model, steps: r.steps,
   })) });
 });
@@ -21088,6 +21184,7 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
   const wholeDoc = !!(context && typeof context === 'object' && context.wholeDoc === true);
   if (!Array.isArray(messages) || !messages.length) return res.status(400).json({ error: 'messages are required' });
   const cx = copilotCtx(req);
+  copilotNoteHints(cx, context);   // E17 J1: what the checked page hints named is part of what this turn read
   const convo = messages
     .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
     .slice(-10).map((m, i, arr) => {
@@ -21225,7 +21322,7 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
       if (toolUses.some(t => t.name === 'compare_contracts')) compared = true;
       for (const t of toolUses) send('progress', { step: steps, tool: t.name, label: copilotProgressLabel(t.name, t.input), ref: String(((t.input || {}).id) || '').slice(0, 40) });  /* ref: the browser names the step in the reader's words (jamboStepSay) */
       const results = await Promise.all(toolUses.map(async t =>
-        ({ type: 'tool_result', tool_use_id: t.id, content: JSON.stringify(copilotTurnNote(turn, t.name, await runCopilotTool(cx, t.name, t.input, { key, clientCtx: context, who: aiWho(req) }))) })));
+        ({ type: 'tool_result', tool_use_id: t.id, content: JSON.stringify(copilotTurnNote(turn, t.name, copilotNoteRead(cx, t.name, t.input, await runCopilotTool(cx, t.name, t.input, { key, clientCtx: context, who: aiWho(req) })))) })));
       working.push({ role: 'user', content: results });
     }
     /* A NON-ANSWER SAYS SO (8 Oct 2026): `unfinished`/`empty` ride the reply so a
@@ -23295,7 +23392,7 @@ async function srvDistributeTo(c, recipients, appUrl) {
     /* the other side's copy, the Legora way where the outside look is on: the same words, signed by our company */
     const ourOrg = String(c.party || ((getSetting('org') || {}).name) || '').trim();
     const drawnHtml = (external && outsideLookOn()) ? smTextLetterHtml(body, { drop: ['This is an automated notice from HaTi CLM.'], sign: { org: ourOrg } }) : null;
-    const sent = await sendEmail(email, subject, body,
+    const sent = await sendEmailAbout([c.id], email, subject, body,
       st.fully ? `executed copy: ${c.id}` : `part-signed notice: ${c.id}`,
       { ...(external ? { replyTo: mailReplyFor(null, null, c) } : {}), ...(att ? { attachments: [att] } : {}), ...(drawnHtml ? { html: drawnHtml } : {}) });
     /* Say what actually happened to each message. 'sent' used to stand for
@@ -24105,7 +24202,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
     const L = langForEmail(to.email);
     /* a code-named deal is named by its code in every letter to them (Deep Check R9-13, as R3-7) */
     const vars = { name: srvTheirNameOf(c.id, c.name) || ref, who: me.name, day: hoDay(ho.at), them: to.name || '' };
-    const r = await sendEmail(to.email, tFor(L, 'mail_ho_chase_subject', vars),
+    const r = await sendEmailAbout([c.id], to.email, tFor(L, 'mail_ho_chase_subject', vars),
       `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, 'mail_ho_chase_line', vars)}\n\n${tFor(L, 'mail_ho_replies', { who: me.name })}`,
       `handover chase: ${ref}`, { replyTo: mailReplyFor(req, null, c) });
     const report = mailReport(r);
@@ -24178,7 +24275,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
     if (to) {
       const L = langForEmail(to.email);
       const vars = { name: srvTheirNameOf(c.id, c.name) || ref, who: me.name, day: hoDay(ho.at) };   /* R9-13 */
-      report = mailReport(await sendEmail(to.email, tFor(L, both ? 'mail_ho_raise_subject' : 'mail_ho_back_subject', vars),
+      report = mailReport(await sendEmailAbout([c.id], to.email, tFor(L, both ? 'mail_ho_raise_subject' : 'mail_ho_back_subject', vars),
         `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, both ? 'mail_ho_raise_line' : 'mail_ho_back_line', vars)}\n\n${lines.join('\n\n')}\n\n${tFor(L, 'mail_ho_replies', { who: me.name })}`,
         `handover ${both ? 'raise' : 'send back'}: ${ref}`, { replyTo: mailReplyFor(req, null, c) }));
     }
@@ -24299,7 +24396,7 @@ async function srvChaseSend(req, c, o, to, { firm = false, note = '' } = {}) {
   /* the Legora way where the outside look is on: the same words in the letter's shape (it is already signed) */
   const m0 = srvChaseMail(req, c, o, to, { firm });
   const m = { ...m0, body: srvChaseNoteIn(m0.body, note) };
-  const r = await sendEmail(to, m.subject, m.body, `chase: ${c.name || c.id}`, { replyTo: mailReplyFor(req, null, c), ...(outsideLookOn() ? { html: smTextLetterHtml(m.body) } : {}) });
+  const r = await sendEmailAbout([c.id], to, m.subject, m.body, `chase: ${c.name || c.id}`, { replyTo: mailReplyFor(req, null, c), ...(outsideLookOn() ? { html: smTextLetterHtml(m.body) } : {}) });
   return r;
 }
 function srvChaseMail(req, c, o, to, { firm = false } = {}) {
@@ -24540,7 +24637,7 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
     const nm = inside ? cName : (srvTheirNameOf(req.params.id, cName) || cName);
     const where = chId ? `${chId} — ${nm}` : nm;
     const said = inside ? note : clean(crossed.body).slice(0, 600);
-    const r3 = await sendEmail(to,
+    const r3 = await sendEmailAbout([req.params.id], to,
       tFor(L, 'mail_at_subject', { who: req.user.name, name: nm }),
       `${tFor(L, 'mail_hello')} ${name},\n\n`
         + tFor(L, 'mail_at_line', { who: req.user.name, where })
@@ -24590,7 +24687,7 @@ app.post('/api/contracts/:id/escalate', auth, editor, async (req, res) => {
   const link = contractUrl(req, req.params.id, 'sign');
   if (!EMAIL_LIKE.test(to)) return res.json({ ok: true, told: false, why: 'no-address', name: u.name, emailConfigured: EMAIL_ON() });
   const L = langForEmail(to);
-  const r3 = await sendEmail(to,
+  const r3 = await sendEmailAbout([req.params.id], to,
     tFor(L, 'mail_esc_subject', { who: req.user.name, name: cName }),
     `${tFor(L, 'mail_hello')} ${u.name},\n\n`
       + tFor(L, 'mail_esc_line', { who: req.user.name, what: category, name: cName })
@@ -24652,7 +24749,7 @@ app.post('/api/contracts/:id/pass', auth, editor, async (req, res) => {
        draws these words and this route mails them */
     const M = passMailOf({ t: (k, v) => tFor(L, k, v), sender: req.user.name || '', title: req.user.title || '',
       org: (getSetting('org') || {}).name || '', recName: u.name || '', ref, cName, note, review, link, fromJambo: !!b.fromJambo, what });
-    r3 = await sendEmail(to, M.subject, M.body, `pass: ${req.params.id} -> ${to}`, { html: M.html });
+    r3 = await sendEmailAbout([req.params.id], to, M.subject, M.body, `pass: ${req.params.id} -> ${to}`, { html: M.html });
   }
   const mail = r3 ? mailReport(r3) : { emailSent: false };
   /* THE QUESTION AND THE TRAIL, ON THE STORED RECORD — read again here, so a
@@ -24755,7 +24852,7 @@ async function saSendApprovalMail(req, c, r, kind, recipients, extra) {
       lines = [tFor(L, 'mail_sa_no_line', { who: decider, why: r.decision || '' }), '', tFor(L, 'mail_sa_no_next'), link];
     }
     const body = `${tFor(L, 'mail_hello')} ${u.name || ''},\n\n${lines.join('\n')}\n\n${tFor(L, 'mail_automated_notice')}`;
-    const sent = await sendEmail(u.email, subject, body, `sign approval ${kind}: ${c.id} -> ${u.email}`);
+    const sent = await sendEmailAbout([c.id], u.email, subject, body, `sign approval ${kind}: ${c.id} -> ${u.email}`);
     if (pushTo) pushUrgent(u.id != null ? u : pushUserByEmail(u.email), 'approve', c, pushTo);
     if (!first) first = { u, sent };
     if (sent && (sent.sent || sent.retrying)) n++;
@@ -24929,7 +25026,7 @@ async function ruleStepTell(req, c, step, kind, extra) {
       const lines = [tFor(L, (kind === 'due' && step.status === 'stale') ? 'mail_ar_due_stale' : `mail_ar_${kind}_line`, v), '',
         `${cName} (${contractRef(c)})`, saMailFacts(c, u), '', tFor(L, 'mail_ar_open'), link];
       const body = `${tFor(L, 'mail_hello')} ${u.name || ''},\n\n${lines.join('\n')}\n\n${tFor(L, 'mail_automated_notice')}`;
-      const sent = await sendEmail(u.email, subject, body, `approval rule ${kind}: ${c.id} -> ${u.email}`);
+      const sent = await sendEmailAbout([c.id], u.email, subject, body, `approval rule ${kind}: ${c.id} -> ${u.email}`);
       if (kind === 'due') pushUrgent(u.id != null ? u : pushUserByEmail(u.email), 'approve', c, link);   // round 4: urgent
       if (!first) first = { u, sent: mailReport(sent) };
       if (sent && (sent.sent || sent.retrying)) n++;
@@ -24949,7 +25046,7 @@ async function ruleChainClearedTell(req, c, id) {
     const body = `${tFor(L, 'mail_hello')} ${own.name || ''},\n\n`
       + [tFor(L, 'mail_ar_clear_line', { name: cName }), '', `${cName} (${contractRef(c)})`, '', tFor(L, 'mail_at_open'), contractUrl(req, id, 'sign')].join('\n')
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
-    const sent = await sendEmail(own.email, tFor(L, 'mail_ar_clear_subject', { name: cName }), body, `approval rules cleared: ${id} -> ${own.email}`);
+    const sent = await sendEmailAbout([id], own.email, tFor(L, 'mail_ar_clear_subject', { name: cName }), body, `approval rules cleared: ${id} -> ${own.email}`);
     return { n: sent && (sent.sent || sent.retrying) ? 1 : 0, ...mailReport(sent) };
   } catch (_) { hatiQuiet('server:ruleChainClearedTell', _); return { n: 0 }; }
 }
@@ -24966,7 +25063,7 @@ async function ruleStepRefusedTell(req, c, step) {
     const body = `${tFor(L, 'mail_hello')} ${own.name || ''},\n\n`
       + [tFor(L, 'mail_ar_refused_line', v), v.why ? `\n“${v.why}”` : '', '', `${cName} (${contractRef(c)})`, '', tFor(L, 'mail_at_open'), contractUrl(req, c.id, 'sign')].join('\n')
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
-    const sent = await sendEmail(own.email, tFor(L, 'mail_ar_refused_subject', v), body, `approval step refused: ${c.id} -> ${own.email}`);
+    const sent = await sendEmailAbout([c.id], own.email, tFor(L, 'mail_ar_refused_subject', v), body, `approval step refused: ${c.id} -> ${own.email}`);
     return { n: sent && (sent.sent || sent.retrying) ? 1 : 0, ...mailReport(sent) };
   } catch (_) { hatiQuiet('server:ruleStepRefusedTell', _); return { n: 0 }; }
 }
@@ -24995,7 +25092,7 @@ async function lookTell(req, c, a, kind) {
       + [tFor(L, `mail_look_${kind}_line`, v), a.note && kind === 'remind' ? `\n"${a.note}"` : '', '',
         `${cName} (${contractRef(c)})`, '', tFor(L, 'mail_at_open'), contractUrl(req, c.id, 'terms')].join('\n')
       + `\n\n${tFor(L, 'mail_automated_notice')}`;
-    const sent = await sendEmail(u.email, tFor(L, `mail_look_${kind}_subject`, v), body, `look ${kind}: ${c.id} -> ${u.email}`);
+    const sent = await sendEmailAbout([c.id], u.email, tFor(L, `mail_look_${kind}_subject`, v), body, `look ${kind}: ${c.id} -> ${u.email}`);
     return { n: sent && (sent.sent || sent.retrying) ? 1 : 0, ...mailReport(sent) };
   } catch (_) { hatiQuiet('server:lookTell', _); return { n: 0 }; }
 }
@@ -25130,7 +25227,7 @@ async function runHandoverReminders(nowMs) {
       const partial = !!(ho.partial && ho.partial.at);
       const line = kind === 'live' ? tFor(L, 'mail_ho_live_line', vars)
         : tFor(L, partial ? 'mail_ho_remind_partial' : 'mail_ho_remind_line', vars);
-      const r = await sendEmail(lead.email, tFor(L, `mail_ho_${kind}_subject`, vars),
+      const r = await sendEmailAbout([c.id], lead.email, tFor(L, `mail_ho_${kind}_subject`, vars),
         `${tFor(L, 'mail_hello')} ${lead.name || ''},\n\n${line}\n\n${tFor(L, 'mail_ho_open')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}`,
         tag);
       /* "SENT" MEANS SENT (Deep Check R19-2): `sent` is a number (0 when refused), so `r.sent !== false` counted a
@@ -25234,7 +25331,7 @@ app.post('/api/contracts/:id/memo', auth, editor, async (req, res) => {
         + `<a href="${eh(link)}">${eh(link)}</a></p>` : '')
     + `<p style="margin:14px 0 0;font-size:9pt;color:#54635f">${eh(tFor(L, 'mail_automated_notice'))}</p>`
     + `</div>` : '';
-  const r = await sendEmail(u.email,
+  const r = await sendEmailAbout([req.params.id], u.email,
     tFor(L, 'mail_memo_subject', { who: req.user.name, name: cName }),
     `${tFor(L, 'mail_hello')} ${u.name},\n\n`
       + tFor(L, 'mail_memo_line', { who: req.user.name, name: cName })
@@ -25304,7 +25401,7 @@ app.post('/api/contracts/:id/review-request', auth, editor, async (req, res) => 
   const held = reminder && days != null
     ? (days === 1 ? ' It has been with you for a day.' : ` It has been with you for ${days} days.`)
     : '';
-  const sent = await sendEmail(u.email,
+  const sent = await sendEmailAbout([req.params.id], u.email,
     reminder
       ? `Reminder: ${req.user.name} is waiting on your review of "${cName}"`
       : `${req.user.name} asked you to review "${cName}"`,
@@ -25454,7 +25551,7 @@ function inviteLinkMint(u, req) {
 function welcomeMail(u, req, tag, link){
   const org = getSetting('org');
   /* the welcome carries the link where they set their own password (owner, 2 Dec 2026); it never carries a password */
-  return sendEmail(u.email, `You've been added to ${org?.name || 'a HaTi workspace'}`,
+  return sendEmailAbout([], u.email, `You've been added to ${org?.name || 'a HaTi workspace'}`,
     `${req.user.name} added you to ${org?.name || 'the workspace'} on HaTi as ${srvRolePlain(u.role)}.\n\nSet your own password here (the link works once, for ${INVITE_LINK_DAYS} days):\n${link}\n\nThen sign in at ${srvAppUrl(req).replace(/\/$/, '')} with your email and that password.\n\nNew to HaTi? Once you are in, tell Jambo "I'm new" and he will show you around.`,
     `${tag}: ${u.email} (${u.role})`);
 }
@@ -25648,12 +25745,12 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
     for (const [uid, n] of byTaker) {
       const u = users.get(uid); if (!u || !u.email) continue;
       const L = langForEmail(u.email), vars = { n, from: t.name || t.email, by };
-      try { const r = await sendEmail(u.email, tFor(L, 'mail_wh_to_subject', vars), `${tFor(L, 'mail_hello')} ${u.name || ''},\n\n${tFor(L, 'mail_wh_to_line', vars)}\n\n${link}\n\n${tFor(L, 'mail_automated_notice')}`, 'handover');
+      try { const r = await sendEmailAbout([], u.email, tFor(L, 'mail_wh_to_subject', vars), `${tFor(L, 'mail_hello')} ${u.name || ''},\n\n${tFor(L, 'mail_wh_to_line', vars)}\n\n${link}\n\n${tFor(L, 'mail_automated_notice')}`, 'handover');
         if (mailReport(r).emailSent) told.push(u.name || u.email); } catch (_) { hatiQuiet('server:POST /api/users/:id/handover (4)', _);}
     }
     if (t.email) {
       const L = langForEmail(t.email), vars = { n: moved.length, by };
-      try { const r = await sendEmail(t.email, tFor(L, 'mail_wh_from_subject', vars), `${tFor(L, 'mail_hello')} ${t.name || ''},\n\n${tFor(L, 'mail_wh_from_line', vars)}\n\n${tFor(L, 'mail_automated_notice')}`, 'handover');
+      try { const r = await sendEmailAbout([], t.email, tFor(L, 'mail_wh_from_subject', vars), `${tFor(L, 'mail_hello')} ${t.name || ''},\n\n${tFor(L, 'mail_wh_from_line', vars)}\n\n${tFor(L, 'mail_automated_notice')}`, 'handover');
         if (mailReport(r).emailSent) told.push(t.name || t.email); } catch (_) { hatiQuiet('server:POST /api/users/:id/handover (5)', _);}
     }
     return res.json({ ok: true, moved, refused, hidden: H.hidden, told });
@@ -25700,7 +25797,7 @@ app.post('/api/users/:id/reset-password', auth, admin, async (req, res) => {
   let mailed = null;
   if (validEmail(u.email)) {
     const org = getSetting('org');
-    mailed = await sendEmail(u.email, `Your ${org?.name || 'HaTi'} password was reset`,
+    mailed = await sendEmailAbout([], u.email, `Your ${org?.name || 'HaTi'} password was reset`,
       `${req.user.name} reset your password on HaTi.\nSign in at ${srvAppUrl(req).replace(/\/$/, '')} with your email and the temporary password ${req.user.name} gives you, then choose your own.\n`,
       `password reset: ${u.email}`);
   }
@@ -25727,6 +25824,9 @@ function jamboUnplacedSweep(){
   const since = new Date(Date.now() - JAMBO_UNPLACED_DAYS * 864e5).toISOString();
   db.prepare('DELETE FROM jambo_unplaced WHERE at < ?').run(since);
 }
+/* E17 J1: what the box's row is about — the contract its reference names, resolved by HaTi when it is kept (about_ids;
+   [] = none, NULL = a row from before 10 Dec 2026, unknown) */
+addColumnIfMissing('jambo_unplaced', 'about_ids', 'TEXT');
 const jbUnplacedRow = r => ({ id: r.id, text: r.text, page: r.page || '', ref: r.ref || '', next: r.next || '', at: r.at });
 app.post('/api/jambo/unplaced', auth, rlIntake, (req, res) => {
   const b = req.body || {};
@@ -25739,7 +25839,9 @@ app.post('/api/jambo/unplaced', auth, rlIntake, (req, res) => {
   if (db.prepare('SELECT 1 FROM jambo_lessons WHERE phrase=?').get(phrase)) return res.json({ ok: true, taught: true });
   jamboUnplacedSweep();
   const id = 'JU-' + rid(8).toUpperCase();
-  db.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at) VALUES (?,?,?,?,?,?,?)').run(id, text, phrase, page, ref, next, now());
+  const refRow = ref ? db.prepare('SELECT id FROM contracts WHERE id=? OR contract_no=? LIMIT 1').get(ref, ref) : null;
+  db.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at,about_ids) VALUES (?,?,?,?,?,?,?,?)')
+    .run(id, text, phrase, page, ref, next, now(), JSON.stringify(refRow ? [String(refRow.id)] : []));
   res.json({ ok: true, id });
 });
 app.get('/api/jambo/unplaced', auth, (req, res) => {
@@ -25749,13 +25851,20 @@ app.get('/api/jambo/unplaced', auth, (req, res) => {
      Jambo's question log): a row whose words or reference name a contract outside this admin's walls is held back,
      and COUNTED (`hidden`), never silently cut. A COUNT MATCHES THE LIST (Deep Check R28-1): "this week" and `more`
      count only the rows this admin may be shown; `total` = shown + more + hidden. The table holds at most 90 days. */
+  /* E17 J1: the row's contract (about_ids) decides first — this admin reads it only if they may open it; a row from
+     before HaTi kept that (NULL) is unknown: an admin with any wall gets it counted (`withheld`), not shown. The word
+     check stays under it. */
   const marks = outsideMarksFor(req.user);
+  const full = scopeIsAll(folderScopeFor(req.user)) && !cnOutsideFor(req.user).size;
+  const ids = r => { try { const v = JSON.parse(r.about_ids); return Array.isArray(v) ? v.map(String) : []; } catch (_) { return []; } };
   const all = db.prepare('SELECT * FROM jambo_unplaced ORDER BY at DESC').all();
-  const seen = all.filter(r => !namesOutside(marks, r.text, r.ref));
+  const unknown = all.filter(r => r.about_ids == null && !full).length;
+  const seen = all.filter(r => (r.about_ids == null ? full : readListsOpenTo(req.user, ids(r), [])) && !namesOutside(marks, r.text, r.ref));
   const rows = seen.slice(0, JAMBO_UNPLACED_MAX);
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   const week = seen.filter(r => String(r.at) >= since).length;
-  res.json({ rows: rows.map(jbUnplacedRow), total: all.length, week, more: seen.length - rows.length, hidden: all.length - seen.length, days: JAMBO_UNPLACED_DAYS });
+  res.json({ rows: rows.map(jbUnplacedRow), total: all.length, week, more: seen.length - rows.length, hidden: all.length - seen.length - unknown,
+    withheld: unknown, days: JAMBO_UNPLACED_DAYS });
 });
 /* "Fine": nothing to teach — the row goes */
 app.delete('/api/jambo/unplaced/:id', auth, passwordCurrent, (req, res) => {
@@ -25814,7 +25923,7 @@ function settingsAskSend(row, req, again){
   const url = (APP_URL() || (reqOrigin(req) || '')) + '/#settings';
   const sends = admins.map(a => {
     const L = (a.lang && I18N_STRINGS[a.lang]) ? a.lang : I18N_DEFAULT;
-    return sendEmail(a.email, tFor(L, again ? 'mail_ska_ask_subject_again' : 'mail_ska_ask_subject', { who: row.by_name || '' }),
+    return sendEmailAbout([], a.email, tFor(L, again ? 'mail_ska_ask_subject_again' : 'mail_ska_ask_subject', { who: row.by_name || '' }),
       `${tFor(L, 'mail_hello')}${a.name ? ' ' + a.name : ''},\n\n`
       + tFor(L, again ? 'mail_ska_ask_lead_again' : 'mail_ska_ask_lead', { who: row.by_name || '', what: row.what }) + '\n'
       + (row.why ? `\n"${row.why}"\n` : '') + (url ? `\n${url}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`,
@@ -25865,7 +25974,7 @@ app.patch('/api/settings-asks/:id', auth, passwordCurrent, (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(r.by_id);
   if (u && validEmail(u.email)) {
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
-    Promise.resolve(sendEmail(u.email, tFor(L, 'mail_ska_answer_subject_' + status, { what: r.what }),
+    Promise.resolve(sendEmailAbout([], u.email, tFor(L, 'mail_ska_answer_subject_' + status, { what: r.what }),
       `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
       + tFor(L, 'mail_ska_answer_lead_' + status, { what: r.what, who: req.user.name || '' }) + '\n'
       + (note ? `\n"${note}"\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'settings ask answered')).catch(err => hatiQuiet('server:PATCH /api/settings-asks/:id', err));
@@ -28198,7 +28307,7 @@ async function notifyInternalSignerTurn(req, contractId, opts = {}) {
     const L = langForEmail(to.email, req && req.user && req.user.lang);
     const mail = internalTurnEmail({ signer: row, plan: rt.plan, contractName: cName,
       url: contractSignUrl(req, contractId), L });
-    const r = await sendEmail(to.email, mail.subject, mail.body, `sign turn (internal): ${contractId}`);
+    const r = await sendEmailAbout([contractId], to.email, mail.subject, mail.body, `sign turn (internal): ${contractId}`);
     /* AND ON THEIR PHONE, if they turned alerts on (round 4): urgent */
     pushUrgent(pushUserByEmail(to.email), 'sign', rt.contract || { id: contractId, name: cName }, contractSignUrl(req, contractId));
     const detail = r.sent ? null
@@ -28273,7 +28382,7 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
          out in English, including from a Swedish workspace. The internal
          signer's own notification has passed this all along. */
       senderLang: req && req.user && req.user.lang });
-    const r = await sendEmail(ns.recipient_email, mail.subject, mail.body, `sign turn (external): ${ns.token}`, { replyTo: mailReplyFor(req, ns, srvStoredContract(contractId)), ...(mail.html ? { html: mail.html } : {}) });
+    const r = await sendEmailAbout([contractId], ns.recipient_email, mail.subject, mail.body, `sign turn (external): ${ns.token}`, { replyTo: mailReplyFor(req, ns, srvStoredContract(contractId)), ...(mail.html ? { html: mail.html } : {}) });
     srvShareMailMark(ns.token, r, r.detail);
   } catch (_) { hatiQuiet('server:releaseOneSignerLink (3)', _); /* the signature that triggered this is safe regardless */ }
 }
@@ -28875,7 +28984,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
         const mail = signerTurnEmail({ signer: signerRow, plan: rt.plan, payload,
           link: exLink, expiresAt: existing.expires_at,
           senderLang: req && req.user && req.user.lang });   /* see the note above */
-        const r2 = await sendEmail(sendTo, mail.subject, mail.body, `sign turn (external): ${existing.token}`, { replyTo: mailReplyFor(req, existing), ...(mail.html ? { html: mail.html } : {}) });
+        const r2 = await sendEmailAbout([shareId], sendTo, mail.subject, mail.body, `sign turn (external): ${existing.token}`, { replyTo: mailReplyFor(req, existing), ...(mail.html ? { html: mail.html } : {}) });
         exSent = !!r2.sent; exErr = r2.detail || null;
         // sent_at means the provider ACCEPTED it; a failed attempt records why.
         srvShareMailMark(existing.token, r2, exErr);
@@ -28930,7 +29039,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
   if (ch === 'email' && signerId && !heldForTurn) {
     const mail = signerTurnEmail({ signer: signerRow, plan: signerPlanAll, payload, link, expiresAt: expires,
       senderLang: req && req.user && req.user.lang });   /* see the note above */
-    const r = await sendEmail(email, mail.subject, mail.body, `sign turn (external): ${token}`, { replyTo: mailReplyFor(req), ...(mail.html ? { html: mail.html } : {}) });
+    const r = await sendEmailAbout([shareId], email, mail.subject, mail.body, `sign turn (external): ${token}`, { replyTo: mailReplyFor(req), ...(mail.html ? { html: mail.html } : {}) });
     emailSent = !!r.sent; emailError = r.detail || null;
     // sent_at means the provider ACCEPTED it; a failed attempt records why,
     // so the Signature-progress row can say "send failed — resend" instead of
@@ -28975,7 +29084,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
       /* The words are js/sharemail.js's: the send screen draws this letter. */
       const mail = shareMailOf({ channel: 'word', purpose: histFile ? 'history' : null, sender: req.user.name,
         org: payload.org, cName, recName: rec.name, message, subject, ...srvMailCodeOf(shareId) });
-      const r = await sendEmail(email,
+      const r = await sendEmailAbout([shareId], email,
         mail.subject,
         mail.body, `share as word: ${fname}`,
         { replyTo: mailReplyFor(req), attachments: [{ filename: fname, content: b64 }] });
@@ -28999,7 +29108,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
       cName, recName: rec.name, message, subject, link, expires, durable: !!isDurable,
       round: shareRoundOf(pc.negotiation), answers: shareAnswersOf(pc, shareId ? srvStoredContract(shareId) : null), codeOn: shareCodeOn() && purp !== 'status',
       ...srvMailCodeOf(shareId) });
-    const r = await sendEmail(email,
+    const r = await sendEmailAbout([shareId], email,
       mail.subject,
       mail.body, `share link: ${link}`, { replyTo: mailReplyFor(req), html: mail.html });
     emailSent = !!r.sent; emailError = r.detail || null;
@@ -29519,7 +29628,7 @@ app.post('/api/shares/:token/ask-new', rlLinkAsk, async (req, res) => {
     const L = langForEmail(u.email);
     const M = linkAskMailOf({ t: (k, v) => tFor(L, k, v), sender: u.name || '', who, ref: String(c.contractNo || c.id || '').slice(0, 40), cName: c.name || '',
       sentOn: String(s.created_at || '').slice(0, 10), link: contractUrl(req, String(s.contract_id)) });
-    mail = mailReport(await sendEmail(u.email, M.subject, M.body, `link ask: ${s.contract_id}`, { html: M.html }));
+    mail = mailReport(await sendEmailAbout([s.contract_id], u.email, M.subject, M.body, `link ask: ${s.contract_id}`, { html: M.html }));
   }
   res.json({ ok: true, told: !!(u && u.email), ...mail });
 });
@@ -31018,7 +31127,7 @@ app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShar
       org: payload.org, cName: pc.name || s.contract_id || 'a contract', recName: String(letter.recName || s.recipient_name || '').slice(0, 120),
       message: note, subject: letter.subject, link, expires: s.expires_at, durable: !!s.durable, round: shareRoundOf(pc.negotiation), answers: shareAnswersOf(pc, s.contract_id ? srvStoredContract(s.contract_id) : null), codeOn: shareNeedsCode(s),
       ...srvMailCodeOf(s.contract_id) });
-    const r = await sendEmail(s.recipient_email, mail.subject, mail.body, `share letter: ${link}`, { replyTo: mailReplyFor(req, s), html: mail.html });
+    const r = await sendEmailAbout([s.contract_id], s.recipient_email, mail.subject, mail.body, `share letter: ${link}`, { replyTo: mailReplyFor(req, s), html: mail.html });
     emailSent = !!r.sent; emailError = r.detail || null;
     if (!emailSent && !emailError) emailError = mailReport(r).emailError;
     srvShareMailMark(s.token, r, emailError);
@@ -31038,7 +31147,7 @@ app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShar
       `\nOpen the same link you already have to see what changed and respond — no account is needed:\n${link}`,
       s.expires_at ? `\nThis link expires on ${chaseDayWords(s.expires_at, 'en')}.` : '',
     ]).filter(Boolean).join('\n');
-    const r = await sendEmail(s.recipient_email,
+    const r = await sendEmailAbout([s.contract_id], s.recipient_email,
       turnMail ? `Your turn: "${cName}"` : `Updated: "${cName}" is ready for your review`,
       body, `${turnMail ? 'your turn' : 'share refresh'}: ${link}`, { replyTo: mailReplyFor(req, s) });
     emailSent = !!r.sent; emailError = r.detail || null;
@@ -31167,8 +31276,8 @@ app.post('/api/shares/:token/resend', auth, editor, rlShareSend, async (req, res
     let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) { hatiQuiet('server:POST /api/shares/:token/resend', _);}
     const cName = (p.contract && p.contract.name) || s.contract_id || 'a contract';
     const L = outsideLookOn() ? srvReminderMail(s, p, req.user.name, req.user.title || '', !s.first_opened_at) : null;
-    const r = L ? await sendEmail(s.recipient_email, L.subject, L.body, `share resend: ${link}`, { replyTo: mailReplyFor(req, s), html: L.html })
-      : await sendEmail(s.recipient_email, `Reminder: "${cName}" is waiting for your review`,
+    const r = L ? await sendEmailAbout([s.contract_id], s.recipient_email, L.subject, L.body, `share resend: ${link}`, { replyTo: mailReplyFor(req, s), html: L.html })
+      : await sendEmailAbout([s.contract_id], s.recipient_email, `Reminder: "${cName}" is waiting for your review`,
       `${req.user.name} at ${p.org || 'HaTi'} is waiting for your response on "${cName}".\n\nReview it here — no account needed:\n${link}\n\n${s.expires_at ? `This link expires on ${chaseDayWords(s.expires_at, 'en')}.` : ''}`,
       `share resend: ${link}`, { replyTo: mailReplyFor(req, s) });
     emailSent = !!r.sent; emailError = r.detail || null;
@@ -31332,7 +31441,7 @@ app.post('/api/shares/:token/otp', rlOtp, rlOtpToken, async (req, res) => {     
   const cm = codeMailOf({ code, open: (req.body || {}).for === 'open' && shareNeedsCode(s), minutes: 10,
     cName: srvMailCodeOf(s.contract_id).code ? shareMailNameOf(srvMailCodeOf(s.contract_id)) : ((otpP.contract && otpP.contract.name) || ''),
     sender: otpP.sharedBy || '', drawn: outsideLookOn() });
-  const mailed = await sendEmail(invited, cm.subject, cm.body, `OTP for signing: ${code}`, { replyTo: mailReplyFor(null, s), ...(cm.html ? { html: cm.html } : {}) });
+  const mailed = await sendEmailAbout([s.contract_id], invited, cm.subject, cm.body, `OTP for signing: ${code}`, { replyTo: mailReplyFor(null, s), ...(cm.html ? { html: cm.html } : {}) });
   // The code is NEVER returned to the caller. This endpoint is public and the
   // caller is the party being verified — handing them the code makes the check
   // theatre. With no mail provider the code queues to the admin-only outbox
@@ -31854,7 +31963,7 @@ function notifyShareResponse(s, r) {
           + `${(n || np) ? `\n\nThey ${answered} in the same step.` : ''}`
           + `\n\nNothing has been signed. Open the contract in HaTi and issue a signing link to take it forward.`;
     for (const to of shareOwnerEmails(s))
-      Promise.resolve(sendEmail(to, subject, `${detail}\n\nThe response has been recorded on the contract in HaTi.`, `share response: ${r.action}`)).catch(err => hatiQuiet('server:notifyShareResponse (2)', err));
+      Promise.resolve(sendEmailAbout([s.contract_id], to, subject, `${detail}\n\nThe response has been recorded on the contract in HaTi.`, `share response: ${r.action}`)).catch(err => hatiQuiet('server:notifyShareResponse (2)', err));
   } catch (_) { hatiQuiet('server:notifyShareResponse (3)', _);}
 }
 
@@ -32316,7 +32425,7 @@ app.post('/api/password/reset-request', rlReset, async (req, res) => {
        message it will not admit to having sent. The failure is a fact for the
        ADMIN, who can see it on Build & Launch and in the outbox; it is not a
        fact this response may carry. */
-    await sendEmail(email, 'Reset your HaTi password', `Open this link to set a new password (valid 30 minutes):\n${link}`, `Reset link: ${link}`);
+    await sendEmailAbout([], email, 'Reset your HaTi password', `Open this link to set a new password (valid 30 minutes):\n${link}`, `Reset link: ${link}`);
   }
   res.json({ ok: true, emailSent: EMAIL_ON() }); // never leak whether the email exists, and never return the token
 });
@@ -32429,12 +32538,20 @@ app.get('/api/outbox', auth, admin, (req, res) => {
      back cannot be checked. */
   /* W7: a kept email's job rides its row — still being tried, or on the failed list with Try again */
   /* …and every email on the failed list rides too, however old, so its Try again is always on a screen */
-  const all = db.prepare(`SELECT o.id,o.to_addr,o.subject,o.body,o.sent,o.provider,o.dev_hint,o.detail,o.created_at,o.job_id,j.status AS job_status
+  const all = db.prepare(`SELECT o.id,o.to_addr,o.subject,o.body,o.sent,o.provider,o.dev_hint,o.detail,o.created_at,o.job_id,o.about_ids,j.status AS job_status
     FROM outbox o LEFT JOIN jobs j ON j.id = o.job_id WHERE o.id IN (SELECT id FROM outbox ORDER BY created_at DESC LIMIT 40) OR j.status='failed'
     ORDER BY o.created_at DESC LIMIT 240`).all();
+  /* E17 J1: an email about contracts this admin may not open is left out and counted (hidden); an email that never said
+     what it is about (older rows, and a few senders that name none) keeps its words from any admin with a wall — the
+     row stays, with when and whether it went, its words held back and counted (withheld). The word check stays under it. */
   const marks = outsideMarksFor(req.user);
-  const rows = all.filter(r => !namesOutside(marks, r.subject, r.body, r.detail));
-  res.json({ emailConfigured: EMAIL_ON(), items: rows, hidden: all.length - rows.length, health: emailHealth(), mail: mailCfgOf() });
+  const full = scopeIsAll(folderScopeFor(req.user)) && !cnOutsideFor(req.user).size;
+  const ids = r => { try { const v = JSON.parse(r.about_ids); return Array.isArray(v) ? v.map(String) : []; } catch (_) { return []; } };
+  const rows = all.filter(r => (r.about_ids == null || readListsOpenTo(req.user, ids(r), [])) && !namesOutside(marks, r.subject, r.body, r.detail));
+  const shut = r => r.about_ids == null && !full;
+  const items = rows.map(r => { const { about_ids, ...o } = r; void about_ids;
+    return shut(r) ? { ...o, to_addr: null, subject: null, body: null, detail: null, dev_hint: null, withheld: true } : o; });
+  res.json({ emailConfigured: EMAIL_ON(), items, hidden: all.length - rows.length, withheld: rows.filter(shut).length, health: emailHealth(), mail: mailCfgOf() });
 });
 /* SAVE OR REMOVE THE MAIL KEY (and the From address) from the screen — the
    PUT /api/ai/config pattern: admin only, stored server-side, never returned.
@@ -32516,8 +32633,8 @@ function runShareNudges() {
     let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) { hatiQuiet('server:runShareNudges (2)', _);}
     const cName = (p.contract && p.contract.name) || s.contract_id || 'a contract';
     const L = outsideLookOn() ? srvReminderMail(s, p, p.sharedBy || '', '', true) : null;
-    const went = L ? sendEmail(s.recipient_email, L.subject, L.body, 'share nudge', { replyTo: mailReplyFor(null, s), html: L.html })
-      : sendEmail(s.recipient_email, `Reminder: "${cName}" is waiting for your review`,
+    const went = L ? sendEmailAbout([s.contract_id], s.recipient_email, L.subject, L.body, 'share nudge', { replyTo: mailReplyFor(null, s), html: L.html })
+      : sendEmailAbout([s.contract_id], s.recipient_email, `Reminder: "${cName}" is waiting for your review`,
       `${p.sharedBy || 'The sender'} at ${p.org || 'HaTi'} shared "${cName}" with you ${SHARE_NUDGE_DAYS} days ago and it hasn't been opened yet.\n\nReview it here — no account needed:\n${shareUrl(null, s.token)}\n\n${s.expires_at ? `This link expires on ${chaseDayWords(s.expires_at, 'en')}.` : ''}`,
       'share nudge', { replyTo: mailReplyFor(null, s) });
     /* `reminded_at` MEANS A REMINDER WENT (Deep Check R9-4): stamped once the provider took it, or it waits in the outbox
@@ -32655,7 +32772,7 @@ function srvAutoRenewTell(id, from) {
         const to = ent.to || '';
         const v = { name: c0.name || contractRef(c0), ref: contractRef(c0), end: from, to };
         const body = `${tFor(L, 'mail_hello')} ${u.name || ''},\n\n${tFor(L, to ? 'mail_autorenew_line' : 'mail_autorenew_unknown_line', v)}\n\n${tFor(L, 'mail_at_open')}\n${contractUrl(null, id, 'terms')}\n\n${tFor(L, 'mail_automated_notice')}`;
-        const r = await sendEmail(u.email, tFor(L, to ? 'mail_autorenew_subject' : 'mail_autorenew_unknown_subject', v), body, `auto-renewed: ${id} -> ${u.email}`).catch((err) => { hatiQuiet('server:srvAutoRenewTell (1)', err); return null; });
+        const r = await sendEmailAbout([id], u.email, tFor(L, to ? 'mail_autorenew_subject' : 'mail_autorenew_unknown_subject', v), body, `auto-renewed: ${id} -> ${u.email}`).catch((err) => { hatiQuiet('server:srvAutoRenewTell (1)', err); return null; });
         const rep = mailReport(r);
         done = srvMailWent(r);
         detail = rep.emailSent ? `${u.name || 'The owner'} was emailed about it.` : rep.outbox
@@ -33845,7 +33962,7 @@ async function runLinkWatch() {
     const lines = rows.map(x => `  • ${linkStuckLine(L, x.c.name || x.c.id, x.it)}\n    ${contractUrl(null, x.c.id, x.it.kind.includes('sign') ? 'sign' : null)}`);
     const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n${tFor(L, 'mail_lw_lead')}\n\n${lines.join('\n')}\n\n`
       + `${tFor(L, 'mail_lw_where')}\n\n${tFor(L, 'mail_automated_notice')}`;
-    const r = await sendEmail(u.email, tFor(L, 'mail_lw_subject', { n: rows.length }), body, 'no link to sign');
+    const r = await sendEmailAbout(rows.map(x => x.c.id), u.email, tFor(L, 'mail_lw_subject', { n: rows.length }), body, 'no link to sign');
     /* THE OUTBOX IS DELIVERY: a message kept there because this server has no
        provider has still been recorded where an admin reads it. Only a refusal
        leaves the rows unmarked, so tomorrow tries again. */
@@ -36694,7 +36811,7 @@ function runWatches(opts) {
         day: hit.day || hit.due || hit.on || '', what: p.what || '', n: hit.days == null ? '' : hit.days, fact: hit.fact || '', answer: hit.answer || '' };
       const line = tFor(L, 'wt_mail_' + hit.what + (hit.what === 'remind' && !cr ? '_bare' : '') + (hit.what === 'obligation' && hit.late ? '_late' : ''), vars);
       const link = cr ? contractUrl(null, cr.id) : (APP_URL() || `http://localhost:${PORT}`) + '/';
-      sendEmail(u.email, tFor(L, 'wt_mail_subject', { line: line.length > 90 ? line.slice(0, 89) + '…' : line }),
+      sendEmailAbout(cr ? [cr.id] : [], u.email, tFor(L, 'wt_mail_subject', { line: line.length > 90 ? line.slice(0, 89) + '…' : line }),
         `${tFor(L, 'mail_hello')},\n\n${line}\n\n${link}\n\n${tFor(L, 'wt_mail_why')}\n\n${tFor(L, 'mail_automated_notice')}`, 'jambo watch')
         .catch((err) => { hatiQuiet('server:runWatches (4)', err);});
       mailed++;   // handed to the one mail path; its outbox row says whether it went

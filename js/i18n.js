@@ -4583,6 +4583,8 @@ const STRINGS = {
     set_north_star: 'North star reached:',
     set_no_messages: 'No messages yet.',
     set_outbox_hidden: '{n} more about contracts in private streams that do not name you are not shown.',
+    set_outbox_withheld: '{n} older ones keep their words back: HaTi did not record which contracts they are about, so only an admin who may open every contract reads them.',
+    set_outbox_row_withheld: 'Words held back: HaTi did not record which contracts this email is about.',
     set_no_spend: 'No Jambo spend recorded today.',
     /* ---- what Copilot cost, per person (Phase 1: show it, cap nothing) ---- */
     set_spend_people: 'By person, today',
@@ -35410,6 +35412,8 @@ const STRINGS = {
     set_north_star: 'Nordstjärna nådd:',
     set_no_messages: 'Inga meddelanden ännu.',
     set_outbox_hidden: '{n} till om avtal i privata strömmar som inte nämner dig visas inte.',
+    set_outbox_withheld: '{n} äldre visar inte sina ord: HaTi sparade inte vilka avtal de gäller, så bara en admin som får öppna alla avtal läser dem.',
+    set_outbox_row_withheld: 'Orden visas inte: HaTi sparade inte vilka avtal mejlet gäller.',
     set_no_spend: 'Ingen Jambo-kostnad registrerad idag.',
     set_spend_people: 'Per person, idag',
     set_spend_people_none: 'Inget idag har ännu en person bakom sig.',

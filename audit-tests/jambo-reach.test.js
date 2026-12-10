@@ -303,23 +303,156 @@ describe('E17 — what Jambo can reach, for every role', () => {
     assert.equal(ai.calls.length, 0);
   });
 
-  test('GAP: Jambo\'s question log shows an Admin outside a private stream a colleague\'s turn about it when the answer names neither its title nor its id', async () => {
-    reset();
-    ai.script(tools(['get_contract', { id: 'MK-B1' }]),
-      deliver({ answer: 'Naivas Supermarkets owes us 85,000,000 under that listing; it renews next June.', citations: [] }));
-    await W.unrestricted.json('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'What does Naivas Supermarkets owe us?' }] } });
-    const log = await W.admin.json('/api/ai/log?limit=50');
-    const row = log.entries.find(e => /Naivas/.test(e.question || '') || /Naivas/.test(e.answer || ''));
-    assert.ok(row, 'GAP: the admin outside the stream reads the turn (the filter matches only titles and ids, not the party, the figures or the words)');
-    assert.match(row.answer, /85,000,000/, 'GAP: the figure from the private stream is in it');
-    assert.equal(row.userEmail, 'everything@example.co.ke', 'and who asked (the log keeps each person\'s address)');
-    /* the half that holds: a turn citing the contract is held back and counted */
-    reset();
-    ai.script(tools(['get_contract', { id: 'MK-B1' }]), deliver({ answer: 'See the listing.', citations: [{ id: 'MK-B1', quote: '' }] }));
-    await W.unrestricted.json('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'Summarise MK-B1' }] } });
-    const log2 = await W.admin.json('/api/ai/log?limit=50');
-    assert.ok(!log2.entries.some(e => /Summarise MK-B1/.test(e.question || '')), 'a turn naming or citing it is held back');
-    assert.ok(log2.hidden >= 1, 'and counted as hidden');
+  test('FIXED (was GAP: Jambo\'s question log showed an Admin outside a private stream a colleague\'s turn about it when the answer named neither its title nor its id) — a row is read only by who may open every contract and stream the turn read; the asker and an admin inside still read it', async () => {
+    const U = W.users.unrestricted;
+    const outsideAdminId = db(d => String(d.prepare("SELECT id FROM users WHERE email='admin@example.co.ke'").get().id));
+    /* an admin INSIDE the private stream: named on "sales" beside Unrestricted (put back after) */
+    const made = await W.admin.json('/api/users', { method: 'POST', body: { name: 'Ines Inside', email: 'ines@example.co.ke', role: 'admin', password: 'temporary-pass-2' } });
+    const inside = h.client('inside');
+    await inside.json('/api/login', { method: 'POST', body: { email: 'ines@example.co.ke', password: 'temporary-pass-2' } });
+    await inside.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-2', password: 'their-own-pass-8' } });
+    await W.admin.json('/api/private-streams/sales', { method: 'PUT', body: { on: true, ids: [String(U.id), String(made.user.id)] } });
+    try {
+      /* 1. the owner's row: the answer names only the party and the figure, no title, no id, no citation */
+      reset();
+      ai.script(tools(['get_contract', { id: 'MK-B1' }]),
+        deliver({ answer: 'Naivas Supermarkets owes us 85,000,000 under that listing; it renews next June.', citations: [] }));
+      await W.unrestricted.json('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'What does Naivas Supermarkets owe us?' }] } });
+      const stored = db(d => d.prepare("SELECT read_ids, read_streams FROM copilot_log WHERE question LIKE '%Naivas Supermarkets owe%' ORDER BY id DESC").get());
+      assert.ok(JSON.parse(stored.read_ids).includes('MK-B1'), 'the row keeps, from the time of the turn, the contract the tool handed the model');
+      assert.ok(JSON.parse(stored.read_streams).includes('sales'), 'and its stream');
+      const out = await W.admin.json('/api/ai/log?limit=100');
+      /* (their OWN earlier questions in this file, asked by the attacker's name, are theirs to read: only others' rows count) */
+      const others = out.entries.filter(e => String(e.userId) !== outsideAdminId);
+      assert.ok(!others.some(e => /Naivas/.test((e.question || '') + (e.answer || ''))), 'the admin OUTSIDE the stream no longer reads the turn');
+      assert.ok(others.every(e => !carriesB(JSON.stringify(e)).length), 'nothing of the private stream is in what the route returns to them');
+      assert.ok(out.hidden >= 1, 'it is counted as hidden, never silently cut');
+      const inn = await inside.json('/api/ai/log?limit=100');
+      const seen = inn.entries.find(e => /Naivas Supermarkets owe/.test(e.question || ''));
+      assert.ok(seen && /85,000,000/.test(seen.answer), 'the admin INSIDE the stream reads it, words and all');
+      /* the asker reads their own turn: the log is an admin's page, so an asking admin is shown it; an Editor reads their
+         own turn in their own chat and is refused the log as before */
+      reset();
+      ai.script(tools(['get_contract', { id: 'MK-B1' }]), deliver({ answer: 'Naivas Supermarkets: 85,000,000 a year.', citations: [] }));
+      await inside.json('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'Ines asks: what is the Naivas figure?' }] } });
+      assert.ok((await inside.json('/api/ai/log?limit=100')).entries.some(e => /Ines asks/.test(e.question || '') && /85,000,000/.test(e.answer || '')), 'the asker reads their own row');
+      assert.ok(!(await W.admin.json('/api/ai/log?limit=100')).entries.some(e => /Ines asks/.test(e.question || '')), 'the outside admin does not');
+      assert.equal((await W.unrestricted.raw('/api/ai/log')).status, 403, 'an Editor still cannot read the log');
+      /* 2. a whole-book answer (the portfolio counted across the asker's streams) is read only by who sees all of them */
+      reset();
+      ai.script(tools(['list_portfolio', {}]), deliver({ answer: 'Your biggest customer is Naivas.', citations: [] }));
+      await W.unrestricted.json('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'Who is the biggest customer overall?' }] } });
+      assert.ok(!(await W.admin.json('/api/ai/log?limit=100')).entries.some(e => /biggest customer/.test(e.question || '')), 'a whole-book turn counted over the private stream is not the outside admin\'s');
+      const wb = db(d => d.prepare("SELECT read_ids, read_streams FROM copilot_log WHERE question LIKE 'Who is the biggest customer%' ORDER BY id DESC").get());
+      assert.ok(JSON.parse(wb.read_streams).includes('sales'), 'the whole-book turn records the private stream it counted over');
+      assert.ok(JSON.parse(wb.read_ids).includes('MK-A2'), 'and the code-named deal the asker is named on');
+      assert.ok(!(await inside.json('/api/ai/log?limit=100')).entries.some(e => /biggest customer/.test(e.question || '')),
+        'so the inside admin, inside "sales" but NOT named on the code-named deal, is not shown it either');
+      /* 3. the streaming route keeps the same record */
+      reset();
+      ai.script(tools(['get_contract', { id: 'MK-B1' }]), deliver({ answer: 'Naivas, 85,000,000.', citations: [] }));
+      await W.unrestricted.raw('/api/ai/chat/stream', { method: 'POST', body: { messages: [{ role: 'user', content: 'Streamed: the Naivas figure?' }] } }).then(r => r.text());
+      assert.ok(!(await W.admin.json('/api/ai/log?limit=100')).entries.some(e => /Streamed: the Naivas/.test(e.question || '')), 'the streamed turn is held back too');
+      /* 4. OLD ROWS (written before the read list existed): unknown — words only to the person who asked, counted */
+      db(d => {
+        const ins = d.prepare('INSERT INTO copilot_log (at, org_id, user_id, user_email, question, answer, cited_ids, tools_used, quote_drops, model, steps, private_read) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+        ins.run(new Date().toISOString(), 'ws_default', String(U.id), 'everything@example.co.ke', 'OLD ROW: Naivas balance?', 'OLD ROW ANSWER: 85,000,000', '[]', '[]', 0, 'm', 1, 0);
+        ins.run(new Date().toISOString(), 'ws_default', outsideAdminId, 'admin@example.co.ke', 'OLD ROW MINE: what renews?', 'OLD ROW MINE ANSWER', '[]', '[]', 0, 'm', 1, 0);
+      });
+      const old = await W.admin.json('/api/ai/log?limit=100');
+      const theirs = old.entries.filter(e => e.readUnknown && e.userId !== outsideAdminId);
+      assert.ok(theirs.length >= 1 && theirs.every(e => e.question === null && e.answer === null && e.citedIds.length === 0), 'a colleague\'s old row: its words are held back');
+      assert.ok(!JSON.stringify(old.entries).includes('OLD ROW ANSWER'), 'not in the route\'s answer at all');
+      assert.ok(old.withheld >= 1 && old.unknown >= 1, 'and counted (withheld, unknown) — no old row disappears silently');
+      assert.ok(old.entries.some(e => e.question === 'OLD ROW MINE: what renews?'), 'the asker\'s own old row is shown to them');
+      /* 5. the half that held before: a turn citing the contract is held back and counted */
+      reset();
+      ai.script(tools(['get_contract', { id: 'MK-B1' }]), deliver({ answer: 'See the listing.', citations: [{ id: 'MK-B1', quote: '' }] }));
+      await W.unrestricted.json('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'Summarise MK-B1' }] } });
+      const log2 = await W.admin.json('/api/ai/log?limit=100');
+      assert.ok(!log2.entries.some(e => /Summarise MK-B1/.test(e.question || '')), 'a turn naming or citing it is held back');
+      assert.ok(log2.hidden >= 1, 'and counted as hidden');
+    } finally {
+      await W.admin.json('/api/private-streams/sales', { method: 'PUT', body: { on: true, ids: [String(U.id)] } });
+      db(d => d.prepare("DELETE FROM copilot_log WHERE question LIKE 'OLD ROW%'").run());
+    }
+  });
+
+  test('J1, the outbox and what Jambo could not place: an email or a row about a private-stream contract is the outside admin\'s neither by its words nor by its reference; older rows are counted, not lost', async () => {
+    const U = W.users.unrestricted;
+    /* what Jambo could not place, typed on MK-B1's paper with words that name nothing */
+    await W.unrestricted.json('/api/jambo/unplaced', { method: 'POST', body: { text: 'make the supermarket pay sooner', page: 'register', ref: 'MK-B1', next: 'calendar' } });
+    const kept = db(d => d.prepare("SELECT about_ids FROM jambo_unplaced WHERE text='make the supermarket pay sooner'").get());
+    assert.deepEqual(JSON.parse(kept.about_ids), ['MK-B1'], 'the row keeps the contract its reference names');
+    const ju = await W.admin.json('/api/jambo/unplaced');
+    assert.ok(!ju.rows.some(r => /supermarket pay sooner/.test(r.text)) && ju.hidden >= 1, 'the outside admin is not shown it, and it is counted');
+    /* an older unplaced row (no about list) is counted as withheld for an admin with a wall */
+    db(d => { d.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at) VALUES (?,?,?,?,?,?,?)').run('JU-OLDROW1', 'old unplaced words', 'old unplaced words', 'register', '', '', new Date().toISOString()); });
+    const ju2 = await W.admin.json('/api/jambo/unplaced');
+    assert.ok(!ju2.rows.some(r => r.id === 'JU-OLDROW1') && ju2.withheld >= 1, 'an older row is held back from an admin with a wall, and counted');
+    assert.equal(ju2.total, ju2.rows.length + ju2.more + ju2.hidden + ju2.withheld, 'every row is in one of the counts');
+    /* the outbox: an email about MK-B1 whose words name no title and no number */
+    db(d => {
+      const ins = d.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,created_at,about_ids) VALUES (?,?,?,?,0,?,?,?)');
+      ins.run('e_J1ABOUT1', 'buyer@naivas.example', 'Your balance', 'You owe 85,000,000.', 'outbox', new Date().toISOString(), JSON.stringify(['MK-B1']));
+      ins.run('e_J1OLDROW', 'buyer@naivas.example', 'Old balance', 'An older 85,000,000 email.', 'outbox', new Date().toISOString(), null);
+    });
+    const ob = await W.admin.json('/api/outbox');
+    assert.ok(!ob.items.some(i => i.id === 'e_J1ABOUT1'), 'the email about the private-stream contract is not the outside admin\'s');
+    const oldMail = ob.items.find(i => i.id === 'e_J1OLDROW');
+    assert.ok(oldMail && oldMail.withheld && oldMail.subject === null && oldMail.body === null && oldMail.to_addr === null, 'an older email keeps its row, its words held back');
+    assert.ok(!JSON.stringify(ob).includes('85,000,000'), 'no word of either reaches the outside admin');
+    assert.ok(ob.hidden >= 1 && ob.withheld >= 1, 'both are counted');
+    /* the admin inside the stream reads both */
+    const made = await W.admin.json('/api/users', { method: 'POST', body: { name: 'Ian Inside', email: 'ian@example.co.ke', role: 'admin', password: 'temporary-pass-3' } });
+    const inside = h.client('inside2');
+    await inside.json('/api/login', { method: 'POST', body: { email: 'ian@example.co.ke', password: 'temporary-pass-3' } });
+    await inside.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-3', password: 'their-own-pass-7' } });
+    await W.admin.json('/api/private-streams/sales', { method: 'PUT', body: { on: true, ids: [String(U.id), String(made.user.id)] } });
+    try {
+      const ib = await inside.json('/api/outbox');
+      assert.ok(ib.items.some(i => i.id === 'e_J1ABOUT1' && i.body === 'You owe 85,000,000.'), 'the admin inside reads the email about it');
+      const iu = await inside.json('/api/jambo/unplaced');
+      assert.ok(iu.rows.some(r => /supermarket pay sooner/.test(r.text)), 'and the unplaced row');
+    } finally {
+      await W.admin.json('/api/private-streams/sales', { method: 'PUT', body: { on: true, ids: [String(U.id)] } });
+      db(d => { d.prepare("DELETE FROM outbox WHERE id IN ('e_J1ABOUT1','e_J1OLDROW')").run(); d.prepare("DELETE FROM jambo_unplaced WHERE id='JU-OLDROW1'").run(); });
+    }
+    /* every email sender that names one contract says so (sendEmailAbout); those left unknown are the digests of many */
+    const plain = [...SRC.matchAll(/(?<![A-Za-z])sendEmail\(/g)].length;
+    assert.ok(plain <= 10, 'at most the digest senders (and the function itself) still send without saying what they are about: ' + plain);
+  });
+
+  test('J1 migration, on a copy of existing data: the new columns are ADDED, every older row is kept as it was, its new fields empty (unknown)', async () => {
+    const os = require('node:os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-j1-copy-'));
+    /* a consistent copy of this server's data, then the columns taken away so it looks like data from before the fix */
+    db(d => d.exec(`VACUUM INTO '${path.join(dir, 'hati.db').replace(/'/g, "''")}'`));
+    for (const f of fs.readdirSync(h.dataDir)) if (!/^hati\.db/.test(f)) fs.cpSync(path.join(h.dataDir, f), path.join(dir, f), { recursive: true });
+    const c = new sqlite.DatabaseSync(path.join(dir, 'hati.db'));
+    c.exec('ALTER TABLE copilot_log DROP COLUMN read_ids; ALTER TABLE copilot_log DROP COLUMN read_streams; ALTER TABLE outbox DROP COLUMN about_ids; ALTER TABLE jambo_unplaced DROP COLUMN about_ids');
+    c.prepare('INSERT INTO copilot_log (at, org_id, user_id, user_email, question, answer, cited_ids, tools_used, quote_drops, model, steps, private_read) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run('2026-11-01T10:00:00.000Z', 'ws_default', 'u-old', 'old@example.co.ke', 'an old question', 'an old answer', '[]', '[]', 0, 'm', 1, 0);
+    c.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,created_at) VALUES (?,?,?,?,0,?,?)').run('e_MIGOLD1', 'x@example.co.ke', 'old mail', 'old body', 'outbox', '2026-11-01T10:00:00.000Z');
+    const before = { log: c.prepare('SELECT * FROM copilot_log ORDER BY id').all(), outbox: c.prepare('SELECT * FROM outbox ORDER BY id').all(), unplaced: c.prepare('SELECT * FROM jambo_unplaced ORDER BY id').all() };
+    c.close();
+    const h2 = await H.startHati({ HATI_DATA: dir, ANTHROPIC_BASE_URL: ai.base });
+    try {
+      await h2.stop();
+      const d = new sqlite.DatabaseSync(path.join(dir, 'hati.db'));
+      try {
+        const cols = t => d.prepare(`PRAGMA table_info(${t})`).all().map(x => x.name);
+        assert.ok(cols('copilot_log').includes('read_ids') && cols('copilot_log').includes('read_streams'), 'the log gains its two columns');
+        assert.ok(cols('outbox').includes('about_ids') && cols('jambo_unplaced').includes('about_ids'), 'the outbox and the unplaced list gain theirs');
+        for (const [t, rows] of [['copilot_log', before.log], ['outbox', before.outbox], ['jambo_unplaced', before.unplaced]]) {
+          const after = d.prepare(`SELECT * FROM ${t} ORDER BY id`).all();
+          assert.equal(after.length, rows.length, t + ': no row added or lost (' + rows.length + ' older rows)');
+          rows.forEach((r, i) => { for (const k of Object.keys(r)) assert.deepEqual(after[i][k], r[k], `${t} row ${r.id} field ${k} unchanged`); });
+          for (const r of after) for (const k of ['read_ids', 'read_streams', 'about_ids']) if (k in r) assert.equal(r[k], null, `${t} row ${r.id}: ${k} is empty (unknown) on an older row`);
+        }
+        console.log(`J1 migration: older rows kept — log ${before.log.length}, outbox ${before.outbox.length}, unplaced ${before.unplaced.length}`);
+      } finally { d.close(); }
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
   test('the log tables: only admins read Jambo\'s question log and what he could not place; lessons are company-wide words with no person', async () => {
