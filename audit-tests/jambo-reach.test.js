@@ -439,6 +439,19 @@ describe('E17 — what Jambo can reach, for every role', () => {
     assert.ok(!/href="javascript:/i.test(html), 'no javascript: link');
   });
 
+  test('J2 sibling, run: the archive import reader (its list of contracts is in the body, not read by the front door) never queues a code-named deal for someone outside it', async () => {
+    const text = 'This Raw Milk Collection agreement is made between the parties. '.repeat(6);
+    const was = db(d => d.prepare("SELECT json FROM contracts WHERE id='MK-A2'").get().json);
+    const c = JSON.parse(was); c.migration = { reading: 'queued', batch: 'audit' }; c.upload = { ...(c.upload || {}), extractedText: text };
+    db(d => d.prepare("UPDATE contracts SET json=? WHERE id='MK-A2'").run(JSON.stringify(c)));
+    try {
+      const r = await W.restricted.json('/api/import/read', { method: 'POST', body: { items: [{ contractId: 'MK-A2', text }] } });
+      assert.deepEqual(r.queued, [], 'nothing queued for the outsider');
+      assert.equal(db(d => d.prepare("SELECT COUNT(*) n FROM import_queue WHERE contract_id='MK-A2'").get().n), 0, 'and nothing in the queue');
+    } finally { db(d => d.prepare("UPDATE contracts SET json=? WHERE id='MK-A2'").run(was)); }
+    assert.match(SRC.slice(SRC.indexOf("app.post('/api/import/read'"), SRC.indexOf("app.post('/api/import/read'") + 1500), /mayOpenContract\(req\.user, id/, 'the reader asks the one question');
+  });
+
   test('FIXED (was GAP (low): what the page sent as context was said to the model as fact) — the page\'s words are labelled a hint, who asks is HaTi\'s record, and every contract the page names is checked against the asker', async () => {
     /* E17 J6, 10 Dec 2026: copilotPageHints on both chat routes */
     const live = call => String((call.body.system || []).map(b => b.text).join('\n'));

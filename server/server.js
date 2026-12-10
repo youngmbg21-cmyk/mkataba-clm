@@ -34303,7 +34303,7 @@ app.post('/api/import/read', auth, editor, (req, res) => {
   for (const it of items) {
     const id = String((it && it.contractId) || '');
     const text = String((it && it.text) || '');
-    if (!id || text.length < 200 || !idInScope(scope, id)) continue;
+    if (!id || text.length < 200 || !mayOpenContract(req.user, id, { scope })) continue;   // E17 J2: the one question, code names too
     /* ONLY AN IMPORT IS READ HERE (Deep Check R2-2): the reading overwrites the record's details and may choose its
        stream, which is an import's first filing — never a way to rewrite or re-file a contract that is not one. */
     let stored = null;
