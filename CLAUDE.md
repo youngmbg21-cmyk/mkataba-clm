@@ -237,7 +237,7 @@ No page, button, word, row, step or chapter; the Board draws Read down (`hbRdnBt
 ## JAMBO'S MAP — EVERYDAY WORDS FOR THE THIRTY-ONE TASKS (js/jambomap.js)
 `JM_TASKS` (both books) → existing doors; `jmRead` LAST in `caActOf`; new phrasing = `JM_TASKS` line + f705 line. AI TAKES YOU THERE: `goto` (`aiGotoOf`, `aiGotoRun`); place word never in a contract's name (`caPlaceWordSet`); twin js/ai.js.
 ## WHAT JAMBO COULD NOT PLACE BECOMES A LESSON (no names, 90 days)
-Unmoved words held a minute (`jamboUnplacedNote`), sent only if the person moves (`jamboUnplacedNext`, `jamboMovedNow`). `jambo_unplaced` has NO person column; admin-only; `PUT /api/jambo/lessons`; `jamboLessonOf`; Settings › Jambo (`stLessonsPaint`).
+Unmoved words held a minute (`jamboUnplacedNote`), sent only if the person moves (`jamboUnplacedNext`, `jamboMovedNow`). `jambo_unplaced` has NO person column; admin-only; no contract open = withheld from a walled admin (owner, 10 Dec 2026); `PUT /api/jambo/lessons`; `jamboLessonOf`; Settings › Jambo (`stLessonsPaint`).
 ## NAVIGABLE BY TYPING (js/navmap.js)
 `navRead(q,{box})` FIRST in `caUnderstand`; moves only via existing doors (`navGo`, `landOn`), never a final act. Exam test/nav-exam.js (`NAV_EXAM_FLOOR`). `NAV_ACTS` → `navGoAct`, `NAV_PLACES` → `navGoPlace`; a new door needs a sentence (door-exam-verify).
 ## ONE SEARCH OVER HaTi (docs/PLAN-jambo-copilot.md)

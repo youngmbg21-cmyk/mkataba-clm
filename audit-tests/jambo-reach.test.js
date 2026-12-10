@@ -406,16 +406,15 @@ describe('E17 — what Jambo can reach, for every role', () => {
     assert.ok(!ju.rows.some(r => /supermarket pay sooner/.test(r.text)) && ju.hidden >= 1, 'the outside admin is not shown it (its kept reference is MK-B1), and it is counted');
     /* a row kept before the fix holds its reference too: the same rule reads it, nothing is lost */
     db(d => { d.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at) VALUES (?,?,?,?,?,?,?)').run('JU-OLDROW1', 'old unplaced words', 'old unplaced words', 'register', 'MK-B2', '', new Date().toISOString()); });
-    /* typed with no contract open: nothing was read, so the row stays listed (R24-1, R28-1) — unless its words name an
-       outside party (the word check stays as the second layer); a reference to a contract HaTi no longer holds is UNKNOWN */
+    /* typed with no contract open, or about a contract HaTi no longer holds: UNKNOWN */
     db(d => { const q = d.prepare('INSERT INTO jambo_unplaced (id,text,phrase,page,ref,next,at) VALUES (?,?,?,?,?,?,?)'), t = new Date().toISOString();
       q.run('JU-NOREF01', 'make the shop pay sooner', 'make the shop pay sooner', 'board', '', '', t);
       q.run('JU-NOREF02', 'renew the Modern Trade Listing sooner', 'renew the modern trade listing sooner', 'board', '', '', t);
       q.run('JU-GONE001', 'old words on a gone deal', 'old words on a gone deal', 'register', 'MK-GONE9', '', t); });
     const ju2 = await W.admin.json('/api/jambo/unplaced');
     assert.ok(!ju2.rows.some(r => r.id === 'JU-OLDROW1'), 'an older row about the private stream is held back from the outside admin');
-    assert.ok(ju2.rows.some(r => r.id === 'JU-NOREF01'), 'control: a row typed with no contract open, naming nobody, is listed');
-    assert.ok(!ju2.rows.some(r => r.id === 'JU-NOREF02'), 'a row with no contract open that names an outside contract is held back by its words (the second layer)');
+    /* owner, 10 Dec 2026 ("hide them"): typed with no contract open = unknown, withheld from an admin with a wall */
+    assert.ok(!ju2.rows.some(r => r.id === 'JU-NOREF01' || r.id === 'JU-NOREF02'), 'rows typed with no contract open are withheld from an admin with a wall, whatever their words');
     assert.ok(!ju2.rows.some(r => r.id === 'JU-GONE001') && ju2.withheld >= 1, 'a row whose contract HaTi no longer holds is unknown: held back and counted');
     assert.equal(ju2.total, ju2.rows.length + ju2.more + ju2.hidden + ju2.withheld, 'every row is in one of the counts');
     /* a request's email is about its stream (a request in "sales" is the people of "sales"'s, intakeMaySee) */

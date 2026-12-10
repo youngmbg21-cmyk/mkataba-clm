@@ -33,10 +33,13 @@ test('R28-1 the lessons page counts only the rows it may show', async () => {
     await W.unrestricted.json('/api/jambo/unplaced', { method: 'POST', body: { text: 'who guarantees the coast listing', page: 'dashboard', ref: 'MK-B2', next: 'register' } });
     await W.unrestricted.json('/api/jambo/unplaced', { method: 'POST', body: { text: 'where are my lessons', page: 'dashboard', ref: '', next: 'register' } });
     const r = await W.admin.json('/api/jambo/unplaced');
+    /* RE-POINTED (10 Dec 2026, owner: "hide them"): the row typed with no contract open is now withheld from an admin
+       with a wall (was: "control: one row is shown") */
     assert.equal(r.hidden, 1, 'control: one row is held back');
-    assert.equal(r.rows.length, 1, 'control: one row is shown');
+    assert.equal(r.withheld, 1, 'the row typed with no contract open is withheld, and counted');
+    assert.equal(r.rows.length, 0, 'nothing else is shown');
     assert.equal(r.week, r.rows.length, '"this week" counts a row the admin is not shown');
-    assert.equal(r.total, r.rows.length + (r.more || 0) + (r.hidden || 0), 'what is held back stays counted on its own');
+    assert.equal(r.total, r.rows.length + (r.more || 0) + (r.hidden || 0) + (r.withheld || 0), 'what is held back stays counted on its own');
     /* the Settings row's "N waiting" reads the shown count, never the hidden rows */
     const S = strip(R('js/views/settings.js'));
     const st = S.slice(S.indexOf('lessons:{'), S.indexOf('lessons:{') + 600);

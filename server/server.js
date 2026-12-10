@@ -25880,11 +25880,11 @@ function jamboUnplacedSweep(){
 /* E17 J1: what the box's row is about is the contract its kept reference names (`ref`, stored when the row was kept,
    every row has one; '' = none) — read through the reader's walls, never guessed from the words. No new column: the
    table holds no person and no more than the words, page, reference and next page (f962). */
-const jbAboutIds = r => { const ref = String(r.ref || '').trim(); if (!ref) return [];
+const jbAboutIds = r => { const ref = String(r.ref || '').trim(); if (!ref) return null;
   const c = db.prepare('SELECT id FROM contracts WHERE id=? OR contract_no=? LIMIT 1').get(ref, ref);
-  return c ? [String(c.id)] : null; };   /* no reference = typed with no contract open: nothing was read (the R24-1 and R28-1
-     rulings keep such a row listed; the word check below still holds back words that name an outside party). A
-     reference to a contract HaTi no longer holds is UNKNOWN: only an admin with no wall reads it, the rest are told how many */
+  return c ? [String(c.id)] : null; };   /* typed with no contract open, or about a contract HaTi no longer holds: UNKNOWN —
+     the words may name any party, so only an admin with no wall reads them; the rest are told how many (owner, 10 Dec
+     2026: "hide them"; reverses R24-1 and R28-1's "an ordinary row is still listed") */
 const jbUnplacedRow = r => ({ id: r.id, text: r.text, page: r.page || '', ref: r.ref || '', next: r.next || '', at: r.at });
 app.post('/api/jambo/unplaced', auth, rlIntake, (req, res) => {
   const b = req.body || {};
