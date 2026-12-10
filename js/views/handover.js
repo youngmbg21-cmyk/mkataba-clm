@@ -617,7 +617,12 @@ async function outsideOpenFile(fileId, name){
     if (!url) throw new Error(i18t('ho_file_gone'));
     if (typeof openDocReader === 'function' && /pdf|image/.test(String(f.mime || url))) return openDocReader(url, name || f.name, f.mime);   /* its own three words (FE20-5): an object here drew an empty frame */
     const w = window.open('', '_blank');
-    if (w){ w.document.write(`<iframe src="${url}" style="border:0;width:100%;height:100vh"></iframe>`); return; }
+    /* E16 B5: the address is SET on the frame, never written into HTML — a stored address carrying a quote could close
+       the attribute and plant markup in a window that is HaTi's own origin. Only a file's own bytes (data:/blob:) open. */
+    if (w && /^(data|blob):/i.test(String(url))){
+      const fr = w.document.createElement('iframe'); fr.src = String(url); fr.style.cssText = 'border:0;width:100%;height:100vh';
+      w.document.body.appendChild(fr); return; }
+    if (w) w.close();
     _hoDownloadBytes(typeof dataUrlBytes === 'function' ? dataUrlBytes(url) : new Uint8Array(), name || f.name || 'copy', f.mime);
   } catch (e) { if (typeof toast === 'function') toast((e && e.message) || i18t('ho_file_gone'), 'err'); }
 }

@@ -4888,7 +4888,14 @@ const HTTPS_ON = () => process.env.HTTPS === 'true'
 app.use((req, res, next) => {
   if (HTTPS_ON()) {
     const proto = String(req.headers['x-forwarded-proto'] || req.protocol || '').split(',')[0].trim();
-    if (proto === 'http' && req.headers.host) return res.redirect(301, 'https://' + req.headers.host + req.originalUrl);
+    /* E16 B5: the address is HaTi's OWN (APP_URL), never the request's Host header, which the sender writes — a
+       forged Host sent a person on to an address of the sender's choosing. With no https APP_URL there is no address
+       to send anyone to, so plain http is refused and says why. */
+    if (proto === 'http') {
+      const base = APP_URL();
+      if (/^https:\/\//i.test(base)) return res.redirect(301, base + req.originalUrl);
+      return res.status(400).type('text/plain').send('Use https:// to reach HaTi.');
+    }
   }
   next();
 });
@@ -17086,7 +17093,7 @@ app.post('/api/intake/:id/check/answer', auth, passwordCurrent, async (req, res)
    draft's wording as words (no notes, no money figures beyond what the wording says, no other request). The answer is a
    form press — never a GET, so a mail scanner opening the link answers nothing. */
 const IK_CHECK_LINK_DAYS = 7;
-const ikCheckLinkUrl = (req, tok) => (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/r/' + tok;
+const ikCheckLinkUrl = (req, tok) => (APP_URL() || (reqOrigin(req) || `http://localhost:${PORT}`)) + '/r/' + tok;
 function ikCheckTargetDays() { const t = ((getSetting('appSettings') || {}).intakeTargets || {}).check; return Number(t) > 0 ? Number(t) : 3; }
 function ikCheckByToken(tok) {
   if (!/^[a-f0-9]{48}$/.test(String(tok || ''))) return null;
@@ -17188,7 +17195,7 @@ function mailQuoteCut(text) {
 }
 function notifyIntakeRaised(row, req) {
   const to = intakeRaisedRecipients(row);
-  const link = (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/';
+  const link = (APP_URL() || (reqOrigin(req) || `http://localhost:${PORT}`)) + '/';
   for (const u of to) {
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
     const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
@@ -23516,7 +23523,7 @@ async function srvSendExecutedCopies(contractId, appUrl) {
     db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(c), String(contractId));
   } catch (e) { console.warn('[hati] executed-copy distribution failed: ' + (e && e.message)); }
 }
-const srvAppUrl = req => (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/';
+const srvAppUrl = req => (APP_URL() || (reqOrigin(req) || `http://localhost:${PORT}`)) + '/';
 /* THE COUNTERPARTY'S SIGNATURE, WRITTEN BY THE SERVER. applyResponse's sign
    branch (js/core.js), on the stored record: every signature that has arrived
    and not yet been filed, oldest first, each on its own bound row (or, unbound,
@@ -25223,7 +25230,7 @@ app.post('/api/calendar/share', auth, editor, async (req, res) => {
   const note = clean(b.note).slice(0, 1000);
   /* The workspace's own front door, not a contract's: this mail is about a
      LIST. contractUrl would build `#contract=` with nothing after it. */
-  const url = APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : '');
+  const url = APP_URL() || (reqOrigin(req) || '');
   const sent = await sendEmail(u.email,
     `${req.user.name} shared the contract calendar with you`,
     `Hello ${u.name},\n\n`
@@ -25655,7 +25662,7 @@ const settingsAskRow = r => ({ id: r.id, by: { id: r.by_id, name: r.by_name || '
    run, which stamps reminded_at only on that; the ask's own send keeps its old answer (the admins written to). */
 function settingsAskSend(row, req, again){
   const admins = db.prepare("SELECT * FROM users WHERE role='admin'").all().filter(u => validEmail(u.email));
-  const url = (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : '')) + '/#settings';
+  const url = (APP_URL() || (reqOrigin(req) || '')) + '/#settings';
   const sends = admins.map(a => {
     const L = (a.lang && I18N_STRINGS[a.lang]) ? a.lang : I18N_DEFAULT;
     return sendEmail(a.email, tFor(L, again ? 'mail_ska_ask_subject_again' : 'mail_ska_ask_subject', { who: row.by_name || '' }),
@@ -25802,7 +25809,7 @@ const fdSendRow = r => ({ id: r.id, findingId: r.finding_id, from: { id: r.from_
 function fdMailSend(u, key, vars, req) {
   if (!u || !validEmail(u.email)) return null;
   const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
-  const url = (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : '')) + '/#intel';
+  const url = (APP_URL() || (reqOrigin(req) || '')) + '/#intel';
   return sendEmail(u.email, tFor(L, key + '_subject', vars), `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
     + tFor(L, key + '_lead', vars) + '\n' + (vars.ask ? `\n"${vars.ask}"\n` : '') + (url ? `\n${url}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'map finding').catch((err) => { hatiQuiet('server:fdMailSend', err); return null; });
 }
@@ -27392,6 +27399,10 @@ const SHARE_EXPIRY_DEFAULT_DAYS = 14;
    starts without it says so once, loudly, rather than letting an admin find out
    from a counterparty who could not open their contract. */
 const APP_URL = () => String(process.env.APP_URL || '').replace(/\/+$/, '');
+/* E16 B5 sibling: a link in a mail or a page is HaTi's address (APP_URL). The request's own host is the SENDER's words
+   (the Host header), so it stands in only off production — a test server or a laptop with no APP_URL. Live, a forged
+   Host can never put another address into a reset link, a share link or a reminder. */
+const reqOrigin = req => (req && process.env.NODE_ENV !== 'production') ? `${req.protocol}://${req.get('host')}` : null;
 const appUrlWarn = () => {
   if (APP_URL()) return;
   /* Not on an OS-assigned ephemeral port: that is the test harness booting a
@@ -27406,7 +27417,7 @@ const appUrlWarn = () => {
 };
 /* a link is written from its SECRET: a caller holding the stored key (or the row) is given the secret back (shPlain) */
 const shareUrl = (req, token) =>
-  (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/#share=t:' + (shIsKey(token) ? shPlain(token) : (token && typeof token === 'object' ? shPlain(token) : token));
+  (APP_URL() || (reqOrigin(req) || `http://localhost:${PORT}`)) + '/#share=t:' + (shIsKey(token) ? shPlain(token) : (token && typeof token === 'object' ? shPlain(token) : token));
 const shareExpired = s => !!(s.expires_at && Date.parse(s.expires_at) < Date.now());
 /* ---- THEIR OWN LINK, OR NONE (Deep Check R10-5, 30 Nov 2026) ----
    A mail to somebody on the other side carries the link THEY hold: the newest live link made for their address on
@@ -27966,7 +27977,7 @@ function internalSignerRecipient(row) {
    same in-app button it always was, behind the same sign-in and the same
    server guard. No second door onto deciding, and nothing to steal. */
 const contractUrl = (req, contractId, tab, go) =>
-  (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`))
+  (APP_URL() || (reqOrigin(req) || `http://localhost:${PORT}`))
   + `/#contract=${encodeURIComponent(contractId)}`
   + (tab ? `&tab=${encodeURIComponent(tab)}` : '')
   + (go ? `&go=${encodeURIComponent(go)}` : '');
@@ -33163,7 +33174,7 @@ app.post('/api/push/subscribe', auth, async (req, res) => {
   /* "ON" MEANS IT ARRIVED: the first alert goes now, and the answer says whether it was taken */
   const sub = db.prepare('SELECT * FROM push_subs WHERE endpoint=?').get(endpoint);
   const L = (req.user.lang && I18N_STRINGS[req.user.lang]) ? req.user.lang : I18N_DEFAULT;
-  const hello = await pushSendOne(sub, { kind: 'hello', tag: 'hello', url: (APP_URL() || `${req.protocol}://${req.get('host')}`) + '/',
+  const hello = await pushSendOne(sub, { kind: 'hello', tag: 'hello', url: (APP_URL() || reqOrigin(req) || '') + '/',
     title: tFor(L, 'push_hello_title'), body: tFor(L, 'push_hello_body') });
   res.json({ ok: true, delivered: !!hello.ok, devices: pushDevicesOf(req.user.id).length });
 });
