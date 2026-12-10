@@ -2707,6 +2707,8 @@ async function doLoginTotp(ticket, err){
 function logout(){
   /* LIVE NOTES B: the tab's one notes stream closes on sign-out */
   if(typeof window.liveNotesStop==='function'){ try{ window.liveNotesStop(); }catch(_){ globalThis.hatiQuiet?.('core:logout (1)', _); } }
+  /* E16 B4: the saved signature leaves with the person (js/signature.js) */
+  if(typeof window.sigForget==='function') window.sigForget();
   if(REMOTE){ api('logout','POST').catch((err)=>{ globalThis.hatiQuiet?.('core:logout (2)', err);}).finally(()=>location.reload()); return; }
   localStorage.removeItem(LS.session); location.reload();
 }
