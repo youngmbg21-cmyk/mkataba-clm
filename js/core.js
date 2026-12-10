@@ -10623,15 +10623,19 @@ async function openShareModal(c, opts={}){
       _shNoteTyped=false;
       /* a colleague's email: the screen goes, the toast says what went, and the
          turn in Jambo's conversation that opened it is told (caScreenSent) */
+      /* A SEND THAT ENDS LATE CLOSES ONLY ITS OWN SCREEN (10 Dec 2026, found by GitHub's browser checks on #1249): the
+         letter can finish after the reader has shut this screen and opened another pop-up; closing then would shut
+         THAT one. The screen is still ours while its Send button is on the page. */
+      const ownScreen=shareSendBtn.isConnected;
       if(went && went.colleague){
-        closeModal();
+        if(ownScreen) closeModal();
         if(typeof toast==='function') toast(went.words, went.kind);
         if(typeof went.onSent==='function') try{ went.onSent(went.out); }catch(_){ globalThis.hatiQuiet?.('core:openShareModal (5)', _);}
         return;
       }
       if(_onDesk && went && went.ch==='email' && went.mailed){
         const words=shareSentWords(c, went);
-        closeModal();
+        if(ownScreen) closeModal();
         if(typeof toast==='function') toast(words,'ok');
         return;
       }

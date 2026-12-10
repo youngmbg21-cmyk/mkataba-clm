@@ -118,6 +118,28 @@ const NOTE = 'Thanks for your patience. We have proposed changes to payment term
     const gone = await page.evaluate(n => aiSendNoteHtml(n), NOTE);
     check('4f with the send screen shut, no note and no press is drawn', gone === '', gone);
 
+    /* 6 A SEND THAT ENDS LATE CLOSES ONLY ITS OWN SCREEN (10 Dec 2026, #1249): this check once went red when step 5's
+       re-opened screen was shut by the PREVIOUS send finishing after it. The send is held at the server's door, the
+       reader shuts the screen and opens another pop-up, then the send is let through: the other pop-up must stand. */
+    if (await open()) {
+      let release = null; const held = new Promise(r => { release = r; });
+      let seen = false;
+      await page.route('**/api/shares', async route => { if (route.request().method() !== 'POST') return route.continue(); seen = true; await held; return route.continue(); });
+      h.mail.reset();
+      const toastsBefore = await page.evaluate(() => (document.getElementById('toast-root') || { children: [] }).children.length);
+      await press('#share-send');
+      const t0 = Date.now(); while (!seen && Date.now() - t0 < 10000) await page.waitForTimeout(100);
+      await page.evaluate(() => { try { closeModal(); } catch (_) {} openModal('<div id="late-probe" class="p-6">another pop-up</div>'); });
+      const resp = page.waitForResponse(r => /\/api\/shares$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST', { timeout: 15000 }).catch(() => null);
+      release(); await resp;
+      /* the send has settled once its own word has appeared (the toast it raises after closing its screen) or the mail went */
+      await until(n => (document.getElementById('toast-root') || { children: [] }).children.length > n, toastsBefore, 8000);
+      const stands = await page.evaluate(() => !!document.getElementById('late-probe'));
+      check('6 a send that ends late closes only its own screen: the pop-up opened meanwhile still stands', seen && stands, JSON.stringify({ seen, stands }));
+      await page.unroute('**/api/shares');
+      await page.evaluate(() => { try { closeModal(); } catch (_) {} });
+    } else check('6 a send that ends late closes only its own screen', false, 'the send screen did not open');
+
     /* 5 the owner's three screens */
     for (const [w, ht] of [[1440, 780], [1536, 730], [1366, 950]]) {
       await page.setViewportSize({ width: w, height: ht }); await open();
