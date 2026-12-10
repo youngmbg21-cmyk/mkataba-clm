@@ -530,13 +530,56 @@ describe('E17 — what Jambo can reach, for every role', () => {
     await W.admin.json('/api/ai/config', { method: 'PUT', body: { dailyLimit: 5000 } });
   });
 
-  test('GAP (medium-low): no cap on how many answers one person streams at once — 10 parallel streams all reach the model', async () => {
+  test('FIXED (was GAP (medium-low): no cap on how many answers one person ran at once) — each person holds at most AI_RUNNING_MAX running answers across every Jambo route; one more is refused before the model; a slot comes back on end, failure and close', async () => {
+    /* E17 J5, 10 Dec 2026: aiSlotTake inside the budget guard every Jambo route passes */
+    const MAX = Number((/const AI_RUNNING_MAX = (\d+);/.exec(SRC) || [])[1]);
+    const TB = Number((/const TB_WHOLE_AT_ONCE = (\d+);/.exec(fs.readFileSync(path.join(__dirname, '..', 'js', 'views', 'templatebuilder.js'), 'utf8')) || [])[1]);
+    assert.ok(MAX >= 2 && MAX > TB, `the cap (${MAX}) sits above the widest one press runs side by side (the builder's ${TB}), so no real press is refused`);
+    assert.ok(MAX < 10, 'and well under the ten the audit flooded with');
+    const stream = (who, i, signal) => fetch(h.base + '/api/ai/chat/stream', { method: 'POST', signal,
+      headers: { 'Content-Type': 'application/json', Cookie: who.cookie, Origin: h.base }, body: JSON.stringify({ messages: [{ role: 'user', content: 'p' + i }] }) });
+    /* 1. ten at once: MAX reach the model, the rest are refused in plain words */
     reset();
-    for (let i = 0; i < 10; i++) ai.script({ content: deliver({ answer: 'x', citations: [] }), stallMs: 150 });
-    const all = await Promise.all(Array.from({ length: 10 }, (_, i) =>
-      W.restricted.raw('/api/ai/chat/stream', { method: 'POST', body: { messages: [{ role: 'user', content: 'p' + i }] } })));
-    assert.equal(all.filter(r => r.status === 200).length, 10, 'GAP: all ten were accepted');
-    assert.equal(ai.calls.length, 10, 'and all ten went to the model at once');
+    for (let i = 0; i < 10; i++) ai.script({ content: deliver({ answer: 'x', citations: [] }), stallMs: 400 });
+    const all = await Promise.all(Array.from({ length: 10 }, (_, i) => W.restricted.raw('/api/ai/chat/stream', { method: 'POST', body: { messages: [{ role: 'user', content: 'p' + i }] } })));
+    assert.equal(all.filter(r => r.status === 200).length, MAX, MAX + ' accepted');
+    const refused = all.filter(r => r.status === 429);
+    assert.equal(refused.length, 10 - MAX, 'the rest refused');
+    for (const r of refused) { assert.equal(r.json.kind, 'busy'); assert.match(r.json.error, /One moment — you have answers still running/); }
+    assert.equal(ai.calls.length, MAX, 'only ' + MAX + ' went to the model');
+    /* 2. every route shares the one count, per person: with MAX streams running, settings-why is refused for that person, not for a colleague */
+    reset();
+    for (let i = 0; i < MAX; i++) ai.script({ content: deliver({ answer: 'x', citations: [] }), stallMs: 600 });
+    ai.script({ content: [{ type: 'tool_use', id: 'tu_a', name: 'answer', input: { say: 'ok' } }] });
+    const held = Array.from({ length: MAX }, (_, i) => stream(W.restricted, i).then(r => r.text()));
+    await new Promise(r => setTimeout(r, 150));
+    const other = await W.restricted.raw('/api/ai/settings-why', { method: 'POST', body: { q: 'why' } });
+    assert.equal(other.status, 429, 'another Jambo route is refused while the person has ' + MAX + ' running');
+    assert.equal(other.json.kind, 'busy');
+    const colleague = await W.unrestricted.raw('/api/ai/settings-why', { method: 'POST', body: { q: 'why' } });
+    assert.equal(colleague.status, 200, 'a colleague is not held by someone else\'s answers');
+    await Promise.all(held);
+    /* 3. ended answers give their slots back */
+    ai.script({ content: [{ type: 'tool_use', id: 'tu_a', name: 'answer', input: { say: 'ok' } }] });
+    assert.equal((await W.restricted.raw('/api/ai/settings-why', { method: 'POST', body: { q: 'why' } })).status, 200, 'after they end, the person may ask again');
+    /* 4. failed answers give their slots back */
+    reset();
+    for (let i = 0; i < MAX; i++) ai.script(500);
+    const failed = await Promise.all(Array.from({ length: MAX }, () => W.restricted.raw('/api/ai/settings-why', { method: 'POST', body: { q: 'why' } })));
+    assert.ok(failed.every(r => r.status >= 400 && r.status !== 429), 'the provider failed each one');
+    ai.script({ content: [{ type: 'tool_use', id: 'tu_a', name: 'answer', input: { say: 'ok' } }] });
+    assert.equal((await W.restricted.raw('/api/ai/settings-why', { method: 'POST', body: { q: 'why' } })).status, 200, 'after failures, the person may ask again');
+    /* 5. closing the page gives the slots back at once, while the model is still working */
+    reset();
+    for (let i = 0; i < MAX; i++) ai.script({ content: deliver({ answer: 'x', citations: [] }), stallMs: 3000 });
+    const ctl = new AbortController();
+    const gone = Array.from({ length: MAX }, (_, i) => stream(W.restricted, i, ctl.signal).catch(() => null));
+    await new Promise(r => setTimeout(r, 200));
+    ctl.abort(); await Promise.all(gone);
+    await new Promise(r => setTimeout(r, 100));
+    ai.script({ content: [{ type: 'tool_use', id: 'tu_a', name: 'answer', input: { say: 'ok' } }] });
+    assert.equal((await W.restricted.raw('/api/ai/settings-why', { method: 'POST', body: { q: 'why' } })).status, 200, 'the closed answers gave their slots back');
+    await new Promise(r => setTimeout(r, 3100));   /* let the stalled model calls finish before the next test */
   });
 
   test('a provider failure never shows the provider\'s own words (chat, stream, settings-why)', async () => {

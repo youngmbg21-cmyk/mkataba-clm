@@ -5823,7 +5823,7 @@ function aiBudgetGuard(req, res, next) {
   const wantsAllowance = !!(req.body && req.body.allowance) && (feature === 'extract' || feature === 'ocr');
   if (wantsAllowance) {
     const a = allowanceLive();
-    if (a) { req.aiAllowance = true; return next(); }
+    if (a) { req.aiAllowance = true; if (!aiSlotTake(req, res)) return; return next(); }
     const raw = getAllowance();
     if (raw.open) {
       res.setHeader('Retry-After', 3600);
@@ -5850,8 +5850,35 @@ function aiBudgetGuard(req, res, next) {
     }
     return res.status(429).json(out);
   }
+  if (!aiSlotTake(req, res)) return;
   next();
 }
+/* A FEW ANSWERS AT A TIME, PER PERSON (Jambo reach audit E17 J5, 10 Dec 2026). One person could start any number of
+   Jambo answers at once — ten together were all sent to the model. Now each person holds at most AI_RUNNING_MAX
+   answers running at the same moment, across EVERY Jambo route (the chat, its stream and the rest share the one count,
+   kept by account); one more is refused at once, in plain words, before the model is called. A slot is given back the
+   moment its answer ends, fails or the person closes the page (the response's finish or close, whichever comes first,
+   given back once). Counted in this server's memory: a restart starts everyone at none. SIX, NOT THREE: one press of
+   the template builder's "whole contract" runs four answers side by side (TB_WHOLE_AT_ONCE), and a read on arrival runs
+   two; six leaves room for that press plus the chat and one more, and still stops one person flooding the model. */
+const AI_RUNNING_MAX = 6;
+const AI_BUSY_MSG = 'One moment — you have answers still running. Try again when one of them has finished.';
+const aiRunning = new Map();
+function aiSlotTake(req, res) {
+  const k = aiUserKey(req), n = aiRunning.get(k) || 0;
+  if (n >= AI_RUNNING_MAX) {
+    res.setHeader('Retry-After', 5);
+    res.status(429).json({ error: AI_BUSY_MSG, kind: 'busy', running: n, runningMax: AI_RUNNING_MAX, retryAfter: 5 });
+    return false;
+  }
+  aiRunning.set(k, n + 1);
+  let given = false;
+  const giveBack = () => { if (given) return; given = true; const m = (aiRunning.get(k) || 1) - 1; if (m > 0) aiRunning.set(k, m); else aiRunning.delete(k); };
+  res.once('finish', giveBack);
+  res.once('close', giveBack);
+  return true;
+}
+const aiSlotGuard = (req, res, next) => { if (aiSlotTake(req, res)) next(); };
 /* THE TWO DAILY CEILINGS, ONE READING: the guard above refuses a press with it, and a read HaTi makes by itself (an
    alert's sweep, runQuestionAlerts) asks it before every call and SAYS the stop where its reader looks — never a silent
    skip. null = under both ceilings. */
@@ -34544,7 +34571,7 @@ async function paperRedo(cid, note, who, drawn) {
   upsertContract(c, row.version + 1);
   return { prepared: 1, playbook: c.playbook, version: row.version + 1 };
 }
-app.post('/api/agents/:k/sendback', auth, editor, async (req, res) => {
+app.post('/api/agents/:k/sendback', auth, editor, aiSlotGuard, async (req, res) => {
   const k = String(req.params.k);
   if (!['round', 'renew', 'paper'].includes(k)) return res.status(400).json({ error: 'This agent’s work cannot be sent back.' });
   const b = req.body || {};
