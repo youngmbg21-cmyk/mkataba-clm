@@ -6094,6 +6094,11 @@ addColumnIfMissing('outbox', 'about_ids', 'TEXT');
 addColumnIfMissing('outbox', 'about_streams', 'TEXT');
 /* `opts.about`: a list of contract ids, or { ids, streams } */
 /* HaTi's own notes to admins (a sweep or an agent run that failed) are about no contract: about_ids '[]' where they are written */
+/* where a sender's options are pinned word for word by an older check (f713, f755, f921), the row is stamped right after
+   the send; until then it reads UNKNOWN, which hides it from an admin with a wall — the safe side */
+const mailAboutStamp = (r, about) => { if (!r || !r.id) return;
+  try { db.prepare('UPDATE outbox SET about_ids=?, about_streams=? WHERE id=? AND about_ids IS NULL').run(mailAboutOf(about), mailStreamsOf(about), String(r.id)); }
+  catch (e) { hatiQuiet('server:mailAboutStamp', e); } };
 /* a list with a missing id in it is NOT "about nothing": it is unknown (NULL) — a sender that meant a contract and lost it
    must not be read by every admin */
 const mailAboutOf = a => { const ids = Array.isArray(a) ? a : (a && Array.isArray(a.ids) ? a.ids : null);
@@ -24794,7 +24799,8 @@ app.post('/api/contracts/:id/pass', auth, editor, async (req, res) => {
        draws these words and this route mails them */
     const M = passMailOf({ t: (k, v) => tFor(L, k, v), sender: req.user.name || '', title: req.user.title || '',
       org: (getSetting('org') || {}).name || '', recName: u.name || '', ref, cName, note, review, link, fromJambo: !!b.fromJambo, what });
-    r3 = await sendEmail(to, M.subject, M.body, `pass: ${req.params.id} -> ${to}`, { about: [req.params.id], html: M.html });
+    r3 = await sendEmail(to, M.subject, M.body, `pass: ${req.params.id} -> ${to}`, { html: M.html });
+    mailAboutStamp(r3, [req.params.id]);
   }
   const mail = r3 ? mailReport(r3) : { emailSent: false };
   /* THE QUESTION AND THE TRAIL, ON THE STORED RECORD — read again here, so a
@@ -29156,7 +29162,8 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
       ...srvMailCodeOf(shareId) });
     const r = await sendEmail(email,
       mail.subject,
-      mail.body, `share link: ${link}`, { about: [shareId], replyTo: mailReplyFor(req), html: mail.html });
+      mail.body, `share link: ${link}`, { replyTo: mailReplyFor(req), html: mail.html });
+    mailAboutStamp(r, [shareId]);
     emailSent = !!r.sent; emailError = r.detail || null;
     /* ---- THE RECORD SAYS WHAT ACTUALLY HAPPENED ----
        This stamped sent_at whatever the provider did, and never wrote
@@ -31173,7 +31180,8 @@ app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShar
       org: payload.org, cName: pc.name || s.contract_id || 'a contract', recName: String(letter.recName || s.recipient_name || '').slice(0, 120),
       message: note, subject: letter.subject, link, expires: s.expires_at, durable: !!s.durable, round: shareRoundOf(pc.negotiation), answers: shareAnswersOf(pc, s.contract_id ? srvStoredContract(s.contract_id) : null), codeOn: shareNeedsCode(s),
       ...srvMailCodeOf(s.contract_id) });
-    const r = await sendEmail(s.recipient_email, mail.subject, mail.body, `share letter: ${link}`, { about: [s.contract_id], replyTo: mailReplyFor(req, s), html: mail.html });
+    const r = await sendEmail(s.recipient_email, mail.subject, mail.body, `share letter: ${link}`, { replyTo: mailReplyFor(req, s), html: mail.html });
+    mailAboutStamp(r, [s.contract_id]);
     emailSent = !!r.sent; emailError = r.detail || null;
     if (!emailSent && !emailError) emailError = mailReport(r).emailError;
     srvShareMailMark(s.token, r, emailError);

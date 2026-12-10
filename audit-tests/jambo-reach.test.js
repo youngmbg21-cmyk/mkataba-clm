@@ -460,7 +460,10 @@ describe('E17 — what Jambo can reach, for every role', () => {
       if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'sendEmail') calls.push(n);
       for (const k in n) { const v = n[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v); } })(espree.parse(src, { ecmaVersion: 'latest', range: true }));
     assert.ok(calls.length >= 55, 'control: the senders are found: ' + calls.length);
-    const says = n => { const o = n.arguments[4]; return !!(o && o.type === 'ObjectExpression' && o.properties.some(p => p.key && p.key.name === 'about')); };
+    const says = n => { const o = n.arguments[4]; return !!(o && o.type === 'ObjectExpression' && o.properties.some(p => p.key && p.key.name === 'about'))
+      /* or stamped by the next statement (a sender whose options an older check pins word for word) */
+      || /^[^;]*;\s*mailAboutStamp\(\w+, \[[^\]]+\]\);/.test(src.slice(n.range[1], n.range[1] + 200)); };
+    assert.equal((src.match(/mailAboutStamp\(\w+, \[[^\]]+\]\);/g) || []).length, 3, 'the three stamped senders');
     const plain = calls.filter(n => !says(n));
     assert.ok(plain.length <= 3, 'only the three digests of a whole book (the daily or weekly brief, the monthly report, a map finding) still send without saying what they are about: '
       + plain.map(n => src.slice(n.range[0], n.range[0] + 90)).join(' | '));
