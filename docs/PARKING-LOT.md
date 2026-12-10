@@ -106,6 +106,12 @@ Waiting like the rest, but to be decided first (owner, 9 Dec 2026: "add a sectio
 - **Where it came from:** the Browser attacks fixes, checklist row E16, Fix plan item B2 (pull request #1249, merged 10 Dec 2026). E16 stays "Partial" until this is done.
 - **Notes:** a big move, not a quick one: about 4,600 `style="…"` in the page code, 7 style blocks in the main page and 46 more built by the code would need moving into style files (or each given a hash or nonce). The 777 places code sets a style directly are fine (the rule does not stop those). The risk while it waits is small: a planted style can change how a page looks (hide or fake a button) but cannot run code or read data. Pick up when: the owner says "Build P-75", or before HaTi takes customers.
 
+### P-76 · A company "off switch" for Jambo (J3)
+- **Added:** 10 Dec 2026 · **Status:** Waiting
+- **What:** the owner, 10 Dec 2026: "Yes, park J3 in priority parking". One switch in Settings that turns Jambo off for the whole company, and really stops him on the server, not just hides his button; it must work even when the server's own AI key is set. A switch per stream only if one already exists to reuse. "Clear key" must say plainly that the server's key still works. Every flip of the switch writes a line in the history.
+- **Where it came from:** the Jambo reach audit, checklist row E17, Fix plan item J3 (pull request #1251). E17 stays "Partial" until this is done.
+- **Notes:** to be built on top of the AI key work (pull request #1245, P-74) once that is merged, by the owner's choice ("Choice 1"). Its test is already written and stays red (a GAP) until the switch exists. Risk while it waits: if Jambo misbehaves, there is no one-press way to stop him for everyone; the nearest thing today is an admin setting the company's daily limit to a tiny number in Settings (clearing the key there does not stop him while the server's own key is set).
+
 ## Waiting
 
 ### P-1 · Outdent on a lettered point should stick
