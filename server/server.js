@@ -34768,8 +34768,9 @@ function agentSpentToday(k) {
    word the page translates. The workspace ceiling first (the owner's money),
    then the agent's own limit. */
 function agentMaySpend(k) {
-  const ceiling = aiDailySpendLimit();
-  if (ceiling > 0 && aiSpendToday().cost >= ceiling) return 'ceiling';
+  /* BOTH company ceilings, the day's money AND its requests (E17 J4 sibling, 10 Dec 2026): the agents asked only the
+     money one, so an overnight run went on past the request ceiling every press was refused at */
+  if (aiCeilingNow()) return 'ceiling';
   const lim = Number(agentCfg(k).limit) || 0;
   if (lim > 0) {
     const run = agentRunCtx.getStore();

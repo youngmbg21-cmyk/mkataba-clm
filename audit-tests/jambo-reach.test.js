@@ -581,6 +581,8 @@ describe('E17 — what Jambo can reach, for every role', () => {
     } finally {
       await W.admin.json('/api/ai/config', { method: 'PUT', body: { personDailyLimit: 1000, personDailySpend: 2.5, dailyLimit: 5000 } });
     }
+    /* the overnight agents stop at BOTH company ceilings (E17 J4 sibling: they asked only the money one) — source-read */
+    assert.match(SRC, /function agentMaySpend\(k\) \{[\s\S]{0,400}if \(aiCeilingNow\(\)\) return 'ceiling';/, 'an agent asks both company ceilings before it spends');
     /* the source half: the overnight runs have no person and count only against the company (recordAiSpend writes the
        per-person row only for a who) */
     assert.match(SRC, /if \(who && who\.id\) \{\s*try \{\s*upsertSpendUser\.run/, 'work with nobody pressing counts against no person');
