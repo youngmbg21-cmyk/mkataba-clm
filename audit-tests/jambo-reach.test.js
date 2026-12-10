@@ -217,19 +217,61 @@ describe('E17 — what Jambo can reach, for every role', () => {
     assert.deepEqual(CN_REAL.filter(w => JSON.stringify(r).includes(w)), [], 'nor the answer');
   });
 
-  test('GAP: Settings-why reads a code-named deal for an outsider who names it: its status, stream and signer go to the model and can come back', async () => {
-    reset();
-    ai.script({ content: [{ type: 'tool_use', id: 'tu_a', name: 'answer', input: { title: 'Signer named', say: 'Wanjiru Kamau is named to sign; it is Under Review.' } }] });
-    const r = await W.restricted.json('/api/ai/settings-why', { method: 'POST', body: { q: 'Why can I not sign Raw Milk Collection with Nandi Dairy?' } });
-    const prompt = ai.calls.map(c => c.raw).join('\n');
-    assert.ok(prompt.includes('Wanjiru Kamau'), 'GAP: the code-named deal\'s signer was handed to the model for a reader outside it');
-    assert.ok(prompt.includes('Raw Milk Collection'), 'GAP: its real name went to the model');
-    assert.match(r.say, /Wanjiru Kamau/, 'GAP: and the signer\'s name comes back on the screen (cnMask hides only the deal\'s name)');
+  test('FIXED (was GAP: Settings-why read a code-named deal for an outsider who named it) — an outsider gets only its code name: no real name, status nor signer reaches the model or the screen; the insider still gets the facts', async () => {
+    /* E17 J2, 10 Dec 2026: settingsWhyContract asks the one question (mayOpenContract) — stream AND code name */
+    const ask = async (who, q) => {
+      reset();
+      ai.script({ content: [{ type: 'tool_use', id: 'tu_a', name: 'answer', input: { title: 'About it', say: 'Here is what the facts say.' } }] });
+      const r = await who.json('/api/ai/settings-why', { method: 'POST', body: { q } });
+      assert.equal(ai.calls.length, 1, 'the model was really asked');
+      return { r, prompt: String(ai.calls[0].body.messages[0].content).replace(/The person asks:[\s\S]*$/, '') };
+    };
+    /* the outsider types the REAL name: matched by nothing, so nothing of the deal is read */
+    for (const who of [W.restricted, W.admin]) {
+      const { r, prompt } = await ask(who, 'Why can I not sign Raw Milk Collection with Nandi Dairy?');
+      assert.ok(!prompt.includes('Wanjiru'), who.label + ': the deal\'s signer never reaches the model');
+      assert.deepEqual(CN_REAL.filter(w => prompt.includes(w)), [], who.label + ': nor its real name or party');
+      assert.ok(!/status (Under Review|Draft|Negotiat)/i.test(prompt), who.label + ': nor its status');
+      assert.ok(!(r.read || []).some(x => CN_REAL.some(w => String(x).includes(w))), who.label + ': the screen names nothing of it');
+    }
+    /* the outsider types the CODE name: they are told it is confidential, by its code name only */
+    { const { r, prompt } = await ask(W.restricted, 'Why is Project Heron stuck?');
+      assert.match(prompt, /"Project Heron" is a confidential deal/, 'the code name, said as confidential');
+      assert.ok(!prompt.includes('Wanjiru') && !/signers named/.test(prompt), 'no signer line for an outsider');
+      assert.deepEqual(r.read.filter(x => /Project Heron/.test(x)).length, 1, 'the screen says it read the code name only'); }
+    /* the one person named on the deal still gets its facts (the wall is not a blanket refusal) */
+    { const { prompt } = await ask(W.unrestricted, 'Why can I not sign Raw Milk Collection with Nandi Dairy?');
+      assert.ok(prompt.includes('Wanjiru Kamau') && prompt.includes('Raw Milk Collection'), 'the insider\'s question reads the deal'); }
     /* the private-stream wall itself holds here */
     reset();
     ai.script({ content: [{ type: 'tool_use', id: 'tu_a', name: 'answer', input: { say: 'nothing' } }] });
     await W.admin.json('/api/ai/settings-why', { method: 'POST', body: { q: 'Why is Modern Trade Listing with Naivas Supermarkets stuck?' } });
     assert.deepEqual(carriesB(ai.calls.map(c => c.raw).join('\n').replace(/The person asks:[^\n]*/, '')), [], 'a private-stream contract is not read for an admin outside it');
+  });
+
+  test('J2 siblings — the one question "may this person open this contract?" is asked by every Jambo route that finds a contract by id, name or words', async () => {
+    /* the source half: each route named here asks mayOpenContract, never the stream alone */
+    const routeSrc = r => { const i = SRC.indexOf(r); assert.ok(i > 0, r + ' exists'); return SRC.slice(i, SRC.indexOf('\napp.', i + 10)); };
+    for (const r of ["app.post('/api/ai/notes'", "app.post('/api/ai/request'", "app.post('/api/ai/check'", "app.post('/api/ai/breakdown'",
+      "app.post('/api/ai/readings'", "app.post('/api/ai/renewal'", "app.post('/api/agents/:k/sendback'", "app.get('/api/agents/pieces'",
+      "app.post('/api/agents/outcome'", "app.post('/api/agents/prepared'", "app.get('/api/columns/summary'", "app.get('/api/columns/reads'"])
+      assert.match(routeSrc(r), /mayOpenContract\(/, r + ' asks the one question');
+    assert.match(SRC, /function colContract\(req, id\) \{[\s\S]{0,400}mayOpenContract\(/, 'Discover\'s reader asks it too');
+  });
+
+  test('J2 sibling, run: a code-named deal\'s work cannot be marked prepared by an outsider (the body\'s list is not read by the front door), and its party never comes back in their work list', async () => {
+    const before = db(d => d.prepare("SELECT COUNT(*) n FROM agent_pieces WHERE contract_id='MK-A2'").get().n);
+    const r = await W.restricted.json('/api/agents/prepared', { method: 'POST', body: { pieces: [{ agent: 'approve', contractId: 'MK-A2', ref: 'x' }] } });
+    assert.equal(r.refused, 1, 'refused for the outsider');
+    assert.equal(db(d => d.prepare("SELECT COUNT(*) n FROM agent_pieces WHERE contract_id='MK-A2'").get().n), before, 'nothing written');
+    const ins = await W.unrestricted.json('/api/agents/prepared', { method: 'POST', body: { pieces: [{ agent: 'approve', contractId: 'MK-A2', ref: 'x' }] } });
+    assert.equal(ins.added + ins.kept, 1, 'the insider may');
+    const list = await W.restricted.raw('/api/agents/pieces');
+    assert.equal(list.status, 200);
+    assert.deepEqual(CN_REAL.filter(w => list.text.includes(w)), [], 'the outsider\'s work list carries neither the deal\'s real name nor its party');
+    assert.ok(!(list.json.pieces || []).some(p => p.cid === 'MK-A2'), 'nor the piece itself');
+    const mine = await W.unrestricted.json('/api/agents/pieces');
+    assert.ok(mine.pieces.some(p => p.cid === 'MK-A2') && mine.contracts['MK-A2'], 'the insider sees it');
   });
 
   test('contract-id AI routes: an Admin outside the private stream and Restricted are refused before the model is called', async () => {

@@ -6377,6 +6377,19 @@ function cnOutsideFor(user, map) {
   for (const [id, e] of m) if (!e.people.has(String(user.id))) out.set(id, e);
   return out;
 }
+/* MAY THIS PERSON OPEN THIS CONTRACT? — THE ONE QUESTION (Jambo reach audit E17 J2, 10 Dec 2026). Its stream is
+   theirs (folderScopeFor: named streams and private streams) AND it is not a code-named deal they are outside of
+   (cnOutsideFor). Every route that finds a contract by its id, its name or a few words asks HERE, never one half of it:
+   "Why is this so?" asked only the stream and so read a code-named deal's status and signers for an outsider who typed
+   its real name. `known` may carry what the caller already holds ({ folder, scope, out }) so a loop asks nothing twice. */
+function mayOpenContract(user, id, known) {
+  const k = known || {};
+  if (!user || !id) return false;
+  const scope = k.scope || folderScopeFor(user);
+  if (k.folder !== undefined ? !inScope(scope, k.folder) : !idInScope(scope, String(id))) return false;
+  const out = k.out || cnOutsideFor(user);
+  return !out.has(String(id));
+}
 const cnRefusal = e => ({ codeName: true, code: e.code,
   error: `${e.code} is a confidential deal: only the people named on it may open it.` });
 /* the stand-in an outsider is given in place of the deal */
@@ -13512,7 +13525,7 @@ function srvNotesConversation(cid, room, root) {
 app.post('/api/ai/notes', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetGuard, capAiInput, async (req, res) => {
   const b = req.body || {};
   const cid = String(b.contractId || '');
-  if (!cid || !idInScope(folderScopeFor(req.user), cid)) return res.status(404).json({ error: 'Contract not found' });
+  if (!cid || !mayOpenContract(req.user, cid)) return res.status(404).json({ error: 'Contract not found' });
   const room = String(b.room || '');
   if (!(room === 'internal' || (room.slice(0, 2) === 'p:' && srvPartyIdOn(cid, room.slice(2)) === room.slice(2)))) return res.status(400).json({ error: 'That room could not be read.' });
   const mode = b.mode === 'reply' ? 'reply' : 'summary';
@@ -13559,7 +13572,7 @@ const REQ_SAID_MAX = 1200, REQ_ITEMS_MAX = 12, REQ_ITEM_CHARS = 200, REQ_BODY_MA
 app.post('/api/ai/request', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetGuard, capAiInput, async (req, res) => {
   const b = req.body || {};
   const cid = String(b.contractId || '');
-  if (!cid || !idInScope(folderScopeFor(req.user), cid)) return res.status(404).json({ error: 'Contract not found' });
+  if (!cid || !mayOpenContract(req.user, cid)) return res.status(404).json({ error: 'Contract not found' });
   const said = clean(b.said).slice(0, REQ_SAID_MAX);
   if (!said) return res.status(400).json({ error: 'Say what you need from them.' });
   const key = aiKey();
@@ -13667,7 +13680,7 @@ const CHECK_TEXT_MAX = 80000, CHECK_ROWS_MAX = 20;
 app.post('/api/ai/check', auth, editor, rlAiDeep, aiFeature('check'), aiBudgetGuard, async (req, res) => {
   const b = req.body || {};
   const cid = String(b.contractId || ''), did = String(b.docId || '').slice(0, 64);
-  if (!cid || !idInScope(folderScopeFor(req.user), cid)) return res.status(404).json({ error: 'Contract not found' });
+  if (!cid || !mayOpenContract(req.user, cid)) return res.status(404).json({ error: 'Contract not found' });
   if (!did) return res.status(400).json({ error: 'Choose the Notebook document to check against.' });
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
@@ -14158,7 +14171,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
   /* WHICH CONTRACT THIS READ IS OF (the read gate): stamped on its stored version once the read lands; a read that does
      not land is tried, so a person may then send anyway with a reason */
   const readCid = clean((req.body || {}).contractId).slice(0, 60);
-  const readOf = readCid && idInScope(folderScopeFor(req.user), readCid) ? readCid : '';
+  const readOf = readCid && mayOpenContract(req.user, readCid) ? readCid : '';
   const readDelta = !!(req.body && req.body.delta);
   if (readOf) srvReadTried(readOf);
   const readSigAt = readOf ? (() => { const c0 = srvContractJson(readOf); return c0 ? srvReadSigOf(c0) : null; })() : null;
@@ -14704,9 +14717,8 @@ function colWording(req, full, given, money) {
 const colTexts = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
 function colContract(req, id) {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(String(id));
-  if (!row || !inScope(folderScopeFor(req.user), row.folder)) return null;
   /* a confidential deal this reader is outside of reads as not found here too (Deep Check R24 fresh eyes) */
-  try { if (cnOutsideFor(req.user).has(String(id))) return null; } catch (_) { hatiQuiet('server:colContract (1)', _);}
+  if (!row || !mayOpenContract(req.user, String(id), { folder: row.folder })) return null;
   try { return JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:colContract (2)', _); return null; }
 }
 const colIds = v => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && x).map(String))];
@@ -14792,7 +14804,7 @@ app.get('/api/columns', auth, (req, res) => {
    no rule) and when it was last read. Counted off the kept answers: free, no
    names, nothing read. The company's facts first, then the newest used. */
 app.get('/api/columns/summary', auth, (req, res) => {
-  const scope = folderScopeFor(req.user);
+  const scope = folderScopeFor(req.user), cnOut = cnOutsideFor(req.user);
   /* KEPT FIRST, AND BY DEFAULT ONLY KEPT (owner, 26 Oct 2026): Discover lists
      what the team keeps. `all=1` is the folded line's own press — the rest,
      each still free to bring back or to keep. `others` is how many that is. */
@@ -14807,7 +14819,7 @@ app.get('/api/columns/summary', auth, (req, res) => {
   const out = asks.map(a => {
     let read = 0, found = 0, risk = 0, last = '';
     for (const r of db.prepare('SELECT contract_id, json, created_at FROM column_answers WHERE ask_id=?').all(a.id)) {
-      if (!folders.has(r.contract_id) || !inScope(scope, folders.get(r.contract_id))) continue;
+      if (!folders.has(r.contract_id) || !mayOpenContract(req.user, r.contract_id, { folder: folders.get(r.contract_id), scope, out: cnOut })) continue;
       let x = {}; try { x = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:GET /api/columns/summary', _); x = {}; }
       if (x.noWording) continue;
       read++; if (x.found) found++;
@@ -15275,7 +15287,9 @@ function colThrowAway(askIds, ids, since, runId) {
 app.get('/api/columns/reads', auth, (req, res) => {
   const scope = folderScopeFor(req.user);
   const folders = new Map(db.prepare('SELECT id, folder FROM contracts').all().map(r => [r.id, r.folder]));
-  const seen = id => folders.has(id) && inScope(scope, folders.get(id));
+  /* THE ONE QUESTION (E17 J2): a code-named deal this reader is outside of is not counted nor listed here */
+  const cnOut = cnOutsideFor(req.user);
+  const seen = id => folders.has(id) && mayOpenContract(req.user, id, { folder: folders.get(id), scope, out: cnOut });
   const askName = new Map(db.prepare('SELECT id, name FROM column_asks').all().map(r => [r.id, r.name]));
   const packName = new Map(db.prepare('SELECT id, name FROM column_packs').all().map(r => [r.id, r.name]));
   const rows = db.prepare('SELECT * FROM column_reads ORDER BY started_at DESC LIMIT 400').all();
@@ -15869,7 +15883,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
   const onlyAsk = Array.isArray(req.body && req.body.only)
     ? new Set(req.body.only.map(Number).filter(n => Number.isInteger(n) && n >= 0)) : null;
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(String(id));
-  if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
+  if (!row || !mayOpenContract(req.user, String(id), { folder: row.folder })) return res.status(404).json({ error: 'Contract not found' });
 
   const all = Array.isArray(clauses) ? clauses : [];
   /* `num` is the clause's OWN number, read off the paper by the browser, and it
@@ -18445,7 +18459,7 @@ app.post('/api/ai/renewal', auth, editor, rlAiDeep, aiFeature('renewal'), aiBudg
   const { id, force } = req.body || {};
   if (!id) return res.status(400).json({ error: 'id is required' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(String(id));
-  if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
+  if (!row || !mayOpenContract(req.user, String(id), { folder: row.folder })) return res.status(404).json({ error: 'Contract not found' });
   let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) { hatiQuiet('server:POST /api/ai/renewal (1)', _);}
   // the family-aware term, read the same way both sweeps read it
   const kids = db.prepare('SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE parent_id=? OR id=?').all(String(id), String(id));
@@ -34486,7 +34500,7 @@ app.post('/api/agents/:k/sendback', auth, editor, async (req, res) => {
   if (!note) return res.status(400).json({ error: 'Write a note saying what to change.' });
   if (note.length > SENDBACK_NOTE_MAX) return res.status(400).json({ error: `Keep the note under ${SENDBACK_NOTE_MAX} characters.` });
   const cid = String(b.contractId || '');
-  if (!cid || !idInScope(folderScopeFor(req.user), cid)) return res.status(404).json({ error: 'Contract not found' });
+  if (!cid || !mayOpenContract(req.user, cid)) return res.status(404).json({ error: 'Contract not found' });
   if (!aiKey()) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const who = aiWho(req);
   const go = k === 'round' ? () => roundRedo(cid, String(b.key || ''), note, who)
@@ -35225,9 +35239,10 @@ app.get('/api/agents/pieces', auth, (req, res) => {
   const from = new Date(Date.now() - days * 86400000).toISOString();
   const rows = db.prepare('SELECT * FROM agent_pieces WHERE prepared_at>=? OR decided_at>=? ORDER BY prepared_at DESC LIMIT ?').all(from, from, AGENT_PIECES_MAX + 1);
   const cut = rows.length > AGENT_PIECES_MAX;
-  const scope = folderScopeFor(req.user);
+  /* THE ONE QUESTION (E17 J2): a code-named deal's real name and party never reach a reader outside it */
+  const scope = folderScopeFor(req.user), out = cnOutsideFor(req.user);
   const seen = new Map();
-  const mayIds = new Set(rows.map(r => r.contract_id).filter(Boolean).filter(id => { if (!seen.has(id)) seen.set(id, idInScope(scope, id)); return seen.get(id); }));
+  const mayIds = new Set(rows.map(r => r.contract_id).filter(Boolean).filter(id => { if (!seen.has(id)) seen.set(id, mayOpenContract(req.user, id, { scope, out })); return seen.get(id); }));
   const names = new Map();
   if (mayIds.size) {
     const q = db.prepare('SELECT id, name, counterparty, json FROM contracts WHERE id=?');
@@ -35248,7 +35263,7 @@ app.post('/api/agents/outcome', auth, editor, (req, res) => {
   if (!AGENT_POINT_KEYS.includes(k)) return res.status(404).json({ error: 'No such agent.' });
   if (!AGENT_OUTCOMES.includes(outcome)) return res.status(400).json({ error: 'outcome must be one of: ' + AGENT_OUTCOMES.join(', ') });
   const cid = b.contractId ? String(b.contractId) : '';
-  if (cid && (!idInScope(folderScopeFor(req.user), cid) || !db.prepare('SELECT 1 FROM contracts WHERE id=?').get(cid)))
+  if (cid && (!mayOpenContract(req.user, cid) || !db.prepare('SELECT 1 FROM contracts WHERE id=?').get(cid)))
     return res.status(404).json({ error: 'Contract not found' });
   const out = agentPieceDecide(k, cid || null, outcome, { id: req.user.id, name: req.user.name || req.user.email }, b.ref);
   res.json({ ok: true, ...(out || {}) });
@@ -35272,7 +35287,7 @@ app.post('/api/agents/prepared', auth, editor, (req, res) => {
   for (const p of list) {
     const k = String((p && p.agent) || ''), cid = p && p.contractId ? String(p.contractId) : null, ref = String((p && p.ref) || '').slice(0, 160);
     let ok = AGENT_PREPARED_BY_PAGE.includes(k);
-    if (ok && cid) ok = idInScope(scope, cid) && !!db.prepare('SELECT 1 FROM contracts WHERE id=?').get(cid);
+    if (ok && cid) ok = mayOpenContract(req.user, cid, { scope }) && !!db.prepare('SELECT 1 FROM contracts WHERE id=?').get(cid);
     if (ok && (k === 'approve' || k === 'quiet')) ok = !!cid;
     if (ok && k === 'request') ok = !cid && intakeMaySee(db.prepare('SELECT id, by_id, folder, assignee_id FROM intake_requests WHERE id=?').get(ref), req.user, scope);
     if (ok && k === 'week') ok = !cid && new RegExp('^week:\\d{4}-\\d{2}-\\d{2}:' + String(req.user.id).replace(/[^\w-]/g, '') + '$').test(ref);
@@ -36597,15 +36612,22 @@ function settingsWhyPerson(u, users){
 function settingsWhyContract(user, q){
   const words = [...new Set(String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4))];
   if (!words.length) return null;
-  const scope = folderScopeFor(user);
+  const scope = folderScopeFor(user), out = cnOutsideFor(user);
   let best = null, bestN = 0;
   for (const r of db.prepare('SELECT id, name, counterparty, folder FROM contracts').all()) {
     if (!inScope(scope, r.folder)) continue;
-    const hay = `${r.name || ''} ${r.counterparty || ''}`.toLowerCase();
+    /* THE ONE QUESTION (E17 J2): a code-named deal this person is outside of is matched only by the code name they
+       see, and gives only that name — never its real name, party, status or signers */
+    const cn = out.get(String(r.id));
+    const hay = cn ? String(cn.code || '').toLowerCase() : `${r.name || ''} ${r.counterparty || ''}`.toLowerCase();
     const n = words.filter(w => hay.includes(w)).length;
     if (n > bestN) { best = r; bestN = n; }
   }
   if (!best) return null;
+  if (!mayOpenContract(user, best.id, { folder: best.folder, scope, out })) {
+    const cn = out.get(String(best.id));
+    return cn ? { name: cn.code, text: `"${cn.code}" is a confidential deal: only the people named on it may see its parties, status, value or signers.` } : null;
+  }
   const row = db.prepare('SELECT * FROM contracts WHERE id=?').get(best.id);
   let c = {}; try { c = JSON.parse(row.json || '{}') || {}; } catch (_) { hatiQuiet('server:settingsWhyContract', _); c = {}; }
   const money = canViewValues(user) && row.value != null ? `${c.currency || ''} ${Number(row.value).toLocaleString('en')}`.trim() : 'not shown to this person';
