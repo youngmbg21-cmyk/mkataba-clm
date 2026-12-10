@@ -11937,13 +11937,16 @@ function sddJamboRows(){
   const eng=x=>sddRow(Object.assign({ area:'jambo', verb:i18t('st_you_change'), door:'data-st-panel="engine"' }, x));
   const known=!!L;
   const sp=known?Number(L.dailySpendLimit)||0:null;
+  const psp=known?Number(L.personDailySpend)||0:0, pdl=known?Number(L.personDailyLimit)||0:0;
   rows.push(eng({ id:'budget', g:'spend', name:i18t('sdd_jb_budget'),
-    say:!known?i18t('sdd_reading'):sp>0?i18t('sdd_jb_budget_say',{ money:sddMoney(sp) }):i18t('sdd_jb_budget_none'),
+    /* NO COMPANY LIMIT IS NOT NO LIMIT (owner, 10 Dec 2026: "only to the individual, $10 per day"): with no company
+       figure the row says each person's own daily cap, never "no limit" while one stands */
+    say:!known?i18t('sdd_reading'):sp>0?i18t('sdd_jb_budget_say',{ money:sddMoney(sp) }):psp>0?i18t('sdd_jb_budget_person',{ money:sddMoney(psp) }):i18t('sdd_jb_budget_none'),
     sub:S&&S.cost!=null?i18t('sdd_jb_budget_sub_spent',{ money:sddMoney(S.cost) }):i18t('sdd_jb_budget_sub'),
-    now:!known?'':sp>0?i18t('sdd_jb_budget_now',{ money:sddMoney(sp) }):i18t('sdd_no_limit'), dot:!known?'':sp>0?'on':'off' }));
+    now:!known?'':sp>0?i18t('sdd_jb_budget_now',{ money:sddMoney(sp) }):psp>0?i18t('sdd_jb_budget_person_now',{ money:sddMoney(psp) }):i18t('sdd_no_limit'), dot:!known?'':(sp>0||psp>0)?'on':'off' }));
   const dl=known?Number(L.dailyLimit)||0:null, req=S&&S.requests!=null?Number(S.requests):null;
   rows.push(eng({ id:'questions', g:'spend', name:i18t('sdd_jb_questions'),
-    say:!known?i18t('sdd_reading'):dl>0?i18tn('sdd_jb_questions_say',dl,{ n:dl.toLocaleString() }):i18t('sdd_jb_questions_none'),
+    say:!known?i18t('sdd_reading'):dl>0?i18tn('sdd_jb_questions_say',dl,{ n:dl.toLocaleString() }):pdl>0?i18t('sdd_jb_questions_person',{ n:pdl.toLocaleString() }):i18t('sdd_jb_questions_none'),
     sub:i18t('sdd_jb_questions_sub'), now:req!=null?i18tn('sdd_jb_questions_now',req,{ n:req.toLocaleString() }):'' }));
   const rl=known?Number(L.rateLight)||0:0, rd=known?Number(L.rateDeep)||0:0, ro=known?Number(L.rateOcr)||0:0;
   rows.push(eng({ id:'person', g:'spend', name:i18t('sdd_jb_person'),

@@ -5884,10 +5884,24 @@ function aiSlotTake(req, res) {
   /* the page closed before the answer: its model call is stopped (aiWho carries this signal to anthropicMessages),
      so the slot given back is a call that really ended — closing and asking again cannot run more than six at once */
   const ac = new AbortController(); req._aiAbort = ac;
+  /* A ROUTE THAT FINISHES WHAT IS ALREADY WITH JAMBO (the column read: Stop starts no further read, the few under way are
+     kept per wording, paid once): it takes the hold, so a closed page neither stops its calls nor frees the slot — the slot
+     comes back when the route's work really ends, and six at once still means six */
+  req._aiHold = () => { let done; req._aiHeld = new Promise(r => { done = r; }); return () => done(); };
   res.once('finish', giveBack);
-  res.once('close', () => { if (!res.writableFinished) { try { ac.abort(); } catch (e) { hatiQuiet('server:aiSlotTake', e); } } giveBack(); });
+  res.once('close', () => {
+    if (res.writableFinished) return giveBack();
+    if (req._aiHeld) { req._aiHeld.then(giveBack).catch(e => hatiQuiet('server:aiSlotTake (held)', e)); return; }
+    try { ac.abort(); } catch (e) { hatiQuiet('server:aiSlotTake', e); }
+    giveBack();
+  });
   return true;
 }
+/* a route that takes the hold (aiSlotTake): its slot is given back when the handler's work ends, however it ends */
+const aiHeldRoute = fn => async (req, res) => {
+  const letGo = typeof req._aiHold === 'function' ? req._aiHold() : () => {};
+  try { await fn(req, res); } finally { letGo(); }
+};
 /* THE TWO DAILY CEILINGS, ONE READING: the guard above refuses a press with it, and a read HaTi makes by itself (an
    alert's sweep, runQuestionAlerts) asks it before every call and SAYS the stop where its reader looks — never a silent
    skip. null = under both ceilings. */
@@ -11850,7 +11864,7 @@ app.get('/api/ai/config', auth, (req, res) => {
       dailySpendLimit: aiDailySpendLimit(),   // 0 = disabled — the PRIMARY control
       dailyLimit: aiDailyLimit(),             // 0 = disabled — blunt secondary guard
       personDailyLimit: aiPersonDailyLimit(),   // E17 J4: each person's share of the day's requests (0 = no share)
-      personDailySpend: aiPersonDailySpend(),   // …and of its money; a fifth and a quarter of the company's when not set
+      personDailySpend: aiPersonDailySpend(),   // …and of its money; $10 and 1,000 requests a day unless an admin sets them (owner, 10 Dec 2026)
       estimateConfirmAt: numSetting('aiEstimateConfirmAt', 'AI_ESTIMATE_CONFIRM_AT', 1),
       maxChars: intSetting('aiMaxChars', 'AI_MAX_CHARS', 60000),
       docChars: aiDocChars(),      // one contract read whole — see aiDocText
@@ -15217,7 +15231,7 @@ async function colReadContract(t, key, who, J) {
   });
   return out;
 }
-app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudgetGuard, async (req, res) => {
+app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudgetGuard, aiHeldRoute(async (req, res) => {
   const b = req.body || {};
   const runStart = now();
   const Q = colQuestionsOf(b);
@@ -15323,7 +15337,7 @@ app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudget
     capped: asked.length > ids.length ? { asked: asked.length, read: ids.length } : null, ...aiNotice(req, lastResp) };
   if (stream) { send('final', out); return res.end(); }
   res.json(out);
-});
+}));
 const COLUMN_RUN_ID = /^cr_[a-z0-9]{6,40}$/;
 const COLUMN_RUNS_DROPPED = new Map();
 function colRunRecord(req, run, asks, packId, ids, calls, cached, startedAt) {

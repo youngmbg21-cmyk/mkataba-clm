@@ -118,10 +118,12 @@ const openRow = async (pg, sel) => {
     /* 3 · Jambo's daily budget */
     await page.evaluate(() => sddGo('jambo'));
     const B = await page.evaluate(() => (document.querySelector('#sdd-budget .sdd-s') || {}).textContent || '');
-    check('3a the daily budget says its figure', /\$10\.00 a day/.test(B), B);
+    /* RE-POINTED (owner, 10 Dec 2026, E17 J4: "Do not put limit to the company only to the individual. The individual should be
+       $10 per day"): no company figure by default, so the row says each person's own $10.00 a day — never "no limit" while one stands */
+    check('3a the daily budget says its figure', /each person may spend up to \$10\.00 a day/.test(B) && !/no daily spending limit/i.test(B), B);
     await page.click('#sdd-budget');
     const C = await page.evaluate(() => ({ chosen: document.getElementById('sdd-budget').classList.contains('is-chosen'), card: (document.querySelector('#ins-panel .jov5') || {}).innerText || '' }));
-    check('3b chosen, Jambo\'s card says it and who may change it', C.chosen && /\$10\.00 a day for the whole company/.test(C.card) && /Admins/.test(C.card), C);
+    check('3b chosen, Jambo\'s card says it and who may change it', C.chosen && /each person may spend up to \$10\.00 a day/.test(C.card) && /Admins/.test(C.card), C);
     await page.click('#sdd-budget');
     check('3c a second press opens today\'s engine drawer', await waitFor(page, () => { const t = document.getElementById('st-drawer-title'); return !!t && t.getBoundingClientRect().width > 0 && /Jambo engine/.test(t.textContent); }, null, 5000));
     await page.evaluate(() => { if (typeof stDrawerClose === 'function') stDrawerClose(); });
