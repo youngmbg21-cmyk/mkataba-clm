@@ -5487,7 +5487,9 @@ function scopeAiPortfolio(req, res, next) {
 // The request counter still lives in settings; the SPEND ledger is a real
 // SQLite table (below) because losing a daily budget on a restart is not a
 // tolerable failure mode, whereas losing a 15-minute rate window is.
-const aiDailyLimit = () => intSetting('aiDailyLimit', 'AI_DAILY_LIMIT', 5000);
+/* NO COMPANY LIMIT BY DEFAULT (owner, 10 Dec 2026: "Do not put limit to the company, only to the individual"):
+   0 = none. An admin may still set one in Settings; each person's own share (below) is the wall. */
+const aiDailyLimit = () => intSetting('aiDailyLimit', 'AI_DAILY_LIMIT', 0);
 // The Copilot "day" rolls over at local midnight in this timezone (default EAT), so
 // the counter and the daily ceiling reset when the customer's day does — not at
 // 03:00 local (UTC midnight). Override with AI_DAY_TZ (an IANA zone name) — set
@@ -5819,7 +5821,7 @@ const numSetting = (key, envVar, def) => {
   if (Number.isFinite(e) && e >= 0) return e;
   return def;
 };
-const aiDailySpendLimit = () => numSetting('aiDailySpendLimit', 'AI_DAILY_SPEND_LIMIT', 10);
+const aiDailySpendLimit = () => numSetting('aiDailySpendLimit', 'AI_DAILY_SPEND_LIMIT', 0);   /* none by default (owner, 10 Dec 2026) */
 const money = n => '$' + Number(n || 0).toFixed(2);
 
 function aiBudgetGuard(req, res, next) {
@@ -5913,14 +5915,14 @@ function aiCeilingNow() {
    COMPANY's: one person pressing all day could use the whole of both, and everybody else was refused until tomorrow.
    Each person now has their own share, read off the per-person ledger (ai_spend_user, kept by account, written by
    recordAiSpend for every call a signed-in person made). The share is set in Settings › Jambo's limits; NOT SET, it is
-   a fifth of the company's requests and a quarter of its money — so one person can never take more than a quarter of
-   the day, and at least three people's worth is always left. Turning the company ceiling off (0) turns the default
-   share off with it; an admin may also set a share of their own (0 = no share). The company ceilings stay the last
-   wall. Work HaTi does by itself, with nobody pressing (the overnight runs), has no person and counts only against
+   $10 and 1,000 requests a day (owner, 10 Dec 2026: no company limit, only the individual's; reverses "the company
+   ceilings stay the last wall"). An admin may set a share of their own (0 = no share), and may still set a company
+   ceiling, which then also applies. Work HaTi does by itself, with nobody pressing (the overnight runs), has no person and counts only against
    the company. A member is told what stopped and who lifts it, never a money figure (f975). */
-const AI_PERSON_REQ_PART = 5, AI_PERSON_SPEND_PART = 4;
-const aiPersonDailyLimit = () => intSetting('aiPersonDailyLimit', 'AI_PERSON_DAILY_LIMIT', Math.floor(aiDailyLimit() / AI_PERSON_REQ_PART));
-const aiPersonDailySpend = () => numSetting('aiPersonDailySpend', 'AI_PERSON_DAILY_SPEND', Math.round(aiDailySpendLimit() / AI_PERSON_SPEND_PART * 100) / 100);
+/* the owner's numbers (10 Dec 2026): $10 a day each person; 1,000 requests a day each person */
+const AI_PERSON_REQ_DEFAULT = 1000, AI_PERSON_SPEND_DEFAULT = 10;
+const aiPersonDailyLimit = () => intSetting('aiPersonDailyLimit', 'AI_PERSON_DAILY_LIMIT', AI_PERSON_REQ_DEFAULT);
+const aiPersonDailySpend = () => numSetting('aiPersonDailySpend', 'AI_PERSON_DAILY_SPEND', AI_PERSON_SPEND_DEFAULT);
 const AI_PERSON_CAP_MEMBER = "You have used your own share of Jambo for today, so this was not sent. It starts again tomorrow; an admin can raise each person's share in Settings › Jambo's limits.";
 function aiPersonToday(user) {
   if (!user || !user.id) return { requests: 0, cost: 0 };
