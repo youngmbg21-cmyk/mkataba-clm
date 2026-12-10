@@ -10386,6 +10386,9 @@ app.put('/api/settings', auth, admin, (req, res) => {
      this blob carries, the stored list stands — a stale copy saved from another
      tab must not open a private stream or drop a named person. */
   if ('privateStreams' in stored) incoming.privateStreams = stored.privateStreams; else delete incoming.privateStreams;
+  /* E16 B1 sibling: the streams ride this blob too, so they are held to the same shapes as their own route's
+     (filingShapeKeep): a row whose id is not a plain id is dropped, a colour or icon key that is not one is left out */
+  if (Array.isArray(incoming.valueStreams)) incoming.valueStreams = filingShapeKeep(incoming.valueStreams);
   /* THE TEMPLATE LIST IS WRITTEN BY ITS OWN ROUTE ONLY (Deep Check of the template-delete change, 8 Dec 2026): PUT
      /api/settings/templates asks the new-paper grant, refuses a delete while a contract names the template, and writes
      every delete on the trail; this whole-settings blob (sent by every settings save, from any tab however old) never
@@ -11127,17 +11130,32 @@ function srvFolderNear(a, b) {
   return d + (x.length - i) + (y.length - j) <= 1;
 }
 const FILING_MAX = 60;
+/* E16 (browser attacks, B1 sibling): a stream's id, colour and icon are written into the page's attributes and styles
+   (data-…="id", style="background:colour"), so each is held to a SHAPE here — never free text that could close the
+   attribute. The page's one reader (folderSafe, js/templates.js) holds the same shapes for anything stored before. */
+const FILING_ID_OK = /^[A-Za-z0-9_-]{1,64}$/;
+const FILING_SHAPES = {
+  color: /^(#[0-9a-fA-F]{3,8}|var\(--[a-z0-9-]{1,40}\)|[a-zA-Z]{3,20}|(rgb|hsl)a?\([0-9.,%\s]{1,40}\))$/,
+  ic: /^[a-z0-9-]{1,32}$/,
+};
 const filingRows = (v, keys) => (Array.isArray(v) ? v : []).slice(0, FILING_MAX)
   .map(r => {
     if (!r || typeof r !== 'object') return null;
     const id = String(r.id || '').trim().slice(0, 64);
     const name = String(r.name || '').trim().slice(0, 80);
-    if (!id || !name) return null;
+    if (!id || !name || !FILING_ID_OK.test(id)) return null;
     const out = { id, name };
-    for (const k of keys) if (r[k] != null) out[k] = String(r[k]).slice(0, 64);
+    for (const k of keys) if (r[k] != null) {
+      const v1 = String(r[k]).slice(0, 64);
+      if (FILING_SHAPES[k] && !FILING_SHAPES[k].test(v1.trim())) continue;
+      out[k] = FILING_SHAPES[k] ? v1.trim() : v1;
+    }
     return out;
   })
   .filter(Boolean);
+/* the same shapes for a list that arrives whole (PUT /api/settings): every other key of a row is kept as it came */
+const filingShapeKeep = v => (Array.isArray(v) ? v : []).filter(r => r && typeof r === 'object' && FILING_ID_OK.test(String(r.id || '')))
+  .map(r => { const o = { ...r }; for (const k of Object.keys(FILING_SHAPES)) if (o[k] != null && !FILING_SHAPES[k].test(String(o[k]).trim())) delete o[k]; return o; });
 app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, res) => {
   const b = req.body || {};
   if (b.valueStreams != null && !Array.isArray(b.valueStreams))
