@@ -35,10 +35,10 @@ Waiting like the rest, but to be decided first (owner, 9 Dec 2026: "add a sectio
 - **Notes:** without it, someone with the database file can swap the whole file for an older genuine copy, and nothing inside HaTi notices. The switch is built and OFF ("Blocked – needs owner").
 
 ### P-64 · Set the secret key on Render before the Rule 8 fixes go live
-- **Added:** 9 Dec 2026 · **Status:** Waiting
+- **Added:** 9 Dec 2026 · **Status:** Done (11 Dec 2026: the owner set it in Render and kept a copy in their password manager; "integrity key done")
 - **What:** set `HATI_INTEGRITY_KEY` (at least 32 random characters) in Render's secret settings.
 - **Where it came from:** the Rule 8 fixes (pull request #1239), findings D9 and D11/D12.
-- **Notes:** MUST be done before pull request #1239 is merged and goes live: without the key HaTi refuses to seal signed contracts (it says why), so signing stops at the sealing step. Claude can walk the owner through it.
+- **Notes:** MUST be done before pull request #1239 is merged and goes live: without the key HaTi refuses to seal signed contracts (it says why), so signing stops at the sealing step. Claude can walk the owner through it. Never change or lose the key: there is no safe way to change it yet (P-65). Check after a restart: Settings no longer shows "Contracts cannot be sealed: the integrity key is missing".
 
 ### P-65 · A plan for changing the secret key later
 - **Added:** 9 Dec 2026 · **Status:** Waiting
