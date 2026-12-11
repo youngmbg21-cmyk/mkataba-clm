@@ -163,7 +163,7 @@ jobs:
       - run: node test/chromium/run-all.js --shard ${{ matrix.shard }}/6 --jobs 2
       # The measurements are numbers, but a failure is usually a LOOK — keep
       # the screenshots so a red run can be seen, not only read.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: chromium-screenshots-${{ matrix.shard }}
